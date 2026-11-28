@@ -57,6 +57,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 - `ci/check-vendoring.sh`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`
 - `check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `clang-tidy-diff-gate.py`：只断 diff 新增行的 clang-tidy 告警
+- `.github/workflows/lint.yml` / `tidy.yml`：lint 在所有分支跑秒级检查；tidy 按 C++ 路径触发（`paths` 只能配在 workflow 上，所以单列）
 
 ### 代码生成（`tools/codegen/`）
 

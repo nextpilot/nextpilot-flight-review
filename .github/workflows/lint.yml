@@ -12,8 +12,10 @@ name: lint
 # a build queue.
 
 on:
+  # push 不限定分支：这是快速门禁，各 job 自己按改动行 / 改动文件判定，分支上就能
+  # 拿到结果；不加路径过滤，否则「只改文档」的分支推送会丢掉 markdown 检查。
+  # 重的 clang-tidy 检查已拆到 tidy.yml，按 C++ 路径触发，不在这里陪着跑。
   push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -250,126 +252,3 @@ jobs:
             tail -40 "$RUNNER_TEMP/mypy.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-  tidy:
-    name: tidy (changed lines)
-    # Changed-files-only clang-tidy pass — the companion to `format`. Formatting catches
-    # layout; this catches defects layout cannot see: use-after-move, uninitialised
-    # locals, implicit narrowing, dangling references.
-    #
-    # Gate scope: findings on lines added by this change fail the job, pre-existing findings
-    # are counted and printed but never block. The tree carries ~329 legacy findings
-    # (290 of them cppcoreguidelines-init-variables, mostly in tests and 3rdparty headers);
-    # making that a hard gate on day one would red every PR, and a permanently red check
-    # gets ignored. Choosing "only the lines you touched" keeps the gate actionable today
-    # and ratchets for free: as files get cleaned up, their legacy debt shrinks.
-    #
-    # Only translation units are checked: clang-tidy needs a compile_commands entry, and
-    # those exist for .cpp but not for headers. Headers are still covered through
-    # HeaderFilterRegex whenever a touched .cpp includes them.
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Collect changed C++ sources
-        id: changed
-        run: |
-          set -euo pipefail
-          BASE="$(tools/ci/resolve-base.sh \
-            "${{ github.event_name }}" "${{ github.base_ref }}" \
-            "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
-          echo "base = $BASE"
-          # 必须写进 outputs：clang-tidy 增量门禁靠 base 算新增行，缺了这个通道值
-          # 它就是空串，`git diff ""...HEAD` 直接非法 ref，每个 C++ PR 的 tidy 都会红。
-          echo "base=$BASE" >> "$GITHUB_OUTPUT"
-          mapfile -t FILES < <(git diff --name-only --diff-filter=d "$BASE"...HEAD \
-            -- '*.cpp' '*.cxx' | grep -v -e '/3rdparty/' || true)
-          if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "files=" >> "$GITHUB_OUTPUT"
-            echo "no C++ translation units changed, nothing to tidy"
-            exit 0
-          fi
-          printf '%s\n' "${FILES[@]}"
-          printf 'files=%s\n' "${FILES[*]}" >> "$GITHUB_OUTPUT"
-
-      - name: Install clang-tidy
-        if: steps.changed.outputs.files != ''
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-tidy ninja-build
-          clang-tidy --version
-
-      - name: Read toolchain versions（toolchain.json 为唯一源）
-        if: steps.changed.outputs.files != ''
-        shell: bash
-        run: |
-          set -euo pipefail
-          {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
-          } >> "$GITHUB_ENV"
-
-      - name: Install Qt
-        if: steps.changed.outputs.files != ''
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          modules: 'qtcharts'
-
-      - name: Install Rust toolchain
-        if: steps.changed.outputs.files != ''
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.PS_RUST_VER }}
-
-      - name: Generate compile_commands.json
-        if: steps.changed.outputs.files != ''
-        run: |
-          # Configure only — clang-tidy needs the translation unit's flags, not the binaries.
-          # tests 必须 ON：编译数据库是按目标导出的，tests=OFF 时 tests/*.cpp 没有条目，
-          # clang-tidy 会用空参数兜底，把正交测试文件报成 "App.h file not found" +
-          # 满屏伪 "not initialized"。configure 不编译，开 tests 只是多导出几份命令。
-          # ccache 显式关：本 job 只生成编译数据库、不产生任何 .o，缓存对它没有意义；
-          # 而仓库的 ccache 门禁在 CI 下是硬失败（PS_REQUIRE_CCACHE=ON 且 PATH 上没有
-          # ccache 就 FATAL_ERROR）。这里没装 ccache（runner 镜像也不保证有），
-          # 不关就会在只改 .cpp 的 PR 上稳定红在这一步。
-          cmake -S . -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
-            -DPS_BUILD_TESTS=ON \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DPS_USE_CCACHE=OFF
-
-      - name: Run clang-tidy on changed files
-        if: steps.changed.outputs.files != ''
-        run: |
-          set +e
-          LOG="$RUNNER_TEMP/tidy.log"
-          : > "$LOG"
-          for f in ${{ steps.changed.outputs.files }}; do
-            echo "=== $f ===" | tee -a "$LOG"
-            clang-tidy -p build "$f" 2>&1 | tee -a "$LOG"
-          done
-          N=$(grep -c 'warning:' "$LOG")
-          echo "clang-tidy findings: $N"
-          {
-            echo "### clang-tidy (report-only): ${N} warning(s)"
-            echo '```'
-            grep 'warning:' "$LOG" | head -50
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          # 存量不计、新增阻断。脚本自己解析 diff 的新增行号与 warning 行号的交集，
-          # 有交集才 exit 1——报的是你这次新写的那一行，不是历史欠账。
-          python3 tools/clang-tidy-diff-gate.py \
-            --log "$LOG" --base "${{ steps.changed.outputs.base }}" 
-
-      - name: Upload clang-tidy log
-        if: always() && steps.changed.outputs.files != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: clang-tidy-log
-          path: ${{ runner.temp }}/tidy.log
-          if-no-files-found: ignore
