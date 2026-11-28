@@ -1,4 +1,4 @@
-name: pack-linux
+name: pack-dryrun
 
 # Linux packaging dry-run gate.
 #
@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   linux-pack:
-    name: package (Linux, dry-run)
+    name: package (dry-run, Linux)
     # ubuntu-22.04 keeps the glibc 2.35 baseline the release job also uses; running the
     # dry-run on a newer image would silently mask a glibc regression.
     runs-on: ubuntu-22.04

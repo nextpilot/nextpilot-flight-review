@@ -74,7 +74,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 - `pack-macos.sh`：macOS 包
 - `pack-windows.ps1`：Windows 包
 
-打包脚本由 `.github/workflows/pack-release.yml` 与 `pack-linux.yml` 调用。
+打包脚本由 `.github/workflows/pack-release.yml` 与 `pack-dryrun.yml` 调用。
 
 ## 归档
 
