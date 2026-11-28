@@ -27,10 +27,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Pinned so the gate is reproducible; bump deliberately, not silently.
-  ACTIONLINT_VERSION: 1.7.12
-
 jobs:
   shell:
     name: shell (bash -n + shellcheck)
@@ -69,8 +65,10 @@ jobs:
       - name: actionlint
         run: |
           set -euo pipefail
+          # 版本只有一处：toolchain.json 的 toolchains.actionlint（本地 ps-setup 装同一版）。
+          VER="$(node tools/ci/toolchain-ver.cjs actionlint)"
           curl -fsSL -o /tmp/al.tgz \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+            "https://github.com/rhysd/actionlint/releases/download/v${VER}/actionlint_${VER}_linux_amd64.tar.gz"
           tar xzf /tmp/al.tgz -C /tmp actionlint
           /tmp/actionlint -version
           # Also checks the shell snippets embedded in `run:` blocks via shellcheck.

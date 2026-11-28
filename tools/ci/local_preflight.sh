@@ -112,10 +112,22 @@ else
 fi
 WF_FILES="$(changed '.github/workflows/*')"
 if [ -n "$WF_FILES" ]; then
+    # 先 PATH，再受管 deps（ps-setup 装到 <deps>/bin），都没有才跳过。
+    AL=""
     if have actionlint; then
-        actionlint .github/workflows/*.yml && ok "actionlint" || bad "actionlint"
+        AL="$(command -v actionlint)"
     else
-        skip "actionlint 未安装"
+        _deps="$(ps_deps_root)"
+        if [ -x "$_deps/bin/actionlint" ]; then
+            AL="$_deps/bin/actionlint"
+        elif [ -x "$_deps/bin/actionlint.exe" ]; then
+            AL="$_deps/bin/actionlint.exe"
+        fi
+    fi
+    if [ -n "$AL" ]; then
+        "$AL" .github/workflows/*.yml && ok "actionlint" || bad "actionlint"
+    else
+        skip "actionlint 未安装（可跑 tools/ps-setup.py install actionlint）"
     fi
     if [ -n "$PYTHON" ]; then
         "$PYTHON" tools/check-workflow-outputs.py .github/workflows && ok "workflow 输出契约" || bad "workflow 输出契约"

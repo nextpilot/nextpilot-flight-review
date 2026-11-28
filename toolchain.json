@@ -18,6 +18,23 @@
         }
       ]
     },
+    "actionlint": {
+      "require": "1.7.12",
+      "artifacts": [
+        {
+          "os": "linux",
+          "arch": "x86_64",
+          "version": "1.7.12",
+          "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        },
+        {
+          "os": "windows",
+          "arch": "x86_64",
+          "version": "1.7.12",
+          "sha256": "6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9"
+        }
+      ]
+    },
     "ccache": {
       "require": ">=4.5",
       "warm_min_mb": 12,

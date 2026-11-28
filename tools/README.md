@@ -56,6 +56,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 - `ci/arch_guard.sh`：分层与依赖守卫
 - `ci/check-vendoring.sh`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`
 - `check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
+- `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `toolchain-ver.cjs actionlint` 读，本地用 `ps-setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
 - `clang-tidy-diff-gate.py`：只断 diff 新增行的 clang-tidy 告警
 - `.github/workflows/lint.yml` / `tidy.yml`：lint 在所有分支跑秒级检查；tidy 按 C++ 路径触发（`paths` 只能配在 workflow 上，所以单列）
 

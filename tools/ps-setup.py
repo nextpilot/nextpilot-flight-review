@@ -115,6 +115,10 @@ class EnvPathLayout:
         self.ninja = self.toolchain / "ninja"
         self.ninja_bin = self.ninja / "bin"
 
+        # actionlint（workflow 静态检查；本地 preflight 与 CI 同一个版本源）
+        self.actionlint = self.toolchain / "actionlint"
+        self.actionlint_bin = self.actionlint / "bin"
+
         # ccache：受管 bin + 缓存目录 + 策略目录（CCACHE_DIR 可覆盖）
         self.ccache = self.toolchain / "ccache"
         self.ccache_bin_dir = self.ccache / "bin"
@@ -293,11 +297,15 @@ def asset_rel(name: str, a: dict) -> str:
         return f"https://github.com/ninja-build/ninja/releases/download/v{ver}/ninja-win.zip"
     if name == "ccache":
         return f"https://github.com/ccache/ccache/releases/download/v{ver}/ccache-{ver}-windows-x86_64.zip"
+    if name == "actionlint":
+        os_tag = "linux" if a["os"] == "linux" else "windows"
+        ext = "tar.gz" if a["os"] == "linux" else "zip"
+        return f"https://github.com/rhysd/actionlint/releases/download/v{ver}/actionlint_{ver}_{os_tag}_amd64.{ext}"
     if name == "rust":
         triple = f"{a['arch']}-pc-windows-msvc" if a["os"] == "windows" else f"{a['arch']}-unknown-linux-gnu"
         fname = "rustup-init.exe" if a["os"] == "windows" else "rustup-init"
         return f"archive/{ver}/{triple}/{fname}"
-    raise RuntimeError(f"{name} 没有下载配方：asset_rel 只覆盖 python/ninja/ccache/rust")
+    raise RuntimeError(f"{name} 没有下载配方：asset_rel 只覆盖 python/ninja/ccache/rust/actionlint")
 
 
 # 清单结构（唯一来源是仓库根 toolchain.json）：
@@ -1026,6 +1034,59 @@ class NinjaTool(ToolBase):
 
     def uninstall(self) -> None:
         self._remove([self.p.ninja, self.p.bin / "ninja.exe", self.p.bin / "ninja"])
+
+
+class ActionlintTool(ToolBase):
+    """GitHub Actions workflow 的静态检查器（rhysd/actionlint）。
+
+    版本与哈希来自 toolchain.json，CI 与本地走同一份：CI 用
+    `node tools/ci/toolchain-ver.cjs actionlint` 拼下载地址，本地由这里装到
+    `$PS_DEPS_ROOT/toolchain/actionlint`，并在 `<root>/bin` 建链接（env.sh 已把该目录
+    放在 PATH 前面，preflight 的 `have actionlint` 直接命中）。
+    资产只有 2.3 MB，装一次之后零网络。
+    """
+
+    name = "actionlint"
+    download_sources = DownloadSources(
+        urls={"github": {"prefixes": ["https://gh-proxy.com/", "https://ghfast.top/", "https://ghproxy.net/"]}},
+    )
+    check_order = 2.5
+
+    def detect_version(self, root: Path | None = None) -> str | None:
+        which, _ = self.find_executable()
+        if not which:
+            return None
+        out = capture([which, "-version"])
+        # -version 打出两行：版本号，然后是安装来源说明。只要第一行。
+        return out.splitlines()[0].strip() if out else None
+
+    def install(self) -> None:
+        p, m = self.p, self.m
+        exe, _src = self.find_executable()
+        if exe:
+            v = self.detect_version()
+            if v and DepsManifest.test_version(v, m.get("actionlint", "require", default="")):
+                log(f"actionlint {v} 已就位（沿用本机安装）：{exe}")
+                return
+        a = tool_artifact("actionlint")
+        ver = str(a["version"])
+        rel = asset_rel("actionlint", a)
+        z = p.download_path(rel.rsplit("/", 1)[-1])
+        download_via_prefixes(m.sources("github").get("prefixes", []), rel, z, a["sha256"], "actionlint")
+        p.actionlint_bin.mkdir(parents=True, exist_ok=True)
+        if a["os"] == "windows":
+            extract_zip(z, p.actionlint_bin)
+        else:
+            # release 的 tar.gz 里只有一个顶层文件 actionlint，没有目录层，不能 strip。
+            extract_tarball(z, p.actionlint_bin, strip=False)
+        binary = p.actionlint_bin / f"actionlint{p.exe}"
+        if not binary.exists():
+            raise RuntimeError(f"actionlint 安装包解开后找不到可执行文件：{binary}")
+        make_symlink(binary, p.bin / f"actionlint{p.exe}")
+        log(f"actionlint {ver} 已就位：{p.actionlint_bin}")
+
+    def uninstall(self) -> None:
+        self._remove([self.p.actionlint, self.p.bin / f"actionlint{self.p.exe}"])
 
 
 class PythonTool(ToolBase):
@@ -1767,9 +1828,20 @@ class SystemTool(ToolBase):
 
 # ---------- 注册表与编排 ----------
 
-TOOL_CLASSES = (GccTool, CmakeTool, NinjaTool, PythonTool, CcacheTool, RustTool, MsvcTool, QtTool, SystemTool)
+TOOL_CLASSES = (
+    GccTool,
+    CmakeTool,
+    NinjaTool,
+    ActionlintTool,
+    PythonTool,
+    CcacheTool,
+    RustTool,
+    MsvcTool,
+    QtTool,
+    SystemTool,
+)
 # 全量编排顺序：先编译器 ABI（msvc）再 Qt——Windows 上选哪份 Qt 由实际编译器决定。
-INSTALL_ORDER = ("python", "cmake", "ninja", "ccache", "msvc", "rust", "qt")
+INSTALL_ORDER = ("python", "cmake", "ninja", "ccache", "actionlint", "msvc", "rust", "qt")
 
 # 汇总后的 key 顺序即对外可见顺序（体检表/文档按它排，勿随意调整）。
 MANIFEST_ORDER = ("gcc", "cmake", "ninja", "ccache", "python", "msvc", "rust", "qt")
@@ -3342,9 +3414,9 @@ def cmd_versions(args: argparse.Namespace, names: list[str]) -> int:
     if args.json:
         print(json.dumps(vals, ensure_ascii=False, indent=2))
     else:
-        print(f"{'tool':<6}版本")
+        print(f"{'tool':<11}版本")
         for k, v in vals.items():
-            print(f"{k:<6}{v}")
+            print(f"{k:<11}{v}")
     return 0
 
 
