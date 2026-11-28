@@ -1,10 +1,10 @@
-# 由 tools/ci/check-ads-vendoring.sh --gen 生成，勿手改。
+# 由 tools/ci/check-vendoring.sh --gen 生成，勿手改。
 # baseline edba03d
 # upstream <sha256> <path>  与基线逐字节一致
-# patch    <sha256> <path>  本地改写/补丁，哈希取基线的
+# patch    <基线sha256> <本仓sha256> <path>  本地改写/补丁
 # local   <path>            上游没有的文件
-patch 8483d36c4b366d76a6c52201a63737fd3df2dead4307427117018de1f6812a73 CMakeLists.txt
-patch ea9dbd7b31ed0e138d46b1a91c25cd5c7cbc19136d31789a29fa1f8aa524db67 src/DockManager.cpp
+patch 8483d36c4b366d76a6c52201a63737fd3df2dead4307427117018de1f6812a73 278a6c33befa8b3ec7856f1b1cbfd53cc16a51ee6f03b8a0a2aceed8486a91a3 CMakeLists.txt
+patch ea9dbd7b31ed0e138d46b1a91c25cd5c7cbc19136d31789a29fa1f8aa524db67 6183e22735a08068f80251975b3186e650e3e415f78556acbec4c7dffbd5fb17 src/DockManager.cpp
 local VENDOR.md
 upstream 03e040c72ed4404b1bba1aed2e9d588982725a45698271b50671ea7f45714c74 src/DockOverlay.cpp
 upstream 047b7897bac2f7b26fe3f7e2d8777b52e8ab8ee5813d3819a12ee6207efc4299 src/ads_globals.h

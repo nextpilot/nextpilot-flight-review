@@ -16,6 +16,11 @@
 *.py text eol=lf
 tools/ci/* text eol=lf
 
+# vendoring 台账必须保持 LF：清单是逐行解析的，CRLF 检出会把 \r 带进路径，
+# Windows 上 preflight 直接读错文件名。
+src/3rdparty/*/vendor.sha256 text eol=lf
+src/3rdparty/*/VENDOR.md text eol=lf
+
 # Windows 原生脚本用 CRLF：PowerShell 两种都认，但 cmd.exe 对纯 LF 不稳定。
 *.bat text eol=crlf
 *.cmd text eol=crlf

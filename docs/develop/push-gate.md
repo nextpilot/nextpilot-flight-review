@@ -35,16 +35,23 @@ tools/ci/local_preflight.sh --full    # 改过 C++，或推分支前最后一遍
 
 `tidy` 只断新增行：`tools/clang-tidy-diff-gate.py` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
-## vendored 第三方（ADS）
+## vendored 第三方（ads / lua / saribbon）
 
-`src/3rdparty/ads` 的内容必须等于基线提交，差异必须登记在 `src/3rdparty/ads/VENDOR.md`。quick 的「2b)」段只在改动命中 `src/3rdparty/ads/**` 或 `tools/ci/check-ads-vendoring.sh` 时执行，覆盖：未登记差异、未登记新增文件、补丁被上游内容覆盖、清单与台账基线不一致。
+`src/3rdparty/<lib>` 的源码必须等于上游基线，差异必须登记在各自的 `src/3rdparty/<lib>/VENDOR.md`，清单是同目录的 `vendor.sha256`（`--gen` 生成，勿手改）。纳入门禁的是 `ads`、`lua`、`saribbon`；`mavlink/generated` 是生成物，见其 `VENDOR.md` 说明，不比对。
+
+quick 的「2b)」段按库循环，只在改动命中该库目录、`tools/ci/check-vendoring.sh` 或任一 `VENDOR.md` 时执行。覆盖：未登记差异、未登记新增文件、工具丢失、补丁被上游内容覆盖、补丁改了没重新登记、清单多出文件、清单与台账基线不一致。
 
 ```bash
-tools/ci/check-ads-vendoring.sh           # 离线，按 vendor.sha256 比对
-tools/ci/check-ads-vendoring.sh --gen     # 升级后联网重算清单
+tools/ci/check-vendoring.sh --lib lua                 # 离线，按 vendor.sha256 比对
+tools/ci/check-vendoring.sh --all                     # 三库一起
+tools/ci/check-vendoring.sh --lib ads --gen           # 升级后联网重算清单
 ```
 
-CI 对应 `ads-vendoring` workflow（GitHub 镜像，按路径触发，离线秒级）。
+哈希取**入库字节**（`git cat-file blob`），不读工作区：Windows 上 `core.autocrlf` 会改写检出的行尾，读工作区会让同一提交在 Windows 必红。文件集合也取 `git ls-files` 而不是 `find`——被 `.gitignore` 吃掉的上游文件在 CI 新检出里不存在，按 `find` 收录会「本地绿、CI 红」。
+
+补丁行同时记基线哈希与本仓哈希：等于基线 → 补丁丢了；既不等于基线也不等于本仓 → 补丁改了却没重跑 `--gen`。
+
+CI 对应 `vendoring` workflow（GitHub 镜像，按路径触发，三库各一个 job，离线秒级）。
 
 ## 三条硬禁令
 

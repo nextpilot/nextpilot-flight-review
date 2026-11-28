@@ -54,7 +54,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 
 - `ci/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
 - `ci/arch_guard.sh`：分层与依赖守卫
-- `ci/check-ads-vendoring.sh`：ADS vendoring 漂移校验（`--check` 离线 / `--gen` 重算 `src/3rdparty/ads/vendor.sha256`）
+- `ci/check-vendoring.sh`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`
 - `check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `clang-tidy-diff-gate.py`：只断 diff 新增行的 clang-tidy 告警
 
