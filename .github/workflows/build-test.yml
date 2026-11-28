@@ -1,14 +1,14 @@
-name: ci
+name: build-test
 
 # Acceptance gate (contract §7, clauses 10/15): every push to main / PR runs a full build + ctest.
 #
-# Why a separate workflow: build-packages.yml only builds release packages (PS_BUILD_TESTS=OFF),
+# Why a separate workflow: pack-release.yml only builds release packages (PS_BUILD_TESTS=OFF),
 # while acceptance clause 15 requires "dead-slot checks in CI" — those two checks
 # (test_architecture's table check + test_gui's zero-consumer check) live inside ctest,
 # so without this job they would only ever be run by hand locally. This job only does
 # Linux + offscreen, enough to catch structural regressions like T1/T3/D13.
 #
-# NOTE: Same prerequisite as build-packages.yml: this is GitHub Actions configuration.
+# NOTE: Same prerequisite as pack-release.yml: this is GitHub Actions configuration.
 #   The Gitee primary repository does not run it; the repo must be mirrored to GitHub.
 
 on:
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.build_type }})
+    name: build+test (${{ matrix.build_type }})
     runs-on: ubuntu-22.04
     # Debug has no optimisation: the same translation units cost several times more,
     # so the budget is raised rather than letting a slow Debug matrix time out.
@@ -235,7 +235,7 @@ jobs:
   # Release only, not the Release/Debug pair: the compiler portability signal does not
   # depend on optimisation level, and doubling an already long leg buys nothing.
   test-clang:
-    name: test (Release, clang)
+    name: build+test (Release, clang)
     runs-on: ubuntu-22.04
     timeout-minutes: 120
     steps:
@@ -329,7 +329,7 @@ jobs:
   # back to CDockContainerWidget). That is a well-known false positive for this pattern, and
   # leaving it on would red the leg permanently instead of catching our own UB.
   test-sanitizers:
-    name: test (Release, asan+ubsan)
+    name: build+test (Release, asan+ubsan)
     runs-on: ubuntu-22.04
     # Sanitizer instrumentation is several times slower than a plain Release build. The isolated
     # cache below absorbs most of that: the first run on a key still compiles the whole tree.
@@ -540,12 +540,13 @@ jobs:
   # Windows box. These jobs close that hole at PR time.
   #
   # Scope: configure + compile + ctest. Packaging and GUI smoke stay elsewhere
-  # (build-packages.yml / the Linux leg). Tests were previously excluded here because the
+  # (pack-release.yml / the Linux leg). Tests were previously excluded here because the
   # suite pulls in the Python bridge, numpy and an offscreen platform — all of which are
   # available on both hosted images now, so "compiles but has never executed a line" is no
   # longer an acceptable gate for the two platforms that differ most from Linux.
 
   windows-compile:
+    name: build (Windows)
     runs-on: windows-2022
     timeout-minutes: 60
     env:
@@ -607,7 +608,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-windows-${{ hashFiles('versions.env', 'CMakeLists.txt', 'src/CMakeLists.txt', '.github/workflows/ci.yml') }}
+          key: sccache-windows-${{ hashFiles('versions.env', 'CMakeLists.txt', 'src/CMakeLists.txt', '.github/workflows/build-test.yml') }}
           restore-keys: |
             sccache-windows-
 
@@ -724,6 +725,7 @@ jobs:
           "ui-driver screenshot OK: $len bytes" | Out-File -Append "$env:GITHUB_STEP_SUMMARY"
 
   macos-compile:
+    name: build (macOS)
     # GitHub retired the macos-14 hosted image in Nov 2026. A job asking for it is
     # cancelled at once with "The configuration 'macos-14-arm64-us-default' is not
     # supported" and never runs a single step, so this gate silently never executed.
@@ -871,11 +873,11 @@ jobs:
           echo "ui-driver screenshot OK: $SIZE bytes" >> "$GITHUB_STEP_SUMMARY"
 
   ps-setup-smoke:
+    name: setup smoke (${{ matrix.os }})
     # tools/ps-setup.py 是开发入口，但主 CI 从不执行它（workflow 只读 toolchain.json），
     # 改了只能靠本地 quick 门禁兜底。这里在两个平台各跑一遍「不需要网络、不装工具」的部分：
     # --help / versions / 薄壳漂移 / 纯函数单测，顺带覆盖 Windows 侧的 CRLF/BOM 与路径解析。
     # 真实安装（aqt / rustup / ninja zip）仍不在 CI 里跑，见 PR 的“未验证”一栏。
-    name: ps-setup smoke (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

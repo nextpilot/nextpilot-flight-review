@@ -248,7 +248,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' \
 
 ## 出发布包
 
-推 `v*` tag 或手动触发 `.github/workflows/build-packages.yml`，三平台各自出包；矩阵与体积说明见 [packaging.md](packaging.md)。本地出包需先构建 `plotscope-gui plotscope`：
+推 `v*` tag 或手动触发 `.github/workflows/pack-release.yml`，三平台各自出包；矩阵与体积说明见 [packaging.md](packaging.md)。本地出包需先构建 `plotscope-gui plotscope`：
 
 ```bash
 tools/pack-appimage.sh build dist                    # Linux AppImage

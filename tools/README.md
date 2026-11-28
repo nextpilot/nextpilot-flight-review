@@ -41,7 +41,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 
 ### ci/local_preflight.sh
 
-推前门禁。quick 检查格式、脚本、workflow、mypy、重排，改动命中 `src/3rdparty/ads/**` 时加一道 vendoring 漂移校验；`--full` 加 Release/Debug 双构建、双 ctest、clang-tidy 增量与 `arch_guard`。
+推前门禁。quick 检查格式、脚本、workflow、mypy、重排，改动命中 vendored 库（ads / lua / saribbon）时加一道 vendoring 漂移校验；`--full` 加 Release/Debug 双构建、双 ctest、clang-tidy 增量与 `arch_guard`。
 
 ## 内部工具
 
@@ -72,7 +72,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 - `pack-macos.sh`：macOS 包
 - `pack-windows.ps1`：Windows 包
 
-打包脚本由 `.github/workflows/build-packages.yml` 与 `pack-dryrun.yml` 调用。
+打包脚本由 `.github/workflows/pack-release.yml` 与 `pack-linux.yml` 调用。
 
 ## 归档
 

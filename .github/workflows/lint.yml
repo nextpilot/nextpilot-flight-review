@@ -7,7 +7,7 @@ name: lint
 # a doubled Qt kit path, an unknown runner label. bash -n does not catch these,
 # and neither does the compiler.
 #
-# Kept separate from ci.yml on purpose: this finishes in seconds while the build gate
+# Kept separate from build-test.yml on purpose: this finishes in seconds while the build gate
 # takes ~90 minutes, so a lint failure reports immediately instead of sitting behind
 # a build queue.
 
@@ -31,6 +31,7 @@ env:
 
 jobs:
   shell:
+    name: shell (bash -n + shellcheck)
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -57,6 +58,7 @@ jobs:
           echo "shellcheck passed: ${#files[@]} scripts"
 
   workflows:
+    name: workflows (actionlint + outputs)
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -79,6 +81,7 @@ jobs:
         run: python3 tools/check-workflow-outputs.py .github/workflows
 
   format:
+    name: format (C++, changed lines)
     # Changed-lines-only clang-format gate.
     #
     # The tree is NOT clang-format clean: on the closest possible config a whole-file
@@ -136,6 +139,7 @@ jobs:
             --binary "$CLANG_FORMAT_BIN" --diff "$BASE" -- "${FILES[@]}"
 
   markdown:
+    name: markdown (changed lines)
     # Changed-files-only markdown gate: prettier (layout) + markdownlint-cli2 (structure).
     #
     # prettier is the only formatter. markdownlint's default MD060 expects `|x|y|`
@@ -182,6 +186,7 @@ jobs:
           npx --yes "markdownlint-cli2@${MARKDOWNLINT_VERSION}" "${FILES[@]}"
 
   python:
+    name: python (format)
     # Changed-files-only python gate: ruff format --check + ruff check.
     #
     # ruff does both jobs (no black + flake8 + isort). The version is read from
@@ -215,6 +220,7 @@ jobs:
         run: tools/format.sh --check "${{ steps.base.outputs.base }}" --only py
 
   python-types:
+    name: python (mypy)
     # Python 类型检查（mypy）。范围见仓库根 mypy.ini：只查仓库自维护的脚本，
     # src/3rdparty 里的第三方脚本不在门禁内。
     #
@@ -246,6 +252,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   tidy:
+    name: tidy (changed lines)
     # Changed-files-only clang-tidy pass — the companion to `format`. Formatting catches
     # layout; this catches defects layout cannot see: use-after-move, uninitialised
     # locals, implicit narrowing, dangling references.

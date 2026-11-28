@@ -28,10 +28,10 @@ tools/ci/local_preflight.sh --full    # 改过 C++，或推分支前最后一遍
 
 ## 三档与 CI job
 
-| 档            | 何时跑                     | 检查项                                                                                                                       | CI job                                                               |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| quick（默认） | 每次推之前                 | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types` |
-| full          | 改过 `.cpp/.h`，或推分支前 | quick + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch_guard --quick`                                             | `ci:test` `test-clang` `test-sanitizers` `config-matrix` `lint:tidy` |
+| 档            | 何时跑                     | 检查项                                                                                                                       | CI job                                                                       |
+| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| quick（默认） | 每次推之前                 | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
+| full          | 改过 `.cpp/.h`，或推分支前 | quick + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch_guard --quick`                                             | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `lint:tidy` |
 
 `tidy` 只断新增行：`tools/clang-tidy-diff-gate.py` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 

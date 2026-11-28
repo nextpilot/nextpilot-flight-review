@@ -2,7 +2,7 @@ name: vendoring
 
 # vendored 第三方库（ads / lua / saribbon）：源码必须等于基线，任何差异都要登记在
 # 各自的 src/3rdparty/<lib>/VENDOR.md。本 workflow 只做本地哈希比对（离线、秒级），
-# 与 ci.yml 的构建矩阵无关，故独立成文件并按路径触发。
+# 与 build-test.yml 的构建矩阵无关，故独立成文件并按路径触发。
 #
 # 只在 GitHub 镜像上跑；Gitee 主仓依赖 tools/ci/local_preflight.sh 的「2b)」段。
 

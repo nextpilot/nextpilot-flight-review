@@ -1,4 +1,4 @@
-name: build-packages
+name: pack-release
 
 # Three-platform release packages: Linux AppImage + DEB / Windows installer + portable ZIP / macOS DMG.
 #
@@ -32,6 +32,7 @@ permissions:
 
 jobs:
   linux:
+    name: package (Linux)
     runs-on: ubuntu-22.04      # glibc 2.35 baseline, compatible with linuxdeploy
     timeout-minutes: 120
     steps:
@@ -176,6 +177,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    name: package (Windows)
     runs-on: windows-2022
     timeout-minutes: 150
     steps:
@@ -294,6 +296,7 @@ jobs:
           if-no-files-found: error
 
   macos:
+    name: package (macOS)
     # Two architectures in one matrix. An Intel Mac can only launch an x86_64 .app and an Apple
     # Silicon Mac an arm64 one, so each leg builds natively; macos-13/14 are retired in 2026,
     # which makes macos-15-intel the only Intel label left. The Qt clang_64 package is
@@ -404,6 +407,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    name: release
     needs: [linux, windows, macos]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest     # no compilation here, so the glibc baseline does not apply

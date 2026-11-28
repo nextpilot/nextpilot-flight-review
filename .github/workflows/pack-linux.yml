@@ -1,22 +1,22 @@
-name: pack-dryrun
+name: pack-linux
 
 # Linux packaging dry-run gate.
 #
 # Why a separate workflow: every packaging failure mode in this repo happens *after*
 # compilation already succeeded — the order in which linuxdeploy/AppRun are applied,
 # the $ORIGIN/lib RPATH written by patchelf, missing Qt platform plugins, the deb
-# Depends list. ci.yml's build + ctest cannot see any of them.
+# Depends list. build-test.yml's build + ctest cannot see any of them.
 #
 # Concrete history: AppImage was once produced before the offscreen plugin was added
 # (`--cli` fell through to the GUI and died on `Could not load the Qt platform plugin
 # "xcb"`); pack-deb.sh once lacked libxcb-cursor0/libxcb-xkb1 and the RPATH precheck.
 #
-# Steps and smoke criteria are kept *identical* to build-packages.yml's linux job on
+# Steps and smoke criteria are kept *identical* to pack-release.yml's linux job on
 # purpose: a dry-run that is green while the real release is red would be worse than
 # no gate at all.
 #
 # Scope: Linux only. NSIS/DMG at PR time would cost hours of runner minutes and stay
-# with build-packages.yml (tag / -workflow-packaging / manual dispatch).
+# with pack-release.yml (tag / -workflow-packaging / manual dispatch).
 
 on:
   pull_request:
@@ -34,6 +34,7 @@ permissions:
 
 jobs:
   linux-pack:
+    name: package (Linux, dry-run)
     # ubuntu-22.04 keeps the glibc 2.35 baseline the release job also uses; running the
     # dry-run on a newer image would silently mask a glibc regression.
     runs-on: ubuntu-22.04

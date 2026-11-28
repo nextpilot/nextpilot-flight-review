@@ -8,9 +8,13 @@ GitHub Actions 不校验这件事：id 写错、key 拼错，都不会报错，�
 更隐蔽的是加 `if:` 的门：条件不满足时整段步骤被跳过，通道坏了也显示绿。
 所以这里做一次静态对齐：**引用了哪个 step 的哪个 output，那个 step 就必须真的写出过它。**
 
+顺带查重复键：GitHub 对同一映射里的重复键是**硬失败**，但报的是「workflow file issue」、
+run 名显示成文件路径、一个 job 都不建，PyYAML 却会静默取后一个值——本地 YAML 解析
+能过、CI 直接废掉一个 workflow（改名时把 job 的 `name:` 插重了就是这么炸的）。
+
 用法：
     tools/check-workflow-outputs.py .github/workflows          # 目录
-    tools/check-workflow-outputs.py .github/workflows/ci.yml   # 单文件
+    tools/check-workflow-outputs.py .github/workflows/build-test.yml   # 单文件
 
 退出码：0 = 全部一致；1 = 存在未声明的引用；2 = 参数/文件问题。
 """
@@ -40,6 +44,7 @@ def check_file(path: Path) -> list[str]:
 
     job: str | None = None
     step_id: str | None = None
+    seen_keys: dict[str, dict[str, int]] = {}
     # (job, step_id) -> 已写出的 output keys
     writes: dict[tuple[str, str], set[str]] = {}
     # (job, step_id) -> 定义所在行号（用于区分「id 不存在」与「key 没写」）
@@ -55,6 +60,19 @@ def check_file(path: Path) -> list[str]:
             step_id = None
             job_steps.setdefault(job, {})
             continue
+
+        # 同一 job 里 4 空格缩进的键不能重复（name / runs-on / steps ...）。
+        mk = re.match(r"^    ([A-Za-z0-9_-]+):", line)
+        if mk and job:
+            key = mk.group(1)
+            bucket = seen_keys.setdefault(job, {})
+            if key in bucket:
+                problems.append(
+                    f"job {job} 里键 {key!r} 重复（第 {no} 行，首次在第 {bucket[key]} 行）："
+                    "GitHub 会整份 workflow 判为无效，本地 YAML 解析却不会报"
+                )
+            else:
+                bucket[key] = no
 
         if STEP_RE.match(line):
             step_id = None
