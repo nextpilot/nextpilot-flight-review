@@ -218,7 +218,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.PS_QT_VER }}
-          arch: 'win64_msvc2019_64'
+          arch: 'win64_msvc2022_64'
           modules: 'qtcharts'
 
       - name: Set up MSVC build environment
@@ -241,7 +241,7 @@ jobs:
       - name: Configure CMake
         shell: pwsh
         run: |
-          # QT_ROOT_DIR already contains msvc2019_64 (install-qt-action v4); do not append another level.
+          # QT_ROOT_DIR already contains msvc2022_64 (install-qt-action v4); do not append another level.
           cmake -S . -B build -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" `
@@ -437,7 +437,7 @@ jobs:
           test -f "$APP/Contents/Resources/LICENSE"
           test -f "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
           test -f "$APP/Contents/Resources/licenses/LGPL-2.1-ADS.txt"
-          n="$(ls "$APP/Contents/Resources/licenses" | wc -l | tr -d ' ')"
+          n="$(find "$APP/Contents/Resources/licenses" -maxdepth 1 -name '*.txt' | wc -l | tr -d ' ')"
           if [ "$n" -ne 10 ]; then echo "::error::expected 10 license texts, found $n"; exit 1; fi
           # GUI 二进制也要真的能起：有 offscreen 插件就用它，否则走 cocoa
           for p in "$APP"/Contents/PlugIns/platforms/libqoffscreen.dylib "$APP"/Contents/Frameworks/*/PlugIns/platforms/libqoffscreen.dylib; do
