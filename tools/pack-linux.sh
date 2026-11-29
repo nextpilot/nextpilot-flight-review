@@ -80,6 +80,9 @@ for b in "$GUI_BIN" "$CLI_BIN"; do
   done < <(LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" ldd "$b" 2>/dev/null)
   [ -n "$QT_LIB" ] && break
 done
+# ldd 经 LD_LIBRARY_PATH 命中时会打印相对路径（deps/Qt/...），后面按 / 前缀判定
+# 「是否系统库」就全部落空。先钉成绝对路径，收集才可靠。
+[ -n "$QT_LIB" ] && QT_LIB="$(cd "$QT_LIB" && pwd)"
 [ -n "$QT_LIB" ] && log "Qt 库目录：$QT_LIB"
 
 declare -A COPIED=()
@@ -101,21 +104,20 @@ copy_lib() {
   # 递归收集该库自身的依赖（Qt 库之间互相依赖）
   while IFS= read -r line; do
     local p="${line#*=> }"; p="${p%% (*}"; p="$(echo "$p" | xargs)"
+    p="$(readlink -f "$p" 2>/dev/null || true)"   # 相对命中也要落成绝对路径
     case "$p" in /*) [ -f "$p" ] && copy_lib "$p" ;; esac
-  done < <(LD_LIBRARY_PATH="${QT_LIB:-}" ldd "$src" 2>/dev/null | grep '=> /')
+  done < <(LD_LIBRARY_PATH="${QT_LIB:-}" ldd "$src" 2>/dev/null | grep '=> ')
 }
 
 collect_deps_of() {
   while IFS= read -r line; do
     local_p="${line#*=> }"; local_p="${local_p%% (*}"; local_p="$(echo "$local_p" | xargs)"
+    local_p="$(readlink -f "$local_p" 2>/dev/null || true)"
     case "$local_p" in /*) [ -f "$local_p" ] && copy_lib "$local_p" ;; esac
-  done < <(LD_LIBRARY_PATH="${QT_LIB:-}" ldd "$1" 2>/dev/null | grep '=> /')
+  done < <(LD_LIBRARY_PATH="${QT_LIB:-}" ldd "$1" 2>/dev/null | grep '=> ')
 }
 collect_deps_of "$GUI_BIN"
 collect_deps_of "$CLI_BIN"
-
-LIB_COUNT="$(find "$STAGE/lib" -maxdepth 1 -type f | wc -l)"
-log "已打包依赖库：$LIB_COUNT 个（GUI+CLI 并集）"
 
 # ---- 3. Qt 平台插件 ----
 QT_ROOT=""
@@ -132,6 +134,16 @@ if [ -n "$PLUGIN_SRC" ]; then
 else
   log "警告：未找到 Qt 平台插件目录，GUI 离屏启动可能失败（CLI 不受影响）"
 fi
+
+# 插件自身也有依赖：libqxcb 需要 Qt6XcbQpa / Qt6OpenGL 与一批 xcb 库。
+# 只拷插件不收集它的 Qt 依赖，就会出现「构建机能跑、装到别人机器上 GUI 起不来」：
+# 构建机靠系统里的 Qt 兜住了，发行包里没有。系统库仍由 deb 的 Depends 解析。
+for p in "$STAGE"/plugins/platforms/*.so; do
+  [ -f "$p" ] && collect_deps_of "$p"
+done
+
+LIB_COUNT="$(find "$STAGE/lib" -maxdepth 1 -type f | wc -l)"
+log "已打包依赖库：$LIB_COUNT 个（GUI+CLI+插件并集）"
 
 # ---- 4. RPATH（有 patchelf 时做到解压即用）----
 if [ "$HAS_PATCHELF" = 1 ]; then

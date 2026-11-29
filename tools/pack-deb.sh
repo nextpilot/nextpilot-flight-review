@@ -125,9 +125,13 @@ else
 EOF
 fi
 
-# ---- 4. control（Depends 覆盖 Qt xcb 平台插件所需图形栈）----
+# ---- 4. control ----
+# Depends 由 ELF 的 NEEDED 推导（tools/ci/deb-depends.py）：包内已带的 .so 不列，
+# 其余交给 apt。手写清单漏了 libz1g / libsqlite3-0，装完起不来；这里不再手抄。
 # Installed-Size 只算 /usr（KB），不含 DEBIAN 元数据，与 dpkg 口径一致。
 INST_SIZE="$(du -sk "$DEBROOT/usr" | cut -f1)"
+DEPENDS="$(python3 "$ROOT/tools/ci/deb-depends.py" --stage "$STAGE")" || die "Depends 推导失败（看上面的缺失 soname）"
+log "Depends：$DEPENDS"
 cat > "$DEBROOT/DEBIAN/control" <<EOF
 Package: plotscope
 Version: ${DEBVER}
@@ -135,10 +139,7 @@ Section: science
 Priority: optional
 Architecture: amd64
 Installed-Size: ${INST_SIZE}
-Depends: libc6 (>= 2.31), libstdc++6, libgcc-s1, libxcb1, libxkbcommon-x11-0,
- libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0,
- libxcb-render-util0, libxcb-shape0, libxcb-xinerama0, libxcb-xkb1,
- libxcb-cursor0, libgl1
+Depends: ${DEPENDS}
 Maintainer: NextPilot <dev@nextpilot.org>
 Description: Advanced time-series data plotter for robotics
  PlotScope visualizes logged time-series data (CSV / MCAP) with an

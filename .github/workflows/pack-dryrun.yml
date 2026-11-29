@@ -104,6 +104,11 @@ jobs:
       - name: Build DEB package
         run: bash tools/pack-deb.sh build dist
 
+      # 构建机装着整套 Qt/xcb，dlopen 一个不缺；只有干净基础镜像才暴露
+      # 「Depends 少写 / 包内 .so 没带够」这类装完起不来的问题。
+      - name: Smoke test - DEB in clean ubuntu:22.04
+        run: bash tools/ci/smoke-deb.sh dist/PlotScope-*.deb
+
       - name: Smoke test - AppImage CLI
         run: |
           chmod +x dist/*.AppImage
