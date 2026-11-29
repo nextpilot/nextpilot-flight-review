@@ -267,7 +267,15 @@ jobs:
           Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
           $cli = "$env:ProgramFiles\PlotScope\bin\plotscope.exe"
           if (-not (Test-Path $cli)) { throw "Could not find $cli after silent install" }
-          "Silent install smoke test passed"
+
+          # 许可文本必须真落到安装目录：NSIS 许可页只是编译期引用，装完还在不在要看这里
+          $root = "$env:ProgramFiles\PlotScope"
+          foreach ($f in @("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses\LGPL-2.1-ADS.txt")) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "Missing license file after install: $f" }
+          }
+          $count = (Get-ChildItem (Join-Path $root "licenses") -Filter *.txt).Count
+          if ($count -lt 10) { throw "Expected at least 10 license texts, found $count" }
+          "Silent install smoke test passed (license assets present)"
 
       - name: Smoke test - installed CLI
         shell: pwsh
@@ -277,6 +285,33 @@ jobs:
           & $cli --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Installed CLI smoke test failed (exit $LASTEXITCODE)" }
           "Installed CLI smoke test passed"
+
+      - name: Smoke test - installed GUI (headless)
+        shell: pwsh
+        run: |
+          $gui = "$env:ProgramFiles\PlotScope\bin\plotscope-gui.exe"
+          if (-not (Test-Path $gui)) { throw "Could not find $gui" }
+          # 有 offscreen 插件就用它，免得测试依赖 runner 的桌面会话；
+          # 没有就让 Qt 自己挑 windows 插件——这一步本身就是在验平台插件部署齐不齐。
+          $bin = "$env:ProgramFiles\PlotScope\bin"
+          if (Test-Path (Join-Path $bin "platforms\qoffscreen.dll")) { $env:QT_QPA_PLATFORM = "offscreen" }
+          & $gui --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Packaged GUI failed to start (exit $LASTEXITCODE)" }
+          "Installed GUI smoke test passed"
+
+      - name: Smoke test - portable ZIP contents
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem dist -Filter '*windows-*-portable.zip' | Select-Object -First 1
+          if (-not $zip) { throw "Portable ZIP not found" }
+          $tmp = Join-Path $env:RUNNER_TEMP "pszip"
+          if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+          Expand-Archive -Path $zip.FullName -DestinationPath $tmp
+          $root = Join-Path $tmp "stage"
+          foreach ($f in @("bin\plotscope-gui.exe", "bin\plotscope.exe", "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses\LGPL-3.0-Qt.txt")) {
+            if (-not (Test-Path (Join-Path $root $f))) { throw "Portable ZIP missing: $f" }
+          }
+          "Portable ZIP smoke test passed"
 
       - name: Smoke test - uninstall
         shell: pwsh
@@ -396,8 +431,20 @@ jobs:
           mkdir -p "$MP"
           hdiutil attach dist/*.dmg -mountpoint "$MP" -nobrowse -quiet
           trap 'hdiutil detach "$MP" -quiet || true' EXIT
-          "$MP/PlotScope.app/Contents/MacOS/plotscope" --help >/dev/null
-          echo "DMG CLI smoke test passed after mounting"
+          APP="$MP/PlotScope.app"
+          "$APP/Contents/MacOS/plotscope" --help >/dev/null
+          # 许可文本必须随 .app 一起进 DMG（macdeployqt 之外的我们自己的资源）
+          test -f "$APP/Contents/Resources/LICENSE"
+          test -f "$APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+          test -f "$APP/Contents/Resources/licenses/LGPL-2.1-ADS.txt"
+          n="$(ls "$APP/Contents/Resources/licenses" | wc -l | tr -d ' ')"
+          if [ "$n" -ne 10 ]; then echo "::error::expected 10 license texts, found $n"; exit 1; fi
+          # GUI 二进制也要真的能起：有 offscreen 插件就用它，否则走 cocoa
+          for p in "$APP"/Contents/PlugIns/platforms/libqoffscreen.dylib "$APP"/Contents/Frameworks/*/PlugIns/platforms/libqoffscreen.dylib; do
+            [ -f "$p" ] && export QT_QPA_PLATFORM=offscreen && break
+          done
+          "$APP/Contents/MacOS/plotscope-gui" --help >/dev/null
+          echo "DMG smoke test passed after mounting (CLI + GUI + license assets)"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
