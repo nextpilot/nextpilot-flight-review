@@ -1,0 +1,75 @@
+name: 缺陷
+description: 可复现的问题（平台与安装方式用下拉选，便于按维度筛）
+title: "[bug] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        贴日志前先脱敏：删掉本机路径、用户名、设备序列号。
+        崩溃转储只说明大小与获取方式，不要直接上传大文件。
+  - type: textarea
+    id: what
+    attributes:
+      label: 现象
+      description: 实际发生什么、期望什么；有报错原文就贴原文。
+      placeholder: |
+        实际：双击 AppImage 没反应，终端里跑提示 Could not load the Qt platform plugin "xcb"
+        期望：正常打开主窗口
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从干净环境开始，按顺序写；能复现的最小数据集请说明来源。
+      placeholder: |
+        1. 下载 PlotScope-0.1.0-linux-x86_64.AppImage
+        2. chmod +x 后直接运行
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: 发行包版本号，或 git 提交（`git rev-parse --short HEAD`）。
+      placeholder: 0.1.0 / ea65b6fa
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - Linux (x86_64)
+        - Windows (x64)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - 其他
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 安装方式
+      options:
+        - AppImage
+        - deb
+        - tar.gz（便携）
+        - NSIS 安装器
+        - DMG
+        - 源码构建（cmake --preset default）
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: 日志、截图、CI run 链接。
+      render: shell
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响面
+      description: 谁能触发、是否阻塞发布、有没有临时绕法。
