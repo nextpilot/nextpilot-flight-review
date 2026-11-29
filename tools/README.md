@@ -81,3 +81,17 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 ## 归档
 
 - `spikes/`：一次性实验代码，不参与构建
+
+## 单测
+
+`tools/tests/` 是纯函数单测：不联网、不碰用户环境、秒级；preflight 在 `tools/` 改动时自动跑。
+
+```bash
+python3 -m unittest discover -s tools/tests -p 'test_*.py'
+```
+
+- `test_ps_setup.py`：版本表达式、产物定位、zip 路径穿越、exact_versions 规则
+- `test_check_workflow_outputs.py`：`steps.x.outputs.y` 契约、job 键重复、退出码
+- `test_check_doc_links.py`：断链定位、行内代码不误报、围栏、外链、vendored 排除
+
+`check-vendoring.sh` 不在此列：它的判定依赖真实 git 对象与基线清单，由 preflight 2b 段直接跑真检查（曾用删除/改写文件做变异验证）。
