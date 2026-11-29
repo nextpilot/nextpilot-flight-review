@@ -50,6 +50,8 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "BSD 3-Clause"
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_WELCOME
+; 许可页正文直接用仓库根 LICENSE（BSD-3-Clause）；第三方文本随 licenses\ 目录安装。
+!insertmacro MUI_PAGE_LICENSE "${__FILEDIR__}\..\..\LICENSE"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\bin\plotscope-gui.exe"

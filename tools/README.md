@@ -58,6 +58,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 - `check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `toolchain-ver.cjs actionlint` 读，本地用 `ps-setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
 - `clang-tidy-diff-gate.py`：只断 diff 新增行的 clang-tidy 告警
+- `ci/check-licenses.sh`：第三方许可台账校验（表里列的文本存在、无未登记文本、随包拷贝没漏、vendor 许可副本没漂）
 - `.github/workflows/lint.yml` / `tidy.yml`：lint 在所有分支跑秒级检查；tidy 按 C++ 路径触发（`paths` 只能配在 workflow 上，所以单列）
 
 ### 代码生成（`tools/codegen/`）

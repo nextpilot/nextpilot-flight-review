@@ -52,6 +52,13 @@ else
 fi
 rm -rf "$STAGE" && mkdir -p "$STAGE/lib" "$STAGE/plugins/platforms"
 
+# ---- 0. 许可文本（BSD-3 与 LGPL 都要求随分发附带；deb/AppImage/macOS 复用这一份）----
+cp "$ROOT/LICENSE" "$STAGE/LICENSE"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/THIRD_PARTY_NOTICES.md"
+mkdir -p "$STAGE/licenses"
+cp "$ROOT"/licenses/*.txt "$STAGE/licenses/"
+log "许可文本：LICENSE + THIRD_PARTY_NOTICES.md + licenses/（$(ls "$STAGE/licenses" | wc -l) 份）"
+
 # ---- 1. strip 后的两个二进制 ----
 GUI_STAGE="$STAGE/plotscope-gui"
 CLI_STAGE="$STAGE/plotscope"

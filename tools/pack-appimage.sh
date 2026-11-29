@@ -103,6 +103,13 @@ log "linuxdeploy 收集依赖（Qt 插件 + GUI/CLI 两个可执行文件）"
 # 之前就把 AppImage 打出来，产物只带 xcb 且 AppRun 还是它自己的软链版本，
 # 无头冒烟必挂。先只做 AppDir，最后一步用 appimagetool 统一打包。
 
+# 许可文本进 AppDir（usr/share/doc/plotscope），与 deb/tar.gz 保持同一口径。
+mkdir -p "$APPDIR/usr/share/doc/plotscope"
+cp "$ROOT/LICENSE" "$APPDIR/usr/share/doc/plotscope/LICENSE"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APPDIR/usr/share/doc/plotscope/"
+cp -a "$ROOT/licenses" "$APPDIR/usr/share/doc/plotscope/licenses"
+log "许可文本已放入 AppDir/usr/share/doc/plotscope"
+
 # 无头环境（CI/服务器）用 offscreen 插件跑冒烟；linuxdeploy 只按依赖挑到了 xcb。
 if [ -f "$QT_DIR/plugins/platforms/libqoffscreen.so" ]; then
   cp -f "$QT_DIR/plugins/platforms/libqoffscreen.so" "$APPDIR/usr/plugins/platforms/"

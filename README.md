@@ -117,4 +117,6 @@ src/
 
 ## 许可
 
-本项目采用 **BSD-3-Clause** 许可，见 [LICENSE](LICENSE)。三方组件各自遵循其原始许可。
+本项目采用 **BSD-3-Clause** 许可，见 [LICENSE](LICENSE)。三方组件各自遵循其原始许可，
+汇总见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；发布包（AppImage / deb / tar.gz / 安装器 / DMG）
+内附带 `LICENSE`、该说明与 `licenses/` 下的完整许可文本。

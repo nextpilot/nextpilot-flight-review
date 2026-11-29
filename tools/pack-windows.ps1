@@ -102,6 +102,12 @@ if ($adsCandidates) {
     Write-Warning "ads.dll not found; the GUI will fail to start with a missing DLL"
 }
 
+# 许可文本：安装器许可页与便携 zip 都要带（Stage 被 zip 与 NSIS 一起收走）
+New-Item -ItemType Directory -Force -Path (Join-Path $Stage "licenses") | Out-Null
+Copy-Item (Join-Path $Root "LICENSE") (Join-Path $Stage "LICENSE")
+Copy-Item (Join-Path $Root "THIRD_PARTY_NOTICES.md") (Join-Path $Stage "THIRD_PARTY_NOTICES.md")
+Copy-Item (Join-Path $Root "licenses\*") (Join-Path $Stage "licenses")
+
 $zip = Join-Path $OutDir "PlotScope-$Version-windows-x86_64-portable.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path $Stage -DestinationPath $zip -CompressionLevel Optimal

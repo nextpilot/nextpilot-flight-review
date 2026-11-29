@@ -1,0 +1,11 @@
+SQLite 3.46.1 —— Public Domain
+
+SQLite 的全部代码与文档由作者们捐献进入公有领域（public domain）。
+原文与作者声明：https://www.sqlite.org/copyright.html
+
+节选：
+
+    All of the code and documentation in SQLite has been dedicated to the
+    public domain by the authors.
+
+因此 SQLite 不附带任何许可条件，也不要求保留版权声明；此文件仅作说明。

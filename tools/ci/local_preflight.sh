@@ -137,6 +137,9 @@ if [ -n "$WF_FILES" ]; then
 else
     ok "无 workflow 改动"
 fi
+# 第三方许可台账：表 / licenses/ / 打包入口三处必须一致。整个检查是一次 grep，无条件跑。
+bash tools/ci/check-licenses.sh >"$TMP/preflight-licenses.log" 2>&1 \
+    && ok "第三方许可台账" || bad "第三方许可台账（看 $TMP/preflight-licenses.log）"
 # ps-setup 的纯函数单测：不碰网络与用户环境，秒级，改了内核就跑。
 if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qE 'tools/(ps-setup\.py|tests/)'; then
     "$PYTHON" -m unittest discover -s tools/tests -p 'test_*.py' >"$TMP/preflight-unit.log" 2>&1 \

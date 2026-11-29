@@ -57,13 +57,25 @@ mkdir -p "$DEBROOT/DEBIAN" \
          "$DEBROOT/usr/share/applications" \
          "$DEBROOT/usr/share/icons/hicolor/scalable/apps" \
          "$DEBROOT/usr/share/doc/plotscope"
-# doc 目录不能是空的（lintian 会报 empty-package 类告警），落一份版权说明
-cat > "$DEBROOT/usr/share/doc/plotscope/copyright" <<'EOF'
-Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: PlotScope
-Source: https://gitee.com/nextpilot/nextpilot-advance-plotscope
-License: BSD-3-Clause
-EOF
+# 版权与第三方许可：/usr/share/doc/plotscope/
+# copyright 是 Debian 政策的必填文件；正文拼上完整第三方文本，读者不必再去翻别处。
+{
+  echo 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/'
+  echo 'Upstream-Name: PlotScope'
+  echo 'Source: https://gitee.com/nextpilot/nextpilot-advance-plotscope'
+  echo 'License: BSD-3-Clause'
+  echo
+  cat "$STAGE/THIRD_PARTY_NOTICES.md"
+  echo
+  for f in "$STAGE"/licenses/*.txt; do
+    echo "===== $(basename "$f") ====="
+    cat "$f"
+    echo
+  done
+} > "$DEBROOT/usr/share/doc/plotscope/copyright"
+cp "$STAGE/LICENSE" "$DEBROOT/usr/share/doc/plotscope/LICENSE"
+cp "$STAGE/THIRD_PARTY_NOTICES.md" "$DEBROOT/usr/share/doc/plotscope/"
+cp -a "$STAGE/licenses" "$DEBROOT/usr/share/doc/plotscope/licenses"
 cp "$STAGE/plotscope-gui" "$DEBROOT/usr/lib/plotscope/plotscope-gui"
 cp "$STAGE/plotscope"      "$DEBROOT/usr/lib/plotscope/plotscope"
 cp -a "$STAGE/lib"         "$DEBROOT/usr/lib/plotscope/lib"

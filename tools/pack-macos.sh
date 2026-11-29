@@ -51,6 +51,10 @@ APP="$OUT_DIR/PlotScope.app"
 DMG="$OUT_DIR/PlotScope-${VERSION}-macOS-${ARCH}.dmg"
 rm -rf "$APP" "$DMG"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+# 许可文本进 .app（bundle 内 Resources/），DMG 里随包可见。
+cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
+cp -a "$ROOT/licenses" "$APP/Contents/Resources/licenses"
 
 cp "$GUI_BIN" "$APP/Contents/MacOS/plotscope-gui"
 cp "$CLI_BIN" "$APP/Contents/MacOS/plotscope"
