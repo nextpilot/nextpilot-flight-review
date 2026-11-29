@@ -185,6 +185,11 @@ jobs:
           printf '%s\n' "${FILES[@]}"
           npx --yes "markdownlint-cli2@${MARKDOWNLINT_VERSION}" "${FILES[@]}"
 
+      # 链接死活与排版无关：文档搬家、目录改名都不会让 markdownlint 变红，
+      # 只会让读者点不开。全仓扫（49 个文件，亚秒级），不做改动行过滤。
+      - name: relative links (whole repo)
+        run: python3 tools/check-doc-links.py
+
   python:
     name: python (format)
     # Changed-files-only python gate: ruff format --check + ruff check.

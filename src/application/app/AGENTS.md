@@ -1,6 +1,6 @@
 # AGENTS.md · app/（L6 组合根）
 
-> 目录归属权威见 [`../LAYERS.md`](../LAYERS.md)。
+> 目录归属权威见 [`../LAYERS.md`](../../LAYERS.md)。
 
 ## 本目录是什么
 

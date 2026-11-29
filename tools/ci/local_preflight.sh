@@ -165,6 +165,13 @@ for vlib in ads lua saribbon; do
     fi
 done
 
+bold "2c) 文档相对链接（全仓）"
+if [ -n "$PYTHON" ]; then
+    "$PYTHON" tools/check-doc-links.py && ok "文档相对链接" || bad "文档断链（清单见上）"
+else
+    skip "python 缺失，文档链接未查"
+fi
+
 bold "3) 整文件重排告警"
 if [ "${ALLOW_REFORMAT:-0}" = "1" ]; then
     skip "ALLOW_REFORMAT=1，跳过"

@@ -1,6 +1,6 @@
 # AGENTS.md · gui/（L5 外壳与视图）
 
-> 目录归属权威见 [`../LAYERS.md`](../LAYERS.md)。
+> 目录归属权威见 [`../LAYERS.md`](../../LAYERS.md)。
 
 ## 本目录是什么
 
