@@ -1,23 +1,20 @@
 #include "App.h"
+#include "test_registry_access.h"
 #include "Intent.h"
 #include "WorkspaceDataConfig.h"
-#include "DatasetHub.h"
+#include "DatasetRegistry.h"
 #include "Dataset.h"
-#include "ToolboxHub.h"
-#include "UiSlotHub.h"
+#include "ExtensionRegistry.h"
 #include "PluginScanner.h"
 #include "Toolbox.h"
 #include "Contribution.h"
 #include "Registry.h"
 #include "NullContributionSink.h"
 #include "ServiceLocator.h"
-#include "BuiltinModuleHub.h"
-#include "ToolboxHub.h"
 #include "IWorkbenchContribution.h"
 #include "ICommands.h"
 #include "InstantiationService.h"
 #include "CommandAdapter.h"
-#include "Contribution.h"
 #include "DecodedFrame.h"
 #include "IMessageParser.h"
 #include "NmeaMessageParser.h"
@@ -103,17 +100,13 @@ using namespace nextpilot::plotscope::context;
 // 这条测试就会失败，提醒我们机制退化了。
 // ============================================================================
 
-namespace
-{
+namespace {
 
 // 探针模块的意图处理器。普通类即可（不需要 Q_OBJECT：它不发信号）。
 class ProbeHandler final : public IIntentHandler
 {
 public:
-    bool canHandle(const Intent &intent) const override
-    {
-        return intent.op == QStringLiteral("probe.ping");
-    }
+    bool canHandle(const Intent &intent) const override { return intent.op == QStringLiteral("probe.ping"); }
     Result<IntentResult> execute(const Intent &) override
     {
         IntentResult r;
@@ -127,17 +120,19 @@ class ProbeModule final : public nextpilot::plotscope::host::IWorkbenchContribut
 {
     Q_OBJECT
 public:
-    static nextpilot::plotscope::host::ModuleInfo moduleInfo()
+    static nextpilot::plotscope::registry::ExtensionDescription extensionDescription()
     {
-        return nextpilot::plotscope::host::ModuleInfo{QStringLiteral("mod.probe"),
-                                    QStringLiteral("探针模块"),
-                                    QStringLiteral("1.0"),
-                                    {QStringLiteral("probe.capability")},
-                                    {}};
+        nextpilot::plotscope::registry::ExtensionDescription d;
+        d.identifier = QStringLiteral("mod.probe");
+        d.name = QStringLiteral("探针模块");
+        d.version = QStringLiteral("1.0");
+        d.isBuiltin = true;
+        d.activationEvents = {QStringLiteral("*")};
+        return d;
     }
     static nextpilot::plotscope::host::IWorkbenchContribution *create() { return new ProbeModule(); }
 
-    nextpilot::plotscope::host::ModuleInfo info() const override { return moduleInfo(); }
+    nextpilot::plotscope::registry::ExtensionDescription description() const override { return extensionDescription(); }
 
     void initialize(nextpilot::plotscope::instantiation::InstantiationService &services) override
     {
@@ -167,7 +162,7 @@ struct ProbePack
 } // namespace
 
 // 静态自注册：与生产代码里的模块/包完全同一套机制。
-PS_REGISTER_MODULE(::ProbeModule)
+PS_REGISTER_EXTENSION(::ProbeModule)
 PS_REGISTER_PACK(::ProbePack)
 
 static QString writeCsv(const QTemporaryDir &dir)
@@ -195,11 +190,13 @@ static void put16(QByteArray &b, quint16 v)
 }
 static void put32(QByteArray &b, quint32 v)
 {
-    for (int i = 0; i < 4; ++i) b.append(static_cast<char>((v >> (8 * i)) & 0xff));
+    for (int i = 0; i < 4; ++i)
+        b.append(static_cast<char>((v >> (8 * i)) & 0xff));
 }
 static void put64(QByteArray &b, quint64 v)
 {
-    for (int i = 0; i < 8; ++i) b.append(static_cast<char>((v >> (8 * i)) & 0xff));
+    for (int i = 0; i < 8; ++i)
+        b.append(static_cast<char>((v >> (8 * i)) & 0xff));
 }
 static void putFloat(QByteArray &b, float v)
 {
@@ -227,14 +224,14 @@ static QString writeUlog(const QTemporaryDir &dir, int rows, qint64 *firstUs, qi
     out.append(static_cast<char>(0x12));
     out.append(static_cast<char>(0x35));
     out.append(static_cast<char>(0x01)); // version v1
-    put64(out, 0);                        // start timestamp
+    put64(out, 0);                       // start timestamp
 
     addUlogMessage(out, 'F', f);
     QByteArray a;
-    a.append(static_cast<char>(0));  // multiId
-    put16(a, 1);                     // msgId
+    a.append(static_cast<char>(0)); // multiId
+    put16(a, 1);                    // msgId
     a.append("sensor", 6);
-    a.append(static_cast<char>(0));  // cstring terminator
+    a.append(static_cast<char>(0)); // cstring terminator
     addUlogMessage(out, 'A', a);
 
     *firstUs = 1000000; // 起始 1.0s
@@ -242,10 +239,10 @@ static QString writeUlog(const QTemporaryDir &dir, int rows, qint64 *firstUs, qi
     {
         const quint64 ts = static_cast<quint64>(*firstUs) + static_cast<quint64>(i) * 1000ULL; // 每行 1ms
         QByteArray d;
-        put16(d, 1);          // msgId
-        put64(d, ts);         // timestamp U64 微秒
+        put16(d, 1);                               // msgId
+        put64(d, ts);                              // timestamp U64 微秒
         putFloat(d, static_cast<float>(i) * 0.5f); // x = i*0.5
-        put16(d, static_cast<quint16>(i % 1000));   // y
+        put16(d, static_cast<quint16>(i % 1000));  // y
         addUlogMessage(out, 'D', d);
         *lastUs = static_cast<qint64>(ts);
     }
@@ -299,30 +296,31 @@ int main(int argc, char **argv)
     // 「新增 module / extension 不修改其他代码」的直接证明。
     App application;
     FakeReportExportHost fakeReportHost(application.context());
-    application.host().services()->registerSingleton(
+    application.services().registerSingleton(
         QStringLiteral("report.exportHost"), &fakeReportHost, QStringLiteral("test"), 1,
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::report::IReportExportHost>::value());
     const auto errors = application.startup(true);
     CHECK(errors.isEmpty());
-    CHECK(application.host().activeIds().size() == 9); // 8 内置（含 mod.report / mod.workspace）+ 1 探针
-    CHECK(application.host().isActive(QStringLiteral("mod.probe")));
+    CHECK(application.extensions().getActivatedExtensions().size() ==
+          9); // 8 内置（含 mod.report / mod.workspace）+ 1 探针
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.probe")));
     // 内置模块：数据/绘图/脚本/设置 + 本轮补齐的协议/分析/报告。
-    CHECK(application.host().isActive(QStringLiteral("mod.settings")));
-    CHECK(application.host().isActive(QStringLiteral("mod.protocol")));
-    CHECK(application.host().isActive(QStringLiteral("mod.analysis")));
-    CHECK(application.host().isActive(QStringLiteral("mod.report")));
-    CHECK(application.host().isActive(QStringLiteral("mod.workspace")));
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.settings")));
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.protocol")));
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.analysis")));
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.report")));
+    CHECK(application.extensions().isActivated(QStringLiteral("mod.workspace")));
 
     // IKYDH2：卸载 mod.report 摘除 report.export（替换 host 实现，与 GUI 同路径）。
     {
         const int actionsBefore = application.context().interactions().count();
         CHECK(application.context().interactions().keysAsStrings().contains(QStringLiteral("report.export")));
-        CHECK(application.host().deactivate(QStringLiteral("mod.report")));
+        CHECK(application.extensions().deactivateExtension(QStringLiteral("mod.report")));
         CHECK(!application.context().interactions().keysAsStrings().contains(QStringLiteral("report.export")));
-        CHECK(application.host().activate(QStringList(), nullptr).isEmpty());
+        CHECK(application.extensions().activateByEvent(QStringLiteral("onStartupFinished"), QStringList()).isEmpty());
         CHECK(application.context().interactions().keysAsStrings().contains(QStringLiteral("report.export")));
         CHECK(application.context().interactions().count() == actionsBefore);
-        CHECK(application.host().activate(QStringList(), nullptr).isEmpty());
+        CHECK(application.extensions().activateByEvent(QStringLiteral("onStartupFinished"), QStringList()).isEmpty());
         CHECK(application.context().interactions().count() == actionsBefore);
         CHECK(fakeReportHost.installed());
         fprintf(stdout, "[ok] 卸载并重激活 report 模块后 report.export 恢复，且不叠加\n");
@@ -332,7 +330,7 @@ int main(int argc, char **argv)
     {
         Intent ping;
         ping.op = QStringLiteral("probe.ping");
-        const auto pong = application.host().execute(ping);
+        const auto pong = application.commands().execute(ping);
         CHECK(pong);
         CHECK(pong.value().payload.toString() == QStringLiteral("pong"));
     }
@@ -346,7 +344,7 @@ int main(int argc, char **argv)
         v.params.insert(QStringLiteral("template"),
                         QStringLiteral(R"({"name":"arch_tpl","mode":"bin","layout":"sequential",
                             "segments":[{"name":"a","type":"u8"}]})"));
-        const auto r = application.host().execute(v);
+        const auto r = application.commands().execute(v);
         CHECK(r.ok());
         CHECK(r.value().payload.toMap().value(QStringLiteral("ok")).toBool());
 
@@ -354,14 +352,15 @@ int main(int argc, char **argv)
         Intent bad = v;
         bad.params.insert(QStringLiteral("template"),
                           QStringLiteral(R"({"name":"x","segments":[{"name":"a","type":"u8"}]})"));
-        const auto rb = application.host().execute(bad);
+        const auto rb = application.commands().execute(bad);
         CHECK(rb.ok()); // 意图本身成功执行
         CHECK(!rb.value().payload.toMap().value(QStringLiteral("ok")).toBool());
         CHECK(!rb.value().payload.toMap().value(QStringLiteral("issues")).toStringList().isEmpty());
     }
     fprintf(stdout, "[ok] 协议模块意图接入宿主分发：protocol.validate 经 host.execute 可执行\n");
 
-    ToolboxHub &toolbox = application.host().toolbox();
+    ExtensionRegistry &toolbox = (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+        application.context().registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)));
     // 断言语义（关键格式已装入）而非硬编码总数——加一个格式驱动不该让契约测试变红。
     CHECK(toolbox.drivers().size() >= 3);
     CHECK(toolbox.contains(QStringLiteral("csv")));
@@ -383,8 +382,7 @@ int main(int argc, char **argv)
     CHECK(toolbox.driversByDomain(Domain::General).size() >= 2); // CSV + 自定义协议
     fprintf(stdout, "[arch] packs=%d drivers=%d parsers=%d domains=%lld auto=%lld ap=%lld gen=%lld\n",
             (int)toolbox.packs.count(), (int)toolbox.drivers().size(), (int)toolbox.parsers().size(),
-            (long long)toolbox.domains().size(),
-            (long long)toolbox.driversByDomain(Domain::Automotive).size(),
+            (long long)toolbox.domains().size(), (long long)toolbox.driversByDomain(Domain::Automotive).size(),
             (long long)toolbox.driversByDomain(Domain::Autopilot).size(),
             (long long)toolbox.driversByDomain(Domain::General).size());
     CHECK(toolbox.driversByDomain(Domain::Autopilot).size() == 2);
@@ -402,7 +400,8 @@ int main(int argc, char **argv)
 
     // 外部插件扫描（本轮预留入口）：空目录返回空报告，不报错、不影响内置格式。
     const int formatsBeforeScan = toolbox.drivers().size();
-    nextpilot::plotscope::ext::PluginScanReport scan = nextpilot::plotscope::ext::scanExternalPlugins(toolbox, dir.path());
+    nextpilot::plotscope::ext::PluginScanReport scan =
+        nextpilot::plotscope::ext::scanExternalPlugins(toolbox, dir.path());
     CHECK(scan.discovered.isEmpty());
     CHECK(toolbox.drivers().size() == formatsBeforeScan); // 扫描未改动工具箱
     fprintf(stdout, "[ok] 模块(3) 与工具箱(%d 格式驱动) 分离装载；自注册 + 后缀推断 + 插件扫描入口就绪\n",
@@ -513,17 +512,32 @@ int main(int argc, char **argv)
         // headless 断言随通道删除迁移到 GUI 面（test_gui 3b/3c：IViewsService 读回
         // automotive.canBrowser，owner == "automotive"）。
 
-        // UI 插槽：壳级页/组在 host 层 ShellContributions 唯一声明；业务页/组由模块
-        // onAttach 自声明，headless 不调 onAttach，因此这里只看到壳的文件/视图两页。
-        const auto &slotReg = application.host().uiSlots();
-        // 壳级页面：开始（产品级聚合页，暂留壳）/ 文件 / 视图（业务页在 GUI 激活
-        // 模块后出现，见 test_gui）。
-        CHECK(slotReg.slotsOfKind(SlotKind::RibbonPage).size() == 3);
-        for (const char *p : {"ribbon.page.home", "ribbon.page.file", "ribbon.page.view"})
-            CHECK(slotReg.slot(QString::fromLatin1(p)) != nullptr);
-        // 探针动作挂到绘图页"曲线与轴"组（该组由 PlotModule 在 GUI 侧声明；
-        // headless 下无此槽，探针动作计入 unbound——GUI 装配时再校验归属）。
-        CHECK(slotReg.boundActionCount() >= 0);
+        // Ribbon 页/组：壳级 3 页由 host::shellContributes() 声明，业务 6 页由各模块
+        // contributes 声明——都落同一张 contributes 数据面（VSCode 扩展点口径）。
+        const auto *ext = static_cast<const nextpilot::plotscope::registry::ExtensionRegistry *>(
+            application.context().registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension));
+        CHECK(ext != nullptr);
+        if (ext)
+        {
+            const auto pages = ext->ribbonPages();
+            // 模块已统一按内部扩展处理（2026-11-28 裁决）：激活即应用 contributes，
+            // headless 下 9 个页全部在——壳级 3（开始/文件/视图）+ 业务 6（数据/绘图/
+            // 脚本/协议/分析/报告），精确集合断言，不用阈值。
+            CHECK(pages.size() == 9);
+            for (const char *p :
+                 {"ribbon.page.home", "ribbon.page.file", "ribbon.page.view", "ribbon.page.data", "ribbon.page.plot",
+                  "ribbon.page.script", "ribbon.page.protocol", "ribbon.page.analysis", "ribbon.page.report"})
+            {
+                bool found = false;
+                for (const auto &page : pages)
+                    if (page.id == QString::fromLatin1(p))
+                    {
+                        found = true;
+                        break;
+                    }
+                CHECK(found);
+            }
+        }
 
         // 挂载即数据：新包不改注册表/宿主——填一份清单 mount 进去，unmount 原子撤。
         Pack customPack;
@@ -532,45 +546,37 @@ int main(int argc, char **argv)
         customPack.docs.append(
             {QStringLiteral("custom.doc"), QStringLiteral("自定义能力"), QStringLiteral("docs/custom.md"), QString()});
         CHECK(toolbox.mount(std::move(customPack)));
-        CHECK(toolbox.docs.count() == 6); // 新包条目已进表
-        CHECK(toolbox.unmount(QStringLiteral("pack.custom")));    // 按包原子撤销
+        CHECK(toolbox.docs.count() == 6);                      // 新包条目已进表
+        CHECK(toolbox.unmount(QStringLiteral("pack.custom"))); // 按包原子撤销
         CHECK(toolbox.docs.count() == 5);
         fprintf(stdout, "[ok] 工具箱：机制唯一（Registry<T>）/ 内容全是数据 / mount-unmount 按包原子装卸\n");
     }
 
-    // 1b) 死插槽检查（D13 / 验收第 15 条）。
+    // 1b) 页/组命名契约（D13 / 验收第 15 条）。
     //
-    // 注册表只承载 RibbonPage / RibbonGroup 两类有真实消费者的容器；
-    // 旧 DockPanel / Canvas / Menu 三类零消费者槽已删除。遍历全部已声明槽：
-    // 任何 kind 不在白名单、或 area 不属于 ribbon.* 命名的槽都视为死槽，即失败。
+    // 页/组只是 contributes 数据（ribbonPages/ribbonGroups），不再另立槽位表：
+    // 每条页/组 id 必须落在 ribbon.* 命名空间，旧方位名/菜单名不得冒充页或组。
     {
-        const auto &slotReg = application.host().uiSlots();
-        for (const UiSlot &s : slotReg.allSlots())
+        const auto *ext = static_cast<const nextpilot::plotscope::registry::ExtensionRegistry *>(
+            application.context().registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension));
+        CHECK(ext != nullptr);
+        if (ext)
         {
-            CHECK(s.kind == SlotKind::RibbonPage || s.kind == SlotKind::RibbonGroup);
-            CHECK(s.slotId.startsWith(QStringLiteral("ribbon.")));
+            for (const auto &page : ext->ribbonPages())
+            {
+                CHECK(page.id.startsWith(QStringLiteral("ribbon.")));
+                for (const auto &group : ext->ribbonGroupsOf(page.id))
+                    CHECK(group.id.startsWith(QStringLiteral("ribbon.")));
+            }
         }
-
-        // 旧方位名 / 菜单名不得再作为插槽存在（区域走 Region 枚举，不进注册表）。
-        for (const char *dead : {"dock.left", "dock.right", "dock.bottom", "dock.diagnostics",
-                                 "canvas.center", "canvas.tool", "menu.plot"})
-            CHECK(slotReg.slot(QString::fromLatin1(dead)) == nullptr);
-
-        // 注：headless 不调模块 onAttach，业务组槽未声明，工具箱动作在此计入未归属，
-        // 故这里只能查"槽 kind/area 白名单 + 旧方位名归零"。真正的"零消费者检查"
-        // （声明了页必须有组、声明了组必须有动作/子组）在 GUI 全装配后的
-        // test_gui.cpp 里做——那里模块已 onAttach，消费者可见。
-
-        fprintf(
-            stdout,
-            "[ok] 死插槽检查（headless）：仅 RibbonPage/RibbonGroup 入表，旧 Dock/Canvas/Menu 槽归零；零消费者检查见 test_gui\n");
+        fprintf(stdout, "[ok] 页/组命名契约（headless）：页与组只以 ribbon.* 声明；零消费者检查见 test_gui\n");
     }
 
     // 2) 意图执行：CSV 扩展产出 Dataset（一张 CSV = 一张表）
-    Result<IntentResult> loaded = application.host().execute(loadIntent(csv));
+    Result<IntentResult> loaded = application.commands().execute(loadIntent(csv));
     assert(loaded);
     const DatasetId id = loaded.value().payload.toInt();
-    const Dataset *ds = application.data().get(id);
+    const Dataset *ds = plotscope_test::datasetHub(application.context()).get(id);
     assert(ds != nullptr);
 
     // 2a-0) 归并的**行为锁**：CSV 必须走统一摄取管道，
@@ -609,8 +615,7 @@ int main(int argc, char **argv)
     // 2c) Rust kernel 是数据地基：C++ 只持句柄，算子与缓存全部委托 Rust C ABI。
     assert(ds->nativeHandle() != nullptr); // 数据本体由 Rust PsDataset 持有
     // LOD 抽稀：把 3 点压到 2 个像素桶，Rust 返回 (x,min,max) 三元组。
-    const auto lod = ds->lodMinMax(QStringLiteral("demo"), QStringLiteral("roll"),
-                                   0, 2000000000, 2);
+    const auto lod = ds->lodMinMax(QStringLiteral("demo"), QStringLiteral("roll"), 0, 2000000000, 2);
     assert(!lod.isEmpty() && lod.size() <= 2);
     fprintf(stdout, "[ok] LOD 抽稀在 Rust 侧完成（%d 个三元组）\n", int(lod.size()));
     // 统计算子（ps_stats_series）：roll = 1.0/1.5/2.0，均值 1.5、最小 1、最大 2。
@@ -634,8 +639,7 @@ int main(int argc, char **argv)
         const bool cacheSaved = ds->saveCache(cachePath, fi.size(), fi.lastModified().toMSecsSinceEpoch());
         assert(cacheSaved);
         QString cacheErr;
-        auto restored = Dataset::loadCache(cachePath, fi.size(),
-                                           fi.lastModified().toMSecsSinceEpoch(), &cacheErr);
+        auto restored = Dataset::loadCache(cachePath, fi.size(), fi.lastModified().toMSecsSinceEpoch(), &cacheErr);
         assert(restored.has_value());
         assert(restored->nativeHandle() != nullptr);
         assert(restored->tableCount() == 1);
@@ -643,8 +647,7 @@ int main(int argc, char **argv)
         assert(rch.has_value() && rch->size() == 3);
         assert(std::fabs(rch->value.at(1) - 1.5) < 1e-9);
         // 指纹不匹配应过期（size+1）。
-        auto stale = Dataset::loadCache(cachePath, fi.size() + 1,
-                                        fi.lastModified().toMSecsSinceEpoch());
+        auto stale = Dataset::loadCache(cachePath, fi.size() + 1, fi.lastModified().toMSecsSinceEpoch());
         assert(!stale.has_value());
         fprintf(stdout, "[ok] ps-cache 指纹命中还原 + 指纹过期失效\n");
     }
@@ -659,14 +662,13 @@ int main(int argc, char **argv)
         ui.op = QStringLiteral("data.load");
         ui.params[QStringLiteral("path")] = ulg;
         ui.params[QStringLiteral("format")] = QStringLiteral("ulog");
-        Result<IntentResult> uloaded = application.host().execute(ui);
+        Result<IntentResult> uloaded = application.commands().execute(ui);
         if (!uloaded)
-            fprintf(stderr, "[diag] ULog 加载失败: %s / %s\n",
-                    uloaded.error().code.toUtf8().constData(),
+            fprintf(stderr, "[diag] ULog 加载失败: %s / %s\n", uloaded.error().code.toUtf8().constData(),
                     uloaded.error().message.toUtf8().constData());
         assert(uloaded);
         const DatasetId uid = uloaded.value().payload.toInt();
-        const Dataset *uds = application.data().get(uid);
+        const Dataset *uds = plotscope_test::datasetHub(application.context()).get(uid);
         assert(uds != nullptr);
         assert(uds->format() == QStringLiteral("ulog"));
 
@@ -721,8 +723,8 @@ int main(int argc, char **argv)
             QString ce;
             // 缓存按 (源文件, 解析器) 粒度落盘：<source>.<parserId>.psc。
             // 同一份源喂多个解析器时各有各的缓存，不会互相覆盖。
-            auto restored = Dataset::loadCache(ulg + QStringLiteral(".ulog.psc"),
-                                               fi.size(), fi.lastModified().toMSecsSinceEpoch(), &ce);
+            auto restored = Dataset::loadCache(ulg + QStringLiteral(".ulog.psc"), fi.size(),
+                                               fi.lastModified().toMSecsSinceEpoch(), &ce);
             assert(restored.has_value());
             assert(restored->table(QStringLiteral("sensor")) != nullptr);
             assert(restored->table(QStringLiteral("sensor"))->rowCount() == rows);
@@ -731,7 +733,7 @@ int main(int argc, char **argv)
     }
 
     // 3) 意图执行：plot 模块按 table.column 编译出 PlotSpec
-    Result<IntentResult> rendered = application.host().execute(renderIntent(id, QStringLiteral("demo.pitch")));
+    Result<IntentResult> rendered = application.commands().execute(renderIntent(id, QStringLiteral("demo.pitch")));
     assert(rendered);
     const QVariantMap spec = rendered.value().payload.toMap();
     assert(spec.value(QStringLiteral("type")).toString() == QStringLiteral("timeseries"));
@@ -754,7 +756,7 @@ int main(int argc, char **argv)
 
         application.recorder().clear();
         application.recorder().setRecording(true);
-        Result<IntentResult> sr = application.host().execute(runScript);
+        Result<IntentResult> sr = application.commands().execute(runScript);
         application.recorder().setRecording(false);
         assert(sr);
         fprintf(stdout, "[ok] Lua 脚本通过 ps 门面执行成功（headless，无 QWidget）\n");
@@ -768,14 +770,14 @@ int main(int argc, char **argv)
 
         // 3d) 回放：移除脚本数据集后重放 Job，得到相同 PlotSpec —— 闭环成立。
         //     稳定 id=100 让回放与会话状态无关，不影响主流程的 id=0 数据集。
-        application.data().remove(100);
-        assert(application.data().get(100) == nullptr);
-        assert(application.data().get(id) != nullptr); // 主数据集仍在
+        plotscope_test::datasetHub(application.context()).remove(100);
+        assert(plotscope_test::datasetHub(application.context()).get(100) == nullptr);
+        assert(plotscope_test::datasetHub(application.context()).get(id) != nullptr); // 主数据集仍在
         int replayedId = -1;
         QVariantMap replayedSpec;
         for (int i = 0; i < recorded.size(); ++i)
         {
-            Result<IntentResult> rr = application.host().execute(recorded.at(i));
+            Result<IntentResult> rr = application.commands().execute(recorded.at(i));
             assert(rr);
             if (recorded.at(i).op == QStringLiteral("data.load"))
                 replayedId = rr.value().payload.toInt();
@@ -792,10 +794,14 @@ int main(int argc, char **argv)
     //     recent 自动记录 / export 导出活动通道 / clearCache / reload。
     //     全部走宿主系统级 handler，headless 下也能执行。
     {
-        auto mk = [](const QString &op) { Intent i; i.op = op; return i; };
+        auto mk = [](const QString &op) {
+            Intent i;
+            i.op = op;
+            return i;
+        };
         // data.load 成功后自动记入最近文件（settings 持久化）。
         Intent recent = mk(QStringLiteral("data.recent"));
-        Result<IntentResult> rr = application.host().execute(recent);
+        Result<IntentResult> rr = application.commands().execute(recent);
         CHECK(rr);
         const QStringList recents = rr.value().payload.toStringList();
         CHECK(recents.contains(csv));
@@ -806,57 +812,56 @@ int main(int argc, char **argv)
         Intent exp = mk(QStringLiteral("data.export"));
         exp.params[QStringLiteral("dataset")] = id;
         exp.params[QStringLiteral("path")] = outCsv;
-        Result<IntentResult> er = application.host().execute(exp);
+        Result<IntentResult> er = application.commands().execute(exp);
         if (!er)
-            fprintf(stderr, "[diag] data.export 失败: %s / %s\n",
-                    er.error().code.toUtf8().constData(),
+            fprintf(stderr, "[diag] data.export 失败: %s / %s\n", er.error().code.toUtf8().constData(),
                     er.error().message.toUtf8().constData());
         CHECK(er);
         CHECK(QFile::exists(outCsv));
-        { QFile f(outCsv);
-          CHECK(f.open(QIODevice::ReadOnly | QIODevice::Text));
-          CHECK(QString::fromUtf8(f.readAll()).contains(QStringLiteral("time")));
-          f.close(); }
+        {
+            QFile f(outCsv);
+            CHECK(f.open(QIODevice::ReadOnly | QIODevice::Text));
+            CHECK(QString::fromUtf8(f.readAll()).contains(QStringLiteral("time")));
+            f.close();
+        }
         fprintf(stdout, "[ok] data.export：经 Dataset::channel 取数写出 CSV（有界抽稀）\n");
 
         // data.reload：重载活动源，重新走 data.load（有 sources 支撑）。
-        application.context().setActiveSourceId(application.context().sources().ids().first());
+        application.context().setActiveSourceId(plotscope_test::sourceHub(application.context()).ids().first());
         Intent rel = mk(QStringLiteral("data.reload"));
-        Result<IntentResult> rer = application.host().execute(rel);
+        Result<IntentResult> rer = application.commands().execute(rel);
         if (!rer)
-            fprintf(stderr, "[diag] data.reload 失败: %s / %s\n",
-                    rer.error().code.toUtf8().constData(),
+            fprintf(stderr, "[diag] data.reload 失败: %s / %s\n", rer.error().code.toUtf8().constData(),
                     rer.error().message.toUtf8().constData());
         CHECK(rer);
         fprintf(stdout, "[ok] data.reload：活动源经 data.load 同一路径重载\n");
 
         // data.clearCache：删除 .psc 缓存（无缓存时返回 0 也算成功）。
         Intent cc = mk(QStringLiteral("data.clearCache"));
-        Result<IntentResult> cr = application.host().execute(cc);
+        Result<IntentResult> cr = application.commands().execute(cc);
         CHECK(cr);
         CHECK(cr.value().payload.toInt() >= 0);
-        fprintf(stdout, "[ok] data.clearCache：解析缓存清理成功（清掉 %d 个）\n",
-                cr.value().payload.toInt());
+        fprintf(stdout, "[ok] data.clearCache：解析缓存清理成功（清掉 %d 个）\n", cr.value().payload.toInt());
 
         // data.remove：无效 id 明确失败（不误删真实源）；有效路径在 GUI 垃圾桶处验证。
         {
             Intent rr = mk(QStringLiteral("data.remove"));
             rr.params[QStringLiteral("id")] = -9999;
-            Result<IntentResult> rm = application.host().execute(rr);
+            Result<IntentResult> rm = application.commands().execute(rr);
             CHECK(!rm);
             fprintf(stdout, "[ok] data.remove：无效源 id 明确失败，不误删\n");
         }
 
         // --- 工作区数据源配置：data.load 自动记录 + workspace 意图 ---
         {
-using namespace nextpilot::plotscope::foundation;
-using namespace nextpilot::plotscope::dataset;
-using namespace nextpilot::plotscope::intent;
-using namespace nextpilot::plotscope::uischema;
-using namespace nextpilot::plotscope::registry;
-using namespace nextpilot::plotscope::parser;
-namespace parser = nextpilot::plotscope::parser; // 限定名 parser:: 需别名
-using namespace nextpilot::plotscope::context;
+            using namespace nextpilot::plotscope::foundation;
+            using namespace nextpilot::plotscope::dataset;
+            using namespace nextpilot::plotscope::intent;
+            using namespace nextpilot::plotscope::uischema;
+            using namespace nextpilot::plotscope::registry;
+            using namespace nextpilot::plotscope::parser;
+            namespace parser = nextpilot::plotscope::parser; // 限定名 parser:: 需别名
+            using namespace nextpilot::plotscope::context;
             // data.load（上面已成功加载 csv）应已把来源记入 ws/data/sources。
             WorkspaceDataConfig cfg = WorkspaceDataConfig::load(application.context().settings());
             CHECK(!cfg.sources.isEmpty());
@@ -895,33 +900,32 @@ using namespace nextpilot::plotscope::context;
             fprintf(stdout, "[ok] 派生配方只存算子+参数，不存结果数组\n");
 
             // data.workspace.list / save：可读、可 flush。
-            Result<IntentResult> wl = application.host().execute(mk(QStringLiteral("data.workspace.list")));
+            Result<IntentResult> wl = application.commands().execute(mk(QStringLiteral("data.workspace.list")));
             CHECK(wl);
             CHECK(!wl.value().payload.toByteArray().isEmpty());
-            Result<IntentResult> ws = application.host().execute(mk(QStringLiteral("data.workspace.save")));
+            Result<IntentResult> ws = application.commands().execute(mk(QStringLiteral("data.workspace.save")));
             CHECK(ws);
             fprintf(stdout, "[ok] data.workspace.list/save：配置可读可落盘\n");
 
             // data.workspace.restore：重放 data.load（record=false 不重复记录）。
             const int sourcesBefore = cfg.sources.size();
-            Result<IntentResult> wr = application.host().execute(mk(QStringLiteral("data.workspace.restore")));
+            Result<IntentResult> wr = application.commands().execute(mk(QStringLiteral("data.workspace.restore")));
             CHECK(wr);
             const QVariantMap stat = wr.value().payload.toMap();
             CHECK(stat.value(QStringLiteral("sources")).toInt() >= 1);
             // 恢复不能把源重复记进配置（record=false 生效）。
-            const WorkspaceDataConfig afterRestore =
-                WorkspaceDataConfig::load(application.context().settings());
+            const WorkspaceDataConfig afterRestore = WorkspaceDataConfig::load(application.context().settings());
             CHECK(afterRestore.sources.size() == sourcesBefore);
             fprintf(stdout, "[ok] data.workspace.restore：重放 data.load，不重复记录源\n");
         }
     }
 
     // 4) 卸载隔离：关掉绘图模块后，CSV 仍能加载，数据不消失
-    CHECK(application.host().deactivate(QStringLiteral("mod.plot")));
-    CHECK(!application.host().isActive(QStringLiteral("mod.plot")));
-    Result<IntentResult> stillLoads = application.host().execute(loadIntent(csv));
+    CHECK(application.extensions().deactivateExtension(QStringLiteral("mod.plot")));
+    CHECK(!application.extensions().isActivated(QStringLiteral("mod.plot")));
+    Result<IntentResult> stillLoads = application.commands().execute(loadIntent(csv));
     assert(stillLoads);
-    assert(application.data().get(id) != nullptr);
+    assert(plotscope_test::datasetHub(application.context()).get(id) != nullptr);
     fprintf(stdout, "[ok] 卸载 plot 模块后 CSV 仍可用，数据未丢失\n");
 
     // 5) 从工具箱撤销 CSV 驱动后，data.load format=csv 不再可执行（能力随注册表撤销）。
@@ -931,7 +935,7 @@ using namespace nextpilot::plotscope::context;
     // M2.8：toolbox.count() 已改为 RegistryNode 口径（packs 表数，diag.registries 用）；
     // 这里的本意是"恰好剩一个驱动（ulog）"，改用 drivers().size() 保持原断言语义。
     CHECK(toolbox.drivers().size() == 5); // 剩 ulog + mdf4 + blf + apbin + rosbag2（csv 及其包已原子撤销）
-    Result<IntentResult> noHandler = application.host().execute(loadIntent(csv));
+    Result<IntentResult> noHandler = application.commands().execute(loadIntent(csv));
     CHECK(!noHandler);
     CHECK(noHandler.error().code == QStringLiteral("eformat"));
     fprintf(stdout, "[ok] 从工具箱撤销 CSV 驱动后能力被精确撤销（eformat）\n");
@@ -944,12 +948,12 @@ using namespace nextpilot::plotscope::context;
         ui.op = QStringLiteral("data.load");
         ui.params[QStringLiteral("path")] = ulg;
         ui.params[QStringLiteral("format")] = QStringLiteral("ulog");
-        Result<IntentResult> stillLoads = application.host().execute(ui); // CSV 已撤，ULog 仍在
+        Result<IntentResult> stillLoads = application.commands().execute(ui); // CSV 已撤，ULog 仍在
         CHECK(stillLoads);
         CHECK(toolbox.unregisterDriver(QStringLiteral("ulog")));
         // 注意：撤销 csv 时已按包原子撤掉 pack.common（csv + custom-protocol），
         // 这里无需也不能再单独撤 custom-protocol。
-        Result<IntentResult> noUlog = application.host().execute(ui);
+        Result<IntentResult> noUlog = application.commands().execute(ui);
         CHECK(!noUlog && noUlog.error().code == QStringLiteral("eformat"));
         // M2.8：count() 已改 packs 口径，此处断言"驱动全撤"改用 drivers().size()。
         CHECK(toolbox.drivers().size() == 4); // 只剩 mdf4 + blf + apbin + rosbag2
@@ -1025,8 +1029,8 @@ using namespace nextpilot::plotscope::context;
                 Dataset::kDefaultWindowPoints);
 
         // LOD：20 万行压到 800 个像素桶，三元组数恒定在 px 量级。
-        const auto blod = big.lodMinMax(QStringLiteral("trace"), QStringLiteral("sig"),
-                                        traceFirstNs, traceLastNs, /*px=*/800);
+        const auto blod =
+            big.lodMinMax(QStringLiteral("trace"), QStringLiteral("sig"), traceFirstNs, traceLastNs, /*px=*/800);
         assert(!blod.isEmpty() && blod.size() <= 800);
         fprintf(stdout, "[ok] 20 万行 LOD 抽稀到 %d 个三元组（px 有界）\n", int(blod.size()));
     }
@@ -1058,8 +1062,7 @@ using namespace nextpilot::plotscope::context;
         nextpilot::plotscope::ext::NmeaMessageParser p;
         CHECK(p.templateCount() >= 3);
         // 标准 GGA 句（校验和 47 与 payload 自洽）。
-        const QByteArray gga =
-            "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
+        const QByteArray gga = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
         DecodedFrame f;
         CHECK(p.parse(gga, f));
         CHECK(f.protocol == QStringLiteral("nmea"));
@@ -1087,8 +1090,7 @@ using namespace nextpilot::plotscope::context;
         CHECK(p.parse(gga, f2));
         CHECK(f2.unknown);
         // parse RMC → 能用新模板解出 speed 字段。
-        const QByteArray rmc =
-            "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,,,*3D\r\n";
+        const QByteArray rmc = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,,,*3D\r\n";
         DecodedFrame f3;
         CHECK(p.parse(rmc, f3));
         CHECK(!f3.unknown);
@@ -1101,12 +1103,11 @@ using namespace nextpilot::plotscope::context;
 
         // param() 点分嵌套 + 缺省回退：不存在的键返回 fallback，绝不取全局。
         QJsonObject nested;
-        nested.insert(QStringLiteral("time"),
-                      QJsonObject{{QStringLiteral("mode"), QStringLiteral("column")}});
+        nested.insert(QStringLiteral("time"), QJsonObject{{QStringLiteral("mode"), QStringLiteral("column")}});
         CHECK(p.configure(nested, nullptr));
         CHECK(p.param(QStringLiteral("time.mode")).toString() == QStringLiteral("column"));
-        CHECK(p.param(QStringLiteral("missing.key"), QStringLiteral("fallback")).toString()
-              == QStringLiteral("fallback"));
+        CHECK(p.param(QStringLiteral("missing.key"), QStringLiteral("fallback")).toString() ==
+              QStringLiteral("fallback"));
         fprintf(stdout, "[ok] 协议参数：param() 支持点分嵌套 + 缺省回退，参数只在实例内生效\n");
     }
 
@@ -1184,7 +1185,7 @@ using namespace nextpilot::plotscope::context;
         CHECK(!reg.insert(QStringLiteral("c"), 3));
         CHECK(!reg.remove(QStringLiteral("a")));
         reg.clear();
-        CHECK(reg.count() == 2);              // clear 被冻结拒绝
+        CHECK(reg.count() == 2); // clear 被冻结拒绝
         CHECK(reg.value(QStringLiteral("a"), 0) == 1);
         CHECK(reg.keys().size() == 2);
 
@@ -1195,9 +1196,11 @@ using namespace nextpilot::plotscope::context;
         ServiceLocator svc;
         int dummy = 42;
         CHECK(svc.registerService(QStringLiteral("domain.service.test.value"), &dummy, QStringLiteral("int")));
-        CHECK(!svc.registerService(QStringLiteral("domain.service.test.value"), &dummy, QStringLiteral("int"))); // 重复拒绝
+        CHECK(!svc.registerService(QStringLiteral("domain.service.test.value"), &dummy,
+                                   QStringLiteral("int"))); // 重复拒绝
         CHECK(svc.service<int>(QStringLiteral("domain.service.test.value"), QStringLiteral("int")) == &dummy);
-        CHECK(svc.service<int>(QStringLiteral("domain.service.test.value"), QStringLiteral("double")) == nullptr); // 类型不符
+        CHECK(svc.service<int>(QStringLiteral("domain.service.test.value"), QStringLiteral("double")) ==
+              nullptr); // 类型不符
         CHECK(svc.count() == 1);
 
         // D12 headless NullContributionSink：只校验不呈现。合法包零错误；坏包暴露问题。
@@ -1206,13 +1209,16 @@ using namespace nextpilot::plotscope::context;
         using nextpilot::plotscope::registry::UiAction;
         Pack good;
         good.id = QStringLiteral("pack.null-test");
-        UiAction ua; ua.id = QStringLiteral("a.test"); ua.label = QStringLiteral("测试");
+        UiAction ua;
+        ua.id = QStringLiteral("a.test");
+        ua.label = QStringLiteral("测试");
         good.uiActions << ua;
         QStringList errs;
         CHECK(NullContributionSink::accept(good, &errs));
         CHECK(errs.isEmpty());
-        Pack bad;                                    // 无 id + 空 id 贡献 → 应被拒
-        UiAction badUa; badUa.id.clear();
+        Pack bad; // 无 id + 空 id 贡献 → 应被拒
+        UiAction badUa;
+        badUa.id.clear();
         bad.uiActions << badUa;
         CHECK(!NullContributionSink::accept(bad, &errs));
         CHECK(errs.size() >= 2);
@@ -1228,7 +1234,8 @@ using namespace nextpilot::plotscope::context;
         // 对话框物理位置：必须在 modules/protocol/gui，不在 gui/shell。
         CHECK(
             QFile::exists(srcRoot + QStringLiteral("/src/application/modules/protocol/gui/ProtocolEditorDialog.cpp")));
-        CHECK(QFile::exists(srcRoot + QStringLiteral("/src/application/modules/protocol/gui/ProtocolInspectorDialog.cpp")));
+        CHECK(QFile::exists(srcRoot +
+                            QStringLiteral("/src/application/modules/protocol/gui/ProtocolInspectorDialog.cpp")));
         CHECK(!QFile::exists(srcRoot + QStringLiteral("/src/application/gui/shell/ProtocolEditorDialog.cpp")));
         CHECK(!QFile::exists(srcRoot + QStringLiteral("/src/application/gui/shell/ProtocolInspectorDialog.cpp")));
         // ps_gui 的源文件清单不再含任何协议对话框（外壳不编译业务 UI）。
@@ -1247,7 +1254,7 @@ using namespace nextpilot::plotscope::context;
     {
         App isolated{};
         CHECK(isolated.startup(true).isEmpty());
-        CHECK(isolated.host().isActive(QStringLiteral("mod.data")));
+        CHECK(isolated.extensions().isActivated(QStringLiteral("mod.data")));
 
         const int before{isolated.context().interactions().count()};
         Result<QVariant> live{QVariant()};
@@ -1255,13 +1262,13 @@ using namespace nextpilot::plotscope::context;
                                                                    live));
         CHECK(!live.ok());
 
-        CHECK(isolated.host().deactivate(QStringLiteral("mod.data")));
+        CHECK(isolated.extensions().deactivateExtension(QStringLiteral("mod.data")));
         CHECK(isolated.context().interactions().count() == before - 1);
         Result<QVariant> gone{QVariant()};
         CHECK(!isolated.context().interactions().dispatchViewAction(QStringLiteral("data.table.open"), QVariantMap(),
                                                                     gone));
 
-        CHECK(isolated.host().activate().isEmpty());
+        CHECK(isolated.extensions().activateByEvent(QStringLiteral("onStartupFinished"), QStringList()).isEmpty());
         CHECK(isolated.context().interactions().count() == before);
         Result<QVariant> back{QVariant()};
         CHECK(isolated.context().interactions().dispatchViewAction(QStringLiteral("data.table.open"), QVariantMap(),
@@ -1270,7 +1277,7 @@ using namespace nextpilot::plotscope::context;
 
         // 命令表注销闭环：plot 的命令在 initialize() 注册（不经过 if(ui)），headless 可测。
         // 卸载后 executeCommand 返回 E_NO_COMMAND，重激活后恢复。
-        auto *hostServices = isolated.host().services();
+        auto *hostServices = &isolated.services();
         CHECK(hostServices != nullptr);
         auto *cmds =
             hostServices->getService<nextpilot::plotscope::workbench::ICommands>(QStringLiteral("vscode.commands"));
@@ -1282,21 +1289,15 @@ using namespace nextpilot::plotscope::context;
             CHECK(cmds->executeCommand(id, QVariantMap()).error().code != QStringLiteral("E_NO_COMMAND"));
 
         // 卸载摘净声明式贡献；重激活不重复灌入。
-        CHECK(isolated.host().deactivate(QStringLiteral("mod.plot")));
+        CHECK(isolated.extensions().deactivateExtension(QStringLiteral("mod.plot")));
         for (const QString &id : plotCommands)
             CHECK(cmds->executeCommand(id, QVariantMap()).error().code == QStringLiteral("E_NO_COMMAND"));
-        int ownerCount = 0;
-        for (const auto &c : isolated.host().contributions())
-            if (c.owner == QStringLiteral("mod.plot"))
-                ++ownerCount;
-        CHECK(ownerCount == 0);
+        auto *registry = static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+            isolated.context().registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension));
+        CHECK(!registry->isContributionMounted(QStringLiteral("mod.plot")));
 
-        CHECK(isolated.host().activate().isEmpty());
-        ownerCount = 0;
-        for (const auto &c : isolated.host().contributions())
-            if (c.owner == QStringLiteral("mod.plot"))
-                ++ownerCount;
-        CHECK(ownerCount <= 1);
+        CHECK(isolated.extensions().activateByEvent(QStringLiteral("onStartupFinished"), QStringList()).isEmpty());
+        CHECK(registry->isContributionMounted(QStringLiteral("mod.plot")));
         for (const QString &id : plotCommands)
             CHECK(cmds->executeCommand(id, QVariantMap()).error().code != QStringLiteral("E_NO_COMMAND"));
         fprintf(stdout, "[ok] 卸载 plot 后 plot.* 命令注销，重激活后恢复\n");
@@ -1310,7 +1311,7 @@ using namespace nextpilot::plotscope::context;
     // 收尾：先显式拆模块，再让栈上的 fakeReportHost 析构。App 析构时也会 deactivateAll
     // （幂等），但 application 早于 fakeReportHost 声明、晚于它析构——不在这里先拆，
     // ~App 的 deactivateAll 就会对着已析构的 fake host 做虚调用（Debug 下 pure virtual abort）。
-    application.host().deactivateAll();
+    application.stop();
 
     fprintf(stdout, "\n全部架构契约测试通过\n");
     return 0;

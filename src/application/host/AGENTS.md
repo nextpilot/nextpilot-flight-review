@@ -1,15 +1,16 @@
-# AGENTS.md · host/（L3 运行时宿主）
+# AGENTS.md · host/（L3 系统面处理器与装配入口）
 
 > 目录归属权威见 [`../LAYERS.md`](../../LAYERS.md)。
 
 ## 本目录是什么
 
-**运行时编排层**：模块装载/激活（RuntimeHost——模块编译期固定，仅启动期可按配置禁用）、意图执行（IIntentExecutor 实现）、扩展装配机制（Toolbox 装配 + PluginScanner 插件扫描，装配=组合根能力）、系统级意图处理器（DataLoadHandler 等）、模块契约消费方。
+**系统面处理器与装配入口**：扩展装配机制（Toolbox 装配 + PluginScanner 插件扫描，装配=组合根能力）、系统级意图处理器（DataLoadHandler 等）、静态注册表上树、模块契约消费方。
+
+模块装载/激活归装配层 `assembly::ExtensionService`，命令与意图执行归 `command::CommandService`——本层不再持有任何编排对象（原 `RuntimeHost` 已在 M4 退役）。
 
 ## 允许放
 
-- 模块生命周期编排（依赖拓扑装载顺序、失败隔离；模块编译期固定，无运行时卸载产品能力）
-- 意图路由与执行、**系统面**意图处理器（所有模块与外部入口共用的地基能力，如 data.load/data.series/workspace/record——见下方判据）
+- **系统面**意图处理器（所有模块与外部入口共用的地基能力，如 data.load/data.series/workspace/record——见下方判据）
 - 扩展装配入口（registerBuiltinPacks / scanExternalPlugins）
 - 静态注册表上树/装配代码（static 注册表由 host 装配时构造上树）
 
@@ -19,7 +20,8 @@
 - 运行态持有——host 只拿 `AppContext&` 引用，**禁止自建仓库/设置副本**（状态两处分叉 = 上帝类温床）
 - 任何对 shell/、gui/、modules/、toolbox/ 的依赖（含 include）
 - 纯机制工具的**新增**落地（应进 libs；存量 `XlsxBook` 属历史错位，已记录待迁，禁止模仿它新增同类）
-- 模块契约的定义（IModule/ModuleInfo 在 libs/module——host 只消费）
+- 扩展契约的定义（IWorkbenchContribution/IViewsService/IEditorService/IStatusbarService 在
+  libs/workbench——host 只消费；静态描述 ExtensionDescription 在 libs/registry）
 
 ## 意图处理器归属（硬判据，新增 op 必查）
 

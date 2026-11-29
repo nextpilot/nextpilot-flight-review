@@ -6,6 +6,7 @@
 #include "ProblemsPanel.h"
 
 #include "IViewsService.h"
+#include "ViewRegistry.h"
 #include "InstantiationService.h"
 
 // 注册半（复审必修 2）：工厂实现留 gui/views、经头文件导出，本 TU 在 gui 层
@@ -18,8 +19,9 @@ bool installBuiltinWorkbenchViewProviders(instantiation::InstantiationService *s
 {
     if (!services)
         return false;
-    auto *views =
-        services->getService<nextpilot::plotscope::workbench::IViewsService>(QStringLiteral("views.readback"));
+    // 装配口直接落注册表（views.registry）：provider 安装早于壳构建，壳内 ViewsService
+    // 尚未注册（它由 MainWindow 装配时登记）。读回/打开仍经 IViewsService。
+    auto *views = services->getService<nextpilot::plotscope::registry::ViewRegistry>(QStringLiteral("views.registry"));
     if (!views)
         return false;
 

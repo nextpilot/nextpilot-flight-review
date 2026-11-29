@@ -51,12 +51,9 @@ public:
                                       nextpilot::plotscope::registry::ViewRegistry::ViewFactory factory,
                                       const QString &owner) = 0;
 
-    // 打开视图内容（工厂经 registerViewProvider 注册；未注册返回 nullptr）。
-    // 已创建则置前（show/raise）并返回原控件，未创建则经工厂创建（A2b 笔 2a）。
-    virtual QWidget *openView(const QString &viewId,
-                              nextpilot::plotscope::context::AppContext &appCtx,
-                              nextpilot::plotscope::intent::IIntentExecutor &executor,
-                              QWidget *parent) = 0;
+    // 打开视图内容（VSCode 对位 `IViewsService.openView`）：壳侧实现负责
+    // 创建（工厂经 registerViewProvider 注册）与摆放，未注册返回 nullptr。
+    virtual QWidget *openView(const QString &viewId) = 0;
 };
 
 // 纯接口（无 QObject 基类）：registerSingleton 存接口地址，getService static_cast 恒安全。

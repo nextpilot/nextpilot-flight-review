@@ -1,16 +1,32 @@
 #include "WorkbenchServices.h"
+#include "IWorkspace.h"
 #include "SettingsEditorWidget.h"
 #include "ErrorCodes.h"
+#include "ShellContributions.h"
+#include "command/CommandService.h"
 
 #include <QDebug>
 
 namespace nextpilot::plotscope::assembly {
+namespace {
+// A0 §八.2：AppContext 不再对外开 registry 访问器；装配层按 kind 从注册树定位。
+inline nextpilot::plotscope::dataset::DatasetRegistry &datasetHub(nextpilot::plotscope::context::AppContext &c)
+{
+    return *static_cast<nextpilot::plotscope::dataset::DatasetRegistry *>(
+        c.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Dataset));
+}
+inline nextpilot::plotscope::dataset::SourceRegistry &sourceHub(nextpilot::plotscope::context::AppContext &c)
+{
+    return *static_cast<nextpilot::plotscope::dataset::SourceRegistry *>(
+        c.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Source));
+}
+} // namespace
 
 // ---- WorkbenchCommandHandler ----
-WorkbenchCommandHandler::WorkbenchCommandHandler(wb::IEditorService &editors,
+WorkbenchCommandHandler::WorkbenchCommandHandler(nextpilot::plotscope::instantiation::InstantiationService &services,
                                                  nextpilot::plotscope::context::AppContext &appCtx,
                                                  intent::IIntentExecutor &executor, QObject *parent)
-    : QObject(parent), m_editors(editors), m_appCtx(appCtx), m_executor(executor)
+    : QObject(parent), m_services(services), m_appCtx(appCtx), m_executor(executor)
 {
 }
 
@@ -24,7 +40,11 @@ foundation::Result<intent::IntentResult> WorkbenchCommandHandler::execute(const 
 {
     // 执行体 = 打开内置 settings 编辑器（普通 editor 页签，无模态对话框）。
     registry::ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
-    QWidget *page = m_editors.openEditor(BuiltinSettingsEditorProvider::viewType(), ref, m_appCtx, m_executor, nullptr);
+    // 服务晚到绑定：装配层 init 早于壳装配，执行时按名取壳注册的编辑器服务。
+    wb::IEditorService *editors = m_services.getService<wb::IEditorService>(QStringLiteral("editor.readback"));
+    if (!editors)
+        return foundation::fail(foundation::err::NoView, QStringLiteral("编辑器服务未装配（editor.readback 缺失）"));
+    QWidget *page = editors->openEditor(BuiltinSettingsEditorProvider::viewType(), ref);
 
     // 编辑器不可用 → 返回错误码，不静默 success（Result 错误传播检测）：
     // 打不开时调用方必须能经 Result.ok() 感知失败，而不是拿到成功结果却无页签。
@@ -59,31 +79,56 @@ foundation::Result<intent::IntentResult> WorkbenchCommandHandler::execute(const 
 }
 
 WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &appCtx,
-                                     nextpilot::plotscope::intent::JobRecorder &recorder, host::RuntimeHost &hostRef,
-                                     QObject *parent)
-    : QObject(parent), m_datasetAccess(appCtx.data(), this), m_sourceAccess(appCtx.sources(), this),
-      m_ingestAccess(appCtx, this), m_recorderAccess(recorder), m_playbackAccess(),
-      m_workspace(m_datasetAccess, m_sourceAccess, m_ingestAccess, m_recorderAccess, m_playbackAccess,
-                  appCtx.settings(), appCtx.derivedHub(),
-                  [&appCtx]() -> QVector<QPair<QString, QString>> {
-                      QVector<QPair<QString, QString>> out;
-                      for (auto *d : appCtx.toolbox().drivers())
-                          if (d)
-                              out.append({d->id(), d->displayName()});
-                      return out;
-                  }),
-      m_commands(
-          [&hostRef](const QString &id, nextpilot::plotscope::intent::IIntentHandler *h) {
-              // commandId == Intent.op：用保留前缀注入 RuntimeHost 系统级池，
-              // 保证执行链仍只有 RuntimeHost::execute 一条（旧 GUI/脚本路径不退化）。
-              hostRef.registerSystemHandler(QStringLiteral("cmd/") + id, h);
+                                     nextpilot::plotscope::intent::JobRecorder &recorder,
+                                     command::CommandService &commands,
+                                     nextpilot::plotscope::context::IngestPipeline &ingest, QObject *parent)
+    : QObject(parent), m_datasetAccess(datasetHub(appCtx), this), m_sourceAccess(sourceHub(appCtx), this),
+      m_ingestAccess(appCtx, ingest, this), m_recorderAccess(recorder), m_playbackAccess(),
+      m_workspace(
+          m_datasetAccess, m_sourceAccess, m_ingestAccess, m_recorderAccess, m_playbackAccess, appCtx.settings(),
+          appCtx.derivedHub(),
+          [&appCtx]() -> QVector<QPair<QString, QString>> {
+              QVector<QPair<QString, QString>> out;
+              for (auto *d : (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                                  appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                                 .drivers())
+                  if (d)
+                      out.append({d->id(), d->displayName()});
+              return out;
           },
-          this),
-      m_scriptCaps(appCtx.interactions(), appCtx, hostRef, &recorder, [&hostRef]() { return hostRef.registeredOps(); }),
-      m_panelsService(appCtx), m_formatHints(appCtx), m_themeService(appCtx, hostRef),
-      m_slotsService(hostRef.uiSlotsMutable()), m_viewsService(m_viewRegistry), m_editorsService(m_viewRegistry),
-      m_configurationService(appCtx.settings(), appCtx.toolbox(), {},
-                             [&hostRef](const QString &key, const QJsonValue &value) {
+          [&appCtx]() {
+              return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                          appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                  .drivers();
+          },
+          [&appCtx]() {
+              return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                          appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                  .parsers();
+          },
+          [&appCtx]() {
+              return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                          appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                  .ids();
+          },
+          [&appCtx](const QString &viewId) {
+              return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                          appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                  .itemContextsFor(viewId);
+          },
+          [&appCtx](const QString &id) -> const registry::ReportTemplate * {
+              return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                          appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                  .reports.find(id);
+          }),
+      m_commands(commands),
+      m_scriptCaps(appCtx.interactions(), appCtx, commands, &recorder, [&commands]() { return commands.commandIds(); }),
+      m_panelsService(appCtx), m_formatHints(appCtx), m_themeService(appCtx), m_ribbonService(appCtx, m_viewRegistry),
+      m_configurationService(appCtx.settings(),
+                             (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                                 appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension))),
+                             {},
+                             [&commands](const QString &key, const QJsonValue &value) {
                                  // 主题项：设置页写 theme（落盘 app/theme）后，转发 theme.set 让 ThemeManager 经
                                  // 既有 themeChanged 路径换肤；ThemeManager 仍读完整键 app/theme，不新增写入通道。
                                  if (key != QLatin1String("theme") || !value.isString())
@@ -91,13 +136,15 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
                                  intent::Intent t;
                                  t.op = QStringLiteral("theme.set");
                                  t.params[QStringLiteral("theme")] = value.toString();
-                                 const auto themeResult = hostRef.execute(t);
+                                 const auto themeResult = commands.execute(t);
                                  if (!themeResult.ok())
                                      qWarning() << QStringLiteral("ValueChangedHook: theme.set 失败: %1 %2")
                                                        .arg(themeResult.error().code, themeResult.error().message);
                              }),
-      m_settingsEditor(m_configurationService), m_contribInstaller(appCtx, m_slotsService, m_viewRegistry)
+      m_settingsEditor(m_configurationService), m_contribInstaller(appCtx, m_viewRegistry, m_menuRegistry)
 {
+    // vscode.workspace 注入：模块经 ctx.workspace() 读贡献查询面，不接触扩展注册表。
+    appCtx.setWorkspace(&m_workspace);
     // 壳内置 text 最小编辑器：装配层声明 viewType="text"
     // 并注册 provider——零扩展也能打开/编辑/保存。owner="core.text" 是装配层自数据，
     // 不是"壳按 owner 分支"（壳不见 registry，也不解释业务 id）。
@@ -113,8 +160,8 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
         text.selector.append(sel);
         coreDoc.customEditors.append(text);
         m_viewRegistry.declare(coreDoc);
-        m_textEditorDisposable = m_viewRegistry.registerEditorProvider(
-            QStringLiteral("text"), &m_textEditor, QStringLiteral("core.text"));
+        m_textEditorDisposable =
+            m_viewRegistry.registerEditorProvider(QStringLiteral("text"), &m_textEditor, QStringLiteral("core.text"));
     }
     // 壳内置 Settings editor：owner=core.settings 经 registerEditorProvider 的
     // registerEditorProvider 注册（无第二注册面、壳不按 id 特判）。viewType 核过
@@ -148,11 +195,14 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
         openSettings.order = 0;
         coreCfg.commands.append(openSettings);
         coreCfg.configurations = coreBuiltinConfigurations();
-        appCtx.toolbox().mountContribution(coreCfg);
+        (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+             appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+            .mountContribution(coreCfg);
         // 执行体：工作台内置命令 handler（workbench.* 保留前缀独占，扩展 handler 让出）。
         // 同时注册成服务（workbench.commands）：e2e 可断言"命令执行后页签能回答 ResourceRef"。
-        m_workbenchHandler = new WorkbenchCommandHandler(m_editorsService, appCtx, hostRef, this);
-        hostRef.registerSystemHandler(QStringLiteral("@system/workbench"), m_workbenchHandler);
+        m_workbenchHandler = new WorkbenchCommandHandler(m_services, appCtx, commands, this);
+        commands.registerSystemHandler(QStringLiteral("workbench.actions"), m_workbenchHandler,
+                                       {QStringLiteral("workbench.action.openSettings")});
         m_services.registerSingleton(QStringLiteral("workbench.commands"), m_workbenchHandler,
                                      QStringLiteral("assembly"), 1,
                                      nextpilot::plotscope::instantiation::ServiceTypeTag<
@@ -165,10 +215,9 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
     m_services.registerSingleton(
         QStringLiteral("vscode.window"), &m_window, QStringLiteral("assembly"), 1,
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IWindow>::value());
-    // ICommands 是 CommandsAdapter 的第二基类（QObject 在前）。registerSingleton 存 void*、
-    // getService<T> 用 static_cast<T*>(void*) 取回——该转换不做基类偏移调整，
-    // 因此这里必须存【接口子对象地址】而不是派生对象起始地址，否则取回的 ICommands*
-    // 实际指向 QObject 子对象，虚调用全乱。其余服务都是单继承首基类，无此问题。
+    // CommandService 同时实现 ICommands 与 IIntentExecutor（两个基类）。registerSingleton 存
+    // void*、getService<T> 用 static_cast<T*>(void*) 取回，不做基类偏移调整——因此这里必须
+    // 存【接口子对象地址】，而不是派生对象起始地址。
     auto *commandsIface = static_cast<nextpilot::plotscope::workbench::ICommands *>(&m_commands);
     m_services.registerSingleton(
         QStringLiteral("vscode.commands"), commandsIface, QStringLiteral("assembly"), 1,
@@ -179,41 +228,43 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
     // 壳读回三服务（裁定 52441633 §三）：MainWindow::build 用同 id + 同 typeTag 取回。
     m_services.registerSingleton(
         QStringLiteral("panels.readback"), &m_panelsService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::IPanelsService>::value());
+        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IPanelsService>::value());
     m_services.registerSingleton(
         QStringLiteral("format.hints"), &m_formatHints, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::IFormatHints>::value());
+        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IFormatHints>::value());
     m_services.registerSingleton(
         QStringLiteral("theme.readback"), &m_themeService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::IThemeService>::value());
-    // 槽位表服务（裁定 52442006 Step 2）：壳读写唯一通道。
+        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IThemeService>::value());
+    // Ribbon 页/组贡献读回（contributes.ribbonPages/ribbonGroups）：壳经 IRibbonService 只读。
     m_services.registerSingleton(
-        QStringLiteral("slots.binding"), &m_slotsService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::ISlotsService>::value());
-    // 视图注册表（Step 5）：写面给装配层内部（ExtensionActivationService 经
+        QStringLiteral("ribbon.readback"), &m_ribbonService, QStringLiteral("assembly"), 1,
+        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IRibbonService>::value());
+    // 视图注册表（Step 5）：写面给装配层内部（ExtensionService 经
     // getService<ViewRegistry> 灌数），读/打开面给壳（IViewsService）。
     m_services.registerSingleton(
         QStringLiteral("views.registry"), &m_viewRegistry, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::registry::ViewRegistry>::value());
-    m_services.registerSingleton(
-        QStringLiteral("views.readback"), &m_viewsService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::IViewsService>::value());
+        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::registry::ViewRegistry>::value());
     // 编辑器读回：写面复用 views.registry（ViewRegistry），读/打开面给壳。
-    m_services.registerSingleton(
-        QStringLiteral("editor.readback"), &m_editorsService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<
-            nextpilot::plotscope::workbench::IEditorService>::value());
-    // 配置合并/复位/诊断：声明面读 ToolboxHub，持久化只落 SettingsStore。
+    // 配置合并/复位/诊断：声明面读 ExtensionRegistry，持久化只落 SettingsStore。
     m_services.registerSingleton(QStringLiteral("configuration.readback"), &m_configurationService,
                                  QStringLiteral("assembly"), 1,
                                  nextpilot::plotscope::instantiation::ServiceTypeTag<
                                      nextpilot::plotscope::workbench::IConfigurationService>::value());
+    // 壳级标准动作（骨架 Ribbon 入口）落 MenuRegistry；声明清单归 host::ShellContributions。
+    // MenuRegistry 归本容器持有，壳经 menuRegistry() 读回。
+    nextpilot::plotscope::host::declareShellActions(m_menuRegistry);
+
+    // 壳骨架的页/组与动作同源：走 contributes 数据面（owner=app.skeleton），
+    // 不再独占插槽通道；RibbonPart 读 IRibbonService 即见 9 页。
+    if (auto *ext = static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+            appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+    {
+        auto shellDoc = nextpilot::plotscope::host::shellContributes();
+        ext->mountContribution(shellDoc);
+        // 视图容器（activitybar 入口）同批落 ViewRegistry：扩展服务若在本构造内
+        // 已先建（激活早于本处），其灌数那趟看不到本 doc，故这里补灌一次。
+        m_viewRegistry.declare(shellDoc);
+    }
 }
 
 } // namespace nextpilot::plotscope::assembly

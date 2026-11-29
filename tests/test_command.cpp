@@ -5,11 +5,10 @@
 //   · 同一 when 串启动期只解析 1 次（执行 100 次计数不变）
 //   · 三层作用域：View 层键覆盖 Shell 层同名键
 
-#include "command/CommandRegistry.h"
-#include "command/WhenKeys.h"
-#include "command/ContextStack.h"
+#include "command/CommandsRegistry.h"
+#include "command/ContextKeyService.h"
 #include "command/KeybindingRegistry.h"
-#include "command/WhenExpression.h"
+#include "command/ContextKeyExpr.h"
 
 #include <QString>
 #include <QVariant>
@@ -30,27 +29,27 @@ static int g_failed = 0;
         }                                                                                          \
     } while (false)
 
-static ContextStack makeContext()
+static ContextKeyService makeContext()
 {
-    ContextStack ctx;
-    ctx.set(ContextScope::Shell, QStringLiteral("selection.kind"), QStringLiteral("series"));
-    ctx.set(ContextScope::Shell, QStringLiteral("document.kind"), QStringLiteral("figure"));
-    ctx.set(ContextScope::Shell, QStringLiteral("dataset.count"), 3);
-    ctx.set(ContextScope::Shell, QStringLiteral("region.active"), QStringLiteral("editor"));
-    ctx.set(ContextScope::Shell, QStringLiteral("busy"), false);
-    ctx.set(ContextScope::Panel, QStringLiteral("view.active"), QStringLiteral("plot.canvas"));
+    ContextKeyService ctx;
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("selection.kind"), QStringLiteral("series"));
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("document.kind"), QStringLiteral("figure"));
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("dataset.count"), 3);
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("region.active"), QStringLiteral("editor"));
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("busy"), false);
+    ctx.set(ContextKeyScope::Panel, QStringLiteral("view.active"), QStringLiteral("plot.canvas"));
     return ctx;
 }
 
-static bool evalWith(const QString &source, const ContextStack &ctx)
+static bool evalWith(const QString &source, const ContextKeyService &ctx)
 {
     QString error;
-    return WhenExpression::compile(source, &error).evaluate(ctx);
+    return ContextKeyExpr::compile(source, &error).evaluate(ctx);
 }
 
 static void testGrammar()
 {
-    const ContextStack ctx = makeContext();
+    const ContextKeyService ctx = makeContext();
 
     // 原有能力
     CHECK(evalWith(QStringLiteral("selection.kind == \"series\""), ctx));
@@ -87,28 +86,28 @@ static void testGrammar()
 
     // 解析失败折成恒假 + 带 error
     QString error;
-    const WhenExpression broken = WhenExpression::compile(QStringLiteral("selection.kind =="), &error);
+    const ContextKeyExpr broken = ContextKeyExpr::compile(QStringLiteral("selection.kind =="), &error);
     CHECK(!broken.isValid());
     CHECK(!error.isEmpty());
     CHECK(!broken.evaluate(ctx));
 
     // 空表达式恒真
-    const WhenExpression empty = WhenExpression::compile(QString());
+    const ContextKeyExpr empty = ContextKeyExpr::compile(QString());
     CHECK(empty.isEmpty());
     CHECK(empty.evaluate(ctx));
 }
 
 static void testScopeOverride()
 {
-    ContextStack ctx = makeContext();
-    ctx.set(ContextScope::View, QStringLiteral("region.active"), QStringLiteral("panel"));
-    CHECK(ctx.value(QStringLiteral("region.active")).toString() == QStringLiteral("panel"));
-    ctx.clear(ContextScope::View);
-    CHECK(ctx.value(QStringLiteral("region.active")).toString() == QStringLiteral("editor"));
+    ContextKeyService ctx = makeContext();
+    ctx.set(ContextKeyScope::View, QStringLiteral("region.active"), QStringLiteral("panel"));
+    CHECK(ctx.getValue(QStringLiteral("region.active")).toString() == QStringLiteral("panel"));
+    ctx.clear(ContextKeyScope::View);
+    CHECK(ctx.getValue(QStringLiteral("region.active")).toString() == QStringLiteral("editor"));
 
     // 内层覆盖后 when 结论随之改变
     CHECK(evalWith(QStringLiteral("region.active == \"editor\""), ctx));
-    ctx.set(ContextScope::View, QStringLiteral("region.active"), QStringLiteral("panel"));
+    ctx.set(ContextKeyScope::View, QStringLiteral("region.active"), QStringLiteral("panel"));
     CHECK(!evalWith(QStringLiteral("region.active == \"editor\""), ctx));
 }
 
@@ -116,36 +115,53 @@ static void testThreeLayerScope()
 {
     // 三层作用域（shell / panel / view）：同名键内层覆盖外层，
     // 求值从最内层 View 往外查，先命中者胜；清空内层后逐级回退。
-    ContextStack ctx;
-    ctx.set(ContextScope::Shell, QStringLiteral("sel"), QStringLiteral("shell"));
-    ctx.set(ContextScope::Panel, QStringLiteral("sel"), QStringLiteral("panel"));
-    ctx.set(ContextScope::View, QStringLiteral("sel"), QStringLiteral("view"));
+    ContextKeyService ctx;
+    ctx.set(ContextKeyScope::Shell, QStringLiteral("sel"), QStringLiteral("shell"));
+    ctx.set(ContextKeyScope::Panel, QStringLiteral("sel"), QStringLiteral("panel"));
+    ctx.set(ContextKeyScope::View, QStringLiteral("sel"), QStringLiteral("view"));
 
     // View 覆盖 Panel、Panel 覆盖 Shell。
-    CHECK(ctx.value(QStringLiteral("sel")).toString() == QStringLiteral("view"));
+    CHECK(ctx.getValue(QStringLiteral("sel")).toString() == QStringLiteral("view"));
     CHECK(evalWith(QStringLiteral("sel == \"view\""), ctx));
     CHECK(!evalWith(QStringLiteral("sel == \"panel\""), ctx));
     CHECK(!evalWith(QStringLiteral("sel == \"shell\""), ctx));
 
     // 清空 View → 回退到 Panel。
-    ctx.clear(ContextScope::View);
-    CHECK(ctx.value(QStringLiteral("sel")).toString() == QStringLiteral("panel"));
+    ctx.clear(ContextKeyScope::View);
+    CHECK(ctx.getValue(QStringLiteral("sel")).toString() == QStringLiteral("panel"));
     CHECK(evalWith(QStringLiteral("sel == \"panel\""), ctx));
 
     // 再清空 Panel → 回退到 Shell。
-    ctx.clear(ContextScope::Panel);
-    CHECK(ctx.value(QStringLiteral("sel")).toString() == QStringLiteral("shell"));
+    ctx.clear(ContextKeyScope::Panel);
+    CHECK(ctx.getValue(QStringLiteral("sel")).toString() == QStringLiteral("shell"));
     CHECK(evalWith(QStringLiteral("sel == \"shell\""), ctx));
+}
+
+static void testOverlay()
+{
+    // createOverlay（对位 IContextKeyService.createOverlay）：叠加键压过底座，
+    // 未叠加的键回落到宿主；overlay 不写进宿主，也不改宿主快照。
+    ContextKeyService base = makeContext();
+    const QHash<QString, QVariant> overlay{{QStringLiteral("item.kind"), QStringLiteral("series")},
+                                           {QStringLiteral("region.active"), QStringLiteral("panel")}};
+    const ContextKeyService scoped = base.createOverlay(overlay);
+
+    CHECK(scoped.getValue(QStringLiteral("item.kind")).toString() == QStringLiteral("series"));
+    CHECK(scoped.getValue(QStringLiteral("region.active")).toString() == QStringLiteral("panel"));
+    // 底座未定义 item.kind；未叠加的 selection.kind 仍从底座读到。
+    CHECK(!base.contains(QStringLiteral("item.kind")));
+    CHECK(scoped.getValue(QStringLiteral("selection.kind")).toString() == QStringLiteral("series"));
+    CHECK(evalWith(QStringLiteral("item.kind == \"series\""), scoped));
+    CHECK(!evalWith(QStringLiteral("item.kind == \"series\""), base));
+
+    // 叠加只对本次求值可见：宿主取值不变。
+    CHECK(base.getValue(QStringLiteral("region.active")).toString() == QStringLiteral("editor"));
 }
 
 static void testCache()
 {
-    CommandRegistry registry;
+    CommandsRegistry registry;
     int hits = 0;
-    registry.setExecutor([&hits](const CommandDescriptor &, QString *) {
-        ++hits;
-        return true;
-    });
 
     const QString when = QStringLiteral("selection.kind == \"series\" && dataset.count > 0");
     for (int i = 0; i < 5; ++i)
@@ -154,8 +170,11 @@ static void testCache()
         command.id = QStringLiteral("plot.cursor.%1").arg(i);
         command.title = QStringLiteral("游标动作 %1").arg(i);
         command.when = when;                       // 同一串：只应解析一次
-        command.intentOp = QStringLiteral("plot.cursor.test");
         CHECK(registry.add(command));
+        registry.registerCommand(command.id, [&hits](const QVariantMap &) {
+            ++hits;
+            return nextpilot::plotscope::foundation::Result<QVariant>(QVariant(true));
+        });
     }
     CHECK(registry.whenParseCount() == 1);
     CHECK(registry.whenCacheSize() == 1);
@@ -170,7 +189,7 @@ static void testCache()
     CHECK(registry.whenParseCount() == before);   // 执行不再解析
 
     // 上下文变化即生效，不需要重新解析
-    registry.setContextValue(ContextScope::View, QStringLiteral("selection.kind"), QStringLiteral("axes"));
+    registry.setContextValue(ContextKeyScope::View, QStringLiteral("selection.kind"), QStringLiteral("axes"));
     QString reason;
     CHECK(!registry.isAvailable(QStringLiteral("plot.cursor.0"), &reason));
     CHECK(!reason.isEmpty());
@@ -181,7 +200,6 @@ static void testCache()
     other.id = QStringLiteral("plot.other");
     other.title = QStringLiteral("别的动作");
     other.when = QStringLiteral("document.kind == \"script\"");
-    other.intentOp = QStringLiteral("plot.other.test");
     CHECK(registry.add(other));
     CHECK(registry.whenParseCount() == before + 1);
 }
@@ -216,47 +234,14 @@ static void testKeybindings()
     CHECK(KeybindingRegistry::normalize(QStringLiteral("ctrl+s")) == QStringLiteral("Ctrl+S"));
 }
 
-static void testWhenKeys()
-{
-    // N3：契约唯一键表（点号命名），生产键必须在表内。
-    const QStringList contract = {
-        QStringLiteral("region.active"), QStringLiteral("view.active"),
-        QStringLiteral("selection.kind"), QStringLiteral("selection.count"),
-        QStringLiteral("activity.active"), QStringLiteral("dataset.count"),
-        QStringLiteral("source.count"), QStringLiteral("playback.state"),
-        QStringLiteral("item.kind"), QStringLiteral("item.id"),
-        QStringLiteral("item.multiSelect"),
-    };
-    for (const QString &key : contract)
-        CHECK(WhenKeys::isKnown(key));
-
-    // 历史驼峰键不在表内，但给出点号建议（诊断用）。
-    CHECK(!WhenKeys::isKnown(QStringLiteral("selectionKind")));
-    CHECK(WhenKeys::suggest(QStringLiteral("selectionKind")) == QStringLiteral("selection.kind"));
-    CHECK(WhenKeys::suggest(QStringLiteral("hasData")) == QStringLiteral("dataset.count"));
-    CHECK(WhenKeys::suggest(QStringLiteral("no.such.key")).isEmpty());
-
-    // D19：item.* 只在 View 作用域解析。
-    CHECK(WhenKeys::isViewScoped(QStringLiteral("item.kind")));
-    CHECK(!WhenKeys::isViewScoped(QStringLiteral("selection.kind")));
-
-    // setContextValue 对未知键计数警告，对契约键不计。
-    CommandRegistry registry;
-    registry.setContextValue(QStringLiteral("selection.kind"), QStringLiteral("series"));
-    CHECK(registry.unknownKeyCount() == 0);
-    registry.setContextValue(QStringLiteral("selectionKind"), QStringLiteral("series"));
-    CHECK(registry.unknownKeyCount() == 1);
-    CHECK(registry.lastUnknownKey() == QStringLiteral("selectionKind"));
-}
-
 int main()
 {
     testGrammar();
     testScopeOverride();
     testThreeLayerScope();
+    testOverlay();
     testCache();
     testKeybindings();
-    testWhenKeys();
 
     if (g_failed == 0)
         std::printf("ps_command: all checks passed\n");

@@ -23,7 +23,7 @@ class IWindow
 public:
     virtual ~IWindow() = default;
 
-    // nameFilters：QFileDialog 的过滤器串（同 GuiContext.cpp:237），如 "CSV (*.csv);;文本 (*.txt)"。
+    // nameFilters：QFileDialog 的过滤器串（QFileDialog 的 nameFilters 串），如 "CSV (*.csv);;文本 (*.txt)"。
     virtual std::optional<QString> showOpenDialog(const QString &title, const QString &nameFilters = {},
                                                   const QString &dir = {}) = 0;
     virtual std::optional<QString> showSaveDialog(const QString &title, const QString &nameFilters = {},

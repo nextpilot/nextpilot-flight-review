@@ -18,6 +18,7 @@ add_library(ps_module_script_gui OBJECT
     ScriptPanels.h
     BatchPanel.cpp
     BatchPanel.h
+    ScriptCommands.cpp
 )
 target_include_directories(ps_module_script_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # ps_gui_theme：gutter 断点圆点按语义 token 取色（验收 8），主题库归 L3 共享层。

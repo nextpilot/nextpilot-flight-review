@@ -4,7 +4,7 @@
 
 ## 本目录是什么
 
-**组合根 + 进程入口**：App（构造 AppContext 与 RuntimeHost、把自注册的模块/扩展装进宿主、驱动启动）、cli_main（CLI 入口）、mcp_bridge（MCP stdio 桥）、diagnostics。GUI 与 CLI 共用同一个 App。
+**组合根 + 进程入口**：App（构造 AppContext 与装配层服务容器、把自注册的扩展装进 `ExtensionService`、驱动启动）、cli_main（CLI 入口）、mcp_bridge（MCP stdio 桥）、diagnostics。GUI 与 CLI 共用同一个 App。
 
 ### 四个子目录各管一件事
 

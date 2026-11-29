@@ -10,7 +10,7 @@
 
 - 扩展的领域贡献数据（各 Contribution 结构的填充，清单载体为 `Pack`）
 - 消息解析器（包内**唯一的行为式条目**，所有权归注册表）
-- 领域专属面板实现（gui 侧注册进 PanelFactory，形态由扩展决定）
+- 领域专属面板实现（gui 侧经 `installXxxViewFactories` 注册 provider，形态由扩展决定）
 
 ## 禁止放
 

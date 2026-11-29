@@ -1,4 +1,5 @@
 // ps_ui_driver —— offscreen UI 自动化驱动（截图 + Qt 事件注入），唯一的 UI 工具。
+#include "Intent.h"
 //
 // 职责（吸收原 plotscope-gui-shot，见 issue IKX638）：
 //   1) 交互驱动：JSON 步骤脚本，事件注入模拟用户操作；
@@ -40,10 +41,13 @@
 
 #include "App.h"
 #include "AppContext.h"
+#include "test_registry_access.h"
 #include "WorkbenchAdapters.h" // settings 场景：SettingsEditorWidget / BuiltinSettingsEditorProvider
 #include "MainWindow.h"
-#include "ShellBinder.h"
-#include "GuiContext.h"
+#include "parts/Layout.h"
+#include "parts/ActivitybarPart.h"
+#include "parts/PanelPart.h"
+#include "parts/EditorPart.h"
 #include "DataManagerPanel.h"
 #include "ImportDialog.h"
 #include "ProtocolEditorDialog.h"
@@ -53,7 +57,6 @@
 #include "FilterEditorDialog.h"
 #include "PlotWorkspace.h"
 #include "AxesView.h"
-#include "RuntimeHost.h"
 #include "DataSource.h"
 #include "Source.h"
 
@@ -175,7 +178,7 @@ bool shotDialog(QWidget &dlg, const QString &path, int waitMs)
 
 bool dialogImport(App &application, const QJsonObject &params, const QString &path)
 {
-    ImportDialog dlg(application.context().toolbox().drivers());
+    ImportDialog dlg(plotscope_test::extensionHub(application.context()).drivers());
     const QString p = params.value(QStringLiteral("path")).toString();
     if (!p.isEmpty())
         dlg.setPath(p); // 预填路径立即探测（与"打开方式"同路径）
@@ -252,7 +255,7 @@ bool dialogSettings(App &application, const QString &path)
 
     Intent open;
     open.op = QStringLiteral("preferences.open");
-    const auto result = application.host().execute(open);
+    const auto result = application.commands().execute(open);
     if (!result || result.value().payload.toString() != QStringLiteral("workbench.action.openSettings"))
     {
         fprintf(stderr, "settings 场景：preferences.open 转派失败\n");
@@ -308,7 +311,8 @@ int main(int argc, char *argv[])
 
     App application;
     MainWindow window(application.context());
-    window.build(application.host());
+    window.build(&application.services(), application.commands(), &application.extensions(),
+                 application.menuRegistry());
     window.resize(opt.width, opt.height);
     window.show();
     QTest::qWait(200);
@@ -426,7 +430,7 @@ int main(int argc, char *argv[])
             intent.params[QStringLiteral("path")] = step.value(QStringLiteral("path")).toString();
             if (step.contains(QStringLiteral("format")))
                 intent.params[QStringLiteral("format")] = step.value(QStringLiteral("format")).toString();
-            const Result<IntentResult> r = application.host().execute(intent);
+            const Result<IntentResult> r = application.commands().execute(intent);
             if (!r)
             {
                 fail(op, QStringLiteral("data.load 失败: %1").arg(r.error().message));
@@ -441,7 +445,7 @@ int main(int argc, char *argv[])
         {
             // 数据集全部数值通道上图：每次 setActiveChannel 等价于在数据集树双击一列。
             const int dsId = step.value(QStringLiteral("dataset")).toInt(lastDataset);
-            const Dataset *ds = application.context().data().get(dsId);
+            const Dataset *ds = plotscope_test::datasetHub(application.context()).get(dsId);
             if (!ds || ds->tableCount() == 0)
             {
                 fail(op, QStringLiteral("无可用数据集/表 (dataset=%1)").arg(dsId));
@@ -473,7 +477,7 @@ int main(int argc, char *argv[])
                 else if (it.value().toString() == QStringLiteral("$lastDataset"))
                     it.value() = lastDataset;
             }
-            const Result<IntentResult> r = application.host().execute(intent);
+            const Result<IntentResult> r = application.commands().execute(intent);
             if (!r)
             {
                 fail(op, QStringLiteral("%1 失败: %2").arg(intent.op, r.error().message));
@@ -503,18 +507,20 @@ int main(int argc, char *argv[])
         }
         else if (op == QStringLiteral("activity-badge"))
         {
-            window.binder()->setActivityBadge(step.value(QStringLiteral("id")).toString(),
-                                              step.value(QStringLiteral("count")).toInt());
+            window.activitybarPart()->setBadge(step.value(QStringLiteral("id")).toString(),
+                                               step.value(QStringLiteral("count")).toInt());
         }
         else if (op == QStringLiteral("pin-view"))
         {
             const QString view = step.value(QStringLiteral("view")).toString();
             const QString activity = step.value(QStringLiteral("activity")).toString();
-            if (!window.binder()->pinViewToActivity(view, activity))
+            ads::CDockWidget *dock = window.layout()->pageDock(view);
+            if (!dock || (!activity.isEmpty() && window.activitybarPart()->activitySpec(activity).id.isEmpty()))
             {
                 fail(op, QStringLiteral("视图或 Activity 不存在: %1 -> %2").arg(view, activity));
                 continue;
             }
+            window.activitybarPart()->pinView(dock, activity);
             QApplication::processEvents();
             ok(QStringLiteral("pin-view %1 -> %2").arg(view, activity.isEmpty()
                                                                   ? QStringLiteral("新建")
@@ -558,10 +564,10 @@ int main(int argc, char *argv[])
         {
             // A2d：旧工厂入口（旧面板请求）已删——面板按 views 声明 id 经
             // openView 打开（落区由 viewsContainers[].area 决定，驱动脚本不再指定）。
-            QWidget *created = window.context()->openView(step.value(QStringLiteral("panel")).toString());
-            if (!created)
+            const QString panelId = step.value(QStringLiteral("panel")).toString();
+            if (!window.viewsService() || !window.viewsService()->openView(panelId))
             {
-                fail(op, QStringLiteral("面板创建失败: %1").arg(step.value(QStringLiteral("panel")).toString()));
+                fail(op, QStringLiteral("面板创建失败: %1").arg(panelId));
                 continue;
             }
             QApplication::processEvents();
@@ -572,13 +578,13 @@ int main(int argc, char *argv[])
             const QString area = step.value(QStringLiteral("area")).toString();
             const QString cls = step.value(QStringLiteral("class")).toString();
             bool raised = false;
-            for (QWidget *p : window.binder()->panelWidgets(toRegion(area)))
+            for (QWidget *p : window.panelPart()->panelWidgets(toRegion(area)))
             {
                 // 类名可能带命名空间前缀，按后缀匹配
                 if (QString::fromLatin1(p->metaObject()->className()).endsWith(cls)
                     || p->objectName() == cls)
                 {
-                    window.binder()->raisePanel(p);
+                    window.layout()->focusPanel(p);
                     raised = true;
                     break;
                 }
@@ -593,7 +599,7 @@ int main(int argc, char *argv[])
         }
         else if (op == QStringLiteral("cursor"))
         {
-            auto *ws = qobject_cast<PlotWorkspace *>(window.binder() ? window.binder()->centralContent() : nullptr);
+            auto *ws = qobject_cast<PlotWorkspace *>(window.editorPart()->content());
             AxesView *pc = ws ? ws->activeCanvas() : nullptr;
             const double t = step.value(QStringLiteral("t")).toDouble();
             if (!pc)
@@ -612,7 +618,7 @@ int main(int argc, char *argv[])
         }
         else if (op == QStringLiteral("hover-toolbar"))
         {
-            auto *ws = qobject_cast<PlotWorkspace *>(window.binder() ? window.binder()->centralContent() : nullptr);
+            auto *ws = qobject_cast<PlotWorkspace *>(window.editorPart()->content());
             if (!ws || !ws->activeCanvas())
             {
                 fail(op, QStringLiteral("无活动画布"));
@@ -634,7 +640,7 @@ int main(int argc, char *argv[])
             info.kind = SourceKind::Live;
             info.state = paused ? SourceState::Paused : SourceState::Streaming;
             info.datasetIds = lastDataset >= 0 ? QVector<int>{lastDataset} : QVector<int>{};
-            const int liveId = application.context().sources().add(info);
+            const int liveId = plotscope_test::sourceHub(application.context()).add(info);
             application.context().setActiveSourceId(liveId);
             QApplication::processEvents();
             ok(QStringLiteral("演示 live 源 id=%1 name=%2 state=%3")

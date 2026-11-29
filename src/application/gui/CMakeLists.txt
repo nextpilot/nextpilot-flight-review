@@ -8,8 +8,8 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 #
 #   shell/                       外壳层：只做装配，不认识任何业务
 #     MainWindow                  窗口骨架与装配
-#     ShellBinder                 唯一知道 SARibbon / ADS 的地方
-#     GuiContext                  host::UiContext 的实现
+#     Layout / 各 Part              唯一知道 SARibbon / ADS 的地方
+#     ViewsService / EditorService / StatusbarService  壳内工作台服务（读回/创建/摆放、状态栏写入面）
 #   （视图/编辑器声明的注册机制在 core 的 ViewRegistry —— 纯数据，
 #    知识包的呈现层要能注册领域面板，就不能依赖整个 gui 层）
 #
@@ -50,14 +50,42 @@ set_target_properties(ps_gui_theme PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITIO
 
 add_library(ps_gui OBJECT
     # --- 外壳层 ---
+    # M4 第 2 笔：MenuId / MenuRegistry / ActionBar（全仓唯一 QAction 出口）
+    actions/ActionBar.cpp
+    actions/ActionBar.h
+
+    # M4：VSCode Workbench 的 Part / Layout（6 个 Part + Layout）
+    parts/Dimension.h
+    parts/Part.cpp
+    parts/Part.h
+    parts/Layout.cpp
+    parts/Layout.h
+    parts/RibbonPart.cpp
+    parts/RibbonPart.h
+    parts/ActivitybarPart.cpp
+    parts/ActivitybarPart.h
+    parts/SidebarPart.cpp
+    parts/SidebarPart.h
+    parts/PanelPart.cpp
+    parts/PanelPart.h
+    parts/EditorPart.cpp
+    parts/EditorPart.h
+    parts/StatusbarPart.cpp
+    parts/StatusbarPart.h
+    parts/ViewPane.cpp
+    parts/ViewPane.h
+    parts/ViewContainerModel.cpp
+    parts/ViewContainerModel.h
     shell/MainWindow.cpp
     shell/MainWindow.h
-    shell/ShellBinder.cpp
-    shell/ShellBinder.h
     shell/ActivityBar.cpp
     shell/ActivityBar.h
-    shell/GuiContext.cpp
-    shell/GuiContext.h
+    shell/ViewsService.cpp
+    shell/ViewsService.h
+    shell/EditorService.cpp
+    shell/EditorService.h
+    shell/StatusbarService.cpp
+    shell/StatusbarService.h
     # 壳内置工作台视图装配·注册半（复审必修 2）：registerViewProvider 在 gui 侧，
     # 与 assembly 的声明半（BuiltinWorkbenchViews）分立，装配层次不倒挂。
     shell/BuiltinViewProviders.cpp
@@ -104,7 +132,7 @@ target_include_directories(ps_gui PUBLIC
 # （ps_host / ps_context / ps_command / ps_gui_theme / ps_widgets / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
-# 装配权上移到组合根（exe / 装配层），壳只接收服务接口（ISlotsService 等，经装配层注册）。
+# 装配权上移到组合根（exe / 装配层），壳只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
 target_link_libraries(ps_gui PUBLIC ps_host ps_context ps_command ps_gui_theme ps_widgets
                                     ads::ads SARibbonBar::SARibbonBar

@@ -6,6 +6,7 @@
 // 壳回退"全部 (*)"与格式 id 原文。
 
 #include <QString>
+#include <QStringList>
 
 namespace nextpilot::plotscope::workbench
 {
@@ -20,6 +21,9 @@ public:
 
     // 该格式的展示名；无驱动返回空串（壳回退用 formatId 原文）。
     virtual QString displayName(const QString &formatId) const = 0;
+
+    // 已注册格式驱动的 format id 全集（动作 = 命令：来源库项按它注册 handler）。
+    virtual QStringList formatIds() const = 0;
 };
 
 // 纯接口（无 QObject 基类）：registerSingleton 存接口地址，getService static_cast 恒安全。

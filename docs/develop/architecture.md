@@ -78,7 +78,7 @@ src/
 
 ## GUI 装配
 
-- 外壳只留一个绑定器 `ShellBinder`（Ribbon 绑定 + dock 绑定），不设 DockManager/RibbonManager 中转类。
+- 外壳不留绑定器：`Layout` 持停靠体系，各 `Part` 管自己的区域（Ribbon → `RibbonPart`、Activity → `ActivitybarPart`），不设 DockManager/RibbonManager 中转类。
 - UI 顺序是纯数据契约：所有槽/组/动作带 `order` 字段，与模块装载顺序解耦。
 - 视图声明 + provider 装配（views/editor，同 TU 同次完成），领域自带面板形态归领域包的 `gui/`。
 - 主题走 token 化配色（`ThemeManager`），未知 token 返回洋红 `#FF00FF`，便于暴露误用。

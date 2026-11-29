@@ -3,7 +3,7 @@
 // A1b 装配层适配器：把 libs 具体 Hub 包成 workbench 的强类型接口。
 // 只有本文件（装配层）允许 include 具体 Hub；模块侧只见 workbench 接口。
 //
-// 每个 adapter 只持有被引对象的引用（不拥有），生命周期归 AppContext/RuntimeHost。
+// 每个 adapter 只持有被引对象的引用（不拥有），生命周期归 AppContext / 各注册表。
 
 #include "IDatasetAccess.h"
 #include "ISourceAccess.h"
@@ -14,9 +14,9 @@
 #include "ICommands.h"
 #include "IScriptCapabilities.h"
 #include "IPanelsService.h"
+#include "IRibbonService.h"
 #include "IFormatHints.h"
 #include "IThemeService.h"
-#include "ISlotsService.h"
 #include "IContributionsInstaller.h"
 #include "IViewsService.h"
 #include "IEditorService.h"
@@ -29,8 +29,8 @@
 
 #include <functional>
 
-#include "DatasetHub.h"
-#include "SourceHub.h"
+#include "DatasetRegistry.h"
+#include "SourceRegistry.h"
 #include "IngestPipeline.h"
 #include "JobRecorder.h"
 #include "SettingsStore.h"
@@ -38,12 +38,10 @@
 #include "InteractionHub.h"
 #include "AppContext.h"
 #include "Intent.h"
-#include "ToolboxHub.h"
-#include "UiSlotHub.h"
+#include "ExtensionRegistry.h"
 #include "ViewRegistry.h"
-#include "RuntimeHost.h" // ThemeServiceAdapter 内联构造读 uiSlots()，需完整类型
 
-// <QDebug> 仅为 ViewsServiceAdapter::openView 的 qWarning 诊断；本文件的适配器均为
+// <QDebug> 仅为 ViewsService::openView 的 qWarning 诊断；本文件的适配器均为
 // header-only 内联类，openView 亦内联定义，无法挪到 .cpp，故保留（勿据此 include 扩散依赖）。
 #include <QDebug>
 #include <QHash>
@@ -53,11 +51,6 @@
 #include <QVariantMap>
 #include <algorithm>
 
-namespace nextpilot::plotscope::host
-{
-class RuntimeHost; // ThemeServiceAdapter 引用成员；完整定义由包含方（WorkbenchServices.h）保证
-}
-
 namespace nextpilot::plotscope::assembly {
 namespace ds = nextpilot::plotscope::dataset;
 namespace ctx = nextpilot::plotscope::context;
@@ -66,6 +59,7 @@ namespace rec = nextpilot::plotscope::recording;
 namespace ui = nextpilot::plotscope::uischema;
 namespace wb = nextpilot::plotscope::workbench;
 namespace registry = nextpilot::plotscope::registry;
+namespace parser = nextpilot::plotscope::parser;
 namespace foundation = nextpilot::plotscope::foundation;
 namespace host = nextpilot::plotscope::host;
 
@@ -74,7 +68,7 @@ class DatasetAccessAdapter : public QObject, public ds::IDatasetAccess
 {
     Q_OBJECT
 public:
-    explicit DatasetAccessAdapter(ds::DatasetHub &hub, QObject *parent = nullptr);
+    explicit DatasetAccessAdapter(ds::DatasetRegistry &hub, QObject *parent = nullptr);
 
     const ds::Dataset *get(ds::DatasetId id) const override;
     QVector<ds::DatasetId> ids() const override;
@@ -82,11 +76,11 @@ public:
     ds::Dataset *getMutable(ds::DatasetId id) override;
     bool remove(ds::DatasetId id) override;
 
-    wb::Subscription onDidAddDocument(std::function<void(const QString &id)> l) override;
-    wb::Subscription onDidRemoveDocument(std::function<void(const QString &id)> l) override;
+    foundation::Subscription onDidAddDocument(std::function<void(const QString &id)> l) override;
+    foundation::Subscription onDidRemoveDocument(std::function<void(const QString &id)> l) override;
 
 private:
-    ds::DatasetHub &m_hub;
+    ds::DatasetRegistry &m_hub;
 };
 
 // ---- ISourceAccess ----
@@ -94,7 +88,7 @@ class SourceAccessAdapter : public QObject, public ds::ISourceAccess
 {
     Q_OBJECT
 public:
-    explicit SourceAccessAdapter(ds::SourceHub &hub, QObject *parent = nullptr);
+    explicit SourceAccessAdapter(ds::SourceRegistry &hub, QObject *parent = nullptr);
 
     const ds::DataSourceInfo *get(int id) const override;
     int sourceOfDataset(int datasetId) const override;
@@ -109,11 +103,12 @@ public:
     void demandOrigin(const QString &origin) override;
     int count() const override;
 
-    wb::Subscription onDidAddSource(std::function<void(const QString &id)> l) override;
-    wb::Subscription onDidChangeSource(std::function<void(const QString &id)> l) override;
+    foundation::Subscription onDidAddSource(std::function<void(const QString &id)> l) override;
+    foundation::Subscription onDidChangeSource(std::function<void(const QString &id)> l) override;
+    foundation::Subscription onDidRemoveSource(std::function<void(const QString &id)> l) override;
 
 private:
-    ds::SourceHub &m_hub;
+    ds::SourceRegistry &m_hub;
 };
 
 // ---- IIngest ----
@@ -121,8 +116,8 @@ class IngestAdapter : public QObject, public ds::IIngest
 {
     Q_OBJECT
 public:
-    // 持 AppContext&：管道方法转发到 appCtx.ingest()，加载生命周期转发其信号（评论 52436915）。
-    explicit IngestAdapter(ctx::AppContext &appCtx, QObject *parent = nullptr);
+    // 管道方法转发到宿主 IngestPipeline，加载生命周期转发 AppContext 信号（评论 52436915）。
+    explicit IngestAdapter(ctx::AppContext &appCtx, ctx::IngestPipeline &pipeline, QObject *parent = nullptr);
 
     foundation::Result<int> bindParser(int sourceId, const ds::ParserBinding &binding,
                                        ds::DatasetId preferredDatasetId = ds::kInvalidDataset) override;
@@ -130,9 +125,9 @@ public:
     void finish(int sourceId) override;
     QVector<ds::IngestChannel> channels(int sourceId) const override;
 
-    wb::Subscription onDidStartLoad(std::function<void()> l) override;
-    wb::Subscription onDidFinishLoad(std::function<void(bool ok)> l) override;
-    wb::Subscription onDidReportProgress(std::function<void(int, const QString &)> l) override;
+    foundation::Subscription onDidStartLoad(std::function<void()> l) override;
+    foundation::Subscription onDidFinishLoad(std::function<void(bool ok)> l) override;
+    foundation::Subscription onDidReportProgress(std::function<void(int, const QString &)> l) override;
 
 private:
     ctx::AppContext &m_appCtx;
@@ -175,9 +170,17 @@ class WorkspaceAdapter : public wb::IWorkspace
 public:
     WorkspaceAdapter(ds::IDatasetAccess &datasets, ds::ISourceAccess &sources, ds::IIngest &ingest,
                      rec::IRecorder &recorder, rec::IPlayback &playback, ctx::SettingsStore &settings,
-                     ctx::DerivedSeriesHub &derived, std::function<QVector<QPair<QString, QString>>()> driverMetas = {})
+                     ctx::DerivedSeriesHub &derived, std::function<QVector<QPair<QString, QString>>()> driverMetas = {},
+                     std::function<QList<parser::IMessageParser *>()> sourceDrivers = {},
+                     std::function<QList<parser::IMessageParser *>()> messageParsers = {},
+                     std::function<QStringList()> extensionIds = {},
+                     std::function<QList<registry::ItemContextSpec>(const QString &)> itemContextsFor = {},
+                     std::function<const registry::ReportTemplate *(const QString &)> reportTemplate = {})
         : m_datasets(datasets), m_sources(sources), m_ingest(ingest), m_recorder(recorder), m_playback(playback),
-          m_settings(settings), m_derived(derived), m_driverMetas(std::move(driverMetas))
+          m_settings(settings), m_derived(derived), m_driverMetas(std::move(driverMetas)),
+          m_sourceDrivers(std::move(sourceDrivers)), m_messageParsers(std::move(messageParsers)),
+          m_extensionIds(std::move(extensionIds)), m_itemContextsFor(std::move(itemContextsFor)),
+          m_reportTemplate(std::move(reportTemplate))
     {
     }
 
@@ -223,6 +226,23 @@ public:
     {
         return m_driverMetas ? m_driverMetas() : QVector<QPair<QString, QString>>{};
     }
+    QList<parser::IMessageParser *> sourceDrivers() const override
+    {
+        return m_sourceDrivers ? m_sourceDrivers() : QList<parser::IMessageParser *>{};
+    }
+    QList<parser::IMessageParser *> messageParsers() const override
+    {
+        return m_messageParsers ? m_messageParsers() : QList<parser::IMessageParser *>{};
+    }
+    QStringList extensionIds() const override { return m_extensionIds ? m_extensionIds() : QStringList{}; }
+    QList<registry::ItemContextSpec> itemContextsFor(const QString &viewId) const override
+    {
+        return m_itemContextsFor ? m_itemContextsFor(viewId) : QList<registry::ItemContextSpec>{};
+    }
+    const registry::ReportTemplate *reportTemplate(const QString &id) const override
+    {
+        return m_reportTemplate ? m_reportTemplate(id) : nullptr;
+    }
     ctx::DerivedSeriesHub &derived() override { return m_derived; }
 
 private:
@@ -240,36 +260,11 @@ private:
     ctx::SettingsStore &m_settings;
     ctx::DerivedSeriesHub &m_derived;
     std::function<QVector<QPair<QString, QString>>()> m_driverMetas;
-};
-
-// ---- ICommands ----
-// 实现 ICommands：registerCommand 把 Handler 适配成 IIntentHandler 注入 RuntimeHost 现有池
-// （commandId == Intent.op、args == Intent.params），执行链只有 RuntimeHost::execute 一条。
-class CommandsAdapter : public QObject, public wb::ICommands
-{
-    Q_OBJECT
-public:
-    // sink：把内部生成的 IIntentHandler 注册进 RuntimeHost 池。
-    explicit CommandsAdapter(std::function<void(const QString &, intent::IIntentHandler *)> sink,
-                             QObject *parent = nullptr);
-
-    void registerCommand(const QString &id, Handler h) override;
-    foundation::Result<QVariant> executeCommand(const QString &id, const QVariantMap &args) override;
-    void unregisterCommand(const QString &id) override;
-
-private:
-    // 把 Handler 适配成 IIntentHandler 注入 RuntimeHost 池；active 支持注销后置哑。
-    struct Bridge : intent::IIntentHandler
-    {
-        QString id;
-        Handler handler;
-        bool active = true;
-        bool canHandle(const intent::Intent &in) const override { return active && in.op == id; }
-        foundation::Result<intent::IntentResult> execute(const intent::Intent &in) override;
-    };
-
-    std::function<void(const QString &, intent::IIntentHandler *)> m_sink;
-    QHash<QString, Bridge *> m_commands;
+    std::function<QList<parser::IMessageParser *>()> m_sourceDrivers;
+    std::function<QList<parser::IMessageParser *>()> m_messageParsers;
+    std::function<QStringList()> m_extensionIds;
+    std::function<QList<registry::ItemContextSpec>(const QString &)> m_itemContextsFor;
+    std::function<const registry::ReportTemplate *(const QString &)> m_reportTemplate;
 };
 
 // ---- IScriptCapabilities ----
@@ -316,7 +311,7 @@ public:
         m_hub.registerOpCatalogue(m_opsProvider ? m_opsProvider : std::move(fn));
     }
     QStringList opCatalogue() const override { return m_hub.opCatalogue(); }
-    ui::TransformHub &transforms() override { return m_appCtx.transforms(); }
+    ui::TransformHub &transforms() override { return m_appCtx.interactions().transforms(); }
 
     void registerViewAction(const QString &id, ViewActionHandler handler) override
     {
@@ -339,8 +334,14 @@ public:
     }
     intent::IIntentExecutor &executor() override { return m_executor; }
     intent::JobRecorder *recorder() override { return m_recorder; }
-    ds::DatasetHub &dataHub() override { return m_appCtx.data(); }
-    ds::SourceHub &sourcesHub() override { return m_appCtx.sources(); }
+    ds::DatasetRegistry &dataHub() override
+    {
+        return *static_cast<ds::DatasetRegistry *>(m_appCtx.registryTree().find(registry::RegistryKind::Dataset));
+    }
+    ds::SourceRegistry &sourcesHub() override
+    {
+        return *static_cast<ds::SourceRegistry *>(m_appCtx.registryTree().find(registry::RegistryKind::Source));
+    }
     ctx::InteractionHub &interactionsHub() override { return m_hub; }
 
 private:
@@ -360,11 +361,60 @@ public:
 
     QList<registry::ViewTitleActionSpec> titleActions(const QString &viewId) const override
     {
-        return m_appCtx.toolbox().titleActionsFor(viewId);
+        return (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                    m_appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+            .titleActionsFor(viewId);
     }
 
 private:
     ctx::AppContext &m_appCtx;
+};
+
+// ---- IRibbonService：壳读回 Ribbon 页/组贡献（contributes.ribbonPages/ribbonGroups）。
+// 数据源只从 ExtensionRegistry contributes 表只读；不反向写任何注册表。纯接口第一基类。
+class RibbonServiceAdapter : public wb::IRibbonService
+{
+public:
+    RibbonServiceAdapter(ctx::AppContext &appCtx, registry::ViewRegistry &views) : m_appCtx(appCtx), m_views(&views) {}
+
+    QList<registry::UiAction> dynamicActionsIn(const QString &slotId) const override
+    {
+        // 动态提供器（IActionProvider）登记在 ViewRegistry（声明面），读回按 slotId 取。
+        QList<registry::UiAction> out;
+        if (m_views)
+            for (const auto &entry : m_views->actionProvidersFor(slotId))
+                if (entry.provider)
+                    out.append(entry.provider->actionsFor(slotId));
+        return out;
+    }
+
+    QList<registry::RibbonPageDecl> ribbonPages() const override
+    {
+        QList<registry::RibbonPageDecl> out = registryRef().ribbonPages();
+        std::sort(out.begin(), out.end(), [](const registry::RibbonPageDecl &a, const registry::RibbonPageDecl &b) {
+            return a.order < b.order;
+        });
+        return out;
+    }
+
+    QList<registry::RibbonGroupDecl> ribbonGroupsOf(const QString &pageId) const override
+    {
+        QList<registry::RibbonGroupDecl> out = registryRef().ribbonGroupsOf(pageId);
+        std::sort(out.begin(), out.end(), [](const registry::RibbonGroupDecl &a, const registry::RibbonGroupDecl &b) {
+            return a.order < b.order;
+        });
+        return out;
+    }
+
+private:
+    registry::ExtensionRegistry &registryRef() const
+    {
+        return *static_cast<registry::ExtensionRegistry *>(
+            m_appCtx.registryTree().find(registry::RegistryKind::Extension));
+    }
+
+    ctx::AppContext &m_appCtx;
+    registry::ViewRegistry *m_views = nullptr;
 };
 
 // ---- IFormatHints（同裁定）：壳弹"按格式打开"文件对话框的显示名/过滤串。
@@ -375,7 +425,9 @@ public:
 
     QString fileFilter(const QString &formatId) const override
     {
-        auto *driver = m_appCtx.toolbox().driverForFormat(formatId);
+        auto *driver = (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                            m_appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                           .driverForFormat(formatId);
         if (!driver)
             return QString();
         const QStringList suf = driver->suffixes();
@@ -389,8 +441,23 @@ public:
     }
     QString displayName(const QString &formatId) const override
     {
-        auto *driver = m_appCtx.toolbox().driverForFormat(formatId);
+        auto *driver = (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                            m_appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                           .driverForFormat(formatId);
         return driver ? driver->displayName() : QString();
+    }
+    QStringList formatIds() const override
+    {
+        QStringList ids;
+        for (const auto *driver :
+             (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                  m_appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                 .drivers())
+        {
+            if (driver)
+                ids << driver->id();
+        }
+        return ids;
     }
 
 private:
@@ -402,22 +469,14 @@ private:
 class ThemeServiceAdapter : public wb::IThemeService
 {
 public:
-    ThemeServiceAdapter(ctx::AppContext &appCtx, host::RuntimeHost &hostRef) : m_appCtx(appCtx), m_hostRef(hostRef) {}
+    explicit ThemeServiceAdapter(ctx::AppContext &appCtx) : m_appCtx(appCtx) {}
 
     QList<registry::ThemeTokenSpec> tokens() const override
     {
-        QList<registry::ThemeTokenSpec> out = m_appCtx.toolbox().themeTokensAll();
-        const QList<registry::ThemeTokenSpec> moduleTokens =
-            m_hostRef.uiSlots().moduleThemeTokens();
-        for (const registry::ThemeTokenSpec &t : moduleTokens)
-        {
-            bool dup = false;
-            for (const registry::ThemeTokenSpec &e : out)
-                if (e.id == t.id)
-                { dup = true; break; }
-            if (!dup)
-                out.append(t);
-        }
+        QList<registry::ThemeTokenSpec> out =
+            (*static_cast<nextpilot::plotscope::registry::ExtensionRegistry *>(
+                 m_appCtx.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension)))
+                .themeTokensAll();
         std::stable_sort(
             out.begin(), out.end(),
             [](const registry::ThemeTokenSpec &a, const registry::ThemeTokenSpec &b) { return a.id < b.id; });
@@ -426,189 +485,10 @@ public:
 
 private:
     ctx::AppContext &m_appCtx;
-    host::RuntimeHost &m_hostRef;
-};
-
-// ---- ISlotsService（裁定 52442006 Step 1/2）：壳对槽位表读写的唯一通道，
-// 每个方法一行转发 UiSlotHub，不加语义。纯接口第一基类，static_cast 恒安全。
-class SlotsServiceAdapter final : public wb::ISlotsService
-{
-public:
-    explicit SlotsServiceAdapter(registry::UiSlotHub &slotSvc) : m_slots(slotSvc) {}
-
-    void declareSlot(const QString &area, const QString &label, const QString &owner,
-                     registry::SlotKind kind = registry::SlotKind::RibbonGroup,
-                     const QString &parentSlotId = QString(), int order = 0,
-                     const QString &when = QString()) override
-    {
-        m_slots.declareSlot(area, label, owner, kind, parentSlotId, order, when);
-    }
-    void registerActivity(registry::ActivitySpec activity) override
-    {
-        m_slots.registerActivity(std::move(activity));
-    }
-    void bindLocal(const QString &area, const registry::UiAction &action,
-                   const QString &provider) override
-    {
-        m_slots.bindLocal(area, action, provider);
-    }
-    void bindActionProvider(const QString &area, const QString &provider,
-                            std::function<QList<registry::UiAction>()> fn) override
-    {
-        m_slots.bindActionProvider(area, provider, std::move(fn));
-    }
-    void registerModuleThemeToken(const registry::ThemeTokenSpec &token) override
-    {
-        m_slots.registerModuleThemeToken(token);
-    }
-    QList<registry::ThemeTokenSpec> moduleThemeTokens() const override
-    {
-        return m_slots.moduleThemeTokens();
-    }
-    QList<registry::ActivitySpec> activities() const override { return m_slots.activities(); }
-    const registry::ActivitySpec *activity(const QString &id) const override
-    {
-        return m_slots.activity(id);
-    }
-    QList<registry::UiSlot> slotsOfKind(registry::SlotKind kind) const override
-    {
-        return m_slots.slotsOfKind(kind);
-    }
-    QList<registry::UiSlot> childrenOf(const QString &parentSlotId) const override
-    {
-        return m_slots.childrenOf(parentSlotId);
-    }
-    QList<registry::BoundUiAction> actionsIn(const QString &area) const override
-    {
-        return m_slots.actionsIn(area);
-    }
-    QList<registry::UiSlot> allSlots() const override { return m_slots.allSlots(); }
-
-private:
-    registry::UiSlotHub &m_slots;
-};
-
-// ---- IViewsService（裁定 52442006 Step 5）：壳读视图声明/打开视图的唯一通道。
-class ViewsServiceAdapter final : public wb::IViewsService
-{
-public:
-    explicit ViewsServiceAdapter(registry::ViewRegistry &views) : m_views(views) {}
-
-    bool registerViewProvider(const QString &viewId, registry::ViewRegistry::ViewFactory factory,
-                              const QString &owner) override
-    {
-        return m_views.registerViewProvider(viewId, std::move(factory), owner);
-    }
-
-    QList<registry::ContributedViewContainer> containersIn(const QString &area) const override
-    {
-        QList<registry::ContributedViewContainer> out;
-        for (const registry::ContributedViewContainer &c : m_views.allContainers())
-        {
-            if (c.area != area)
-                continue;
-            out.append(c);
-        }
-        std::stable_sort(out.begin(), out.end(),
-                         [](const registry::ContributedViewContainer &a,
-                            const registry::ContributedViewContainer &b) {
-                             return a.order != b.order ? a.order < b.order : a.id < b.id;
-                         });
-        return out;
-    }
-    QList<registry::ContributedView> viewsInContainer(const QString &containerId) const override
-    {
-        return m_views.viewsIn(containerId);
-    }
-    registry::ContributedViewContainer containerForId(const QString &containerId) const override
-    {
-        for (const registry::ContributedViewContainer &c : m_views.allContainers())
-            if (c.id == containerId)
-                return c;
-        return registry::ContributedViewContainer{};
-    }
-    registry::ContributedView viewForId(const QString &viewId) const override
-    {
-        for (const registry::ContributedView &v : m_views.allViews())
-            if (v.id == viewId)
-                return v;
-        return registry::ContributedView{};
-    }
-    QWidget *openView(const QString &viewId, ctx::AppContext &appCtx,
-                      intent::IIntentExecutor &executor, QWidget *parent) override
-    {
-        // 缓存键含 parent：同一 viewId 在不同窗口/不同 parent 各持一实例，互不复用
-        // （对位 VSCode view 实例按窗口隔离）。命中且存活 → 置前（show/raise）返回原控件。
-        const ViewKey key(viewId, parent);
-        auto it = m_createdViews.find(key);
-        if (it != m_createdViews.end() && it.value())
-        {
-            QWidget *existing = it.value().data();
-            existing->show();
-            existing->raise();
-            return existing;
-        }
-        // 未注册 view provider → 返回 nullptr 并出诊断，不静默。
-        if (m_views.provider(viewId) == nullptr)
-        {
-            qWarning() << "openView: 未注册 view provider, viewId =" << viewId;
-            return nullptr;
-        }
-        QWidget *w = m_views.create(viewId, appCtx, executor, parent);
-        if (!w)
-            return nullptr;
-        m_createdViews.insert(key, w);
-        // 控件销毁时清缓存项，杜绝悬垂 QPointer 残留。用 QObject 成员作 context：
-        // 适配器先销毁时 connect 自动断开，lambda 不再触碰已释放的缓存表。
-        QObject::connect(w, &QObject::destroyed, &m_cacheLifetime, [this, key]() { m_createdViews.remove(key); });
-        return w;
-    }
-
-private:
-    registry::ViewRegistry &m_views;
-    // 缓存键 = (viewId, parent)：同一 viewId 跨 parent 各自独立实例，不与错父窗口复用。
-    using ViewKey = QPair<QString, QWidget *>;
-    QHash<ViewKey, QPointer<QWidget>> m_createdViews;
-    QObject m_cacheLifetime; // connect context：声明在缓存之后，析构先于缓存断开连接
-};
-
-// ---- IEditorService ----
-// 内部转 ViewRegistry 的编辑器声明/注册面；壳经本接口读回与打开，不见 registry::。
-class EditorServiceAdapter final : public wb::IEditorService
-{
-public:
-    EditorServiceAdapter(registry::ViewRegistry &views) : m_views(views) {}
-
-    QList<registry::ContributedCustomEditor> customEditors() const override
-    {
-        return m_views.allCustomEditors();
-    }
-    QString editorViewTypeFor(const registry::ResourceRef &ref) const override
-    {
-        return m_views.editorViewTypeFor(ref);
-    }
-    registry::IEditorProvider *providerFor(const QString &viewType) const override
-    {
-        return m_views.editorProvider(viewType);
-    }
-    QWidget *openEditor(const QString &viewType, const registry::ResourceRef &ref,
-                        ctx::AppContext &appCtx, intent::IIntentExecutor &executor,
-                        QWidget *parent) override
-    {
-        registry::IEditorProvider *p = m_views.editorProvider(viewType);
-        if (p == nullptr || !p->canOpen(ref))
-            return nullptr;
-        Q_UNUSED(appCtx);
-        Q_UNUSED(executor);
-        return p->createEditor(ref, parent);
-    }
-
-private:
-    registry::ViewRegistry &m_views;
 };
 
 // ---- IConfigurationService ----
-// 声明面（ToolboxHub 的 contributes.configuration）与持久化（SettingsStore，
+// 声明面（ExtensionRegistry 的 contributes.configuration）与持久化（SettingsStore，
 // app 唯一出口）之间的唯一合并/复位/诊断出口；分层 SettingsScope：user(App) ←
 // workspace ← document。键空间 = 声明里的键原文（无第二命名空间：settings 与
 // 消费方读同一个键；旧的 "config/<键>" 位置只作一次性迁移来源）。owner unmount 后属性从
@@ -616,7 +496,7 @@ private:
 
 // core.settings 自带配置组（§5：零 owner 也能开设置）——装配层自数据。
 // id 供 openSettings(section) 精确聚焦；title/category 是对外显示名（分组靠标题，
-// id 无 VSCode 对位）。原 PreferencesDialog 承载的设置项在此补齐，删壳不丢内容：
+// id 无 VSCode 对位）。原设置对话框承载的设置项在此补齐，删壳不丢内容：
 // 主题/缓存是命令（theme.set / data.clearCache），不进配置，仍走命令面板。
 inline QList<registry::ConfigurationSpec> coreBuiltinConfigurations()
 {
@@ -660,7 +540,7 @@ inline QList<registry::ConfigurationSpec> coreBuiltinConfigurations()
     general.properties.append(editorMode);
     specs.append(general);
 
-    // 时间轴：plot.time.format（原 PreferencesDialog「时间轴」页迁来）。
+    // 时间轴：plot.time.format（原设置对话框「时间轴」页迁来）。
     registry::ConfigurationSpec timeline;
     timeline.id = QStringLiteral("core.timeline");
     timeline.title = QStringLiteral("时间轴");
@@ -745,7 +625,7 @@ public:
 
     // builtinConfigurations：工作台自带配置（core.settings 的「通用」组，§5——
     // 零扩展也能开设置；core 永不 unmount，无残留语义）。
-    ConfigurationServiceAdapter(ctx::SettingsStore &settings, registry::ToolboxHub &toolbox,
+    ConfigurationServiceAdapter(ctx::SettingsStore &settings, registry::ExtensionRegistry &toolbox,
                                 QList<registry::ConfigurationSpec> builtinConfigurations = {},
                                 ValueChangedHook valueChanged = {})
         : m_settings(settings), m_toolbox(toolbox), m_builtin(std::move(builtinConfigurations)),
@@ -788,7 +668,7 @@ public:
         migrateLegacyNamespace();
         wb::ConfigurationInspect ins;
         ins.key = key;
-        // 声明面：ToolboxHub + core 内置（core.settings「通用」组）双来源。
+        // 声明面：ExtensionRegistry + core 内置（core.settings「通用」组）双来源。
         auto scan = [&ins, &key](const registry::ConfigurationSpec &spec, const QString &owner) {
             for (const auto &prop : spec.properties)
                 if (prop.key == key)
@@ -908,7 +788,7 @@ private:
                     continue;
                 // 历史形态一：旧 config/ 影子命名空间（本次废除）。
                 const QString legacyScoped = m_settings.scopedKey(scope, QStringLiteral("config/") + key);
-                // 历史形态二：设置页迁来之前的无作用域扁平键（旧 PreferencesDialog 直接 setValue）。
+                // 历史形态二：设置页迁来之前的无作用域扁平键（旧设置对话框直接 setValue）。
                 const bool hasScoped = m_settings.contains(legacyScoped);
                 const bool hasBare = scope == context::SettingsScope::App && m_settings.contains(key);
                 if (!hasScoped && !hasBare)
@@ -971,7 +851,7 @@ private:
     }
 
     ctx::SettingsStore &m_settings;               // 借用：app 唯一持久化出口
-    registry::ToolboxHub &m_toolbox;              // 借用：contributes.configuration 声明面
+    registry::ExtensionRegistry &m_toolbox;       // 借用：contributes.configuration 声明面
     QList<registry::ConfigurationSpec> m_builtin; // core.settings 自带（永不 unmount）
     ValueChangedHook m_valueChanged;              // 写后联动（装配层注入，配置服务不解释 key）
     mutable QList<wb::IConfigurationService::Diagnostic> m_patternViolations;

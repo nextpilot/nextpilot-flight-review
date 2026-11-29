@@ -3,7 +3,8 @@
 #include "AppContext.h"
 #include "CommandPalette.h"
 #include "ProductSpec.h"
-#include "command/CommandRegistry.h"
+#include "parts/StatusbarPart.h"
+#include "command/CommandsRegistry.h"
 #include "command/KeybindingRegistry.h"
 #include <QJsonObject>
 #include <QHash>
@@ -25,58 +26,72 @@ class QLabel;
 //   已经做好的轮子重造一遍——违背「已有的轮子不要重复造」。
 //
 // 于是外壳与第三方的关系很清晰：
-//   MainWindow  继承 SARibbonMainWindow —— 窗体与 ribbon 的宿主
-//   ShellBinder 是唯一知道 SARibbon/ADS **绑定规则**的地方
+//   MainWindow  继承 SARibbonMainWindow —— 窗体与 ribbon 的宿主，
+//               同时承担 VSCode `Workbench` 的组装职责（持 Layout 与各 Part）
 //
 // 注意：这只影响 GUI 层。CLI（plotscope）不链接 Qt Widgets，保持纯净。
 #include "SARibbonMainWindow.h"
 
 #include <QShowEvent>
 
-namespace nextpilot::plotscope::host
-{
-class RuntimeHost;
-} // namespace nextpilot::plotscope::host
+namespace nextpilot::plotscope::command {
+class CommandService;
+}
+namespace nextpilot::plotscope::instantiation {
+class InstantiationService;
+}
+namespace nextpilot::plotscope::registry {
+class MenuRegistry;
+}
 
 class QEvent;
 class QMenu;
 class QAction;
 
-namespace nextpilot::plotscope::workbench
-{
-class IPanelsService;
+namespace nextpilot::plotscope::workbench {
 class IFormatHints;
 class IThemeService;
-class ISlotsService;
+class IRibbonService;
+class IExtensionService;
 class IViewsService;
 class IEditorService;
 }
 
+namespace nextpilot::plotscope::registry {
+class MenuRegistry;
+}
 
-namespace nextpilot::plotscope::gui
-{
+namespace nextpilot::plotscope::gui {
+
+class ViewsService;
+class EditorService;
+class StatusbarService;
 class KeybindingDialog;
 }
 
-namespace nextpilot::plotscope::gui
-{
+namespace nextpilot::plotscope::gui {
 
 using command::CommandDescriptor;
-using command::CommandRegistry;
-using command::ContextScope;
+using command::CommandsRegistry;
+using command::ContextKeyScope;
 using command::KeybindingConflict;
 using command::KeybindingRegistry;
 
-class GuiContext;
 class PreferencesIntentHandler;
-class ShellBinder;
+class ActivitybarPart;
+class EditorPart;
+class Layout;
+class PanelPart;
+class RibbonPart;
+class SidebarPart;
+class ViewPane;
 class ThemeManager;
 
 // 主窗口：**只做骨架与装配，不含任何业务**。
 //
 // 这是「不让 MainWindow 变大」的直接落地：
 //   - 窗口骨架（ribbon / dock / 画布区）在这里创建与摆放；
-//   - 第三方组件的绑定规则全部在 ShellBinder（唯一知道 SARibbon/ADS 的地方）；
+//   - 第三方组件的绑定规则全部在 Layout 与各 Part（唯一知道 SARibbon/ADS 的地方）；
 //   - **它不认识任何功能视图**（不 include views/ 下任何头文件）。
 //
 // 视图之间的协作走 AppContext 的共享状态（星形而非网状）：
@@ -93,12 +108,17 @@ public:
     // 拖拽/缩放/贴边），UseRibbonMenuBar = 用 ribbon 条而不是系统菜单栏。
     // spec：产品身份（标题/默认布局/模块清单）；壳不按产品名分支，全部从 spec 取。
     explicit MainWindow(nextpilot::plotscope::context::AppContext &appCtx,
-                        const nextpilot::plotscope::registry::ProductSpec &spec = {},
-                        QWidget *parent = nullptr);
+                        const nextpilot::plotscope::registry::ProductSpec &spec = {}, QWidget *parent = nullptr);
     ~MainWindow() override;
 
     // 启动装配：建骨架、声明插槽、装载模块（GUI 模式）。
-    void build(nextpilot::plotscope::host::RuntimeHost &host);
+    // 启动装配：建骨架、声明插槽、装载模块（GUI 模式）。
+    // services / extensions 可为空（裸壳反证冒烟：零服务、零模块）；
+    // 命令执行与菜单注册表必需（壳自己也要派发动作）。
+    void build(nextpilot::plotscope::instantiation::InstantiationService *services,
+               nextpilot::plotscope::command::CommandService &commands,
+               nextpilot::plotscope::workbench::IExtensionService *extensions,
+               nextpilot::plotscope::registry::MenuRegistry &menus);
 
     // 对话框启动器注入（A2d 第⑤步）：组合根（gui_main）把按 id 触发的启动回调
     // 注进来，壳只存回调、零 libs/registry 引用；未注入（测试/极简装配）时
@@ -115,11 +135,21 @@ public:
     void restoreState();
     bool hasSavedState() const;
 
-    // 诊断/测试用。
-    ShellBinder *binder() const { return m_binder; }
-    GuiContext *context() const { return m_context; }
+    // 诊断/测试用：工作台布局与各部件（VSCode Workbench 持 Part 的形状）。
+    Layout *layout() const { return m_layout.get(); }
+    RibbonPart *ribbonPart() const { return m_parts.ribbon.get(); }
+    ActivitybarPart *activitybarPart() const { return m_parts.activitybar.get(); }
+    SidebarPart *sidebarPart() const { return m_parts.sidebar.get(); }
+    PanelPart *panelPart() const { return m_parts.panel.get(); }
+    EditorPart *editorPart() const { return m_parts.editor.get(); }
+    ViewPane *viewPane() const { return m_parts.viewPane.get(); }
+    // 壳内工作台服务（诊断/测试用；模块侧按名字从服务容器取，不从这里伸手）。
+    nextpilot::plotscope::workbench::IViewsService *viewsService() const { return m_viewsService; }
+    nextpilot::plotscope::workbench::IEditorService *editorService() const { return m_editorService; }
+    // 状态栏写入面（`IStatusbarService` 壳内实现）：壳外不再直接摸 QStatusBar。
+    StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
     ThemeManager *themeManager() const { return m_theme; }
-    CommandRegistry *commandRegistry() const { return m_commands.get(); }
+    CommandsRegistry *commandRegistry() const { return m_commands; }
     KeybindingRegistry *keybindingRegistry() const { return m_keybindings.get(); }
     CommandPalette *commandPalette() const { return m_commandPalette; }
     // 诊断/测试：启动期面板引用校验未命中清单（空 = 全部命中工厂表）。
@@ -133,25 +163,28 @@ public:
     void openKeybindingDialog();
 
 private:
-    // 声明 app 骨架提供的标准插槽（ribbon 页签/分组、停靠区、菜单）。
-    void declareStandardSlots();
-    void declareViewToggleSlots();
+    void declareViewToggleCommands();
+    // 停靠体系建立后的通栏拼装：ActivityBar | dock 容器（Workbench 装配）。
+    void ensureActivityShell();
+    // 启动期校验：声明侧引用的视图 id 必须命中声明面。
+    QStringList missingPanelTypes() const;
+    // 页签显隐（视图页逐页开关；联动 Activity 归本层）。
+    bool setDockPageVisible(const QString &pageKey, bool visible);
+    // 声明式窗口状态快照（几何 + ADS 布局 + ribbon 页签）。
+    QJsonObject captureState();
+    bool applyState(const QJsonObject &state);
+    bool dispatchAction(const QString &actionId, const QString &intentOp, const QString &data = QString());
+    // 面板引用校验所需两源（产品默认布局 + 声明命中面服务）。
+    void setPanelReferenceContext(const QList<registry::ProductPanelPlacement> &placements,
+                                  workbench::IViewsService *viewsService = nullptr,
+                                  workbench::IEditorService *editorService = nullptr);
 
     // 打开数据对话框已归 data 模块呈现层（D18a/A2a）：由模块自注册启动器
     // 对话框按 id 触发：启动器由组合根注入（A2d 第⑤步——壳零 libs/registry
     // 引用，DialogLauncherHub 的调用归 gui_main 装配），不 include 业务对话框。
 
-    // 来源库项：按指定格式驱动直接弹文件对话框（跳过格式选择步骤），
-    // 选中的文件逐条走 data.load 意图——与通用导入、CLI/脚本同一条加载路径。
-    void openDataWithFormat(nextpilot::plotscope::host::RuntimeHost &host, const QString &formatId);
-
     // 工作区预设：保存 = 输入名字后把源清单与画布布局写进 .psw；
     // 打开 = 列出现有预设选一个，按名整体重建。两步都落到 mod.workspace 的意图。
-    void saveWorkspacePreset(nextpilot::plotscope::host::RuntimeHost &host);
-    void openWorkspacePreset(nextpilot::plotscope::host::RuntimeHost &host);
-
-    // 「网格」大按钮的下拉菜单：每次展开前按当前画布状态重建勾选项。
-    void rebuildGridMenu();
 
     // 窗口首次显示后：按真实宽度重排 ribbon。
     void showEvent(QShowEvent *event) override;
@@ -173,19 +206,12 @@ private:
     void restoreSessionSnapshot();
 
     // 命令层：统一命令 + Palette + keybinding。
-    void buildCommandLayer(nextpilot::plotscope::host::RuntimeHost &host);
-    void registerSlotCommands();
-    // 状态栏（验收 7 / D8 推模式）：订阅 GuiContext 的信号，按 side/priority 排布 QLabel。
+    void buildCommandLayer();
+    void registerContributionCommands();
+    // 状态栏：把 QStatusBar 交给 StatusbarPart，并接上 StatusHub 真源。
     void setupStatusBar();
-    void onStatusSpecDeclared(const registry::StatusSpec &spec);
-    void onStatusTextChanged(const QString &id, const QString &text);
-    void onStatusFlashed(const QString &text);
-    void rebuildStatusBarLayout();
 
     void registerShellCommands();
-    // 命令执行回调（D7）：把 CommandDescriptor 的纯数据载荷派发到 GUI 动作——
-    // 先试本地 Ribbon trigger，再按 intentOp 走意图执行器。命令层本身不含代码。
-    bool executeCommand(const command::CommandDescriptor &command, QString *error);
     // shell 命令 op → GUI 动作分派（壳的 UI 实现，与 PreferencesIntentHandler 同类）。
     bool runShellAction(const QString &op, QString *error);
     void updateCommandContext();
@@ -200,39 +226,56 @@ private:
     nextpilot::plotscope::context::AppContext &m_appCtx;
     // 产品身份快照：装配层注入，壳只读；不含任何产品分支判断。
     const nextpilot::plotscope::registry::ProductSpec m_spec;
-    nextpilot::plotscope::host::RuntimeHost *m_host = nullptr; // 用于取设置（状态持久化）
-    ShellBinder *m_binder = nullptr;
-    QMenu *m_gridMenu = nullptr;   // 「网格」大按钮的下拉（X/Y 网格线开关）
-    std::unique_ptr<CommandRegistry> m_commands;
+    // 服务面借用指针：命令执行归 CommandService、扩展生命周期归 IExtensionService。
+    nextpilot::plotscope::command::CommandService *m_commandService = nullptr;
+    nextpilot::plotscope::workbench::IExtensionService *m_extensionService = nullptr;
+    // 工作台：布局（ADS 唯一持有者）+ 六个 Part + 视图面板（VSCode Workbench 结构）。
+    struct Parts
+    {
+        std::unique_ptr<RibbonPart> ribbon;
+        std::unique_ptr<ActivitybarPart> activitybar;
+        std::unique_ptr<SidebarPart> sidebar;
+        std::unique_ptr<PanelPart> panel;
+        std::unique_ptr<EditorPart> editor;
+        std::unique_ptr<StatusbarPart> statusbar;
+        std::unique_ptr<ViewPane> viewPane;
+    };
+    std::unique_ptr<Layout> m_layout;
+    Parts m_parts;
+    struct IntentDispatch;
+    std::function<void(const QString &, const QString &, const QString &)> m_dispatch;
+    // 借用组合根的**唯一**命令表（CommandService 持有同一张）；壳不再自建第二张。
+    CommandsRegistry *m_commands = nullptr;
     std::unique_ptr<KeybindingRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
     QList<QAction *> m_keybindingActions;
     QString m_pendingChordCommand;
     int m_chordToken = 0;
-    GuiContext *m_context = nullptr;
+    // 壳内工作台服务（VSCode 对位：ViewsService/EditorService/StatusbarService 都在
+    // workbench 侧，装配层不再各持一半）。窗口拥有，注册进服务容器后模块按名取用。
+    ViewsService *m_views = nullptr;
+    EditorService *m_editor = nullptr;
+    StatusbarService *m_statusService = nullptr;
     // 状态栏项控件（验收 7）：id → QLabel，按 StatusSpec.side/priority 排布。
-    QHash<QString, QLabel *> m_statusLabels;
     // 启动期面板引用校验未命中清单（诊断/测试回读；空 = 全部命中工厂表）。
     QStringList m_panelReferenceIssues;
 
     // 对话框启动器（组合根注入；见 setDialogLauncher）。
     std::function<bool(const QString &)> m_dialogLauncher;
-    ThemeManager *m_theme = nullptr;   // 系统级主题管理，生命周期归宿主
-    // 壳读回服务（A8b-M2 裁定 52441633 §三）：包面板声明/格式提示/扩展主题 token
+    ThemeManager *m_theme = nullptr; // 系统级主题管理，生命周期归宿主
+    // 壳读回服务（A8b-M2 裁定 52441633 §三）：格式提示/扩展主题 token/Ribbon 页组
     // 都经 workbench 接口读回，MainWindow 不直连扩展注册表。借用指针，归装配层。
-    const nextpilot::plotscope::workbench::IPanelsService *m_panelsService = nullptr;
-    const nextpilot::plotscope::workbench::IFormatHints *m_formatHints = nullptr;
     const nextpilot::plotscope::workbench::IThemeService *m_themeService = nullptr;
-    // 槽位表服务（裁定 52442006 Step 4）：壳读写唯一通道；未装配（bare 壳）为 nullptr。
-    nextpilot::plotscope::workbench::ISlotsService *m_slotsService = nullptr;
-    // 视图/编辑器打开服务（A2b 笔2b 复审必修 A）：构造 GuiContext 时注入，
-    // openView/openEditor 的执行体；借用指针，归装配层，未装配为 nullptr。
+    // Ribbon 页/组读回服务（裁定 52442006 Step 4）：未装配（bare 壳）为 nullptr。
+    nextpilot::plotscope::workbench::IRibbonService *m_ribbonService = nullptr;
+    nextpilot::plotscope::registry::MenuRegistry *m_menuRegistry = nullptr;
+    // 视图/编辑器服务接口面（= m_views / m_editor 的接口子对象；未装配为 nullptr）。
     nextpilot::plotscope::workbench::IViewsService *m_viewsService = nullptr;
     nextpilot::plotscope::workbench::IEditorService *m_editorService = nullptr;
     // 系统级 preferences.open handler（打开全局偏好对话框）；随窗口存亡。
     PreferencesIntentHandler *m_preferencesHandler = nullptr;
-    bool m_sessionRestored = false;   // 会话恢复只跑一次（首次显示后）
-    bool m_ribbonLaidOut = false; // 是否已按真实宽度重建过 ribbon
+    bool m_sessionRestored = false; // 会话恢复只跑一次（首次显示后）
+    bool m_ribbonLaidOut = false;   // 是否已按真实宽度重建过 ribbon
 };
 
 } // namespace nextpilot::plotscope::gui

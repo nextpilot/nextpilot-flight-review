@@ -1,6 +1,7 @@
 #include "DataViewFactories.h"
 
 #include "ContributionParser.h"
+#include "DataCommands.h"
 #include "DataTablePanel.h"
 #include "IIntentExecutor.h"
 #include "InstantiationService.h"
@@ -135,6 +136,8 @@ bool installDataViewFactories(instantiation::InstantiationService *services, con
     if (!editorProvider())
         editorProvider().reset(new DataEditorProvider(*appCtx, *executor));
     ok &= views->registerEditorProvider(QStringLiteral("data.table"), editorProvider().get(), owner) != nullptr;
+    // 命令面：来源库项（data.source.*）的 handler 归 data 自己（动作 = 命令）。
+    ok &= installDataCommands(services, appCtx, executor);
     return ok;
 }
 

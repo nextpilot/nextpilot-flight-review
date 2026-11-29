@@ -16,11 +16,9 @@
 #include "AxesView.h"
 #include "PlotWorkspace.h"
 #include "PlotDocument.h"
-#include "ShellBinder.h"
 
 #include "Dataset.h"
 #include "Intent.h"
-#include "RuntimeHost.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -90,7 +88,8 @@ int main(int argc, char *argv[])
 
     App application;
     MainWindow window(application.context());
-    window.build(application.host());
+    window.build(&application.services(), application.commands(), &application.extensions(),
+                 application.menuRegistry());
     window.resize(1600, 900);
     window.show();
     QApplication::processEvents();
@@ -101,7 +100,7 @@ int main(int argc, char *argv[])
     Intent load;
     load.op = QStringLiteral("data.load");
     load.params[QStringLiteral("path")] = path;
-    const auto loaded = application.host().execute(load);
+    const auto loaded = application.commands().execute(load);
     const qint64 loadMs = timer.elapsed();
     if (!loaded)
     {
@@ -169,8 +168,8 @@ int main(int argc, char *argv[])
                     out << c.name;
             return out;
         }();
-        const int srcId = application.context().sources().sourceOfDataset(dsId);
-        const DataSourceInfo *src = application.context().sources().get(srcId);
+        const int srcId = application.context().workspace().sources().sourceOfDataset(dsId);
+        const DataSourceInfo *src = application.context().workspace().sources().get(srcId);
         if (!src || cols.size() < 4)
         {
             fprintf(stderr, "not enough columns / source\n");
@@ -223,13 +222,13 @@ int main(int argc, char *argv[])
         // 预热一次（首开含 widget/画布创建的冷路径），再计 3 次热打开。
         QElapsedTimer t;
         t.start();
-        CHECK_APPLY(ws->applyDocumentSpec(doc, application.context().sources()), 1);
+        CHECK_APPLY(ws->applyDocumentSpec(doc, application.context().workspace().sources()), 1);
         fprintf(stdout, "工作区打开（8格x4通道，冷）：%.1f ms\n", t.elapsed() / 1.0);
         std::vector<double> ms;
         for (int i = 0; i < 3; ++i)
         {
             t.restart();
-            CHECK_APPLY(ws->applyDocumentSpec(doc, application.context().sources()), 2);
+            CHECK_APPLY(ws->applyDocumentSpec(doc, application.context().workspace().sources()), 2);
             ms.push_back(t.elapsed() / 1.0);
         }
         std::sort(ms.begin(), ms.end());

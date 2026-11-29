@@ -1,18 +1,17 @@
 #pragma once
 
 // A1b §1.4 装配层组合：持有 InstantiationService，构造各 adapter，注册 3 条 VSCode 服务。
-// 组合根（App）拥有本对象；RuntimeHost 通过引用拿到 InstantiationService 传给模块。
+// 组合根（App）拥有本对象；模块经服务容器按 VSCode 名字取服务。
 //
 // 只注册 3 条：vscode.workspace / vscode.window / vscode.commands。
 // 5 个 access 是 IWorkspace 成员，不单独注册（§1.3）。
 
 #include "InstantiationService.h"
 #include "WorkbenchAdapters.h"
-#include "ExtensionActivationService.h" // ContributionsInstaller（裁定 52442006 Step 3）
+#include "ExtensionService.h" // ContributionsInstaller（裁定 52442006 Step 3）
 #include "IDisposable.h"
 #include "Intent.h"
 #include "NullWindow.h"
-#include "RuntimeHost.h"
 
 #include <QPointer>
 #include <memory>
@@ -21,7 +20,8 @@ namespace nextpilot::plotscope::assembly {
 namespace inst = nextpilot::plotscope::instantiation;
 namespace wb = nextpilot::plotscope::workbench;
 namespace intent = nextpilot::plotscope::intent;
-namespace host = nextpilot::plotscope::host;
+namespace command = nextpilot::plotscope::command;
+namespace registry = nextpilot::plotscope::registry;
 
 // 工作台内置命令执行体：认领 workbench.* 保留前缀的内置命令
 // （§3.0.9 内置命令最小集，本笔交付 openSettings）。扩展 handler 让出该前缀，
@@ -29,8 +29,9 @@ namespace host = nextpilot::plotscope::host;
 class WorkbenchCommandHandler final : public QObject, public intent::IIntentHandler
 {
 public:
-    WorkbenchCommandHandler(wb::IEditorService &editors, nextpilot::plotscope::context::AppContext &appCtx,
-                            intent::IIntentExecutor &executor, QObject *parent = nullptr);
+    WorkbenchCommandHandler(nextpilot::plotscope::instantiation::InstantiationService &services,
+                            nextpilot::plotscope::context::AppContext &appCtx, intent::IIntentExecutor &executor,
+                            QObject *parent = nullptr);
 
     bool canHandle(const intent::Intent &intent) const override;
     foundation::Result<intent::IntentResult> execute(const intent::Intent &intent) override;
@@ -41,7 +42,7 @@ public:
     const QString &sectionFocusDiagnostic() const { return m_sectionFocusDiagnostic; }
 
 private:
-    wb::IEditorService &m_editors;
+    nextpilot::plotscope::instantiation::InstantiationService &m_services;
     nextpilot::plotscope::context::AppContext &m_appCtx;
     intent::IIntentExecutor &m_executor;
     QPointer<QWidget> m_lastOpened;
@@ -53,15 +54,18 @@ class WorkbenchServices : public QObject
 {
     Q_OBJECT
 public:
+    // 只收被引用的注册表/服务本体（全部由组合根 App 持有），不引入中间宿主对象。
     WorkbenchServices(nextpilot::plotscope::context::AppContext &appCtx,
-                      nextpilot::plotscope::intent::JobRecorder &recorder, host::RuntimeHost &hostRef,
-                      QObject *parent = nullptr);
+                      nextpilot::plotscope::intent::JobRecorder &recorder, command::CommandService &commands,
+                      nextpilot::plotscope::context::IngestPipeline &ingest, QObject *parent = nullptr);
 
     inst::InstantiationService &services() { return m_services; }
 
-    // 模块声明灌回入口（裁定 52442006 Step 3）：App 组合根接线到 RuntimeHost，
-    // host.activate 收集 contributes 后调它——壳不再灌回。
+    // 模块声明灌回入口：扩展激活收集 contributes 后调它——壳不再灌回。
     wb::IContributionsInstaller *contributionsInstaller() { return &m_contribInstaller; }
+
+    // VSCode MenuRegistry 的读取入口（RibbonPart 等按 MenuId 取条目）。
+    registry::MenuRegistry &menuRegistry() { return m_menuRegistry; }
 
 private:
     inst::InstantiationService m_services;
@@ -72,21 +76,19 @@ private:
     RecorderAdapter m_recorderAccess;
     PlaybackAdapter m_playbackAccess;
     WorkspaceAdapter m_workspace;
-    CommandsAdapter m_commands;
+    command::CommandService &m_commands;
     ScriptCapabilitiesAdapter m_scriptCaps;
     // 壳读回三服务（A8b-M2 裁定 52441633 §三）：壳经 workbench 接口读回，
-    // src/application/gui 不再出现 ToolboxHub / toolbox()。
+    // src/application/gui 不再出现 ExtensionRegistry / toolbox()。
     PanelsServiceAdapter m_panelsService;
     FormatHintsAdapter m_formatHints;
     ThemeServiceAdapter m_themeService;
-    // 槽位表服务（裁定 52442006 Step 1/2）：壳读写唯一通道；灌回经 m_contribInstaller。
-    SlotsServiceAdapter m_slotsService;
+    // Ribbon 页/组贡献读回：只读 ExtensionRegistry contributes 表，壳经 IRibbonService 读。
+    RibbonServiceAdapter m_ribbonService;
     // 视图注册表（Step 5）：模块 contributes.views 与扩展包 manifest 汇同一张表，
     // 壳经 IViewsService 读回/打开。
     registry::ViewRegistry m_viewRegistry;
-    ViewsServiceAdapter m_viewsService;
     // 编辑器读回：壳经 IEditorService 读回/打开，不见 registry::。
-    EditorServiceAdapter m_editorsService;
     // 配置合并/复位/诊断：壳经 IConfigurationService 读写设置，
     // 持久化只落 SettingsStore（app 唯一出口）。
     ConfigurationServiceAdapter m_configurationService;
@@ -98,6 +100,8 @@ private:
     // 壳内置 text 最小编辑器（零扩展也能打开/编辑/保存）。
     BuiltinTextEditorProvider m_textEditor;
     std::unique_ptr<registry::IDisposable> m_textEditorDisposable; // 与成员同生命周期，析构先于 registry
+    // VSCode MenuRegistry：装配期静态登记菜单项，壳经 getMenuItems 读。
+    registry::MenuRegistry m_menuRegistry;
     ContributionsInstaller m_contribInstaller;
     wb::NullWindow m_window;
 };

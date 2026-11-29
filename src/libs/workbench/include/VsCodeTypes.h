@@ -22,6 +22,6 @@ using nextpilot::plotscope::foundation::Result;
 //
 // 注意：不定义 FileFilter / IOutputChannel。施工卡第一版自造的这两个类型在仓库无对应物，
 // 已按 §1.3.2 类型对齐表删除：文件对话框过滤器用 QFileDialog 的 nameFilters 字符串
-// （同 GuiContext.cpp:237），输出通道本项不做（留 A2b DebugConsole / A8b window.outputs）。
+// （QFileDialog 的 nameFilters 串），输出通道本项不做（留 A2b DebugConsole / A8b window.outputs）。
 
 } // namespace nextpilot::plotscope::workbench

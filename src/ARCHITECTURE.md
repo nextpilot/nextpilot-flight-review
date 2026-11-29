@@ -281,7 +281,7 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
    而"当前打开哪些源、布局如何"这类状态，`SettingsStore` 的 Workspace 作用域
    已经承载了。**会话级状态不新增第二个持有者。**
 2. **AppContext 是真实需求**。此前 app 级状态分散在三处：`App` 持 repo/recorder、
-   `RuntimeHost` 持 settings/toolbox、注册表是全局静态。于是模块取数据走
+   宿主对象持 settings/toolbox（该层已在 M4 退役）、注册表是全局静态。于是模块取数据走
    `ctx.data()`，取设置走 `ctx.host().settings()`——**两条路径、两种持有方式**，
    这正是"上帝类"的温床。
 3. **但必须有铁律**：AppContext **绝不包含任何 QWidget 指针或 GUI 专属类型**。
@@ -300,8 +300,11 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
 装配顺序严格单向：
 
 ```text
-core: AppContext ──▶ host: RuntimeHost ──▶ app: App（组合根） ──▶ gui: MainWindow
+core: AppContext ──▶ assembly: WorkbenchServices / ExtensionService ──▶ gui: MainWindow
 ```
+
+（原 `host: RuntimeHost` 一层已退役：命令执行归 `command::CommandService`，扩展生命周期归
+`assembly::ExtensionService`，`App` 是唯一组合根。）
 
 模块取状态只认一个入口 `ctx.app()`。
 
@@ -496,7 +499,7 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
 
 ```cpp
 // 模块 TU 末尾一行：
-PS_REGISTER_MODULE(SourceModule)   // 需提供 moduleInfo() / create()
+PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / create()
 ```
 
 宿主启动时遍历全局表装载。**宿主、App、其它模块一律不改。**
@@ -590,10 +593,12 @@ PS_REGISTER_MODULE(SourceModule)   // 需提供 moduleInfo() / create()
 | **机制**（libs/registry）     | `Registry<T,Key>` / `StaticRegistry<T>`  | —— 自身                                                                                 | 纯值容器：insert/find/remove/keys/values/clear，保序                                    |
 | **数据挂载**（libs/registry） | `ToolboxHub`                             | 七张 `Registry<T>`：packs / uiActions / panels / scripts / dataAssets / docs / examples | mount/unmount 按包原子装卸（写 provider/domain 归属字段）、解析器视图（唯一行为式条目） |
 |                               | `ParserHub`                              | `Registry<ParserEntry>`（静态）                                                         | C ABI 解析器资产（进程一份）；插件句柄同 id 存放                                        |
-|                               | `PanelFactory`                           | `StaticRegistry<工厂>`                                                                  | 面板实现工厂（编译期自注册）                                                            |
+|                               | `ViewRegistry`                           | `QHash<viewId, 工厂 + owner>`                                                           | 视图/编辑器 provider 表（`registerViewProvider`；owner 整批撤）                         |
 |                               | `TransformHub`                           | `Registry<TransformDescriptor>`（静态）                                                 | 内置算子不可覆盖（领域语义）；保序=all() 顺序                                           |
 |                               | `ModuleFactory`                          | `Registry<ModuleEntry>`（静态）                                                         | 模块工厂（编译期自注册），与包自注册同构不再复写                                        |
-|                               | `UiSlotHub`                              | 插槽声明 + 绑定视图                                                                     | Ribbon 页/组/动作声明与动作→槽绑定；壳级容器在 `ShellContributions` 一处声明            |
+|                               | `ExtensionRegistry`                      | contributes 声明（Ribbon 页/组、动作）                                                  | 扩展 contributes 集中登记；壳按声明摆放 Ribbon 页/组/动作                               |
+|                               | `ViewRegistry`                           | 视图/容器声明 + 内容提供者工厂                                                          | 视图/容器声明与 provider 分离；壳按容器 region + order 摆放                             |
+|                               | `MenuRegistry`                           | 菜单项登记（`appendMenuItem`）                                                          | 菜单声明集中登记；本类不创建 QAction、不渲染                                            |
 | **运行态**（会话实例）        | `DatasetHub`                             | `TypedRegistry<Dataset,int>`（薄壳继承，kind=Dataset）                                  | id 分配、datasetAdded/Removed 信号                                                      |
 |                               | `SourceHub`                              | `Registry<DataSourceInfo,int>`                                                          | id 分配、信号、解析器绑定关系、dataset 反查                                             |
 |                               | `DerivedSeriesHub`                       | `Registry<Entry,QString>`                                                               | 同名覆盖刷新缓存、水位推进、按 dataset 级联清理                                         |
@@ -629,7 +634,7 @@ PS_REGISTER_MODULE(SourceModule)   // 需提供 moduleInfo() / create()
   实例归组合根（AppContext）持有，构造期注入（如 `TransformHub` 由 AppContext
   实例化、ScriptModule 构造 LuaScriptLibrary 时注入）。libs 里允许的静态真实对象
   仅限一种形态：**进程一份、无生命周期、自注册表**（ParserHub 的 C ABI 表 /
-  BuiltinPackStore / PanelFactory），必须挂 `[静态纪律·合法]` 注释；
+  BuiltinPackStore），必须挂 `[静态纪律·合法]` 注释；
   有运行时生命周期的状态禁止放静态存储。
 - 历史遗留已清除：`IToolContribution` / 6 个 `I*Contribution` / `IToolPack` /
   `ToolPack` 六个 add 方法 / `IndexedByKind` / `ContributionKind`（kind 字符串）全部删除。
@@ -657,9 +662,9 @@ PS_REGISTER_MODULE(SourceModule)   // 需提供 moduleInfo() / create()
 外壳只保留**一个绑定器**：
 
 ```text
-registry::UiSlotHub（纯数据：有哪些 Ribbon 页签/分组/动作；面板走 PanelFactory + Region）
+registry::ExtensionRegistry / ViewRegistry / MenuRegistry（纯数据：Ribbon 页/组、视图/容器、菜单项声明；面板/编辑器走 ViewRegistry 的 provider + 声明里的 area）
         ↓
-gui::ShellBinder（唯一知道 SARibbon / ADS 的地方）
+gui::Layout 与各 Part（唯一知道 SARibbon / ADS 的地方）
    ribbon.page  → SARibbonCategory
    ribbon.group → SARibbonPanel
    action       → QAction → SARibbonToolButton
@@ -680,7 +685,7 @@ gui::ShellBinder（唯一知道 SARibbon / ADS 的地方）
 （`registry::Region` 枚举），**不进** slot 注册表。
 
 - **壳级容器**：文件 / 视图两页（外加暂留壳的开始聚合页）及其分组，声明在 host 层
-  `ShellContributions::declareShellContributions()`——一处，headless 与 GUI 同一份。
+  `host::shellContributes()`——一处声明，随 contributes 数据面 mount，headless 与 GUI 同一份。
 - **业务容器**：数据 / 绘图 / 脚本 / 协议 / 分析 / 报告等页与分组，由各模块在
   override `contributes()` 经声明式数据贡献 Ribbon 页/组（宿主统一灌回）；
   壳不预置业务页。
@@ -701,9 +706,10 @@ kind 仅限 RibbonPage/RibbonGroup，旧 Dock/Canvas/Menu 槽与方位名槽归�
 gui/
   shell/                    外壳层：只做装配，零业务
     MainWindow               窗口骨架：建 ribbon、dock，装模块、存取状态
-    ShellBinder              唯一知道 SARibbon / ADS 的地方
-    GuiContext               host::IUiContext 的实现，把模块的 UI 需求路由出去
-    PanelFactory     部件类型 → QWidget 工厂（视图层自注册进这里）
+    Layout / 各 Part          唯一知道 SARibbon / ADS 的地方
+    ViewsService / EditorService / StatusbarService
+                             工作台服务器实现（声明读回 + 创建摆放 + 状态推送），
+                             壳内注册进服务容器；模块按名取用，没有 UI 上下文门面
 
   views/                    通用绘图能力（将来抽成独立绘图库，类似 Qwt）
     plot/                    绘图画布 + 通道视图 —— 是**可独立复用的绘图库**，
@@ -865,12 +871,12 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 **组成部分**（c6 起纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
 
-| 部件                            | 职责                                                                                                              | 关键约束                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `uischema::ThemeTokens`         | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                         | 十六进制色值**只在色表出现一次**                                                                                        |
-| `ThemeManager`（gui）           | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `theme.set/toggle/get`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
-| `ShellBinder::applyTheme`       | 把 token QSS 套到 SARibbon                                                                                        | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeManager 具体类型                                                            |
-| `AxesView`（fastplot 画布宿主） | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题               | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
+| 部件                                        | 职责                                                                                                              | 关键约束                                                                                                                |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `uischema::ThemeTokens`                     | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                         | 十六进制色值**只在色表出现一次**                                                                                        |
+| `ThemeManager`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `theme.set/toggle/get`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
+| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                  | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeManager 具体类型                                                            |
+| `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题               | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
 
 **三条设计判据**（都是踩过坑或守住红线的结果）：
 
@@ -881,8 +887,8 @@ QWidget *p = ui.openView("automotive.canBrowser");
    以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `intentOp`，点击/脚本/回放
    同一条路径。headless 无此 handler，收到 `theme.*` 诚实报"无处理器"——主题是纯展示态，
    不该在无界面的 CLI 里造假实现。
-3. **生命周期归宿主**。ThemeManager 的 QObject parent 是 `RuntimeHost`，与系统级 handler
-   同生共死；`themeChanged` 信号驱动 ribbon 换肤，主题状态写入 `app/theme`（SettingsStore，
+3. **生命周期归壳**。ThemeManager 的 QObject parent 是 `MainWindow`（壳内装配），与系统级
+   handler 同生共死；`themeChanged` 信号驱动 ribbon 换肤，主题状态写入 `app/theme`（SettingsStore，
    跨工作区）。
 
 `test_gui` 钉死：双主题同 token 不同色、契约 token 齐全、未知 token 显洋红告警、曲线色
@@ -1009,7 +1015,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 - **gallery 是纯数据声明**：`UiAction` 加 `galleryGroup`（组名）与 `icon`（缩略图 id，
   值域 `plot/<kind>`，A2c 呈现侧归并后单一字段）等字符串字段，headless 可读、core 不碰
-  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，壳只按 id 查表。`ShellBinder` 按组把动作收进一个
+  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，壳只按 id 查表。`RibbonPart` 按组把动作收进一个
   `SARibbonGallery`（单行模式 + IconOnly + 分组）。某个包卸载，图库项随动作一起消失。
 - **plot 类型 gallery**（`ribbon.group.home.plottype`）：12 种图型缩略图
   与"常用/曲线/地图3D/仪表"分组。缩略图绘制在 `application/gui/theme/PlotThumbnails`，
@@ -1019,7 +1025,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
   数据绑定（把当前通道喂进仪表）属后续增量，gallery 切换本身已可用。
 - **parse 类型 gallery**（`ribbon.group.home.sources`）：由格式驱动动态生成图库项（CSV/ULOG/自定义协议…），点选按该驱动后缀弹文件对话框，
   仍走 `data.load` 意图——与通用导入、CLI/脚本同一加载路径。
-- **快捷键是动作属性**：`UiAction.shortcut`（如 `Ctrl+O`），`ShellBinder` 建 QAction 时
+- **快捷键是动作属性**：`UiAction.shortcut`（如 `Ctrl+O`），`RibbonPart` 建 QAction 时
   `setShortcut`。快捷键 → 同一 action id → 同一意图，GUI/脚本/快捷键语义一致；
   快捷键不散写 `QShortcut`——动作换控件承载不失效。默认值：`file.open=Ctrl+O`、主题切换 `Ctrl+T`。
 - 契约测试钉死：12 图型分 4 组、格式驱动进来源库、打开数据 `Ctrl+O`、双轴 round-trip、
@@ -1032,7 +1038,7 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 - **`UiSlot.order`**：`slotsOfKind(RibbonPage)` 按 (order,label) 排 → 9 页顺序固定；
   `childrenOf(page)` 按 group.order 排 → 同页面板左右顺序固定。
 - **`UiAction.order`**：`actionsIn(area)` 按 (order,id) 稳定排 → 组内按钮顺序、gallery 分类
-  出现顺序都固定。`ShellBinder` 按 `actionsIn` 返回顺序聚合 `galleryOrder`，于是图库分类
+  出现顺序都固定。`RibbonPart` 按 `actionsIn` 返回顺序聚合 `galleryOrder`，于是图库分类
   顺序也随 order 可控（gallery 用十位=分类、个位=组内序的全局编号）。
 - 意义：顺序与装载/注册顺序彻底解耦；headless 可断言（test_gui 钉死页顺序、
   绘图页 7 组顺序、分组归属、组内升序、gallery 分类顺序），GUI 表现即可复现。
@@ -1042,7 +1048,7 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 ### 6.10 可见性 when 与三层作用域
 
 动作/面板/视图标题项的可见条件用 `when` 串表达，挂在对应贡献数据上。registry 只存
-字符串，求值统一归 `libs/command`（`WhenExpression` / `ContextStack`），外壳装配时调
+字符串，求值统一归 `libs/command`（`ContextKeyExpr` / `ContextKeyService`），外壳装配时调
 命令层求值器，机制层不反向依赖命令库。
 
 - 白名单语法：`!`、`&&`、`||`、括号；`==` `!=` `<` `<=` `>` `>=`；`in` / `not in`；
@@ -1070,20 +1076,22 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 
 ```text
 装配根（exe / application/app · application/bare · application/tools）
-  创建 AppContext + RuntimeHost；链接模块 + 壳；持有产品 ProductSpec 实例
+  创建 AppContext + 装配层（WorkbenchServices / ExtensionService）；链接模块 + 壳；
+  持有产品 ProductSpec 实例
   ↓                                        ↓（唯一允许链 L4 的一层）
 application/gui      ps_gui 壳（仅 GUI 进程，链接关：零 ps_module_*/ps_toolbox_*/ps_parser_*）
-  shell/               外壳：MainWindow · ShellBinder · GuiContext · 对话框
+  shell/               外壳：MainWindow · ViewsService/EditorService · 对话框
+  parts/               工作台部件：Layout（ADS 唯一持有者）· Ribbon · Activitybar · Sidebar · Panel · Editor · Statusbar · ViewPane
   views/               通用面板（属性 / 输出 / 问题 / 调试 / 诊断）
   ↓
 application/host     运行时编排：模块生命周期 · 意图执行 · 扩展装配（Toolbox/PluginScanner）
   ↓
 libs/                机制库：foundation（L0）+ dataset / registry / intent / parser /
-                     protocol / uischema / fastplot / context / module / recording（L1）
+                     protocol / uischema / fastplot / context / workbench / recording（L1）
   ↓
 kernel/              Rust：typed 表 · LOD · 缓存 · 算子（只经 include/ps_kernel.h）
 
-application/modules  模块（机制）：data / plot / script / protocol / analysis / settings / report
+application/modules  模块（机制）：data / plot / script / protocol / analysis / settings / report / workspace
 toolbox/             扩展（领域知识）：common / autopilot / automotive / robotics / gnss
   —— 只被装配根链接；模块之间互不链接，彼此只经 host 注册与意图协作。
 ```
@@ -1135,7 +1143,7 @@ toolbox/             扩展（领域知识）：common / autopilot / automotive 
 | `uischema`      | 变换契约（能力位 + 自描述）、Form/Property/Marker schema                                                                                                               | 新算子先登记能力位；禁止无自描述的算子                                                              |
 | `fastplot`      | 视口/刻度/轴/曲线/仪表等绘图部件                                                                                                                                       | 画布宿主经 LOD 取数后喂 fastplot；禁止在部件里认数据/主题                                           |
 | `recording`     | Recorder / RecordingFormat / RecordingBackend / Sink                                                                                                                   | 流录制能力登记与组合；禁止各处自写落盘循环                                                          |
-| `module`        | `IModule`/`ModuleInfo`/`IUiContext`（模块契约，纯接口面）                                                                                                              | 实现模块只链本库（运行时在 host）；契约头禁止写实现体、禁止持有运行态                               |
+| `workbench`     | `IWorkbenchContribution` + 工作台服务接口（`IViewsService`/`IEditorService`/`IStatusbarService`/`IWindow`，纯接口面；静态描述见 registry 的 `ExtensionDescription`）   | 实现扩展只链本库（运行时在 assembly::ExtensionService）；契约头禁止写实现体、禁止持有运行态         |
 
 新增机制的流程（三步，缺一不可）：
 
@@ -1208,7 +1216,7 @@ ai.status / ai.tools.list / ai.tool.call   （MCP 桥消费）
 - **目录结构即领域结构**：
   `toolbox/common|autopilot|automotive|robotics|gnss/`（知识层，纯数据，
   CLI 也链接）+ `toolbox/<域>/gui/`（呈现层，QWidget 面板，只 GUI 链接，
-  依赖方向呈现层 → 宿主 PanelFactory，绝不依赖 ps_gui）。
+  依赖方向呈现层 → 装配期 provider 注册（`installXxxViewFactories`），绝不依赖 ps_gui）。
 - **CLI 按领域分组展示**：`--list-parser` 按 通用→飞控→汽车→机器人→卫导→视频
   的顺序分节列出驱动；`driversByDomain(domain)` / `domainName(domain)` 是
   查询契约（test_architecture 断言覆盖领域归属与中文域名）。
@@ -1260,13 +1268,13 @@ readColumnRows` 按**行号**区间读取（区别于 readWindow 的按时间窗
 时间列固定第 0 列，null 显示空串，竖向表头行号从 1 起。
 
 **面板与联动**：`DataTablePanel`（中央页签，按需创建）+ 两段式通道——
-模块层 `data.table.open`（DataModule 于 initialize 注册，经 m_ui 按需
+模块层 `data.table.open`（DataModule 于 initialize 注册，经 `IEditorService` 按需
 openEditor 打开面板）→ 面板层 `data.table.show`（绑定数据集表）。
 数据树表节点/列右键"查看数据表格"进表格；表格右键"添加为曲线"走
 `setActiveChannel`（与树"画到当前画布"同路径，画布自动追加）；
 "列统计"全列读取 + kernel 单遍统计（总体标准差语义），底部摘要栏显示。
 
-**外壳去重**：`GuiContext::openView` 按 viewId 缓存既有面板
+**外壳去重**：`ViewsService::openView` 按 viewId 缓存既有面板
 （QPointer 兜底：页签关闭后缓存失效可重建）——重复"打开"是聚焦语义，
 不再堆叠页签；脚本编辑器同样受益。
 

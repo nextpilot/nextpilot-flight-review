@@ -1,6 +1,8 @@
+#include "ErrorCodes.h"
+#include "ExtensionRegistration.h"
+#include "InteractionHub.h"
 #include "ScriptModule.h"
 
-#include "BuiltinModuleHub.h"
 #include "BatchRunner.h"
 #include "PythonHandler.h"
 #include "IIntentExecutor.h"
@@ -16,7 +18,6 @@
 #include "TransformEvaluator.h"
 #include "MarkerEngine.h"
 #include "AppContext.h"
-#include "RuntimeHost.h"
 
 #include <QByteArray>
 #include <QFile>
@@ -39,13 +40,11 @@ class ScriptModule::Handler final : public QObject, public IIntentHandler
 public:
     explicit Handler(IIntentExecutor &executor, JobRecorder *recorder,
                      ScriptFacade::ViewActionDispatcher viewDispatcher, QObject *parent)
-        : QObject(parent), m_executor(executor), m_recorder(recorder),
-          m_viewDispatcher(std::move(viewDispatcher)) {}
-
-    bool canHandle(const Intent &intent) const override
+        : QObject(parent), m_executor(executor), m_recorder(recorder), m_viewDispatcher(std::move(viewDispatcher))
     {
-        return intent.op == QStringLiteral("script.run");
     }
+
+    bool canHandle(const Intent &intent) const override { return intent.op == QStringLiteral("script.run"); }
 
     Result<IntentResult> execute(const Intent &intent) override
     {
@@ -86,23 +85,20 @@ private:
     ScriptFacade::ViewActionDispatcher m_viewDispatcher;
 };
 
-ModuleInfo ScriptModule::moduleInfo()
+ExtensionDescription ScriptModule::extensionDescription()
 {
-    return ModuleInfo{
-        QStringLiteral("mod.script"),
-        QStringLiteral("脚本模块"),
-        QStringLiteral("1.0"),
-        {QStringLiteral("script.runner")},
-        {} // 不强依赖具体模块：脚本能力通过门面按需发意图
-    };
+    ExtensionDescription d;
+    d.identifier = QStringLiteral("mod.script");
+    d.name = QStringLiteral("脚本模块");
+    d.version = QStringLiteral("1.0");
+    d.isBuiltin = true;
+    d.activationEvents = {QStringLiteral("*")};
+    return d;
 }
 
 IWorkbenchContribution *ScriptModule::create() { return new ScriptModule(); }
 
-ModuleInfo ScriptModule::info() const
-{
-    return moduleInfo();
-}
+ExtensionDescription ScriptModule::description() const { return extensionDescription(); }
 
 void ScriptModule::initialize(InstantiationService &services)
 {
@@ -171,9 +167,9 @@ void ScriptModule::initialize(InstantiationService &services)
         [this, batchReg, batchExecutor](const QVariantMap &params) -> Result<QVariant> {
             if (!m_batch)
                 return fail(err::Unsupported, QStringLiteral("批量处理不可用"));
-            if (!m_ui)
+            if (!m_editor)
                 return fail(err::Unsupported, QStringLiteral("批量汇总需要 GUI 环境"));
-            if (!m_ui->openEditor(
+            if (!m_editor->openEditor(
                     QStringLiteral("script.batchSummary"),
                     nextpilot::plotscope::registry::ResourceRef{QStringLiteral("script://batch/summary"),
                                                                 QStringLiteral("application/x-script-batch-summary"),
@@ -183,15 +179,13 @@ void ScriptModule::initialize(InstantiationService &services)
             if (!picked.contains(QStringLiteral("dir")))
             {
                 Result<QVariant> po{QVariant()};
-                if (!batchReg->dispatchViewAction(QStringLiteral("data.batch.pick"),
-                                                  QVariantMap(), po)
-                    || !po.value().isValid())
+                if (!batchReg->dispatchViewAction(QStringLiteral("data.batch.pick"), QVariantMap(), po) ||
+                    !po.value().isValid())
                     return fail(err::Args, QStringLiteral("未选择批量目录/脚本"));
                 picked = po.value().toMap();
             }
-            if (!picked.contains(QStringLiteral("dir"))
-                || (!picked.contains(QStringLiteral("script"))
-                    && !picked.contains(QStringLiteral("source"))))
+            if (!picked.contains(QStringLiteral("dir")) ||
+                (!picked.contains(QStringLiteral("script")) && !picked.contains(QStringLiteral("source"))))
                 return fail(err::Args, QStringLiteral("批量运行需要 dir 与 script/source"));
             Intent bi;
             bi.op = QStringLiteral("data.batch.run");
@@ -235,13 +229,10 @@ void ScriptModule::initialize(InstantiationService &services)
         const auto *e = cat->find(id);
         if (!e)
             return fail(err::NoEnt, QStringLiteral("未知过滤器: %1").arg(id));
-        return Result<QJsonObject>(
-            nextpilot::plotscope::script::FilterCatalogue::descriptorToJson(e->cls));
+        return Result<QJsonObject>(nextpilot::plotscope::script::FilterCatalogue::descriptorToJson(e->cls));
     };
-    filterOps.applySeries = [cat](const QString &id, const QJsonObject &params,
-                                  const QVector<double> &t, const QVector<double> &v) {
-        return cat->applySeries(id, params, t, v);
-    };
+    filterOps.applySeries = [cat](const QString &id, const QJsonObject &params, const QVector<double> &t,
+                                  const QVector<double> &v) { return cat->applySeries(id, params, t, v); };
     services.getService<IScriptCapabilities>(QStringLiteral("script.capabilities"))
         ->registerFilterOps(std::move(filterOps));
 
@@ -286,16 +277,14 @@ void ScriptModule::initialize(InstantiationService &services)
     const QByteArray dirOverride = qgetenv("PS_SCRIPTS_DIR");
     m_scriptLib = std::make_unique<nextpilot::plotscope::script::LuaScriptLibrary>(capsRef.transforms());
     m_scriptLib->setOpsDir(dirOverride.isEmpty() ? QStringLiteral("scripts/ops")
-                                                  : QString::fromLocal8Bit(dirOverride.constData()));
+                                                 : QString::fromLocal8Bit(dirOverride.constData()));
     m_scriptLib->loadAll();
 
     TransformScriptOps ops;
     ops.resolve = [this](const QString &scriptId, const QString &snapshot) {
         return m_scriptLib->resolveSource(scriptId, snapshot);
     };
-    ops.save = [this](const QString &name, const QByteArray &source) {
-        return m_scriptLib->save(name, source);
-    };
+    ops.save = [this](const QString &name, const QByteArray &source) { return m_scriptLib->save(name, source); };
     ops.describe = [this](const QByteArray &source, const QString &name) {
         return m_scriptLib->describe(source, name);
     };
@@ -349,8 +338,7 @@ void ScriptModule::registerWorkbenchActions(nextpilot::plotscope::uischema::IScr
             {
                 Intent py;
                 py.op = QStringLiteral("script.py.exec");
-                py.params.insert(QStringLiteral("source"),
-                                 QString::fromUtf8(source));
+                py.params.insert(QStringLiteral("source"), QString::fromUtf8(source));
                 const Result<IntentResult> r = executor.execute(py);
                 if (!r)
                 {
@@ -408,19 +396,19 @@ void ScriptModule::registerWorkbenchActions(nextpilot::plotscope::uischema::IScr
         });
 
     // script.workbench.open / .new：确保编辑器面板存在（按需创建进中央区页签），
-    // 再转发给编辑器面板打开/新建文档。headless 下 m_ui 为空，明确报错。
+    // 再转发给编辑器面板打开/新建文档。headless 下无 IEditorService，明确报错。
     // A2c：script.editor editor 化——ref=script://editor 单例（同 ref 复用 =
     // 聚焦语义），声明/注册见 ScriptViewFactories。
     auto ensureEditor = [this](Result<QVariant> &out) -> bool {
-        if (!m_ui)
+        if (!m_editor)
         {
             out = fail(err::Unsupported, QStringLiteral("脚本编辑器需要 GUI 环境"));
             return false;
         }
-        return m_ui->openEditor(QStringLiteral("script.editor"),
-                                nextpilot::plotscope::registry::ResourceRef{
-                                    QStringLiteral("script://editor"), QStringLiteral("application/x-script-editor"),
-                                    QStringLiteral("脚本编辑器")}) != nullptr;
+        return m_editor->openEditor(QStringLiteral("script.editor"), nextpilot::plotscope::registry::ResourceRef{
+                                                                         QStringLiteral("script://editor"),
+                                                                         QStringLiteral("application/x-script-editor"),
+                                                                         QStringLiteral("脚本编辑器")}) != nullptr;
     };
     nextpilot::plotscope::context::InteractionHub *reg = &caps.interactionsHub();
     caps.interactionsHub().registerViewAction(QStringLiteral("script.workbench.open"),
@@ -485,8 +473,8 @@ void ScriptModule::registerWorkbenchActions(nextpilot::plotscope::uischema::IScr
                     dbgReg->dispatchViewAction(QStringLiteral("script.debug.update"), up, out);
                     // 暂停时把调试面板顶到前台（re-request 复用 = 聚焦语义）；
                     // 否则右栏并列的页签会挡住变量/调用栈。
-                    if (m_ui)
-                        m_ui->openView(QStringLiteral("script.debug"));
+                    if (m_views)
+                        m_views->openView(QStringLiteral("script.debug"));
                     // 行号 → 编辑器（暂停行高亮跳转；update 的处理器归调试面板，不冲突）
                     QVariantMap pp;
                     pp.insert(QStringLiteral("name"), name);
@@ -508,13 +496,17 @@ void ScriptModule::registerWorkbenchActions(nextpilot::plotscope::uischema::IScr
         });
 
     // 控制通道：调试暂停期由编辑器工具条/快捷键触发。无会话/未暂停时明确报错。
-    struct DebugCmd { const char *id; void (nextpilot::plotscope::script::LuaEngine::*fn)(); };
+    struct DebugCmd
+    {
+        const char *id;
+        void (nextpilot::plotscope::script::LuaEngine::*fn)();
+    };
     static const DebugCmd kDebugCmds[] = {
         {"script.workbench.debug.continue", &nextpilot::plotscope::script::LuaEngine::debugContinue},
         {"script.workbench.debug.stepover", &nextpilot::plotscope::script::LuaEngine::debugStepOver},
-        {"script.workbench.debug.stepin",   &nextpilot::plotscope::script::LuaEngine::debugStepIn},
-        {"script.workbench.debug.stepout",  &nextpilot::plotscope::script::LuaEngine::debugStepOut},
-        {"script.workbench.debug.stop",     &nextpilot::plotscope::script::LuaEngine::debugStop},
+        {"script.workbench.debug.stepin", &nextpilot::plotscope::script::LuaEngine::debugStepIn},
+        {"script.workbench.debug.stepout", &nextpilot::plotscope::script::LuaEngine::debugStepOut},
+        {"script.workbench.debug.stop", &nextpilot::plotscope::script::LuaEngine::debugStop},
     };
     for (const DebugCmd &cmd : kDebugCmds)
     {
@@ -558,18 +550,17 @@ void ScriptModule::registerWorkbenchActions(nextpilot::plotscope::uischema::IScr
     // script.workbench.console：确保控制台面板存在（常驻底部页签，请求即置前）。
     caps.interactionsHub().registerViewAction(
         QStringLiteral("script.workbench.console"), [this](const QVariantMap &) -> Result<QVariant> {
-            if (!m_ui)
+            if (!m_views)
                 return fail(err::Unsupported, QStringLiteral("脚本控制台需要 GUI 环境"));
-            return Result<QVariant>(QVariant(m_ui->openView(QStringLiteral("script.console")) != nullptr));
+            return Result<QVariant>(QVariant(m_views->openView(QStringLiteral("script.console")) != nullptr));
         });
 }
 
 ScriptModule::~ScriptModule() = default;
 
-ModuleContributions ScriptModule::contributes() const
+ContributesDoc ScriptModule::contributes() const
 {
-    ModuleContributions c;
-    c.owner = QStringLiteral("script");
+    ContributesDoc c;
 
     {
         ThemeTokenSpec t;
@@ -579,16 +570,15 @@ ModuleContributions ScriptModule::contributes() const
         c.themeTokens.append(t);
     }
 
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.script"),
-                                        QStringLiteral("脚本"), 4});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.file"),
-                                          QStringLiteral("文件"), QStringLiteral("ribbon.page.script"), 0});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.run"),
-                                          QStringLiteral("运行"), QStringLiteral("ribbon.page.script"), 1});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.batch"),
-                                          QStringLiteral("批量"), QStringLiteral("ribbon.page.script"), 2});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.console"),
-                                          QStringLiteral("控制台"), QStringLiteral("ribbon.page.script"), 3});
+    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.script"), QStringLiteral("脚本"), 4});
+    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.file"), QStringLiteral("文件"),
+                                          QStringLiteral("ribbon.page.script"), 0});
+    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.run"), QStringLiteral("运行"),
+                                          QStringLiteral("ribbon.page.script"), 1});
+    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.batch"), QStringLiteral("批量"),
+                                          QStringLiteral("ribbon.page.script"), 2});
+    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.console"), QStringLiteral("控制台"),
+                                          QStringLiteral("ribbon.page.script"), 3});
 
     ActivitySpec scriptActivity;
     scriptActivity.id = QStringLiteral("script");
@@ -603,9 +593,8 @@ ModuleContributions ScriptModule::contributes() const
     c.activities.append(scriptActivity);
 
     using nextpilot::plotscope::registry::UiAction;
-    const auto addRibbon = [&c](const QString &id, const QString &label, const QString &slot,
-                                const QString &data, int order, const QString &icon,
-                                bool large = false) {
+    const auto addRibbon = [&c](const QString &id, const QString &label, const QString &slot, const QString &data,
+                                int order, const QString &icon, bool large = false) {
         UiAction a;
         a.id = id;
         a.label = label;
@@ -661,20 +650,24 @@ void ScriptModule::onDetach()
     m_commandIds.clear();
 }
 
-void ScriptModule::onAttach(IUiContext &ui)
+void ScriptModule::onAttach(nextpilot::plotscope::workbench::IViewsService *views,
+                            nextpilot::plotscope::workbench::IEditorService *editor,
+                            nextpilot::plotscope::workbench::IStatusbarService *statusbar)
 {
-    // A8b-M2：声明已迁至 contributes()，宿主统一灌回；onAttach 只保留运行时服务。
-    // 编辑器按需创建需要 GUI 上下文（headless 恒空）。
-    m_ui = &ui;
+    Q_UNUSED(statusbar);
+    // 声明灌回后的运行时入口：只取视图/编辑器服务，headless 恒空。
+    m_views = views;
+    m_editor = editor;
+    if (!m_views)
+        return;
     // A2c：三个停靠面板随 attach 打开——走 openView（落区由 viewsContainers[].area
     // 决定：script.files→sidebar / script.console→bottom / script.debug→auxiliary）。
-    ui.openView(QStringLiteral("script.files"));
-    ui.openView(QStringLiteral("script.console"));
-    ui.openView(QStringLiteral("script.debug"));
+    m_views->openView(QStringLiteral("script.files"));
+    m_views->openView(QStringLiteral("script.console"));
+    m_views->openView(QStringLiteral("script.debug"));
 }
 
 #include "ScriptModule.moc"
 
-#include "ErrorCodes.h"
 // 编译期自注册：新增脚本模块无需改 App / 宿主。
-PS_REGISTER_MODULE(ScriptModule)
+PS_REGISTER_EXTENSION(ScriptModule)
