@@ -1,6 +1,7 @@
 // minimal 可扩展闭环验收：组合根自建容器、贡献阶段顺序、内置扩展激活。
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "IExtensionService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
@@ -33,7 +34,7 @@ struct PhaseProbe final : workbench::IWorkbenchContribution
 
     void initialize(instantiation::InstantiationService &services) override
     {
-        if (services.getServiceUnchecked(QStringLiteral("views.readback")))
+        if (services.accessor().get(nextpilot::plotscope::workbench::kViewsReadbackId))
             sawViewsAtStart = true;
         ++starts;
     }
@@ -46,7 +47,7 @@ struct ReadyProbe final : workbench::IWorkbenchContribution
 
     void initialize(instantiation::InstantiationService &services) override
     {
-        sawViews = services.getServiceUnchecked(QStringLiteral("views.readback")) != nullptr;
+        sawViews = services.accessor().get(nextpilot::plotscope::workbench::kViewsReadbackId) != nullptr;
         ++ready;
     }
 };

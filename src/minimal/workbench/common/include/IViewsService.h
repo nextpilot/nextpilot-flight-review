@@ -59,5 +59,6 @@ public:
     virtual QWidget *openView(const QString &viewId) = 0;
 };
 
-// 纯接口（无 QObject 基类）：registerSingleton 存接口地址，getService static_cast 恒安全。
+// 纯接口（无 QObject 基类）：registerSingleton 存接口地址，类型化取用时 static_cast 恒安全。
+
 } // namespace nextpilot::plotscope::workbench

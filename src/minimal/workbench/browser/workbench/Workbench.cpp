@@ -40,6 +40,7 @@
 #include "InstantiationService.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
 #include "IThemeService.h"
@@ -302,7 +303,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
                                         QStringLiteral("core.workbench.shell"), 1,
                                         ServiceTypeTag<IEditorService>::value());
             // startup() 已按 IStatusbarService 注册过时不再重复注册；同 id 重复会被容器拒绝。
-            if (!services->getServiceUnchecked(QStringLiteral("vscode.statusbar")))
+            if (!services->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId))
                 services->registerSingleton(
                     QStringLiteral("vscode.statusbar"), static_cast<IStatusbarService *>(&m_statusbar),
                     QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IStatusbarService>::value());

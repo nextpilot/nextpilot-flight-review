@@ -3,6 +3,7 @@
 #include "Result.h"
 #include "commands/ICommandService.h"
 #include "IStatusbarService.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 
 #include <QVariant>
 
@@ -27,8 +28,8 @@ nextpilot::plotscope::workbench::IWorkbenchContribution *HelloExtension::create(
 
 void HelloExtension::initialize(nextpilot::plotscope::instantiation::InstantiationService &services)
 {
-    m_commands = services.getService<ICommandService>(QStringLiteral("vscode.commands"));
-    m_statusbar = services.getService<IStatusbarService>(QStringLiteral("vscode.statusbar"));
+    m_commands = services.accessor().get(nextpilot::plotscope::workbench::kCommandServiceId);
+    m_statusbar = services.accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId);
     if (!m_commands)
         return;
 

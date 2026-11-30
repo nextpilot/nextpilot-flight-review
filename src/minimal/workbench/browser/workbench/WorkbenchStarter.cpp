@@ -2,6 +2,7 @@
 
 #include "Workbench.h"
 #include "WorkbenchActions.h"
+#include "WorkbenchViewContributions.h"
 #include "IExtensionService.h"
 #include "IStatusbarService.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
@@ -84,6 +85,11 @@ void WorkbenchStarter::startup()
         static_cast<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry *>(&m_contributions),
         QStringLiteral("core.workbench.shell"), 1,
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
+
+    // 骨架自有 Ribbon 页/组、诊断入口与 output/diagnostics provider 随组合根安装。
+    m_viewsRegistry.declare(shellContributes());
+    if (!registerWorkbenchViews(&m_services))
+        qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";
 
     m_contributions.instantiate(m_services, LifecyclePhase::Starting);
 

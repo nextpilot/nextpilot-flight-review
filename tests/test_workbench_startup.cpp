@@ -3,8 +3,12 @@
 
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "InstantiationService.h"
+#include "IStatusbarService.h"
+#include "IViewsService.h"
+#include "configuration/ConfigurationService.h"
 
 #include <QApplication>
 
@@ -39,10 +43,11 @@ int main(int argc, char *argv[])
     CHECK(window->commandRegistry()->count() > 0);
     CHECK(window->menuWidget() != nullptr);
     CHECK(window->services() != nullptr);
-    CHECK(window->services()->getService<nextpilot::plotscope::configuration::ConfigurationService>(
-              QStringLiteral("vscode.configuration")) != nullptr);
-    CHECK(window->services()->getService<nextpilot::plotscope::workbench::IStatusbarService>(
-              QStringLiteral("vscode.statusbar")) != nullptr);
+    CHECK(window->viewsService() != nullptr);
+    CHECK(window->viewRegistry()->provider(QStringLiteral("workbench.panel.output")) != nullptr);
+    CHECK(!window->viewsService()->containersIn(QStringLiteral("activitybar")).isEmpty());
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kConfigurationServiceId) != nullptr);
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId) != nullptr);
 
     QString commandError;
     const bool commandOk = window->invokeCommand(QStringLiteral("theme.toggle"), &commandError);
