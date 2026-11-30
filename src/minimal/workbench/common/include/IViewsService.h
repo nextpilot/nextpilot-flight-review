@@ -6,15 +6,13 @@
 // `vscode.window.registerWebviewViewProvider` 的消费面 + `viewsContainers` 查询。
 
 #include "workbench/common/contributions/ContributionParser.h" // ContributedView / ContributedViewContainer（纯数据）
+#include "workbench/common/include/ICommands.h"
 #include "workbench/common/views/ViewRegistry.h"               // ViewFactory（纯类型：std::function 工厂签名）
 
 class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
-}
-namespace nextpilot::plotscope::workbench {
-class ICommands;
 }
 
 namespace nextpilot::plotscope::workbench {

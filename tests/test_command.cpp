@@ -5,6 +5,7 @@
 //   · 同一 when 串启动期只解析 1 次（执行 100 次计数不变）
 //   · 三层作用域：View 层键覆盖 Shell 层同名键
 
+#include "commands/CommandService.h"
 #include "commands/CommandsRegistry.h"
 #include "commands/ContextKeyService.h"
 #include "commands/KeybindingRegistry.h"
@@ -230,6 +231,47 @@ static void testKeybindings()
     CHECK(KeybindingRegistry::normalize(QStringLiteral("ctrl+s")) == QStringLiteral("Ctrl+S"));
 }
 
+static void testCommandMetadata()
+{
+    CommandsRegistry registry;
+    CHECK(registry.registerCommand(QStringLiteral("workbench.action.openSettings"), [](const QVariantMap &) {
+        return nextpilot::plotscope::foundation::Result<QVariant>(QVariant(true));
+    }));
+
+    CommandMetadata open;
+    open.id = QStringLiteral("workbench.action.openSettings");
+    open.title = QStringLiteral("打开设置");
+    open.category = QStringLiteral("首选项");
+    open.provider = QStringLiteral("app.shell");
+    CHECK(registry.addCommandMetadata(open));
+    CHECK(registry.addCommandMetadata(open) == false); // 同 id 先到者为准
+    CHECK(registry.getCommandMetadata(open.id) != nullptr);
+    CHECK(registry.getCommandMetadata(open.id)->title == open.title);
+    CHECK(registry.commandMetadata().size() == 1);
+
+    CommandMetadata other;
+    other.id = QStringLiteral("theme.toggle");
+    other.title = QStringLiteral("切换主题");
+    other.provider = QStringLiteral("app.shell");
+    CHECK(registry.addCommandMetadata(other));
+    CHECK(registry.commandMetadata().size() == 2);
+    CHECK(registry.removeCommandMetadata(QStringLiteral("app.shell")) == 2);
+    CHECK(registry.commandMetadata().isEmpty());
+    CHECK(registry.getCommandMetadata(open.id) == nullptr);
+    CHECK(registry.hasHandler(open.id)); // 元数据撤销不碰 handler 表
+
+    CommandService service(registry);
+    CommandMetadata settings;
+    settings.id = QStringLiteral("settings.open");
+    settings.title = QStringLiteral("设置");
+    settings.provider = QStringLiteral("p1");
+    CHECK(service.addCommandMetadata(settings));
+    CHECK(service.getCommandMetadata(settings.id) != nullptr);
+    CHECK(service.commandMetadata().size() == 1);
+    CHECK(service.removeCommandMetadata(QStringLiteral("p1")) == 1);
+    CHECK(service.commandMetadata().isEmpty());
+}
+
 int main()
 {
     testGrammar();
@@ -238,6 +280,7 @@ int main()
     testOverlay();
     testCache();
     testKeybindings();
+    testCommandMetadata();
 
     if (g_failed == 0)
         std::printf("ps_command: all checks passed\n");

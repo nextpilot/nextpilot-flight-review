@@ -1,6 +1,6 @@
 #pragma once
 
-#include "workbench/common/contributions/Contribution.h"
+#include <QVariant>
 
 #include <QHash>
 #include <QList>
@@ -23,10 +23,12 @@ namespace nextpilot::plotscope::workbench {
 // SARibbon 的「组」只是渲染容器，读回时按 group 聚合，不另造层级类型。
 struct IMenuItem
 {
-    UiAction action;
-    QString group; // VSCode `IMenuItem.group`
-    QString when;  // VSCode `IMenuItem.when`（可见性条件；空 = 恒真，求值归命令层）
-    QString owner; // 本仓卸载归属（VSCode 用 IDisposable）
+    QString command; // VSCode `IMenuItem.command`：命令 id，动作由命令层解析
+    QString group;   // VSCode `IMenuItem.group`
+    QString when;    // VSCode `IMenuItem.when`（可见性条件；空 = 恒真，求值归命令层）
+    QVariant value;  // VSCode `IMenuItem.command` 的参数值（可选）
+    int order = 0;   // 菜单内排序（本仓 Ribbon renderer 用）
+    QString owner;   // 本仓卸载归属（VSCode 用 IDisposable）
 };
 
 // 菜单/组只剩**展示元数据**（标题、顺序），不含任何命令：
@@ -36,20 +38,7 @@ struct IMenuItem
 //   这是本仓 Ribbon renderer 需要的展示信息，与命令声明严格分离。
 //
 // 判据（不许违反）：命令只经 `appendMenuItem` 登记一次；`registerMenu` / `registerMenuGroup`
-// 永远不带 UiAction、不带回调、不维护条目列表。
-// VSCode `MenuRegistry.addCommand` 的 `ICommandHandlerDescription`：命令的展示元数据。
-// 执行面在 `CommandsRegistry`，这里只存 id 空间上的标题/分类/图标/条件，供菜单与面板读取。
-struct CommandMetadata
-{
-    QString id;
-    QString title;
-    QString category;
-    QString icon;
-    QString when;
-    QString shortcut;
-    QString provider;
-    std::function<QString()> disabledReason;
-};
+// 永远不带命令、不带回调、不维护条目列表。命令元数据归 `commands::CommandsRegistry`。
 
 struct MenuSpec
 {
@@ -93,13 +82,6 @@ public:
     QList<MenuSpec> menus() const;
     QList<MenuGroupSpec> menuGroupsOf(const QString &menuId) const;
 
-    // `MenuRegistry.addCommand`：命令元数据，先到者为准；owner 卸载时整批撤销。
-    bool addCommand(const CommandMetadata &command);
-    int removeCommands(const QString &owner);
-    const CommandMetadata *command(const QString &id) const;
-    QList<CommandMetadata> commands() const { return m_commands; }
-    QStringList commandIds() const;
-
     // `onDidChangeMenu`：只在该 menuId 变更时回调。
     QMetaObject::Connection onDidChangeMenu(const QString &menuId, std::function<void()> listener);
 
@@ -107,7 +89,6 @@ signals:
     void menuChanged(const QString &menuId);
 
 private:
-    QList<CommandMetadata> m_commands;
     QHash<QString, QList<IMenuItem>> m_items;
     QHash<QString, MenuSpec> m_menus;  // menuId -> spec
     QList<MenuGroupSpec> m_menuGroups; // 按登记序

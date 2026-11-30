@@ -2,6 +2,7 @@
 
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
+#include "commands/CommandsRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/common/include/IExtensionService.h"
 
@@ -188,9 +189,9 @@ void TitlebarPart::rebuild()
             std::sort(actions.begin(), actions.end(),
                       [](const nextpilot::plotscope::workbench::IMenuItem &lhs,
                          const nextpilot::plotscope::workbench::IMenuItem &rhs) {
-                          if (lhs.action.order != rhs.action.order)
-                              return lhs.action.order < rhs.action.order;
-                          return lhs.action.id < rhs.action.id;
+                          if (lhs.order != rhs.order)
+                              return lhs.order < rhs.order;
+                          return lhs.command < rhs.command;
                       });
             // 空分组不渲染：兼容保留的旧 area（如 home 下的 plottype/sources）
             // 没有 action 时若仍建 panel，会在页上留下几个只有竖排标题的空工作台，很难看。
@@ -204,115 +205,60 @@ void TitlebarPart::rebuild()
             // 否则是普通按钮。图库项与按钮可以共存在一个分组里。
             // 这是"plot 类型 / parse 类型都能用图库选"的唯一装配点——
             // 外壳不解释图型/格式语义，只按纯数据分组呈现。
-            QHash<QString, QList<QAction *>> galleryActions; // 组名 -> 项
-            QStringList galleryOrder;                        // 组出现顺序
             int ordinaryIndex = 0;
-            // 组内是否显式声明了大按钮：声明了就严格按声明摆（避免"第一个自动变大"）。
-            bool hasDeclaredLarge = false;
-            for (const nextpilot::plotscope::workbench::IMenuItem &item : actions)
-                if (item.action.large && item.action.galleryGroup.isEmpty())
-                    hasDeclaredLarge = true;
             // 两行排布：避免按钮被挤成一行细条。
             panel->setPanelLayoutMode(SARibbonPanel::TwoRowMode);
 
             for (const nextpilot::plotscope::workbench::IMenuItem &item : actions)
             {
-                const nextpilot::plotscope::workbench::UiAction &ua = item.action;
-
-                // 动作级可见性：先按页/组过滤，再按 when 求值（求值走命令层注入的
-                // 求值器，binder 不解析表达式；空 when = 恒真）。
-                if (!whenVisible(ua.when))
+                const auto *meta = m_commands ? m_commands->getCommandMetadata(item.command) : nullptr;
+                if (!meta)
                     continue;
 
-                // 图标解析（A2c 呈现侧三件）：先查 IconRegistry（"plot/<kind>" 缩略图，
-                // plot 呈现层装配时注册）；未命中退回主题图标名。工作台不持有绘制器，
-                // 绘制器已归位 modules/plot/gui，工作台不再持有。
-                QIcon ico = workbench::IconRegistry::instance().icon(ua.icon);
-                if (ico.isNull() && !ua.icon.isEmpty())
-                    ico = iconFor(ua.icon);
+                const QString when = item.when.isEmpty() ? meta->when : item.when;
+                if (!whenVisible(when))
+                    continue;
+
+                QIcon ico = workbench::IconRegistry::instance().icon(meta->icon);
+                if (ico.isNull() && !meta->icon.isEmpty())
+                    ico = iconFor(meta->icon);
 
                 auto *action = base::ActionBar::create(
-                    bar(), base::IAction{ua.id, ua.label, ua.label, ico, ua.checkable, ua.shortcut});
-                action->setToolTip(ua.label);
-                action->setData(ua.id);
-                // 切换型动作（网格/边框/图例/工具模式）：按钮自己维护勾选态。
-                if (ua.checkable)
-                    action->setCheckable(true);
-                // 快捷键是动作属性：外工作台只做 setShortcut，触发仍走同一个 action id
-                // → 与按钮/图库项/脚本同一条意图路径。QKeySequence 解析无效串会留空，安全。
-                if (!ua.shortcut.isEmpty())
-                    action->setShortcut(QKeySequence(ua.shortcut));
-                const QString actionId = ua.id;
-                const QString commandId = ua.commandId;
-                const QString actionData = ua.data;
-                // 点击 → 意图调度（图库项与按钮走同一条路径）。
-                QObject::connect(action, &QAction::triggered, bar(), [this, actionId, commandId, actionData] {
+                    bar(), base::IAction{meta->id, meta->title, meta->title, ico, false, meta->shortcut});
+                action->setToolTip(meta->title.isEmpty() ? meta->id : meta->title);
+                action->setData(item.command);
+                if (!meta->shortcut.isEmpty())
+                    action->setShortcut(QKeySequence(meta->shortcut));
+
+                const QString actionId = item.command;
+                const QString actionData = item.value.toString();
+                QObject::connect(action, &QAction::triggered, bar(), [this, actionId, actionData] {
                     bumpTrigger(actionId);
                     if (m_dispatch)
-                        m_dispatch(actionId, commandId, actionData);
+                        m_dispatch(actionId, actionId, actionData);
                 });
 
-                registerAction(ua.id, action);
+                registerAction(actionId, action);
 
-                if (!ua.galleryGroup.isEmpty())
-                {
-                    if (!galleryActions.contains(ua.galleryGroup))
-                        galleryOrder << ua.galleryGroup;
-                    galleryActions[ua.galleryGroup].append(action);
-                }
+                // 尺寸仍按 Ribbon 的既有规则：第一项为主入口，其余为小按钮。
+                if (ordinaryIndex == 0)
+                    panel->addLargeAction(action);
                 else
-                {
-                    // 尺寸由动作自己声明（large=一组的主入口，竖占两行）；没声明的退回
-                    // "第一个当大按钮"的老规则，兼容早期只写了 order 的贡献者。
-                    const bool useLarge = ua.large || (!ua.large && ordinaryIndex == 0 && !hasDeclaredLarge);
-                    if (useLarge)
-                        panel->addLargeAction(action);
-                    else
-                        panel->addSmallAction(action);
-                    ++ordinaryIndex;
+                    panel->addSmallAction(action);
+                ++ordinaryIndex;
 
-                    // 有下拉内容的动作：把菜单挂到 SARibbon 已建的按钮上，
-                    // 按钮自带下拉箭头；InstantPopup 让单击直接展开选项。
-                    QMenu *menu = actionMenu(ua.id);
-                    if (menu)
+                QMenu *menu = actionMenu(actionId);
+                if (menu)
+                {
+                    for (SARibbonToolButton *btn : panel->findChildren<SARibbonToolButton *>())
                     {
-                        for (SARibbonToolButton *btn : panel->findChildren<SARibbonToolButton *>())
-                        {
-                            if (btn->defaultAction() != action)
-                                continue;
-                            btn->setMenu(menu);
-                            btn->setPopupMode(QToolButton::InstantPopup);
-                            break;
-                        }
+                        if (btn->defaultAction() != action)
+                            continue;
+                        btn->setMenu(menu);
+                        btn->setPopupMode(QToolButton::InstantPopup);
+                        break;
                     }
                 }
-            }
-
-            // 图库：单行模式 + 按声明顺序分组 + 默认显示第一组。
-            if (!galleryOrder.isEmpty())
-            {
-                panel->setPanelLayoutMode(SARibbonPanel::TwoRowMode);
-                auto *gallery = panel->addGallery();
-                gallery->setSingleRowMode(true);
-                SARibbonGalleryGroup *firstGroup = nullptr;
-                // 语义型图库（分析应用 / 数据来源）条目图标相似，必须带文字才能分辨；
-                // 图型库靠缩略图本身已可辨认，保留 IconOnly 避免文字挤占缩略图。
-                const bool semanticGallery = group.id == QLatin1String("ribbon.group.analysis.apps") ||
-                                             group.id == QLatin1String("ribbon.group.data.sources");
-                for (const QString &g : galleryOrder)
-                {
-                    auto *grp = gallery->addCategoryActions(g, galleryActions.value(g));
-                    grp->setGalleryGroupStyle(semanticGallery ? SARibbonGalleryGroup::IconWithText
-                                                              : SARibbonGalleryGroup::IconOnly);
-                    grp->setDisplayRow(SARibbonGalleryGroup::DisplayOneRow);
-                    grp->setGridMinimumWidth(88);
-                    grp->setGridMaximumWidth(96);
-                    if (!firstGroup)
-                        firstGroup = grp;
-                }
-                if (firstGroup)
-                    gallery->setCurrentViewGroup(firstGroup);
-                panel->setMaximumWidth(460);
             }
 
             // 面板本体撑到能放下大按钮：SARibbon 的 category 高度不会

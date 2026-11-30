@@ -24,11 +24,11 @@ add_library(ps_views STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/views/ViewContainerLocation.cpp
 )
 target_include_directories(ps_views PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_views PUBLIC ps_contributions ps_actions ps_foundation Qt6::Core)
+target_link_libraries(ps_views PUBLIC ps_contributions ps_actions ps_commands ps_foundation Qt6::Core)
 target_compile_features(ps_views PUBLIC cxx_std_17)
 
 add_library(ps_workbench INTERFACE)
 target_include_directories(ps_workbench INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_workbench INTERFACE
-    ps_instantiation ps_actions ps_contributions ps_views ps_foundation ps_configuration ps_log ps_statusbar Qt6::Core)
+    ps_instantiation ps_commands ps_actions ps_contributions ps_views ps_foundation ps_configuration ps_log ps_statusbar Qt6::Core)
 target_compile_features(ps_workbench INTERFACE cxx_std_17)

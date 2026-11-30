@@ -15,6 +15,10 @@
 
 #include "workbench/common/contributions/ContributionParser.h"
 
+namespace nextpilot::plotscope::commands {
+class CommandsRegistry;
+}
+
 namespace nextpilot::plotscope::workbench {
 class MenuRegistry;
 }
@@ -23,7 +27,8 @@ namespace nextpilot::plotscope::workbench {
 
 // 工作台级标准动作：骨架自带的 Ribbon 入口（文件/视图/导出/截图/帮助），直接落
 // MenuRegistry（MenuId = menubar/<pageId>）；页/组归属与上方声明同源。
-void registerWorkbenchActions(nextpilot::plotscope::workbench::MenuRegistry &menus);
+void registerWorkbenchActions(nextpilot::plotscope::workbench::MenuRegistry &menus,
+                              nextpilot::plotscope::commands::CommandsRegistry &commands);
 
 // 工作台骨架的 contributes 文档（owner = app.skeleton）：页/组与 registerWorkbenchActions 的
 // 动作归属同源，经 ExtensionRegistry::mountContribution 进 contributes 数据面；

@@ -35,18 +35,7 @@ using nextpilot::plotscope::base::IAction;
 using nextpilot::plotscope::workbench::IMenuItem;
 using nextpilot::plotscope::workbench::MenuId;
 using nextpilot::plotscope::workbench::MenuRegistry;
-using nextpilot::plotscope::workbench::UiAction;
 
-namespace {
-UiAction makeAction(const QString &id, const QString &slotId, const QString &label)
-{
-    UiAction a;
-    a.id = id;
-    a.slotId = slotId;
-    a.label = label;
-    return a;
-}
-} // namespace
 
 int main(int argc, char **argv)
 {
@@ -62,35 +51,30 @@ int main(int argc, char **argv)
     {
         MenuRegistry registry;
         const QString menu = MenuId::menubar(QStringLiteral("plot"));
-        registry.appendMenuItem(menu,
-                                IMenuItem{makeAction(QStringLiteral("ap.plot.pitch"), menu, QStringLiteral("俯仰")),
-                                          QStringLiteral("ribbon.group.plot"), QString(), QStringLiteral("p1")});
-        registry.appendMenuItem(menu,
-                                IMenuItem{makeAction(QStringLiteral("ap.plot.roll"), menu, QStringLiteral("横滚")),
-                                          QStringLiteral("ribbon.group.plot"), QString(), QStringLiteral("p1")});
-        registry.appendMenuItem(menu,
-                                IMenuItem{makeAction(QStringLiteral("ap.plot.pitch"), menu, QStringLiteral("覆盖")),
-                                          QStringLiteral("ribbon.group.plot"), QString(), QStringLiteral("p2")});
+        registry.appendMenuItem(menu, IMenuItem{QStringLiteral("ap.plot.pitch"), QStringLiteral("ribbon.group.plot"),
+                                                QString(), QVariant(), 0, QStringLiteral("p1")});
+        registry.appendMenuItem(menu, IMenuItem{QStringLiteral("ap.plot.roll"), QStringLiteral("ribbon.group.plot"),
+                                                QString(), QVariant(), 1, QStringLiteral("p1")});
+        registry.appendMenuItem(menu, IMenuItem{QStringLiteral("ap.plot.pitch"), QStringLiteral("ribbon.group.plot"),
+                                                QString(), QVariant(), 2, QStringLiteral("p2")});
         OK(registry.getMenuItems(menu).size() == 2, "同 menu 同 id 只出第一条");
-        OK(registry.getMenuItems(menu).at(0).action.label == QStringLiteral("俯仰"), "先到者为准");
+        OK(registry.getMenuItems(menu).at(0).command == QStringLiteral("ap.plot.pitch"), "先到者为准");
 
         int calls = 0;
         registry.onDidChangeMenu(menu, [&calls]() { ++calls; });
-        registry.appendMenuItem(menu,
-                                IMenuItem{makeAction(QStringLiteral("ap.data.open"), menu, QStringLiteral("打开")),
-                                          QStringLiteral("ribbon.group.data"), QString(), QStringLiteral("p2")});
+        registry.appendMenuItem(menu, IMenuItem{QStringLiteral("ap.data.open"), QStringLiteral("ribbon.group.data"),
+                                                QString(), QVariant(), 3, QStringLiteral("p2")});
         OK(calls == 1, "目标 menu 变更触发回调");
-        registry.appendMenuItem(MenuId::viewTitle(),
-                                IMenuItem{makeAction(QStringLiteral("x"), MenuId::viewTitle(), QStringLiteral("x")),
-                                          QString(), QString(), QStringLiteral("p1")});
+        registry.appendMenuItem(MenuId::viewTitle(), IMenuItem{QStringLiteral("x"), QString(), QString(), QVariant(), 0,
+                                                               QStringLiteral("p1")});
         OK(calls == 1, "非目标 menu 变更不触发");
 
         OK(registry.removeMenuItems(menu, QStringLiteral("p2")) == 1, "按 owner 撤销");
         OK(registry.getMenuItems(menu).size() == 2, "撤销后剩 p1 两条");
 
         // VSCode IMenuItem.group：同一菜单内的分组字段，原样登记。
-        registry.appendMenuItem(menu, IMenuItem{makeAction(QStringLiteral("grp.plot"), menu, QStringLiteral("绘图")),
-                                                QStringLiteral("ribbon.group.plot"), QString(), QStringLiteral("p1")});
+        registry.appendMenuItem(menu, IMenuItem{QStringLiteral("grp.plot"), QStringLiteral("ribbon.group.plot"),
+                                                QString(), QVariant(), 4, QStringLiteral("p1")});
         OK(registry.getMenuItems(menu).last().group == QStringLiteral("ribbon.group.plot"), "group 原样登记");
     }
 

@@ -18,8 +18,7 @@ namespace nextpilot::plotscope::workbench {
 using commands::CommandsRegistry;
 using commands::KeybindingConflict;
 using commands::KeybindingRegistry;
-using workbench::CommandMetadata;
-using workbench::MenuRegistry;
+using CommandMetadata = commands::CommandMetadata;
 
 // 快捷键编辑器：逐条命令改当前序列，留空恢复默认。
 class KeybindingDialog : public QDialog
@@ -27,8 +26,7 @@ class KeybindingDialog : public QDialog
 public:
     using SaveHandler = std::function<void()>;
 
-    KeybindingDialog(CommandsRegistry &commands, MenuRegistry &menus, KeybindingRegistry &bindings,
-                     QWidget *parent = nullptr);
+    KeybindingDialog(CommandsRegistry &commands, KeybindingRegistry &bindings, QWidget *parent = nullptr);
 
     void setSaveHandler(SaveHandler handler) { m_saveHandler = std::move(handler); }
     QStringList editedSequences() const;
@@ -38,7 +36,6 @@ private:
     void save();
 
     CommandsRegistry &m_commands;
-    MenuRegistry &m_menus;
     KeybindingRegistry &m_bindings;
     SaveHandler m_saveHandler;
     QTableWidget *m_table = nullptr;

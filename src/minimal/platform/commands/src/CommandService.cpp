@@ -4,7 +4,7 @@
 namespace nextpilot::plotscope::commands {
 using nextpilot::plotscope::foundation::Result;
 
-void CommandService::registerCommand(const QString &id, Handler h)
+void CommandService::registerCommand(const QString &id, CommandHandler h)
 {
     // 先到者为准由 CommandsRegistry 保证；这里只做门面转发。
     m_registry.registerCommand(id, std::move(h));
@@ -25,7 +25,21 @@ Result<QVariant> CommandService::executeCommand(const QString &id, const QVarian
     return out;
 }
 
-void CommandService::unregisterCommand(const QString &id) { m_registry.unregisterCommand(id); }
+bool CommandService::unregisterCommand(const QString &id) { return m_registry.unregisterCommand(id); }
+
+bool CommandService::addCommandMetadata(const CommandMetadata &metadata)
+{
+    return m_registry.addCommandMetadata(metadata);
+}
+
+int CommandService::removeCommandMetadata(const QString &owner) { return m_registry.removeCommandMetadata(owner); }
+
+const CommandMetadata *CommandService::getCommandMetadata(const QString &id) const
+{
+    return m_registry.getCommandMetadata(id);
+}
+
+QList<CommandMetadata> CommandService::commandMetadata() const { return m_registry.commandMetadata(); }
 
 QStringList CommandService::commandIds() const
 {

@@ -13,7 +13,7 @@
 // 命名全部对齐 VSCode：命令＝处理器（registerCommand），没有独立的意图处理器池。
 
 #include "CommandsRegistry.h"
-#include "ICommands.h"
+#include "ICommandService.h"
 
 #include <QHash>
 #include <QList>
@@ -24,7 +24,7 @@
 
 namespace nextpilot::plotscope::commands {
 
-class CommandService final : public nextpilot::plotscope::workbench::ICommands
+class CommandService final : public ICommandService
 {
 public:
     // registry 由组合根持有，二者同生命周期；CommandService 只做门面与命令派发。
@@ -33,11 +33,16 @@ public:
     CommandsRegistry &registry() { return m_registry; }
     const CommandsRegistry &registry() const { return m_registry; }
 
-    // ---- workbench::ICommands ----
-    void registerCommand(const QString &id, Handler h) override;
+    // ---- ICommandService ----
+    void registerCommand(const QString &id, CommandHandler h) override;
     nextpilot::plotscope::foundation::Result<QVariant> executeCommand(const QString &id,
                                                                       const QVariantMap &args) override;
-    void unregisterCommand(const QString &id) override;
+    bool unregisterCommand(const QString &id) override;
+
+    bool addCommandMetadata(const CommandMetadata &metadata) override;
+    int removeCommandMetadata(const QString &owner) override;
+    const CommandMetadata *getCommandMetadata(const QString &id) const override;
+    QList<CommandMetadata> commandMetadata() const override;
 
     // 已注册命令列表（命令表 ∪ 系统命令声明的 ops），供 ai.tools / 诊断。
     QStringList commandIds() const;
