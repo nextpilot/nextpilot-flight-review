@@ -23,6 +23,22 @@ MINIMAL = ROOT / "src" / "minimal"
 CONTRIB = ROOT / "src" / "contrib"
 CODE_SUFFIXES = {".h", ".hpp", ".hxx", ".cpp", ".cc", ".cxx", ".inl", ".cmake", ".txt"}
 
+# 已删除的旧装配契约：任何活跃目标（minimal / 入口 / 示例 / report 模块）再出现即拒。
+LEGACY_CONTRACTS = (
+    "AppContext",
+    "IWorkspace.h",
+    "IWindow.h",
+    "ExtensionRegistration",
+    "PS_REGISTER_EXTENSION",
+    "plotscope::host",
+)
+LEGACY_ROOTS = (
+    ROOT / "src" / "minimal",
+    ROOT / "src" / "code",
+    ROOT / "src" / "contrib" / "examples",
+    ROOT / "src" / "contrib" / "report",
+)
+
 
 def files_under(root: Path):
     if not root.exists():
@@ -69,6 +85,13 @@ def main() -> int:
         ):
             continue
         violations.append(f"{path}:{no}: minimal 出现业务贡献：{line}")
+
+    for root in LEGACY_ROOTS:
+        for path, no, line in scan(root, ""):
+            for legacy in LEGACY_CONTRACTS:
+                if legacy in line:
+                    violations.append(f"{path}:{no}: 旧装配契约残留 {legacy}：{line}")
+                    break
 
     if violations:
         print("[minimal-boundary] FAIL")
