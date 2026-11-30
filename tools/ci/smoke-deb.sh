@@ -32,7 +32,8 @@ fi
 if [ "${PS_SMOKE_MODE:-full}" = minimal ]; then
     # 工作台模式：CLI/GUI 都是 plotscope-minimal，用真实无头判据。
     # --contributions 打印 "contributions: 0" 且 rc=0（零业务声明反证）。
-    /usr/lib/plotscope/plotscope --contributions > /tmp/cli.txt
+    # minimal 也构造 QApplication，必须 offscreen——否则容器里无 DISPLAY 会 abort。
+    QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --contributions > /tmp/cli.txt
     grep -q "contributions:" /tmp/cli.txt || { echo "smoke: minimal --contributions 无输出" >&2; exit 1; }
     # --smoke 建窗、跑一轮事件循环后干净退出（warnings/criticals=0）。
     QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --smoke > /tmp/gui.txt 2>&1
