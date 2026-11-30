@@ -6,31 +6,33 @@
 //   - registerSingleton(id, instance, owner, version, typeTag)：同 id 二次注册 →
 //     失败 + 诊断，绝不覆盖前者；只存裸指针，不拥有、不析构。
 //   - unregisterOwner(owner)：按 owner 整批撤；依赖倒序（后注册的先撤）。
-//   - getServiceUnchecked(id)：装配层专用，未命中返回 nullptr。
-//   - getService<T>(id)：typeTag 不符 → nullptr + 诊断，命中返回强类型指针。
+//   - getServiceUnchecked(id)：历史 locator，未命中返回 nullptr。
+//   - getService<T>(id)：历史 locator，typeTag 不符 → nullptr + 诊断。
+//     生产消费面（工作台/装配层）已改用类型化 `accessor()`；旧入口只保留给
+//     `src/contrib` 与测试兼容，不再作为公共取服务入口。
 //   - ids()：当前已登记的全部 id（升序）。
+//
+// VSCode 对位面（A0-M6e）：
+//   - `createInstance(descriptor)`：按 `SyncDescriptor` 造新实例，调用方持有。
+//   - `createChild(collection)`：子作用域先查子项、未命中再查父项。
+//   - `invokeFunction(fn)`：只交类型化 `ServicesAccessor`，不向调用方暴露字符串 locator。
 //
 // 纯 Qt Core，无 QObject、无上层依赖，headless 与 GUI 共用。instance 的生命周期
 // 由注册方（装配层）拥有，本服务只持有指针——避免了跨 DLL 的析构所有权问题。
+
+#include "IInstantiationService.h"
 
 #include <QMap>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
+#include <memory>
 #include <typeinfo>
 
 namespace nextpilot::plotscope::instantiation {
 
-// 服务类型 → 规范 typeTag。默认用类型的 RTTI 名；各服务接口可在自己的头文件里
-// 做全特化给出稳定可读 tag（如 "vscode.workspace"）。注册与取用必须用同一个
-// ServiceTypeTag<T>::value()，故二者恒匹配；手填不一致的 typeTag 会被 getService<T> 挡下。
-template <class T> struct ServiceTypeTag
-{
-    static QString value() { return QString::fromLatin1(typeid(T).name()); }
-};
-
-class InstantiationService
+class InstantiationService final : public IInstantiationService
 {
 public:
     struct Entry
@@ -40,7 +42,11 @@ public:
         int version = 0;
         QString typeTag;
         int seq = 0; // 注册序号，用于 unregisterOwner 倒序撤
+        std::shared_ptr<const IDescriptor> descriptor;
     };
+
+    InstantiationService() = default;
+    explicit InstantiationService(InstantiationService *parent);
 
     // 同 id 重复注册返回 false，并把诊断追加到 diagnostics()。不覆盖原条目。
     void registerSingleton(const QString &id, void *instance, const QString &owner, int version,
@@ -75,6 +81,10 @@ public:
         return static_cast<T *>(e->instance);
     }
 
+    ServicesAccessor accessor() const override;
+    void *createInstanceRaw(const IDescriptor &descriptor) override;
+    std::unique_ptr<IInstantiationService> createChild(const ServiceCollection &services) override;
+
     QStringList ids() const;
     QStringList idsByOwner(const QString &owner) const;
 
@@ -93,6 +103,7 @@ private:
 
     QMap<QString, Entry> m_entries;
     int m_seq = 0;
+    InstantiationService *m_parent = nullptr;
     mutable QStringList m_diagnostics;
     QStringList m_removedLog;
 };

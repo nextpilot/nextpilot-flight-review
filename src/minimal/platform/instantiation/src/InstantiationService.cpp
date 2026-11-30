@@ -5,6 +5,8 @@
 
 namespace nextpilot::plotscope::instantiation {
 
+InstantiationService::InstantiationService(InstantiationService *parent) : m_parent(parent) {}
+
 void InstantiationService::registerSingleton(const QString &id, void *instance, const QString &owner, int version,
                                              const QString &typeTag)
 {
@@ -52,12 +54,52 @@ void InstantiationService::unregisterOwner(const QString &owner)
 
 bool InstantiationService::unregister(const QString &id) { return m_entries.remove(id) > 0; }
 
+ServicesAccessor InstantiationService::accessor() const
+{
+    return ServicesAccessor([this](const QString &id, const QString &typeTag) -> void * {
+        const Entry *e = findEntry(id);
+        if (!e)
+        {
+            appendDiagnostic(QStringLiteral("accessor: missing id '%1'").arg(id));
+            return nullptr;
+        }
+        if (e->typeTag != typeTag)
+        {
+            appendDiagnostic(QStringLiteral("accessor: typeTag mismatch for '%1' (got '%2', expected '%3')")
+                                 .arg(id, e->typeTag, typeTag));
+            return nullptr;
+        }
+        return e->instance;
+    });
+}
+
+void *InstantiationService::createInstanceRaw(const IDescriptor &descriptor) { return descriptor.createRaw(); }
+
+std::unique_ptr<IInstantiationService> InstantiationService::createChild(const ServiceCollection &services)
+{
+    auto child = std::make_unique<InstantiationService>(this);
+    for (auto it = services.entries().cbegin(); it != services.entries().cend(); ++it)
+    {
+        Entry e;
+        e.owner = QStringLiteral("child");
+        e.version = 1;
+        e.typeTag = it.value().typeTag;
+        e.seq = ++child->m_seq;
+        e.descriptor = it.value().descriptor;
+        e.instance = e.descriptor ? e.descriptor->createRaw() : it.value().instance;
+        if (e.instance == nullptr)
+            child->appendDiagnostic(QStringLiteral("createChild: descriptor produced null (id=%1)").arg(it.key()));
+        child->m_entries.insert(it.key(), e);
+    }
+    return child;
+}
+
 const InstantiationService::Entry *InstantiationService::findEntry(const QString &id) const
 {
     auto it = m_entries.constFind(id);
-    if (it == m_entries.cend())
-        return nullptr;
-    return &it.value();
+    if (it != m_entries.cend())
+        return &it.value();
+    return m_parent ? m_parent->findEntry(id) : nullptr;
 }
 
 void *InstantiationService::getServiceUnchecked(const QString &id) const
@@ -69,6 +111,9 @@ void *InstantiationService::getServiceUnchecked(const QString &id) const
 QStringList InstantiationService::ids() const
 {
     QStringList out = m_entries.keys();
+    if (m_parent)
+        out.append(m_parent->ids());
+    out.removeDuplicates();
     out.sort();
     return out;
 }

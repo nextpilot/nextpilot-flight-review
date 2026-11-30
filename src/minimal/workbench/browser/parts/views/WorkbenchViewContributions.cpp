@@ -15,13 +15,18 @@
 
 namespace nextpilot::plotscope::workbench {
 
+namespace {
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::ViewRegistry>
+    kViewRegistryId{"views.registry"};
+} // namespace
+
 bool registerWorkbenchViews(instantiation::InstantiationService *services)
 {
     if (!services)
         return false;
     // 装配口直接落注册表（views.registry）：provider 安装早于工作台构建，工作台内 ViewsService
     // 尚未注册（它由 MainWindow 装配时登记）。读回/打开仍经 IViewsService。
-    auto *views = services->getService<nextpilot::plotscope::workbench::ViewRegistry>(QStringLiteral("views.registry"));
+    auto *views = services->accessor().get(kViewRegistryId);
     if (!views)
         return false;
 

@@ -1,5 +1,5 @@
 #include "Workbench.h"
-// 工作台在装配期构造 ViewsService/EditorService：getService<ViewRegistry> 需要完整类型。
+// 工作台在装配期构造 ViewsService/EditorService：accessor 取 ViewRegistry 需要完整类型。
 #include "workbench/common/views/ViewRegistry.h"
 
 #include <cstdio>
@@ -104,6 +104,12 @@ const commands::RawContextKey<QString> kActivityActive(QStringLiteral("activity.
 const commands::RawContextKey<QString> kEditorActive(QStringLiteral("editor.active"), QString());
 const commands::RawContextKey<bool> kEditorMultiTab(QStringLiteral("editor.multiTab"), false);
 const commands::RawContextKey<bool> kEditorClosable(QStringLiteral("editor.closable"), false);
+
+// 工作台自用的服务标识：类型化 accessor 取用，不再走字符串 locator。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::IThemeTokensService>
+    kThemeTokensId{"theme.tokens.readback"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::ViewRegistry>
+    kViewRegistryId{"views.registry"};
 
 } // namespace
 
@@ -212,7 +218,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     using namespace nextpilot::plotscope::workbench;
     if (services)
     {
-        m_themeTokensService = services->getService<IThemeTokensService>(QStringLiteral("theme.tokens.readback"));
+        m_themeTokensService = services->accessor().get(kThemeTokensId);
     }
 
     // 工作台部件：VSCode Workbench 结构——Layout 持 ADS，各 Part 持自己区域的状态。
@@ -274,8 +280,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 工作台内三个工作台服务：读回/创建/摆放合成一份，注册进容器供模块按名取用。
     if (services)
     {
-        nextpilot::plotscope::workbench::ViewRegistry *viewsRegistry =
-            services->getService<nextpilot::plotscope::workbench::ViewRegistry>(QStringLiteral("views.registry"));
+        nextpilot::plotscope::workbench::ViewRegistry *viewsRegistry = services->accessor().get(kViewRegistryId);
         if (viewsRegistry)
         {
             m_views = new ViewsService(*viewsRegistry, *this, m_commandService, m_layout.get(), m_parts.editor.get(),

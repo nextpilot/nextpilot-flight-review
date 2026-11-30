@@ -22,6 +22,17 @@ namespace nextpilot::plotscope::assembly {
 namespace wb = nextpilot::plotscope::workbench;
 namespace registry = nextpilot::plotscope::workbench;
 
+namespace {
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::ViewRegistry>
+    kViewRegistryId{"views.registry"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::IViewsService>
+    kViewsReadbackId{"views.readback"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::IEditorService>
+    kEditorReadbackId{"editor.readback"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::IStatusbarService>
+    kStatusbarId{"vscode.statusbar"};
+} // namespace
+
 // 单一执行 handler：认领所有当前仍挂载的贡献命令，记录触发次数并返回成功。
 // VSCode 口径：命令就是 handler；这里只保留一个可复用的执行体，按 id 注册进命令表。
 // unmount 后命令从扩展表消失，执行体自然不再被调用，无悬空。
@@ -71,7 +82,7 @@ ExtensionService::ExtensionService(ctx::AppContext &appCtx, commands::CommandSer
 void ExtensionService::attachViewRegistry()
 {
     // App 构造先注册 views.registry 再 bind（时序由组合根保证）；取不到保持 nullptr。
-    m_views = m_services.getService<workbench::ViewRegistry>(QStringLiteral("views.registry"));
+    m_views = m_services.accessor().get(kViewRegistryId);
 }
 
 void ExtensionService::bindCommands(CommandsRegistry *commands)
@@ -325,13 +336,9 @@ QHash<QString, QString> ExtensionService::activateByEvent(const QString &activat
         if (m_installer)
             m_installer->install(doc);
         // 声明就绪后的一次入口：模块按需打开默认面板（headless 三服务皆空则跳过）。
-        nextpilot::plotscope::workbench::IViewsService *views =
-            m_services.getService<nextpilot::plotscope::workbench::IViewsService>(QStringLiteral("views.readback"));
-        nextpilot::plotscope::workbench::IEditorService *editor =
-            m_services.getService<nextpilot::plotscope::workbench::IEditorService>(QStringLiteral("editor.readback"));
-        nextpilot::plotscope::workbench::IStatusbarService *statusbar =
-            m_services.getService<nextpilot::plotscope::workbench::IStatusbarService>(
-                QStringLiteral("vscode.statusbar"));
+        nextpilot::plotscope::workbench::IViewsService *views = m_services.accessor().get(kViewsReadbackId);
+        nextpilot::plotscope::workbench::IEditorService *editor = m_services.accessor().get(kEditorReadbackId);
+        nextpilot::plotscope::workbench::IStatusbarService *statusbar = m_services.accessor().get(kStatusbarId);
         if (views || editor || statusbar)
             instance->onAttach(views, editor, statusbar);
     }

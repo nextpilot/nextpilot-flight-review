@@ -18,7 +18,11 @@ void check(bool ok, const char *what)
 } // namespace
 
 using nextpilot::plotscope::instantiation::InstantiationService;
+using nextpilot::plotscope::instantiation::ServiceCollection;
+using nextpilot::plotscope::instantiation::ServiceIdentifier;
+using nextpilot::plotscope::instantiation::ServicesAccessor;
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
+using nextpilot::plotscope::instantiation::SyncDescriptor;
 
 // 两个带稳定 typeTag 的假服务类型（注册侧与取用侧共用同一个 value()）。
 struct FakeWorkspace
@@ -45,7 +49,9 @@ int main()
 {
     InstantiationService s;
     FakeWorkspace ws;
+    ws.x = 5;
     FakeWindow win;
+    win.y = 6;
     int rogue = 9;
 
     // 注册 + 类型安全取用。
@@ -86,6 +92,26 @@ int main()
     check(t.removedLog().size() == 2, "removed log count");
     check(t.removedLog().at(0) == QStringLiteral("c") && t.removedLog().at(1) == QStringLiteral("a"),
           "dependency reverse order (c before a)");
+
+    // VSCode IInstantiationService：类型化 accessor、descriptor、child 覆盖与父回退。
+    const ServiceIdentifier<FakeWorkspace> wsId("vscode.workspace");
+    const ServiceIdentifier<FakeWindow> winId("vscode.window");
+    check(s.accessor().get(wsId) == &ws, "accessor get workspace");
+    check(s.invokeFunction([wsId](ServicesAccessor &a) { return a.get(wsId)->x; }) == 5,
+          "invokeFunction passes typed accessor");
+
+    ServiceCollection childCollection;
+    FakeWorkspace childWs;
+    childWs.x = 11;
+    childCollection.set(wsId, &childWs);
+    auto child = s.createChild(childCollection);
+    check(child->accessor().get(wsId) == &childWs, "child overrides parent");
+    check(child->accessor().get(winId) == &win, "child falls back to parent");
+
+    SyncDescriptor<FakeWorkspace> descriptor([]() { return new FakeWorkspace{7}; });
+    auto *made = s.createInstance(descriptor);
+    check(made != nullptr && made->x == 7, "createInstance from descriptor");
+    delete made;
 
     if (failures)
     {

@@ -9,11 +9,16 @@
 
 namespace nextpilot::plotscope::assembly {
 
+namespace {
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::ViewRegistry>
+    kViewRegistryId{"views.registry"};
+} // namespace
+
 bool declareBuiltinWorkbenchViews(instantiation::InstantiationService *services)
 {
     if (!services)
         return false;
-    auto *views = services->getService<nextpilot::plotscope::workbench::ViewRegistry>(QStringLiteral("views.registry"));
+    auto *views = services->accessor().get(kViewRegistryId);
     if (!views)
         return false;
 

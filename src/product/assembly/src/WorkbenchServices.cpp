@@ -9,6 +9,10 @@
 
 namespace nextpilot::plotscope::assembly {
 namespace {
+// 装配层自用服务标识：类型化 accessor 取用，不再走字符串 locator。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workbench::IEditorService>
+    kEditorReadbackId{"editor.readback"};
+
 // A0 §八.2：AppContext 不再对外开 registry 访问器；装配层按 kind 从注册树定位。
 inline nextpilot::plotscope::dataset::DatasetRegistry &datasetHub(nextpilot::plotscope::context::AppContext &c)
 {
@@ -34,7 +38,7 @@ foundation::Result<QVariant> WorkbenchCommandHandler::openSettings(const QVarian
     // 执行体 = 打开内置 settings 编辑器（普通 editor 页签，无模态对话框）。
     workbench::ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
     // 服务晚到绑定：装配层 init 早于工作台装配，执行时按名取工作台注册的编辑器服务。
-    wb::IEditorService *editors = m_services.getService<wb::IEditorService>(QStringLiteral("editor.readback"));
+    wb::IEditorService *editors = m_services.accessor().get(kEditorReadbackId);
     if (!editors)
         return foundation::fail(foundation::err::NoView, QStringLiteral("编辑器服务未装配（editor.readback 缺失）"));
     QWidget *page = editors->openEditor(BuiltinSettingsEditorProvider::viewType(), ref);
@@ -207,7 +211,7 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
         QStringLiteral("vscode.window"), &m_window, QStringLiteral("assembly"), 1,
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IWindow>::value());
     // CommandService 同时实现 ICommands 与 IIntentExecutor（两个基类）。registerSingleton 存
-    // void*、getService<T> 用 static_cast<T*>(void*) 取回，不做基类偏移调整——因此这里必须
+    // void*、accessor/旧 getService<T> 用 static_cast<T*>(void*) 取回，不做基类偏移调整——因此这里必须
     // 存【接口子对象地址】，而不是派生对象起始地址。
     auto *commandsIface = static_cast<nextpilot::plotscope::workbench::ICommands *>(&m_commands);
     m_services.registerSingleton(
@@ -221,8 +225,8 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
                                  QStringLiteral("assembly"), 1,
                                  nextpilot::plotscope::instantiation::ServiceTypeTag<
                                      nextpilot::plotscope::workbench::IThemeTokensService>::value());
-    // 视图注册表（Step 5）：写面给装配层内部（ExtensionService 经
-    // getService<ViewRegistry> 灌数），读/打开面给工作台（IViewsService）。
+    // 视图注册表（Step 5）：写面给装配层内部（ExtensionService 经 accessor 取
+    // ViewRegistry 灌数），读/打开面给工作台（IViewsService）。
     m_services.registerSingleton(
         QStringLiteral("views.registry"), &m_viewRegistry, QStringLiteral("assembly"), 1,
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::ViewRegistry>::value());
