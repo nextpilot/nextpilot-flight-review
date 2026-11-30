@@ -57,6 +57,7 @@ QStringList CommandsRegistry::commandIds() const
 
 bool CommandsRegistry::addCommandMetadata(const CommandMetadata &metadata)
 {
+    // 元数据按 command id 唯一；菜单项可用 actionId 共享同一命令而不重复元数据。
     if (metadata.id.isEmpty() || metadata.title.isEmpty() || getCommandMetadata(metadata.id))
         return false;
     m_metadata.append(metadata);
