@@ -1151,7 +1151,7 @@ void Workbench::openKeybindingDialog()
 {
     if (!m_commands || !m_keybindings)
         return;
-    auto *dialog = new KeybindingDialog(*m_commands, *m_keybindings, this);
+    auto *dialog{new KeybindingDialog(*m_commands, *m_keybindings, this)};
     dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setSaveHandler([this]() {
         saveKeybindingConfig();

@@ -66,7 +66,7 @@ bool CommandsRegistry::addCommandMetadata(const CommandMetadata &metadata)
 int CommandsRegistry::removeCommandMetadata(const QString &owner)
 {
     int removed = 0;
-    for (int i = m_metadata.size() - 1; i >= 0; --i)
+    for (int i = static_cast<int>(m_metadata.size()) - 1; i >= 0; --i)
         if (m_metadata.at(i).provider == owner)
         {
             m_metadata.removeAt(i);
