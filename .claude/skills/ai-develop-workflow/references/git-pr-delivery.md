@@ -93,8 +93,8 @@ git checkout -b <类型>/<简述>
 2. 推之前过门禁，不靠"我记得跑过测试"：
 
 ```bash
-tools/ci/preflightcheck.sh --stage push --scope branch:origin/main   # 推前：格式 / 脚本 / workflow / mypy / 重排
-tools/ci/preflightcheck.sh --stage ci                               # 全量：构建 + ctest + tidy + arch-guard
+python3 tools/ci/preflightcheck.py --stage push --scope branch:origin/main   # 推前：格式 / 脚本 / workflow / mypy / 重排
+python3 tools/ci/preflightcheck.py --stage ci                               # 全量：构建 + ctest + tidy + arch-guard
 ```
 
 失败先修，不许 `SKIP_PREFLIGHT=1` 蒙过去；确需绕过必须在 PR 写明失败项与本 PR 无关。
@@ -108,7 +108,7 @@ git rebase origin/main
 git push origin <特性分支>
 ```
 
-推送前再跑一次 `tools/ci/preflightcheck.sh --stage push --scope branch:origin/main`；改过 C++ 用 `tools/ci/preflightcheck.sh --stage ci`，失败不推。
+推送前再跑一次 `python3 tools/ci/preflightcheck.py --stage push --scope branch:origin/main`；改过 C++ 用 `python3 tools/ci/preflightcheck.py --stage ci`，失败不推。
 
 - rebase 冲突逐个解决后 `git rebase --continue`；无法解决则 `git rebase --abort` 回滚并报告。禁止为绕过冲突改用 merge 提交或强推。
 - 推送被拒（远端有新提交）→ 重新执行本步骤；禁止 `--force`。

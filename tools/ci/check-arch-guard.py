@@ -121,6 +121,18 @@ def main() -> int:
         print("=== --quick：跳过逐模块剔除 ===")
         return 0
 
+    # 旧 product/assembly 已删除，完整产品入口尚未按 VSCode 贡献模型重建。
+    # 目标不存在时本步不能真跑，否则会拿一个不存在的 target 假红；显式跳过并说明。
+    dry_log = TMP / "ps_arch_dry_run.log"
+    if run(
+        ["cmake", "--build", str(WORK), "--target", "plotscope-gui", "--dry-run"],
+        root=ROOT,
+        log=dry_log,
+    ).returncode:
+        print("SKIP: plotscope-gui 目标尚未重建，模块剔除反证待完整产品入口回归后启用")
+        print("=== 架构反证完成（3/3 跳过）===")
+        return 0
+
     print("=== [3/3] 逐个剔除任一功能模块后完整产品仍能构建 ===")
     module_groups = [
         "ps_module_data;ps_module_data_gui",

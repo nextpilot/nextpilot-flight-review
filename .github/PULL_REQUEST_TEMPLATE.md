@@ -20,7 +20,7 @@ Refs: #
 
 <!-- 贴命令与实际输出，不写「应该没问题」。至少包含： -->
 
-- [ ] `tools/ci/preflightcheck.sh --stage push`（改 C++ 或全量用 `--stage ci`）`FAIL=0`
+- [ ] `python3 tools/ci/preflightcheck.py --stage push`（改 C++ 或全量用 `--stage ci`）`FAIL=0`
 - [ ] 受影响的门禁本地跑过（format / markdown / python / shell / workflows / vendoring / tidy 之一）
 - [ ] CI 上相关 workflow 绿
 

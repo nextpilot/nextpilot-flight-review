@@ -24,9 +24,11 @@ tools/setup/ubunt.sh check        # 体检；缺件按提示补
 ## 推送前
 
 ```bash
-tools/ci/preflightcheck.sh --stage push   # 推前：格式、脚本、workflow、mypy、许可台账
-tools/ci/preflightcheck.sh --stage ci    # 全量：双构建 + ctest + clang-tidy 增量
+python3 tools/ci/preflightcheck.py --stage push   # 推前：格式、脚本、workflow、mypy、许可台账
+python3 tools/ci/preflightcheck.py --stage ci    # 全量：双构建 + ctest + clang-tidy 增量
 ```
+
+Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 `pre-push` hook 会自动跑 `--stage push`；`SKIP_PREFLIGHT=1` 只用于删除分支这类不碰代码的操作。
 

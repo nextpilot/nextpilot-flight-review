@@ -28,7 +28,7 @@ main 是唯一长期分支，始终可发布、可回退。所有改动经短命
 
 **写作的硬要求：** 不引用出处，不追述历史；注释只写做什么、怎么做、必要的简单原因。完整规则以 `.claude/rules/terse-writing.md` 为准。
 
-**推送门禁的硬要求：** 推任何分支前跑 `tools/ci/preflightcheck.sh --stage push --scope branch:origin/main`，失败不许推。改过 C++ 或最终验收时跑 `tools/ci/preflightcheck.sh --stage ci`。先 `git fetch origin && git rebase origin/main`，本地和 CI 的改动行基准都取 `origin/main`。每个 clone 执行一次 `git config core.hooksPath .githooks`，让 `pre-commit` 修格式、`pre-push` 阻断。
+**推送门禁的硬要求：** 推任何分支前跑 `python3 tools/ci/preflightcheck.py --stage push --scope branch:origin/main`，失败不许推。改过 C++ 或最终验收时跑 `python3 tools/ci/preflightcheck.py --stage ci`。先 `git fetch origin && git rebase origin/main`，本地和 CI 的改动行基准都取 `origin/main`。每个 clone 执行一次 `git config core.hooksPath .githooks`，让 `pre-commit` 修格式、`pre-push` 阻断。
 
 ## 1. 核心原则
 

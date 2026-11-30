@@ -24,12 +24,11 @@ OUT_DIR="${2:-$ROOT/dist}"
 log() { printf '[pack-linux] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }
 
-# 完整产品（GUI+CLI）优先；工作台模式只有 plotscope-minimal 时回退到单二进制，
-# 仍按 plotscope-gui / plotscope 两名入 stage，下游 AppRun/desktop/RPATH 逻辑不变。
-# 完整装配 target 重建后自动切回双二进制，无需改本脚本。
-source "$ROOT/tools/ci/product-bins.sh" || die "缺 product-bins.sh"
-detect_product_bins "$BUILD_DIR" \
-  || die "未找到任何产品二进制（先构建 plotscope-gui+plotscope 或 plotscope-minimal）"
+# 当前工作台唯一产物是 plotscope-minimal：按 plotscope-gui / plotscope 两名入 stage，
+# 下游 AppRun/desktop/RPATH 逻辑不变。
+PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/product_bins.py" detect --build-dir "$BUILD_DIR")" \
+  || die "未找到产品二进制（先构建 plotscope-minimal）"
+eval "$PRODUCT_ENV"
 log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
 command -v ldd >/dev/null || die "缺 ldd"
 HAS_PATCHELF=0

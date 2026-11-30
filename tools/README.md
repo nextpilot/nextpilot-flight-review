@@ -4,11 +4,11 @@
 
 日常只用三个入口：
 
-| 场景               | 命令                                                                           | 文件                                 |
-| ------------------ | ------------------------------------------------------------------------------ | ------------------------------------ |
-| Windows 构建与运行 | 只记 `cmake --preset default` / `cmake --build --preset default -j`            | 无包装命令                           |
-| 环境安装与体检     | `tools\setup\windows.bat bootstrap` / `check`；Linux 用 `tools/setup/ubunt.sh` | `setup/setup.py` 及其薄壳            |
-| 推前门禁           | `tools/ci/preflightcheck.sh --stage push`；C++ 或全量用 `--stage ci`           | `tools/ci/preflightcheck.py` / `.sh` |
+| 场景               | 命令                                                                           | 文件                         |
+| ------------------ | ------------------------------------------------------------------------------ | ---------------------------- |
+| Windows 构建与运行 | 只记 `cmake --preset default` / `cmake --build --preset default -j`            | 无包装命令                   |
+| 环境安装与体检     | `tools\setup\windows.bat bootstrap` / `check`；Linux 用 `tools/setup/ubunt.sh` | `setup/setup.py` 及其薄壳    |
+| 推前门禁           | `python3 tools/ci/preflightcheck.py --stage push`；C++ 或全量用 `--stage ci`   | `tools/ci/preflightcheck.py` |
 
 Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，并生成 `%USERPROFILE%\.ps-deps\env.ps1`，注册到 PowerShell profile、Windows Terminal 和 VSCode 默认终端；不提供 `dev.bat build/test/run` 这类第二套命令。手动兜底只有 `%USERPROFILE%\.ps-deps\env.bat` 一个入口。
 
@@ -39,9 +39,9 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 统一格式化入口。`--scope` 选文件集（`worktree`、`changed`（工作区未提交）、`head`（最近一次提交 `HEAD^..HEAD`）、`staged`、`all`、`branch`、`branch:<rev>`、`HEAD^`/hash 等 revision），`--action check|write` 选只校验或回写；`--check [BASE]` 与 `--all` 保留为兼容入口，`--only md|py|cpp` 只跑一类。commit 阶段用 `staged + write`，push / ci 阶段用 `branch + check`。
 
-### tools/ci/preflightcheck.py + preflightcheck.sh
+### tools/ci/preflightcheck.py
 
-预检调度器。`preflightcheck.sh` 只找 Python，找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身和 `check_runtime.py`。
+预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现；`tools/ci` 只保留 `preflightcheck.sh` 作为 Git hook 启动门面。门面只找 Python，找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、`check_runtime.py` 与打包辅助 `product_bins.py`。
 
 检查器只自描述 `STAGES`：
 
@@ -72,7 +72,8 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `.github/scripts/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
 - `ci/check_runtime.py`：检查器公共运行时：导入即 bootstrap `PS_*` 环境；提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、`Context`、`git`、`changed` 与 `matches`，退出码 0 / 1 / 2
 - `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
-- `ci/preflightcheck.sh`：githook 门面，按 `ps-env.sh` 判定平台并找 Python，再转给 `preflightcheck.py`
+- `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `check_runtime.bootstrap()` 判定
+- `ci/product_bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-build.py`：ci 阶段 Release / Debug configure、build、ctest
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
 - `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 读 diff，白名单 `bulk-reformat-allowlist.txt`

@@ -26,11 +26,11 @@ ARCH="${ARCH:-x86_64}"
 log() { printf '[appimage] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }
 
-# 完整产品（GUI+CLI）优先；工作台模式只有 plotscope-minimal 时回退到单二进制，
-# 仍以 plotscope-gui / plotscope 两名入 AppDir，AppRun 分流逻辑不变。
-source "$ROOT/tools/ci/product-bins.sh" || die "缺 product-bins.sh"
-detect_product_bins "$BUILD_DIR" \
-  || die "未找到任何产品二进制（先构建 plotscope-gui+plotscope 或 plotscope-minimal）"
+# 当前工作台唯一产物是 plotscope-minimal：仍以 plotscope-gui / plotscope 两名入 AppDir，
+# AppRun 分流逻辑不变。
+PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/product_bins.py" detect --build-dir "$BUILD_DIR")" \
+  || die "未找到产品二进制（先构建 plotscope-minimal）"
+eval "$PRODUCT_ENV"
 log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
 
 # Qt 目录：参数优先，其次从 CMakeCache 的 Qt6_DIR 反推，最后用仓库内 deps/Qt。

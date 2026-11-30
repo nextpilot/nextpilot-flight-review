@@ -1,6 +1,6 @@
 # 推送前门禁
 
-推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/preflightcheck.sh`](../../tools/ci/preflightcheck.sh) 一条命令（门面找 Python，内部执行 `preflightcheck.py`）。
+推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/preflightcheck.py`](../../tools/ci/preflightcheck.py) 一条命令。
 
 ## 基准
 
@@ -16,10 +16,12 @@ CI 与本地同一口径：特性分支和手动触发取 `merge-base(目标分�
 ## 命令
 
 ```bash
-tools/ci/preflightcheck.sh --stage commit   # 模拟提交：暂存区格式化 + 重排告警
-tools/ci/preflightcheck.sh --stage push --scope branch:origin/main  # 推前：格式 / 脚本 / workflow / mypy / 重排告警
-tools/ci/preflightcheck.sh --stage ci       # 全量：加 构建 + ctest + tidy + arch-guard
+python3 tools/ci/preflightcheck.py --stage commit   # 模拟提交：暂存区格式化 + 重排告警
+python3 tools/ci/preflightcheck.py --stage push --scope branch:origin/main  # 推前：格式 / 脚本 / workflow / mypy / 重排告警
+python3 tools/ci/preflightcheck.py --stage ci       # 全量：加 构建 + ctest + tidy + arch-guard
 ```
+
+Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 `--stage` 只接受 `develop` / `commit` / `push` / `ci`：`develop` 是本地手动，默认 `scope=worktree`；`commit` 强制 `staged + write`；`push` / `ci` 强制 `branch + check`。手动跑可用 `--scope worktree|changed|head|staged|all|branch|branch:<rev>|<rev>` 指定文件集（`changed`=工作区未提交，`head`=最近一次提交），`HEAD^`、`HEAD~1`、hash、`origin/main` 都可直接作为 scope；分支基线写成 `branch:origin/main`。`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
 
