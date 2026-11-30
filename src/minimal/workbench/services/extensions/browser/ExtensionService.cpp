@@ -1,5 +1,7 @@
 #include "ExtensionService.h"
 
+#include <QDebug>
+
 #include <algorithm>
 
 namespace nextpilot::plotscope::workbench {
@@ -12,12 +14,22 @@ ExtensionService::ExtensionService(nextpilot::plotscope::instantiation::Instanti
 ExtensionService::~ExtensionService()
 {
     // 按激活逆序反激活，确保扩展注册的命令/回调在容器销毁前撤销。
-    // 反激活失败时也摘除 id，保证析构循环收敛。
+    // 先摘 id 再 dispose：即使 dispose 抛异常，析构循环也不会活锁或漏掉其余扩展。
     while (!m_activatedOrder.isEmpty())
     {
-        const QString extensionId = m_activatedOrder.constLast();
-        if (!deactivateExtension(extensionId))
-            m_activatedOrder.removeAll(extensionId);
+        const QString extensionId = m_activatedOrder.takeLast();
+        auto it = m_entries.find(extensionId);
+        if (it == m_entries.end() || !it->second.instance)
+            continue;
+        try
+        {
+            it->second.instance->dispose();
+        }
+        catch (...)
+        {
+            qWarning() << "[ExtensionService] dispose threw:" << extensionId;
+        }
+        it->second.instance.reset();
     }
 }
 
@@ -64,28 +76,41 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
     }
 
     stack.insert(extensionId);
+    struct StackGuard
+    {
+        QSet<QString> &stack;
+        QString id;
+        ~StackGuard() { stack.remove(id); }
+    } guard{stack, extensionId};
+
     for (const QString &dependency : it->second.description.dependencies)
         if (!activateExtension(dependency, disabledIds, stack, skipped))
         {
-            stack.remove(extensionId);
             // 保留最早、最具体的原因（例如依赖环），不被泛化的“依赖未激活”覆盖。
             if (!skipped.contains(extensionId))
                 skipped.insert(extensionId, QStringLiteral("依赖未激活: %1").arg(dependency));
             return false;
         }
 
-    std::unique_ptr<IWorkbenchContribution> instance(it->second.factory());
-    if (!instance)
+    std::unique_ptr<IWorkbenchContribution> instance;
+    try
     {
-        stack.remove(extensionId);
-        skipped.insert(extensionId, QStringLiteral("工厂返回空"));
+        instance.reset(it->second.factory());
+        if (!instance)
+        {
+            skipped.insert(extensionId, QStringLiteral("工厂返回空"));
+            return false;
+        }
+        instance->initialize(m_services);
+    }
+    catch (...)
+    {
+        skipped.insert(extensionId, QStringLiteral("激活异常: %1").arg(extensionId));
         return false;
     }
 
-    instance->initialize(m_services);
     it->second.instance = std::move(instance);
     m_activatedOrder.append(extensionId);
-    stack.remove(extensionId);
     return true;
 }
 
