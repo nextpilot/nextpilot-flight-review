@@ -109,7 +109,8 @@ int main()
     check(child->accessor().get(winId) == &win, "child falls back to parent");
 
     SyncDescriptor<FakeWorkspace> descriptor([]() { return new FakeWorkspace{7}; });
-    FakeWorkspace *made = s.createInstance(descriptor);
+    FakeWorkspace *made = nullptr;
+    made = s.createInstance(descriptor);
     check(made != nullptr && made->x == 7, "createInstance from descriptor");
     delete made;
 

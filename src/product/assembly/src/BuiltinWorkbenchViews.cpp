@@ -18,7 +18,8 @@ bool declareBuiltinWorkbenchViews(instantiation::InstantiationService *services)
 {
     if (!services)
         return false;
-    nextpilot::plotscope::workbench::ViewRegistry *views = services->accessor().get(kViewRegistryId);
+    nextpilot::plotscope::workbench::ViewRegistry *views = nullptr;
+    views = services->accessor().get(kViewRegistryId);
     if (!views)
         return false;
 
