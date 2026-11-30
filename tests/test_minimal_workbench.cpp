@@ -3,6 +3,8 @@
 #include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/include/IEditorService.h"
+#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
+#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 
 #include <QApplication>
@@ -62,7 +64,22 @@ int main(int argc, char *argv[])
         CHECK(editor->visibleSettingCount() > 0);
         CHECK(editor->focusSection(QStringLiteral("core.settings")));
         CHECK(editor->visibleSettingCount() > 0); // 组内无 category 也不能被过滤成空
+
+        // 分层写入不再互相冒充：workspace/document 各自落层，application 作用域不参与合并。
+        settings::MinimalConfigurationService layered(window->configuration());
+        layered.setWorkspaceValue(QStringLiteral("app/startup.recovery"), QStringLiteral("off"));
+        layered.setDocumentValue(QStringLiteral("app/startup.recovery"), QStringLiteral("full"));
+        const auto layeredInspect = layered.inspect(QStringLiteral("app/startup.recovery"));
+        CHECK(!layeredInspect.user.set);
+        CHECK(layeredInspect.workspace.set);
+        CHECK(layeredInspect.document.set);
+        CHECK(layered.effectiveValue(QStringLiteral("app/startup.recovery")).toString() == QStringLiteral("layout"));
+        layered.reset(QStringLiteral("app/startup.recovery"));
+        const auto resetInspect = layered.inspect(QStringLiteral("app/startup.recovery"));
+        CHECK(!resetInspect.workspace.set);
+        CHECK(!resetInspect.document.set);
         editor->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
+
         window->close();
     }
 

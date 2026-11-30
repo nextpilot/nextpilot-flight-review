@@ -195,17 +195,22 @@ bool SettingsEditorWidget::isModified(const QString &key) const
     const auto ins = m_svc.inspect(key);
     if (!ins.declared)
         return false;
-    // 改过 = 任一层显式设置过（对位 VSCode：与默认值不同或在 JSON 中显式写入）。
+    // application 作用域只看 user；其余作用域才是任一层显式设置过。
+    if (ins.scope == QLatin1String("application"))
+        return ins.user.set;
     return ins.user.set || ins.workspace.set || ins.document.set;
 }
 
 QString SettingsEditorWidget::firstSetLayer(const QString &key) const
 {
     const auto ins = m_svc.inspect(key);
-    if (ins.document.set)
-        return QStringLiteral("document");
-    if (ins.workspace.set)
-        return QStringLiteral("workspace");
+    if (ins.scope != QLatin1String("application"))
+    {
+        if (ins.document.set)
+            return QStringLiteral("document");
+        if (ins.workspace.set)
+            return QStringLiteral("workspace");
+    }
     if (ins.user.set)
         return QStringLiteral("user");
     return QStringLiteral("默认");
