@@ -43,10 +43,15 @@ public:
         QString typeTag;
         int seq = 0; // 注册序号，用于 unregisterOwner 倒序撤
         std::shared_ptr<const IDescriptor> descriptor;
+        bool ownsInstance = false; // child 由 descriptor 造出的实例由本容器释放
     };
 
     InstantiationService() = default;
     explicit InstantiationService(InstantiationService *parent);
+    // 释放 child 由 descriptor 造出的实例；registerSingleton 的外部实例不析构。
+    ~InstantiationService() override;
+    InstantiationService(const InstantiationService &) = delete;
+    InstantiationService &operator=(const InstantiationService &) = delete;
 
     // 同 id 重复注册返回 false，并把诊断追加到 diagnostics()。不覆盖原条目。
     void registerSingleton(const QString &id, void *instance, const QString &owner, int version,

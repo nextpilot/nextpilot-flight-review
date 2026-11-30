@@ -33,6 +33,13 @@ struct FakeWindow
 {
     int y = 0;
 };
+struct FakeOwned
+{
+    static int alive;
+    FakeOwned() { ++alive; }
+    ~FakeOwned() { --alive; }
+};
+int FakeOwned::alive = 0;
 
 namespace nextpilot::plotscope::instantiation {
 template <> struct ServiceTypeTag<FakeWorkspace>
@@ -42,6 +49,10 @@ template <> struct ServiceTypeTag<FakeWorkspace>
 template <> struct ServiceTypeTag<FakeWindow>
 {
     static QString value() { return QStringLiteral("vscode.window"); }
+};
+template <> struct ServiceTypeTag<FakeOwned>
+{
+    static QString value() { return QStringLiteral("test.owned"); }
 };
 } // namespace nextpilot::plotscope::instantiation
 
@@ -107,6 +118,17 @@ int main()
     auto child = s.createChild(childCollection);
     check(child->accessor().get(wsId) == &childWs, "child overrides parent");
     check(child->accessor().get(winId) == &win, "child falls back to parent");
+
+    // child 由 descriptor 造出的实例归 child 所有，child 析构时按真实类型释放。
+    const ServiceIdentifier<FakeOwned> ownedId("test.owned");
+    {
+        ServiceCollection ownedCollection;
+        ownedCollection.set(ownedId, SyncDescriptor<FakeOwned>([]() { return new FakeOwned; }));
+        auto ownedChild = s.createChild(ownedCollection);
+        check(FakeOwned::alive == 1, "child descriptor creates instance");
+        check(ownedChild->accessor().get(ownedId) != nullptr, "child descriptor accessible");
+    }
+    check(FakeOwned::alive == 0, "child destroys descriptor instance");
 
     SyncDescriptor<FakeWorkspace> descriptor([]() { return new FakeWorkspace{7}; });
     FakeWorkspace *made = nullptr;

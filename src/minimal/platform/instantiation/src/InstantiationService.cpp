@@ -7,6 +7,15 @@ namespace nextpilot::plotscope::instantiation {
 
 InstantiationService::InstantiationService(InstantiationService *parent) : m_parent(parent) {}
 
+InstantiationService::~InstantiationService()
+{
+    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it)
+    {
+        if (it.value().ownsInstance && it.value().descriptor && it.value().instance)
+            it.value().descriptor->destroyRaw(it.value().instance);
+    }
+}
+
 void InstantiationService::registerSingleton(const QString &id, void *instance, const QString &owner, int version,
                                              const QString &typeTag)
 {
@@ -87,6 +96,7 @@ std::unique_ptr<IInstantiationService> InstantiationService::createChild(const S
         e.seq = ++child->m_seq;
         e.descriptor = it.value().descriptor;
         e.instance = e.descriptor ? e.descriptor->createRaw() : it.value().instance;
+        e.ownsInstance = e.descriptor && e.instance;
         if (e.instance == nullptr)
             child->appendDiagnostic(QStringLiteral("createChild: descriptor produced null (id=%1)").arg(it.key()));
         child->m_entries.insert(it.key(), e);

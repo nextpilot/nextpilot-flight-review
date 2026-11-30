@@ -6,6 +6,7 @@
 //   - `ServiceCollection` 只声明“这个标识对应实例还是描述符”，不拥有实例。
 //   - `createInstance(descriptor)` 按描述符造一个新实例；调用方负责生命周期。
 //   - `createChild(collection)` 建子作用域：先查子项，未命中再查父项；子项覆盖父项。
+//     descriptor 在 child 构造期立即实例化，实例归 child，析构时经 `destroyRaw` 释放。
 //   - `invokeFunction(fn)` 只把类型化 `ServicesAccessor` 交给回调，不暴露字符串 locator。
 
 #include "ServiceIdentifier.h"
@@ -24,6 +25,8 @@ class IDescriptor
 public:
     virtual ~IDescriptor() = default;
     virtual void *createRaw() const = 0;
+    // 与 createRaw 对称：容器释放 descriptor 造出的实例时按真实类型 delete。
+    virtual void destroyRaw(void *instance) const = 0;
     virtual QString typeTag() const = 0;
 };
 
@@ -39,6 +42,7 @@ public:
 
     T *create() const { return m_factory ? m_factory() : nullptr; }
     void *createRaw() const override { return create(); }
+    void destroyRaw(void *instance) const override { delete static_cast<T *>(instance); }
     QString typeTag() const override { return ServiceTypeTag<T>::value(); }
     bool supportsDelayedInstantiation() const { return m_supportsDelayedInstantiation; }
 
