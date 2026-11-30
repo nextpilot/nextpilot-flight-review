@@ -1,5 +1,7 @@
 #include "WorkbenchActions.h"
 
+#include "commands/CommandsRegistry.h"
+
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "workbench/common/contributions/Contribution.h"
@@ -49,7 +51,7 @@ void applyWorkbenchContributions(PageFn page, GroupFn group, ActivityFn activity
 
 } // namespace
 
-void registerWorkbenchActions(workbench::MenuRegistry &menus)
+void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::CommandsRegistry &commands)
 {
     // 组 → 页映射：与上方 applyWorkbenchContributions 声明同源。
     static const struct
@@ -69,20 +71,23 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus)
     };
 
     const QString owner = QStringLiteral("app.skeleton");
-    auto add = [&menus, &pageOf, &owner](const QString &id, const QString &label, const QString &group,
-                                         const QString &op, const QString &icon, const QString &shortcut, int order) {
-        workbench::UiAction a;
-        a.id = id;
-        a.label = label;
-        a.slotId = group;
-        a.commandId = op;
-        a.icon = icon;
-        a.shortcut = shortcut;
-        a.order = order;
+    auto add = [&menus, &commands, &pageOf, &owner](const QString &id, const QString &label, const QString &group,
+                                                    const QString &op, const QString &icon, const QString &shortcut,
+                                                    int order) {
         const QString pageId = pageOf(group);
         if (pageId.isEmpty())
             return;
-        menus.appendMenuItem(workbench::MenuId::menubar(pageId), workbench::IMenuItem{a, group, QString(), owner});
+        commands::CommandMetadata metadata;
+        metadata.id = op;
+        metadata.title = label;
+        metadata.category = QStringLiteral("工作台");
+        metadata.icon = icon;
+        metadata.shortcut = shortcut;
+        metadata.provider = owner;
+        (void)commands.addCommandMetadata(metadata);
+        workbench::IMenuItem item{op, group, QString(), QVariant(), order, owner};
+        item.actionId = id; // 呈现侧 id 与命令 id 分离，避免共享命令被菜单去重
+        menus.appendMenuItem(workbench::MenuId::menubar(pageId), item);
     };
 
     // 文件页 · 文件组：导入布局(1) / 设置(2)。打开文件等业务动作由业务扩展贡献。

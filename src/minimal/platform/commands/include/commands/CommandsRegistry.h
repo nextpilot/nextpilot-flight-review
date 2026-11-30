@@ -12,6 +12,7 @@
 // `registerCommand(id, handler)` 给可执行面；两者同一个 id 空间，缺 handler 即不可执行。
 // command 库保持纯契约：不认识业务意图层、不链 contrib、无 Widgets。
 
+#include "ICommandService.h"
 #include "Result.h"
 
 #include <QHash>
@@ -30,7 +31,7 @@
 namespace nextpilot::plotscope::commands {
 
 // VSCode `CommandsRegistry.registerCommand` 的 handler 形态：入参即 args，返回结果。
-using CommandHandler = std::function<nextpilot::plotscope::foundation::Result<QVariant>(const QVariantMap &args)>;
+using CommandHandler = ::nextpilot::plotscope::commands::CommandHandler;
 
 class CommandsRegistry
 {
@@ -49,6 +50,13 @@ public:
     QStringList commandIds() const;
     bool contains(const QString &id) const { return hasHandler(id); }
     int count() const { return m_handlers.size(); }
+
+    // 命令展示元数据：与 handler 同 id 空间、同一张命令表的另一半。
+    bool addCommandMetadata(const CommandMetadata &metadata);
+    int removeCommandMetadata(const QString &owner);
+    // 指针指向内部 QList 元素，增删元数据后失效；仅用于即时读取。
+    const CommandMetadata *getCommandMetadata(const QString &id) const;
+    QList<CommandMetadata> commandMetadata() const { return m_metadata; }
 
     // 上下文：默认写 Global 层；需要分层时显式给 scope。
     void setContextValue(const QString &key, const QVariant &value);
@@ -75,6 +83,7 @@ public:
 
 private:
     QHash<QString, CommandHandler> m_handlers;
+    QList<CommandMetadata> m_metadata;
     ContextKeyService m_context;
     ContextKeyExpr compileCached(const QString &source, QString *error);
     QHash<QString, ContextKeyExpr> m_whenCache;

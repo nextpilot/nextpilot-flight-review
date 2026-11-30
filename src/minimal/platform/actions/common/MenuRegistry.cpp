@@ -8,11 +8,11 @@ MenuRegistry::MenuRegistry(QObject *parent) : QObject(parent) {}
 
 void MenuRegistry::appendMenuItem(const QString &menuId, const IMenuItem &item)
 {
-    if (menuId.isEmpty() || item.action.id.isEmpty())
+    if (menuId.isEmpty() || item.command.isEmpty())
         return;
     for (const IMenuItem &e : m_items.value(menuId))
-        if (e.action.id == item.action.id)
-            return; // 先到者为准（VSCode 同 menu 同 id 不重复出项）
+        if (menuItemActionId(e) == menuItemActionId(item))
+            return; // 先到者为准（同 action 键不重复出项；command 可被多个入口引用）
     m_items[menuId].append(item);
     emit menuChanged(menuId);
 }
@@ -81,43 +81,6 @@ int MenuRegistry::removeMenuMetadata(const QString &owner)
         }
     }
     return removed;
-}
-
-bool MenuRegistry::addCommand(const CommandMetadata &command)
-{
-    if (command.id.isEmpty() || command.title.isEmpty() || this->command(command.id))
-        return false;
-    m_commands.append(command);
-    return true;
-}
-
-int MenuRegistry::removeCommands(const QString &owner)
-{
-    int removed = 0;
-    for (int i = m_commands.size() - 1; i >= 0; --i)
-        if (m_commands.at(i).provider == owner)
-        {
-            m_commands.removeAt(i);
-            ++removed;
-        }
-    return removed;
-}
-
-const CommandMetadata *MenuRegistry::command(const QString &id) const
-{
-    for (const CommandMetadata &command : m_commands)
-        if (command.id == id)
-            return &command;
-    return nullptr;
-}
-
-QStringList MenuRegistry::commandIds() const
-{
-    QStringList out;
-    for (const CommandMetadata &command : m_commands)
-        out.append(command.id);
-    out.sort();
-    return out;
 }
 
 QList<MenuSpec> MenuRegistry::menus() const

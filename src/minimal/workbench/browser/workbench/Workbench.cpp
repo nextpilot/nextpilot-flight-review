@@ -75,6 +75,7 @@
 
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::workbench;
+using nextpilot::plotscope::commands::CommandMetadata;
 using namespace nextpilot::plotscope::product;
 using namespace nextpilot::plotscope::workbench;
 using nextpilot::plotscope::configuration::ConfigurationScope;
@@ -161,9 +162,10 @@ void Workbench::declareViewToggleCommands()
                 a.order = order++;
                 const QString pageId = groupPage.value(a.slotId);
                 if (!pageId.isEmpty())
-                    m_menuRegistry->appendMenuItem(nextpilot::plotscope::workbench::MenuId::menubar(pageId),
-                                                   nextpilot::plotscope::workbench::IMenuItem{
-                                                       a, a.slotId, QString(), QStringLiteral("core.workbench")});
+                    m_menuRegistry->appendMenuItem(
+                        nextpilot::plotscope::workbench::MenuId::menubar(pageId),
+                        nextpilot::plotscope::workbench::IMenuItem{a.id, a.slotId, QString(), QVariant(), a.order,
+                                                                   QStringLiteral("core.workbench")});
 
                 // 命令面：id 是工作台自己的命名空间，handler 归工作台（runShellAction）。
                 if (!m_commands)
@@ -174,8 +176,8 @@ void Workbench::declareViewToggleCommands()
                 toggle.category = QStringLiteral("视图");
                 toggle.icon = a.icon;
                 toggle.provider = QStringLiteral("app.shell");
-                if (m_menuRegistry)
-                    (void)m_menuRegistry->addCommand(toggle);
+                if (m_commands)
+                    (void)m_commands->addCommandMetadata(toggle);
                 const QString toggleId = a.id;
                 m_commands->registerCommand(toggleId, [this, toggleId](const QVariantMap &) {
                     using nextpilot::plotscope::foundation::Result;
@@ -221,6 +223,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
 
     // 读回服务由用它的 Part 借用持有：Activity 声明归 ActivitybarPart，Ribbon 页归 TitlebarPart。
     m_parts.ribbon->setMenuRegistry(m_menuRegistry);
+    m_parts.ribbon->setCommandsRegistry(&m_commandService->registry());
     m_parts.viewPane->setMenuRegistry(m_menuRegistry);
     // 部件间协作：Activity 需要停靠表（Layout）、左栏成员表（SidebarPart）与页签（TitlebarPart）。
     m_parts.activitybar->attachWorkbench(m_layout.get(), m_parts.sidebar.get(), m_parts.ribbon.get());
@@ -888,20 +891,12 @@ void Workbench::registerContributionCommands()
             {
                 if (item.group != group.id)
                     continue;
-                const nextpilot::plotscope::workbench::UiAction &ua = item.action;
-                if (ua.id.isEmpty() || seen.contains(ua.id))
+                const QString id = item.command;
+                if (id.isEmpty() || seen.contains(id))
                     continue;
-                seen.insert(ua.id);
-
-                CommandMetadata command;
-                command.id = ua.id;
-                command.title = ua.label;
-                command.category = group.label;
-                command.icon = ua.icon;
-                command.shortcut = ua.shortcut;
-                command.provider = item.owner;
-                // 只有描述：handler 由 owner（模块 gui）注册，工作台不替模块兜执行面。
-                if (m_menuRegistry->addCommand(command))
+                seen.insert(id);
+                // 元数据由安装器在写菜单项时同步登记；这里只做去重计数。
+                if (m_commands->getCommandMetadata(id))
                     ++added;
             }
         }
@@ -921,8 +916,8 @@ void Workbench::registerShellCommands()
         command.shortcut = shortcut;
         command.when = when;
         command.provider = QStringLiteral("app.shell");
-        if (m_menuRegistry)
-            (void)m_menuRegistry->addCommand(command);
+        if (m_commands)
+            (void)m_commands->addCommandMetadata(command);
         const QString commandId = id;
         m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {
             using nextpilot::plotscope::foundation::Result;
@@ -975,8 +970,8 @@ void Workbench::registerShellCommands()
         command.title = QString::fromUtf8(entry.title);
         command.category = QString::fromUtf8(entry.category);
         command.provider = QStringLiteral("app.shell");
-        if (m_menuRegistry)
-            (void)m_menuRegistry->addCommand(command);
+        if (m_commands)
+            (void)m_commands->addCommandMetadata(command);
         const QString commandId = command.id;
         m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {
             using nextpilot::plotscope::foundation::Result;
@@ -1021,7 +1016,7 @@ QList<CommandPalette::Item> Workbench::buildCommandItems()
         for (const QString &id : conflict.commandIds)
             conflicts[id] << conflict.sequence;
 
-    const QList<CommandMetadata> metas = m_menuRegistry ? m_menuRegistry->commands() : QList<CommandMetadata>();
+    const QList<CommandMetadata> metas = m_commands ? m_commands->commandMetadata() : QList<CommandMetadata>();
     for (const CommandMetadata &command : metas)
     {
         CommandPalette::Item item;
@@ -1137,7 +1132,7 @@ bool Workbench::executeCommand(const QString &id, QString *error)
     QString reason;
     if (m_menuRegistry)
     {
-        const CommandMetadata *meta = m_menuRegistry->command(id);
+        const CommandMetadata *meta = m_commands->getCommandMetadata(id);
         if (meta && !meta->when.isEmpty() &&
             !m_commands->whenExpr(meta->when).evaluate(m_commands->contextKeyService()))
             reason = QStringLiteral("命令当前不可用: %1").arg(meta->when);
@@ -1156,7 +1151,7 @@ void Workbench::openKeybindingDialog()
 {
     if (!m_commands || !m_keybindings)
         return;
-    auto *dialog = new KeybindingDialog(*m_commands, *m_menuRegistry, *m_keybindings, this);
+    auto *dialog{new KeybindingDialog(*m_commands, *m_keybindings, this)};
     dialog->setAttribute(Qt::WA_DeleteOnClose, true);
     dialog->setSaveHandler([this]() {
         saveKeybindingConfig();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include "workbench/common/include/ICommands.h"
 
 class QPlainTextEdit;
 
@@ -8,9 +9,6 @@ namespace nextpilot::plotscope::workbench {
 class Workbench;
 }
 
-namespace nextpilot::plotscope::workbench {
-class ICommands;
-}
 
 namespace nextpilot::plotscope::workbench {
 

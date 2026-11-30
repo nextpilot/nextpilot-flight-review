@@ -11,9 +11,8 @@
 
 namespace nextpilot::plotscope::workbench {
 
-KeybindingDialog::KeybindingDialog(CommandsRegistry &commands, MenuRegistry &menus, KeybindingRegistry &bindings,
-                                   QWidget *parent)
-    : QDialog(parent), m_commands(commands), m_menus(menus), m_bindings(bindings)
+KeybindingDialog::KeybindingDialog(CommandsRegistry &commands, KeybindingRegistry &bindings, QWidget *parent)
+    : QDialog(parent), m_commands(commands), m_bindings(bindings)
 {
     setObjectName(QStringLiteral("keybindingDialog"));
     setWindowTitle(QStringLiteral("快捷键设置"));
@@ -39,7 +38,7 @@ KeybindingDialog::KeybindingDialog(CommandsRegistry &commands, MenuRegistry &men
     for (int row = 0; row < ids.size(); ++row)
     {
         const QString id = ids.at(row);
-        const CommandMetadata *command = m_menus.command(id);
+        const CommandMetadata *command = m_commands.getCommandMetadata(id);
         const QString title = command ? command->title : id;
         m_table->setItem(row, 0, new QTableWidgetItem(QStringLiteral("%1  (%2)").arg(title, id)));
         m_table->setItem(row, 1, new QTableWidgetItem(m_bindings.defaultSequenceFor(id)));

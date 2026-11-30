@@ -27,7 +27,7 @@ function fail(message) {
 }
 
 function readRustChannel() {
-    const file = path.join(ROOT, 'src', 'platform', 'dataset', 'kernel', 'rust-toolchain.toml');
+    const file = path.join(ROOT, 'src', 'contrib', 'dataset', 'common', 'dataset', 'kernel', 'rust-toolchain.toml');
     if (!fs.existsSync(file)) fail(`缺 ${file}`);
     const match = fs.readFileSync(file, 'utf8').match(/^\s*channel\s*=\s*"([^"]+)"/m);
     if (!match) fail('rust-toolchain.toml 缺 channel = "..."');

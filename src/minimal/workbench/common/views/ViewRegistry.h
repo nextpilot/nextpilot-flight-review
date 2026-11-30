@@ -16,6 +16,7 @@
 //     parser 已做 owner 内去重）。
 
 #include "workbench/common/contributions/ContributionParser.h"
+#include "workbench/common/include/ICommands.h"
 #include "workbench/common/editor/IEditorProvider.h"
 #include "base/common/lifecycle/IDisposable.h"
 #include "workbench/common/editor/ResourceRef.h"
@@ -31,9 +32,6 @@ class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
-}
-namespace nextpilot::plotscope::workbench {
-class ICommands;
 }
 
 namespace nextpilot::plotscope::workbench {

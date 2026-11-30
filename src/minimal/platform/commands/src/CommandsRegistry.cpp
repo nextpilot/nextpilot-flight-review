@@ -55,6 +55,35 @@ QStringList CommandsRegistry::commandIds() const
     return out;
 }
 
+bool CommandsRegistry::addCommandMetadata(const CommandMetadata &metadata)
+{
+    // 元数据按 command id 唯一；菜单项可用 actionId 共享同一命令而不重复元数据。
+    if (metadata.id.isEmpty() || metadata.title.isEmpty() || getCommandMetadata(metadata.id))
+        return false;
+    m_metadata.append(metadata);
+    return true;
+}
+
+int CommandsRegistry::removeCommandMetadata(const QString &owner)
+{
+    int removed = 0;
+    for (int i = static_cast<int>(m_metadata.size()) - 1; i >= 0; --i)
+        if (m_metadata.at(i).provider == owner)
+        {
+            m_metadata.removeAt(i);
+            ++removed;
+        }
+    return removed;
+}
+
+const CommandMetadata *CommandsRegistry::getCommandMetadata(const QString &id) const
+{
+    for (const CommandMetadata &metadata : m_metadata)
+        if (metadata.id == id)
+            return &metadata;
+    return nullptr;
+}
+
 void CommandsRegistry::setContextValue(const QString &key, const QVariant &value)
 {
     m_context.set(ContextKeyScope::Global, key, value);

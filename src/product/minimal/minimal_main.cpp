@@ -104,7 +104,7 @@ int main(int argc, char *argv[])
     nextpilot::plotscope::commands::CommandsRegistry commandRegistry;
     nextpilot::plotscope::commands::CommandService commands(commandRegistry);
     nextpilot::plotscope::workbench::MenuRegistry menus;
-    nextpilot::plotscope::workbench::registerWorkbenchActions(menus);
+    nextpilot::plotscope::workbench::registerWorkbenchActions(menus, commandRegistry);
 
     // 组合根唯一持有 Workbench；壳内服务由 Workbench 自己持有，不再有 AppContext。
     nextpilot::plotscope::workbench::Workbench window(spec, QString()); // 空路径 = 内存设置，不落盘

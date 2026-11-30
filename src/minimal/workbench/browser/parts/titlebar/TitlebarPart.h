@@ -13,6 +13,10 @@ class QMenu;
 class SARibbonBar;
 class QWidget;
 
+namespace nextpilot::plotscope::commands {
+class CommandsRegistry;
+}
+
 namespace nextpilot::plotscope::workbench {
 class MenuRegistry;
 struct RibbonPageDecl;
@@ -56,6 +60,7 @@ public:
 
     // 菜单注册表（借用；menubar/<pageId> 条目来源）。
     void setMenuRegistry(nextpilot::plotscope::workbench::MenuRegistry *menus) { m_menus = menus; }
+    void setCommandsRegistry(nextpilot::plotscope::commands::CommandsRegistry *commands) { m_commands = commands; }
     // 意图调度回调（点击动作 → 外壳执行器）。
     void setCommandDispatcher(CommandDispatcher dispatcher) { m_dispatch = std::move(dispatcher); }
 
@@ -115,6 +120,7 @@ private:
     std::function<bool(const QString &)> m_whenEval;
     // 借用
     nextpilot::plotscope::workbench::MenuRegistry *m_menus = nullptr; // 借用
+    nextpilot::plotscope::commands::CommandsRegistry *m_commands = nullptr; // 借用：命令元数据
     CommandDispatcher m_dispatch;
     QHash<QString, QAction *> m_actionById;  // actionId -> 已建动作
     QHash<QString, int> m_actionTriggers;    // actionId -> 触发次数

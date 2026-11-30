@@ -57,3 +57,14 @@ python3 tools/ci/check-minimal-boundary.py
    聚合 `IExtensionService::getExtensions()` 的 contributes）。
 2. `src/product/assembly` 按 `src/product/core/App` 新组合根重写；`AppContext` / `SettingsStore` 不再出现。
 3. 完整产品接回主构建后再跑 `PS_WORKBENCH_ONLY=OFF`。
+
+## 六、A0-M6a 收敛记录（2026-11-30）
+
+- `ps_commands` 已改为只依赖 `ps_foundation`/Qt，不再 PUBLIC 链接 `ps_workbench`；
+  `CommandService` 实现 `commands::ICommandService`，平台层不反向 include workbench。
+- `CommandMetadata` 已从 `MenuRegistry` 迁回 `commands`：与 handler 同 id 空间，
+  存放在 `CommandsRegistry`，经 `ICommandService` 暴露给命令面板/快捷键编辑器。
+- `MenuRegistry` 不再 include `workbench/common/contributions/Contribution.h`；
+  `IMenuItem` 只保留 VSCode 字段 `command/group/when/value/order/owner`，
+  `UiAction → IMenuItem` 的适配由装配/工作台在写菜单时完成。
+- 工作台侧 `ICommands` 成为 `commands::ICommandService` 的别名，不再另立命令接口。

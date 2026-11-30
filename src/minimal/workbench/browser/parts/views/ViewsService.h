@@ -6,6 +6,7 @@
 // 模块只见接口，不见 workbench:: 类型。
 
 #include "IViewsService.h"
+#include "workbench/common/include/ICommands.h"
 
 #include <QHash>
 #include <QPointer>
@@ -15,9 +16,6 @@ class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
-}
-namespace nextpilot::plotscope::workbench {
-class ICommands;
 }
 namespace nextpilot::plotscope::workbench {
 class ViewRegistry;

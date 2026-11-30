@@ -1,14 +1,12 @@
 #pragma once
 
 #include <QWidget>
+#include "workbench/common/include/ICommands.h"
 
 class QTableWidget;
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
-}
-namespace nextpilot::plotscope::workbench {
-class ICommands;
 }
 
 namespace nextpilot::plotscope::workbench {
