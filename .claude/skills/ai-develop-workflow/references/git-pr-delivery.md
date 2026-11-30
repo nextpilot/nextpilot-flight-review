@@ -161,6 +161,15 @@ git push origin <特性分支>
 - `merge_method=squash` 只用于最终只有一个提交、且不需要保留提交正文的场景；不要用它处理多提交 PR。
 - 判断不清时按“保留信息”处理，先问用户，不擅自压提交或改合并方式。
 
+## 审核循环
+
+1. PR 建好后，开发持续跟踪 Gitee AI 评审与 CI；有阻断项或红灯就在同一分支追加提交修复，不另开 PR。
+2. AI 阻断清零、CI 全绿后，开发在原 issue 发 `review-request`，管理在 PR 内审核。
+3. 管理把审核意见写在 PR review comment，逐条标注 `blocking` / `non-blocking`；issue 只回写结论和链接。
+4. 开发按意见修改、追加提交、刷新 PR 描述；重跑 preflight、AI、CI，全绿后再次 `review-request`。
+5. 管理只在验收标准满足、无阻断项、CI 绿、review/testers/test 三道门禁通过后合并；非阻断建议另开 follow-up issue。
+6. PR 合并后平台自动关闭 PR，不手动 close；收尾只确认 `merged`、关闭目标 issue、删除特性分支。
+
 ## PR 描述随提交同步更新
 
 PR 描述不是一次性产物。分支上每新增一个提交（review 修复、补测、追加改动），都要立即刷新描述，保持「描述 = 分支实际内容」。

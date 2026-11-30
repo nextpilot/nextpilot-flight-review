@@ -2,13 +2,13 @@
 
 ## 状态机
 
-| 状态          | 负责人   | 含义                | 进入下一状态的条件 |
-| ------------- | -------- | ------------------- | ------------------ |
-| `ready`       | PM       | 需求已定义，可领取  | Dev 领取           |
-| `in-progress` | Dev      | 正在实现            | 提交 PR            |
-| `in-review`   | Dev → PM | 等待评审/验收       | PM 通过或退回      |
-| `blocked`     | PM       | 有外部阻塞或待决策  | 阻塞解除           |
-| `closed`      | PM       | PR 已合并，验收完成 | 关闭 issue         |
+| 状态          | 负责人   | 含义                           | 进入下一状态的条件                      |
+| ------------- | -------- | ------------------------------ | --------------------------------------- |
+| `ready`       | PM       | 需求已定义，可领取             | Dev 领取                                |
+| `in-progress` | Dev      | 正在实现，含提 PR 后处理 AI/CI | AI 无阻断、CI 绿，发起 `review-request` |
+| `in-review`   | Dev → PM | 等待评审/验收                  | PM 通过或退回                           |
+| `blocked`     | PM       | 有外部阻塞或待决策             | 阻塞解除                                |
+| `closed`      | PM       | PR 已合并，验收完成            | 关闭 issue                              |
 
 状态写回 issue 正文顶部或评论，格式建议：
 
@@ -43,6 +43,33 @@ pr: <PR 号/链接>
 deviations: <与 issue 的偏差；无则写 none>
 ```
 
+**开发提问 / 请管理决策（Dev → 管理，写在原 issue）：**
+
+```text
+question: <一句话问题>
+context: <现象、日志或冲突点>
+tried: <已经尝试过什么>
+need: <需要管理决定什么，给选项更好>
+```
+
+**请求审核（Dev → 管理，写原 issue）：**
+
+```text
+review-request: PR !123, head <sha>
+ai: <无阻断 / 阻断已清零>
+ci: <链接或结论，全绿>
+preflight: <命令 + FAIL/SKIP 数字>
+```
+
+**审核退回（管理 → Dev，写在 PR review comment）：**
+
+```text
+changes-requested: <本轮结论>
+blocking: <必须修的逐条；无则 none>
+non-blocking: <可另开 follow-up 的逐条；无则 none>
+next: 修改后重新 review-request
+```
+
 **PM 验收：**
 
 ```text
@@ -63,6 +90,8 @@ next: <解除阻塞后的下一步>
 ## 交接纪律
 
 - 接手的 Agent 必须先读 issue 最新正文、全部评论和 PR 最新 review/CI 状态，再开始动作。
+- 开发提问、管理答复、请求审核和验收记录都写原 issue；**代码审核意见只写 PR**，issue 只回写结论与链接。
+- AI 阻断项和 CI 红未清零，不得发 `review-request`；非阻断建议不阻塞合并，需要处理时另开 follow-up issue。
 - 同一 issue 同时只能有一个 Dev 在实现，避免并行改同一分支。
 - PM 不改代码，Dev 不改验收标准；需要变更时由对应角色回写并说明原因。
 - 任何“已完成”“已修复”“已验证”的结论，必须附可复现的命令或结果，不接受口头结论。
