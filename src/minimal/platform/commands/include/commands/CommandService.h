@@ -34,7 +34,7 @@ public:
     const CommandsRegistry &registry() const { return m_registry; }
 
     // ---- ICommandService ----
-    void registerCommand(const QString &id, CommandHandler h) override;
+    bool registerCommand(const QString &id, CommandHandler h) override;
     nextpilot::plotscope::foundation::Result<QVariant> executeCommand(const QString &id,
                                                                       const QVariantMap &args) override;
     bool unregisterCommand(const QString &id) override;

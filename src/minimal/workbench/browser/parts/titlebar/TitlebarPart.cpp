@@ -143,6 +143,12 @@ void TitlebarPart::rebuild()
 {
     if (!bar())
         return;
+    if (!m_commands)
+    {
+        // 服务未注入是装配错误，不能降级成"每条菜单都缺元数据"的刷屏。
+        qWarning() << "Ribbon: command service is not available; rebuild skipped.";
+        return;
+    }
 
     // 清空旧页签（重建是幂等的）。
     //
@@ -218,7 +224,7 @@ void TitlebarPart::rebuild()
 
             for (const nextpilot::plotscope::workbench::IMenuItem &item : actions)
             {
-                const auto *meta = m_commands ? m_commands->getCommandMetadata(item.command) : nullptr;
+                const auto *meta = m_commands->getCommandMetadata(item.command);
                 if (!meta)
                 {
                     // 缺元数据不能静默吞项：启动期警告一次，便于定位贡献声明漏登记。

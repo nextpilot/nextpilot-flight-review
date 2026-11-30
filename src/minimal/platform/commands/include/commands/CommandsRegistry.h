@@ -54,6 +54,7 @@ public:
     // 命令展示元数据：与 handler 同 id 空间、同一张命令表的另一半。
     bool addCommandMetadata(const CommandMetadata &metadata);
     int removeCommandMetadata(const QString &owner);
+    // 指针指向内部 QList 元素，增删元数据后失效；仅用于即时读取。
     const CommandMetadata *getCommandMetadata(const QString &id) const;
     QList<CommandMetadata> commandMetadata() const { return m_metadata; }
 

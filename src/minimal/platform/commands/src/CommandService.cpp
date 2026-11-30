@@ -4,10 +4,10 @@
 namespace nextpilot::plotscope::commands {
 using nextpilot::plotscope::foundation::Result;
 
-void CommandService::registerCommand(const QString &id, CommandHandler h)
+bool CommandService::registerCommand(const QString &id, CommandHandler h)
 {
     // 先到者为准由 CommandsRegistry 保证；这里只做门面转发。
-    m_registry.registerCommand(id, std::move(h));
+    return m_registry.registerCommand(id, std::move(h));
 }
 
 Result<QVariant> CommandService::executeCommand(const QString &id, const QVariantMap &args)
