@@ -201,14 +201,10 @@ jobs:
           set +e
           # 当前默认 PS_WORKBENCH_ONLY=ON，只产出 plotscope-minimal；完整装配回来前
           # 仍要验证「GUI 能起窗、零 warning/critical」，所以优先跑 minimal 的 --smoke。
-          BIN=build/src/product/minimal/plotscope-minimal
+          BIN=build/src/code/electron-browser/workbench/plotscope-minimal
           ARGS=(--smoke)
           if [ ! -x "$BIN" ]; then
-            BIN=build/src/product/assembly/plotscope-gui
-            ARGS=()
-          fi
-          if [ ! -x "$BIN" ]; then
-            echo "::error::no GUI binary built (plotscope-minimal / plotscope-gui)"
+            echo "::error::no GUI binary built (plotscope-minimal)"
             exit 1
           fi
           LOG="$RUNNER_TEMP/gui-smoke.log"
@@ -735,7 +731,7 @@ jobs:
           if (-not (Test-Path $driver)) {
             # 工作台模式下不构建 ps_ui_driver；退化为 minimal 启动冒烟，别让门禁假红。
             "ui-driver skipped: workbench-only build has no ps_ui_driver" | Out-File -Append "$env:GITHUB_STEP_SUMMARY"
-            $bin = ".\build\src\product\minimal\plotscope-minimal.exe"
+            $bin = ".\build\src\code\electron-browser\workbench\plotscope-minimal.exe"
             if (-not (Test-Path $bin)) { throw "no GUI binary built: $bin" }
             $env:QT_QPA_PLATFORM = "offscreen"
             & $bin --smoke
