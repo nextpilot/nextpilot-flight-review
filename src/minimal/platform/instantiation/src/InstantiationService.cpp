@@ -9,11 +9,8 @@ InstantiationService::InstantiationService(InstantiationService *parent) : m_par
 
 InstantiationService::~InstantiationService()
 {
-    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it)
-    {
-        if (it.value().ownsInstance && it.value().descriptor && it.value().instance)
-            it.value().descriptor->destroyRaw(it.value().instance);
-    }
+    for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
+        releaseOwned(it.value());
 }
 
 void InstantiationService::registerSingleton(const QString &id, void *instance, const QString &owner, int version,
@@ -57,16 +54,30 @@ void InstantiationService::unregisterOwner(const QString &owner)
               [](const QPair<int, QString> &a, const QPair<int, QString> &b) { return a.first > b.first; });
 
     for (const auto &kv : ordered)
-        if (m_entries.remove(kv.second) > 0)
-            m_removedLog.append(kv.second);
+    {
+        auto it = m_entries.find(kv.second);
+        if (it == m_entries.end())
+            continue;
+        releaseOwned(it.value());
+        m_entries.erase(it);
+        m_removedLog.append(kv.second);
+    }
 }
 
-bool InstantiationService::unregister(const QString &id) { return m_entries.remove(id) > 0; }
+bool InstantiationService::unregister(const QString &id)
+{
+    auto it = m_entries.find(id);
+    if (it == m_entries.end())
+        return false;
+    releaseOwned(it.value());
+    m_entries.erase(it);
+    return true;
+}
 
 ServicesAccessor InstantiationService::accessor() const
 {
     return ServicesAccessor([this](const QString &id, const QString &typeTag) -> void * {
-        const Entry *e = findEntry(id);
+        const Entry *e = findEntryForRead(id);
         if (!e)
         {
             appendDiagnostic(QStringLiteral("accessor: missing id '%1'").arg(id));
@@ -95,8 +106,15 @@ std::unique_ptr<IInstantiationService> InstantiationService::createChild(const S
         e.typeTag = it.value().typeTag;
         e.seq = ++child->m_seq;
         e.descriptor = it.value().descriptor;
-        e.instance = e.descriptor ? e.descriptor->createRaw() : it.value().instance;
-        e.ownsInstance = e.descriptor && e.instance;
+        if (e.descriptor && !e.descriptor->supportsDelayedInstantiation())
+        {
+            e.instance = e.descriptor->createRaw();
+            e.ownsInstance = e.instance != nullptr;
+        }
+        else if (!e.descriptor)
+        {
+            e.instance = it.value().instance;
+        }
         if (e.instance == nullptr)
             child->appendDiagnostic(QStringLiteral("createChild: descriptor produced null (id=%1)").arg(it.key()));
         child->m_entries.insert(it.key(), e);
@@ -104,17 +122,26 @@ std::unique_ptr<IInstantiationService> InstantiationService::createChild(const S
     return child;
 }
 
-const InstantiationService::Entry *InstantiationService::findEntry(const QString &id) const
+InstantiationService::Entry *InstantiationService::findEntryForRead(const QString &id) const
 {
-    auto it = m_entries.constFind(id);
-    if (it != m_entries.cend())
-        return &it.value();
-    return m_parent ? m_parent->findEntry(id) : nullptr;
+    auto it = m_entries.find(id);
+    if (it == m_entries.end())
+        return m_parent ? m_parent->findEntryForRead(id) : nullptr;
+
+    Entry *e = &it.value();
+    if (!e->instance && e->descriptor)
+    {
+        e->instance = e->descriptor->createRaw();
+        e->ownsInstance = e->instance != nullptr;
+        if (!e->instance)
+            appendDiagnostic(QStringLiteral("accessor: delayed descriptor produced null (id=%1)").arg(id));
+    }
+    return e;
 }
 
 void *InstantiationService::getServiceUnchecked(const QString &id) const
 {
-    const Entry *e = findEntry(id);
+    const Entry *e = findEntryForRead(id);
     return e ? e->instance : nullptr;
 }
 
@@ -140,10 +167,20 @@ QStringList InstantiationService::idsByOwner(const QString &owner) const
 
 QStringList InstantiationService::diagnostics() const { return m_diagnostics; }
 
+void InstantiationService::releaseOwned(Entry &entry) const
+{
+    if (entry.ownsInstance && entry.descriptor && entry.instance)
+        entry.descriptor->destroyRaw(entry.instance);
+    entry.ownsInstance = false;
+    entry.instance = nullptr;
+}
+
 void InstantiationService::appendDiagnostic(const QString &msg) const { m_diagnostics.append(msg); }
 
 void InstantiationService::clear()
 {
+    for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
+        releaseOwned(it.value());
     m_entries.clear();
     m_diagnostics.clear();
     m_removedLog.clear();

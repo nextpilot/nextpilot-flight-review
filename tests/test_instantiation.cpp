@@ -130,6 +130,16 @@ int main()
     }
     check(FakeOwned::alive == 0, "child destroys descriptor instance");
 
+    {
+        ServiceCollection lazyCollection;
+        lazyCollection.set(ownedId, SyncDescriptor<FakeOwned>([]() { return new FakeOwned; }, true));
+        auto lazyChild = s.createChild(lazyCollection);
+        check(FakeOwned::alive == 0, "delayed descriptor stays lazy");
+        check(lazyChild->accessor().get(ownedId) != nullptr, "delayed descriptor materializes on first get");
+        check(FakeOwned::alive == 1, "delayed descriptor created once");
+    }
+    check(FakeOwned::alive == 0, "lazy child destroys descriptor instance");
+
     SyncDescriptor<FakeWorkspace> descriptor([]() { return new FakeWorkspace{7}; });
     FakeWorkspace *made = nullptr;
     made = s.createInstance(descriptor);

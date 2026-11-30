@@ -8,6 +8,7 @@
 //   - `createChild(collection)` 建子作用域：先查子项，未命中再查父项；子项覆盖父项。
 //     descriptor 在 child 构造期立即实例化，实例归 child，析构时经 `destroyRaw` 释放。
 //   - `invokeFunction(fn)` 只把类型化 `ServicesAccessor` 交给回调，不暴露字符串 locator。
+//   - `accessor()` 借用宿主生命周期；不得保存到超出 InstantiationService 的作用域。
 
 #include "ServiceIdentifier.h"
 
@@ -27,6 +28,7 @@ public:
     virtual void *createRaw() const = 0;
     // 与 createRaw 对称：容器释放 descriptor 造出的实例时按真实类型 delete。
     virtual void destroyRaw(void *instance) const = 0;
+    virtual bool supportsDelayedInstantiation() const = 0;
     virtual QString typeTag() const = 0;
 };
 
@@ -44,7 +46,7 @@ public:
     void *createRaw() const override { return create(); }
     void destroyRaw(void *instance) const override { delete static_cast<T *>(instance); }
     QString typeTag() const override { return ServiceTypeTag<T>::value(); }
-    bool supportsDelayedInstantiation() const { return m_supportsDelayedInstantiation; }
+    bool supportsDelayedInstantiation() const override { return m_supportsDelayedInstantiation; }
 
 private:
     Factory m_factory;

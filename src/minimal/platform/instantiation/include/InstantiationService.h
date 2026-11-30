@@ -69,7 +69,7 @@ public:
     // 类型安全取用：未命中或 typeTag 不符返回 nullptr 并写诊断。
     template <class T> T *getService(const QString &id) const
     {
-        const Entry *e = findEntry(id);
+        const Entry *e = findEntryForRead(id);
         if (!e)
         {
             appendDiagnostic(QStringLiteral("getService: missing id '%1'").arg(id));
@@ -90,6 +90,7 @@ public:
     void *createInstanceRaw(const IDescriptor &descriptor) override;
     std::unique_ptr<IInstantiationService> createChild(const ServiceCollection &services) override;
 
+    // 当前作用域与父作用域可见的全部 id（去重升序）。
     QStringList ids() const;
     QStringList idsByOwner(const QString &owner) const;
 
@@ -103,10 +104,12 @@ public:
     void clear();
 
 private:
-    const Entry *findEntry(const QString &id) const;
+    // 查找可见条目；命中 delayed descriptor 且尚未实例化时按需 createRaw。
+    Entry *findEntryForRead(const QString &id) const;
+    void releaseOwned(Entry &entry) const;
     void appendDiagnostic(const QString &msg) const; // 可变成员，const 可取用
 
-    QMap<QString, Entry> m_entries;
+    mutable QMap<QString, Entry> m_entries;
     int m_seq = 0;
     InstantiationService *m_parent = nullptr;
     mutable QStringList m_diagnostics;
