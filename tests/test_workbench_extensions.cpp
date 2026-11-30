@@ -7,6 +7,8 @@
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
+#include "workbench/common/include/IEditorService.h"
+#include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "HelloExtension.h"
 
 #include <QApplication>
@@ -117,6 +119,19 @@ int main(int argc, char *argv[])
 
     QString error;
     CHECK(window->invokeCommand(QStringLiteral("hello.say"), &error));
+
+    // Settings 贡献：命令、provider、编辑器页签与配置写回必须闭环。
+    CHECK(window->editorService() != nullptr);
+    CHECK(window->invokeCommand(QStringLiteral("preferences.open"), &error));
+    const ResourceRef settingsRef{QStringLiteral("settings:"), QStringLiteral("application/json"),
+                                  QStringLiteral("设置")};
+    auto *settingsPage = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), settingsRef);
+    CHECK(settingsPage != nullptr);
+    auto *settingsWidget = qobject_cast<settings::SettingsEditorWidget *>(settingsPage);
+    CHECK(settingsWidget != nullptr);
+    CHECK(settingsWidget->visibleSettingCount() > 0);
+    settingsWidget->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
+    CHECK(window->configuration().value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
 
     int disposed = 0;
     {

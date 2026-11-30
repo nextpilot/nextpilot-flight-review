@@ -64,6 +64,15 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_workbench_extensions COMMAND ps_test_workbench_extensions)
     set_tests_properties(ps_workbench_extensions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # minimal 工作台基线：壳服务、设置入口、真实 settings 落盘/恢复。
+    add_executable(ps_test_minimal_workbench test_minimal_workbench.cpp)
+    target_link_libraries(ps_test_minimal_workbench PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_minimal_workbench COMMAND ps_test_minimal_workbench)
+    set_tests_properties(ps_minimal_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
     if(TARGET plotscope-minimal)
         add_test(NAME ps_minimal_smoke COMMAND plotscope-minimal --smoke)
@@ -72,12 +81,6 @@ if(PS_WORKBENCH_ONLY)
     if(TARGET plotscope-hello)
         add_test(NAME ps_hello_smoke COMMAND plotscope-hello --smoke)
         set_tests_properties(ps_hello_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-    endif()
-
-    # 旧空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
-    if(PS_BUILD_BARE AND TARGET ps_bare)
-        add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)
-        set_tests_properties(ps_bare_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" RESOURCE_LOCK ps_gui)
     endif()
 
     # Windows：工作台测试里 ps_editor_part 链 ps_gui，需要 ads.dll 与 Qt DLL；
@@ -409,17 +412,6 @@ set_target_properties(ps_ui_driver PROPERTIES AUTOMOC ON CXX_STANDARD 17)
 # 装配清单里一个业务目标都不出现；工作台若偷偷依赖业务，本目标编译即失败。
 
 endif()
-add_executable(ps_test_gui_workbench test_gui_shell.cpp)
-target_include_directories(ps_test_gui_workbench PRIVATE
-    ${CMAKE_SOURCE_DIR}/src/product/core
-    ${CMAKE_SOURCE_DIR}/src/product/assembly/include)
-target_link_libraries(ps_test_gui_workbench PRIVATE
-    ps_gui ps_gui_theme ps_widgets
-    ps_app ps_assembly ps_host ps_context ps_command ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_gui_workbench PROPERTIES AUTOMOC ON CXX_STANDARD 17)
-add_test(NAME ps_gui_workbench COMMAND ps_test_gui_workbench)
-set_tests_properties(ps_gui_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-
 # === 模块段（Step 2 第 1 个）：工作台 + data 模块 ===
 # 只链 data 模块与公共解析器；plot/script/protocol/analysis/report 的段归它们自己的文件，
 # 这条目标里出现它们就说明段越界了（横向依赖会在链接期暴露）。
@@ -690,15 +682,6 @@ target_link_libraries(ps_test_arrow PRIVATE ps_arrow ps_dataset ps_nanoarrow Qt6
 set_target_properties(ps_test_arrow PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
 add_test(NAME ps_arrow COMMAND ps_test_arrow)
 
-# 空工作台冒烟（验收 6/18/19/20）：ps_bare --smoke 在 offscreen 下建窗、
-# 跑一轮事件循环后退出；工作台内零模块装配，warning/critical/fatal 任一即非零退出。
-# PS_BUILD_BARE=OFF 时该用例一并跳过（只编完整产品）。
-if(PS_BUILD_BARE AND TARGET ps_bare)
-    add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)
-    set_tests_properties(ps_bare_smoke PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-endif()
-
 # 状态栏登记处（验收 7）：headless，纯数据，不链 Widgets。
 add_executable(ps_test_status_hub test_status_hub.cpp)
 target_link_libraries(ps_test_status_hub PRIVATE ps_context Qt6::Core Qt6::Test)
@@ -742,11 +725,6 @@ foreach(_t IN LISTS _ps_gui_tests)
 endforeach()
 if(_ps_gui_tests_existing)
     set_tests_properties(${_ps_gui_tests_existing} PROPERTIES RESOURCE_LOCK ps_gui)
-endif()
-
-# 空工作台冒烟同样要建窗，但它只在 PS_BUILD_BARE 下定义，锁单独挂。
-if(PS_BUILD_BARE AND TARGET ps_bare)
-    set_tests_properties(ps_bare_smoke PROPERTIES RESOURCE_LOCK ps_gui)
 endif()
 
 # Windows：测试目录也要部署 ads.dll。application 的三个目录各自调用过

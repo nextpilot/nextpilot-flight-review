@@ -11,6 +11,8 @@
 #include "IStatusbarService.h"
 #include "IViewsService.h"
 #include "IExtensionService.h"
+#include "IEditorService.h"
+#include "workbench/common/views/ViewRegistry.h"
 
 namespace nextpilot::plotscope::workbench {
 
@@ -24,5 +26,7 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IStatusbarServi
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IExtensionService> kExtensionServiceId{
     "vscode.extensions"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IViewsService> kViewsReadbackId{"views.readback"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IEditorService> kEditorServiceId{"editor.readback"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ViewRegistry> kViewRegistryServiceId{"views.registry"};
 
 } // namespace nextpilot::plotscope::workbench

@@ -1,0 +1,86 @@
+#include "SettingsContribution.h"
+
+#include "MinimalConfigurationService.h"
+#include "SettingsEditorProvider.h"
+#include "SettingsEditorWidget.h"
+#include "Result.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
+#include "workbench/common/views/ViewRegistry.h"
+#include "commands/ICommandService.h"
+
+#include <QDebug>
+
+namespace nextpilot::plotscope::workbench::settings {
+
+using nextpilot::plotscope::commands::ICommandService;
+using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::instantiation::InstantiationService;
+
+SettingsContribution::SettingsContribution() = default;
+
+SettingsContribution::~SettingsContribution() { dispose(); }
+
+void SettingsContribution::initialize(InstantiationService &services)
+{
+    auto *configuration = services.accessor().get(kConfigurationServiceId);
+    auto *commands = services.accessor().get(kCommandServiceId);
+    auto *editors = services.accessor().get(kEditorServiceId);
+    auto *views = services.accessor().get(kViewRegistryServiceId);
+    if (!configuration || !commands || !editors || !views)
+    {
+        qWarning() << "[SettingsContribution] 壳服务缺失，设置入口不可用";
+        return;
+    }
+
+    // 先声明 customEditor，再注册 provider：ViewRegistry 要求 owner 等于声明者。
+    ContributesDoc doc;
+    doc.owner = QStringLiteral("core.settings");
+    ContributedCustomEditor settingsDecl;
+    settingsDecl.viewType = SettingsEditorProvider::viewType();
+    settingsDecl.displayName = QStringLiteral("设置");
+    settingsDecl.priority = -10;
+    ContributedEditorSelector jsonSel;
+    jsonSel.mime = QStringLiteral("application/json");
+    settingsDecl.selector.append(jsonSel);
+    doc.customEditors.append(settingsDecl);
+    views->declare(doc);
+
+    m_configuration = std::make_unique<MinimalConfigurationService>(*configuration);
+    m_provider = new SettingsEditorProvider(*m_configuration);
+    m_providerRegistration =
+        views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider, QStringLiteral("core.settings"));
+    if (!m_providerRegistration)
+        qWarning() << "[SettingsContribution] 设置 provider 注册失败";
+
+    commands::CommandMetadata metadata;
+    metadata.id = QStringLiteral("workbench.action.openSettings");
+    metadata.title = QStringLiteral("打开设置");
+    metadata.category = QStringLiteral("首选项");
+    metadata.provider = QStringLiteral("core.settings");
+    (void)commands->addCommandMetadata(metadata);
+
+    (void)commands->registerCommand(
+        QStringLiteral("workbench.action.openSettings"), [editors](const QVariantMap &args) {
+            ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
+            QWidget *page = editors->openEditor(SettingsEditorProvider::viewType(), ref);
+            if (!page)
+                return nextpilot::plotscope::foundation::Result<QVariant>(nextpilot::plotscope::foundation::Error{
+                    QStringLiteral("NoView"), QStringLiteral("设置编辑器未能打开")});
+
+            const QString section = args.value(QStringLiteral("section")).toString();
+            if (!section.isEmpty())
+                if (auto *settings = qobject_cast<SettingsEditorWidget *>(page))
+                    settings->focusSection(section);
+            return Result<QVariant>(QVariant(true));
+        });
+}
+
+void SettingsContribution::dispose()
+{
+    m_providerRegistration.reset();
+    delete m_provider;
+    m_provider = nullptr;
+    m_configuration.reset();
+}
+
+} // namespace nextpilot::plotscope::workbench::settings

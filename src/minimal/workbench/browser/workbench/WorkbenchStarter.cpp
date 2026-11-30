@@ -7,6 +7,8 @@
 #include "IStatusbarService.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
+#include "workbench/contrib/settings/browser/SettingsContribution.h"
+#include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 
 #include <QDebug>
 
@@ -129,6 +131,10 @@ void WorkbenchStarter::startup()
     if (!registerWorkbenchViews(&m_services))
         qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";
 
+    m_contributions.registerWorkbenchContribution(
+        nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution>(
+            [] { return new settings::SettingsContribution(); }),
+        LifecyclePhase::Ready);
     m_contributions.instantiate(m_services, LifecyclePhase::Starting);
 
     registerWorkbenchActions(m_menuRegistry, m_commandsRegistry);

@@ -62,13 +62,15 @@ ccache -z              # 清零统计，用来测一轮改动的真实命中率
 
 ## 测试分层
 
-| 类型          | 位置                                     | 说明                                                                  |
-| ------------- | ---------------------------------------- | --------------------------------------------------------------------- |
-| 契约/单元测试 | `tests/test_*.cpp` → `ps_test_*`         | 数据、绘图、脚本、协议、过滤器、注册表、意图、MCP 桥等，headless 可跑 |
-| GUI 契约测试  | `tests/test_gui.cpp` → `ps_test_gui`     | offscreen 下验证 ribbon 绑定、停靠、画布取数、数据呈现链路            |
-| Rust 内核测试 | `src/contrib/data/common/dataset/kernel` | `cargo test`，由 CTest 的 `kernel_cargo_test` 调用                    |
-| 格式夹具      | `tests/fixture/`                         | CSV、ULog、APBin、BLF、ASC、MDF4、rosbag2、UBX、MCAP 等               |
-| UI 自动化驱动 | `tests/ui_driver.cpp` → `ps_ui_driver`   | 工具（非 ctest 用例），截图 + 事件注入 + 文档产图，见下节             |
+| 类型           | 位置                                                                                                                           | 说明                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| 契约/单元测试  | `tests/test_*.cpp` → `ps_test_*`                                                                                               | 数据、绘图、脚本、协议、过滤器、注册表、意图、MCP 桥等，headless 可跑                |
+| GUI 契约测试   | `tests/test_gui.cpp` → `ps_test_gui`                                                                                           | offscreen 下验证 ribbon 绑定、停靠、画布取数、数据呈现链路                           |
+| Rust 内核测试  | `src/contrib/data/common/dataset/kernel`                                                                                       | `cargo test`，由 CTest 的 `kernel_cargo_test` 调用                                   |
+| 格式夹具       | `tests/fixture/`                                                                                                               | CSV、ULog、APBin、BLF、ASC、MDF4、rosbag2、UBX、MCAP 等                              |
+| UI 自动化驱动  | `tests/ui_driver.cpp` → `ps_ui_driver`                                                                                         | 工具（非 ctest 用例），截图 + 事件注入 + 文档产图，见下节                            |
+| minimal 壳基线 | `tests/test_workbench_startup.cpp` / `tests/test_minimal_workbench.cpp` → `ps_test_workbench_startup` / `ps_minimal_workbench` | 壳服务、Ribbon 页/组、视图 provider、Settings 页签与 settings 落盘恢复               |
+| minimal 冒烟   | `plotscope-minimal --smoke` → `ps_minimal_smoke`                                                                               | 零扩展建窗，warning/critical/fatal 任一即失败；`--contributions` 业务 owner 必须为 0 |
 
 ## GUI 契约测试
 

@@ -136,3 +136,12 @@ python3 tools/ci/check-minimal-boundary.py
 | P0-11 主题/状态栏静态与徽标混层 | M6d        | 主题/token 状态归实例，静态入口只转发；QSS 归部件，徽标归 `ActivitybarPart` | 完成                |
 
 结论：P0 仅 P0-4 仍为部分完成；`IKYTOA` 保持 open，待 `IKZ3MF` / `IKZ285` 收口后再关。
+
+## 七、A0-M7a 收敛记录（2026-12-01）
+
+- 壳贡献归位：`shellContributes()` 作为内置 `core.workbench.shell` 的 contributes，Ribbon 3 页/7 组、diagnostics Activity 不再散落在装配层。
+- 视图声明归位：`BuiltinWorkbenchViews` 进入 `src/minimal/workbench/browser/parts/views`，sidebar/panel 容器与 output/diagnostics 视图由组合根启动时声明。
+- Settings 归位：`SettingsEditorWidget`、`SettingsEditorProvider`、`SettingsContribution` 收到 `src/minimal/workbench/contrib/settings/browser`；`workbench.action.openSettings` 与 `preferences.open` 在 minimal 内闭环。
+- 配置实现：`MinimalConfigurationService` 只服务 minimal 的 `core.settings` 通用组，持久化直接走壳的 `ConfigurationService`；不再经 `SettingsStore` / assembly 适配器。
+- 落盘：`plotscope-minimal` 使用 `QStandardPaths::AppConfigLocation/settings.json`，关窗写窗口/布局/UI 配置，重启恢复；`tests/test_minimal_workbench.cpp` 覆盖。
+- 清理：`ps_bare` / `PS_BUILD_BARE` 死条件、旧 `ps_test_gui_workbench` 目标从工作台构建移除；`--contributions` 输出 owner 并拦业务 owner。

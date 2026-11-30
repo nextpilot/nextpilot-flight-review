@@ -71,6 +71,15 @@ add_library(ps_gui OBJECT
     parts/activitybar/ActivityBar.h
     parts/views/ViewsService.cpp
     parts/views/ViewsService.h
+    # --- 内置 Settings 贡献（VSCode workbench/contrib/settings 对位）---
+    ../contrib/settings/browser/MinimalConfigurationService.cpp
+    ../contrib/settings/browser/MinimalConfigurationService.h
+    ../contrib/settings/browser/SettingsEditorWidget.cpp
+    ../contrib/settings/browser/SettingsEditorWidget.h
+    ../contrib/settings/browser/SettingsEditorProvider.cpp
+    ../contrib/settings/browser/SettingsEditorProvider.h
+    ../contrib/settings/browser/SettingsContribution.cpp
+    ../contrib/settings/browser/SettingsContribution.h
     parts/views/BuiltinWorkbenchViews.cpp
     workbench/WorkbenchStarter.cpp
     workbench/WorkbenchStarter.h
@@ -111,6 +120,7 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/browser
+    ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/settings/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/statusbar/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/quickaccess/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/keybindings/browser
@@ -132,7 +142,7 @@ target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log
 set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON CXX_STANDARD 17)
 
 # 工作台链接护栏（契约 §11 链接关 / 验收 6）：函数定义见 cmake/WorkbenchLinkGuard.cmake，
-# 同时罩 ps_gui 与空工作台 ps_bare。
+# 罩 ps_gui 与最小工作台 plotscope-minimal。
 include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
 ps_guard_shell_links(ps_gui)
 

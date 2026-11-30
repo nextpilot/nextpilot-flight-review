@@ -8,6 +8,9 @@
 #include "InstantiationService.h"
 #include "IStatusbarService.h"
 #include "IViewsService.h"
+#include "IExtensionService.h"
+#include "workbench/common/views/ViewRegistry.h"
+#include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "configuration/ConfigurationService.h"
 
 #include <QApplication>
@@ -44,8 +47,19 @@ int main(int argc, char *argv[])
     CHECK(window->menuWidget() != nullptr);
     CHECK(window->services() != nullptr);
     CHECK(window->viewsService() != nullptr);
+    CHECK(window->editorService() != nullptr);
     CHECK(window->viewRegistry()->provider(QStringLiteral("workbench.panel.output")) != nullptr);
+    CHECK(window->viewRegistry()->editorProvider(QStringLiteral("workbench.editor.settings2")) != nullptr);
     CHECK(!window->viewsService()->containersIn(QStringLiteral("activitybar")).isEmpty());
+    // 壳视图声明：sidebar/panel 两个容器、output/diagnostics 两个视图。
+    CHECK(window->viewRegistry()->containersOf(QStringLiteral("core.workbench")).size() == 2);
+    CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);
+    // 壳 Ribbon：3 页、7 组；来自内置扩展 contributes，不是工作台硬编码。
+    const auto extensions = window->extensionService()->getExtensions();
+    CHECK(nextpilot::plotscope::workbench::ribbonPagesOf(extensions).size() == 3);
+    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.home")).size() == 1);
+    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.file")).size() == 4);
+    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.view")).size() == 2);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kConfigurationServiceId) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId) != nullptr);
 

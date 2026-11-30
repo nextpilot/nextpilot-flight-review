@@ -569,13 +569,13 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 - **`contributes.configuration`**：`ConfigurationSpec` + 扁平点号键 `ConfigurationProperty`
   （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。
-- **`IConfigurationService`**（`libs/workbench`，实现 assembly，对位
-  vs/platform/configuration 的同名服务）：分层合并 `document ← workspace ← user(App)
-← 声明默认值`；`inspect` 给每层来源 + 声明者；`reset` 单键；持久化**只**走
-  `SettingsStore`（键空间 `config/<点号键>`）。owner unmount：属性从目录消失，
-  各层残留值**保留但不生效**（effective 恒 Undefined）+ 诊断（不删用户数据）；
-  remount 后残留值重新生效。core.settings 自带「通用」组——零 owner 也能开设置。
-- **中央区只认 editor**（§3.0.12）：新入口一律 `IEditorService::openEditor`；
+- **`IConfigurationService`**（`workbench/common`，对位
+  vs/platform/configuration 的同名服务）：minimal 只带 `core.settings` 的「通用」组，
+  实现 `src/minimal/workbench/contrib/settings/browser/MinimalConfigurationService`，
+  持久化直接走壳的 `ConfigurationService`；完整产品若接业务声明，由 contributions
+  提供 `ConfigurationSpec`，不再走 assembly 中间层。
+- **Settings editor 归 minimal 壳**（`src/minimal/workbench/contrib/settings`）；
+  **中央区只认 editor**（§3.0.12）：新入口一律 `IEditorService::openEditor`；
   内置命令 `workbench.action.openSettings` 的执行体即打开 settings 编辑器页签
   （`workbench.*` 保留前缀归工作台 handler，扩展 handler 让出）；页签必须能回答
   自己的 `ResourceRef`。`viewsContainers.area` 白名单

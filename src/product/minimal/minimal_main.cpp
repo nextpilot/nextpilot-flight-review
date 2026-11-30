@@ -18,6 +18,8 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
+#include <QDir>
+#include <QStandardPaths>
 #include <QTimer>
 
 #include <cstdio>
@@ -25,9 +27,9 @@
 
 namespace {
 
-// 第二份 ProductConfiguration：id=bare，空模块清单、空默认布局（面板区走空态占位）。
-// 这份实例只属于装配层（空工作台入口），工作台代码不认识 "bare" 这个名字。
-nextpilot::plotscope::product::ProductConfiguration bareProductConfiguration()
+// 最小工作台的产品身份：空模块清单、空默认布局（面板区走空态占位）。
+// 这份实例只属于入口，工作台代码不认识任何产品分支。
+nextpilot::plotscope::product::ProductConfiguration minimalProductConfiguration()
 {
     using nextpilot::plotscope::product::ProductConfiguration;
     ProductConfiguration spec;
@@ -83,7 +85,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
 
-    const nextpilot::plotscope::product::ProductConfiguration spec = bareProductConfiguration();
+    const nextpilot::plotscope::product::ProductConfiguration spec = minimalProductConfiguration();
     QApplication::setApplicationName(spec.id);
     QApplication::setApplicationVersion(spec.version);
 
@@ -93,11 +95,10 @@ int main(int argc, char *argv[])
     const QCommandLineOption smokeOpt(
         QStringLiteral("smoke"), QStringLiteral("建窗、跑一轮事件循环后退出；出现 warning/critical/fatal 即非零退出"));
     parser.addOption(smokeOpt);
-    // A2c 判据：--contributions 打印 views/customEditors 声明——空工作台不装配任何
-    // 模块呈现层，业务视图声明归模块（owner data/plot/script/automotive），
-    // 输出必须为空（反证：工作台若代声明业务视图，这里就不再为空）。
+    // 判据：--contributions 打印 views/customEditors 声明及 owner；壳/设置 owner 允许，
+    // 业务 owner（data/plot/script/automotive 等）出现即失败，防止 minimal 偷装业务。
     const QCommandLineOption contribOpt(QStringLiteral("contributions"),
-                                        QStringLiteral("打印 views/customEditors 声明（空工作台应为空）"));
+                                        QStringLiteral("打印 views/customEditors 声明与 owner（业务 owner 必须为 0）"));
     parser.addOption(contribOpt);
     parser.process(app);
 
@@ -106,36 +107,48 @@ int main(int argc, char *argv[])
         qInstallMessageHandler(smokeMessageHandler);
 
     // 组合根在 minimal 内部：入口只给产品身份，不建服务容器。
-    // 空路径 = 内存设置，不落盘；空工作台不装配任何业务扩展。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString());
+    // settings 落盘到 AppConfigLocation；目录不存在时先建，损坏文件由配置服务安全回退。
+    const QString settingsDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!settingsDir.isEmpty())
+        QDir().mkpath(settingsDir);
+    const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath);
     starter.startup();
     auto *window = starter.workbench();
 
     if (parser.isSet(contribOpt))
     {
-        // A2c 反证面：空工作台零声明（工作台不代声明业务视图，A2c 打回线 2）。
+        // 壳/设置 owner 白名单；任何其他 owner 都算业务渗入。
+        auto isShellOwner = [](const QString &owner) {
+            return owner == QStringLiteral("core.workbench") || owner == QStringLiteral("core.workbench.shell") ||
+                   owner == QStringLiteral("app.skeleton") || owner == QStringLiteral("core.settings");
+        };
         auto *views = starter.viewRegistry();
         int count = 0;
+        int businessOwners = 0;
         if (views)
         {
             for (const QString &owner : views->declaredOwners())
             {
+                if (!isShellOwner(owner))
+                    ++businessOwners;
                 for (const auto &c : views->containersOf(owner))
                     for (const auto &v : views->viewsIn(c.id))
                     {
-                        std::printf("views %s container=%s area=%s\n", qPrintable(v.id), qPrintable(c.id),
-                                    qPrintable(c.area));
+                        std::printf("views %s owner=%s container=%s area=%s\n", qPrintable(v.id), qPrintable(owner),
+                                    qPrintable(c.id), qPrintable(c.area));
                         ++count;
                     }
                 for (const auto &ce : views->customEditorsOf(owner))
                 {
-                    std::printf("customEditors %s priority=%d\n", qPrintable(ce.viewType), ce.priority);
+                    std::printf("customEditors %s owner=%s priority=%d\n", qPrintable(ce.viewType), qPrintable(owner),
+                                ce.priority);
                     ++count;
                 }
             }
         }
-        std::printf("contributions: %d\n", count);
-        return 0;
+        std::printf("contributions: %d businessOwners: %d\n", count, businessOwners);
+        return businessOwners == 0 ? 0 : 2;
     }
 
     window->show();
