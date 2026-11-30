@@ -196,19 +196,34 @@ jobs:
         # 真正的失败是段错误（139）、abort（134）或 Qt 报找不到平台插件。
         run: |
           set +e
+          # 当前默认 PS_WORKBENCH_ONLY=ON，只产出 plotscope-minimal；完整装配回来前
+          # 仍要验证「GUI 能起窗、零 warning/critical」，所以优先跑 minimal 的 --smoke。
+          BIN=build/src/product/minimal/plotscope-minimal
+          ARGS=--smoke
+          if [ ! -x "$BIN" ]; then
+            BIN=build/src/product/assembly/plotscope-gui
+            ARGS=
+          fi
+          if [ ! -x "$BIN" ]; then
+            echo "::error::no GUI binary built (plotscope-minimal / plotscope-gui)"
+            exit 1
+          fi
           LOG="$RUNNER_TEMP/gui-smoke.log"
-          QT_QPA_PLATFORM=offscreen timeout 10 build/src/product/assembly/plotscope-gui \
-            > "$LOG" 2>&1
+          QT_QPA_PLATFORM=offscreen timeout 20 "$BIN" $ARGS > "$LOG" 2>&1
           rc=$?
           set -e
           cat "$LOG"
           if grep -qiE 'could not (find|load) the Qt platform plugin|Segmentation fault|Aborted' "$LOG"; then
-            echo "::error::plotscope-gui failed to start (see log above)"
+            echo "::error::$BIN failed to start (see log above)"
+            exit 1
+          fi
+          if grep -qE 'warnings=[1-9]|criticals=[1-9]' "$LOG"; then
+            echo "::error::$BIN smoke reported warnings/criticals"
             exit 1
           fi
           case "$rc" in
             0|124|143) echo "GUI offscreen smoke test passed (rc=$rc, no crash)" ;;
-            *) echo "::error::plotscope-gui exited abnormally (rc=$rc)"; exit 1 ;;
+            *) echo "::error::$BIN exited abnormally (rc=$rc)"; exit 1 ;;
           esac
 
       - name: Print ctest failure summary (always, for diagnostics)
@@ -713,9 +728,20 @@ jobs:
         # 落盘，一次把「GUI 能起、能渲染、能出像素」三件事验证掉。
         # CWD 保持仓库根：脚本里的 fixture 是相对仓库根的路径。
         run: |
+          $driver = ".\build\tests\ps_ui_driver.exe"
+          if (-not (Test-Path $driver)) {
+            # 工作台模式下不构建 ps_ui_driver；退化为 minimal 启动冒烟，别让门禁假红。
+            "ui-driver skipped: workbench-only build has no ps_ui_driver" | Out-File -Append "$env:GITHUB_STEP_SUMMARY"
+            $bin = ".\build\src\product\minimal\plotscope-minimal.exe"
+            if (-not (Test-Path $bin)) { throw "no GUI binary built: $bin" }
+            $env:QT_QPA_PLATFORM = "offscreen"
+            & $bin --smoke
+            if ($LASTEXITCODE -ne 0) { throw "$bin --smoke exited with $LASTEXITCODE" }
+            exit 0
+          }
           $out = Join-Path $env:RUNNER_TEMP "ui-driver"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          & .\build\tests\ps_ui_driver.exe --script docs/screenshots/scripts/overview.json `
+          & $driver --script docs/screenshots/scripts/overview.json `
             --out-dir $out --width 1280 --height 800
           if ($LASTEXITCODE -ne 0) { throw "ps_ui_driver exited with $LASTEXITCODE" }
           $shot = Join-Path $out "PlotScope-Overview.png"
@@ -862,6 +888,14 @@ jobs:
         # overview.json 把「GUI 起窗 → 渲染 → 截图落盘」跑一遍（脚本内已 qputenv offscreen）。
         # CWD 是仓库根，脚本里的 fixture 相对路径才成立。
         run: |
+          if [ ! -x ./build/tests/ps_ui_driver ]; then
+            # 工作台模式下不构建 ps_ui_driver；退化为 minimal 启动冒烟，别让门禁假红。
+            echo "ui-driver skipped: workbench-only build has no ps_ui_driver" >> "$GITHUB_STEP_SUMMARY"
+            BIN=./build/src/product/minimal/plotscope-minimal
+            [ -x "$BIN" ] || { echo "::error::no GUI binary built: $BIN"; exit 1; }
+            QT_QPA_PLATFORM=offscreen "$BIN" --smoke
+            exit $?
+          fi
           OUT="$RUNNER_TEMP/ui-driver"
           mkdir -p "$OUT"
           ./build/tests/ps_ui_driver --script docs/screenshots/scripts/overview.json \
