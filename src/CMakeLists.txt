@@ -256,12 +256,9 @@ target_compile_features(ps_minimal INTERFACE cxx_std_17)
 # 扩展示例：只依赖 ps_minimal 的公开面，不链任何业务模块。
 add_subdirectory(contrib/examples/hello)
 
-# 组合根 + 入口面：ps_app（headless/GUI 共用核心）+ plotscope（node 面）+ plotscope-gui
-# （electron-browser 面）。两个入口在 code/ 平级，只消费 ps_app 与 PS_PRODUCT_MODULES。
+# 最小发行体入口。旧 product 层（App / assembly / electron / node / mcp / diag）已删除，
+# 完整产品后续只按 VSCode 贡献契约重建，不再经 product 旧契约。
 add_subdirectory(product/minimal)
-if(NOT PS_WORKBENCH_ONLY)
-  add_subdirectory(product)
-endif()
 # 空工作台独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
 # 装配层工具 / 基准产物（可链模块与工具箱）——工作台模式下业务模块不存在，bench 无从链接，
 # 同样不进构建；接入扩展时随最后一个模块一起回来。
