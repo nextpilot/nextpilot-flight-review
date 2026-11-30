@@ -285,7 +285,7 @@ private:
     std::function<void()> m_workspaceDataRestorer;
     ThemeManager *m_theme = nullptr;
 
-    // 壳内服务（原来由 AppContext/独立 Workbench 服务袋持有，现归工作台组合根）。
+    // 壳内服务（原来由旧宿主上下文/独立 Workbench 服务袋持有，现归工作台组合根）。
     nextpilot::plotscope::configuration::ConfigurationService m_configuration;
     nextpilot::plotscope::statusbar::StatusbarService m_statusbar;
     nextpilot::plotscope::log::LogService m_log;
