@@ -54,6 +54,21 @@ struct ReadyProbe final : workbench::IWorkbenchContribution
     }
 };
 
+struct DisposeProbe final : workbench::IWorkbenchContribution
+{
+    int *disposed = nullptr;
+
+    explicit DisposeProbe(int *counter) : disposed(counter) {}
+
+    void initialize(instantiation::InstantiationService &) override {}
+
+    void dispose() override
+    {
+        if (disposed)
+            ++(*disposed);
+    }
+};
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -79,8 +94,8 @@ int main(int argc, char *argv[])
     contributions->registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
                                                  LifecyclePhase::Ready);
 
-    starter.registerExtension(contrib::examples::HelloExtension::description(),
-                              contrib::examples::HelloExtension::create);
+    CHECK(starter.registerExtension(contrib::examples::HelloExtension::description(),
+                                    contrib::examples::HelloExtension::create));
     starter.startup();
     auto *window = starter.workbench();
 
@@ -102,6 +117,17 @@ int main(int argc, char *argv[])
 
     QString error;
     CHECK(window->invokeCommand(QStringLiteral("hello.say"), &error));
+
+    int disposed = 0;
+    {
+        WorkbenchStarter second(spec, QString());
+        ExtensionDescription probeDesc = contrib::examples::HelloExtension::description();
+        probeDesc.identifier = QStringLiteral("test.dispose");
+        CHECK(second.registerExtension(probeDesc, [&disposed]() { return new DisposeProbe(&disposed); }));
+        second.startup();
+        CHECK(second.extensionService()->isActivated(probeDesc.identifier));
+    }
+    CHECK(disposed == 1);
 
     fprintf(stdout, "[ok] 组合根、贡献阶段、hello 扩展均就位\n");
     return 0;

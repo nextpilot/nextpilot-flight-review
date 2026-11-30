@@ -44,7 +44,8 @@ public:
     WorkbenchStarter &operator=(const WorkbenchStarter &) = delete;
 
     // startup 前登记内置扩展；startup 时交给 ExtensionService 按 activationEvents 激活。
-    void registerExtension(const ExtensionDescription &description, std::function<IWorkbenchContribution *()> factory);
+    // 失败（空 id / 空工厂 / 重复 id）返回 false，并写 qWarning。
+    bool registerExtension(const ExtensionDescription &description, std::function<IWorkbenchContribution *()> factory);
 
     // 启动组合根：建根容器 -> 注册壳服务 -> 建 Workbench -> build -> 生命周期阶段。
     // 只启动一次；重复调用为空操作。

@@ -40,7 +40,8 @@ ConfigurationService`，模块自己不往全局表单里塞条目。
 
 ```cpp
 WorkbenchStarter starter(spec, QString());
-starter.registerExtension(desc, HelloExtension::create);
+if (!starter.registerExtension(desc, HelloExtension::create))
+    return 1;
 starter.startup();  // build 内 activateByEvent("onStartupFinished")
 ```
 
@@ -49,7 +50,7 @@ starter.startup();  // build 内 activateByEvent("onStartupFinished")
 ```cpp
 void HelloExtension::initialize(InstantiationService &services)
 {
-    m_commands = services.getService<ICommandService>("vscode.commands");
+    m_commands = services.accessor().get(workbench::kCommandServiceId);
     m_commands->registerCommand("hello.say", handler);
 }
 ```
@@ -75,9 +76,10 @@ void HelloExtension::initialize(InstantiationService &services)
 - 组合根由 `WorkbenchStarter` 持有：根服务容器、命令层、菜单表、贡献注册表、扩展运行时；
   `Workbench` 只做布局与部件，不再自建服务。
 - `WorkbenchStarter::startup()` 是唯一启动入口；产品入口只保留产品身份与扩展清单。
-- `Workbench` 可接收父 `InstantiationService`，产品服务（如 `views.registry`）在 startup 前注入。
+- `Workbench` 只接收组合根建好的服务容器，不再自建容器，也不接收父容器注入。
 - `WorkbenchContributionsRegistry` 已落地，阶段为 `Starting / Ready / Restored / Eventually`。
-- `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 已删除。
+- `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 暂留为兼容层，
+  等 `src/contrib` 模块入口全部迁到新契约后再删。
 - `src/contrib/examples/hello` 是第一个可运行扩展示例，单独 target `plotscope-hello`；
   `plotscope-minimal` 保持零扩展。
 - 下一步：把 `src/contrib` 的模块入口统一改成 `ExtensionDescription + IWorkbenchContribution`

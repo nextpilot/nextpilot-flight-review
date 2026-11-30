@@ -45,8 +45,14 @@ int main(int argc, char *argv[])
 
     // 组合根在 minimal 内部：产品入口只给身份和扩展清单，不持有服务容器。
     nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString());
-    starter.registerExtension(nextpilot::plotscope::contrib::examples::HelloExtension::description(),
-                              nextpilot::plotscope::contrib::examples::HelloExtension::create);
+    const bool registered =
+        starter.registerExtension(nextpilot::plotscope::contrib::examples::HelloExtension::description(),
+                                  nextpilot::plotscope::contrib::examples::HelloExtension::create);
+    if (!registered)
+    {
+        std::fprintf(stderr, "[hello] 扩展登记失败\n");
+        return 1;
+    }
     starter.startup();
     auto *window = starter.workbench();
 

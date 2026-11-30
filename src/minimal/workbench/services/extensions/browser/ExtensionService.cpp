@@ -12,8 +12,13 @@ ExtensionService::ExtensionService(nextpilot::plotscope::instantiation::Instanti
 ExtensionService::~ExtensionService()
 {
     // 按激活逆序反激活，确保扩展注册的命令/回调在容器销毁前撤销。
+    // 反激活失败时也摘除 id，保证析构循环收敛。
     while (!m_activatedOrder.isEmpty())
-        deactivateExtension(m_activatedOrder.last());
+    {
+        const QString extensionId = m_activatedOrder.constLast();
+        if (!deactivateExtension(extensionId))
+            m_activatedOrder.removeAll(extensionId);
+    }
 }
 
 bool ExtensionService::registerExtension(const ExtensionDescription &description, ExtensionFactory factory)

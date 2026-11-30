@@ -38,19 +38,37 @@ WorkbenchStarter::~WorkbenchStarter()
     m_workbench.reset();
 }
 
-void WorkbenchStarter::registerExtension(const ExtensionDescription &description,
+bool WorkbenchStarter::registerExtension(const ExtensionDescription &description,
                                          std::function<IWorkbenchContribution *()> factory)
 {
+    if (description.identifier.isEmpty() || !factory)
+    {
+        qWarning() << "[WorkbenchStarter] invalid extension registration:" << description.identifier;
+        return false;
+    }
+
     if (m_extensionService)
     {
-        if (!m_extensionService->registerExtension(description, std::move(factory)))
-            qWarning() << "[WorkbenchStarter] 扩展登记失败:" << description.identifier;
-        return;
+        const bool ok = m_extensionService->registerExtension(description, std::move(factory));
+        if (!ok)
+            qWarning() << "[WorkbenchStarter] duplicate extension id:" << description.identifier;
+        return ok;
     }
+
+    for (const PendingExtension &pending : m_pendingExtensions)
+    {
+        if (pending.description.identifier == description.identifier)
+        {
+            qWarning() << "[WorkbenchStarter] duplicate extension id:" << description.identifier;
+            return false;
+        }
+    }
+
     PendingExtension pending;
     pending.description = description;
     pending.factory = std::move(factory);
     m_pendingExtensions.push_back(std::move(pending));
+    return true;
 }
 
 IExtensionService *WorkbenchStarter::extensionService() const { return m_extensionService.get(); }
