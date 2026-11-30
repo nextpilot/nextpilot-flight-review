@@ -66,6 +66,13 @@ int main(int argc, char *argv[])
             return 1;
         }
         std::printf("[hello-smoke] hello.say ok\n");
+        window->showCommandPalette();
+        if (!window->commandPalette()->visibleIds().contains(QStringLiteral("hello.say")))
+        {
+            std::fprintf(stderr, "[hello-smoke] commandPalette 未消费 hello.say\n");
+            return 1;
+        }
+        std::printf("[hello-smoke] commandPalette ok\n");
         return 0;
     }
 

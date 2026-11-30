@@ -1,10 +1,45 @@
 #include "ExtensionService.h"
 
+#include "WorkbenchServiceIds.h"
+#include "commands/ICommandService.h"
+
 #include <QDebug>
 
 #include <algorithm>
 
 namespace nextpilot::plotscope::workbench {
+
+namespace {
+
+// VSCode `contributes.commands` 在扩展登记时进命令元数据表，不等到激活：
+// 命令面板/菜单/快捷键编辑器读的是 manifest，handler 才由扩展在 activate 时注册。
+void registerContributedCommands(nextpilot::plotscope::instantiation::InstantiationService &services,
+                                 const ExtensionDescription &description)
+{
+    auto *commands = services.accessor().get(kCommandServiceId);
+    if (!commands)
+        return;
+
+    for (const ContributedCommand &declared : description.contributes.commands)
+    {
+        if (declared.command.isEmpty())
+            continue;
+
+        nextpilot::plotscope::commands::CommandMetadata metadata;
+        metadata.id = declared.command;
+        metadata.title = declared.title;
+        metadata.category = declared.category;
+        metadata.icon = declared.icon;
+        metadata.provider = description.identifier;
+        for (const CommandPaletteMenuItem &item : description.contributes.commandPalette)
+            if (item.command == declared.command && !item.when.isEmpty())
+                metadata.when = item.when;
+        if (!commands->addCommandMetadata(metadata))
+            qWarning() << "[ExtensionService] duplicate command contribution:" << declared.command;
+    }
+}
+
+} // namespace
 
 ExtensionService::ExtensionService(nextpilot::plotscope::instantiation::InstantiationService &services)
     : m_services(services)
@@ -42,6 +77,7 @@ bool ExtensionService::registerExtension(const ExtensionDescription &description
     entry.factory = std::move(factory);
     m_entries.emplace(description.identifier, std::move(entry));
     m_order.append(description.identifier);
+    registerContributedCommands(m_services, description);
     return true;
 }
 
