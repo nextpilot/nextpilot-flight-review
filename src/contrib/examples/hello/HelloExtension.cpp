@@ -5,6 +5,7 @@
 #include "IStatusbarService.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 
+#include <QDebug>
 #include <QVariant>
 
 namespace nextpilot::plotscope::contrib::examples {
@@ -21,6 +22,19 @@ nextpilot::plotscope::workbench::ExtensionDescription HelloExtension::descriptio
     description.version = QStringLiteral("0.1.0");
     description.activationEvents = {QStringLiteral("onStartupFinished")};
     description.contributes.owner = description.identifier;
+
+    // VSCode package.json 的 contributes.commands / menus.commandPalette：
+    // 声明归 manifest，运行期只负责注册 handler。
+    nextpilot::plotscope::workbench::ContributedCommand command;
+    command.command = QStringLiteral("hello.say");
+    command.title = QStringLiteral("Hello");
+    command.category = QStringLiteral("Hello");
+    description.contributes.commands.append(command);
+
+    nextpilot::plotscope::workbench::CommandPaletteMenuItem paletteItem;
+    paletteItem.command = command.command;
+    paletteItem.group = QStringLiteral("hello@1");
+    description.contributes.commandPalette.append(paletteItem);
     return description;
 }
 
@@ -33,11 +47,12 @@ void HelloExtension::initialize(nextpilot::plotscope::instantiation::Instantiati
     if (!m_commands)
         return;
 
-    (void)m_commands->registerCommand(QStringLiteral("hello.say"), [this](const QVariantMap &) {
-        if (m_statusbar)
-            m_statusbar->flash(QStringLiteral("hello from extension"));
-        return Result<QVariant>(QVariant(QStringLiteral("hello")));
-    });
+    if (!m_commands->registerCommand(QStringLiteral("hello.say"), [this](const QVariantMap &) {
+            if (m_statusbar)
+                m_statusbar->flash(QStringLiteral("hello from extension"));
+            return Result<QVariant>(QVariant(QStringLiteral("hello")));
+        }))
+        qWarning() << "[HelloExtension] registerCommand failed: hello.say";
 }
 
 void HelloExtension::dispose()
