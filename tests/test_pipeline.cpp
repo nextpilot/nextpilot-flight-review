@@ -438,11 +438,11 @@ int main()
             f.structured = false;
             return f;
         }();
-        CHECK(nextpilot::plotscope::rec::RecordingFormatHub::registerFormat(raw));
-        CHECK(nextpilot::plotscope::rec::RecordingFormatHub::format(QStringLiteral("raw")) != nullptr);
-        CHECK(nextpilot::plotscope::rec::RecordingFormatHub::formatByExtension(QStringLiteral(".raw")) != nullptr);
+        CHECK(nextpilot::plotscope::rec::RecordingFormatRegistry::registerFormat(raw));
+        CHECK(nextpilot::plotscope::rec::RecordingFormatRegistry::format(QStringLiteral("raw")) != nullptr);
+        CHECK(nextpilot::plotscope::rec::RecordingFormatRegistry::formatByExtension(QStringLiteral(".raw")) != nullptr);
         // raw 不保留通道结构
-        CHECK(!nextpilot::plotscope::rec::RecordingFormatHub::format(QStringLiteral("raw"))->structured);
+        CHECK(!nextpilot::plotscope::rec::RecordingFormatRegistry::format(QStringLiteral("raw"))->structured);
         OK("录制格式是资产而非机制：raw 已登记（无通道结构），可按 id / 后缀查找");
     }
 
@@ -613,20 +613,20 @@ int main()
 
     // ========== 13) 录制：格式 × 后端正交，可同时多路 ==========
     {
-        RecordingFormatHub::reset();
-        RecordingBackendHub::reset();
-        RecordingFormatHub::installBuiltinFormats();
-        RecordingBackendHub::installBuiltinBackends();
+        RecordingFormatRegistry::reset();
+        RecordingBackendRegistry::reset();
+        RecordingFormatRegistry::installBuiltinFormats();
+        RecordingBackendRegistry::installBuiltinBackends();
 
         // 两个独立注册表：格式管"字节长什么样"，后端管"字节送到哪"
-        CHECK(RecordingFormatHub::count() == 2);   // raw / mcap
-        CHECK(RecordingBackendHub::count() == 2);  // file / udp
-        CHECK(RecordingFormatHub::format(QStringLiteral("raw")) != nullptr);
-        CHECK(RecordingBackendHub::backend(QStringLiteral("udp")) != nullptr);
+        CHECK(RecordingFormatRegistry::count() == 2);  // raw / mcap
+        CHECK(RecordingBackendRegistry::count() == 2); // file / udp
+        CHECK(RecordingFormatRegistry::format(QStringLiteral("raw")) != nullptr);
+        CHECK(RecordingBackendRegistry::backend(QStringLiteral("udp")) != nullptr);
         // 后端能力描述：udp 是流式、可多路复用；file 可 seek
-        CHECK(RecordingBackendHub::backend(QStringLiteral("udp"))->streaming);
-        CHECK(RecordingBackendHub::backend(QStringLiteral("udp"))->multiplexed);
-        CHECK(RecordingBackendHub::backend(QStringLiteral("file"))->seekable);
+        CHECK(RecordingBackendRegistry::backend(QStringLiteral("udp"))->streaming);
+        CHECK(RecordingBackendRegistry::backend(QStringLiteral("udp"))->multiplexed);
+        CHECK(RecordingBackendRegistry::backend(QStringLiteral("file"))->seekable);
 
         // 正交组合：一路录制 = (格式, 后端, 端点)。可同时开多路。
         DataSourceInfo info;

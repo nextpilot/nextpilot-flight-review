@@ -1,6 +1,6 @@
 #include "ApbinParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <algorithm>
 #include <array>
@@ -13,10 +13,8 @@
 #include <string>
 #include <vector>
 
-namespace nextpilot::plotscope::ext::apbin
-{
-namespace
-{
+namespace nextpilot::plotscope::ext::apbin {
+namespace {
 
 // ---- DataFlash 常量（与 main ApbinParser.cpp 同值）----
 constexpr uint8_t kHead1 = 0xA3;
@@ -52,15 +50,25 @@ size_t codeSize(uint8_t c)
 {
     switch (c)
     {
-    case 'h': case 'H': case 'c': case 'C': return 2;
-    case 'i': case 'I': case 'f': case 'e': case 'E': case 'L': return 4;
-    case 'M': return 1;
-    case 'd': case 'q': case 'Q': return 8;
-    case 'n': return 4;
-    case 'N': return 16;
-    case 'Z': return 64;
-    case 'a': return 64;
-    default: return 0;
+        case 'h':
+        case 'H':
+        case 'c':
+        case 'C': return 2;
+        case 'i':
+        case 'I':
+        case 'f':
+        case 'e':
+        case 'E':
+        case 'L': return 4;
+        case 'M': return 1;
+        case 'd':
+        case 'q':
+        case 'Q': return 8;
+        case 'n': return 4;
+        case 'N': return 16;
+        case 'Z': return 64;
+        case 'a': return 64;
+        default: return 0;
     }
 }
 
@@ -102,8 +110,7 @@ bool parseFormat(const std::vector<uint8_t> &buf, size_t pos, Format &fmt)
     while (start <= labels.size())
     {
         const size_t comma = labels.find(',', start);
-        labelList.push_back(
-            labels.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
+        labelList.push_back(labels.substr(start, comma == std::string::npos ? std::string::npos : comma - start));
         if (comma == std::string::npos)
             break;
         start = comma + 1;
@@ -135,49 +142,49 @@ bool readNum(const uint8_t *pkt, size_t pktLen, const Field &f, double &out)
     const uint8_t *s = pkt + f.off;
     switch (f.code)
     {
-    case 'b': out = static_cast<double>(static_cast<int8_t>(s[0])); return true;
-    case 'B': case 'M': out = static_cast<double>(s[0]); return true;
-    case 'h': case 'c': out = static_cast<double>(static_cast<int16_t>(s[0] | (s[1] << 8))); return true;
-    case 'H': case 'C': out = static_cast<double>(s[0] | (s[1] << 8)); return true;
-    case 'i': case 'e': case 'L':
-        out = static_cast<double>(static_cast<int32_t>(static_cast<uint32_t>(s[0]) |
-                                                       (uint32_t(s[1]) << 8) |
-                                                       (uint32_t(s[2]) << 16) |
-                                                       (uint32_t(s[3]) << 24)));
-        return true;
-    case 'I': case 'E':
-        out = static_cast<double>(uint32_t(s[0]) | (uint32_t(s[1]) << 8) |
-                                  (uint32_t(s[2]) << 16) | (uint32_t(s[3]) << 24));
-        return true;
-    case 'f':
-    {
-        float v = 0;
-        std::memcpy(&v, s, sizeof(v));
-        out = static_cast<double>(v);
-        return true;
-    }
-    case 'd':
-    {
-        double v = 0;
-        std::memcpy(&v, s, sizeof(v));
-        out = v;
-        return true;
-    }
-    case 'q':
-    {
-        int64_t v = 0;
-        std::memcpy(&v, s, sizeof(v));
-        out = static_cast<double>(v);
-        return true;
-    }
-    case 'Q':
-    {
-        uint64_t v = 0;
-        std::memcpy(&v, s, sizeof(v));
-        out = static_cast<double>(v);
-        return true;
-    }
-    default: return false;
+        case 'b': out = static_cast<double>(static_cast<int8_t>(s[0])); return true;
+        case 'B':
+        case 'M': out = static_cast<double>(s[0]); return true;
+        case 'h':
+        case 'c': out = static_cast<double>(static_cast<int16_t>(s[0] | (s[1] << 8))); return true;
+        case 'H':
+        case 'C': out = static_cast<double>(s[0] | (s[1] << 8)); return true;
+        case 'i':
+        case 'e':
+        case 'L':
+            out = static_cast<double>(static_cast<int32_t>(static_cast<uint32_t>(s[0]) | (uint32_t(s[1]) << 8) |
+                                                           (uint32_t(s[2]) << 16) | (uint32_t(s[3]) << 24)));
+            return true;
+        case 'I':
+        case 'E':
+            out = static_cast<double>(uint32_t(s[0]) | (uint32_t(s[1]) << 8) | (uint32_t(s[2]) << 16) |
+                                      (uint32_t(s[3]) << 24));
+            return true;
+        case 'f': {
+            float v = 0;
+            std::memcpy(&v, s, sizeof(v));
+            out = static_cast<double>(v);
+            return true;
+        }
+        case 'd': {
+            double v = 0;
+            std::memcpy(&v, s, sizeof(v));
+            out = v;
+            return true;
+        }
+        case 'q': {
+            int64_t v = 0;
+            std::memcpy(&v, s, sizeof(v));
+            out = static_cast<double>(v);
+            return true;
+        }
+        case 'Q': {
+            uint64_t v = 0;
+            std::memcpy(&v, s, sizeof(v));
+            out = static_cast<double>(v);
+            return true;
+        }
+        default: return false;
     }
 }
 
@@ -228,10 +235,8 @@ std::map<uint8_t, Format> collectFormats(const std::vector<uint8_t> &buf)
 }
 
 // 第二遍：FMTU（单位/倍率 + 实例列）、UNIT（单位名）、MULT（倍率）
-void collectUnits(const std::vector<uint8_t> &buf,
-                  std::map<uint8_t, Format> &formats,
-                  std::map<uint8_t, FmtUnits> &fmtu,
-                  std::map<uint8_t, std::string> &unitNames,
+void collectUnits(const std::vector<uint8_t> &buf, std::map<uint8_t, Format> &formats,
+                  std::map<uint8_t, FmtUnits> &fmtu, std::map<uint8_t, std::string> &unitNames,
                   std::map<uint8_t, double> &mults)
 {
     size_t pos = 0;
@@ -372,8 +377,7 @@ int32_t finish(void *p, const PsParserSink *sink, PsError *err)
     if (buf.size() < 3 || buf[0] != kHead1 || buf[1] != kHead2)
     {
         err->code = 1;
-        std::snprintf(err->message, sizeof(err->message),
-                      "不是 ArduPilot DataFlash .bin（缺少 A3 95 头）");
+        std::snprintf(err->message, sizeof(err->message), "不是 ArduPilot DataFlash .bin（缺少 A3 95 头）");
         return -1;
     }
 
@@ -475,14 +479,12 @@ int32_t finish(void *p, const PsParserSink *sink, PsError *err)
                 const size_t row = idxMap.size();
                 tbl.colNames.push_back(f.name);
                 tbl.cols.emplace_back();
-                tbl.cols.back().assign(tbl.timeNs.size() - 1,
-                                       std::numeric_limits<double>::quiet_NaN());
+                tbl.cols.back().assign(tbl.timeNs.size() - 1, std::numeric_limits<double>::quiet_NaN());
                 std::string unit;
                 if (fmtu.count(fmt.id) && fi < fmtu[fmt.id].units.size())
                 {
                     const char uc = fmtu[fmt.id].units[fi];
-                    if (uc != 0 && uc != '-' && uc != '#' &&
-                        unitNames.count(static_cast<uint8_t>(uc)))
+                    if (uc != 0 && uc != '-' && uc != '#' && unitNames.count(static_cast<uint8_t>(uc)))
                         unit = unitNames[static_cast<uint8_t>(uc)];
                 }
                 tbl.colUnits.push_back(unit);

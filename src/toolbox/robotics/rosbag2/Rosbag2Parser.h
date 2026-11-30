@@ -15,8 +15,7 @@
  * finish() 一次性解析。SQLite 不落临时文件——优先 sqlite3_deserialize
  * 把内存字节当只读库；该构建不支持时回退写临时文件再打开。
  */
-namespace nextpilot::plotscope::ext::rosbag2
-{
+namespace nextpilot::plotscope::ext::rosbag2 {
 
 const PsParserInfo &parserInfo();
 const PsParserVtable *parserVtable();

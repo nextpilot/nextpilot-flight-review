@@ -4,8 +4,7 @@
 
 #include <QString>
 
-namespace nextpilot::plotscope::ext::ulog
-{
+namespace nextpilot::plotscope::ext::ulog {
 
 // 流式 ULog 解析器。
 //

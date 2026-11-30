@@ -21,8 +21,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
-GUI_BIN="$BUILD_DIR/src/application/assembly/plotscope-gui"
-CLI_BIN="$BUILD_DIR/src/application/app/plotscope"
+GUI_BIN="$BUILD_DIR/src/product/assembly/plotscope-gui"
+CLI_BIN="$BUILD_DIR/src/product/plotscope"
 
 log() { printf '[pack-linux] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }

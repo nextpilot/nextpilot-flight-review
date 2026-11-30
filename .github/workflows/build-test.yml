@@ -197,7 +197,7 @@ jobs:
         run: |
           set +e
           LOG="$RUNNER_TEMP/gui-smoke.log"
-          QT_QPA_PLATFORM=offscreen timeout 10 build/src/application/assembly/plotscope-gui \
+          QT_QPA_PLATFORM=offscreen timeout 10 build/src/product/assembly/plotscope-gui \
             > "$LOG" 2>&1
           rc=$?
           set -e

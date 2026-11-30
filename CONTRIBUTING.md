@@ -10,7 +10,7 @@ tools/ps-setup.sh check        # 体检；缺件按提示补
 ```
 
 装完新开终端（或 source `~/.ps-deps/env.sh`），再 `cmake --preset default`。
-版本只在 `toolchain.json` / `versions.env` / `src/kernel/rust-toolchain.toml` 里，
+版本只在 `toolchain.json` / `versions.env` / `src/contrib/data/common/dataset/kernel/rust-toolchain.toml` 里，
 不要写死在脚本或 workflow 里。
 
 ## 一件事一张卡

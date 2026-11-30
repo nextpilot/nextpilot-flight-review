@@ -14,14 +14,14 @@
 using nextpilot::plotscope::context::StatusHub;
 using namespace nextpilot::plotscope::registry;
 
-#define CHECK(cond)                                                                                \
-    do                                                                                             \
-    {                                                                                              \
-        if (!(cond))                                                                               \
-        {                                                                                          \
-            std::fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);                 \
-            std::exit(1);                                                                          \
-        }                                                                                          \
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            std::fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);                                     \
+            std::exit(1);                                                                                              \
+        }                                                                                                              \
     } while (0)
 
 #define OK(msg) std::fprintf(stdout, "[ok] %s\n", msg)
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
     }
     OK("常驻文案：推模式只在变化时发信号，spec.text 作为初值");
 
-    // 4) 瞬时消息：非空才发；空串与非法时长直接丢弃（避免壳侧空闪）。
+    // 4) 瞬时消息：非空才发；空串与非法时长直接丢弃（避免工作台侧空闪）。
     {
         QSignalSpy flashed(&hub, &StatusHub::statusFlashed);
         hub.flash(QStringLiteral("已载入数据集 #3"));

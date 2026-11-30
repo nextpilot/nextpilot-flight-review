@@ -28,17 +28,21 @@ endif()
 # Core：所有层都要。Widgets/Svg：仅 GUI 层需要（CLI/headless 不链接）。
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Svg)
 
-# === Rust kernel（数据地基）===
+# 工作台模式（默认）：只有空工作台，业务地基与扩展一概不进构建。
+option(PS_WORKBENCH_ONLY "只构建工作台（不含数据/绘图/协议/脚本等业务）" ON)
+
+# === Rust kernel（数据地基，仅完整产品需要）===
 # Dataset 的数据本体、typed 表、ring、LOD、缓存、滤波全部由 Rust 实现；
 # C++ 侧只 include ps_kernel.h 这一张 C ABI 门。ps-abi staticlib 路径相对 src/ 自身。
+if(NOT PS_WORKBENCH_ONLY)
 find_program(PS_CARGO NAMES cargo HINTS "$ENV{HOME}/.cargo/bin")
 if(NOT PS_CARGO)
   message(FATAL_ERROR "找不到 cargo：Dataset 由 Rust kernel 管理，请先安装 rustup")
 endif()
-set(_ps_kernel_dir "${CMAKE_CURRENT_SOURCE_DIR}/kernel")
+set(_ps_kernel_dir "${CMAKE_SOURCE_DIR}/src/contrib/dataset/common/dataset/kernel")
 
 # --- Rust 工具链预检（纯本地判定，不联网）---
-# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 kernel/）读到 rust-toolchain.toml
+# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 platform/dataset/kernel/）读到 rust-toolchain.toml
 # 的 channel，发现该工具链没装时会静默去 static.rust-lang.org 下载，国内网络下表现为
 # "构建卡住十几分钟且没有任何输出"。这里在 configure 阶段就把这件事挑明，报错里直接给出
 # 可执行的安装命令与镜像脚本，避免下一个人再靠猜。
@@ -58,7 +62,7 @@ if(NOT DEFINED ENV{RUSTUP_TOOLCHAIN})
     file(GLOB _ps_tc_installed "${_ps_rustup_home}/toolchains/${_ps_tc_channel}-*")
     if(NOT _ps_tc_installed)
       message(FATAL_ERROR
-        "缺少 Rust 工具链 ${_ps_tc_channel}（由 src/kernel/rust-toolchain.toml 指定），"
+        "缺少 Rust 工具链 ${_ps_tc_channel}（由 platform/dataset/kernel/rust-toolchain.toml 指定），"
         "构建时 rustup 会尝试联网下载 https://static.rust-lang.org，国内网络下常见长时间无响应。\n"
         "  先安装：rustup toolchain install ${_ps_tc_channel}\n"
         "  或用工程脚本（自动轮询代码里的国内镜像）：python tools/ps-setup.py install rust\n"
@@ -108,6 +112,7 @@ if(WIN32)
   target_link_libraries(ps_kernel INTERFACE
     ws2_32 ntdll userenv bcrypt advapi32 ole32 oleaut32 synchronization)
 endif()
+endif() # NOT PS_WORKBENCH_ONLY
 
 # === 公共基础头（header-only，最底层）===
 # Result.h 归位到这里：dataset / registry / intent / uischema 等机制库共享，
@@ -125,62 +130,76 @@ set(PS_THIRDPARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty"
 add_subdirectory("${PS_THIRDPARTY_DIR}/lua" "${CMAKE_CURRENT_BINARY_DIR}/3rdparty/lua"
                  EXCLUDE_FROM_ALL)
 
-add_subdirectory(libs/foundation)
+add_subdirectory(minimal/base/common)
 
 # 实例化服务（VSCode platform/instantiation 对位）：按 id 注册/取用服务实例。
 # 纯 Qt Core，headless 可用；不依赖任何机制库，故紧随 foundation 定义。
-add_subdirectory(libs/instantiation)
+add_subdirectory(minimal/platform/instantiation)
 
 # Arrow 导入导出通道（nanoarrow，纯转换库；不依赖 Qt/kernel/上层）。
-add_subdirectory(libs/arrow)
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory(contrib/plotting/common/chart/arrow)
+endif()
 
 # === 注册表最小核（header-only，先于 core 定义）===
-add_subdirectory(libs/registry)
 
 # === 数据地基（可独立链接，先于 core 定义）===
 # Dataset/DataRepository 只依赖 Rust kernel + Qt Core + foundation；
 # core  PUBLIC 链它，消费者得以只链 dataset 而不吞整个骨架。
-add_subdirectory(libs/dataset)
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory(contrib/dataset/common/dataset)
+endif()
 
 # 意图契约库：Intent/Job/执行器抽象，只依赖 foundation + Qt Core。
-add_subdirectory(libs/intent)
 
 # 命令/键位/when 求值：纯数据契约库，headless 与 GUI 共用（契约 D7/D15）。
-add_subdirectory(libs/command)
+add_subdirectory(minimal/platform/commands)
 
 # schema 契约与渲染：ParamSpec metadata -> FormSchema -> QWidget。
-add_subdirectory(libs/uischema)
+add_subdirectory(minimal/platform/theme)
 
 # 通用 UI 控件库：跨模块复用的控件级底座（Transform/Filter/脚本配置弹窗）。
 # 只依赖 libs + Qt，不含任何业务模块/dataset/toolbox 依赖。
-add_subdirectory(libs/widget)
+add_subdirectory(minimal/base/browser)
 
-# 消息解析契约与 C ABI（IMessageParser / ParserHub / ps_*_spi）。
-add_subdirectory(libs/parser)
+# 消息解析契约与 C ABI（IMessageParser / ParserService / ps_*_spi）。
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory(contrib/protocol/common/parser)
+endif()
 
 # 运行态容器：AppContext + 设置 + 摄取 + 交互注册（唯一实例在 app）。
-add_subdirectory(libs/context)
+add_subdirectory(minimal/platform/configuration)
+add_subdirectory(minimal/platform/log)
 
 # B7 core 已消亡：类型全部迁入 libs/*，消费者直接链对应库。
-add_subdirectory(libs/recording)
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory(contrib/dataset/common/recording)
+endif()
 
 # 工作台契约（VSCode 对位）：access 接口 + vscode.* 服务接口 + IWorkbenchContribution。
 # 依赖 dataset/intent/recording/instantiation，故在这些地基库之后定义。
-add_subdirectory(libs/workbench)
+add_subdirectory(minimal/workbench/common)
 
-add_subdirectory(application/host)
 
 # === 协议逻辑库（顺序段协议解码内核）===
 # 纯逻辑（只 Qt Core），SPI 解析器与协议编辑器共用；放在 toolbox 之前。
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/libs/protocol" "${CMAKE_CURRENT_BINARY_DIR}/libs/protocol")
-add_subdirectory(application/modules/data)
-add_subdirectory(application/modules/plot)
-add_subdirectory(application/modules/script)
-add_subdirectory(application/modules/protocol)
-add_subdirectory(application/modules/analysis)
-add_subdirectory(application/modules/settings)
-add_subdirectory(application/modules/workspace)
-add_subdirectory(application/modules/report)
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/contrib/protocol/common/protocol" "${CMAKE_CURRENT_BINARY_DIR}/contrib/protocol/common/protocol")
+endif()
+# 业务扩展整包不进构建——目录与代码原位保留，只是不编译、不测试。
+# 接回一个扩展就把它从下面的跳过段里挪出来；一次只接一个，接一个绿一个。
+if(PS_WORKBENCH_ONLY)
+    message(STATUS "[装配] 工作台模式：跳过 contrib 子目录")
+else()
+add_subdirectory(contrib/common)
+add_subdirectory(contrib/dataset)
+add_subdirectory(contrib/plotting)
+add_subdirectory(contrib/scripting)
+add_subdirectory(contrib/protocol)
+add_subdirectory(contrib/analysis)
+add_subdirectory(contrib/settings)
+add_subdirectory(contrib/workspace)
+add_subdirectory(contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。
 # 每个领域一个包，静态自注册（PS_REGISTER_PACK）。
 add_subdirectory(toolbox/common)
@@ -192,9 +211,11 @@ add_subdirectory(toolbox/automotive/blf)
 add_subdirectory(toolbox/robotics)
 add_subdirectory(toolbox/robotics/rosbag2)
 add_subdirectory(toolbox/gnss)
+endif()
 # 工具箱装配层（Toolbox/PluginScanner）已并入 host：装配是组合根能力，
-# 不属领域包。见 host/CMakeLists.txt。
-add_subdirectory(application/app)
+# 不属领域包。见 workbench/services/host/CMakeLists.txt。
+# 注：code/（组合根 + 两个入口面）必须晚于 workbench/browser（ps_gui*）与
+# workbench/services/assembly（ps_assembly、PS_PRODUCT_MODULES），入口才能链到它们。
 
 # === GUI 第三方组件（复用仓库已 vendored 的源码，不联网、不引新依赖）===
 # SARibbon（MIT）—— ribbon 结构层
@@ -210,17 +231,41 @@ add_subdirectory("${PS_THIRDPARTY_DIR}/ads"
                  "${CMAKE_CURRENT_BINARY_DIR}/3rdparty/ads" EXCLUDE_FROM_ALL)
 
 # === 独立绘图库（fastplot）===
-# 只依赖 Qt Widgets，不依赖 ps_context；只允许 GUI 侧链接。
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/libs/fastplot" "${CMAKE_CURRENT_BINARY_DIR}/libs/fastplot")
+# 只依赖 Qt Widgets，不依赖 ps_configuration ps_log ps_statusbar；只允许 GUI 侧链接。
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/contrib/plotting/common/chart/fastplot" "${CMAKE_CURRENT_BINARY_DIR}/contrib/plotting/common/chart/fastplot")
+endif()
 
-add_subdirectory(application/gui)
-add_subdirectory(application/assembly)
-# 裸壳独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_BARE 默认 ON）。
-add_subdirectory(application/bare)
-# 装配层工具 / 基准产物（可链模块与工具箱）。
-add_subdirectory(application/tools)
+add_subdirectory(minimal/platform/product/common)
+add_subdirectory(minimal/workbench/services/statusbar/browser)
+add_subdirectory(minimal/workbench/browser/actions)
+add_subdirectory(minimal/workbench/browser)
 
-# 最小 app 闭包守卫（契约 §11 / 验收 20）：必须在 ps_assembly 等全部 target 定义后调用，
-# 才能递归覆盖 ps_app → ps_assembly 这条新链，确保业务模块没从装配层渗进最小 app。
-include(${CMAKE_SOURCE_DIR}/cmake/ShellLinkGuard.cmake)
-ps_guard_closure_has_no_business(ps_app)
+# ps_minimal：裸壳的唯一导出面。第三方/业务模块只链它，不逐个记 ps_gui/ps_workbench/...
+# include 根导出到 src/，跨层 include 必须写 "minimal/platform/..."（见 ARCHITECTURE）。
+add_library(ps_minimal INTERFACE)
+target_include_directories(ps_minimal INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ps_minimal INTERFACE
+    ps_gui ps_gui_theme ps_base_browser ps_workbench_actions
+    ps_configuration ps_log ps_statusbar ps_commands ps_product ps_actions ps_contributions ps_views ps_workbench
+    ps_instantiation ps_foundation
+    ads::ads SARibbonBar::SARibbonBar
+    Qt6::Widgets Qt6::Gui Qt6::Core)
+target_compile_features(ps_minimal INTERFACE cxx_std_17)
+
+# 组合根 + 入口面：ps_app（headless/GUI 共用核心）+ plotscope（node 面）+ plotscope-gui
+# （electron-browser 面）。两个入口在 code/ 平级，只消费 ps_app 与 PS_PRODUCT_MODULES。
+add_subdirectory(product/minimal)
+if(NOT PS_WORKBENCH_ONLY)
+  add_subdirectory(product)
+endif()
+# 空工作台独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
+# 装配层工具 / 基准产物（可链模块与工具箱）——工作台模式下业务模块不存在，bench 无从链接，
+# 同样不进构建；接入扩展时随最后一个模块一起回来。
+if(NOT PS_WORKBENCH_ONLY)
+    add_subdirectory(contrib/tools)
+endif()
+
+# 最小工作台闭包守卫：递归检查 plotscope-minimal，业务 target 一个都不许进。
+include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
+ps_guard_closure_has_no_business(plotscope-minimal)

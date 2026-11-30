@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 架构铁律反证（A4a）：把"裸壳零业务、模块可插拔"从纸面变成可重复执行的门禁。
+# 架构铁律反证（A4a）：把"空工作台零业务、模块可插拔"从纸面变成可重复执行的门禁。
 #
 # 三项检查：
 #   1. configure 期源码守卫（LibBoundary/LayerContract/ArchitectureGuard）——configure 即验证；
-#   2. ps_shell_bare 独立 configure + build + run smoke（零模块第二产品）；
+#   2. ps_bare 独立 configure + build + run smoke（零模块第二产品）；
 #   3. 逐个剔除任一 ps_module_* 后，完整产品 plotscope-gui 仍能 configure + build。
 #
 # 用法：
@@ -32,15 +32,15 @@ cmake "${CMAKE_ARGS[@]}" > /tmp/ps_arch_cfg.log 2>&1 || {
 grep -E '守卫通过|架构守卫' /tmp/ps_arch_cfg.log | tail -5 || true
 echo "OK: configure + 守卫通过"
 
-echo "=== [2/3] ps_shell_bare 独立构建 + 冒烟 ==="
-cmake --build "${WORK}" -j4 --target ps_shell_bare > /tmp/ps_arch_bare.log 2>&1 || {
-    echo "FAIL: ps_shell_bare 构建失败"; tail -30 /tmp/ps_arch_bare.log; exit 1; }
-BARE_BIN="${WORK}/src/application/bare/ps_shell_bare"
+echo "=== [2/3] ps_bare 独立构建 + 冒烟 ==="
+cmake --build "${WORK}" -j4 --target ps_bare > /tmp/ps_arch_bare.log 2>&1 || {
+    echo "FAIL: ps_bare 构建失败"; tail -30 /tmp/ps_arch_bare.log; exit 1; }
+BARE_BIN="${WORK}/src/product/bare/ps_bare"
 [[ -x "${BARE_BIN}.exe" ]] && BARE_BIN="${BARE_BIN}.exe"
 QT_QPA_PLATFORM=offscreen PATH="${QT_PREFIX}/bin:${PATH}" timeout 15 "${BARE_BIN}" --smoke \
     > /tmp/ps_arch_bare_run.log 2>&1 || {
-    echo "FAIL: ps_shell_bare 运行失败"; tail -20 /tmp/ps_arch_bare_run.log; exit 1; }
-echo "OK: ps_shell_bare 独立 build + run"
+    echo "FAIL: ps_bare 运行失败"; tail -20 /tmp/ps_arch_bare_run.log; exit 1; }
+echo "OK: ps_bare 独立 build + run"
 
 if [[ "${QUICK}" -eq 1 ]]; then
     echo "=== --quick：跳过逐模块剔除 ==="
@@ -80,7 +80,7 @@ done
 cmake "${CMAKE_ARGS[@]}" -U PS_DISABLE_MODULE > /dev/null 2>&1 || true
 
 if [[ "${FAIL_COUNT}" -gt 0 ]]; then
-    echo "FAIL: ${FAIL_COUNT} 个模块剔除后无法构建——存在模块间横向依赖或壳依赖模块"
+    echo "FAIL: ${FAIL_COUNT} 个模块剔除后无法构建——存在模块间横向依赖或工作台依赖模块"
     exit 1
 fi
 echo "OK: 全部 ${#MODULE_GROUPS[@]} 个功能模块逐个剔除后 plotscope-gui 仍可构建"

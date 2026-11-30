@@ -1,0 +1,101 @@
+name: workbench-only
+
+# 工作台模式构建门禁（M5）：只构建工作台，不装配任何业务扩展。
+#
+# 与 build-test.yml 并行存在，互不影响：本 workflow 固定 PS_WORKBENCH_ONLY=ON，
+# 只验证「shell + libs」能独立 configure / build / ctest 全绿。
+# 触发限定在 feat/** 分支，避免 main 上重复跑全量门禁。
+
+on:
+  push:
+    branches: ['feat/**']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell:
+    name: shell build+test (Debug)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Read toolchain versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+          } >> "$GITHUB_ENV"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build build-essential curl file \
+            libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-dev \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
+            python3 python3-numpy
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.PS_RUST_VER }}
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.PS_QT_VER }}
+          modules: 'qtcharts'
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: linux-ci-shell
+
+      - name: Configure CMake（工作台模式）
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/cfg.log"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" \
+            -DPS_BUILD_TESTS=ON \
+            -DPS_WORKBENCH_ONLY=ON \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache | tee "$LOG"
+          grep -q '工作台模式' "$LOG" || { echo '::error::PS_WORKBENCH_ONLY 未生效'; exit 1; }
+          grep -q 'ps_bare 传递闭包无业务模块' "$LOG" || { echo '::error::closure-guard 未覆盖空工作台'; exit 1; }
+
+      - name: Build（工作台 + 工作台测试）
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/build.log"
+          if ! { echo "__PS_BUILD_LOG_START__"; cmake --build build -j"$(nproc)"; } 2>&1 | tee "$LOG"; then
+            {
+              echo '### 工作台模式构建失败 — 尾部 150 行'
+              echo '```'
+              tail -150 "$LOG"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Run CTest（offscreen，只含工作台用例）
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          ctest --test-dir build -N | tail -3
+          ctest --test-dir build -j"$(nproc)" --output-on-failure
+
+      - name: 工作台守卫
+        run: bash tools/ci/workbench_guard.sh

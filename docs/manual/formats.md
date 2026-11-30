@@ -2,15 +2,15 @@
 
 以 `plotscope --list-parser` 输出为准，按领域分组：
 
-| 格式                                 | 领域   | 典型来源                 | 注意事项                                                            |
-| ------------------------------------ | ------ | ------------------------ | ------------------------------------------------------------------- |
-| CSV / TSV / TXT（`csv`）             | 通用   | 表格与导出数据           | 自动探测分隔符、表头和时间列；猜不中可在导入对话框手动指定          |
-| 自定义顺序协议（`custom-protocol`）  | 通用   | 协议编辑器定义的顺序帧   | schema/表达式见 [psproto 规范](../../src/libs/protocol/SPEC.md)     |
-| PX4 ULog（`.ulg`/`.ulog`）           | 飞控   | PX4 飞控日志             | 按 topic/field 展开通道，可查看参数表；缺失 topic 不会凭空生成通道  |
-| ArduPilot DataFlash（`.bin`/`.log`） | 飞控   | ArduPilot 日志           | 按 `ATT.Roll` 等消息/字段展开，读取 FMTU 单位与 PARM 参数           |
-| MDF4（`.mf4`/`.mdf4`/`.mdf`）        | 汽车   | 车辆/台架测量数据        | 读取通道组与主时间轴；支持原始块、zlib 压缩块、线性/有理/多项式转换 |
-| Vector BLF（`.blf`）                 | 汽车   | CAN 总线录制             | 无 DBC 时输出报文字节原始值与周期，不猜物理量                       |
-| ROS2 bag（`.db3`/`.db2`）            | 机器人 | ROS2 rosbag2 SQLite 记录 | 按 topic 展开通道                                                   |
+| 格式                                 | 领域   | 典型来源                 | 注意事项                                                                           |
+| ------------------------------------ | ------ | ------------------------ | ---------------------------------------------------------------------------------- |
+| CSV / TSV / TXT（`csv`）             | 通用   | 表格与导出数据           | 自动探测分隔符、表头和时间列；猜不中可在导入对话框手动指定                         |
+| 自定义顺序协议（`custom-protocol`）  | 通用   | 协议编辑器定义的顺序帧   | schema/表达式见 [psproto 规范](../../src/contrib/protocol/common/protocol/SPEC.md) |
+| PX4 ULog（`.ulg`/`.ulog`）           | 飞控   | PX4 飞控日志             | 按 topic/field 展开通道，可查看参数表；缺失 topic 不会凭空生成通道                 |
+| ArduPilot DataFlash（`.bin`/`.log`） | 飞控   | ArduPilot 日志           | 按 `ATT.Roll` 等消息/字段展开，读取 FMTU 单位与 PARM 参数                          |
+| MDF4（`.mf4`/`.mdf4`/`.mdf`）        | 汽车   | 车辆/台架测量数据        | 读取通道组与主时间轴；支持原始块、zlib 压缩块、线性/有理/多项式转换                |
+| Vector BLF（`.blf`）                 | 汽车   | CAN 总线录制             | 无 DBC 时输出报文字节原始值与周期，不猜物理量                                      |
+| ROS2 bag（`.db3`/`.db2`）            | 机器人 | ROS2 rosbag2 SQLite 记录 | 按 topic 展开通道                                                                  |
 
 NMEA / UBX（GNSS 语句与 u-blox 消息）由 gnss 工具箱包提供解析，按语句/消息展开通道，时间归零到首样本。
 

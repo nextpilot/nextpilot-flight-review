@@ -426,7 +426,7 @@ int main(int argc, char **argv)
         CHECK(toolbox.drivers().size() == 7); // csv + ulog + custom-protocol + mdf4 + rosbag2 + blf + apbin
 
         // 来源画廊条目严格派生自 toolbox 驱动元数据（DataModule::sourceGalleryActions），
-        // 不是壳里的格式常量表：驱动增减 → 条目随之增减；id/label/visual 逐一对应驱动。
+        // 不是工作台里的格式常量表：驱动增减 → 条目随之增减；id/label/visual 逐一对应驱动。
         {
             const QList<parser::IMessageParser *> drv = toolbox.drivers();
             const QList<UiAction> gallery = DataModule::sourceGalleryActions(drv);
@@ -512,7 +512,7 @@ int main(int argc, char **argv)
         // headless 断言随通道删除迁移到 GUI 面（test_gui 3b/3c：IViewsService 读回
         // automotive.canBrowser，owner == "automotive"）。
 
-        // Ribbon 页/组：壳级 3 页由 host::shellContributes() 声明，业务 6 页由各模块
+        // Ribbon 页/组：工作台级 3 页由 host::shellContributes() 声明，业务 6 页由各模块
         // contributes 声明——都落同一张 contributes 数据面（VSCode 扩展点口径）。
         const auto *ext = static_cast<const nextpilot::plotscope::registry::ExtensionRegistry *>(
             application.context().registryTree().find(nextpilot::plotscope::registry::RegistryKind::Extension));
@@ -521,7 +521,7 @@ int main(int argc, char **argv)
         {
             const auto pages = ext->ribbonPages();
             // 模块已统一按内部扩展处理（2026-11-28 裁决）：激活即应用 contributes，
-            // headless 下 9 个页全部在——壳级 3（开始/文件/视图）+ 业务 6（数据/绘图/
+            // headless 下 9 个页全部在——工作台级 3（开始/文件/视图）+ 业务 6（数据/绘图/
             // 脚本/协议/分析/报告），精确集合断言，不用阈值。
             CHECK(pages.size() == 9);
             for (const char *p :
@@ -1153,7 +1153,7 @@ int main(int argc, char **argv)
         pack.themeTokens << tk;
         // Pack 含 unique_ptr 解析器，只能移动：mount 之后 pack 不再使用。
         CHECK(toolbox.mount(std::move(pack)));
-        // 按视图裁剪 + order 排序：壳只拿到本视图的条目，不用自己翻表
+        // 按视图裁剪 + order 排序：工作台只拿到本视图的条目，不用自己翻表
         const auto titles = toolbox.titleActionsFor(QStringLiteral("plot.workspace"));
         CHECK(titles.size() == 2);
         CHECK(titles[0].commandId == QStringLiteral("figure.refresh"));

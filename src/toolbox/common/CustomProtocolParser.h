@@ -4,8 +4,7 @@
 
 #include <QByteArray>
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
 // 自定义顺序协议解析器（SPI 实现）。
 //
@@ -25,8 +24,8 @@ public:
     static const PsParserVtable *parserVtable();
 
     // 供单测：直接喂模板 + 字节 → sink（不经过注册表）。
-    static bool parseBuffer(const QByteArray &templateJson, const uint8_t *data, uint32_t size,
-                            PsParserSink *sink, PsError *err);
+    static bool parseBuffer(const QByteArray &templateJson, const uint8_t *data, uint32_t size, PsParserSink *sink,
+                            PsError *err);
 };
 
 } // namespace nextpilot::plotscope::ext

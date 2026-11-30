@@ -11,7 +11,7 @@
 //   实现在这里（GUI 侧）。
 //
 // 它与通用视图走同一套 views 声明 + provider 装配（A2c：AutomotiveViewFactories，
-// owner "automotive"），壳只经 IViewsService::openView("automotive.canBrowser")
+// owner "automotive"），工作台只经 IViewsService::openView("automotive.canBrowser")
 // 打开它——不必知道它是领域面板还是通用面板。
 
 #include "CanBrowserPanel.h"
@@ -29,12 +29,11 @@ namespace {
 inline nextpilot::plotscope::dataset::DatasetRegistry &datasetHub(nextpilot::plotscope::context::AppContext &c)
 {
     return *static_cast<nextpilot::plotscope::dataset::DatasetRegistry *>(
-        c.registryTree().find(nextpilot::plotscope::registry::RegistryKind::Dataset));
+        c.registryTree().find(nextpilot::plotscope::workbench::RegistryKind::Dataset));
 }
 } // namespace
 
-namespace nextpilot::plotscope::ext::automotive
-{
+namespace nextpilot::plotscope::ext::automotive {
 
 CanBrowserPanel::CanBrowserPanel(nextpilot::plotscope::context::AppContext &appCtx, QWidget *parent)
     : QWidget(parent), m_appCtx(appCtx)
@@ -87,8 +86,8 @@ void CanBrowserPanel::refresh()
     }
 }
 
-QWidget *createCanBrowserPanel(nextpilot::plotscope::context::AppContext &appCtx, nextpilot::plotscope::intent::IIntentExecutor &exec,
-                               QWidget *parent)
+QWidget *createCanBrowserPanel(nextpilot::plotscope::context::AppContext &appCtx,
+                               nextpilot::plotscope::intent::IIntentExecutor &exec, QWidget *parent)
 {
     Q_UNUSED(exec); // 本面板自己取数，不经意图层
     return new CanBrowserPanel(appCtx, parent);

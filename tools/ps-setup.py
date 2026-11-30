@@ -163,7 +163,7 @@ class RepoPathLayout:
 
     def __init__(self, root: Path):
         self.root = root
-        self.rust_toml = root / "src" / "kernel" / "rust-toolchain.toml"
+        self.rust_toml = root / "src" / "contrib" / "data" / "common" / "dataset" / "kernel" / "rust-toolchain.toml"
         self.toolchain_json = root / "toolchain.json"
         self.qt = root / "deps" / "Qt"  # 仓库自带的 Qt（免安装兜底）
         self.githooks = root / ".githooks"
@@ -1399,7 +1399,10 @@ class RustTool(ToolBase):
 
     def get_channel(self) -> str:
         """从工程 rust-toolchain.toml 读钉住的 channel；没有则返回空串。"""
-        toml = REPO.root / (self.m.get("rust", "configuration", default="src/kernel/rust-toolchain.toml") or "")
+        toml = REPO.root / (
+            self.m.get("rust", "configuration", default="src/contrib/dataset/common/dataset/kernel/rust-toolchain.toml")
+            or ""
+        )
         if toml.is_file():
             mm = re.search(r'channel\s*=\s*"([^"]+)"', toml.read_text(encoding="utf-8"))
             if mm:

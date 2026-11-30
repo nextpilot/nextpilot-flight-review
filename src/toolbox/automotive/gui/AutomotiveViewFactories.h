@@ -8,7 +8,7 @@
 //
 // 职责分界（A2b §7 同款）：views 声明与 provider 登记**都在本 TU**（声明先于注册；
 // 领域包没有模块 initialize，声明物理在呈现层装配 TU，owner 仍写 "automotive"——
-// 领域知识归领域包，壳不代声明）。工厂实现留 CanBrowserPanel.cpp。
+// 领域知识归领域包，工作台不代声明）。工厂实现留 CanBrowserPanel.cpp。
 
 namespace nextpilot::plotscope::context {
 class AppContext;

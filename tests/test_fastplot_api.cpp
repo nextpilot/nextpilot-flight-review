@@ -1,6 +1,6 @@
 // fastplot 术语对齐契约测试：Figure/Axes/Line/Bar/Histogram/Spectrum 与 artist 模型。
 //
-// 目标：证明新术语不是空壳别名，而是真的对象模型：
+// 目标：证明新术语不是空工作台别名，而是真的对象模型：
 //   - Figure 容纳多个 Axes（subplot 分层）
 //   - plot()/bar()/hist() 画出来的东西真的出现在像素里
 //   - 旧名（PlotWidget/Curve/BarChart/SpectrumPlot）与新名是同一类型
@@ -29,18 +29,19 @@
 #include <type_traits>
 #include <vector>
 
-#define CHECK(cond)                                                                      \
-    do {                                                                                 \
-        if (!(cond)) {                                                                   \
-            fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);            \
-            std::exit(1);                                                                \
-        }                                                                                \
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);                                          \
+            std::exit(1);                                                                                              \
+        }                                                                                                              \
     } while (0)
 
 using namespace nextpilot::plotscope::fastplot;
 
-namespace
-{
+namespace {
 int inkPixels(const QImage &img, const QColor &target, int tol = 12)
 {
     int n = 0;
@@ -48,8 +49,7 @@ int inkPixels(const QImage &img, const QColor &target, int tol = 12)
         for (int x = 0; x < img.width(); ++x)
         {
             const QColor c = img.pixelColor(x, y);
-            if (std::abs(c.red() - target.red()) <= tol &&
-                std::abs(c.green() - target.green()) <= tol &&
+            if (std::abs(c.red() - target.red()) <= tol && std::abs(c.green() - target.green()) <= tol &&
                 std::abs(c.blue() - target.blue()) <= tol)
                 ++n;
         }
@@ -125,8 +125,8 @@ int main(int argc, char **argv)
         Axes ax;
         ax.grid(false);
         const QColor barInk(0x3d, 0xdc, 0x84);
-        Bar &bar = ax.bar({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")},
-                          {1.0, 2.0, 1.5}, {barInk, barInk, barInk});
+        Bar &bar = ax.bar({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, {1.0, 2.0, 1.5},
+                          {barInk, barInk, barInk});
         CHECK(ax.artistCount() == 1);
         bar.setName(QStringLiteral("bars")); // Artist 契约：artist 可有图例名
         CHECK(bar.name() == QStringLiteral("bars"));
@@ -172,8 +172,7 @@ int main(int argc, char **argv)
         top->ylabel(QStringLiteral("amp"));
         top->plot(Line::fromData(&data, QColor(0x5b, 0xc0, 0xf0), 1.8));
         bottom->grid(false);
-        bottom->bar({QStringLiteral("roll"), QStringLiteral("pitch"), QStringLiteral("yaw")},
-                    {1.0, 1.7, 1.3},
+        bottom->bar({QStringLiteral("roll"), QStringLiteral("pitch"), QStringLiteral("yaw")}, {1.0, 1.7, 1.3},
                     {QColor(0x3d, 0xdc, 0x84), QColor(0x5b, 0xc0, 0xf0), QColor(0xff, 0x6b, 0x6b)});
         const QImage img = render(fig, 720, 520);
         const QString path = QStringLiteral("fastplot_figure_subplot.png");

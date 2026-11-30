@@ -36,7 +36,7 @@ nextpilot-advance-plotscope/issue/IKXGYH-02-activity-bar.png
 用 raw 直链：
 
 ```markdown
-![裸壳初始布局](https://gitee.com/nphelper/issue-image-hosting/raw/master/nextpilot-advance-plotscope/issue/IKXGYH-01-bare-shell-layout.png)
+![空工作台初始布局](https://gitee.com/nphelper/issue-image-hosting/raw/master/nextpilot-advance-plotscope/issue/IKXGYH-01-bare-shell-layout.png)
 ```
 
 直链不生效时（部分平台的 markdown 渲染器拒绝跨域图片），退化为文件页面链接：

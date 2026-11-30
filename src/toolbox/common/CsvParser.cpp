@@ -1,6 +1,6 @@
 #include "CsvParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <QByteArray>
 #include <QJsonObject>
@@ -11,11 +11,9 @@
 #include <cstring>
 #include <vector>
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-namespace
-{
+namespace {
 
 // 每批行数上限：C++ 侧缓冲恒定，与文件行数无关。
 constexpr uint32_t kChunkRows = 4096;
@@ -74,20 +72,20 @@ CsvConfig configFromJson(const QByteArray &json)
 struct CsvCtx
 {
     CsvConfig config;
-    int skippedRows = 0;          // 已跳过的开头行数（skip_rows）
-    int dataRowIndex = 0;         // 数据行序号（row 模式的时间基准，从 0 起）
-    std::string pending;          // 未凑成完整行（含换行）的残余字节
-    QByteArray lineBuf;           // 正在累积的一行
-    QStringList headers;          // 表头列名（含第一列时间列的名字）
-    QStringList valueNames;       // 数值列名（数据列对应的表头）
+    int skippedRows = 0;             // 已跳过的开头行数（skip_rows）
+    int dataRowIndex = 0;            // 数据行序号（row 模式的时间基准，从 0 起）
+    std::string pending;             // 未凑成完整行（含换行）的残余字节
+    QByteArray lineBuf;              // 正在累积的一行
+    QStringList headers;             // 表头列名（含第一列时间列的名字）
+    QStringList valueNames;          // 数值列名（数据列对应的表头）
     std::vector<int> valueCellIndex; // 每个数据列对应的 cell 下标
     int valueCols = 0;
     bool headerDone = false;
 
-    std::vector<int64_t> times;                    // 当前批的时间（纳秒）
-    std::vector<std::vector<double>> values;       // 当前批各列的值
-    std::vector<QByteArray> nameBytes;             // 列名 UTF-8（指针有效期用）
-    uint64_t consumed = 0;                          // 已消费字节数（进度上报）
+    std::vector<int64_t> times;              // 当前批的时间（纳秒）
+    std::vector<std::vector<double>> values; // 当前批各列的值
+    std::vector<QByteArray> nameBytes;       // 列名 UTF-8（指针有效期用）
+    uint64_t consumed = 0;                   // 已消费字节数（进度上报）
 };
 
 // 按配置的分隔符切一行（支持双引号包裹，兼容老实现）。
@@ -153,16 +151,14 @@ bool parseCsvLine(CsvCtx *c, const QStringList &cells, std::vector<int64_t> &tim
     {
         if (cfg.dateIndex >= cells.size() || cfg.clockIndex >= cells.size())
             return true;
-        tSec = cells.at(cfg.dateIndex).trimmed().toDouble()
-             + cells.at(cfg.clockIndex).trimmed().toDouble();
+        tSec = cells.at(cfg.dateIndex).trimmed().toDouble() + cells.at(cfg.clockIndex).trimmed().toDouble();
     }
 
     // c->valueCellIndex[i] = 第 i 个数据列对应的 cell 下标（表头阶段算好）。
     for (int col = 0; col < c->valueCols; ++col)
     {
         const int cellIdx = c->valueCellIndex.at(col);
-        const double v = (cellIdx >= 0 && cellIdx < cells.size())
-                       ? cells.at(cellIdx).trimmed().toDouble() : 0.0;
+        const double v = (cellIdx >= 0 && cellIdx < cells.size()) ? cells.at(cellIdx).trimmed().toDouble() : 0.0;
         values[col].push_back(v);
     }
     times.push_back(static_cast<int64_t>(tSec * 1000000000.0));
@@ -356,8 +352,7 @@ const PsParserVtable *CsvParser::parserVtable()
         };
 
         // 喂数据：按行切分（跨 feed 保留半行），解析成批。
-        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink,
-                    PsError *err) -> int32_t {
+        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink, PsError *err) -> int32_t {
             auto *c = static_cast<CsvCtx *>(ctx);
             if (!c || !data || !sink || !sink->frame_batch)
             {
@@ -380,13 +375,9 @@ const PsParserVtable *CsvParser::parserVtable()
                 const size_t nl = c->pending.find('\n', pos);
                 if (nl == std::string::npos)
                     break;
-                const QString line =
-                    QString::fromUtf8(c->pending.data() + pos, static_cast<int>(nl - pos));
+                const QString line = QString::fromUtf8(c->pending.data() + pos, static_cast<int>(nl - pos));
                 pos = nl + 1;
-                if (!handleLine(c, line.endsWith(QLatin1Char('\r'))
-                                        ? line.chopped(1)
-                                        : line,
-                                sink, err))
+                if (!handleLine(c, line.endsWith(QLatin1Char('\r')) ? line.chopped(1) : line, sink, err))
                     return -1;
             }
             c->pending.erase(0, pos);
@@ -403,8 +394,7 @@ const PsParserVtable *CsvParser::parserVtable()
                 return 0;
             if (!c->pending.empty())
             {
-                QString line = QString::fromUtf8(c->pending.data(),
-                                                 static_cast<int>(c->pending.size()));
+                QString line = QString::fromUtf8(c->pending.data(), static_cast<int>(c->pending.size()));
                 c->pending.clear();
                 if (line.endsWith(QLatin1Char('\r')))
                     line.chopped(1);
@@ -492,5 +482,5 @@ bool CsvParser::parseBuffer(const uint8_t *data, uint32_t size, PsParserSink *si
 
 } // namespace nextpilot::plotscope::ext
 
-// 静态自注册：与外部插件走同一张 ParserHub。
+// 静态自注册：与外部插件走同一张 ParserService。
 PS_REGISTER_PARSER(::nextpilot::plotscope::ext::CsvParser)

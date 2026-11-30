@@ -2,8 +2,7 @@
 
 #include "ps_parser_spi.h"
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
 // 一个最小的 SPI 解析器实现，示范"解析器如何写"。
 //
@@ -24,8 +23,7 @@ public:
     static const PsParserVtable *parserVtable();
 
     // 供单测使用：直接解析一段字节到批（不经过 vtable）。
-    static bool parseBuffer(const uint8_t *data, uint32_t size, PsParserSink *sink,
-                            PsError *err);
+    static bool parseBuffer(const uint8_t *data, uint32_t size, PsParserSink *sink, PsError *err);
 };
 
 } // namespace nextpilot::plotscope::ext

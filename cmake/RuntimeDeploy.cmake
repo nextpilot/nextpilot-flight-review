@@ -67,7 +67,7 @@ function(ps_deploy_windows_qt target)
                     "${_ps_qt_offscreen}"
                     "$<TARGET_FILE_DIR:${target}>/platforms/qoffscreen.dll"
             # Qt 6 起 offscreen 会去找 <app>/lib/fonts；目录不存在就发一条
-            # "Cannot find font directory" 的 qWarning，裸壳冒烟把 warning 当失败。
+            # "Cannot find font directory" 的 qWarning，空工作台冒烟把 warning 当失败。
             # 空目录即可（无字体时用内置回退），别为此塞二进制字体文件。
             COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${target}>/lib/fonts"
             COMMENT "部署 offscreen 平台插件与字体目录（供 QT_QPA_PLATFORM=offscreen 的无人值守测试）")

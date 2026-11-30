@@ -6,7 +6,7 @@
 
 ## 跑基准
 
-在 `src/kernel/` 下执行：
+在 `src/contrib/data/common/dataset/kernel/` 下执行：
 
 ```bash
 # 只看数字（不判定）
@@ -68,7 +68,7 @@ cargo bench -p ps-abi --bench bench_dataset -- --baseline /path/to/baseline.json
 本仓库当前没有自有的 CI 流水线配置。接入方式：在目标 CI 里跑同一条命令即可，
 
 ```bash
-cd src/kernel
+cd src/contrib/data/common/dataset/kernel
 cargo bench -p ps-abi --bench bench_dataset -- --baseline <受管基线路径>
 ```
 

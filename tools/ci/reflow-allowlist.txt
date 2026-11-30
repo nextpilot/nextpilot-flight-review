@@ -1,0 +1,4 @@
+# 已确认的"移动 + 机械改名"导致 diff 统计放大，不是整文件重排。
+# 每行一个 git 路径（含 rename 花括号写法）；新增项必须写理由。
+src/{libs => contrib/protocol/common}/protocol/src/CompiledProgram.cpp
+src/{libs => contrib/protocol/common}/protocol/src/SequentialCodec.cpp

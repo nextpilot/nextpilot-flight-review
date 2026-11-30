@@ -5,8 +5,7 @@
 #include <QHash>
 #include <QVector>
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
 // NMEA 0183 协议解析器——"协议解析器如何写"的样板。
 //
@@ -46,8 +45,10 @@ public:
     }
     QStringList supportedTransports() const override
     {
-        return {nextpilot::plotscope::parser::MessageTransport::File, nextpilot::plotscope::parser::MessageTransport::Serial,
-                nextpilot::plotscope::parser::MessageTransport::Udp, nextpilot::plotscope::parser::MessageTransport::Memory};
+        return {nextpilot::plotscope::parser::MessageTransport::File,
+                nextpilot::plotscope::parser::MessageTransport::Serial,
+                nextpilot::plotscope::parser::MessageTransport::Udp,
+                nextpilot::plotscope::parser::MessageTransport::Memory};
     }
     QJsonObject configSchema() const override;
 

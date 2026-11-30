@@ -1,17 +1,13 @@
 #include "MdfPack.h"
 
-#include "Contribution.h"
+#include "workbench/common/contributions/Contribution.h"
 #include "MdfFormatParser.h"
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-QString MdfPack::packId()
-{
-    return QStringLiteral("pack.mdf");
-}
+QString MdfPack::packId() { return QStringLiteral("pack.mdf"); }
 
 std::unique_ptr<Pack> MdfPack::build()
 {

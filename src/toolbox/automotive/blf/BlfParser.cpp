@@ -1,6 +1,6 @@
 #include "BlfParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <zlib.h>
 
@@ -15,10 +15,8 @@
 #include <tuple>
 #include <vector>
 
-namespace nextpilot::plotscope::ext::blf
-{
-namespace
-{
+namespace nextpilot::plotscope::ext::blf {
+namespace {
 
 // ---- BLF 常量（与 main BlfParser.cpp 同值）----
 constexpr uint32_t kCanMessage = 1;
@@ -39,15 +37,12 @@ struct Frame
     std::vector<uint8_t> data;
 };
 
-uint16_t u16(const std::vector<uint8_t> &b, size_t o)
-{
-    return static_cast<uint16_t>(b[o] | (b[o + 1] << 8));
-}
+uint16_t u16(const std::vector<uint8_t> &b, size_t o) { return static_cast<uint16_t>(b[o] | (b[o + 1] << 8)); }
 
 uint32_t u32(const std::vector<uint8_t> &b, size_t o)
 {
-    return static_cast<uint32_t>(b[o]) | (uint32_t(b[o + 1]) << 8) |
-           (uint32_t(b[o + 2]) << 16) | (uint32_t(b[o + 3]) << 24);
+    return static_cast<uint32_t>(b[o]) | (uint32_t(b[o + 1]) << 8) | (uint32_t(b[o + 2]) << 16) |
+           (uint32_t(b[o + 3]) << 24);
 }
 
 uint64_t u64(const std::vector<uint8_t> &b, size_t o)
@@ -114,8 +109,7 @@ void parseOne(const std::vector<uint8_t> &buf, size_t pos, std::vector<Frame> &f
         return;
     const uint32_t flags = u32(buf, pos + 16);
     const uint64_t tsRaw = u64(buf, pos + 24);
-    const double t = (flags & 0x2) ? static_cast<double>(tsRaw) * 1e-9
-                                   : static_cast<double>(tsRaw) * 1e-5;
+    const double t = (flags & 0x2) ? static_cast<double>(tsRaw) * 1e-9 : static_cast<double>(tsRaw) * 1e-5;
     const size_t body = pos + hdrSize;
     if (body + 8 > buf.size())
         return;
@@ -186,7 +180,7 @@ struct ColumnSet
 {
     std::vector<int64_t> timeNs;
     std::map<size_t, std::vector<double>> bytes; // 字节位置 → 值列（缺字节置 NaN）
-    std::vector<double> period;                 // ms，首行为 NaN
+    std::vector<double> period;                  // ms，首行为 NaN
     std::vector<double> dlc;
 };
 
@@ -247,8 +241,7 @@ void emitTables(const std::vector<Frame> &frames, const PsParserSink &sink, PsEr
             const Frame &f = frames[idx[k]];
             cs.timeNs.push_back(std::llround((f.t - t0) * 1e9));
             cs.dlc.push_back(static_cast<double>(f.data.size()));
-            cs.period.push_back(k == 0 ? nan
-                                       : (frames[idx[k]].t - frames[idx[k - 1]].t) * 1000.0);
+            cs.period.push_back(k == 0 ? nan : (frames[idx[k]].t - frames[idx[k - 1]].t) * 1000.0);
             for (size_t b : varies)
             {
                 auto &col = cs.bytes[b];
@@ -259,8 +252,7 @@ void emitTables(const std::vector<Frame> &frames, const PsParserSink &sink, PsEr
         const uint32_t rows = static_cast<uint32_t>(idx.size());
         const uint32_t cols = static_cast<uint32_t>(varies.size()) + 2;
         char tableName[64];
-        std::snprintf(tableName, sizeof(tableName), "CAN%u_%s", static_cast<unsigned>(bus),
-                      id.c_str());
+        std::snprintf(tableName, sizeof(tableName), "CAN%u_%s", static_cast<unsigned>(bus), id.c_str());
 
         // 列名与值数组（指针只在回调期间有效）
         std::vector<std::string> names;

@@ -87,8 +87,7 @@ using namespace nextpilot::plotscope::uischema;
 using namespace nextpilot::plotscope::host;
 using namespace nextpilot::plotscope::protocol;
 
-namespace
-{
+namespace {
 
 struct Options
 {
@@ -116,10 +115,7 @@ Options parseArgs(int argc, char *argv[])
     return opt;
 }
 
-QString resolvePath(const QString &outDir, const QString &name)
-{
-    return QDir(outDir).absoluteFilePath(name);
-}
+QString resolvePath(const QString &outDir, const QString &name) { return QDir(outDir).absoluteFilePath(name); }
 
 // 组合键 "Ctrl+S" / "Shift+Tab" / "Return" → QTest::keyClick
 void pressKeyCombo(QWidget *target, const QString &combo)
@@ -130,10 +126,14 @@ void pressKeyCombo(QWidget *target, const QString &combo)
     for (int i = 0; i + 1 < tokens.size(); ++i)
     {
         const QString t = tokens[i].toLower();
-        if (t == QStringLiteral("ctrl")) mods |= Qt::ControlModifier;
-        else if (t == QStringLiteral("shift")) mods |= Qt::ShiftModifier;
-        else if (t == QStringLiteral("alt")) mods |= Qt::AltModifier;
-        else if (t == QStringLiteral("meta")) mods |= Qt::MetaModifier;
+        if (t == QStringLiteral("ctrl"))
+            mods |= Qt::ControlModifier;
+        else if (t == QStringLiteral("shift"))
+            mods |= Qt::ShiftModifier;
+        else if (t == QStringLiteral("alt"))
+            mods |= Qt::AltModifier;
+        else if (t == QStringLiteral("meta"))
+            mods |= Qt::MetaModifier;
     }
     const Qt::Key key = QKeySequence(keyName)[0].key();
     QTest::keyClick(target, key, mods);
@@ -146,18 +146,13 @@ void dumpWidgetTree(QWidget *root, QTextStream &ts, int depth)
         auto *w = qobject_cast<QWidget *>(child);
         if (!w)
             continue;
-        ts << QString().repeated(depth * 2) << w->metaObject()->className()
-           << "  name=" << w->objectName()
-           << "  geo=" << w->geometry().width() << "x" << w->geometry().height()
-           << "\n";
+        ts << QString().repeated(depth * 2) << w->metaObject()->className() << "  name=" << w->objectName()
+           << "  geo=" << w->geometry().width() << "x" << w->geometry().height() << "\n";
         dumpWidgetTree(w, ts, depth + 1);
     }
 }
 
-QVariantMap jsonToVariantMap(const QJsonObject &obj)
-{
-    return obj.toVariantMap();
-}
+QVariantMap jsonToVariantMap(const QJsonObject &obj) { return obj.toVariantMap(); }
 
 // ---- dialog 处理器：业务胶水，自 shot_gui 原样移植。配置 + 显示 + 截图 + 关闭。----
 
@@ -214,8 +209,7 @@ bool dialogProtocol(const QJsonObject &params, const QString &path)
     {
         qputenv("PLOTSCOPE_SHOT_SEG", (path + QStringLiteral("-seg.png")).toUtf8());
         if (params.contains(QStringLiteral("row")))
-            qputenv("PLOTSCOPE_SHOT_SEG_ROW",
-                    QByteArray::number(params.value(QStringLiteral("row")).toInt()));
+            qputenv("PLOTSCOPE_SHOT_SEG_ROW", QByteArray::number(params.value(QStringLiteral("row")).toInt()));
     }
     const bool ok = shotDialog(dlg, path, mode.isEmpty() ? 200 : 1600);
     if (mode == QStringLiteral("expect"))
@@ -230,9 +224,12 @@ bool dialogTransform(App &application, const QJsonObject &params, const QString 
 {
     const QString capArg = params.value(QStringLiteral("cap")).toString();
     uint32_t cap = CapAxisY;
-    if (capArg == QStringLiteral("derived")) cap = CapDerived;
-    else if (capArg == QStringLiteral("axis-x")) cap = CapAxisX;
-    else if (capArg == QStringLiteral("checksum")) cap = CapChecksum;
+    if (capArg == QStringLiteral("derived"))
+        cap = CapDerived;
+    else if (capArg == QStringLiteral("axis-x"))
+        cap = CapAxisX;
+    else if (capArg == QStringLiteral("checksum"))
+        cap = CapChecksum;
     TransformEditorDialog dlg(application.context(), cap, capabilityNames(cap));
     return shotDialog(dlg, path, 200);
 }
@@ -345,9 +342,7 @@ int main(int argc, char *argv[])
         ++failures;
         fprintf(stderr, "[失败] %s: %s\n", qPrintable(op), qPrintable(msg));
     };
-    auto ok = [](const QString &msg) {
-        fprintf(stdout, "[ok] %s\n", qPrintable(msg));
-    };
+    auto ok = [](const QString &msg) { fprintf(stdout, "[ok] %s\n", qPrintable(msg)); };
 
     for (int i = 0; i < steps.size(); ++i)
     {
@@ -522,9 +517,7 @@ int main(int argc, char *argv[])
             }
             window.activitybarPart()->pinView(dock, activity);
             QApplication::processEvents();
-            ok(QStringLiteral("pin-view %1 -> %2").arg(view, activity.isEmpty()
-                                                                  ? QStringLiteral("新建")
-                                                                  : activity));
+            ok(QStringLiteral("pin-view %1 -> %2").arg(view, activity.isEmpty() ? QStringLiteral("新建") : activity));
         }
         else if (op == QStringLiteral("drag-view-to-activity"))
         {
@@ -547,12 +540,12 @@ int main(int argc, char *argv[])
             const QPoint fromGlobal = tab->mapToGlobal(tab->rect().center());
             const QPoint toGlobal = button->mapToGlobal(button->rect().center());
             QTest::mousePress(tab, Qt::LeftButton, Qt::NoModifier, tab->rect().center());
-            QMouseEvent move(QEvent::MouseMove, tab->mapFromGlobal(toGlobal), toGlobal,
-                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QMouseEvent move(QEvent::MouseMove, tab->mapFromGlobal(toGlobal), toGlobal, Qt::NoButton, Qt::LeftButton,
+                             Qt::NoModifier);
             QApplication::sendEvent(tab, &move);
             QApplication::processEvents();
-            QMouseEvent release(QEvent::MouseButtonRelease, tab->mapFromGlobal(toGlobal), toGlobal,
-                                Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease, tab->mapFromGlobal(toGlobal), toGlobal, Qt::LeftButton,
+                                Qt::NoButton, Qt::NoModifier);
             QApplication::sendEvent(tab, &release);
             QApplication::processEvents();
             ok(QStringLiteral("drag-view-to-activity %1 -> %2 (%3 -> %4)")
@@ -578,11 +571,10 @@ int main(int argc, char *argv[])
             const QString area = step.value(QStringLiteral("area")).toString();
             const QString cls = step.value(QStringLiteral("class")).toString();
             bool raised = false;
-            for (QWidget *p : window.panelPart()->panelWidgets(toRegion(area)))
+            for (QWidget *p : window.panelPart()->panelWidgets(toViewContainerLocation(area)))
             {
                 // 类名可能带命名空间前缀，按后缀匹配
-                if (QString::fromLatin1(p->metaObject()->className()).endsWith(cls)
-                    || p->objectName() == cls)
+                if (QString::fromLatin1(p->metaObject()->className()).endsWith(cls) || p->objectName() == cls)
                 {
                     window.layout()->focusPanel(p);
                     raised = true;
@@ -635,8 +627,8 @@ int main(int argc, char *argv[])
             const QString name = step.value(QStringLiteral("name")).toString(QStringLiteral("live-demo"));
             const bool paused = step.value(QStringLiteral("paused")).toBool(false);
             info.name = name;
-            info.origin = paused ? QStringLiteral("udp://127.0.0.1:14550 (paused)")
-                                 : QStringLiteral("udp://127.0.0.1:14550");
+            info.origin =
+                paused ? QStringLiteral("udp://127.0.0.1:14550 (paused)") : QStringLiteral("udp://127.0.0.1:14550");
             info.kind = SourceKind::Live;
             info.state = paused ? SourceState::Paused : SourceState::Streaming;
             info.datasetIds = lastDataset >= 0 ? QVector<int>{lastDataset} : QVector<int>{};
@@ -734,8 +726,8 @@ int main(int argc, char *argv[])
         else if (op == QStringLiteral("dialog"))
         {
             const QString name = step.value(QStringLiteral("name")).toString();
-            const QString path = resolvePath(opt.outDir,
-                                             step.value(QStringLiteral("shot")).toString(name + QStringLiteral(".png")));
+            const QString path =
+                resolvePath(opt.outDir, step.value(QStringLiteral("shot")).toString(name + QStringLiteral(".png")));
             bool done = false;
             if (name == QStringLiteral("import"))
                 done = dialogImport(application, step, path);
@@ -759,7 +751,8 @@ int main(int argc, char *argv[])
         }
         else if (op == QStringLiteral("dump"))
         {
-            const QString path = resolvePath(opt.outDir, step.value(QStringLiteral("out")).toString(QStringLiteral("tree.txt")));
+            const QString path =
+                resolvePath(opt.outDir, step.value(QStringLiteral("out")).toString(QStringLiteral("tree.txt")));
             QFile out(path);
             if (!out.open(QIODevice::WriteOnly | QIODevice::Text))
             {

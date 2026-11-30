@@ -5,38 +5,38 @@
 //   · 同一 when 串启动期只解析 1 次（执行 100 次计数不变）
 //   · 三层作用域：View 层键覆盖 Shell 层同名键
 
-#include "command/CommandsRegistry.h"
-#include "command/ContextKeyService.h"
-#include "command/KeybindingRegistry.h"
-#include "command/ContextKeyExpr.h"
+#include "commands/CommandsRegistry.h"
+#include "commands/ContextKeyService.h"
+#include "commands/KeybindingRegistry.h"
+#include "commands/ContextKeyExpr.h"
 
 #include <QString>
 #include <QVariant>
 
 #include <cstdio>
 
-using namespace nextpilot::plotscope::command;
+using namespace nextpilot::plotscope::commands;
 
 static int g_failed = 0;
 
-#define CHECK(cond)                                                                                \
-    do                                                                                             \
-    {                                                                                              \
-        if (!(cond))                                                                               \
-        {                                                                                          \
-            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);                            \
-            ++g_failed;                                                                            \
-        }                                                                                          \
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);                                                \
+            ++g_failed;                                                                                                \
+        }                                                                                                              \
     } while (false)
 
 static ContextKeyService makeContext()
 {
     ContextKeyService ctx;
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("selection.kind"), QStringLiteral("series"));
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("document.kind"), QStringLiteral("figure"));
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("dataset.count"), 3);
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("region.active"), QStringLiteral("editor"));
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("busy"), false);
+    ctx.set(ContextKeyScope::Global, QStringLiteral("selection.kind"), QStringLiteral("series"));
+    ctx.set(ContextKeyScope::Global, QStringLiteral("document.kind"), QStringLiteral("figure"));
+    ctx.set(ContextKeyScope::Global, QStringLiteral("dataset.count"), 3);
+    ctx.set(ContextKeyScope::Global, QStringLiteral("region.active"), QStringLiteral("editor"));
+    ctx.set(ContextKeyScope::Global, QStringLiteral("busy"), false);
     ctx.set(ContextKeyScope::Panel, QStringLiteral("view.active"), QStringLiteral("plot.canvas"));
     return ctx;
 }
@@ -116,7 +116,7 @@ static void testThreeLayerScope()
     // 三层作用域（shell / panel / view）：同名键内层覆盖外层，
     // 求值从最内层 View 往外查，先命中者胜；清空内层后逐级回退。
     ContextKeyService ctx;
-    ctx.set(ContextKeyScope::Shell, QStringLiteral("sel"), QStringLiteral("shell"));
+    ctx.set(ContextKeyScope::Global, QStringLiteral("sel"), QStringLiteral("shell"));
     ctx.set(ContextKeyScope::Panel, QStringLiteral("sel"), QStringLiteral("panel"));
     ctx.set(ContextKeyScope::View, QStringLiteral("sel"), QStringLiteral("view"));
 
@@ -164,43 +164,39 @@ static void testCache()
     int hits = 0;
 
     const QString when = QStringLiteral("selection.kind == \"series\" && dataset.count > 0");
+    // 同一 when 串连续取 5 次：只应解析一次。
     for (int i = 0; i < 5; ++i)
     {
-        CommandDescriptor command;
-        command.id = QStringLiteral("plot.cursor.%1").arg(i);
-        command.title = QStringLiteral("游标动作 %1").arg(i);
-        command.when = when;                       // 同一串：只应解析一次
-        CHECK(registry.add(command));
-        registry.registerCommand(command.id, [&hits](const QVariantMap &) {
+        const QString id = QStringLiteral("plot.cursor.%1").arg(i);
+        CHECK(registry.registerCommand(id, [&hits](const QVariantMap &) {
             ++hits;
             return nextpilot::plotscope::foundation::Result<QVariant>(QVariant(true));
-        });
+        }));
+        QString error;
+        CHECK(registry.whenExpr(when, &error).isValid());
+        CHECK(error.isEmpty());
     }
     CHECK(registry.whenParseCount() == 1);
     CHECK(registry.whenCacheSize() == 1);
 
     registry.setContextValue(QStringLiteral("selection.kind"), QStringLiteral("series"));
     registry.setContextValue(QStringLiteral("dataset.count"), 3);
+    CHECK(registry.whenExpr(when).evaluate(registry.contextKeyService()));
 
     const quint64 before = registry.whenParseCount();
     for (int i = 0; i < 100; ++i)
         CHECK(registry.execute(QStringLiteral("plot.cursor.0")));
     CHECK(hits == 100);
-    CHECK(registry.whenParseCount() == before);   // 执行不再解析
+    CHECK(registry.whenParseCount() == before); // 执行不再解析
 
     // 上下文变化即生效，不需要重新解析
     registry.setContextValue(ContextKeyScope::View, QStringLiteral("selection.kind"), QStringLiteral("axes"));
-    QString reason;
-    CHECK(!registry.isAvailable(QStringLiteral("plot.cursor.0"), &reason));
-    CHECK(!reason.isEmpty());
+    CHECK(!registry.whenExpr(when).evaluate(registry.contextKeyService()));
     CHECK(registry.whenParseCount() == before);
 
     // 不同串各解析一次
-    CommandDescriptor other;
-    other.id = QStringLiteral("plot.other");
-    other.title = QStringLiteral("别的动作");
-    other.when = QStringLiteral("document.kind == \"script\"");
-    CHECK(registry.add(other));
+    QString error;
+    CHECK(registry.whenExpr(QStringLiteral("document.kind == \"script\""), &error).isValid());
     CHECK(registry.whenParseCount() == before + 1);
 }
 
@@ -208,7 +204,7 @@ static void testKeybindings()
 {
     KeybindingRegistry bindings;
     bindings.setDefault(QStringLiteral("file.save"), QStringLiteral("Ctrl+S"));
-    bindings.setDefault(QStringLiteral("file.export"), QStringLiteral("Ctrl+S"));   // 故意冲突
+    bindings.setDefault(QStringLiteral("file.export"), QStringLiteral("Ctrl+S")); // 故意冲突
     bindings.setDefault(QStringLiteral("view.palette"), QStringLiteral("Ctrl+K, Ctrl+P"));
 
     CHECK(bindings.sequenceFor(QStringLiteral("file.save")) == QStringLiteral("Ctrl+S"));

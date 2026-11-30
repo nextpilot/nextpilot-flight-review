@@ -1,7 +1,7 @@
 # M4 第 7 笔：Statusbar 直连清零映射表
 
 判据：`git grep -n "statusBar()->" -- src/application/gui` = 0（开工 44 处 → 收工 0 处）。
-去向：`StatusbarPart`（VSCode `IStatusbarService` 的壳内实现）；`MainWindow`/`gui_main` 只经 `m_statusbar` / `window.statusbar()` 转发。
+去向：`StatusbarPart`（VSCode `IStatusbarService` 的工作台内实现）；`MainWindow`/`gui_main` 只经 `m_statusbar` / `window.statusbar()` 转发。
 
 | #   | 文件:行                   | 原调用                                                                                               | 现调用                                                                                                                                           |
 | --- | ------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |

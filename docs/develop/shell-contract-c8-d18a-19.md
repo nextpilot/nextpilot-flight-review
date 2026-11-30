@@ -1,6 +1,6 @@
-# 裸壳契约 D18a / 19a / 19b 落账
+# 空工作台契约 D18a / 19a / 19b 落账
 
-本文把 `IKXGYH`「裸壳契约与彻底域化（B）」里三条**只差文档**的裁定补上，并给出可机械复核的证据。
+本文把 `IKXGYH`「空工作台契约与彻底域化（B）」里三条**只差文档**的裁定补上，并给出可机械复核的证据。
 写的是当前代码事实，不是计划；未达标的就记欠账，不写成"已解决"。
 
 对应契约条目：§11 链接关（D18）、§12 产品身份（§19/§20）、§9 D19 `item.*` 键语义。
@@ -23,19 +23,19 @@ target_link_libraries(ps_gui PUBLIC ps_host ps_context ps_gui_theme ps_gui_trans
                                     ps_command ps_protocol fastplot Qt6::...)
 ```
 
-`ps_shell_bare` 能单独出产物、`--smoke` 退出码 0、符号表里 `DataModule|PlotModule|AnalysisModule` 全为 0，
-说明"壳不链业务"这条成立（验收 6 三项双向检查的第三项）。
+`ps_bare` 能单独出产物、`--smoke` 退出码 0、符号表里 `DataModule|PlotModule|AnalysisModule` 全为 0，
+说明"工作台不链业务"这条成立（验收 6 三项双向检查的第三项）。
 
 ### 残留（未达标）
 
-协议域的**两个对话框仍编在 `ps_gui` 里**，且由壳直接调用：
+协议域的**两个对话框仍编在 `ps_gui` 里**，且由工作台直接调用：
 
 | 文件                                                        | 归属应为                                      | 现状                                    |
 | ----------------------------------------------------------- | --------------------------------------------- | --------------------------------------- |
 | `src/application/gui/shell/ProtocolInspectorDialog.{h,cpp}` | 协议模块的 GUI 侧（`ps_module_protocol_gui`） | 编进 `ps_gui`（`CMakeLists.txt:79-82`） |
 | `src/application/gui/shell/ProtocolEditorDialog.{h,cpp}`    | 同上                                          | 同上                                    |
 
-壳里的调用点：
+工作台里的调用点：
 
 ```cpp
 // src/application/gui/shell/MainWindow.cpp
@@ -45,7 +45,7 @@ ProtocolInspectorDialog::run(m_appCtx.toolbox(), this);   // :942
 ProtocolEditorDialog::run(this, &m_appCtx, m_host);       // :950
 ```
 
-这就是 D18 说的"壳等于壳 + 领域界面混合物"的最后一块：**裸壳编进了协议报文查看/编辑界面**，别的产品复用时白白多带两个对话框。
+这就是 D18 说的"工作台等于工作台 + 领域界面混合物"的最后一块：**空工作台编进了协议报文查看/编辑界面**，别的产品复用时白白多带两个对话框。
 
 **处置**：不在本轮硬搬（搬动要连带 `m_appCtx.toolbox()` 的协议面板工厂注册与命令入口，属 c9 之后的独立项）。记欠账，判据写死：
 
@@ -59,7 +59,7 @@ grep -rn "ProtocolInspectorDialog\|ProtocolEditorDialog" src/application/gui →
 
 协议两个对话框已从 `gui/shell` 迁到模块呈现层 `src/application/modules/protocol/gui/`
 （`ProtocolInspectorDialog.*`、`ProtocolEditorDialog.*`，target `ps_module_protocol_gui`，OBJECT 库）。
-壳不再 `new` 任何业务对话框，只经 `DialogLauncherHub` 按**动作 id** 触发；模块侧用
+工作台不再 `new` 任何业务对话框，只经 `DialogLauncherHub` 按**动作 id** 触发；模块侧用
 `PS_REGISTER_DIALOG_LAUNCHER` 自注册（`ProtocolEditorDialog.cpp:3086` 起注册 4 个 id）。
 
 机械判据：
@@ -72,7 +72,7 @@ grep -rn "ProtocolInspectorDialog\|ProtocolEditorDialog" src/application/gui/she
 
 ## 19a：产品身份文案（必须来自 `ProductSpec`）
 
-**结论：已达标。** 壳不得知道"这个产品叫什么"，身份文案全部由组合根注入的 `ProductSpec` 提供。
+**结论：已达标。** 工作台不得知道"这个产品叫什么"，身份文案全部由组合根注入的 `ProductSpec` 提供。
 
 | 身份文案              | 取值来源                                     | 代码位置                                        |
 | --------------------- | -------------------------------------------- | ----------------------------------------------- |
@@ -85,7 +85,7 @@ grep -rn "ProtocolInspectorDialog\|ProtocolEditorDialog" src/application/gui/she
 | 模块清单              | `m_spec.moduleIds`                           | 装配层                                          |
 
 机械判据（验收 19）：`grep -rn "PlotScope" src/application/gui/shell` → 0（只允许命名空间声明行）。
-`ps_shell_bare` 用另一份 spec 起第二个产品，实测窗口标题/关于/报告标题随之全变，说明没有"产品常量分支"。
+`ps_bare` 用另一份 spec 起第二个产品，实测窗口标题/关于/报告标题随之全变，说明没有"产品常量分支"。
 
 ---
 
@@ -99,10 +99,10 @@ grep -rn "ProtocolInspectorDialog\|ProtocolEditorDialog" src/application/gui/she
 | 命令标签 / Ribbon 分组名 | 模块 `contributes().actions` / `.ribbonGroups` | "绘图"、"导出"            |
 | 状态栏项文案             | 模块 `contributes().statuses` + `updateStatus` | "游标: 12.40 s"           |
 | Activity 标签            | 模块 `contributes().activities`                | "脚本"                    |
-| 空态/错误提示            | 模块或壳的通用诊断（不含业务名词）             | "未装载任何数据源"        |
+| 空态/错误提示            | 模块或工作台的通用诊断（不含业务名词）         | "未装载任何数据源"        |
 
 **规则**：`ProductSpec` 只承载**身份 + 装配**（id / displayName / version / reportTitle / aboutText / defaultPanels / moduleIds）。
-`aboutText` 是"这个产品是干什么用的"身份描述，属 19a；`ps_shell_bare` 留空即不带出，实测成立。
+`aboutText` 是"这个产品是干什么用的"身份描述，属 19a；`ps_bare` 留空即不带出，实测成立。
 任何"某个面板叫什么、某个按钮叫什么"的字符串都不许进 `ProductSpec`——否则第二个产品想改文案就得改代码，
 而这正是 D18 去掉业务依赖后要避免的事。
 

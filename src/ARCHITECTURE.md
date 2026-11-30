@@ -6,7 +6,7 @@
 > **机制收口现状**：机制库全部在 `libs/`（无独立 core 过渡层，编号 L2 空缺）；
 > `AppContext` 归 `libs/context` 且唯一实例在组合根 `App`、其余层构造注入；libs 无全局活实例/单例/服务定位器。
 > 物理布局：App 基底为 `src/application/`（shell/gui/host/modules），机制库 `libs/`、
-> Rust 数据平面 `src/kernel/`、领域扩展 `src/toolbox/`。
+> Rust 数据平面 `src/contrib/data/common/dataset/kernel/`、领域扩展 `src/workbench/contrib/toolbox/`。
 > 边界已固化为 configure 期守卫 `cmake/LayerContractGuard.cmake` 与 `cmake/LibBoundaryGuard.cmake`
 > （违规编译不过，kernel/libs/toolbox 禁止 include `application/`）。
 
@@ -216,7 +216,7 @@ Rust 里的 typed 表集合。C++ 侧只有门面（句柄 + schema 投影 + 有
 | ---------- | --------------------------------- | ----------------------------- |
 | 回答什么   | 字节**长什么样**（容器结构）      | 字节**送到哪**（投递方式）    |
 | 内置       | raw（裸字节流）/ mcap（消息容器） | file（本地文件）/ udp（组播） |
-| 注册表     | `RecordingFormatHub`              | `RecordingBackendHub`         |
+| 注册表     | `RecordingFormatRegistry`         | `RecordingBackendRegistry`    |
 | 插件可扩展 | 是                                | 是                            |
 
 于是**一路录制 = (格式, 后端, 端点)**：
@@ -275,7 +275,7 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
 
 **架构判断**：采纳 AppContext，**拒绝 AppSession**。理由有三，都能在代码里验证：
 
-1. **AppSession 现在是空壳**。它的价值来自「多实例并存」（多窗口/多工作区），
+1. **AppSession 现在是空工作台**。它的价值来自「多实例并存」（多窗口/多工作区），
    而需求(5) 说的是"同时打开多个数据源"——那是一个会话里多个**源**，
    不是多个会话。没有第二个实例，AppSession 只是一层转发。
    而"当前打开哪些源、布局如何"这类状态，`SettingsStore` 的 Workspace 作用域
@@ -294,7 +294,7 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
 | ---------------- | ------------------------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------- |
 | **进程级运行态** | DataRepository / SettingsStore / ToolboxHub / SourceRepository / IngestPipeline / 活动视图 | **AppContext**   | 生命周期 = 进程，与 GUI 无关，可序列化                        |
 | 会话级           | （暂不建）多窗口/多工作区                                                                  | 未来需要时再引入 | 需要「多实例并存」才有价值                                    |
-| 编译期资产目录   | ParserHub / RecordingFormat / RecordingBackend / BuiltinPack                               | **保持全局静态** | 靠静态初始化自注册，收进上下文会导致"多 App 实例时重复初始化" |
+| 编译期资产目录   | ParserService / RecordingFormat / RecordingBackend / BuiltinPack                           | **保持全局静态** | 靠静态初始化自注册，收进上下文会导致"多 App 实例时重复初始化" |
 | GUI 纯展示态     | ribbon 页签 / dock 布局 / 视口缩放 / 曲线高亮                                              | **留在 GUI 层**  | 不可序列化、CLI 不需要；放上下文会污染 headless               |
 
 装配顺序严格单向：
@@ -400,7 +400,7 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
   就用指定 id，录制/回放时数据集 id 因此不随会话漂移。
 
 这条分工的价值：**新增一种格式只需写一个解析器**，不必再写一份"读文件 + 缓存 + 入库"的外壳。
-外壳只有一份，在宿主里，天然覆盖所有格式——包括将来从插件进来的格式。
+外工作台只有一份，在宿主里，天然覆盖所有格式——包括将来从插件进来的格式。
 
 ---
 
@@ -411,7 +411,7 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
 |          | 变换（transform）                                                         | 衍生（derive）                                            |
 | -------- | ------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 本质     | 非破坏视图：只改值不改字段名                                              | 独立派生字段：生成新字段                                  |
-| 归属     | dataset 级配方（`data.transform.set`，settings 持久化）或 plot 级曲线配方 | 派生注册表（`DerivedSeriesHub`，宿主层 `libs/context`）   |
+| 归属     | dataset 级配方（`data.transform.set`，settings 持久化）或 plot 级曲线配方 | 派生注册表（`DerivedSeriesStore`，宿主层 `libs/context`） |
 | 作用域   | dataset 级对**所有后端**生效；plot 级只影响当前曲线                       | 全后端可读（`data.series` / `plot.channel` 按派生名穿透） |
 | 原始数据 | 永不写回                                                                  | 永不写回（不污染 dataset）                                |
 | 形态     | SISO：值进值出（op 算子 / 数学表达式 / Lua）                              | SISO（previewFilter）+ MIMO（如 q0-q3→roll/pitch/yaw）    |
@@ -539,7 +539,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 ```text
 内部扩展：PS_REGISTER_PARSER / PS_REGISTER_PACK  ─┐
-                                                    ├─▶ ParserHub / ToolboxHub
+                                                    ├─▶ ParserService / ToolboxHub
 外部插件：目录扫描 → dlopen → ABI 校验 ────────────┘
 ```
 
@@ -554,7 +554,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
   `isDirty/setDirtyCallback/saveAs/readonly`）经 `registerEditorProvider(viewType, provider, owner)`
   注册，防冒名——owner ≠ 声明者拒；返回 `IDisposable` 句柄可撤销。
   资源 → 编辑器匹配：selector 命中（mime 精确 / filenamePattern glob 大小写不敏感）且
-  provider 在位，priority 降序取先；壳内置 `text` 最小编辑器（`core.text`）零扩展兜底。
+  provider 在位，priority 降序取先；工作台内置 `text` 最小编辑器（`core.text`）零扩展兜底。
 - **`createStatusBarItem(alignment, priority)`**：运行层动态条目（`StatusBarItem` 对位
   vscode.StatusBarItem）——id 自动生成（`dynamic.N`）不撞声明键，`show/hide/dispose` 三态，
   `setText` 显示中直推；与声明式 `contributes.statusbar` 汇同一张 StatusHub 表。
@@ -565,7 +565,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 - **viewType 核源码定死** `workbench.editor.settings2`（VSCode `SettingsEditor2.ID`；
   以 VSCode 源码为准）。owner `core.settings`
-  经 M3-a 的 `registerEditorProvider` 注册——无第二注册面，壳内无 id 特判。
+  经 M3-a 的 `registerEditorProvider` 注册——无第二注册面，工作台内无 id 特判。
 - **`contributes.configuration`**：`ConfigurationSpec` + 扁平点号键 `ConfigurationProperty`
   （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。
@@ -586,22 +586,22 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 **架构裁决：`Registry<T,Key>` 是唯一的容器机制，其余全是数据，挂进去就完事**
 （uORB 的组织方式：类型提前定义好，接口极少，任何新能力都不新增概念——只是
 又一条 `<T>` 数据）。所有注册表的容器本体都委托它（保序：keys() 按插入序），
-壳只保留各自的领域语义。看名字就知道层次：
+工作台只保留各自的领域语义。看名字就知道层次：
 
-| 层                            | 注册表                                   | 容器本体                                                                                | 壳保留的领域语义                                                                        |
+| 层                            | 注册表                                   | 容器本体                                                                                | 工作台保留的领域语义                                                                    |
 | ----------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | **机制**（libs/registry）     | `Registry<T,Key>` / `StaticRegistry<T>`  | —— 自身                                                                                 | 纯值容器：insert/find/remove/keys/values/clear，保序                                    |
 | **数据挂载**（libs/registry） | `ToolboxHub`                             | 七张 `Registry<T>`：packs / uiActions / panels / scripts / dataAssets / docs / examples | mount/unmount 按包原子装卸（写 provider/domain 归属字段）、解析器视图（唯一行为式条目） |
-|                               | `ParserHub`                              | `Registry<ParserEntry>`（静态）                                                         | C ABI 解析器资产（进程一份）；插件句柄同 id 存放                                        |
+|                               | `ParserService`                          | `Registry<ParserEntry>`（静态）                                                         | C ABI 解析器资产（进程一份）；插件句柄同 id 存放                                        |
 |                               | `ViewRegistry`                           | `QHash<viewId, 工厂 + owner>`                                                           | 视图/编辑器 provider 表（`registerViewProvider`；owner 整批撤）                         |
-|                               | `TransformHub`                           | `Registry<TransformDescriptor>`（静态）                                                 | 内置算子不可覆盖（领域语义）；保序=all() 顺序                                           |
+|                               | `TransformRegistry`                      | `Registry<TransformDescriptor>`（静态）                                                 | 内置算子不可覆盖（领域语义）；保序=all() 顺序                                           |
 |                               | `ModuleFactory`                          | `Registry<ModuleEntry>`（静态）                                                         | 模块工厂（编译期自注册），与包自注册同构不再复写                                        |
-|                               | `ExtensionRegistry`                      | contributes 声明（Ribbon 页/组、动作）                                                  | 扩展 contributes 集中登记；壳按声明摆放 Ribbon 页/组/动作                               |
-|                               | `ViewRegistry`                           | 视图/容器声明 + 内容提供者工厂                                                          | 视图/容器声明与 provider 分离；壳按容器 region + order 摆放                             |
+|                               | `ExtensionRegistry`                      | contributes 声明（Ribbon 页/组、动作）                                                  | 扩展 contributes 集中登记；工作台按声明摆放 Ribbon 页/组/动作                           |
+|                               | `ViewRegistry`                           | 视图/容器声明 + 内容提供者工厂                                                          | 视图/容器声明与 provider 分离；工作台按容器 region + order 摆放                         |
 |                               | `MenuRegistry`                           | 菜单项登记（`appendMenuItem`）                                                          | 菜单声明集中登记；本类不创建 QAction、不渲染                                            |
 | **运行态**（会话实例）        | `DatasetHub`                             | `TypedRegistry<Dataset,int>`（薄壳继承，kind=Dataset）                                  | id 分配、datasetAdded/Removed 信号                                                      |
 |                               | `SourceHub`                              | `Registry<DataSourceInfo,int>`                                                          | id 分配、信号、解析器绑定关系、dataset 反查                                             |
-|                               | `DerivedSeriesHub`                       | `Registry<Entry,QString>`                                                               | 同名覆盖刷新缓存、水位推进、按 dataset 级联清理                                         |
+|                               | `DerivedSeriesStore`                     | `Registry<Entry,QString>`                                                               | 同名覆盖刷新缓存、水位推进、按 dataset 级联清理                                         |
 |                               | `SinkRegistry`（**未实现**，仅设计裁决） | `Registry<SinkSession,int>`                                                             | 流录制会话：id 分配、start/stop、样本计数                                               |
 
 **三层选型纪律**：
@@ -609,7 +609,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 | 层       | 类                              | 用途                               | 谁允许直接用                                                          |
 | -------- | ------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
 | 活对象   | `RegistryNode` / `RegistryTree` | 继承即注册，挂树，(kind,name) 发现 | 模块/扩展/面板宿主等有生命周期的对象                                  |
-| 登记表   | `TypedRegistry<T,Key>`          | 需要信号/owner/id 分配的值登记表   | Dataset/Source/DerivedSeries 等运行态表（壳迁入）                     |
+| 登记表   | `TypedRegistry<T,Key>`          | 需要信号/owner/id 分配的值登记表   | Dataset/Source/DerivedSeries 等运行态表（工作台迁入）                 |
 | 存储原语 | `Registry<T,Key>`               | 保序容器底座                       | 仅限 registry 库内部、纯数据声明式表（工具箱 7 张表）、静态自注册通道 |
 
 纪律线：**业务登记表禁止裸用 `Registry<T>`**——有生命周期走 TypedRegistry，是活对象
@@ -631,9 +631,9 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 - **静态自注册纪律**：进程级静态表一律 `StaticRegistry<T>` / `Registry<T>`（函数内
   static 持有），禁止手写 `static QHash` + 自造 register/get/all。
 - **libs 静态对象纪律**：libs 是库——只提供机制与类型，真实对象的实例化必须严谨：
-  实例归组合根（AppContext）持有，构造期注入（如 `TransformHub` 由 AppContext
+  实例归组合根（AppContext）持有，构造期注入（如 `TransformRegistry` 由 AppContext
   实例化、ScriptModule 构造 LuaScriptLibrary 时注入）。libs 里允许的静态真实对象
-  仅限一种形态：**进程一份、无生命周期、自注册表**（ParserHub 的 C ABI 表 /
+  仅限一种形态：**进程一份、无生命周期、自注册表**（ParserService 的 C ABI 表 /
   BuiltinPackStore），必须挂 `[静态纪律·合法]` 注释；
   有运行时生命周期的状态禁止放静态存储。
 - 历史遗留已清除：`IToolContribution` / 6 个 `I*Contribution` / `IToolPack` /
@@ -649,7 +649,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 - 录制**格式**（csv 增量追加 / NDF 落盘）是能力，作为 `exporter` 贡献登记进
   ToolboxHub（与 parser"怎么读"对称的"怎么写"）；
 - 录制**会话**（"正在录制到 xxx.ndf，已写 N 样本"）是运行态实例，进
-  `SinkRegistry`（委托泛型表），壳保留 start/stop/计数语义。
+  `SinkRegistry`（委托泛型表），工作台保留 start/stop/计数语义。
 - 意图面：`data.sink.start / data.sink.stop / data.sink.list`。
 
 ## 6. GUI：外壳 + 功能视图（两层）
@@ -659,7 +659,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 外壳**不设** `DockManager` / `RibbonManager` 这类中转类：
 第三方组件已提供对应能力，再包一层同名类只是转发。
-外壳只保留**一个绑定器**：
+外工作台只保留**一个绑定器**：
 
 ```text
 registry::ExtensionRegistry / ViewRegistry / MenuRegistry（纯数据：Ribbon 页/组、视图/容器、菜单项声明；面板/编辑器走 ViewRegistry 的 provider + 声明里的 area）
@@ -678,20 +678,20 @@ gui::Layout 与各 Part（唯一知道 SARibbon / ADS 的地方）
 - 业务 UI 随扩展装卸，app 骨架不动；
 - 第三方组件可整体替换，只改绑定器。
 
-### 槽容器：壳声明壳的，模块声明模块的
+### 槽容器：工作台声明工作台的，模块声明模块的
 
 注册表只承载 **RibbonPage / RibbonGroup** 两类有真实消费者的容器；逻辑区域
-（`ActivityBar / PrimarySidebar / SecondarySidebar / Panel / Editor`）是壳的代码常量
+（`ActivityBar / PrimarySidebar / SecondarySidebar / Panel / Editor`）是工作台的代码常量
 （`registry::Region` 枚举），**不进** slot 注册表。
 
-- **壳级容器**：文件 / 视图两页（外加暂留壳的开始聚合页）及其分组，声明在 host 层
+- **工作台级容器**：文件 / 视图两页（外加暂留工作台的开始聚合页）及其分组，声明在 host 层
   `host::shellContributes()`——一处声明，随 contributes 数据面 mount，headless 与 GUI 同一份。
 - **业务容器**：数据 / 绘图 / 脚本 / 协议 / 分析 / 报告等页与分组，由各模块在
   override `contributes()` 经声明式数据贡献 Ribbon 页/组（宿主统一灌回）；
-  壳不预置业务页。
+  工作台不预置业务页。
 
 历史教训（仍成立）：`contributes().ribbonPages/ribbonGroups` 幂等（先到者为准），若同一容器在 host 与 GUI
-两处声明，信息更全的那份会被静默丢弃。因此壳级容器只在 `ShellContributions` 一处；
+两处声明，信息更全的那份会被静默丢弃。因此工作台级容器只在 `ShellContributions` 一处；
 模块容器只在该模块 `onAttach` 一处。`test_architecture` 死槽检查钉死：注册表内
 kind 仅限 RibbonPage/RibbonGroup，旧 Dock/Canvas/Menu 槽与方位名槽归零。
 
@@ -709,7 +709,7 @@ gui/
     Layout / 各 Part          唯一知道 SARibbon / ADS 的地方
     ViewsService / EditorService / StatusbarService
                              工作台服务器实现（声明读回 + 创建摆放 + 状态推送），
-                             壳内注册进服务容器；模块按名取用，没有 UI 上下文门面
+                             工作台内注册进服务容器；模块按名取用，没有 UI 上下文门面
 
   views/                    通用绘图能力（将来抽成独立绘图库，类似 Qwt）
     plot/                    绘图画布 + 通道视图 —— 是**可独立复用的绘图库**，
@@ -743,7 +743,7 @@ modules/data/                     一个"数据"功能，物理聚合
   CMakeLists.txt                  在此把 headless / GUI 两类文件分开
 ```
 
-**一个反复出现的误区，在此钉死**：「DataModule 只是 UI 贡献者 / 是空壳，所以该搬去
+**一个反复出现的误区，在此钉死**：「DataModule 只是 UI 贡献者 / 是空工作台，所以该搬去
 `gui/` 或删掉」——这是拿**逻辑归类**去干涉**物理布局**，方向就错了。data 的非 UI 能力
 （load/reload/export/...）是宿主级 handler，UI 是专属视图，它们物理上仍同处
 `modules/data/`；逻辑归属由 CMake target 划分，headless 链不装载 GUI 那一半即可。
@@ -822,11 +822,11 @@ views->registerViewProvider("plot.workspace", createPlotWorkspacePanel);
 
 分工是本机制的核心：
 
-| 层                  | 载体                                     | 内容                                         | 谁可见                                    |
-| ------------------- | ---------------------------------------- | -------------------------------------------- | ----------------------------------------- |
-| **声明**（纯数据）  | `contributes.viewsContainers/views` 声明 | id / 标题 / 容器 area / 图标                 | 壳经 IViewsService 读回（启动期校验可见） |
-| **机制**（纯数据）  | `IViewsService` / `IEditorService`       | `QHash<viewId, 声明+工厂>`；QWidget 前置声明 | registry/workbench，谁都能调              |
-| **实现**（QWidget） | 扩展的**呈现层**                         | 真正的面板类，`installXxxViewFactories` 装配 | 仅 GUI                                    |
+| 层                  | 载体                                     | 内容                                         | 谁可见                                        |
+| ------------------- | ---------------------------------------- | -------------------------------------------- | --------------------------------------------- |
+| **声明**（纯数据）  | `contributes.viewsContainers/views` 声明 | id / 标题 / 容器 area / 图标                 | 工作台经 IViewsService 读回（启动期校验可见） |
+| **机制**（纯数据）  | `IViewsService` / `IEditorService`       | `QHash<viewId, 声明+工厂>`；QWidget 前置声明 | registry/workbench，谁都能调                  |
+| **实现**（QWidget） | 扩展的**呈现层**                         | 真正的面板类，`installXxxViewFactories` 装配 | 仅 GUI                                        |
 
 描述与实现用**同一个 id** 关联。扩展因此拆成两个产物：
 
@@ -884,10 +884,10 @@ QWidget *p = ui.openView("automotive.canBrowser");
    必须 `Fusion style + 全局 palette + 全局 QSS` 三管齐下，再给 SARibbon 单独设
    token QSS（它自绘、全局 QSS 压不住）。实测反例：只设 QSS 时画布与 ribbon 保持浅色。
 2. **主题走意图，且是系统级**。`theme.set/toggle/get` 由 GUI 装配期创建的 ThemeManager
-   以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `intentOp`，点击/脚本/回放
+   以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `commandId`，点击/脚本/回放
    同一条路径。headless 无此 handler，收到 `theme.*` 诚实报"无处理器"——主题是纯展示态，
    不该在无界面的 CLI 里造假实现。
-3. **生命周期归壳**。ThemeManager 的 QObject parent 是 `MainWindow`（壳内装配），与系统级
+3. **生命周期归工作台**。ThemeManager 的 QObject parent 是 `MainWindow`（工作台内装配），与系统级
    handler 同生共死；`themeChanged` 信号驱动 ribbon 换肤，主题状态写入 `app/theme`（SettingsStore，
    跨工作区）。
 
@@ -1015,7 +1015,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 - **gallery 是纯数据声明**：`UiAction` 加 `galleryGroup`（组名）与 `icon`（缩略图 id，
   值域 `plot/<kind>`，A2c 呈现侧归并后单一字段）等字符串字段，headless 可读、core 不碰
-  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，壳只按 id 查表。`RibbonPart` 按组把动作收进一个
+  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，工作台只按 id 查表。`RibbonPart` 按组把动作收进一个
   `SARibbonGallery`（单行模式 + IconOnly + 分组）。某个包卸载，图库项随动作一起消失。
 - **plot 类型 gallery**（`ribbon.group.home.plottype`）：12 种图型缩略图
   与"常用/曲线/地图3D/仪表"分组。缩略图绘制在 `application/gui/theme/PlotThumbnails`，
@@ -1076,10 +1076,10 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 
 ```text
 装配根（exe / application/app · application/bare · application/tools）
-  创建 AppContext + 装配层（WorkbenchServices / ExtensionService）；链接模块 + 壳；
-  持有产品 ProductSpec 实例
+  创建 AppContext + 装配层（WorkbenchServices / ExtensionService）；链接模块 + 工作台；
+  持有产品 ProductConfiguration 实例
   ↓                                        ↓（唯一允许链 L4 的一层）
-application/gui      ps_gui 壳（仅 GUI 进程，链接关：零 ps_module_*/ps_toolbox_*/ps_parser_*）
+application/gui      ps_gui 工作台（仅 GUI 进程，链接关：零 ps_module_*/ps_toolbox_*/ps_parser_*）
   shell/               外壳：MainWindow · ViewsService/EditorService · 对话框
   parts/               工作台部件：Layout（ADS 唯一持有者）· Ribbon · Activitybar · Sidebar · Panel · Editor · Statusbar · ViewPane
   views/               通用面板（属性 / 输出 / 问题 / 调试 / 诊断）
@@ -1100,26 +1100,26 @@ toolbox/             扩展（领域知识）：common / autopilot / automotive 
 也是 CLI 与 GUI 行为一致的前提。
 
 > **c8 链接关（契约 §11 / 验收 6）**：`ps_gui` 只依赖 libs 层 + Qt + fastplot，
-> 不链任何模块/工具箱/解析器；装配权在组合根，壳只接收已装配好的 Pack + ToolboxHub。
-> configure 期护栏见 `cmake/ShellLinkGuard.cmake`（同时罩 `ps_gui` 与裸壳
-> `ps_shell_bare`）。
+> 不链任何模块/工具箱/解析器；装配权在组合根，工作台只接收已装配好的 Pack + ToolboxHub。
+> configure 期护栏见 `cmake/WorkbenchLinkGuard.cmake`（同时罩 `ps_gui` 与空工作台
+> `ps_bare`）。
 >
-> **产品身份唯一来源 `registry::ProductSpec`**：产品 id、显示名、默认 Region 布局、
-> 模块清单由装配层填好注入壳；壳内无产品常量、无产品分支。完整产品与裸壳
-> （`ps_shell_bare`，空模块清单第二产品）共用同一份 `ps_gui`——换一份 spec 起第二套
-> 产品，壳代码零改动（验收 19/20）。
+> **产品身份唯一来源 `product::ProductConfiguration`**：产品 id、显示名、默认 Region 布局、
+> 模块清单由装配层填好注入工作台；工作台内无产品常量、无产品分支。完整产品与空工作台
+> （`ps_bare`，空模块清单第二产品）共用同一份 `ps_gui`——换一份 spec 起第二套
+> 产品，工作台代码零改动（验收 19/20）。
 >
-> **文案归属（19a/19b）**：`ProductSpec` 只装身份文案——`displayName`（窗口标题、关于页主名）、
-> `version`、`reportTitle`、`aboutText`（关于页用途说明）。壳拼装这些字段，不写死产品名或产品用途；
+> **文案归属（19a/19b）**：`ProductConfiguration` 只装身份文案——`displayName`（窗口标题、关于页主名）、
+> `version`、`reportTitle`、`aboutText`（关于页用途说明）。工作台拼装这些字段，不写死产品名或产品用途；
 > 第二份 spec 留空 `aboutText` 就不会带出第一份产品的用途描述。业务文案（Ribbon 页/组标题、
-> 命令标签、状态项文本）归各模块在 `onAttach` 声明，不进 `ProductSpec`，避免换产品时把业务词汇带走。
+> 命令标签、状态项文本）归各模块在 `onAttach` 声明，不进 `ProductConfiguration`，避免换产品时把业务词汇带走。
 >
 > **协议 UI 归属（D18a，已落地）**：`ProtocolInspectorDialog`、`ProtocolEditorDialog`
 > 住在 `modules/protocol/gui/`，由 `ps_module_protocol_gui` 呈现层编译；`gui/shell/` 零协议对话框，
-> `ps_gui` 不编译任何业务对话框。外壳只按动作 id 经 `DialogLauncherHub`（libs/registry）触发，
-> 不 include、不构造业务对话框；未注册（裸壳/headless）时启动器为 no-op。模块呈现层在各自 TU
+> `ps_gui` 不编译任何业务对话框。外工作台只按动作 id 经 `DialogService`（libs/registry）触发，
+> 不 include、不构造业务对话框；未注册（空工作台/headless）时启动器为 no-op。模块呈现层在各自 TU
 > 用 `PS_REGISTER_DIALOG_LAUNCHER` 自注册，启动器签名带 `QWidget* parent`、`AppContext&`、
-> `IIntentExecutor&`，模块不持有外壳指针。这与其他声明式登记面同构，壳与业务对话框双向解耦。
+> `IIntentExecutor&`，模块不持有外壳指针。这与其他声明式登记面同构，工作台与业务对话框双向解耦。
 >
 > 上述分层是机制视角。各目录的**定位、放什么/禁放什么、可依赖/禁依赖**以 [`LAYERS.md`](LAYERS.md) 为准——新增代码先在那里判归属。跨层依赖由 `cmake/LayerContractGuard.cmake` 在 configure 期强制，物理 include 边界由 `cmake/LibBoundaryGuard.cmake` 强制。
 
@@ -1136,10 +1136,10 @@ toolbox/             扩展（领域知识）：common / autopilot / automotive 
 | `foundation`    | `Result<T>`（统一错误传播）、`Events`（事件主题集中定义）                                                                                                              | 一切错误返回与跨层通知；禁止自造错误码体系、禁止字符串主题散落                                      |
 | `registry`      | `Registry<T,Key>`（唯一容器机制，保序）、`StaticRegistry`（启动期自注册）、`Contribution.h`（贡献契约：基类 + 6 类声明式贡献 + ToolPack）、`ToolboxHub`（包/贡献容器） | 任何"按 id 登记与查询"；运行态注册表一律委托泛型表；禁止手写 QHash 注册容器、禁止为声明式资产新建类 |
 | `intent`        | `Intent`（统一意图）、`IIntentExecutor`（统一执行契约）、`JobRecorder`（意图录制回放）                                                                                 | 一切功能入口与跨模块调用；禁止模块间直调、禁止旁路意图管道                                          |
-| `parser`        | `IMessageParser`（怎么读）、`IByteSource`（字节来源）、`ParserHub`                                                                                                     | 新格式 = 新解析器贡献；禁止在 handler 里 if-else 认后缀                                             |
+| `parser`        | `IMessageParser`（怎么读）、`IByteSource`（字节来源）、`ParserService`                                                                                                 | 新格式 = 新解析器贡献；禁止在 handler 里 if-else 认后缀                                             |
 | `protocol`      | psproto 文档模型、编译、编解码、Lua 脚本后端                                                                                                                           | 协议模板解析与校验一律走 ps_protocol；禁止复制解码规则                                              |
 | `dataset`       | `Dataset`（kernel 门面）、`DatasetHub`/`SourceHub`（运行态容器，委托泛型表）                                                                                           | 一切数据进出 kernel 的路径；禁止绕过门面直捅 Rust FFI                                               |
-| `context`       | `AppContext`（会话上下文）、`IngestPipeline`（入库）、`DerivedSeriesHub`、`ChannelTransformConfig`                                                                     | 派生/变换机制复用；禁止业务层私建派生账本                                                           |
+| `context`       | `AppContext`（会话上下文）、`IngestPipeline`（入库）、`DerivedSeriesStore`、`ChannelTransformConfig`                                                                   | 派生/变换机制复用；禁止业务层私建派生账本                                                           |
 | `uischema`      | 变换契约（能力位 + 自描述）、Form/Property/Marker schema                                                                                                               | 新算子先登记能力位；禁止无自描述的算子                                                              |
 | `fastplot`      | 视口/刻度/轴/曲线/仪表等绘图部件                                                                                                                                       | 画布宿主经 LOD 取数后喂 fastplot；禁止在部件里认数据/主题                                           |
 | `recording`     | Recorder / RecordingFormat / RecordingBackend / Sink                                                                                                                   | 流录制能力登记与组合；禁止各处自写落盘循环                                                          |
@@ -1181,18 +1181,18 @@ ai.status / ai.tools.list / ai.tool.call   （MCP 桥消费）
 
 铁律：**只实现底层有 API 支撑的能力，不造点了没反应的空按钮。**
 
-| 命令                           | 归属                                                                                        | 底层支撑                                               |
-| ------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `file.open` / `data.quickOpen` | `data.load`（已有）+ 开始页 `app.action.openData`（DataModule 贡献到壳声明的 home.data 组） | 格式驱动 + 摄取管道                                    |
-| `data.reload`                  | `data.reload`（宿主）                                                                       | `sources` + `data.load`，**稳定 id 保持数据集不换 id** |
-| `data.exportSnapshot`          | `data.export`（宿主）                                                                       | `Dataset::channel` 有界取数写 CSV                      |
-| `data.recent`                  | `data.recent`（宿主）+ `data.load` 成功自动记入                                             | `SettingsStore` 持久化                                 |
-| `data.clearCache`              | `data.clearCache`（宿主）                                                                   | `.psc` 缓存路径约定                                    |
-| `layout.save/import`           | 已有 `plot.layout.save/load`                                                                | —                                                      |
-| `protocol.inspect`             | 领域面板 `toolbox/<域>/gui/`（非 data 意图）                                                | —                                                      |
+| 命令                           | 归属                                                                                            | 底层支撑                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `file.open` / `data.quickOpen` | `data.load`（已有）+ 开始页 `app.action.openData`（DataModule 贡献到工作台声明的 home.data 组） | 格式驱动 + 摄取管道                                    |
+| `data.reload`                  | `data.reload`（宿主）                                                                           | `sources` + `data.load`，**稳定 id 保持数据集不换 id** |
+| `data.exportSnapshot`          | `data.export`（宿主）                                                                           | `Dataset::channel` 有界取数写 CSV                      |
+| `data.recent`                  | `data.recent`（宿主）+ `data.load` 成功自动记入                                                 | `SettingsStore` 持久化                                 |
+| `data.clearCache`              | `data.clearCache`（宿主）                                                                       | `.psc` 缓存路径约定                                    |
+| `layout.save/import`           | 已有 `plot.layout.save/load`                                                                    | —                                                      |
+| `protocol.inspect`             | 领域面板 `toolbox/<域>/gui/`（非 data 意图）                                                    | —                                                      |
 
 `DataModule.onAttach` 只把这些能力声明成 ribbon"数据"组的 action（纯数据，
-绑真实 intentOp），不自己实现、不碰 Widgets——headless/CLI 同样能执行这些意图。
+绑真实 commandId），不自己实现、不碰 Widgets——headless/CLI 同样能执行这些意图。
 
 ## 10. 明确不做
 
@@ -1229,7 +1229,7 @@ ai.status / ai.tools.list / ai.tool.call   （MCP 桥消费）
 - `script.files`（`PrimarySidebar`，脚本库）/ `script.editor`（中央页签，**按需创建**，
   不与画布争位）/ `script.debug`（`SecondarySidebar`，调用栈+变量+API 速查）/
   `script.console`（`Panel`，持久 VM REPL）；
-- 面板间协作零新机制：全部走 `InteractionHub` 的 viewAction 通道
+- 面板间协作零新机制：全部走 `ViewActionService` 的 viewAction 通道
   （`script.open/.new/.goto/.console.append/.debug.update/...`）。
 
 **引擎归 ScriptModule（层契约）**：`ps_module_script_gui` 禁止横向依赖
@@ -1249,7 +1249,7 @@ ai.status / ai.tools.list / ai.tool.call   （MCP 桥消费）
 - 暂停期 REPL：`debugEvaluate` 在**新协程**上求值（lua_newthread 会继承钩子，
   必须摘除；挂起的主线程栈不可再入，新协程是唯一正解），与主线程共享全局表；
 - Ribbon"脚本"页签：file（新建/打开）/ run（运行当前/调试运行）/ 控制台三组
-  动作，`intentOp` 留空走 viewAction 通道（按 action id 派发），与面板 F5/F7、
+  动作，`commandId` 留空走 viewAction 通道（按 action id 派发），与面板 F5/F7、
   脚本 `app.view(id)` 同一条路径；无 GUI 前台时报错明确。
 
 验收：`ps_test_lua_engine`（断点命中快照/三种单步/停止/暂停期 REPL 六组用例）+

@@ -1,16 +1,12 @@
 #include "AutomotivePack.h"
 
-#include "Contribution.h"
+#include "workbench/common/contributions/Contribution.h"
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-QString AutomotivePack::packId()
-{
-    return QStringLiteral("pack.automotive");
-}
+QString AutomotivePack::packId() { return QStringLiteral("pack.automotive"); }
 
 std::unique_ptr<Pack> AutomotivePack::build()
 {

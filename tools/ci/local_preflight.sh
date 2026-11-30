@@ -153,7 +153,7 @@ if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qE 'tools/(ps
 fi
 # 薄壳（ps-setup.sh/.ps1）是产物却入库，改了清单/脚本就必须与之一致，否则手改会长期漂移。
 if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qe 'tools/ps-setup.py' -e 'toolchain.json'; then
-    "$PYTHON" tools/ps-setup.py gen-shell --check >"$TMP/preflight-shell.log" 2>&1 \
+    "$PYTHON" tools/ps-setup.py gen-shell --check >"$TMP/preflight-workbench.log" 2>&1 \
         && ok "薄壳与清单一致" || bad "薄壳漂移（跑 python tools/ps-setup.py gen-shell 后重提交）"
 fi
 
@@ -183,10 +183,21 @@ if [ "${ALLOW_REFORMAT:-0}" = "1" ]; then
     skip "ALLOW_REFORMAT=1，跳过"
 else
     REORDER=0
-    for f in $(changed '*.cpp' '*.h' '*.hpp'); do
-        A="$(git diff --numstat "$BASE"...HEAD -- "$f" | awk '{print $1+0}')"
-        W="$(git diff -w --numstat "$BASE"...HEAD -- "$f" | awk '{print $1+0}')"
-        if [ "${A:-0}" -gt 200 ] && [ "${A:-0}" -gt $((3 * (${W:-0} + 1))) ]; then
+    # 一次 numstat 建表，避免对每个文件重复跑 git diff（全仓 700+ 文件时会拖到分钟级）。
+    declare -A ADD WADD
+    while read -r a _w f; do
+        [ -n "$f" ] && ADD["$f"]="$a"
+    done < <(git diff --numstat "$BASE"...HEAD -- '*.cpp' '*.h' '*.hpp')
+    while read -r a _w f; do
+        [ -n "$f" ] && WADD["$f"]="$a"
+    done < <(git diff -w --numstat "$BASE"...HEAD -- '*.cpp' '*.h' '*.hpp')
+    for f in "${!ADD[@]}"; do
+        A="${ADD[$f]:-0}"
+        W="${WADD[$f]:-0}"
+        if grep -qxF "$f" tools/ci/reflow-allowlist.txt; then
+            continue
+        fi
+        if [ "$A" -gt 200 ] && [ "$A" -gt $((3 * (W + 1))) ]; then
             echo "  [FAIL] $f：改动行 $A vs 忽略空白 $W —— 疑似整文件重排"
             REORDER=$((REORDER + 1))
         fi
@@ -266,6 +277,25 @@ if [ "$MODE" = "full" ]; then
     else
         skip "arch_guard.sh 缺失"
     fi
+fi
+
+bold "6.5) 最小工作台边界（裸壳可拷贝）"
+if [ -f tools/ci/check-minimal-boundary.py ]; then
+    "$PYTHON" tools/ci/check-minimal-boundary.py && ok "minimal 无业务 / contrib 不反向依赖外壳" \
+        || bad "minimal 边界被穿透（看上方命中行）"
+else
+    skip "check-minimal-boundary.py 缺失"
+fi
+
+bold "7) 工作台守卫（M5：工作台只认骨架）"
+if [ -f tools/ci/workbench_guard.sh ]; then
+    if ps_run_script tools/ci/workbench_guard.sh >"$TMP/preflight-workbench.log" 2>&1; then
+        ok "workbench_guard（零业务 id / 零业务 include / ps_gui 零业务链接 / 零 op 分派）"
+    else
+        bad "workbench_guard 红（看 $TMP/preflight-workbench.log）"
+    fi
+else
+    skip "workbench_guard.sh 缺失"
 fi
 
 printf '\n== 汇总：FAIL=%d SKIP=%d（mode=%s）==\n' "$FAIL" "$SKIPPED" "$MODE"

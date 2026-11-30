@@ -1,7 +1,7 @@
 # ArchitectureGuard.cmake —— 三条铁律的 configure 期硬守卫（A4a）。
 #
-# 与 LibBoundaryGuard / LayerContractGuard / ShellLinkGuard 互补：那三个查库边界、
-# 层契约、壳链接面；本守卫查**源码级 include 越界与文件夹归属**，专治"纸面合规、
+# 与 LibBoundaryGuard / LayerContractGuard / WorkbenchLinkGuard 互补：那三个查库边界、
+# 层契约、工作台链接面；本守卫查**源码级 include 越界与文件夹归属**，专治"纸面合规、
 # 源码偷编"的破口（如 LuaEditor 曾靠 ps_context 传递偷编 #include "Dataset.h"）。
 #
 # 违规一律 FATAL_ERROR——编译还没开始就红，不靠人工纪律。
@@ -20,17 +20,17 @@ endfunction()
 
 function(_ps_arch_guard_includes)
   # 规则表：目录 glob → 禁止的 include 正则 → 说明。
-  # 1) 裸壳：零业务 include（铁律1）
+  # 1) 空工作台：零业务 include（铁律1）
   # 2) 通用控件库 libs/widget：零业务 include（可给第三方复用）
   # 3) modules：不得 include toolbox/parser 容器头（铁律2）；IMessageParser.h 是抽象接口，合规
   set(_rules
-    "application/gui/shell/*|ExtensionRegistry[.]h|裸壳禁止 include 扩展注册表头（贡献由装配期注入）"
-    "application/gui/shell/*|Dataset[.]h|裸壳禁止 include Dataset.h（业务数据）"
-    "application/gui/shell/*|DatasetRegistry[.]h|裸壳禁止 include DatasetRegistry.h（业务数据）"
-    "application/gui/shell/*|SourceRegistry[.]h|裸壳禁止 include SourceRegistry.h（业务数据）"
-    "application/gui/shell/*|IngestPipeline[.]h|裸壳禁止 include IngestPipeline.h（业务摄取）"
-    "application/gui/shell/*|Transform[.]h|裸壳禁止 include Transform.h（业务变换）"
-    "application/gui/shell/*|IMessageParser[.]h|裸壳禁止 include 解析器接口"
+    "application/gui/shell/*|ExtensionRegistry[.]h|空工作台禁止 include 扩展注册表头（贡献由装配期注入）"
+    "application/gui/shell/*|Dataset[.]h|空工作台禁止 include Dataset.h（业务数据）"
+    "application/gui/shell/*|DatasetRegistry[.]h|空工作台禁止 include DatasetRegistry.h（业务数据）"
+    "application/gui/shell/*|SourceRegistry[.]h|空工作台禁止 include SourceRegistry.h（业务数据）"
+    "application/gui/shell/*|IngestPipeline[.]h|空工作台禁止 include IngestPipeline.h（业务摄取）"
+    "application/gui/shell/*|Transform[.]h|空工作台禁止 include Transform.h（业务变换）"
+    "application/gui/shell/*|IMessageParser[.]h|空工作台禁止 include 解析器接口"
     "application/gui/parts/*|ExtensionRegistry[.]h|Part 禁止 include 扩展注册表头（贡献由装配期注入）"
     "application/gui/parts/*|Dataset[.]h|Part 禁止 include Dataset.h（业务数据）"
     "application/gui/parts/*|DatasetRegistry[.]h|Part 禁止 include DatasetRegistry.h（业务数据）"
@@ -42,17 +42,17 @@ function(_ps_arch_guard_includes)
     "libs/widget/*|Dataset[.]h|通用控件库禁止 include Dataset.h（走能力注入采样）"
     "libs/widget/*|DatasetRegistry[.]h|通用控件库禁止 include DatasetRegistry.h"
     "libs/widget/*|SourceRegistry[.]h|通用控件库禁止 include SourceRegistry.h"
-    "libs/context/include/AppContext|DatasetRegistry[.]h|上下文壳 AppContext 禁止 include 数据集仓库头（A0 八.2）"
-    "libs/context/include/AppContext|SourceRegistry[.]h|上下文壳 AppContext 禁止 include 数据源仓库头（A0 八.2）"
-    "libs/context/include/AppContext|ExtensionRegistry[.]h|上下文壳 AppContext 禁止 include 扩展注册表头（A0 八.2）"
-    "libs/context/include/AppContext|Transform[.]h|上下文壳 AppContext 禁止 include 变换描述符头（A0 八.2）"
+    "libs/context/include/AppContext|DatasetRegistry[.]h|上下文工作台 AppContext 禁止 include 数据集仓库头（A0 八.2）"
+    "libs/context/include/AppContext|SourceRegistry[.]h|上下文工作台 AppContext 禁止 include 数据源仓库头（A0 八.2）"
+    "libs/context/include/AppContext|ExtensionRegistry[.]h|上下文工作台 AppContext 禁止 include 扩展注册表头（A0 八.2）"
+    "libs/context/include/AppContext|Transform[.]h|上下文工作台 AppContext 禁止 include 变换描述符头（A0 八.2）"
     "libs/workbench/include/*|DatasetRegistry[.]h|工作台接口层禁止 include 数据集仓库头（A0 八.2）"
     "libs/workbench/include/*|SourceRegistry[.]h|工作台接口层禁止 include 数据源仓库头（A0 八.2）"
     "libs/workbench/include/*|ExtensionRegistry[.]h|工作台接口层禁止 include 扩展注册表头（A0 八.2）"
     "libs/workbench/include/*|TransformHub[.]h|工作台接口层禁止 include 变换 hub 头（A0 八.2）"
     "libs/workbench/include/*|IngestPipeline[.]h|工作台接口层禁止 include 摄取管道头（A0 八.2）"
     "libs/workbench/include/*|Toolbox[.]h|工作台接口层禁止 include toolbox 头（A0 八.2）"
-    # 4) 上下文壳 AppContext：对外只开接口，禁止把业务 registry 头拉回来（A0 §八.2）；5) 工作台接口层同上。IngestOrchestrator 是 context 写入路径，保留 registry 形参但只做前置声明，不再 include 业务头
+    # 4) 上下文工作台 AppContext：对外只开接口，禁止把业务 registry 头拉回来（A0 §八.2）；5) 工作台接口层同上。IngestOrchestrator 是 context 写入路径，保留 registry 形参但只做前置声明，不再 include 业务头
     "application/modules/*|ExtensionRegistry[.]h|modules 禁止 include 扩展注册表头（贡献由装配期注入）"
   )
   foreach(_rule IN LISTS _rules)
@@ -75,41 +75,41 @@ function(_ps_arch_guard_includes)
 endfunction()
 
 function(_ps_arch_guard_folder_ownership)
-  # gui/shell 只允许壳自己的文件；业务对话框/业务控件一律归模块或 libs/widget。
+  # gui/shell 只允许工作台自己的文件；业务对话框/业务控件一律归模块或 libs/widget。
   # 用文件名黑名单（这些类已迁出，残留即归属错位）。
   set(_forbidden_names
     "ImportDialog" "ReportExporter" "LuaEditor" "ProtocolEditorDialog"
     "ProtocolInspectorDialog" "TransformEditorDialog" "TransformField"
     "FilterEditorDialog" "TransformScriptDialog")
   file(GLOB_RECURSE _shell_files
-    "${_PS_ARCH_GUARD_ROOT}/src/application/gui/shell/*.cpp"
-    "${_PS_ARCH_GUARD_ROOT}/src/application/gui/shell/*.h")
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/shell/*.cpp"
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/shell/*.h")
   foreach(_f IN LISTS _shell_files)
     get_filename_component(_name "${_f}" NAME_WE)
     if(_name IN_LIST _forbidden_names)
       message(FATAL_ERROR
-        "[架构守卫/归属] ${_f}\n  业务对话框/控件不得留在 gui/shell（裸壳零业务）。"
+        "[架构守卫/归属] ${_f}\n  业务对话框/控件不得留在 gui/shell（空工作台零业务）。"
         "应归 modules/<name>/gui 或 libs/widget。")
     endif()
   endforeach()
 endfunction()
 
-# 判据 6（A2b 壳层清债硬门）：
+# 判据 6（A2b 工作台层清债硬门）：
 #  1) gui 代码不得再出现槽位服务/旧槽位类型残留——读取走 ViewRegistry/MenuRegistry/StatusHub，
-#     Parts 自持状态；壳不再中转槽位。
+#     Parts 自持状态；工作台不再中转槽位。
 #  2) ShellBinder 重建/标题动作入口已退场：Part 在 contributes 变化时自刷新。
 #  3) 旧 ribbon/<page> 串已作废，MenuId 口径是 menubar/<pageId>。
 #  4) 除 MainWindow.cpp 外 shell/*.cpp 不得超 500 行（薄壳）。
 function(_ps_arch_guard_a2b_residue)
-  # 1) gui 壳层残留。
+  # 1) gui 工作台层残留。
   file(GLOB_RECURSE _gui_files
-    "${_PS_ARCH_GUARD_ROOT}/src/application/gui/*.cpp"
-    "${_PS_ARCH_GUARD_ROOT}/src/application/gui/*.h")
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/*.cpp"
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/*.h")
   set(_gui_residue "ISlotsService|IPanelsService|UiSlotHub|SlotKind|UiSlot|m_slots\\b")
   foreach(_f IN LISTS _gui_files)
     _ps_arch_strip_comments("${_f}" _scan)
     if(_scan MATCHES "${_gui_residue}")
-      message(FATAL_ERROR "[架构守卫/A2b残留] ${_f}\n  壳不再中转槽位；读取走 ViewRegistry/MenuRegistry/StatusHub，Parts 自持状态。\n  命中模式: ${_gui_residue}")
+      message(FATAL_ERROR "[架构守卫/A2b残留] ${_f}\n  工作台不再中转槽位；读取走 ViewRegistry/MenuRegistry/StatusHub，Parts 自持状态。\n  命中模式: ${_gui_residue}")
     endif()
   endforeach()
 
@@ -134,7 +134,7 @@ function(_ps_arch_guard_a2b_residue)
   endforeach()
 
   # 4) shell/*.cpp 行数硬门（MainWindow.cpp 豁免）。
-  file(GLOB _shell_cpps "${_PS_ARCH_GUARD_ROOT}/src/application/gui/shell/*.cpp")
+  file(GLOB _shell_cpps "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/shell/*.cpp")
   foreach(_f IN LISTS _shell_cpps)
     get_filename_component(_name "${_f}" NAME)
     if(_name STREQUAL "MainWindow.cpp")
@@ -179,7 +179,7 @@ function(ps_arch_guard_contract)
   _ps_arch_guard_includes()
   _ps_arch_guard_folder_ownership()
   _ps_arch_guard_retired_concepts()
-  # 清债落地后启用（判据6）：A2b 壳层清债硬门，gui 残留清完并反证后接回。
+  # 清债落地后启用（判据6）：A2b 工作台层清债硬门，gui 残留清完并反证后接回。
   # _ps_arch_guard_a2b_residue()
   message(STATUS "[架构守卫] 通过：include 黑名单 + 文件夹归属 + 退役概念无违规")
 endfunction()

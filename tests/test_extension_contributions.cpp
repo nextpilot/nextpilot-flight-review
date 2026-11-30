@@ -1,6 +1,6 @@
 // A8b-M1 contributes 契约单测：mount/unmount/owner 索引/find + 整批撤回。
 // 贡献面是唯一扩展注册表 ExtensionRegistry 的 contributes 属性（不是第二个宿主）——
-// 只链 ps_registry + Qt6::Core，验证 contributes 是纯数据表，不碰壳/命令层。
+// 只链 ps_registry + Qt6::Core，验证 contributes 是纯数据表，不碰工作台/命令层。
 
 #include "ExtensionRegistry.h"
 #include "ContributionParser.h"
@@ -15,17 +15,16 @@
 
 using namespace nextpilot::plotscope::registry;
 
-namespace
-{
+namespace {
 int g_failed = 0;
-#define CHECK(cond)                                                            \
-    do                                                                         \
-    {                                                                          \
-        if (!(cond))                                                           \
-        {                                                                      \
-            std::printf("FAIL line %d: %s\n", __LINE__, #cond);                \
-            ++g_failed;                                                        \
-        }                                                                      \
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            std::printf("FAIL line %d: %s\n", __LINE__, #cond);                                                        \
+            ++g_failed;                                                                                                \
+        }                                                                                                              \
     } while (0)
 
 ContributesDoc doc(const char *json, const QString &owner)
@@ -50,10 +49,11 @@ int main(int argc, char **argv)
     CHECK(onTree);
 
     // mount 两个 owner
-    CHECK(extensions.mountContribution(doc(R"({"commands":[{"command":"plot.new","title":"新建"}]})",
-                                           QStringLiteral("plot"))));
-    CHECK(extensions.mountContribution(doc(R"({"commands":[{"command":"data.open","title":"打开"}],"menus":{"commandPalette":[{"command":"data.open"}]}})",
-                                           QStringLiteral("data"))));
+    CHECK(extensions.mountContribution(
+        doc(R"({"commands":[{"command":"plot.new","title":"新建"}]})", QStringLiteral("plot"))));
+    CHECK(extensions.mountContribution(doc(
+        R"({"commands":[{"command":"data.open","title":"打开"}],"menus":{"commandPalette":[{"command":"data.open"}]}})",
+        QStringLiteral("data"))));
 
     CHECK(extensions.isContributionMounted(QStringLiteral("plot")));
     CHECK(extensions.isContributionMounted(QStringLiteral("data")));
@@ -75,7 +75,8 @@ int main(int argc, char **argv)
         "menus":{"view/title":[{"command":"view.open","when":"view == plot.props"}]},
         "colors":{"plot.cursor":{"dark":"#fff","light":"#000"}},
         "statusbar":[{"id":"plot.cursor.time","side":"right","priority":20}]
-    })", QStringLiteral("views.owner"))));
+    })",
+                                           QStringLiteral("views.owner"))));
     CHECK(extensions.contributedViewContainers().size() == 1);
     CHECK(extensions.contributedViewContainers().at(0).owner == QLatin1String("views.owner"));
     CHECK(extensions.contributedViews().size() == 1);
@@ -107,8 +108,8 @@ int main(int argc, char **argv)
     CHECK(extensions.contributedCommands().size() == 2); // 未增
 
     // 跨 owner 重复 id → 先到者保留 + 诊断
-    CHECK(extensions.mountContribution(doc(R"({"commands":[{"command":"data.open","title":"冒名"}]})",
-                                           QStringLiteral("evil"))));
+    CHECK(extensions.mountContribution(
+        doc(R"({"commands":[{"command":"data.open","title":"冒名"}]})", QStringLiteral("evil"))));
     const auto *kept = extensions.findCommand(QStringLiteral("data.open"));
     CHECK(kept != nullptr);
     CHECK(kept->title == QStringLiteral("打开")); // data 的先到者保留，evil 被跳过
@@ -135,18 +136,19 @@ int main(int argc, char **argv)
     {
         extensions.clearContributionDiagnostics();
         // 先到者 A 声明 web → 保留。
-        const char *jsonA = "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"A 的网页\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
+        const char *jsonA =
+            "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"A 的网页\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
         CHECK(extensions.mountContribution(doc(jsonA, QStringLiteral("ed.a"))));
         CHECK(extensions.contributedCustomEditors().size() == 1);
         // 后到者 B 声明同一 viewType → mount 成功但该条跳过，诊断含双方 owner。
-        const char *jsonB = "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"B 的网页\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
+        const char *jsonB =
+            "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"B 的网页\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
         CHECK(extensions.mountContribution(doc(jsonB, QStringLiteral("ed.b"))));
         CHECK(extensions.contributedCustomEditors().size() == 1); // 先到者保留
         CHECK(extensions.contributedCustomEditors().at(0).owner == QLatin1String("ed.a"));
         bool diagBoth = false;
         for (const auto &d : extensions.contributionDiagnostics())
-            if (d.keyPath.startsWith(QLatin1String("customEditors.")) &&
-                d.message.contains(QLatin1String("ed.a")) &&
+            if (d.keyPath.startsWith(QLatin1String("customEditors.")) && d.message.contains(QLatin1String("ed.a")) &&
                 d.message.contains(QLatin1String("ed.b")))
                 diagBoth = true;
         CHECK(diagBoth);
@@ -154,7 +156,8 @@ int main(int argc, char **argv)
         CHECK(extensions.unmountContribution(QStringLiteral("ed.a")));
         extensions.clearContributionDiagnostics();
         CHECK(extensions.unmountContribution(QStringLiteral("ed.b")));
-        const char *jsonB2 = "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"B 递补\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
+        const char *jsonB2 =
+            "{\"customEditors\":[{\"viewType\":\"web\",\"displayName\":\"B 递补\",\"selector\":[{\"mime\":\"text/html\"}]}]}";
         CHECK(extensions.mountContribution(doc(jsonB2, QStringLiteral("ed.b"))));
         CHECK(extensions.contributedCustomEditors().size() == 1);
         CHECK(extensions.contributedCustomEditors().at(0).owner == QLatin1String("ed.b"));

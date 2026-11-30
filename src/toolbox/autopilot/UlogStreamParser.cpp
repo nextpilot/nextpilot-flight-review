@@ -2,9 +2,8 @@
 
 #include "UlogParserSpi.h"
 
-
 #include "Dataset.h"
-#include "ParserHub.h"
+#include "ParserService.h"
 #include "ps_parser_spi.h"
 
 #include <QByteArray>
@@ -25,17 +24,14 @@
 using namespace nextpilot::plotscope::dataset;
 using namespace nextpilot::plotscope::parser;
 
-namespace nextpilot::plotscope::ext::ulog
-{
-namespace
-{
+namespace nextpilot::plotscope::ext::ulog {
+namespace {
 
 // ============================================================================
 // 以下协议解析算法复用自旧 extension：
 //   src/extensions/builtin/autopilot/datasources/ulog/UlogParser.cpp
 // 格式知识（magic / 段语义 / 类型解码 / 字段展平）逐字保留，未重新发明。
 // ============================================================================
-
 
 // ============================================================================
 // 以下协议解析算法复用自旧 extension：
@@ -45,16 +41,38 @@ namespace
 
 constexpr uint8_t kMagic[7] = {'U', 'L', 'o', 'g', 0x01, 0x12, 0x35};
 
-enum class Prim { I8, U8, I16, U16, I32, U32, I64, U64, F32, F64, Bool, Char };
+enum class Prim
+{
+    I8,
+    U8,
+    I16,
+    U16,
+    I32,
+    U32,
+    I64,
+    U64,
+    F32,
+    F64,
+    Bool,
+    Char
+};
 
 size_t primSize(Prim p)
 {
     switch (p)
     {
-    case Prim::I8: case Prim::U8: case Prim::Bool: case Prim::Char: return 1;
-    case Prim::I16: case Prim::U16: return 2;
-    case Prim::I32: case Prim::U32: case Prim::F32: return 4;
-    case Prim::I64: case Prim::U64: case Prim::F64: return 8;
+        case Prim::I8:
+        case Prim::U8:
+        case Prim::Bool:
+        case Prim::Char: return 1;
+        case Prim::I16:
+        case Prim::U16: return 2;
+        case Prim::I32:
+        case Prim::U32:
+        case Prim::F32: return 4;
+        case Prim::I64:
+        case Prim::U64:
+        case Prim::F64: return 8;
     }
     return 0;
 }
@@ -62,10 +80,9 @@ size_t primSize(Prim p)
 bool primFromName(const std::string &s, Prim &p)
 {
     static const std::map<std::string, Prim> table{
-        {"int8_t", Prim::I8}, {"uint8_t", Prim::U8}, {"int16_t", Prim::I16},
-        {"uint16_t", Prim::U16}, {"int32_t", Prim::I32}, {"uint32_t", Prim::U32},
-        {"int64_t", Prim::I64}, {"uint64_t", Prim::U64}, {"float", Prim::F32},
-        {"double", Prim::F64}, {"bool", Prim::Bool}, {"char", Prim::Char},
+        {"int8_t", Prim::I8},   {"uint8_t", Prim::U8},   {"int16_t", Prim::I16}, {"uint16_t", Prim::U16},
+        {"int32_t", Prim::I32}, {"uint32_t", Prim::U32}, {"int64_t", Prim::I64}, {"uint64_t", Prim::U64},
+        {"float", Prim::F32},   {"double", Prim::F64},   {"bool", Prim::Bool},   {"char", Prim::Char},
     };
     auto it = table.find(s);
     if (it == table.end())
@@ -80,50 +97,46 @@ bool readPrim(const uint8_t *b, size_t len, size_t off, Prim p, double &out)
         return false;
     switch (p)
     {
-    case Prim::I8: out = static_cast<double>(static_cast<int8_t>(b[off])); return true;
-    case Prim::U8: case Prim::Char: out = static_cast<double>(b[off]); return true;
-    case Prim::Bool: out = b[off] != 0 ? 1.0 : 0.0; return true;
-    case Prim::I16: out = static_cast<double>(static_cast<int16_t>(b[off] | (b[off + 1] << 8))); return true;
-    case Prim::U16: out = static_cast<double>(b[off] | (b[off + 1] << 8)); return true;
-    case Prim::I32:
-    {
-        const int32_t v = static_cast<int32_t>(static_cast<uint32_t>(b[off]) |
-            (uint32_t(b[off + 1]) << 8) | (uint32_t(b[off + 2]) << 16) | (uint32_t(b[off + 3]) << 24));
-        out = static_cast<double>(v);
-        return true;
-    }
-    case Prim::U32:
-        out = static_cast<double>(uint32_t(b[off]) | (uint32_t(b[off + 1]) << 8) |
-                                  (uint32_t(b[off + 2]) << 16) | (uint32_t(b[off + 3]) << 24));
-        return true;
-    case Prim::F32:
-    {
-        float v = 0;
-        std::memcpy(&v, b + off, 4);
-        out = static_cast<double>(v);
-        return true;
-    }
-    case Prim::I64:
-    {
-        int64_t v = 0;
-        std::memcpy(&v, b + off, 8);
-        out = static_cast<double>(v);
-        return true;
-    }
-    case Prim::U64:
-    {
-        uint64_t v = 0;
-        std::memcpy(&v, b + off, 8);
-        out = static_cast<double>(v);
-        return true;
-    }
-    case Prim::F64:
-    {
-        double v = 0;
-        std::memcpy(&v, b + off, 8);
-        out = v;
-        return true;
-    }
+        case Prim::I8: out = static_cast<double>(static_cast<int8_t>(b[off])); return true;
+        case Prim::U8:
+        case Prim::Char: out = static_cast<double>(b[off]); return true;
+        case Prim::Bool: out = b[off] != 0 ? 1.0 : 0.0; return true;
+        case Prim::I16: out = static_cast<double>(static_cast<int16_t>(b[off] | (b[off + 1] << 8))); return true;
+        case Prim::U16: out = static_cast<double>(b[off] | (b[off + 1] << 8)); return true;
+        case Prim::I32: {
+            const int32_t v = static_cast<int32_t>(static_cast<uint32_t>(b[off]) | (uint32_t(b[off + 1]) << 8) |
+                                                   (uint32_t(b[off + 2]) << 16) | (uint32_t(b[off + 3]) << 24));
+            out = static_cast<double>(v);
+            return true;
+        }
+        case Prim::U32:
+            out = static_cast<double>(uint32_t(b[off]) | (uint32_t(b[off + 1]) << 8) | (uint32_t(b[off + 2]) << 16) |
+                                      (uint32_t(b[off + 3]) << 24));
+            return true;
+        case Prim::F32: {
+            float v = 0;
+            std::memcpy(&v, b + off, 4);
+            out = static_cast<double>(v);
+            return true;
+        }
+        case Prim::I64: {
+            int64_t v = 0;
+            std::memcpy(&v, b + off, 8);
+            out = static_cast<double>(v);
+            return true;
+        }
+        case Prim::U64: {
+            uint64_t v = 0;
+            std::memcpy(&v, b + off, 8);
+            out = static_cast<double>(v);
+            return true;
+        }
+        case Prim::F64: {
+            double v = 0;
+            std::memcpy(&v, b + off, 8);
+            out = v;
+            return true;
+        }
     }
     return false;
 }
@@ -255,9 +268,8 @@ bool splitFormat(const std::string &text, std::string &name, std::vector<Field> 
     return true;
 }
 
-bool flatten(const std::map<std::string, std::vector<Field>> &formats, const std::string &name,
-             size_t off, const std::string &prefix, std::vector<Leaf> &out, size_t depth,
-             size_t &consumed)
+bool flatten(const std::map<std::string, std::vector<Field>> &formats, const std::string &name, size_t off,
+             const std::string &prefix, std::vector<Leaf> &out, size_t depth, size_t &consumed)
 {
     if (depth > 16)
         return false;
@@ -326,23 +338,65 @@ bool decodeParam(const uint8_t *p, size_t len, std::string &key, std::string &va
     auto str = [](auto v) { return std::to_string(v); };
     switch (ty)
     {
-    case 'b': if (dlen < 1) return false; value = std::to_string(static_cast<int8_t>(d[0])); return true;
-    case 'B': if (dlen < 1) return false; value = std::to_string(d[0]); return true;
-    case 'h': if (dlen < 2) return false; value = std::to_string(static_cast<int16_t>(d[0] | (d[1] << 8))); return true;
-    case 'H': if (dlen < 2) return false; value = std::to_string(d[0] | (d[1] << 8)); return true;
-    case 'i': if (dlen < 4) return false; value = str(static_cast<int32_t>(uint32_t(d[0]) | (uint32_t(d[1]) << 8) | (uint32_t(d[2]) << 16) | (uint32_t(d[3]) << 24))); return true;
-    case 'I': if (dlen < 4) return false; value = str(uint32_t(d[0]) | (uint32_t(d[1]) << 8) | (uint32_t(d[2]) << 16) | (uint32_t(d[3]) << 24)); return true;
-    case 'q': case 'Q':
-    {
-        if (dlen < 8) return false;
-        uint64_t v = 0;
-        std::memcpy(&v, d, 8);
-        value = std::to_string(ty == 'q' ? static_cast<int64_t>(v) : v);
-        return true;
-    }
-    case 'f': if (dlen < 4) return false; { float v = 0; std::memcpy(&v, d, 4); value = std::to_string(v); return true; }
-    case 'd': if (dlen < 8) return false; { double v = 0; std::memcpy(&v, d, 8); value = std::to_string(v); return true; }
-    default: return false;
+        case 'b':
+            if (dlen < 1)
+                return false;
+            value = std::to_string(static_cast<int8_t>(d[0]));
+            return true;
+        case 'B':
+            if (dlen < 1)
+                return false;
+            value = std::to_string(d[0]);
+            return true;
+        case 'h':
+            if (dlen < 2)
+                return false;
+            value = std::to_string(static_cast<int16_t>(d[0] | (d[1] << 8)));
+            return true;
+        case 'H':
+            if (dlen < 2)
+                return false;
+            value = std::to_string(d[0] | (d[1] << 8));
+            return true;
+        case 'i':
+            if (dlen < 4)
+                return false;
+            value = str(static_cast<int32_t>(uint32_t(d[0]) | (uint32_t(d[1]) << 8) | (uint32_t(d[2]) << 16) |
+                                             (uint32_t(d[3]) << 24)));
+            return true;
+        case 'I':
+            if (dlen < 4)
+                return false;
+            value = str(uint32_t(d[0]) | (uint32_t(d[1]) << 8) | (uint32_t(d[2]) << 16) | (uint32_t(d[3]) << 24));
+            return true;
+        case 'q':
+        case 'Q': {
+            if (dlen < 8)
+                return false;
+            uint64_t v = 0;
+            std::memcpy(&v, d, 8);
+            value = std::to_string(ty == 'q' ? static_cast<int64_t>(v) : v);
+            return true;
+        }
+        case 'f':
+            if (dlen < 4)
+                return false;
+            {
+                float v = 0;
+                std::memcpy(&v, d, 4);
+                value = std::to_string(v);
+                return true;
+            }
+        case 'd':
+            if (dlen < 8)
+                return false;
+            {
+                double v = 0;
+                std::memcpy(&v, d, 8);
+                value = std::to_string(v);
+                return true;
+            }
+        default: return false;
     }
 }
 
@@ -357,7 +411,8 @@ std::string readCString(const uint8_t *p, size_t len)
 std::string infoValue(const std::string &key, const uint8_t *p, size_t n)
 {
     if ((key.find("ver") != std::string::npos || key.find("revision") != std::string::npos ||
-         key.find("count") != std::string::npos || key.find("bits") != std::string::npos) && n >= 4)
+         key.find("count") != std::string::npos || key.find("bits") != std::string::npos) &&
+        n >= 4)
     {
         uint32_t v = 0;
         std::memcpy(&v, p, 4);
@@ -368,9 +423,11 @@ std::string infoValue(const std::string &key, const uint8_t *p, size_t n)
 
 void addInfo(std::vector<std::pair<std::string, std::string>> &out, const uint8_t *p, size_t n)
 {
-    if (n < 1) return;
+    if (n < 1)
+        return;
     const size_t kl = p[0];
-    if (n < 1 + kl) return;
+    if (n < 1 + kl)
+        return;
     const std::string key = readCString(p + 1, kl);
     out.emplace_back(key, infoValue(key, p + 1 + kl, n - 1 - kl));
 }
@@ -386,24 +443,35 @@ ValueType primToValueType(Prim p)
 {
     switch (p)
     {
-    case Prim::I8: return ValueType::I8;
-    case Prim::U8: case Prim::Char: return ValueType::U8;
-    case Prim::I16: return ValueType::I16;
-    case Prim::U16: return ValueType::U16;
-    case Prim::I32: return ValueType::I32;
-    case Prim::U32: return ValueType::U32;
-    case Prim::I64: return ValueType::I64;
-    case Prim::U64: return ValueType::U64;
-    case Prim::F32: return ValueType::F32;
-    case Prim::F64: return ValueType::F64;
-    case Prim::Bool: return ValueType::Bool;
+        case Prim::I8: return ValueType::I8;
+        case Prim::U8:
+        case Prim::Char: return ValueType::U8;
+        case Prim::I16: return ValueType::I16;
+        case Prim::U16: return ValueType::U16;
+        case Prim::I32: return ValueType::I32;
+        case Prim::U32: return ValueType::U32;
+        case Prim::I64: return ValueType::I64;
+        case Prim::U64: return ValueType::U64;
+        case Prim::F32: return ValueType::F32;
+        case Prim::F64: return ValueType::F64;
+        case Prim::Bool: return ValueType::Bool;
     }
     return ValueType::F64;
 }
 
 // 小数据元数据表（params/facts/events/dropouts）：量本身有界，攒完一次写出。
-struct KvRows { std::vector<std::pair<std::string, std::string>> rows; };
-struct EventRow { double t; uint8_t level; uint16_t tag; bool tagged; std::string text; };
+struct KvRows
+{
+    std::vector<std::pair<std::string, std::string>> rows;
+};
+struct EventRow
+{
+    double t;
+    uint8_t level;
+    uint16_t tag;
+    bool tagged;
+    std::string text;
+};
 
 // 单个数值列的一批缓冲：按原生类型存字节，values 指针直接交给 kernel。
 struct ColumnBuffer
@@ -427,24 +495,23 @@ struct ColumnBuffer
     {
         switch (type)
         {
-        case ValueType::F64: appendPod<double>(v); break;
-        case ValueType::F32: appendPod<float>(static_cast<float>(v)); break;
-        case ValueType::I64: appendPod<int64_t>(static_cast<int64_t>(v)); break;
-        case ValueType::U64: appendPod<uint64_t>(static_cast<uint64_t>(v)); break;
-        case ValueType::I32: appendPod<int32_t>(static_cast<int32_t>(v)); break;
-        case ValueType::U32: appendPod<uint32_t>(static_cast<uint32_t>(v)); break;
-        case ValueType::I16: appendPod<int16_t>(static_cast<int16_t>(v)); break;
-        case ValueType::U16: appendPod<uint16_t>(static_cast<uint16_t>(v)); break;
-        case ValueType::I8: appendPod<int8_t>(static_cast<int8_t>(v)); break;
-        case ValueType::U8: appendPod<uint8_t>(static_cast<uint8_t>(v)); break;
-        case ValueType::Bool: appendPod<uint8_t>(v != 0.0 ? 1 : 0); break;
-        case ValueType::Text: break; // D 段数值列不会出现 TEXT
+            case ValueType::F64: appendPod<double>(v); break;
+            case ValueType::F32: appendPod<float>(static_cast<float>(v)); break;
+            case ValueType::I64: appendPod<int64_t>(static_cast<int64_t>(v)); break;
+            case ValueType::U64: appendPod<uint64_t>(static_cast<uint64_t>(v)); break;
+            case ValueType::I32: appendPod<int32_t>(static_cast<int32_t>(v)); break;
+            case ValueType::U32: appendPod<uint32_t>(static_cast<uint32_t>(v)); break;
+            case ValueType::I16: appendPod<int16_t>(static_cast<int16_t>(v)); break;
+            case ValueType::U16: appendPod<uint16_t>(static_cast<uint16_t>(v)); break;
+            case ValueType::I8: appendPod<int8_t>(static_cast<int8_t>(v)); break;
+            case ValueType::U8: appendPod<uint8_t>(static_cast<uint8_t>(v)); break;
+            case ValueType::Bool: appendPod<uint8_t>(v != 0.0 ? 1 : 0); break;
+            case ValueType::Text: break; // D 段数值列不会出现 TEXT
         }
     }
 
 private:
-    template <typename T>
-    void appendPod(T v)
+    template <typename T> void appendPod(T v)
     {
         const char *p = reinterpret_cast<const char *>(&v);
         bytes.append(p, static_cast<qsizetype>(sizeof(T)));
@@ -456,9 +523,9 @@ struct StreamTable
 {
     std::string baseTopic;
     uint8_t multiId = 0;
-    QString tableName;                    // 首次 flush 时按 multiTopics 规则确定并缓存
+    QString tableName; // 首次 flush 时按 multiTopics 规则确定并缓存
     std::optional<size_t> tsOff;
-    std::vector<Leaf> leaves;             // 仅数值 leaf（hasPrim && keepValue）
+    std::vector<Leaf> leaves; // 仅数值 leaf（hasPrim && keepValue）
     QVector<ColumnBuffer> buffers;
     QVector<TimeNs> timeBuf;
     int filled = 0;
@@ -477,7 +544,6 @@ struct StreamTable
 // 产出端：流式 typed 缓冲 + appendFrame 灌入 Rust。
 // 协议解析算法不变，只把「攒满全量再建表」换成「满批即灌入、缓冲复用」。
 // ============================================================================
-
 
 // 单个数值列的一批缓冲：按原生类型存字节，values 指针直接交给 kernel。
 // ============================================================================
@@ -504,18 +570,18 @@ PsValueType toPsValueType(ValueType t)
 {
     switch (t)
     {
-    case ValueType::F64: return PS_VALUE_F64;
-    case ValueType::F32: return PS_VALUE_F32;
-    case ValueType::I64: return PS_VALUE_I64;
-    case ValueType::U64: return PS_VALUE_U64;
-    case ValueType::I32: return PS_VALUE_I32;
-    case ValueType::U32: return PS_VALUE_U32;
-    case ValueType::I16: return PS_VALUE_I16;
-    case ValueType::U16: return PS_VALUE_U16;
-    case ValueType::I8: return PS_VALUE_I8;
-    case ValueType::U8: return PS_VALUE_U8;
-    case ValueType::Bool: return PS_VALUE_BOOL;
-    case ValueType::Text: return PS_VALUE_TEXT;
+        case ValueType::F64: return PS_VALUE_F64;
+        case ValueType::F32: return PS_VALUE_F32;
+        case ValueType::I64: return PS_VALUE_I64;
+        case ValueType::U64: return PS_VALUE_U64;
+        case ValueType::I32: return PS_VALUE_I32;
+        case ValueType::U32: return PS_VALUE_U32;
+        case ValueType::I16: return PS_VALUE_I16;
+        case ValueType::U16: return PS_VALUE_U16;
+        case ValueType::I8: return PS_VALUE_I8;
+        case ValueType::U8: return PS_VALUE_U8;
+        case ValueType::Bool: return PS_VALUE_BOOL;
+        case ValueType::Text: return PS_VALUE_TEXT;
     }
     return PS_VALUE_F64;
 }
@@ -524,33 +590,31 @@ ValueType fromPsValueType(PsValueType t)
 {
     switch (t)
     {
-    case PS_VALUE_F64: return ValueType::F64;
-    case PS_VALUE_F32: return ValueType::F32;
-    case PS_VALUE_I64: return ValueType::I64;
-    case PS_VALUE_U64: return ValueType::U64;
-    case PS_VALUE_I32: return ValueType::I32;
-    case PS_VALUE_U32: return ValueType::U32;
-    case PS_VALUE_I16: return ValueType::I16;
-    case PS_VALUE_U16: return ValueType::U16;
-    case PS_VALUE_I8: return ValueType::I8;
-    case PS_VALUE_U8: return ValueType::U8;
-    case PS_VALUE_BOOL: return ValueType::Bool;
-    case PS_VALUE_TEXT: return ValueType::Text;
+        case PS_VALUE_F64: return ValueType::F64;
+        case PS_VALUE_F32: return ValueType::F32;
+        case PS_VALUE_I64: return ValueType::I64;
+        case PS_VALUE_U64: return ValueType::U64;
+        case PS_VALUE_I32: return ValueType::I32;
+        case PS_VALUE_U32: return ValueType::U32;
+        case PS_VALUE_I16: return ValueType::I16;
+        case PS_VALUE_U16: return ValueType::U16;
+        case PS_VALUE_I8: return ValueType::I8;
+        case PS_VALUE_U8: return ValueType::U8;
+        case PS_VALUE_BOOL: return ValueType::Bool;
+        case PS_VALUE_TEXT: return ValueType::Text;
     }
     return ValueType::F64;
 }
 
-bool flushTable(StreamTable &st, Emitter &out, const std::map<std::string, uint8_t> &multiTopics,
-                QString &err)
+bool flushTable(StreamTable &st, Emitter &out, const std::map<std::string, uint8_t> &multiTopics, QString &err)
 {
     if (st.filled <= 0)
         return true;
     if (st.tableName.isEmpty())
     {
         const uint8_t maxMulti = multiTopics.count(st.baseTopic) ? multiTopics.at(st.baseTopic) : 0;
-        const std::string suffix = maxMulti > 0
-            ? std::string(".") + (st.multiId < 10 ? "0" : "") + std::to_string(st.multiId)
-            : std::string();
+        const std::string suffix =
+            maxMulti > 0 ? std::string(".") + (st.multiId < 10 ? "0" : "") + std::to_string(st.multiId) : std::string();
         st.tableName = QString::fromStdString(st.baseTopic + suffix);
     }
     // 列的原生字节布局与 PsFrameColumn 同构（name/unit/type/values/nulls），
@@ -573,17 +637,16 @@ bool flushTable(StreamTable &st, Emitter &out, const std::map<std::string, uint8
         c.nulls = nullptr; // readPrim 失败写 NaN，kernel 统计天然忽略
         cols.push_back(c);
     }
-    if (!out.emitBatch(st.tableName, st.timeBuf.constData(), static_cast<uint32_t>(st.filled),
-                       cols, err))
+    if (!out.emitBatch(st.tableName, st.timeBuf.constData(), static_cast<uint32_t>(st.filled), cols, err))
         return false;
     st.filled = 0;
     for (ColumnBuffer &buf : st.buffers)
         buf.clear();
     return true;
 }
-bool writeTextTable(Emitter &out, const QString &table, const QVector<TimeNs> &timeNs,
-                    const QString &col0, const std::vector<std::string> &c0,
-                    const QString &col1, const std::vector<std::string> &c1, QString &err)
+bool writeTextTable(Emitter &out, const QString &table, const QVector<TimeNs> &timeNs, const QString &col0,
+                    const std::vector<std::string> &c0, const QString &col1, const std::vector<std::string> &c1,
+                    QString &err)
 {
     if (c0.empty())
         return true;
@@ -591,13 +654,29 @@ bool writeTextTable(Emitter &out, const QString &table, const QVector<TimeNs> &t
     store0.reserve(static_cast<qsizetype>(c0.size()));
     store1.reserve(static_cast<qsizetype>(c1.size()));
     QVector<const char *> p0, p1;
-    for (const auto &s : c0) { store0.push_back(QByteArray::fromStdString(s)); p0.push_back(store0.constLast().constData()); }
-    for (const auto &s : c1) { store1.push_back(QByteArray::fromStdString(s)); p1.push_back(store1.constLast().constData()); }
+    for (const auto &s : c0)
+    {
+        store0.push_back(QByteArray::fromStdString(s));
+        p0.push_back(store0.constLast().constData());
+    }
+    for (const auto &s : c1)
+    {
+        store1.push_back(QByteArray::fromStdString(s));
+        p1.push_back(store1.constLast().constData());
+    }
     const QByteArray n0 = col0.toUtf8();
     const QByteArray n1 = col1.toUtf8();
     std::vector<PsFrameColumn> cols(2);
-    cols[0].name = n0.constData(); cols[0].unit = ""; cols[0].type = PS_VALUE_TEXT; cols[0].values = p0.constData(); cols[0].nulls = nullptr;
-    cols[1].name = n1.constData(); cols[1].unit = ""; cols[1].type = PS_VALUE_TEXT; cols[1].values = p1.constData(); cols[1].nulls = nullptr;
+    cols[0].name = n0.constData();
+    cols[0].unit = "";
+    cols[0].type = PS_VALUE_TEXT;
+    cols[0].values = p0.constData();
+    cols[0].nulls = nullptr;
+    cols[1].name = n1.constData();
+    cols[1].unit = "";
+    cols[1].type = PS_VALUE_TEXT;
+    cols[1].values = p1.constData();
+    cols[1].nulls = nullptr;
     return out.emitBatch(table, timeNs.constData(), static_cast<uint32_t>(c0.size()), cols, err);
 }
 
@@ -630,8 +709,7 @@ struct UlogState
 };
 
 // 处理一个完整段（type + body）。返回 false 表示出错。
-bool handleSegment(UlogState &st, uint8_t ty, const uint8_t *p, uint16_t size, Emitter &out,
-                   QString &err)
+bool handleSegment(UlogState &st, uint8_t ty, const uint8_t *p, uint16_t size, Emitter &out, QString &err)
 {
     auto &formats = st.formats;
     auto &tables = st.tables;
@@ -644,161 +722,166 @@ bool handleSegment(UlogState &st, uint8_t ty, const uint8_t *p, uint16_t size, E
     auto &dropouts = st.dropouts;
     auto &lastTimestamp = st.lastTimestamp;
 
-        // F：格式定义
-        if (ty == 'F')
+    // F：格式定义
+    if (ty == 'F')
+    {
+        std::string text(reinterpret_cast<const char *>(p), size);
+        std::string name;
+        std::vector<Field> fields;
+        if (splitFormat(text, name, fields))
+            formats[name] = std::move(fields);
+    }
+    // A：订阅（msgId -> topic + 字段展平）
+    else if (ty == 'A' && size >= 3)
+    {
+        const uint8_t multiId = p[0];
+        const uint16_t msgId = static_cast<uint16_t>(p[1] | (p[2] << 8));
+        const std::string name = readCString(p + 3, size - 3);
+        auto fit = formats.find(name);
+        if (fit == formats.end())
+            return true;
+        std::vector<Leaf> leaves;
+        size_t consumed = 0;
+        if (!flatten(formats, name, 0, "", leaves, 0, consumed))
+            return true;
+        std::optional<size_t> tsOff;
+        for (const Leaf &l : leaves)
+            if (l.path == "timestamp" && l.hasPrim && l.prim == Prim::U64)
+            {
+                tsOff = l.off;
+                break;
+            }
+        if (!tsOff)
+            return true;
+        if (byTopic.count({name, multiId}))
+            return true;
+
+        StreamTable st;
+        st.baseTopic = name;
+        st.multiId = multiId;
+        for (const Leaf &l : leaves)
+            if (l.hasPrim && l.keepValue)
+                st.leaves.push_back(l);
+        if (st.leaves.empty())
+            return true;
+        st.init(tsOff);
+        const size_t idx = tables.size();
+        byTopic[{name, multiId}] = idx;
+        byId[msgId] = idx;
+        multiTopics[name] = std::max(multiTopics[name], multiId);
+        tables.push_back(std::move(st));
+    }
+    // D：数值数据 —— 流式灌入，不在 C++ 攒全量
+    else if (ty == 'D' && size >= 2)
+    {
+        const uint16_t msgId = static_cast<uint16_t>(p[0] | (p[1] << 8));
+        auto bit = byId.find(msgId);
+        if (bit == byId.end())
+            return true;
+        StreamTable &st = tables[bit->second];
+        const uint8_t *payload = p + 2;
+        const size_t plen = size - 2;
+        uint64_t tsUs = 0;
+        if (!st.tsOff || !readTimestampUs(payload, plen, *st.tsOff, tsUs))
+            return true;
+        lastTimestamp = static_cast<double>(tsUs) / 1e6; // 秒视图（UI）保持微秒原生
+        // ULog 时间戳原生为微秒，内部时间轴统一纳秒：×1000。
+        st.timeBuf[st.filled] = static_cast<TimeNs>(tsUs) * 1000;
+        for (size_t k = 0; k < st.leaves.size(); ++k)
         {
-            std::string text(reinterpret_cast<const char *>(p), size);
-            std::string name;
-            std::vector<Field> fields;
-            if (splitFormat(text, name, fields))
-                formats[name] = std::move(fields);
+            const Leaf &l = st.leaves[k];
+            double v = std::numeric_limits<double>::quiet_NaN();
+            readPrim(payload, plen, l.off, l.prim, v);
+            st.buffers[static_cast<qsizetype>(k)].append(v);
         }
-        // A：订阅（msgId -> topic + 字段展平）
-        else if (ty == 'A' && size >= 3)
+        ++st.filled;
+        if (st.filled == kChunkRows)
         {
-            const uint8_t multiId = p[0];
-            const uint16_t msgId = static_cast<uint16_t>(p[1] | (p[2] << 8));
-            const std::string name = readCString(p + 3, size - 3);
-            auto fit = formats.find(name);
-            if (fit == formats.end())
-                return true;
-            std::vector<Leaf> leaves;
-            size_t consumed = 0;
-            if (!flatten(formats, name, 0, "", leaves, 0, consumed))
-                return true;
-            std::optional<size_t> tsOff;
-            for (const Leaf &l : leaves)
-                if (l.path == "timestamp" && l.hasPrim && l.prim == Prim::U64)
+            if (!flushTable(st, out, multiTopics, err))
+            {
+                return false;
+            }
+        }
+    }
+    // P/Q：参数（小数据）
+    else if (ty == 'P' || ty == 'Q')
+    {
+        std::string key, value;
+        if (decodeParam(p, size, key, value))
+        {
+            bool found = false;
+            auto &target = params.rows;
+            for (auto &kv : target)
+                if (kv.first == key)
                 {
-                    tsOff = l.off;
+                    kv.second = value;
+                    found = true;
                     break;
                 }
-            if (!tsOff)
-                return true;
-            if (byTopic.count({name, multiId}))
-                return true;
-
-            StreamTable st;
-            st.baseTopic = name;
-            st.multiId = multiId;
-            for (const Leaf &l : leaves)
-                if (l.hasPrim && l.keepValue)
-                    st.leaves.push_back(l);
-            if (st.leaves.empty())
-                return true;
-            st.init(tsOff);
-            const size_t idx = tables.size();
-            byTopic[{name, multiId}] = idx;
-            byId[msgId] = idx;
-            multiTopics[name] = std::max(multiTopics[name], multiId);
-            tables.push_back(std::move(st));
+            if (!found)
+                target.emplace_back(key, value);
         }
-        // D：数值数据 —— 流式灌入，不在 C++ 攒全量
-        else if (ty == 'D' && size >= 2)
-        {
-            const uint16_t msgId = static_cast<uint16_t>(p[0] | (p[1] << 8));
-            auto bit = byId.find(msgId);
-            if (bit == byId.end())
-                return true;
-            StreamTable &st = tables[bit->second];
-            const uint8_t *payload = p + 2;
-            const size_t plen = size - 2;
-            uint64_t tsUs = 0;
-            if (!st.tsOff || !readTimestampUs(payload, plen, *st.tsOff, tsUs))
-                return true;
-            lastTimestamp = static_cast<double>(tsUs) / 1e6; // 秒视图（UI）保持微秒原生
-            // ULog 时间戳原生为微秒，内部时间轴统一纳秒：×1000。
-            st.timeBuf[st.filled] = static_cast<TimeNs>(tsUs) * 1000;
-            for (size_t k = 0; k < st.leaves.size(); ++k)
-            {
-                const Leaf &l = st.leaves[k];
-                double v = std::numeric_limits<double>::quiet_NaN();
-                readPrim(payload, plen, l.off, l.prim, v);
-                st.buffers[static_cast<qsizetype>(k)].append(v);
-            }
-            ++st.filled;
-            if (st.filled == kChunkRows)
-            {
-                if (!flushTable(st, out, multiTopics, err))
-                {
-                    return false;
-                }
-            }
-        }
-        // P/Q：参数（小数据）
-        else if (ty == 'P' || ty == 'Q')
-        {
-            std::string key, value;
-            if (decodeParam(p, size, key, value))
-            {
-                bool found = false;
-                auto &target = params.rows;
-                for (auto &kv : target)
-                    if (kv.first == key) { kv.second = value; found = true; break; }
-                if (!found)
-                    target.emplace_back(key, value);
-            }
-        }
-        // I/M：文件级事实（小数据）
-        else if (ty == 'I')
-        {
-            addInfo(facts.rows, p, size);
-        }
-        else if (ty == 'M')
-        {
-            if (size >= 1) addInfo(facts.rows, p + 1, size - 1);
-        }
-        // L/C：文本事件（小数据）
-        else if (ty == 'L' && size >= 9)
-        {
-            EventRow e{};
-            e.level = p[0];
-            uint64_t ts = 0;
-            std::memcpy(&ts, p + 1, 8);
-            e.t = static_cast<double>(ts) / 1e6;
-            lastTimestamp = e.t;
-            e.text = readCString(p + 9, size - 9);
-            events.push_back(std::move(e));
-        }
-        else if (ty == 'C' && size >= 11)
-        {
-            EventRow e{};
-            e.level = p[0];
-            std::memcpy(&e.tag, p + 1, 2);
-            uint64_t ts = 0;
-            std::memcpy(&ts, p + 3, 8);
-            e.t = static_cast<double>(ts) / 1e6;
-            lastTimestamp = e.t;
-            e.text = readCString(p + 11, size - 11);
-            e.tagged = true;
-            events.push_back(std::move(e));
-        }
-        // O：数据丢失（小数据）
-        else if (ty == 'O' && size >= 10)
-        {
-            uint64_t ts = 0;
-            uint16_t dur = 0;
-            std::memcpy(&ts, p, 8);
-            std::memcpy(&dur, p + 8, 2);
-            dropouts.emplace_back(static_cast<double>(ts) / 1e6, dur);
-        }
-        // R：取消订阅
-        else if (ty == 'R' && size >= 2)
-        {
-            const uint16_t msgId = static_cast<uint16_t>(p[0] | (p[1] << 8));
-            byId.erase(msgId);
-        }
+    }
+    // I/M：文件级事实（小数据）
+    else if (ty == 'I')
+    {
+        addInfo(facts.rows, p, size);
+    }
+    else if (ty == 'M')
+    {
+        if (size >= 1)
+            addInfo(facts.rows, p + 1, size - 1);
+    }
+    // L/C：文本事件（小数据）
+    else if (ty == 'L' && size >= 9)
+    {
+        EventRow e{};
+        e.level = p[0];
+        uint64_t ts = 0;
+        std::memcpy(&ts, p + 1, 8);
+        e.t = static_cast<double>(ts) / 1e6;
+        lastTimestamp = e.t;
+        e.text = readCString(p + 9, size - 9);
+        events.push_back(std::move(e));
+    }
+    else if (ty == 'C' && size >= 11)
+    {
+        EventRow e{};
+        e.level = p[0];
+        std::memcpy(&e.tag, p + 1, 2);
+        uint64_t ts = 0;
+        std::memcpy(&ts, p + 3, 8);
+        e.t = static_cast<double>(ts) / 1e6;
+        lastTimestamp = e.t;
+        e.text = readCString(p + 11, size - 11);
+        e.tagged = true;
+        events.push_back(std::move(e));
+    }
+    // O：数据丢失（小数据）
+    else if (ty == 'O' && size >= 10)
+    {
+        uint64_t ts = 0;
+        uint16_t dur = 0;
+        std::memcpy(&ts, p, 8);
+        std::memcpy(&dur, p + 8, 2);
+        dropouts.emplace_back(static_cast<double>(ts) / 1e6, dur);
+    }
+    // R：取消订阅
+    else if (ty == 'R' && size >= 2)
+    {
+        const uint16_t msgId = static_cast<uint16_t>(p[0] | (p[1] << 8));
+        byId.erase(msgId);
+    }
 
     return true;
 }
-
 
 // 喂字节 / 收尾（SPI 与旧路径共用）。
 bool feedUlogBytes(UlogState &st, const uint8_t *data, uint32_t size, Emitter &out, QString &err);
 bool finishUlogBytes(UlogState &st, Emitter &out, QString &err);
 
 // ---------------------------------------------------------------------------
-// SPI 包装：把 ULog 以标准解析器的身份暴露给 ParserHub。
+// SPI 包装：把 ULog 以标准解析器的身份暴露给 ParserService。
 //
 // 归并的支点（AGENTS.md §3 P0-1）：
 //   ng 曾有两条数据通路并存——
@@ -810,8 +893,6 @@ bool finishUlogBytes(UlogState &st, Emitter &out, QString &err);
 //     · 读字节的同时旁路到录制器（raw/mcap 多路录制）。
 // 格式解析本体与旧路径共用——**只有一份实现**。
 // ---------------------------------------------------------------------------
-
-
 
 // SPI 实例的上下文。
 struct UlogCtx
@@ -826,8 +907,8 @@ struct SpiEmitter final : Emitter
 {
     const PsParserSink *sink = nullptr;
 
-    bool emitBatch(const QString &table, const int64_t *timeNs, uint32_t rows,
-                   const std::vector<PsFrameColumn> &cols, QString &err) override
+    bool emitBatch(const QString &table, const int64_t *timeNs, uint32_t rows, const std::vector<PsFrameColumn> &cols,
+                   QString &err) override
     {
         if (!sink || !sink->frame_batch)
             return true;
@@ -855,13 +936,9 @@ void *ulogCreate()
     return ctx;
 }
 
-void ulogDestroy(void *p)
-{
-    delete static_cast<UlogCtx *>(p);
-}
+void ulogDestroy(void *p) { delete static_cast<UlogCtx *>(p); }
 
-int32_t ulogFeed(void *p, const uint8_t *data, uint32_t size, const PsParserSink *sink,
-                  PsError *err)
+int32_t ulogFeed(void *p, const uint8_t *data, uint32_t size, const PsParserSink *sink, PsError *err)
 {
     auto *ctx = static_cast<UlogCtx *>(p);
     if (!ctx)
@@ -927,15 +1004,13 @@ int32_t ulogSniff(void *, const uint8_t *data, uint32_t size)
 
 const PsParserInfo *ulogInfo(void *)
 {
-    static const PsParserInfo info = {
-        PS_PARSER_ABI_VERSION,
-        "ulog",
-        "ULog (ArduPilot)",
-        ".ulg,.ulog",
-        1,  // can_sniff
-        1,  // streaming（段式，可增量喂）
-        {0, 0}
-    };
+    static const PsParserInfo info = {PS_PARSER_ABI_VERSION,
+                                      "ulog",
+                                      "ULog (ArduPilot)",
+                                      ".ulg,.ulog",
+                                      1, // can_sniff
+                                      1, // streaming（段式，可增量喂）
+                                      {0, 0}};
     return &info;
 }
 
@@ -951,8 +1026,6 @@ const PsParserVtable g_ulogVtable = {
     ulogInfo,
     nullptr // capabilities
 };
-
-
 
 // 收尾：把元数据小表（params/facts/events/dropouts）吐出去。
 bool flushMetaTables(UlogState &st, Emitter &out, QString &err)
@@ -975,9 +1048,8 @@ bool flushMetaTables(UlogState &st, Emitter &out, QString &err)
             names.push_back(params.rows[i].first);
             values.push_back(params.rows[i].second);
         }
-        if (!writeTextTable(out, QStringLiteral("params"), t,
-                            QStringLiteral("name"), names,
-                            QStringLiteral("value"), values, err))
+        if (!writeTextTable(out, QStringLiteral("params"), t, QStringLiteral("name"), names, QStringLiteral("value"),
+                            values, err))
             return false;
     }
     if (!facts.rows.empty())
@@ -990,9 +1062,8 @@ bool flushMetaTables(UlogState &st, Emitter &out, QString &err)
             keys.push_back(facts.rows[i].first);
             values.push_back(facts.rows[i].second);
         }
-        if (!writeTextTable(out, QStringLiteral("facts"), t,
-                            QStringLiteral("key"), keys,
-                            QStringLiteral("value"), values, err))
+        if (!writeTextTable(out, QStringLiteral("facts"), t, QStringLiteral("key"), keys, QStringLiteral("value"),
+                            values, err))
             return false;
     }
 
@@ -1016,10 +1087,23 @@ bool flushMetaTables(UlogState &st, Emitter &out, QString &err)
             textStore.push_back(QByteArray::fromStdString(events[i].text));
             textPtrs.push_back(textStore.constLast().constData());
         }
-        eventsCols[0].name = "level"; eventsCols[0].unit = ""; eventsCols[0].type = PS_VALUE_U8; eventsCols[0].values = levelBytes.constData(); eventsCols[0].nulls = nullptr;
-        eventsCols[1].name = "tag"; eventsCols[1].unit = ""; eventsCols[1].type = PS_VALUE_U16; eventsCols[1].values = tagBytes.constData(); eventsCols[1].nulls = nullptr;
-        eventsCols[2].name = "text"; eventsCols[2].unit = ""; eventsCols[2].type = PS_VALUE_TEXT; eventsCols[2].values = textPtrs.constData(); eventsCols[2].nulls = nullptr;
-        if (!out.emitBatch(QStringLiteral("events"), t.constData(), static_cast<uint32_t>(events.size()), eventsCols, err))
+        eventsCols[0].name = "level";
+        eventsCols[0].unit = "";
+        eventsCols[0].type = PS_VALUE_U8;
+        eventsCols[0].values = levelBytes.constData();
+        eventsCols[0].nulls = nullptr;
+        eventsCols[1].name = "tag";
+        eventsCols[1].unit = "";
+        eventsCols[1].type = PS_VALUE_U16;
+        eventsCols[1].values = tagBytes.constData();
+        eventsCols[1].nulls = nullptr;
+        eventsCols[2].name = "text";
+        eventsCols[2].unit = "";
+        eventsCols[2].type = PS_VALUE_TEXT;
+        eventsCols[2].values = textPtrs.constData();
+        eventsCols[2].nulls = nullptr;
+        if (!out.emitBatch(QStringLiteral("events"), t.constData(), static_cast<uint32_t>(events.size()), eventsCols,
+                           err))
             return false;
     }
     if (!dropouts.empty())
@@ -1034,8 +1118,13 @@ bool flushMetaTables(UlogState &st, Emitter &out, QString &err)
             durBytes.append(reinterpret_cast<const char *>(&d), 2);
         }
         std::vector<PsFrameColumn> cols(1);
-        cols[0].name = "duration"; cols[0].unit = ""; cols[0].type = PS_VALUE_U16; cols[0].values = durBytes.constData(); cols[0].nulls = nullptr;
-        if (!out.emitBatch(QStringLiteral("dropouts"), t.constData(), static_cast<uint32_t>(dropouts.size()), cols, err))
+        cols[0].name = "duration";
+        cols[0].unit = "";
+        cols[0].type = PS_VALUE_U16;
+        cols[0].values = durBytes.constData();
+        cols[0].nulls = nullptr;
+        if (!out.emitBatch(QStringLiteral("dropouts"), t.constData(), static_cast<uint32_t>(dropouts.size()), cols,
+                           err))
             return false;
     }
 
@@ -1169,8 +1258,8 @@ bool parseUlogStream(const QString &path, Dataset &ds, QString &err)
         const qint64 n = file.read(buf.data(), buf.size());
         if (n <= 0)
             break;
-        if (!feedUlogBytes(st, reinterpret_cast<const uint8_t *>(buf.constData()),
-                           static_cast<uint32_t>(n), datasetEmitter, err))
+        if (!feedUlogBytes(st, reinterpret_cast<const uint8_t *>(buf.constData()), static_cast<uint32_t>(n),
+                           datasetEmitter, err))
         {
             file.close();
             return false;
@@ -1182,37 +1271,23 @@ bool parseUlogStream(const QString &path, Dataset &ds, QString &err)
 
 const PsParserInfo &parserInfo()
 {
-    static const PsParserInfo info = {
-        PS_PARSER_ABI_VERSION,
-        "ulog",
-        "ULog (ArduPilot)",
-        ".ulg,.ulog",
-        1,
-        1,
-        {0, 0}
-    };
+    static const PsParserInfo info = {PS_PARSER_ABI_VERSION, "ulog", "ULog (ArduPilot)", ".ulg,.ulog", 1, 1, {0, 0}};
     return info;
 }
 
-const PsParserVtable *parserVtable()
-{
-    return &g_ulogVtable;
-}
+const PsParserVtable *parserVtable() { return &g_ulogVtable; }
 
 } // namespace nextpilot::plotscope::ext::ulog
 
-// 编译期自注册：ULog 以标准 SPI 解析器的身份进入 ParserHub。
+// 编译期自注册：ULog 以标准 SPI 解析器的身份进入 ParserService。
 // 宿主于是能用统一管道（Source → IngestPipeline → parser）处理它，
 // 而不必为它单独写一条数据通路。
-namespace
-{
+namespace {
 struct UlogParserRegistration
 {
     static const PsParserInfo &parserInfo() { return nextpilot::plotscope::ext::ulog::parserInfo(); }
     static const PsParserVtable *parserVtable() { return nextpilot::plotscope::ext::ulog::parserVtable(); }
 };
-const bool g_ulogParserReg_ =
-    ::nextpilot::plotscope::parser::ParserHub::registerParser(UlogParserRegistration::parserInfo(),
-                                               UlogParserRegistration::parserVtable(),
-                                               QStringLiteral("builtin"));
+const bool g_ulogParserReg_ = ::nextpilot::plotscope::parser::ParserService::registerParser(
+    UlogParserRegistration::parserInfo(), UlogParserRegistration::parserVtable(), QStringLiteral("builtin"));
 }

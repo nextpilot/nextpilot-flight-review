@@ -1,17 +1,13 @@
 #include "ApbinPack.h"
 
-#include "Contribution.h"
+#include "workbench/common/contributions/Contribution.h"
 #include "ApbinFormatParser.h"
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-QString ApbinPack::packId()
-{
-    return QStringLiteral("pack.apbin");
-}
+QString ApbinPack::packId() { return QStringLiteral("pack.apbin"); }
 
 std::unique_ptr<Pack> ApbinPack::build()
 {

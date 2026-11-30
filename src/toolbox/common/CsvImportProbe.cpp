@@ -8,17 +8,13 @@
 
 #include <algorithm>
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 namespace {
 
-constexpr int kProbeMaxLines = 64;   // 只读前 64 行，足够探测且内存有界
-constexpr int kPreviewRows = 8;      // 预览最多 8 行
+constexpr int kProbeMaxLines = 64; // 只读前 64 行，足够探测且内存有界
+constexpr int kPreviewRows = 8;    // 预览最多 8 行
 
-QString trim(const QString &s)
-{
-    return s.trimmed();
-}
+QString trim(const QString &s) { return s.trimmed(); }
 
 // 按分隔符切一行（支持双引号包裹与 "" 转义）。
 QStringList splitLine(const QString &line, QChar sep)
@@ -163,8 +159,8 @@ QJsonObject CsvImportProbe::probe(const QString &path)
     DelimiterGuess guess = detectDelimiter(lines.first());
     const QStringList firstParts = splitLine(lines.first(), guess.delimiter);
     if (firstParts.size() < 2)
-        return QJsonObject{{QStringLiteral("error"),
-                            QStringLiteral("只切出 %1 列，分隔符可能选错了").arg(firstParts.size())}};
+        return QJsonObject{
+            {QStringLiteral("error"), QStringLiteral("只切出 %1 列，分隔符可能选错了").arg(firstParts.size())}};
 
     // 表头判断：某格非空且是 text → 认为是表头。
     bool hasHeader = false;
@@ -212,16 +208,18 @@ QJsonObject CsvImportProbe::probe(const QString &path)
             if (ci >= cells.size())
                 continue;
             const QString k = cellKind(cells.at(ci).toString());
-            if (k == QStringLiteral("text")) ++textVotes;
-            else if (k == QStringLiteral("date_only")) ++dateVotes;
-            else if (k == QStringLiteral("time_only")) ++timeVotes;
+            if (k == QStringLiteral("text"))
+                ++textVotes;
+            else if (k == QStringLiteral("date_only"))
+                ++dateVotes;
+            else if (k == QStringLiteral("time_only"))
+                ++timeVotes;
         }
-        const QString kind = textVotes > 0 ? QStringLiteral("text")
-                           : dateVotes > 0 ? QStringLiteral("date_only")
-                           : timeVotes > 0 ? QStringLiteral("time_only")
-                                          : QStringLiteral("numeric");
-        columns.append(QJsonObject{{QStringLiteral("name"), names.at(ci)},
-                                   {QStringLiteral("kind"), kind}});
+        const QString kind = textVotes > 0   ? QStringLiteral("text")
+                             : dateVotes > 0 ? QStringLiteral("date_only")
+                             : timeVotes > 0 ? QStringLiteral("time_only")
+                                             : QStringLiteral("numeric");
+        columns.append(QJsonObject{{QStringLiteral("name"), names.at(ci)}, {QStringLiteral("kind"), kind}});
     }
 
     // 建议时间列：列名含 time/stamp/t/时间 且是数值列；否则第一数值列。
@@ -229,10 +227,8 @@ QJsonObject CsvImportProbe::probe(const QString &path)
     for (int i = 0; i < names.size(); ++i)
     {
         const QString lower = names.at(i).toLower();
-        const bool timeName = lower.contains(QStringLiteral("time"))
-                           || lower.contains(QStringLiteral("stamp"))
-                           || lower == QStringLiteral("t")
-                           || names.at(i).contains(QStringLiteral("时间"));
+        const bool timeName = lower.contains(QStringLiteral("time")) || lower.contains(QStringLiteral("stamp")) ||
+                              lower == QStringLiteral("t") || names.at(i).contains(QStringLiteral("时间"));
         const QString kind = columns.at(i).toObject().value(QStringLiteral("kind")).toString();
         if (kind == QStringLiteral("numeric") && timeName)
         {
@@ -240,8 +236,8 @@ QJsonObject CsvImportProbe::probe(const QString &path)
             break;
         }
     }
-    if (suggestedTime < 0 && names.size() > 1
-        && columns.first().toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("numeric"))
+    if (suggestedTime < 0 && names.size() > 1 &&
+        columns.first().toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("numeric"))
         suggestedTime = 0;
 
     // 警告。
@@ -255,8 +251,8 @@ QJsonObject CsvImportProbe::probe(const QString &path)
         if (row.toArray().size() != names.size())
             ++mismatch;
     if (mismatch > 0)
-        warnings.append(QStringLiteral("预览中有 %1 行列数不是 %2，加载时会按空值处理")
-                            .arg(mismatch).arg(names.size()));
+        warnings.append(
+            QStringLiteral("预览中有 %1 行列数不是 %2，加载时会按空值处理").arg(mismatch).arg(names.size()));
 
     QJsonArray warnsArr;
     for (const QString &w : warnings)

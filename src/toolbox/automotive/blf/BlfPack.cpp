@@ -1,17 +1,13 @@
 #include "BlfPack.h"
 
-#include "Contribution.h"
+#include "workbench/common/contributions/Contribution.h"
 #include "BlfFormatParser.h"
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-QString BlfPack::packId()
-{
-    return QStringLiteral("pack.blf");
-}
+QString BlfPack::packId() { return QStringLiteral("pack.blf"); }
 
 std::unique_ptr<Pack> BlfPack::build()
 {

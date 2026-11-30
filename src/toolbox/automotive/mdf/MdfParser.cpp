@@ -1,6 +1,6 @@
 #include "MdfParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <zlib.h>
 
@@ -22,10 +22,8 @@
  * 时间轴：CG 里的 master 通道（channelType==2）经 CC 转换得到秒，
  * 落库时转纳秒；没有 master 时退回记录序号（与 main 一致）。
  */
-namespace nextpilot::plotscope::ext::mdf
-{
-namespace
-{
+namespace nextpilot::plotscope::ext::mdf {
+namespace {
 
 struct Block
 {
@@ -98,25 +96,24 @@ struct Conversion
     {
         switch (type)
         {
-        case 0: // linear: a * x + b
-            if (params.size() >= 2)
-                return params[0] * x + params[1];
-            break;
-        case 1: // rational
-            if (params.size() >= 6)
-            {
-                const double den = params[3] * x * x + params[4] * x + params[5];
-                if (std::fabs(den) > 1e-300)
-                    return (params[0] * x * x + params[1] * x + params[2]) / den;
-                return 0;
-            }
-            break;
-        case 2: // polynomial
-            if (params.size() >= 3)
-                return params[0] * x * x + params[1] * x + params[2];
-            break;
-        default:
-            break;
+            case 0: // linear: a * x + b
+                if (params.size() >= 2)
+                    return params[0] * x + params[1];
+                break;
+            case 1: // rational
+                if (params.size() >= 6)
+                {
+                    const double den = params[3] * x * x + params[4] * x + params[5];
+                    if (std::fabs(den) > 1e-300)
+                        return (params[0] * x * x + params[1] * x + params[2]) / den;
+                    return 0;
+                }
+                break;
+            case 2: // polynomial
+                if (params.size() >= 3)
+                    return params[0] * x * x + params[1] * x + params[2];
+                break;
+            default: break;
         }
         return x;
     }
@@ -128,8 +125,7 @@ bool readConversion(const std::vector<uint8_t> &file, uint64_t off, Conversion &
     if (!off || !readBlock(file, off, cc) || cc.id != "##CC" || cc.body.size() < 24)
         return false;
     conversion.type = cc.body[0];
-    const uint16_t valueCount = static_cast<uint16_t>(cc.body[6]) |
-                                (static_cast<uint16_t>(cc.body[7]) << 8);
+    const uint16_t valueCount = static_cast<uint16_t>(cc.body[6]) | (static_cast<uint16_t>(cc.body[7]) << 8);
     if (cc.body.size() < 24 + static_cast<size_t>(valueCount) * 8)
         return false;
     for (uint16_t i = 0; i < valueCount; ++i)
@@ -258,8 +254,8 @@ struct GroupData
 {
     uint16_t recordId = 0;
     uint64_t cycles = 0;
-    std::string name;   // ##CG 组名（可空）
-    std::string table;  // 最终表名（组名空时按 dg/cg 序号兜底，全局唯一）
+    std::string name;              // ##CG 组名（可空）
+    std::string table;             // 最终表名（组名空时按 dg/cg 序号兜底，全局唯一）
     std::vector<Channel> channels; // 不含 master
     Channel master;
     bool hasMaster = false;
@@ -341,11 +337,11 @@ void consumeBlock(const std::vector<uint8_t> &body, uint8_t recordIdSize,
                 break;
             switch (recordIdSize)
             {
-            case 1: id = *rec; break;
-            case 2: id = u16(rec); break;
-            case 4: id = u32(rec); break;
-            case 8: id = u64(rec); break;
-            default: return;
+                case 1: id = *rec; break;
+                case 2: id = u16(rec); break;
+                case 4: id = u32(rec); break;
+                case 8: id = u64(rec); break;
+                default: return;
             }
         }
 
@@ -375,9 +371,8 @@ void consumeBlock(const std::vector<uint8_t> &body, uint8_t recordIdSize,
             continue;
         }
 
-        const double t = g->hasMaster
-                             ? g->master.conversion.apply(readValue(rec + recordIdSize, g->master))
-                             : static_cast<double>(g->written);
+        const double t = g->hasMaster ? g->master.conversion.apply(readValue(rec + recordIdSize, g->master))
+                                      : static_cast<double>(g->written);
         g->timeNs.push_back(static_cast<int64_t>(std::llround(t * 1e9)));
         for (size_t k = 0; k < g->channels.size(); ++k)
         {
@@ -391,8 +386,7 @@ void consumeBlock(const std::vector<uint8_t> &body, uint8_t recordIdSize,
 
 bool parseFile(const std::vector<uint8_t> &file, const PsParserSink *sink, std::string &err)
 {
-    if (file.size() < 64 || std::memcmp(file.data(), "MDF     ", 8) != 0 ||
-        std::memcmp(file.data() + 8, "4.", 2) != 0)
+    if (file.size() < 64 || std::memcmp(file.data(), "MDF     ", 8) != 0 || std::memcmp(file.data() + 8, "4.", 2) != 0)
     {
         err = "不是 MDF 4.x 文件";
         return false;
@@ -435,14 +429,12 @@ bool parseFile(const std::vector<uint8_t> &file, const PsParserSink *sink, std::
             g->recordId = cg.body.size() >= 2 ? u16(cg.body.data()) : 0;
             g->cycles = cg.body.size() >= 16 ? u64(cg.body.data() + 8) : 0;
             g->name = cg.links.size() > 3 ? readText(file, cg.links[3]) : std::string();
-            const std::string base = !g->name.empty()
-                                         ? g->name
-                                         : "mdf4_dg" + std::to_string(dgIndex) + "_cg" +
-                                               std::to_string(cgIndex);
+            const std::string base =
+                !g->name.empty() ? g->name : "mdf4_dg" + std::to_string(dgIndex) + "_cg" + std::to_string(cgIndex);
             const int count = ++tableCount[base];
             g->table = count == 1 ? base : base + "#" + std::to_string(count);
 
-            for (uint64_t cnOff = firstCn; cnOff; )
+            for (uint64_t cnOff = firstCn; cnOff;)
             {
                 Block cn;
                 if (!readBlock(file, cnOff, cn) || cn.id != "##CN" || cn.links.size() < 5)
@@ -464,8 +456,7 @@ bool parseFile(const std::vector<uint8_t> &file, const PsParserSink *sink, std::
                 if (ch.name.empty())
                     ch.name = "ch" + std::to_string(g->channels.size() + 1);
                 if (ch.bitCount)
-                    g->maxByte = std::max(g->maxByte,
-                                          ch.byteOffset + (ch.bitOffset + ch.bitCount + 7) / 8);
+                    g->maxByte = std::max(g->maxByte, ch.byteOffset + (ch.bitOffset + ch.bitCount + 7) / 8);
                 if (ch.channelType == 2 && !g->hasMaster)
                 {
                     g->master = ch;
@@ -503,7 +494,7 @@ bool parseFile(const std::vector<uint8_t> &file, const PsParserSink *sink, std::
 
         if (firstDl)
         {
-            for (uint64_t dlOff = firstDl; dlOff; )
+            for (uint64_t dlOff = firstDl; dlOff;)
             {
                 Block dl;
                 if (!readBlock(file, dlOff, dl) || dl.id != "##DL" || dl.links.empty())
@@ -537,15 +528,9 @@ struct SpiCtx
     std::string error;
 };
 
-void *create()
-{
-    return new SpiCtx();
-}
+void *create() { return new SpiCtx(); }
 
-void destroy(void *ctx)
-{
-    delete static_cast<SpiCtx *>(ctx);
-}
+void destroy(void *ctx) { delete static_cast<SpiCtx *>(ctx); }
 
 int32_t sniff(void *, const uint8_t *data, uint32_t size)
 {
@@ -559,7 +544,11 @@ int32_t feed(void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *
     auto *c = static_cast<SpiCtx *>(ctx);
     if (!c)
     {
-        if (err) { err->code = 1; std::snprintf(err->message, sizeof(err->message), "解析器实例为空"); }
+        if (err)
+        {
+            err->code = 1;
+            std::snprintf(err->message, sizeof(err->message), "解析器实例为空");
+        }
         return -1;
     }
     if (data && size)
@@ -596,15 +585,9 @@ void reset(void *ctx)
     }
 }
 
-const PsParserInfo *info(void *)
-{
-    return &parserInfo();
-}
+const PsParserInfo *info(void *) { return &parserInfo(); }
 
-uint64_t capabilities(void *)
-{
-    return 0;
-}
+uint64_t capabilities(void *) { return 0; }
 
 static const PsParserVtable kVtable = {
     PS_PARSER_ABI_VERSION,
@@ -636,22 +619,13 @@ const PsParserInfo &parserInfo()
     return kInfo;
 }
 
-const PsParserVtable *parserVtable()
-{
-    return &kVtable;
-}
+const PsParserVtable *parserVtable() { return &kVtable; }
 
-const PsParserInfo &MdfParserSpi::parserInfo()
-{
-    return mdf::parserInfo();
-}
+const PsParserInfo &MdfParserSpi::parserInfo() { return mdf::parserInfo(); }
 
-const PsParserVtable *MdfParserSpi::parserVtable()
-{
-    return mdf::parserVtable();
-}
+const PsParserVtable *MdfParserSpi::parserVtable() { return mdf::parserVtable(); }
 
 } // namespace nextpilot::plotscope::ext::mdf
 
-// 静态自注册：与外部插件走同一张 ParserHub（宿主按后缀/探测即可选到 mdf4）。
+// 静态自注册：与外部插件走同一张 ParserService（宿主按后缀/探测即可选到 mdf4）。
 PS_REGISTER_PARSER(::nextpilot::plotscope::ext::mdf::MdfParserSpi)

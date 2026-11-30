@@ -26,8 +26,8 @@
 #include "ViewsService.h"
 #include "MainWindow.h"
 #include "ReportExporter.h"        // 装配层：测试不走 gui_main，须显式注册 report.export viewAction
-#include "BuiltinWorkbenchViews.h" // 装配层：测试不走 gui_main，须显式装配壳内置工作台视图
-#include "BuiltinViewProviders.h"  // gui 侧：壳内置工作台视图 provider 注册半（复审必修 2）
+#include "BuiltinWorkbenchViews.h" // 装配层：测试不走 gui_main，须显式装配工作台内置工作台视图
+#include "BuiltinViewProviders.h"  // gui 侧：工作台内置工作台视图 provider 注册半（复审必修 2）
 #include "DataViewFactories.h"     // data 模块视图装配（③）：datasetTree view + data.table editor
 #include "PlotViewFactories.h"     // plot 模块视图装配（A2c）：plot.properties view + instrument/workspace editor
 #include "ScriptViewFactories.h"   // script 模块视图装配（A2c）：files/console/debug view + editor/batchSummary editor
@@ -169,7 +169,7 @@ int main(int argc, char *argv[])
     nextpilot::plotscope::gui::ReportExportHost reportExportHost(application.context());
     MainWindow window(application.context(), nextpilot::plotscope::registry::plotScopeProductSpec());
 
-    // 产品身份文案（19a/19b）：身份/用途说明来自 ProductSpec，壳零硬编码业务描述。
+    // 产品身份文案（19a/19b）：身份/用途说明来自 ProductSpec，工作台零硬编码业务描述。
     {
         const auto spec = nextpilot::plotscope::registry::plotScopeProductSpec();
         CHECK(window.windowTitle() == spec.displayName);
@@ -201,14 +201,14 @@ int main(int argc, char *argv[])
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::report::IReportExportHost>::value());
     window.build(&application.services(), application.commands(), &application.extensions(),
                  application.menuRegistry());
-    // A2d 第⑤步：对话框启动器由组合根注入（与 gui_main 同款）——壳零 registry 引用。
+    // A2d 第⑤步：对话框启动器由组合根注入（与 gui_main 同款）——工作台零 registry 引用。
     window.setDialogLauncher([&window, &application](const QString &actionId) {
         nextpilot::plotscope::registry::DialogLauncherHub::launch(actionId, &window, application.context(),
                                                                   &application.commands());
         return true;
     });
     // IKYDH2：report.export 由 ReportModule 生命周期托管（install 于 initialize，
-    // 注销于 onDetach），壳不再显式装配。此处只断言"恰好一份"；卸载/重激活的
+    // 注销于 onDetach），工作台不再显式装配。此处只断言"恰好一份"；卸载/重激活的
     // 摘除与恢复在 test_architecture 的 headless 场景验证（那里没有 slots 干扰）。
     {
         const auto keys = application.context().interactions().keysAsStrings();
@@ -221,7 +221,7 @@ int main(int argc, char *argv[])
     // --- 0a0) A2b 笔 2a：openView 已创建则复用并置前（独立装配，不依赖 MainWindow）---
     {
         using namespace nextpilot::plotscope;
-        // 创建/摆放已合并到壳内 ViewsService；单窗口语义下按 viewId 复用。
+        // 创建/摆放已合并到工作台内 ViewsService；单窗口语义下按 viewId 复用。
         registry::ViewRegistry vreg;
         int created = 0;
         registry::ViewRegistry::ViewFactory countingFactory =
@@ -244,7 +244,7 @@ int main(int argc, char *argv[])
         // 偏好对话框是 GUI 专属能力：动作必须绑 preferences.open（由外壳注册的
         // 系统级 handler 处理），不能绑 settings.*——那是 modules/settings 的存取
         // 域，模块不认识 QWidget，headless 里也不该出现任何界面语义。
-        // 壳级动作现在只落 MenuRegistry（menubar/<pageId>，VSCode appendMenuItem 口径）；
+        // 工作台级动作现在只落 MenuRegistry（menubar/<pageId>，VSCode appendMenuItem 口径）；
         // 读回按 group 聚合，不再经插槽容器。
         auto *menus = &application.menuRegistry();
         CHECK(menus != nullptr);
@@ -266,7 +266,7 @@ int main(int argc, char *argv[])
 
     // --- 死插槽零消费者检查（验收 15 / D13，GUI 全装配后）---
     // 页/组经 contributes → IRibbonService 读回；动作只落 MenuRegistry
-    // （menubar/<pageId>，按 IMenuItem.group 聚合）。壳不再维护插槽容器。
+    // （menubar/<pageId>，按 IMenuItem.group 聚合）。工作台不再维护插槽容器。
     {
         auto *ribbonSvc = &application.services()
                               ? application.services().getService<nextpilot::plotscope::workbench::IRibbonService>(
@@ -366,7 +366,7 @@ int main(int argc, char *argv[])
         CHECK(ui->statusText(QStringLiteral("data.loading.progress")) == QStringLiteral("加载 512 字节"));
 
         // 注：游标 10Hz 节流已归位 plot 域（PlotWorkspace::pushCursorStatus，D2），
-        // 壳与 hub 不认识业务键；游标真实推送路径的断言见下文「游标读数」行为段。
+        // 工作台与 hub 不认识业务键；游标真实推送路径的断言见下文「游标读数」行为段。
         OK("状态栏契约：4 项在跑 + 推模式 + 摄取真实进度（节流归 plot 域）");
     }
 
@@ -862,7 +862,7 @@ int main(int argc, char *argv[])
                                  : nullptr;
         CHECK(autoViewsSvc &&
               autoViewsSvc->viewForId(QStringLiteral("automotive.canBrowser")).owner == QStringLiteral("automotive"));
-        OK("领域面板：扩展包 contributes.views 声明（headless 可见）+ 呈现层 provider 装配，壳经 IViewsService 消费");
+        OK("领域面板：扩展包 contributes.views 声明（headless 可见）+ 呈现层 provider 装配，工作台经 IViewsService 消费");
     }
 
     // --- 3c) 模块侧视角：模块不认识面板实现，也能查询清单并打开视图 ---
@@ -871,16 +871,16 @@ int main(int argc, char *argv[])
     // gui/views 并不知道。模块只认**领域**，按视图 id 走 openView；
     // 面板从哪来、长什么样，全由扩展包决定。
     {
-        auto *ui = window.viewsService(); // 模块拿到的就是壳注册的 IViewsService
+        auto *ui = window.viewsService(); // 模块拿到的就是工作台注册的 IViewsService
         CHECK(ui != nullptr);
 
-        // 领域面板描述走 views 声明（owner "automotive"），模块与壳都经 IViewsService 消费。
+        // 领域面板描述走 views 声明（owner "automotive"），模块与工作台都经 IViewsService 消费。
         QWidget *canPanel = ui->openView(QStringLiteral("automotive.canBrowser"));
         CHECK(canPanel != nullptr);
-        CHECK(binder->panelTitles(Region::SecondarySidebar).contains(QStringLiteral("CAN 报文")));
+        CHECK(binder->panelTitles(ViewContainerLocation::AuxiliaryBar).contains(QStringLiteral("CAN 报文")));
         // A2c：属性面板已归位 plot.properties（owner plot，views 声明 area=sidebar），
         // 落区以声明为准 → PrimarySidebar。
-        CHECK(binder->panelTitles(Region::PrimarySidebar).contains(QStringLiteral("属性")));
+        CHECK(binder->panelTitles(ViewContainerLocation::Sidebar).contains(QStringLiteral("属性")));
         OK("模块侧闭环：按领域查清单 -> 按 id openView 打开成功；属性面板归位左栏（落区以声明为准）");
     }
 
@@ -888,9 +888,9 @@ int main(int argc, char *argv[])
     {
         // A2c：plot.properties 走 views 声明 + provider（owner plot），工厂表断言已删；
         // 落区 sidebar（PrimarySidebar）——与数据源树同栏，dock 页签可关。
-        CHECK(binder->panelWidget(Region::PrimarySidebar) != nullptr);
+        CHECK(binder->panelWidget(ViewContainerLocation::Sidebar) != nullptr);
         PropertyPanel *propPanel = nullptr;
-        for (QWidget *w : binder->panelWidgets(Region::PrimarySidebar))
+        for (QWidget *w : binder->panelWidgets(ViewContainerLocation::Sidebar))
         {
             if (!propPanel)
                 propPanel = qobject_cast<PropertyPanel *>(w);
@@ -938,7 +938,7 @@ int main(int argc, char *argv[])
                         : nullptr;
         CHECK(reg != nullptr);
         // 内置 5 点没有 auxiliary——测试自声明一个 auxiliary 容器 + 视图 + provider，
-        // 验证 auxiliary → SecondarySidebar 的映射（壳只读 area，不按 id 特判）。
+        // 验证 auxiliary → SecondarySidebar 的映射（工作台只读 area，不按 id 特判）。
         namespace reg_ns = nextpilot::plotscope::registry;
         reg_ns::ContributesDoc auxDoc;
         auxDoc.owner = QStringLiteral("probe.aux");
@@ -968,12 +968,12 @@ int main(int argc, char *argv[])
         // sidebar（3d 已回退：属性面板留工厂表落右栏 SecondarySidebar，不占左栏）+ bottom：
         QWidget *diag = ctx->openView(QStringLiteral("diagnostics"));
         CHECK(diag != nullptr);
-        CHECK(binder->panelWidgets(Region::Panel).contains(diag));
+        CHECK(binder->panelWidgets(ViewContainerLocation::Panel).contains(diag));
         CHECK(binder->dockPageTitle(QStringLiteral("diagnostics")) == QStringLiteral("诊断"));
         // auxiliary：
         QWidget *aux = ctx->openView(QStringLiteral("probe.aux.view"));
         CHECK(aux != nullptr);
-        CHECK(binder->panelWidgets(Region::SecondarySidebar).contains(aux));
+        CHECK(binder->panelWidgets(ViewContainerLocation::AuxiliaryBar).contains(aux));
         // 二次 openView 同一实例（复用不重复 dock）：
         CHECK(ctx->openView(QStringLiteral("probe.aux.view")) == aux);
         CHECK(auxCreated == 1);
@@ -984,8 +984,8 @@ int main(int argc, char *argv[])
 
     // --- 4) 停靠区就位（Qt-ADS）---
     CHECK(binder->panelCount() >= 1);
-    CHECK(binder->panelWidget(Region::PrimarySidebar) != nullptr);
-    CHECK(!binder->panelTitle(Region::PrimarySidebar).isEmpty());
+    CHECK(binder->panelWidget(ViewContainerLocation::Sidebar) != nullptr);
+    CHECK(!binder->panelTitle(ViewContainerLocation::Sidebar).isEmpty());
     OK("停靠区就位：左栏有数据集面板且标题正确");
 
     // --- 4a) ADS 几何：左右全高、Panel 只挂 Editor 下方、状态栏全宽 ---
@@ -1043,7 +1043,7 @@ int main(int argc, char *argv[])
         Layout layout2;
         layout2.dockHost(&isolated, nullptr);
         auto *bottom = new QLabel(QStringLiteral("底部面板"));
-        layout2.addDock(Region::Panel, QStringLiteral("底部"), bottom);
+        layout2.addDock(ViewContainerLocation::Panel, QStringLiteral("底部"), bottom);
         isolated.resize(900, 640);
         isolated.show();
         QEventLoop waitLoop;
@@ -1072,7 +1072,8 @@ int main(int argc, char *argv[])
         emptyLoop.exec();
 
         const QJsonObject emptyGeo = emptyLayout.geometrySnapshot(&emptyWindow, nullptr, nullptr);
-        for (Region region : {Region::PrimarySidebar, Region::SecondarySidebar, Region::Panel})
+        for (nextpilot::plotscope::registry::ViewContainerLocation location :
+             {ViewContainerLocation::Sidebar, ViewContainerLocation::AuxiliaryBar, ViewContainerLocation::Panel})
         {
             // 零视图：区域没有 dock 条目，内容控件不存在。
             CHECK(emptyLayout.panels().value(region, nullptr) == nullptr);
@@ -1095,11 +1096,11 @@ int main(int argc, char *argv[])
     {
         // 侧栏三面板随 attach 挂上（与既有面板同侧并成页签，顺序不定，按类型查）。
         bool hasFiles = false, hasConsole = false, hasDebug = false;
-        for (QWidget *w : binder->panelWidgets(Region::PrimarySidebar))
+        for (QWidget *w : binder->panelWidgets(ViewContainerLocation::Sidebar))
             hasFiles = hasFiles || qobject_cast<nextpilot::plotscope::script::ScriptFilesPanel *>(w) != nullptr;
-        for (QWidget *w : binder->panelWidgets(Region::Panel))
+        for (QWidget *w : binder->panelWidgets(ViewContainerLocation::Panel))
             hasConsole = hasConsole || qobject_cast<nextpilot::plotscope::script::ScriptConsolePanel *>(w) != nullptr;
-        for (QWidget *w : binder->panelWidgets(Region::SecondarySidebar))
+        for (QWidget *w : binder->panelWidgets(ViewContainerLocation::AuxiliaryBar))
             hasDebug = hasDebug || qobject_cast<nextpilot::plotscope::script::ScriptDebugPanel *>(w) != nullptr;
         CHECK(hasFiles);
         CHECK(hasConsole);
@@ -1163,16 +1164,16 @@ int main(int argc, char *argv[])
         CHECK(binder->sideBarSectionActivity(QStringLiteral("plot.properties")) == QStringLiteral("plot"));
 
         // Activity Bar 不再把左栏做成互斥页签：多个面板同属一个 section 栈。
-        const QStringList leftTitles = binder->panelTitles(Region::PrimarySidebar);
+        const QStringList leftTitles = binder->panelTitles(ViewContainerLocation::Sidebar);
         CHECK(leftTitles.contains(QStringLiteral("数据源")));
         CHECK(leftTitles.contains(QStringLiteral("脚本文件")));
         CHECK(leftTitles.contains(QStringLiteral("属性")));
-        CHECK(binder->panelWidgets(Region::PrimarySidebar).size() == 3); // A2c：+plot.properties
+        CHECK(binder->panelWidgets(ViewContainerLocation::Sidebar).size() == 3); // A2c：+plot.properties
 
         // 视图可挂到 Activity Bar：映射改到目标 Activity，视图仍在左槽。
         CHECK(binder->pinViewToActivity(QStringLiteral("data.datasetTree"), QStringLiteral("analysis")));
         CHECK(binder->sideBarSectionActivity(QStringLiteral("data.datasetTree")) == QStringLiteral("analysis"));
-        CHECK(binder->panelTitles(Region::PrimarySidebar).contains(QStringLiteral("数据源")));
+        CHECK(binder->panelTitles(ViewContainerLocation::Sidebar).contains(QStringLiteral("数据源")));
         CHECK(binder->pinViewToActivity(QStringLiteral("data.datasetTree"), QStringLiteral("data")));
         CHECK(binder->sideBarSectionActivity(QStringLiteral("data.datasetTree")) == QStringLiteral("data"));
 
@@ -1255,7 +1256,7 @@ int main(int argc, char *argv[])
     // MainWindow 不认识它，这里从插槽区取回（dock.left 可能并列脚本文件
     // 面板且顺序不定，按类型查找）。
     DataManagerPanel *panel = nullptr;
-    for (QWidget *w : binder->panelWidgets(Region::PrimarySidebar))
+    for (QWidget *w : binder->panelWidgets(ViewContainerLocation::Sidebar))
     {
         if (!panel)
             panel = qobject_cast<DataManagerPanel *>(w);
@@ -1379,7 +1380,7 @@ int main(int argc, char *argv[])
         CHECK(binder->centralWidgets().size() == before + 1);
 
         // A2b 笔2b 第③步判据：
-        //  a) 声明命中：data.datasetTree owner == "data"（模块自声明，壳不代声明）；
+        //  a) 声明命中：data.datasetTree owner == "data"（模块自声明，工作台不代声明）；
         //  b) 不同 ref 各开一页签（复用语义归 provider：uri 相等才复用）。
         auto *viewsSvc = &application.services()
                              ? application.services().getService<nextpilot::plotscope::workbench::IViewsService>(
@@ -3747,9 +3748,9 @@ int main(int argc, char *argv[])
     //   1) diag.registries 枚举到 extension 等全部节点（R4 static 节点上树；
     //      A2d：panel-factory 节点随工厂表退场）；
     //   2) 面板行数 == 组合根树上节点数（面板与 diag.registries 同一条数据路径）；
-    //   3) 诊断面板归 Region::Panel（壳级 diagnostics Activity 入口，单一来源）。
+    //   3) 诊断面板归 ViewContainerLocation::Panel（工作台级 diagnostics Activity 入口，单一来源）。
     {
-        // 诊断面板归 Region::Panel（底部面板组），不再是注册表插槽；
+        // 诊断面板归 ViewContainerLocation::Panel（底部面板组），不再是注册表插槽；
         // 插槽只剩 RibbonPage / RibbonGroup 两类（见 test_architecture 死槽检查）。
 
         // diag.registries：9 类节点齐全（遗留4/遗留5 收口全量上树；
@@ -3857,7 +3858,7 @@ int main(int argc, char *argv[])
         // A2d：旧工厂入口（旧面板请求 + 工厂表）已删——测试页签直接经
         // Layout::addDock 建（pageKey = viewId，与 openView 装配同一条 dock 路径）。
         auto *titleView = new QWidget(window.layout()->dockHost(&window, window.editorPart()));
-        window.layout()->addDock(Region::PrimarySidebar, QStringLiteral("标题栏视图"), titleView,
+        window.layout()->addDock(ViewContainerLocation::Sidebar, QStringLiteral("标题栏视图"), titleView,
                                  QStringLiteral("plot.refresh"), QStringLiteral("test.title-view"));
         // when 不命中的那条不挂；命中的挂上去（数量是唯一可断言的口径）
         CHECK(window.viewPane()->titleActionCount(QStringLiteral("test.title-view")) == 1);
@@ -4025,10 +4026,10 @@ int main(int argc, char *argv[])
     // --- dock 页签：页签序与内容栈序必须一致（修"点页签内容不切"）---
     {
         CHECK(binder != nullptr);
-        const QStringList leftTitles = binder->panelTitles(Region::PrimarySidebar);
+        const QStringList leftTitles = binder->panelTitles(ViewContainerLocation::Sidebar);
         CHECK(leftTitles.size() >= 2); // 数据源 + 脚本文件
-        const QStringList leftOrder = binder->contentsOrder(Region::PrimarySidebar);
-        const QString act0 = binder->activePanelTitle(Region::PrimarySidebar);
+        const QStringList leftOrder = binder->contentsOrder(ViewContainerLocation::Sidebar);
+        const QString act0 = binder->activePanelTitle(ViewContainerLocation::Sidebar);
         fprintf(stdout, "[dock] tabs=%s contents=%s active=%s\n",
                 leftTitles.join(QLatin1Char(',')).toUtf8().constData(),
                 leftOrder.join(QLatin1Char(',')).toUtf8().constData(), act0.toUtf8().constData());
@@ -4045,11 +4046,11 @@ int main(int argc, char *argv[])
         CHECK(binder->dockPageTitle(QStringLiteral("data.datasetTree")) != QStringLiteral("侧栏"));
         // 聚焦：每个面板都能定位到自己的 dock 页签（focusPanel 返回 true），
         // 且聚焦后 active 落在该面板所在页签上。
-        const QList<QWidget *> leftPanels = binder->panelWidgets(Region::PrimarySidebar);
+        const QList<QWidget *> leftPanels = binder->panelWidgets(ViewContainerLocation::Sidebar);
         CHECK(leftPanels.size() >= 2);
         for (QWidget *w : leftPanels)
             CHECK(binder->focusPanel(w));
-        const QString act1 = binder->activePanelTitle(Region::PrimarySidebar);
+        const QString act1 = binder->activePanelTitle(ViewContainerLocation::Sidebar);
         CHECK(leftTitles.contains(act1));
         OK("dock 页签：页签序=内容栈序、两个面板都可聚焦（修点页签内容不切换）");
     }
@@ -4187,7 +4188,7 @@ int main(int argc, char *argv[])
         CHECK(ax != nullptr);
 
         // 前置：前面的"包主题令牌"用例直接 setExtensionTokens(packTokens) 覆盖过扩展表，
-        // 模块 token 会被挤掉。切一次主题触发 themeChanged → 壳 refreshThemeTokens()
+        // 模块 token 会被挤掉。切一次主题触发 themeChanged → 工作台 refreshThemeTokens()
         // 重新合并（模块 token 在内），再切回来，状态才对得上真实装配。
         CHECK(window.themeManager() != nullptr);
         const auto beforeTheme = window.themeManager()->current();
@@ -4344,9 +4345,9 @@ int main(int argc, char *argv[])
         OK("Interaction 3/3：改名生效并去空白，空白名被忽略");
     }
 
-    // === D18a：协议对话框启动器注册到外壳可达的 hub（壳零业务对话框 include/构造）===
+    // === D18a：协议对话框启动器注册到外壳可达的 hub（工作台零业务对话框 include/构造）===
     {
-        // 模块呈现层加载后，协议动作 id 都应有启动器；外壳只按 id 触发。
+        // 模块呈现层加载后，协议动作 id 都应有启动器；外工作台只按 id 触发。
         const QStringList ids{QStringLiteral("app.action.protocolInspector"),
                               QStringLiteral("app.action.protocolEditor"),
                               QStringLiteral("protocol.new"),
@@ -4357,7 +4358,7 @@ int main(int argc, char *argv[])
             CHECK(DialogLauncherHub::has(id));
         // 未注册的任意 id 不应误触发（no-op 契约）。
         CHECK(!DialogLauncherHub::has(QStringLiteral("protocol.no.such.launcher")));
-        OK("D18a：协议对话框启动器已注册、壳按 id 触发、未注册 id 安全 no-op");
+        OK("D18a：协议对话框启动器已注册、工作台按 id 触发、未注册 id 安全 no-op");
     }
 
     // 退出前先拆模块：reportExportHost 是本函数栈对象、先于 application 析构，

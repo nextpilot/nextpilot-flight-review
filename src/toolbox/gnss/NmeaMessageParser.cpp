@@ -8,10 +8,8 @@
 #include <QSet>
 #include <QVariant>
 
-namespace nextpilot::plotscope::ext
-{
-namespace
-{
+namespace nextpilot::plotscope::ext {
+namespace {
 
 QByteArray firstLine(const QByteArray &data)
 {
@@ -61,7 +59,7 @@ double utcSeconds(const QString &text)
 }
 
 nextpilot::plotscope::parser::DecodedField textField(const QString &name, const QString &raw, const QString &unit,
-                                 const QString &description)
+                                                     const QString &description)
 {
     nextpilot::plotscope::parser::DecodedField f;
     f.name = name;
@@ -105,8 +103,7 @@ QByteArray NmeaMessageParser::builtinTemplate()
     ]})";
 }
 
-QHash<QString, QVector<NmeaMessageParser::FieldDef>>
-NmeaMessageParser::parseTemplate(const QByteArray &json)
+QHash<QString, QVector<NmeaMessageParser::FieldDef>> NmeaMessageParser::parseTemplate(const QByteArray &json)
 {
     QHash<QString, QVector<FieldDef>> out;
     const QJsonDocument doc = QJsonDocument::fromJson(json);
@@ -138,24 +135,21 @@ NmeaMessageParser::parseTemplate(const QByteArray &json)
     return out;
 }
 
-NmeaMessageParser::NmeaMessageParser()
-    : m_sentences(parseTemplate(builtinTemplate()))
-{
-}
+NmeaMessageParser::NmeaMessageParser() : m_sentences(parseTemplate(builtinTemplate())) {}
 
 QJsonObject NmeaMessageParser::configSchema() const
 {
     QJsonObject s;
     s[QStringLiteral("title")] = QStringLiteral("NMEA 解析选项");
     QJsonArray fields;
-    fields.append(QJsonObject{
-        {QStringLiteral("name"), QStringLiteral("database_path")},
-        {QStringLiteral("type"), QStringLiteral("file")},
-        {QStringLiteral("label"), QStringLiteral("句子模板 JSON（可选）")},
-        {QStringLiteral("description"),
-         QStringLiteral("留空使用内置 GGA/RMC/GSV 模板；指定后用该文件的 sentences 字段")},
-        {QStringLiteral("flags"), QJsonObject{{QStringLiteral("fileFilter"),
-                                               QStringLiteral("JSON (*.json);;所有文件 (*.*)")}}}});
+    fields.append(
+        QJsonObject{{QStringLiteral("name"), QStringLiteral("database_path")},
+                    {QStringLiteral("type"), QStringLiteral("file")},
+                    {QStringLiteral("label"), QStringLiteral("句子模板 JSON（可选）")},
+                    {QStringLiteral("description"),
+                     QStringLiteral("留空使用内置 GGA/RMC/GSV 模板；指定后用该文件的 sentences 字段")},
+                    {QStringLiteral("flags"),
+                     QJsonObject{{QStringLiteral("fileFilter"), QStringLiteral("JSON (*.json);;所有文件 (*.*)")}}}});
     s[QStringLiteral("fields")] = fields;
     return s;
 }
@@ -192,10 +186,7 @@ bool NmeaMessageParser::configure(const QJsonObject &params, QString *err)
     return true;
 }
 
-bool NmeaMessageParser::sniff(const QByteArray &head) const
-{
-    return firstLine(head).startsWith('$');
-}
+bool NmeaMessageParser::sniff(const QByteArray &head) const { return firstLine(head).startsWith('$'); }
 
 bool NmeaMessageParser::parse(const QByteArray &bytes, nextpilot::plotscope::parser::DecodedFrame &out) const
 {
@@ -237,8 +228,7 @@ bool NmeaMessageParser::parse(const QByteArray &bytes, nextpilot::plotscope::par
     {
         out.unknown = true;
         for (int i = 1; i < parts.size(); ++i)
-            out.fields.append(textField(QStringLiteral("field_%1").arg(i),
-                                        QString::fromLatin1(parts.at(i)), {}, {}));
+            out.fields.append(textField(QStringLiteral("field_%1").arg(i), QString::fromLatin1(parts.at(i)), {}, {}));
     }
     else
     {
@@ -285,8 +275,8 @@ bool NmeaMessageParser::parse(const QByteArray &bytes, nextpilot::plotscope::par
         }
         for (int i = 1; i < parts.size(); ++i)
             if (!covered.contains(i))
-                out.fields.append(textField(QStringLiteral("extra_%1").arg(i),
-                                            QString::fromLatin1(parts.at(i)), {}, {}));
+                out.fields.append(
+                    textField(QStringLiteral("extra_%1").arg(i), QString::fromLatin1(parts.at(i)), {}, {}));
     }
 
     auto cs = textField(QStringLiteral("checksum"), QString::fromLatin1(checksumText), {}, {});

@@ -6,7 +6,7 @@
 // 从哪查。本用例故意声明不存在的视图 id，断言校验器真的报错（不是"我觉得会炸"）。
 //
 // A2d 第①步：工厂表命中面（旧工厂 types()）随旧工厂类型删除而
-// 退场——命中面 = views 声明（knownViewIds，壳经 IViewsService 判定后传入）
+// 退场——命中面 = views 声明（knownViewIds，工作台经 IViewsService 判定后传入）
 // ∪ customEditors 声明（customEditorViewTypes）。
 //
 // 独立链接：只链 ps_registry + Qt6::Core，headless 不拉 Widgets。
@@ -108,7 +108,7 @@ int main(int argc, char **argv)
     hitActivity.panelTypes = {QStringLiteral("known-view")};
     activities.append(hitActivity);
 
-    // known-view 由壳经 IViewsService 判定命中后传入（这里模拟已判定的命中面）。
+    // known-view 由工作台经 IViewsService 判定命中后传入（这里模拟已判定的命中面）。
     const QStringList knownViewIds{QStringLiteral("known-view")};
     const auto afterHit = validatePanelReferences(activities, placements, knownViewIds, {});
     CHECK(findIssue(afterHit, QStringLiteral("known-view")) == nullptr);

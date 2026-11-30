@@ -1,6 +1,6 @@
 #include "Rosbag2Parser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <sqlite3.h>
 
@@ -22,10 +22,8 @@
 #define PS_GETPID() static_cast<long>(::getpid())
 #endif
 
-namespace nextpilot::plotscope::ext::rosbag2
-{
-namespace
-{
+namespace nextpilot::plotscope::ext::rosbag2 {
+namespace {
 
 // ---- CDR（ROS2 序列化）----
 //
@@ -47,30 +45,44 @@ public:
     }
     uint8_t u8()
     {
-        if (m_pos + 1 > m_n) { m_ok = false; return 0; }
+        if (m_pos + 1 > m_n)
+        {
+            m_ok = false;
+            return 0;
+        }
         return m_d[m_pos++];
     }
     uint32_t u32()
     {
         align(4);
-        if (m_pos + 4 > m_n) { m_ok = false; return 0; }
+        if (m_pos + 4 > m_n)
+        {
+            m_ok = false;
+            return 0;
+        }
         uint32_t v = 0;
         if (m_le)
             std::memcpy(&v, m_d + m_pos, 4);
         else
-            for (int i = 0; i < 4; ++i) v = (v << 8) | m_d[m_pos + i];
+            for (int i = 0; i < 4; ++i)
+                v = (v << 8) | m_d[m_pos + i];
         m_pos += 4;
         return v;
     }
     uint64_t u64()
     {
         align(8);
-        if (m_pos + 8 > m_n) { m_ok = false; return 0; }
+        if (m_pos + 8 > m_n)
+        {
+            m_ok = false;
+            return 0;
+        }
         uint64_t v = 0;
         if (m_le)
             std::memcpy(&v, m_d + m_pos, 8);
         else
-            for (int i = 0; i < 8; ++i) v = (v << 8) | m_d[m_pos + i];
+            for (int i = 0; i < 8; ++i)
+                v = (v << 8) | m_d[m_pos + i];
         m_pos += 8;
         return v;
     }
@@ -79,12 +91,17 @@ public:
     float f32()
     {
         align(4);
-        if (m_pos + 4 > m_n) { m_ok = false; return 0; }
+        if (m_pos + 4 > m_n)
+        {
+            m_ok = false;
+            return 0;
+        }
         uint32_t bits = 0;
         if (m_le)
             std::memcpy(&bits, m_d + m_pos, 4);
         else
-            for (int i = 0; i < 4; ++i) bits = (bits << 8) | m_d[m_pos + i];
+            for (int i = 0; i < 4; ++i)
+                bits = (bits << 8) | m_d[m_pos + i];
         m_pos += 4;
         float v;
         std::memcpy(&v, &bits, 4);
@@ -93,12 +110,17 @@ public:
     double f64()
     {
         align(8);
-        if (m_pos + 8 > m_n) { m_ok = false; return 0; }
+        if (m_pos + 8 > m_n)
+        {
+            m_ok = false;
+            return 0;
+        }
         uint64_t bits = 0;
         if (m_le)
             std::memcpy(&bits, m_d + m_pos, 8);
         else
-            for (int i = 0; i < 8; ++i) bits = (bits << 8) | m_d[m_pos + i];
+            for (int i = 0; i < 8; ++i)
+                bits = (bits << 8) | m_d[m_pos + i];
         m_pos += 8;
         double v;
         std::memcpy(&v, &bits, 8);
@@ -107,7 +129,11 @@ public:
     std::string str()
     {
         const uint32_t len = u32();
-        if (len > 4096 || m_pos + len > m_n) { m_ok = false; return {}; }
+        if (len > 4096 || m_pos + len > m_n)
+        {
+            m_ok = false;
+            return {};
+        }
         std::string s(reinterpret_cast<const char *>(m_d + m_pos), len);
         m_pos += len;
         if (!s.empty() && s.back() == '\0')
@@ -318,14 +344,12 @@ bool openDb(const std::vector<uint8_t> &bytes, Db &out, std::string &err)
         err = "不是 SQLite3 数据库（ROS2 bag 需要 .db3）";
         return false;
     }
-    if (sqlite3_open_v2(":memory:", &out.db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
-                        nullptr) == SQLITE_OK)
+    if (sqlite3_open_v2(":memory:", &out.db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr) == SQLITE_OK)
     {
         // READONLY：sqlite 不会释放这块内存（由调用者的 vector 持有）。
-        const int rc = sqlite3_deserialize(
-            out.db, "main", const_cast<unsigned char *>(bytes.data()),
-            static_cast<sqlite3_int64>(bytes.size()),
-            static_cast<sqlite3_int64>(bytes.size()), SQLITE_DESERIALIZE_READONLY);
+        const int rc = sqlite3_deserialize(out.db, "main", const_cast<unsigned char *>(bytes.data()),
+                                           static_cast<sqlite3_int64>(bytes.size()),
+                                           static_cast<sqlite3_int64>(bytes.size()), SQLITE_DESERIALIZE_READONLY);
         if (rc == SQLITE_OK)
             return true;
         sqlite3_close(out.db);
@@ -335,8 +359,7 @@ bool openDb(const std::vector<uint8_t> &bytes, Db &out, std::string &err)
     std::error_code fsEc;
     const std::filesystem::path tmpDir = std::filesystem::temp_directory_path(fsEc);
     const std::string path =
-        ((fsEc ? std::filesystem::path(".") : tmpDir) /
-         ("plotscope_rosbag2_" + std::to_string(PS_GETPID()) + ".db3"))
+        ((fsEc ? std::filesystem::path(".") : tmpDir) / ("plotscope_rosbag2_" + std::to_string(PS_GETPID()) + ".db3"))
             .string();
     FILE *f = std::fopen(path.c_str(), "wb");
     if (!f)
@@ -376,8 +399,8 @@ std::string topicTable(const std::string &name)
     return t;
 }
 
-bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
-             const PsParserSink *sink, std::string &err)
+bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter, const PsParserSink *sink,
+             std::string &err)
 {
     Db db;
     if (!openDb(bytes, db, err))
@@ -391,8 +414,7 @@ bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
     std::map<int, TopicInfo> topics;
     {
         sqlite3_stmt *st = nullptr;
-        if (sqlite3_prepare_v2(db.db, "SELECT id,name,type FROM topics", -1, &st, nullptr) !=
-            SQLITE_OK)
+        if (sqlite3_prepare_v2(db.db, "SELECT id,name,type FROM topics", -1, &st, nullptr) != SQLITE_OK)
         {
             err = std::string("读 topics 失败：") + sqlite3_errmsg(db.db);
             return false;
@@ -421,9 +443,7 @@ bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
         while (pos <= topicsFilter.size())
         {
             const size_t comma = topicsFilter.find(',', pos);
-            std::string one = topicsFilter.substr(pos, comma == std::string::npos
-                                                           ? std::string::npos
-                                                           : comma - pos);
+            std::string one = topicsFilter.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
             while (!one.empty() && (one.front() == ' ' || one.front() == '/'))
                 one.erase(one.begin());
             while (!one.empty() && one.back() == ' ')
@@ -447,7 +467,11 @@ bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
                 name.erase(name.begin());
             bool hit = false;
             for (const auto &w : wanted)
-                if (w == name) { hit = true; break; }
+                if (w == name)
+                {
+                    hit = true;
+                    break;
+                }
             if (!hit)
                 continue;
         }
@@ -460,8 +484,8 @@ bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
     }
 
     sqlite3_stmt *mq = nullptr;
-    if (sqlite3_prepare_v2(db.db, "SELECT topic_id,timestamp,data FROM messages ORDER BY timestamp",
-                           -1, &mq, nullptr) != SQLITE_OK)
+    if (sqlite3_prepare_v2(db.db, "SELECT topic_id,timestamp,data FROM messages ORDER BY timestamp", -1, &mq,
+                           nullptr) != SQLITE_OK)
     {
         err = std::string("读 messages 失败：") + sqlite3_errmsg(db.db);
         return false;
@@ -481,8 +505,7 @@ bool parseDb(const std::vector<uint8_t> &bytes, const std::string &topicsFilter,
         if (!blob || blobSize <= 0)
             continue;
         Fields fields;
-        decode(it->second.type, static_cast<const uint8_t *>(blob),
-               static_cast<uint32_t>(blobSize), fields);
+        decode(it->second.type, static_cast<const uint8_t *>(blob), static_cast<uint32_t>(blobSize), fields);
         // 首条消息为 0 点；rosbag2 timestamp 原生纳秒，内部轴同为纳秒，直接使用。
         const int64_t tNs = ns - t0;
         it->second.appendRow(tNs, fields);
@@ -529,7 +552,11 @@ int32_t feed(void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *
     auto *c = static_cast<SpiCtx *>(ctx);
     if (!c)
     {
-        if (err) { err->code = 1; std::snprintf(err->message, sizeof(err->message), "解析器实例为空"); }
+        if (err)
+        {
+            err->code = 1;
+            std::snprintf(err->message, sizeof(err->message), "解析器实例为空");
+        }
         return -1;
     }
     if (data && size)
@@ -545,7 +572,11 @@ int32_t finish(void *ctx, const PsParserSink *sink, PsError *err)
     std::string msg;
     if (!parseDb(c->bytes, c->topics, sink, msg))
     {
-        if (err) { err->code = 2; std::snprintf(err->message, sizeof(err->message), "%s", msg.c_str()); }
+        if (err)
+        {
+            err->code = 2;
+            std::snprintf(err->message, sizeof(err->message), "%s", msg.c_str());
+        }
         return -1;
     }
     return 0;

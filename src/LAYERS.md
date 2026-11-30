@@ -30,15 +30,15 @@ Toolbox 与 Plugin **统称扩展**，两者**没有本质区别**，只差来�
 
 ## 命名定标（"Registry" 一词三层禁用规则）
 
-| 词                      | 归属                                               | 例子                                                                                                                                                    |
-| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Registry*** 前缀/后缀 | **机制层专用**：树、节点、货架基类、存储原语       | `RegistryTree`、`RegistryNode`、`TypedRegistry`、`Registry<T>`、`RegistryKind`                                                                          |
-| ***Hub** 后缀           | **业务保管类**：肚子里有一组条目、全系统唯一访问口 | `DatasetHub`、`SourceHub`、`DerivedSeriesHub`、`InteractionHub`、`ToolboxHub`、`ParserHub`、`RecordingFormatHub`、`RecordingBackendHub`、`TransformHub` |
-| **Node**                | 节点身份，由**继承**表达，不进名字                 | `DatasetHub : RegistryNode`（Hub 说职责，继承说身份）                                                                                                   |
+| 词                      | 归属                                               | 例子                                                                                                                                                                            |
+| ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Registry*** 前缀/后缀 | **机制层专用**：树、节点、货架基类、存储原语       | `RegistryTree`、`RegistryNode`、`TypedRegistry`、`Registry<T>`、`RegistryKind`                                                                                                  |
+| ***Hub** 后缀           | **业务保管类**：肚子里有一组条目、全系统唯一访问口 | `DatasetHub`、`SourceHub`、`DerivedSeriesStore`、`ViewActionService`、`ToolboxHub`、`ParserService`、`RecordingFormatRegistry`、`RecordingBackendRegistry`、`TransformRegistry` |
+| **Node**                | 节点身份，由**继承**表达，不进名字                 | `DatasetHub : RegistryNode`（Hub 说职责，继承说身份）                                                                                                                           |
 
 判定句：**Hub 回答"你保管什么、谁经过你"，继承 `RegistryNode/TypedRegistry` 回答"你挂在哪"。新建业务保管类一律 `<域>Hub`，禁止 Registry/Store/Repo/List/Manager 等同义后缀；机制层（libs/registry 树族）禁止 Hub 后缀。**
 
-**静态表一律走 `StaticHub<Entry, Key>` 门面模板**（`libs/registry/include/StaticAutoRegistry.h`）：编译期可枚举的静态自注册表（RecordingFormatHub / RecordingBackendHub 等）只写 Entry 结构 + `using <域>Hub = StaticHub<<域>Entry, Key>` 别名，插入/查找/遍历/计数由模板统一提供；**禁止再手写 QHash+order 私有存储或重复的 XXXHub 类**。运行期增删的表（DatasetHub 等）不走此模板，仍用运行期句柄机制。
+**静态表一律走 `StaticHub<Entry, Key>` 门面模板**（`libs/registry/include/StaticAutoRegistry.h`）：编译期可枚举的静态自注册表（RecordingFormatRegistry / RecordingBackendRegistry 等）只写 Entry 结构 + `using <域>Hub = StaticHub<<域>Entry, Key>` 别名，插入/查找/遍历/计数由模板统一提供；**禁止再手写 QHash+order 私有存储或重复的 XXXHub 类**。运行期增删的表（DatasetHub 等）不走此模板，仍用运行期句柄机制。
 
 ## 依赖方向（严格向下，禁止逆向）
 
@@ -56,13 +56,13 @@ L4  modules  toolbox        模块（机制提供者）· 扩展（领域业务�
      ↑                         ↑
 L5  gui                    GUI 外壳（只链 L0–L3 + libs/* + Qt + fastplot）
      ↑                         ↑
-L6  app / 装配根            组合根：创建 AppContext + 装配层，装配模块 + 壳
+L6  app / 装配根            组合根：创建 AppContext + 装配层，装配模块 + 工作台
 ```
 
 > c8 链接关（契约 §11 / 验收 6）：**L5 `ps_gui` 不许链任何 `ps_module_*` /
 > `ps_toolbox_*` / `ps_parser_*`**；模块与工具箱只由 L6 装配根（exe / 装配层
-> target）链接。壳只接收"已装配好的 Pack + ToolboxHub"，编译期由
-> `cmake/ShellLinkGuard.cmake` 护栏硬拦。L4 之间仍然互不链接（同层横向硬线）。
+> target）链接。工作台只接收"已装配好的 Pack + ToolboxHub"，编译期由
+> `cmake/WorkbenchLinkGuard.cmake` 护栏硬拦。L4 之间仍然互不链接（同层横向硬线）。
 
 箭头向上表示"可以被谁依赖"。依赖只能从上往下（上层依赖下层），**禁止下层依赖上层、禁止同层横向依赖**。
 
@@ -100,7 +100,7 @@ L6  app / 装配根            组合根：创建 AppContext + 装配层，装�
 | `dataset`   | 数据集与仓库句柄（数据本体在 Rust kernel）；通道/曲线拖拽 MIME 协议头（`ChannelMime.h`，纯逻辑标识，无 Widgets）                        |
 | `registry`  | 最小 CRUD 注册表核 + 自注册助手                                                                                                         |
 | `intent`    | 意向类型与执行契约、录制器                                                                                                              |
-| `parser`    | 消息解析契约：IMessageParser / IByteSource / ParserHub / SPI 头                                                                         |
+| `parser`    | 消息解析契约：IMessageParser / IByteSource / ParserService / SPI 头                                                                     |
 | `protocol`  | psproto 文档模型、编译、编解码、脚本后端                                                                                                |
 | `uischema`  | 字段契约树 + SchemaEngine + 主题 token 纯色表（`ThemeTokens`，QColor 值类型，无 Widgets）；唯一 Qt 渲染器在 `uischema_widgets` 渲染子库 |
 | `fastplot`  | 通用绘图能力库（将来独立为 Qwt-like 库）                                                                                                |
@@ -117,16 +117,16 @@ core 过渡层已整体删除，目录不存在。任何新增代码**禁止重�
 
 ### L3 `host`
 
-| 项       | 内容                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| 定位     | 运行时编排层——模块生命周期、意图路由、交互扩展点                                                     |
-| 放什么   | 模块装载/激活/卸载、意图执行器、系统级命令、交互扩展点的注册/派发转发（`InteractionHub` 的编排入口） |
-| 禁放什么 | 具体业务格式、具体画布/面板、任何 `QWidget*` 的跨层返回                                              |
-| 可依赖   | L0、L1、Qt::Core                                                                                     |
-| 禁依赖   | L4+ 任何层                                                                                           |
-| 判定     | 协调"谁来做"属于这里；"做什么业务"属于 L4                                                            |
+| 项       | 内容                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| 定位     | 运行时编排层——模块生命周期、意图路由、交互扩展点                                                        |
+| 放什么   | 模块装载/激活/卸载、意图执行器、系统级命令、交互扩展点的注册/派发转发（`ViewActionService` 的编排入口） |
+| 禁放什么 | 具体业务格式、具体画布/面板、任何 `QWidget*` 的跨层返回                                                 |
+| 可依赖   | L0、L1、Qt::Core                                                                                        |
+| 禁依赖   | L4+ 任何层                                                                                              |
+| 判定     | 协调"谁来做"属于这里；"做什么业务"属于 L4                                                               |
 
-> `InteractionHub`（viewAction/property/transform 五类注册与派发）是 headless 容器，已落地：类型定义在 L1 `context`，**实例由 `AppContext` owns、经 `interactions()` 取用**。模块经 capabilities 的 `interactionsHub()`、GUI/测试走 `app().interactions()`——同一实例，无中转层（`host()` 访问器已随 `RuntimeHost` 退役删除）。
+> `ViewActionService`（viewAction/property/transform 五类注册与派发）是 headless 容器，已落地：类型定义在 L1 `context`，**实例由 `AppContext` owns、经 `interactions()` 取用**。模块经 capabilities 的 `interactionsHub()`、GUI/测试走 `app().interactions()`——同一实例，无中转层（`host()` 访问器已随 `RuntimeHost` 退役删除）。
 
 ### L4 `modules`（模块）/ `toolbox`（工具箱）
 
@@ -151,25 +151,25 @@ core 过渡层已整体删除，目录不存在。任何新增代码**禁止重�
 | 禁依赖   | L4 modules/toolbox/parser（链接关，护栏硬拦）、L6 app                                                                 |
 | 结构     | `shell/` 外壳装配 · `views/` 通用面板 · 其余为共享 UI 基础设施                                                        |
 
-> **产品身份唯一来源 `registry::ProductSpec`**：窗口标题、关于页、报告默认标题、
-> 默认 Region 布局、模块清单全部来自装配层注入的 spec；壳代码内不写产品常量、
-> 不按产品名分支。完整产品与裸壳（`ps_shell_bare`，零模块第二产品）共用同一份
+> **产品身份唯一来源 `product::ProductConfiguration`**：窗口标题、关于页、报告默认标题、
+> 默认 Region 布局、模块清单全部来自装配层注入的 spec；工作台代码内不写产品常量、
+> 不按产品名分支。完整产品与空工作台（`ps_bare`，零模块第二产品）共用同一份
 > `ps_gui`，差别只在装配层给哪份 spec、链哪些模块。
 >
-> 留在 gui 的共享 UI 基础设施：`ps_gui_theme`（主题状态、QSS/palette 生成、图标与缩略图渲染）与 `ps_gui_transform`（`TransformEditorDialog`/`FilterEditorDialog` 等变换/过滤对话框）。它们直接构造 QWidget/对话框并依赖 `ps_uischema_widgets`，下沉 libs 会把 Widgets 带进机制层；纯 token 色表已下沉 `uischema`（`ThemeTokens`），拖拽 MIME 协议头已下沉 `dataset`（`ChannelMime.h`）。业务对话框（协议编辑器/检查器）不属共享基础设施，已归各自模块的 `gui/`（D18a：`modules/protocol/gui`），外壳经 `DialogLauncherHub` 按 id 触发、不直接构造。
+> 留在 gui 的共享 UI 基础设施：`ps_gui_theme`（主题状态、QSS/palette 生成、图标与缩略图渲染）与 `ps_gui_transform`（`TransformEditorDialog`/`FilterEditorDialog` 等变换/过滤对话框）。它们直接构造 QWidget/对话框并依赖 `ps_uischema_widgets`，下沉 libs 会把 Widgets 带进机制层；纯 token 色表已下沉 `uischema`（`ThemeTokens`），拖拽 MIME 协议头已下沉 `dataset`（`ChannelMime.h`）。业务对话框（协议编辑器/检查器）不属共享基础设施，已归各自模块的 `gui/`（D18a：`modules/protocol/gui`），外壳经 `DialogService` 按 id 触发、不直接构造。
 
 ### L6 `app`
 
-| 项       | 内容                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 定位     | 组合根——创建唯一实例、注册模块与扩展、装配壳与产品 spec、启动                                                                                           |
-| 放什么   | `App`（持有 AppContext + 装配层 `WorkbenchServices`/`ExtensionService`）、main 入口、启动顺序、命令行解析、产品 `ProductSpec` 实例、模块/工具箱链接清单 |
-| 禁放什么 | 业务逻辑、格式分支、具体 UI 构建                                                                                                                        |
-| 可依赖   | 全部下层 + L4 模块/工具箱/解析器（**唯一**允许链 L4 的一层）                                                                                            |
-| 禁依赖   | 无（最顶层）                                                                                                                                            |
+| 项       | 内容                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 定位     | 组合根——创建唯一实例、注册模块与扩展、装配工作台与产品 spec、启动                                                                                                |
+| 放什么   | `App`（持有 AppContext + 装配层 `WorkbenchServices`/`ExtensionService`）、main 入口、启动顺序、命令行解析、产品 `ProductConfiguration` 实例、模块/工具箱链接清单 |
+| 禁放什么 | 业务逻辑、格式分支、具体 UI 构建                                                                                                                                 |
+| 可依赖   | 全部下层 + L4 模块/工具箱/解析器（**唯一**允许链 L4 的一层）                                                                                                     |
+| 禁依赖   | 无（最顶层）                                                                                                                                                     |
 
-> 装配层产物：`plotscope-gui`（完整产品，链全部模块）、`ps_shell_bare`
-> （裸壳，`PS_BUILD_BARE` 默认 ON，只链 `ps_gui` + libs + Qt，零模块）、
+> 装配层产物：`plotscope-gui`（完整产品，链全部模块）、`ps_bare`
+> （空工作台，`PS_BUILD_BARE` 默认 ON，只链 `ps_gui` + libs + Qt，零模块）、
 > `plotscope-gui-bench`（装配层基准，源码在 `application/tools/`）。
 
 ---
@@ -190,7 +190,7 @@ core 过渡层已整体删除，目录不存在。任何新增代码**禁止重�
 1. **声明式**（`libs/workbench` 契约）：override `contributes()` 返回动作与面板位的纯数据——装配层统一灌回，零 Widgets 依赖
 2. **声明式打开**（工作台服务契约，A2c/A2d 定稿）：视图在模块呈现层 TU 里经 `installXxxViewFactories` 装配——views/editor 声明 + provider 注册同 TU 同次完成；运行期 `IViewsService::openView(viewId)` / `IEditorService::openEditor(viewType, ref)` 按声明落区（viewsContainers[].area）创建、经 `Layout` 放置。provider 签名带 `AppContext + IIntentExecutor`——**视图取数与 CLI/脚本走同一条意图路径**，没有第二条取数通道（旧工厂表/宏通道 A2d 已整体退场）。
 
-**装载链**（谁装载）：GUI 可执行文件链接各 `*_gui` OBJECT 库 → 进程启动时装配 TU 注册声明与 provider → `ExtensionService::activateByEvent` → 模块 `onAttach` 声明动作并 openView/openEditor → 壳内 `ViewsService`/`EditorService` 创建 → `Layout` 放置（带去重复用，状态推送走 `StatusbarService`）。CLI 只链 headless 目标，UI 通道整体缺席。
+**装载链**（谁装载）：GUI 可执行文件链接各 `*_gui` OBJECT 库 → 进程启动时装配 TU 注册声明与 provider → `ExtensionService::activateByEvent` → 模块 `onAttach` 声明动作并 openView/openEditor → 工作台内 `ViewsService`/`EditorService` 创建 → `Layout` 放置（带去重复用，状态推送走 `StatusbarService`）。CLI 只链 headless 目标，UI 通道整体缺席。
 
 ### when 可见条件与三层作用域
 
@@ -201,7 +201,7 @@ core 过渡层已整体删除，目录不存在。任何新增代码**禁止重�
 
 | 层      | 内容                     | 典型键                                         |
 | ------- | ------------------------ | ---------------------------------------------- |
-| `Shell` | 壳级键，全局生效         | `region.active`、`document.kind`、`busy`       |
+| `Shell` | 工作台级键，全局生效     | `region.active`、`document.kind`、`busy`       |
 | `Panel` | 当前面板的键             | `view.active`、本域面板状态                    |
 | `View`  | 当前视图实例的键，最易变 | `selection.kind`、`dataset.count`、游标/临时态 |
 

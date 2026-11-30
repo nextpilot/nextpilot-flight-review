@@ -1,6 +1,6 @@
 #include "CustomProtocolParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 #include "protocol/SequentialCodec.h"
 
 #include <QByteArray>
@@ -13,16 +13,14 @@
 #include <string>
 #include <vector>
 
-namespace nextpilot::plotscope::ext
-{
-namespace
-{
+namespace nextpilot::plotscope::ext {
+namespace {
 
 // 解析器实例状态。模板从 configure 传入（v2 参数槽），绝不读全局文件——
 // 否则无法单测、无法重放、多实例串味（ARCHITECTURE §3.2 硬约束）。
 struct Ctx
 {
-    QByteArray bytes;       // 累积的全部输入字节
+    QByteArray bytes;        // 累积的全部输入字节
     QByteArray templateJson; // configure 传入的协议模板
     bool configured = false;
     std::vector<std::string> nameBytes; // PsFrameColumn.name 的 utf8 副本，回调期间有效
@@ -31,7 +29,7 @@ struct Ctx
     std::vector<std::vector<uint8_t>> values;
     std::vector<std::vector<std::string>> textBytes; // TEXT 列的字符串本体
     std::vector<std::vector<const char *>> textPtrs; // TEXT 列给 SPI 的 const char* 数组
-    std::vector<int64_t> times;                     // 纳秒
+    std::vector<int64_t> times;                      // 纳秒
 };
 
 void setErr(PsError *err, int32_t code, const char *msg)
@@ -49,26 +47,26 @@ PsValueType spiType(const nextpilot::plotscope::protocol::TypedVec &col)
     using nextpilot::plotscope::protocol::ValueType;
     switch (col.type)
     {
-    case ValueType::U8: return PS_VALUE_U8;
-    case ValueType::I8: return PS_VALUE_I8;
-    case ValueType::U16: return PS_VALUE_U16;
-    case ValueType::I16: return PS_VALUE_I16;
-    case ValueType::U32: return PS_VALUE_U32;
-    case ValueType::I32: return PS_VALUE_I32;
-    case ValueType::U64: return PS_VALUE_U64;
-    case ValueType::I64: return PS_VALUE_I64;
-    case ValueType::F32: return PS_VALUE_F32;
-    case ValueType::F64: return PS_VALUE_F64;
-    case ValueType::Bool: return PS_VALUE_BOOL;
-    case ValueType::Bcd: return PS_VALUE_U32;
-    case ValueType::Text: return PS_VALUE_TEXT;
+        case ValueType::U8: return PS_VALUE_U8;
+        case ValueType::I8: return PS_VALUE_I8;
+        case ValueType::U16: return PS_VALUE_U16;
+        case ValueType::I16: return PS_VALUE_I16;
+        case ValueType::U32: return PS_VALUE_U32;
+        case ValueType::I32: return PS_VALUE_I32;
+        case ValueType::U64: return PS_VALUE_U64;
+        case ValueType::I64: return PS_VALUE_I64;
+        case ValueType::F32: return PS_VALUE_F32;
+        case ValueType::F64: return PS_VALUE_F64;
+        case ValueType::Bool: return PS_VALUE_BOOL;
+        case ValueType::Bcd: return PS_VALUE_U32;
+        case ValueType::Text: return PS_VALUE_TEXT;
     }
     return PS_VALUE_F64;
 }
 
 // 把解码结果吐成一批（每条通道一列，共享时间轴）。
-bool emitBatch(const nextpilot::plotscope::protocol::ProtocolDecodeResult &decoded, Ctx *c,
-          const PsParserSink *sink, PsError *err)
+bool emitBatch(const nextpilot::plotscope::protocol::ProtocolDecodeResult &decoded, Ctx *c, const PsParserSink *sink,
+               PsError *err)
 {
     if (decoded.channels.isEmpty())
         return true;
@@ -76,7 +74,7 @@ bool emitBatch(const nextpilot::plotscope::protocol::ProtocolDecodeResult &decod
     c->nameBytes.clear();
     c->unitBytes.clear();
     c->times.clear();
-    c->values.clear();   // vector<vector<...>> 由列类型各自持有
+    c->values.clear(); // vector<vector<...>> 由列类型各自持有
     c->textPtrs.clear();
     c->values.reserve(decoded.channels.size());
 
@@ -85,9 +83,8 @@ bool emitBatch(const nextpilot::plotscope::protocol::ProtocolDecodeResult &decod
     const auto &first = decoded.channels.first();
     c->times.resize(first.t.size());
     for (size_t i = 0; i < first.t.size(); ++i)
-        c->times[i] = static_cast<int64_t>(first.t[i]) / decoded.ticksPerSecond * 1000000000LL
-                    + static_cast<int64_t>(first.t[i]) % decoded.ticksPerSecond * 1000000000LL
-                      / decoded.ticksPerSecond;
+        c->times[i] = static_cast<int64_t>(first.t[i]) / decoded.ticksPerSecond * 1000000000LL +
+                      static_cast<int64_t>(first.t[i]) % decoded.ticksPerSecond * 1000000000LL / decoded.ticksPerSecond;
 
     std::vector<PsFrameColumn> cols;
     cols.reserve(decoded.channels.size());
@@ -105,9 +102,8 @@ bool emitBatch(const nextpilot::plotscope::protocol::ProtocolDecodeResult &decod
         const PsValueType vt = spiType(ch.v);
         PsFrameColumn col{};
         col.name = c->nameBytes[static_cast<size_t>(i)].c_str();
-        col.unit = c->unitBytes[static_cast<size_t>(i)].empty()
-                       ? nullptr
-                       : c->unitBytes[static_cast<size_t>(i)].c_str();
+        col.unit =
+            c->unitBytes[static_cast<size_t>(i)].empty() ? nullptr : c->unitBytes[static_cast<size_t>(i)].c_str();
         col.type = vt;
         col.nulls = nullptr;
         if (vt == PS_VALUE_TEXT)
@@ -182,13 +178,13 @@ const PsParserInfo &CustomProtocolParser::parserInfo()
     return info;
 }
 
-bool CustomProtocolParser::parseBuffer(const QByteArray &templateJson, const uint8_t *data,
-                                       uint32_t size, PsParserSink *sink, PsError *err)
+bool CustomProtocolParser::parseBuffer(const QByteArray &templateJson, const uint8_t *data, uint32_t size,
+                                       PsParserSink *sink, PsError *err)
 {
     const PsParserVtable *vt = parserVtable();
     void *ctx = vt->create();
-    QByteArray opts = QJsonDocument(QJsonObject{{QStringLiteral("template"),
-                                                 QString::fromUtf8(templateJson)}}).toJson();
+    QByteArray opts =
+        QJsonDocument(QJsonObject{{QStringLiteral("template"), QString::fromUtf8(templateJson)}}).toJson();
     if (vt->configure(ctx, opts.constData(), err) != 0)
     {
         vt->destroy(ctx);
@@ -214,8 +210,7 @@ const PsParserVtable *CustomProtocolParser::parserVtable()
         // 自定义协议无魔数，一律不靠嗅探认领（靠 format 参数）。
         v.sniff = [](void *, const uint8_t *, uint32_t) -> int32_t { return 0; };
 
-        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink,
-                    PsError *err) -> int32_t {
+        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink, PsError *err) -> int32_t {
             auto *c = static_cast<Ctx *>(ctx);
             if (!c || !data || !sink || !sink->frame_batch)
             {

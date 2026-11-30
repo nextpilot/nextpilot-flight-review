@@ -2,13 +2,13 @@
 
 ## 依赖
 
-| 组件       | 要求                                                      |
-| ---------- | --------------------------------------------------------- |
-| CMake      | ≥ 3.24                                                    |
-| Qt         | ≥ 6.8.3（Core / Widgets / Gui / Svg）                     |
-| C++ 编译器 | C++17（Linux: GCC ≥ 9；Windows: MSVC 2022 x64）           |
-| Rust       | `cargo` 可用，channel 见 `src/kernel/rust-toolchain.toml` |
-| Python     | 3.10+（只有 `tools/` 下的脚本需要）                       |
+| 组件       | 要求                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- |
+| CMake      | ≥ 3.24                                                                                |
+| Qt         | ≥ 6.8.3（Core / Widgets / Gui / Svg）                                                 |
+| C++ 编译器 | C++17（Linux: GCC ≥ 9；Windows: MSVC 2022 x64）                                       |
+| Rust       | `cargo` 可用，channel 见 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml` |
+| Python     | 3.10+（只有 `tools/` 下的脚本需要）                                                   |
 
 版本写在哪：
 
@@ -16,10 +16,10 @@
   - `require` —— 门禁要求。裸版本号（如 `6.8.3`）表示「≥ 这一版、并且安装这一版」，带 `>=` 的表示只能给下限；
   - `artifacts` —— 实际下载的产物表，一条记录 = 一个可下载物，版本、文件名、哈希同处一条（改版本时三样一起改，哈希不手抄）。没有产物的系统组件（gcc / msvc / cmake / qt）不写这一段。
   - 平台统一用 `os` + `arch` 两个字段（`windows`/`linux`、`x86_64`/`aarch64`），不再有 `windows-x86_64`、`x86_64-unknown-linux-gnu` 这类拼出来的键；
-  - `rust` 没有自己的版本号，用 `channel_from` 指向 `src/kernel/rust-toolchain.toml`（rustup 与 CI 的原生入口，`cargo` 直读）；`artifacts` 只描述 rustup 安装器本身。
+  - `rust` 没有自己的版本号，用 `channel_from` 指向 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml`（rustup 与 CI 的原生入口，`cargo` 直读）；`artifacts` 只描述 rustup 安装器本身。
 - 哈希：`artifacts[].sha256` 由 `python3 tools/ps-setup.py versions --update-hashes` 下载后回算；默认只列差异，确认来源后加 `--write` 回写，人不手抄。
 - 给 CI / 打包取确切值：`python3 tools/ps-setup.py versions --json`（只输出纯值，不含下限语义的组件）。
-- CI 取单个值：`node tools/ci/toolchain-ver.cjs qt|cmake|ninja|ccache|python|rust`。它只读文件、不执行 ps-setup（CI 里没有仓库外的 deps 根），Qt 读 `toolchain.json`，Rust 读 `src/kernel/rust-toolchain.toml` 的 `channel`，遇到 `>=` 这类门禁范围直接报错退出，避免把区间当可安装版本喂给 action。
+- CI 取单个值：`node tools/ci/toolchain-ver.cjs qt|cmake|ninja|ccache|python|rust`。它只读文件、不执行 ps-setup（CI 里没有仓库外的 deps 根），Qt 读 `toolchain.json`，Rust 读 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml` 的 `channel`，遇到 `>=` 这类门禁范围直接报错退出，避免把区间当可安装版本喂给 action。
 - `versions.env` 当前只剩发布版本 `PS_APP_VERSION` 与 CI 的 `CMakeLists project(VERSION)` 一致性校验；工具链版本已不再从这里取，后续退役该文件（本卡不动打包流程）。
 - 三方库（zlib / zstd / lz4 / nanoarrow）：`cmake/Dependencies.cmake` 顶部的 `PS_VER_*` 与 `PS_MIRRORS_*`。镜像按 `URL|SHA256` 排列，构建时按顺序探测，第一个可用的即用。
 
@@ -226,14 +226,14 @@ cmake --preset default -DPS_USE_PCH=ON -DPS_PCH_TARGETS="SARibbonBar;fastplot" -
 
 ## 产物与运行
 
-| 产物            | 路径                                           |
-| --------------- | ---------------------------------------------- |
-| CLI（headless） | `build/src/application/app/plotscope`          |
-| GUI             | `build/src/application/assembly/plotscope-gui` |
-| 测试            | `build/tests/ps_test_*`                        |
+| 产物            | 路径                                                  |
+| --------------- | ----------------------------------------------------- |
+| CLI（headless） | `build/src/application/app/plotscope`                 |
+| GUI             | `build/src/workbench/services/assembly/plotscope-gui` |
+| 测试            | `build/tests/ps_test_*`                               |
 
 ```bash
-./build/src/application/assembly/plotscope-gui
+./build/src/workbench/services/assembly/plotscope-gui
 ./build/src/application/app/plotscope --info tests/fixture/demo_flight.csv
 ```
 
@@ -241,7 +241,7 @@ cmake --preset default -DPS_USE_PCH=ON -DPS_PCH_TARGETS="SARibbonBar;fastplot" -
 
 ```bash
 xvfb-run -a -s '-screen 0 1600x1000x24' \
-  env QT_QPA_PLATFORM=xcb ./build/src/application/assembly/plotscope-gui
+  env QT_QPA_PLATFORM=xcb ./build/src/workbench/services/assembly/plotscope-gui
 ```
 
 测试用 `assert` 驱动，Release 会定义 `NDEBUG`；`tests/CMakeLists.txt` 对 MSVC 统一加 `/UNDEBUG`，保证 Release 也是真断言。副作用不要写进 `assert`——Release 会把整段编译掉。

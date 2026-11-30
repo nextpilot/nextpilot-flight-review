@@ -21,7 +21,7 @@ cmake -S /tmp/saribbon -B /tmp/saribbon/build -DCMAKE_BUILD_TYPE=Release \
   -DSARIBBON_BUILD_EXAMPLES=OFF -DSARIBBON_BUILD_STATIC_LIBS=ON
 cmake --build /tmp/saribbon/build -j4 && cmake --install /tmp/saribbon/build --prefix /tmp/saribbon-prefix
 
-(cd src/kernel && cargo build --release -p ps-abi)
+(cd src/platform/dataset/kernel && cargo build --release -p ps-abi)
 cmake -S tool/spikes/saribbon -B build/sari-spike -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/tmp/saribbon-prefix
 cmake --build build/sari-spike -j4

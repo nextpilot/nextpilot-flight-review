@@ -3,7 +3,7 @@
 //   2) reset 单键复位（其余键不受影响）
 //   3) owner unmount 后 effectiveValue 回落（Undefined）+ 用户数据不删；诊断只覆盖旧 config/ 命名空间
 //   4) null 是合法值；pattern 非法值不写入 + 诊断
-// 只链 ps_assembly（其头文件内联 adapter）+ Qt6::Core；不碰壳、不碰 GUI。
+// 只链 ps_assembly（其头文件内联 adapter）+ Qt6::Core；不碰工作台、不碰 GUI。
 // 持久化只走 SettingsStore（内存态）；QSettings 在自有代码必须为 0。
 
 #include "WorkbenchAdapters.h"
@@ -247,7 +247,8 @@ int main(int argc, char **argv)
         // 后到者 id 冲突被诊断（含双方 owner）。
         bool dupDiag = false;
         for (const auto &d : toolbox.contributionDiagnostics())
-            dupDiag |= d.keyPath == QStringLiteral("configuration.grp.dup") && d.message.contains(QStringLiteral("dupFirst"));
+            dupDiag |=
+                d.keyPath == QStringLiteral("configuration.grp.dup") && d.message.contains(QStringLiteral("dupFirst"));
         CHECK(dupDiag);
         // 两份属性都在（内容不丢），但后到组 id 被清空，聚焦只命中先到者。
         auto cfgs = svc.configurations();

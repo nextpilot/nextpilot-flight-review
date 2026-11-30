@@ -22,7 +22,7 @@
 - 机制设计与决策记录：`src/ARCHITECTURE.md`、`src/LAYERS.md`
 - 构建：仓库顶层 `CMakeLists.txt`（project PlotScope），构建目录 `build-debug` / `build-release`
 - 测试：根 `tests/`（`ctest`，fixture 在 `tests/fixture/`）
-- Rust 内核：`src/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
+- Rust 内核：`src/contrib/data/common/dataset/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
 - 第三方锁版本库：`src/3rdparty`（lua / saribbon / ads / mavlink）
 - 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/ps-setup.py install` 生成）
 

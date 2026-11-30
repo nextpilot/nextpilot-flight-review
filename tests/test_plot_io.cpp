@@ -38,12 +38,14 @@ using namespace nextpilot::plotscope::gui;
 using namespace nextpilot::plotscope::host;
 namespace plot = nextpilot::plotscope::plot;
 
-#define CHECK(cond)                                                                      \
-    do {                                                                                 \
-        if (!(cond)) {                                                                   \
-            fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);            \
-            std::exit(1);                                                                \
-        }                                                                                \
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);                                          \
+            std::exit(1);                                                                                              \
+        }                                                                                                              \
     } while (0)
 
 #define OK(msg) fprintf(stdout, "[ok] %s\n", msg)
@@ -57,7 +59,7 @@ int main(int argc, char *argv[])
     // A2c：plot.workspace editor 化——build 内 openEditor 须先有 provider（声明+注册）。
     CHECK(nextpilot::plotscope::plot::installPlotViewFactories(&application.services(), &application.context(),
                                                                &application.commands()));
-    // 动作 = 命令：plot 自己的 action id 必须由 plot 注册 handler（壳只按 id 执行）。
+    // 动作 = 命令：plot 自己的 action id 必须由 plot 注册 handler（工作台只按 id 执行）。
     CHECK(application.commands().registry().hasHandler(QStringLiteral("plot.type.timeseries")));
     CHECK(application.commands().registry().hasHandler(QStringLiteral("figure.grid")));
     CHECK(application.commands().registry().hasHandler(QStringLiteral("plot.grid.menu")));
@@ -83,8 +85,7 @@ int main(int argc, char *argv[])
         const double y = std::sin(i * 0.2);
         lod.push_back(LodTriple{x, y - 0.05, y + 0.05});
     }
-    canvas->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"),
-                       QStringLiteral("trace.sig"));
+    canvas->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"), QStringLiteral("trace.sig"));
     canvas->setLodData(lod, 0.0, 1.19);
 
     QTemporaryDir dir;
@@ -126,40 +127,39 @@ int main(int argc, char *argv[])
         QVariant nullV;
         Result<QVariant> pngResult(nullV);
         const QString png2 = dir.filePath(QStringLiteral("via_action.png"));
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.export.png"), {{QStringLiteral("path"), png2}}, pngResult));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.export.png"),
+                                                                      {{QStringLiteral("path"), png2}}, pngResult));
         CHECK(pngResult);
         CHECK(QFile::exists(png2));
 
         Result<QVariant> csvResult(nullV);
         const QString csv2 = dir.filePath(QStringLiteral("via_action.csv"));
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.export.csv"), {{QStringLiteral("path"), csv2}}, csvResult));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.export.csv"),
+                                                                      {{QStringLiteral("path"), csv2}}, csvResult));
         CHECK(csvResult);
         CHECK(QFile::exists(csv2));
 
         Result<QVariant> saveResult(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.state.save"), {}, saveResult));
+        CHECK(
+            application.context().interactions().dispatchViewAction(QStringLiteral("plot.state.save"), {}, saveResult));
         const QJsonObject saved = saveResult.value().toJsonObject();
         CHECK(!saved.isEmpty());
 
         canvas->setLegendVisible(true);
         Result<QVariant> restoreResult(nullV);
         CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.state.restore"),
-            {{QStringLiteral("state"), saved}}, restoreResult));
+            QStringLiteral("plot.state.restore"), {{QStringLiteral("state"), saved}}, restoreResult));
         CHECK(restoreResult);
 
         Result<QVariant> toggleResult(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.legend.toggle"), {}, toggleResult));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.legend.toggle"), {},
+                                                                      toggleResult));
         CHECK(toggleResult);
 
         // 未注册的动作：派发返回 false，交回意图层。
         Result<QVariant> miss(nullV);
-        CHECK(!application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.not-a-real-action"), {}, miss));
+        CHECK(!application.context().interactions().dispatchViewAction(QStringLiteral("plot.not-a-real-action"), {},
+                                                                       miss));
         OK("视图动作：导出/状态/图例经 AppContext 派发闭环，未知动作回落意图层");
     }
 
@@ -198,8 +198,8 @@ int main(int argc, char *argv[])
         // 曲线清单视图动作。
         QVariant nullV;
         Result<QVariant> listResult(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.series.list"), {}, listResult));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.series.list"), {},
+                                                                      listResult));
         CHECK(listResult.value().toList().size() == 2);
         OK("多曲线叠加：追加/去重/移除/清单视图动作全部通过");
     }
@@ -264,27 +264,24 @@ int main(int argc, char *argv[])
         QVariant nullV;
         auto stateOf = [&]() -> QVariantMap {
             Result<QVariant> st(nullV);
-            CHECK(application.context().interactions().dispatchViewAction(
-                QStringLiteral("figure.state"), {}, st));
+            CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("figure.state"), {}, st));
             return st.value().toMap();
         };
         // 前一段 setType(gauge) 只切了 cell 内页，cell 数不变；本段从 1 起。
         CHECK(stateOf().value(QStringLiteral("cells")).toInt() == 1);
 
         Result<QVariant> add(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("figure.addAxes"), {}, add));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("figure.addAxes"), {}, add));
         CHECK(stateOf().value(QStringLiteral("cells")).toInt() == 2);
 
         Result<QVariant> split(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("figure.splitHorizontal"), {}, split));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("figure.splitHorizontal"), {},
+                                                                      split));
         CHECK(stateOf().value(QStringLiteral("cells")).toInt() == 3);
 
         Result<QVariant> grid(nullV);
         CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("figure.grid"),
-            {{QStringLiteral("rows"), 2}, {QStringLiteral("cols"), 2}}, grid));
+            QStringLiteral("figure.grid"), {{QStringLiteral("rows"), 2}, {QStringLiteral("cols"), 2}}, grid));
         CHECK(grid.value().toMap().value(QStringLiteral("cells")).toInt() == 4);
         CHECK(workspace->rows() == 2 && workspace->cols() == 2);
         CHECK(workspace->cellCount() == 4);
@@ -292,8 +289,7 @@ int main(int argc, char *argv[])
         CHECK(workspace->activeChannelView() != nullptr);
 
         Result<QVariant> rm(nullV);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("figure.removeAxes"), {}, rm));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("figure.removeAxes"), {}, rm));
         CHECK(workspace->cellCount() == 3);
         OK("多画布工作区：添加/拆分/2×2 网格/删除 + 活动画布路由全部通过");
     }
@@ -429,8 +425,10 @@ int main(int argc, char *argv[])
         QVector<plot::CanvasSpec> allCanvases;
         {
             std::function<void(const plot::LayoutNode &)> grab = [&](const plot::LayoutNode &n) {
-                if (n.isCanvas) allCanvases.append(n.canvas);
-                for (const auto &ch : n.children) grab(ch);
+                if (n.isCanvas)
+                    allCanvases.append(n.canvas);
+                for (const auto &ch : n.children)
+                    grab(ch);
             };
             grab(round.pages.first().root);
         }
@@ -438,7 +436,10 @@ int main(int argc, char *argv[])
         plot::CanvasSpec rc;
         for (const auto &cv : allCanvases)
             if (cv.channels.contains(realChannel))
-            { rc = cv; break; }
+            {
+                rc = cv;
+                break;
+            }
         CHECK(rc.channels.size() == 1);
         CHECK(rc.channels.first() == realChannel);
         // 回读的颜色应等于存盘色。
@@ -471,7 +472,10 @@ int main(int argc, char *argv[])
         {
             const DataSourceInfo *info = application.context().workspace().sources().get(id);
             if (info && !info->datasetIds.isEmpty())
-            { anySrc = info; break; }
+            {
+                anySrc = info;
+                break;
+            }
         }
         CHECK(anySrc != nullptr);
         const Dataset *ds0 = application.context().workspace().dataset().get(anySrc->datasetIds.first());
@@ -724,10 +728,16 @@ int main(int argc, char *argv[])
         QString chCommon, chOnlyB;
         for (const auto &cd : dA->table(tblA)->columns)
             if (dB->table(tblB)->column(cd.name))
-            { chCommon = tblA + QLatin1Char('.') + cd.name; break; }
+            {
+                chCommon = tblA + QLatin1Char('.') + cd.name;
+                break;
+            }
         for (const auto &cd : dB->table(tblB)->columns)
             if (!dA->table(tblA)->column(cd.name))
-            { chOnlyB = tblB + QLatin1Char('.') + cd.name; break; }
+            {
+                chOnlyB = tblB + QLatin1Char('.') + cd.name;
+                break;
+            }
         CHECK(!chCommon.isEmpty() && !chOnlyB.isEmpty());
 
         // 合成源：两个数据集挂在同一 origin 下。
@@ -764,8 +774,7 @@ int main(int argc, char *argv[])
             const double y = std::sin(i * 0.3);
             lod13.push_back(LodTriple{x, y - 0.02, y + 0.02});
         }
-        canvas->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"),
-                           QStringLiteral("trace.sig"));
+        canvas->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"), QStringLiteral("trace.sig"));
         canvas->setLodData(lod13, 0.0, 0.99);
         // 稳定键 = datasetId|table|column（datasetId=0 → "0|trace|sig"）
         const QString key13 = QStringLiteral("0|trace|sig");
@@ -838,7 +847,7 @@ int main(int argc, char *argv[])
         // 图例四角：AxesView 转发 + saveViewState/restoreViewState round-trip
         //（经 Axes::saveState 的 legendCorner 键走既有通道，不自建第二通道）。
         CHECK(canvas->legendCorner() == 0); // 默认右上
-        canvas->setLegendCorner(2);        // 左下
+        canvas->setLegendCorner(2);         // 左下
         CHECK(canvas->legendCorner() == 2);
         const QJsonObject st13 = canvas->saveViewState();
         CHECK(st13.contains(QStringLiteral("legendCorner")));
@@ -908,7 +917,7 @@ int main(int argc, char *argv[])
         auto *c14b = workspace->activeCanvas(); // applyDocumentSpec 后重取
         const PlotSeries *s14 = c14b ? c14b->seriesByKey(key14) : nullptr;
         CHECK(s14 != nullptr);
-        CHECK(s14->visible == true); // 回到 burst 前（经 style.series[].visible 回放）
+        CHECK(s14->visible == true);               // 回到 burst 前（经 style.series[].visible 回放）
         CHECK(hist->stepCount() == stepsAfterAdd); // 连续手势 = 1 步
 
         // 结构变更可回退：拆分（经 view action，与 ribbon 同路径）→ undo 回到拆分前
@@ -916,8 +925,8 @@ int main(int argc, char *argv[])
         {
             QVariant nullV14;
             Result<QVariant> splitRes(nullV14);
-            CHECK(application.context().interactions().dispatchViewAction(
-                QStringLiteral("figure.splitHorizontal"), {}, splitRes));
+            CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("figure.splitHorizontal"), {},
+                                                                          splitRes));
             CHECK(splitRes.value().toBool());
         }
         CHECK(workspace->toDocumentSpec().toJson() != beforeSplit);
@@ -971,9 +980,8 @@ int main(int argc, char *argv[])
         CHECK(c15b != nullptr);
         QVariant nullV15;
         Result<QVariant> refRes(nullV15);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.reference.set"),
-            {{QStringLiteral("t"), 0.35}}, refRes));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.reference.set"),
+                                                                      {{QStringLiteral("t"), 0.35}}, refRes));
         CHECK(c15b->hasReference());
         const QJsonObject st15 = c15b->saveViewState();
         CHECK(st15.contains(QStringLiteral("referenceT")));
@@ -983,8 +991,8 @@ int main(int argc, char *argv[])
         CHECK(c15b->hasReference());
         CHECK(std::abs(c15b->plotForTest()->referenceTime() - 0.35) < 1e-12);
         Result<QVariant> refClear(nullV15);
-        CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("plot.reference.clear"), {}, refClear));
+        CHECK(application.context().interactions().dispatchViewAction(QStringLiteral("plot.reference.clear"), {},
+                                                                      refClear));
         CHECK(!c15b->hasReference());
         OK("参考线 15：view action 设定/清除 + saveViewState round-trip（相对轴值）");
         workspace->activeCanvas()->clear();
@@ -994,8 +1002,8 @@ int main(int argc, char *argv[])
     // M4 之前这里零覆盖。画布 id 是运行期分配（apply 重建画布必换 id），
     // 比较前按位置归一化 id；其余字段（页/格/通道/style/state）要求逐位全等。
     {
-        std::function<QJsonObject(const QJsonObject &, int &)> normNode =
-            [&](const QJsonObject &node, int &counter) -> QJsonObject {
+        std::function<QJsonObject(const QJsonObject &, int &)> normNode = [&](const QJsonObject &node,
+                                                                              int &counter) -> QJsonObject {
             QJsonObject out = node;
             if (out.value(QStringLiteral("isCanvas")).toBool())
             {
@@ -1019,8 +1027,7 @@ int main(int argc, char *argv[])
             {
                 QJsonObject page = pv.toObject();
                 int counter = 0;
-                page.insert(QStringLiteral("root"),
-                            normNode(page.value(QStringLiteral("root")).toObject(), counter));
+                page.insert(QStringLiteral("root"), normNode(page.value(QStringLiteral("root")).toObject(), counter));
                 pages.append(page);
             }
             out.insert(QStringLiteral("pages"), pages);
@@ -1031,8 +1038,7 @@ int main(int argc, char *argv[])
         QVariant nullV16;
         Result<QVariant> g16(nullV16);
         CHECK(application.context().interactions().dispatchViewAction(
-            QStringLiteral("figure.grid"),
-            {{QStringLiteral("rows"), 1}, {QStringLiteral("cols"), 1}}, g16));
+            QStringLiteral("figure.grid"), {{QStringLiteral("rows"), 1}, {QStringLiteral("cols"), 1}}, g16));
         auto *c16 = workspace->activeCanvas();
         CHECK(c16 != nullptr);
         c16->clear();
@@ -1044,8 +1050,7 @@ int main(int argc, char *argv[])
             const double y = std::sin(i * 0.21);
             lod16.push_back(LodTriple{x, y - 0.03, y + 0.03});
         }
-        c16->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"),
-                        QStringLiteral("trace.sig"));
+        c16->setChannel(0, QStringLiteral("trace"), QStringLiteral("sig"), QStringLiteral("trace.sig"));
         c16->setLodData(lod16, 0.0, 1.99);
         const QString key16 = QStringLiteral("0|trace|sig");
         const QColor color16(60, 180, 75);
@@ -1056,9 +1061,9 @@ int main(int argc, char *argv[])
         QJsonObject vp16;
         vp16.insert(QStringLiteral("x"), QJsonArray{0.4, 0.9}); // 深缩放（相对秒视口）
         CHECK(c16->restoreViewState(vp16));
-        c16->setLegendCorner(2);                    // 左下（PR 3a）
-        c16->setLegendVisible(false);               // 图例整体显隐（单一状态通道）
-        c16->setReferenceTime(0.6);                 // 参考线（相对轴值，随视图状态持久化）
+        c16->setLegendCorner(2);      // 左下（PR 3a）
+        c16->setLegendVisible(false); // 图例整体显隐（单一状态通道）
+        c16->setReferenceTime(0.6);   // 参考线（相对轴值，随视图状态持久化）
 
         // round-trip ×2：第一次 apply 落运行时，第二次验证幂等（不再丢字段）。
         const QJsonObject doc1 = workspace->toDocumentSpec().toJson();

@@ -1,8 +1,8 @@
-// data 模块段：壳基线 + data 模块挂回后的契约（第 2 步第 1 个模块）。
+// data 模块段：工作台基线 + data 模块挂回后的契约（第 2 步第 1 个模块）。
 //
 // 与 test_gui_shell 的分工：
-//   test_gui_shell  —— 只有壳，验骨架本身
-//   test_gui_data   —— 壳 + data 模块（+ 公共解析器），验"数据源面板/加载/重载"这条链路
+//   test_gui_shell  —— 只有工作台，验骨架本身
+//   test_gui_data   —— 工作台 + data 模块（+ 公共解析器），验"数据源面板/加载/重载"这条链路
 //
 // 装配清单里只出现 ps_module_data / ps_module_data_gui 与 ps_toolbox_common（CSV 解析器），
 // 不出现 plot/script/protocol/analysis/report：这些模块的段归它们自己的文件。
@@ -10,11 +10,11 @@
 #include "App.h"
 #include "MainWindow.h"
 #include "parts/PanelPart.h"
-#include "BuiltinWorkbenchViews.h" // 装配层：壳内置工作台视图声明半
-#include "BuiltinViewProviders.h"  // gui 侧：壳内置工作台视图 provider 注册半
+#include "BuiltinWorkbenchViews.h" // 装配层：工作台内置工作台视图声明半
+#include "BuiltinViewProviders.h"  // gui 侧：工作台内置工作台视图 provider 注册半
 #include "DataViewFactories.h"     // data 模块视图装配：datasetTree view + data.table editor
 #include "DataManagerPanel.h"
-#include "Region.h"
+#include "ViewContainerLocation.h"
 #include "ProductSpec.h"
 #include "test_registry_access.h"
 
@@ -53,7 +53,7 @@ int main(int argc, char *argv[])
     App application;
     MainWindow window(application.context(), plotScopeProductSpec());
 
-    // 与 gui_main 同序：壳内置视图（声明半 + provider 半）→ data 模块视图装配 → build。
+    // 与 gui_main 同序：工作台内置视图（声明半 + provider 半）→ data 模块视图装配 → build。
     CHECK(nextpilot::plotscope::assembly::declareBuiltinWorkbenchViews(&application.services()));
     CHECK(nextpilot::plotscope::gui::installBuiltinWorkbenchViewProviders(&application.services()));
     CHECK(nextpilot::plotscope::data::installDataViewFactories(&application.services(), &application.context(),
@@ -69,7 +69,7 @@ int main(int argc, char *argv[])
     // --- 数据源面板就位：模块 openView 申请、视图层 provider 创建 ---
     // 面板在 dock.left 里可能与其他面板并列且顺序不定，按类型查找。
     DataManagerPanel *panel = nullptr;
-    for (QWidget *w : binder->panelWidgets(Region::PrimarySidebar))
+    for (QWidget *w : binder->panelWidgets(ViewContainerLocation::Sidebar))
         if (!panel)
             panel = qobject_cast<DataManagerPanel *>(w);
     CHECK(panel != nullptr);

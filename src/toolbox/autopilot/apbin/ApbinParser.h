@@ -21,8 +21,7 @@
  *
  * 随机访问格式：streaming=0，feed() 只累积字节，finish() 一次性解析。
  */
-namespace nextpilot::plotscope::ext::apbin
-{
+namespace nextpilot::plotscope::ext::apbin {
 
 const PsParserInfo &parserInfo();
 const PsParserVtable *parserVtable();

@@ -147,7 +147,7 @@ include("${CMAKE_SOURCE_DIR}/cmake/LayerContractGuard.cmake")
 ps_layer_guard_contract()
 
 # 三条铁律源码级守卫（A4a）：include 黑名单 + 文件夹归属，
-# 专拦"纸面合规、源码偷编"（ShellLinkGuard 只看 target 链接面，看不见 include）。
+# 专拦"纸面合规、源码偷编"（WorkbenchLinkGuard 只看 target 链接面，看不见 include）。
 include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureGuard.cmake")
 ps_arch_guard_contract()
 

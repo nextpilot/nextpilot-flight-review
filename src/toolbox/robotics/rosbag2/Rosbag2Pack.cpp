@@ -1,17 +1,13 @@
 #include "Rosbag2Pack.h"
 
-#include "Contribution.h"
+#include "workbench/common/contributions/Contribution.h"
 #include "Rosbag2FormatParser.h"
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-QString Rosbag2Pack::packId()
-{
-    return QStringLiteral("pack.rosbag2");
-}
+QString Rosbag2Pack::packId() { return QStringLiteral("pack.rosbag2"); }
 
 std::unique_ptr<Pack> Rosbag2Pack::build()
 {

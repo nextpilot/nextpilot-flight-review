@@ -20,8 +20,8 @@ BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
 QT_DIR="${3:-}"
 
-GUI_BIN="$BUILD_DIR/src/application/assembly/plotscope-gui"
-CLI_BIN="$BUILD_DIR/src/application/app/plotscope"
+GUI_BIN="$BUILD_DIR/src/product/assembly/plotscope-gui"
+CLI_BIN="$BUILD_DIR/src/product/plotscope"
 TOOLS_DIR="$ROOT/.tools"
 ARCH="${ARCH:-x86_64}"
 

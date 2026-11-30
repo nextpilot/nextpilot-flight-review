@@ -1,9 +1,9 @@
 // A8b ContributionParser 单测：
 //   M1 —— commands + menus.commandPalette + 三坏输入；
 //   M2 —— viewsContainers / views / menus 其余 place / colors / statusbar + §3.0.14 畸形用例。
-// 只链 ps_registry + Qt6::Core，不碰壳、不碰命令层。
+// 只链 ps_registry + Qt6::Core，不碰工作台、不碰命令层。
 
-#include "ContributionParser.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
@@ -12,7 +12,7 @@
 
 #include <cstdio>
 
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 
 namespace {
 int g_failed = 0;
@@ -68,7 +68,7 @@ int main(int argc, char **argv)
         ParseResult r = parseContributes(fromJson(R"({
             "viewsContainers": [
                 {"id":"plot.side","title":"绘图","area":"sidebar","icon":"plot","order":30},
-                {"id":"plot.bottom","title":"日志","area":"bottom"}
+                {"id":"plot.panel","title":"日志","area":"panel"}
             ],
             "views": [
                 {"id":"plot.props","name":"属性","container":"plot.side","when":"editor == canvas","order":5}
@@ -124,7 +124,7 @@ int main(int argc, char **argv)
         CHECK(r.doc.colors.size() == 1);
         CHECK(r.doc.colors.at(0).dark == QLatin1String("#f2b134"));
         CHECK(r.doc.statuses.size() == 1);
-        CHECK(r.doc.statuses.at(0).side == nextpilot::plotscope::registry::StatusSide::Right);
+        CHECK(r.doc.statuses.at(0).side == nextpilot::plotscope::workbench::StatusSide::Right);
         CHECK(r.doc.statuses.at(0).priority == 20);
     }
 
@@ -371,13 +371,13 @@ int main(int argc, char **argv)
         ParseResult r2 = parseContributes(fromJson(R"({
             "viewsContainers": [
                 {"id":"dup.area","title":"坏","area":"central"},
-                {"id":"dup.area","title":"好","area":"auxiliary"}
+                {"id":"dup.area","title":"好","area":"auxiliaryBar"}
             ]
         })"),
                                           QStringLiteral("central.recoup"));
         CHECK(!r2.ok);
         CHECK(r2.doc.viewContainers.size() == 1);
-        CHECK(r2.doc.viewContainers.at(0).area == QLatin1String("auxiliary"));
+        CHECK(r2.doc.viewContainers.at(0).area == QLatin1String("auxiliaryBar"));
     }
 
     // ===== 坏输入 1：重复 command id → 后到者跳过 + issue，不覆盖 =====

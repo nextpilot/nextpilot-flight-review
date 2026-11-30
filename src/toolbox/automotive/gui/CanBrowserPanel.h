@@ -6,8 +6,7 @@
 
 class QTableWidget;
 
-namespace nextpilot::plotscope::ext::automotive
-{
+namespace nextpilot::plotscope::ext::automotive {
 
 // CAN 报文浏览器：汽车领域专属面板（形态随 DBC 定义动态变化）。
 //
@@ -28,7 +27,7 @@ private:
 };
 
 // 工厂函数：与通用视图同款签名，注册进共用的工厂表。
-QWidget *createCanBrowserPanel(nextpilot::plotscope::context::AppContext &appCtx, nextpilot::plotscope::intent::IIntentExecutor &exec,
-                               QWidget *parent);
+QWidget *createCanBrowserPanel(nextpilot::plotscope::context::AppContext &appCtx,
+                               nextpilot::plotscope::intent::IIntentExecutor &exec, QWidget *parent);
 
 } // namespace nextpilot::plotscope::ext::automotive

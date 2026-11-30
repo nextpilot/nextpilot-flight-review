@@ -78,7 +78,7 @@
       "require": ">=14.0"
     },
     "rust": {
-      "channel_from": "src/kernel/rust-toolchain.toml",
+      "channel_from": "src/contrib/dataset/common/dataset/kernel/rust-toolchain.toml",
       "artifacts": [
         {
           "os": "windows",

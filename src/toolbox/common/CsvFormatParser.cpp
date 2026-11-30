@@ -9,28 +9,19 @@
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::intent;
 using namespace nextpilot::plotscope::uischema;
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 using namespace nextpilot::plotscope::parser;
 
-QString CsvFormatParser::id() const
-{
-    return QStringLiteral("csv");
-}
+QString CsvFormatParser::id() const { return QStringLiteral("csv"); }
 
-QString CsvFormatParser::displayName() const
-{
-    return QStringLiteral("CSV 格式解析器");
-}
+QString CsvFormatParser::displayName() const { return QStringLiteral("CSV 格式解析器"); }
 
 nextpilot::plotscope::parser::Domain CsvFormatParser::domain() const
 {
     return nextpilot::plotscope::parser::Domain::General;
 }
 
-QStringList CsvFormatParser::suffixes() const
-{
-    return {QStringLiteral("csv")};
-}
+QStringList CsvFormatParser::suffixes() const { return {QStringLiteral("csv")}; }
 
 bool CsvFormatParser::acceptsFormat(const QString &format) const
 {
@@ -60,16 +51,15 @@ QJsonObject CsvFormatParser::configSchema() const
 
     // 探测列的公共来源（time.index/date/time 都从 columns 取候选）。
     auto columnSource = [](const QString &kind) {
-        return QJsonObject{{QStringLiteral("from"),
-                            QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("columns")},
-                                        {QStringLiteral("labelKey"), QStringLiteral("name")},
-                                        {QStringLiteral("filterKey"), QStringLiteral("kind")},
-                                        {QStringLiteral("filterKind"), kind}}}};
+        return QJsonObject{{QStringLiteral("from"), QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("columns")},
+                                                                {QStringLiteral("labelKey"), QStringLiteral("name")},
+                                                                {QStringLiteral("filterKey"), QStringLiteral("kind")},
+                                                                {QStringLiteral("filterKind"), kind}}}};
     };
     auto dependsOn = [](const QString &equals) {
-        return QJsonObject{{QStringLiteral("dependsOn"),
-                            QJsonObject{{QStringLiteral("name"), QStringLiteral("time.mode")},
-                                        {QStringLiteral("equals"), equals}}}};
+        return QJsonObject{
+            {QStringLiteral("dependsOn"),
+             QJsonObject{{QStringLiteral("name"), QStringLiteral("time.mode")}, {QStringLiteral("equals"), equals}}}};
     };
     auto option = [](const QString &v, const QString &label) {
         return QJsonObject{{QStringLiteral("value"), v}, {QStringLiteral("label"), label}};
@@ -82,16 +72,14 @@ QJsonObject CsvFormatParser::configSchema() const
                       {QStringLiteral("type"), QStringLiteral("select")},
                       {QStringLiteral("label"), QStringLiteral("分隔符")},
                       {QStringLiteral("default"), QStringLiteral("auto")}};
-        f[QStringLiteral("options")] = QJsonArray{
-            option(QStringLiteral("auto"), QStringLiteral("自动探测")),
-            option(QStringLiteral(","), QStringLiteral("逗号  ,")),
-            option(QStringLiteral(";"), QStringLiteral("分号  ;")),
-            option(QStringLiteral("\t"), QStringLiteral("制表符  \\t")),
-            option(QStringLiteral(" "), QStringLiteral("空格"))};
+        f[QStringLiteral("options")] = QJsonArray{option(QStringLiteral("auto"), QStringLiteral("自动探测")),
+                                                  option(QStringLiteral(","), QStringLiteral("逗号  ,")),
+                                                  option(QStringLiteral(";"), QStringLiteral("分号  ;")),
+                                                  option(QStringLiteral("\t"), QStringLiteral("制表符  \\t")),
+                                                  option(QStringLiteral(" "), QStringLiteral("空格"))};
         f[QStringLiteral("defaultSource")] =
-            QJsonObject{{QStringLiteral("from"),
-                         QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("delimiter")},
-                                     {QStringLiteral("trim"), 1}}}};
+            QJsonObject{{QStringLiteral("from"), QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("delimiter")},
+                                                             {QStringLiteral("trim"), 1}}}};
         basic.append(f);
     }
     {
@@ -99,9 +87,8 @@ QJsonObject CsvFormatParser::configSchema() const
                       {QStringLiteral("type"), QStringLiteral("bool")},
                       {QStringLiteral("label"), QStringLiteral("第一行是表头")},
                       {QStringLiteral("default"), true}};
-        f[QStringLiteral("defaultSource")] =
-            QJsonObject{{QStringLiteral("from"),
-                         QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("has_header")}}}};
+        f[QStringLiteral("defaultSource")] = QJsonObject{
+            {QStringLiteral("from"), QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("has_header")}}}};
         basic.append(f);
     }
     {
@@ -109,10 +96,9 @@ QJsonObject CsvFormatParser::configSchema() const
                       {QStringLiteral("type"), QStringLiteral("number")},
                       {QStringLiteral("label"), QStringLiteral("跳过开头行")},
                       {QStringLiteral("default"), 0},
-                      {QStringLiteral("flags"),
-                       QJsonObject{{QStringLiteral("nonNegative"), true},
-                                   {QStringLiteral("min"), 0},
-                                   {QStringLiteral("max"), 1000}}}};
+                      {QStringLiteral("flags"), QJsonObject{{QStringLiteral("nonNegative"), true},
+                                                            {QStringLiteral("min"), 0},
+                                                            {QStringLiteral("max"), 1000}}}};
         basic.append(f);
     }
 
@@ -123,16 +109,15 @@ QJsonObject CsvFormatParser::configSchema() const
                       {QStringLiteral("type"), QStringLiteral("select")},
                       {QStringLiteral("label"), QStringLiteral("时间轴")},
                       {QStringLiteral("default"), QStringLiteral("row")}};
-        f[QStringLiteral("options")] = QJsonArray{
-            option(QStringLiteral("row"), QStringLiteral("行号（不解析时间）")),
-            option(QStringLiteral("column"), QStringLiteral("指定一列作为时间")),
-            option(QStringLiteral("combined"), QStringLiteral("日期列 + 时间列合并"))};
+        f[QStringLiteral("options")] =
+            QJsonArray{option(QStringLiteral("row"), QStringLiteral("行号（不解析时间）")),
+                       option(QStringLiteral("column"), QStringLiteral("指定一列作为时间")),
+                       option(QStringLiteral("combined"), QStringLiteral("日期列 + 时间列合并"))};
         // 探测到明确时间列 → 自动切到 column。
-        f[QStringLiteral("defaultSource")] =
-            QJsonObject{{QStringLiteral("from"),
-                         QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("suggested_time")},
-                                     {QStringLiteral("when"), QStringLiteral("ge:0")},
-                                     {QStringLiteral("set"), QStringLiteral("column")}}}};
+        f[QStringLiteral("defaultSource")] = QJsonObject{
+            {QStringLiteral("from"), QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("suggested_time")},
+                                                 {QStringLiteral("when"), QStringLiteral("ge:0")},
+                                                 {QStringLiteral("set"), QStringLiteral("column")}}}};
         timing.append(f);
     }
     {
@@ -141,9 +126,8 @@ QJsonObject CsvFormatParser::configSchema() const
                       {QStringLiteral("label"), QStringLiteral("时间列")},
                       {QStringLiteral("options"), columnSource(QStringLiteral("all"))},
                       {QStringLiteral("flags"), dependsOn(QStringLiteral("column"))}};
-        f[QStringLiteral("defaultSource")] =
-            QJsonObject{{QStringLiteral("from"),
-                         QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("suggested_time")}}}};
+        f[QStringLiteral("defaultSource")] = QJsonObject{
+            {QStringLiteral("from"), QJsonObject{{QStringLiteral("probeKey"), QStringLiteral("suggested_time")}}}};
         timing.append(f);
     }
     {
@@ -184,12 +168,12 @@ QJsonObject CsvFormatParser::configSchema() const
                     {QStringLiteral("summary"), QStringLiteral("探测：{column_count} 列 · {row_count} 行预览")},
                     {QStringLiteral("warnings_key"), QStringLiteral("warnings")}};
     QJsonArray warnRules;
-    warnRules.append(QJsonObject{
-        {QStringLiteral("probe_key"), QStringLiteral("has_header")},
-        {QStringLiteral("probe_equals"), false},
-        {QStringLiteral("field_key"), QStringLiteral("has_header")},
-        {QStringLiteral("field_equals"), true},
-        {QStringLiteral("text"), QStringLiteral("探测认为首行是数据，但勾了“第一行是表头”，请确认。")}});
+    warnRules.append(
+        QJsonObject{{QStringLiteral("probe_key"), QStringLiteral("has_header")},
+                    {QStringLiteral("probe_equals"), false},
+                    {QStringLiteral("field_key"), QStringLiteral("has_header")},
+                    {QStringLiteral("field_equals"), true},
+                    {QStringLiteral("text"), QStringLiteral("探测认为首行是数据，但勾了“第一行是表头”，请确认。")}});
     ui[QStringLiteral("warnings")] = warnRules;
     s[QStringLiteral("ui")] = ui;
     return s;

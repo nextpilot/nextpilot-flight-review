@@ -1,15 +1,13 @@
 #include "PspxParser.h"
 
-#include "ParserHub.h"
+#include "ParserService.h"
 
 #include <cstring>
 #include <vector>
 
-namespace nextpilot::plotscope::ext
-{
+namespace nextpilot::plotscope::ext {
 
-namespace
-{
+namespace {
 
 // 解析器实例状态：只保留"跨 feed 的残余字节"，不含任何存储。
 struct PspxCtx
@@ -26,8 +24,8 @@ inline bool readU32(const uint8_t *p, uint32_t avail, uint32_t &out)
 {
     if (avail < 4)
         return false;
-    out = static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8)
-          | (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+    out = static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) |
+          (static_cast<uint32_t>(p[3]) << 24);
     return true;
 }
 
@@ -101,8 +99,7 @@ const PsParserVtable *PspxParser::parserVtable()
         };
 
         // 喂数据：把字节喂进来，吐出批。
-        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink,
-                    PsError *err) -> int32_t {
+        v.feed = [](void *ctx, const uint8_t *data, uint32_t size, const PsParserSink *sink, PsError *err) -> int32_t {
             auto *c = static_cast<PspxCtx *>(ctx);
             if (!c || !data || !sink || !sink->frame_batch)
             {
@@ -231,5 +228,5 @@ bool PspxParser::parseBuffer(const uint8_t *data, uint32_t size, PsParserSink *s
 
 } // namespace nextpilot::plotscope::ext
 
-// 静态自注册：与外部插件走同一张 ParserHub。
+// 静态自注册：与外部插件走同一张 ParserService。
 PS_REGISTER_PARSER(::nextpilot::plotscope::ext::PspxParser)

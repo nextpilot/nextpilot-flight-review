@@ -8,7 +8,7 @@
 
 - 仓内 8 个功能模块（Analysis / Data / Plot / Protocol / Report / Script / Settings / Workspace）统一建模为**内置扩展**（builtin extension）：一份 `ExtensionDescription` 声明 + 一个工厂，登记进**唯一**的 `ExtensionRegistry`，由装配层 `ExtensionService` 按 `activationEvents` 与 `dependencies` 激活，contributes 一次性灌进各数据面注册表。
 - 旧的“模块表 + provides/requires 能力拓扑 + `ModuleContributions` 装配”链路整体退场，替换关系见 [§7](#7-被替换掉的旧概念)。
-- 壳只消费 `MenuRegistry` / `ViewRegistry` / `StatusHub` / theme 这类 VSCode 语义数据面，不持有业务模块表。
+- 工作台只消费 `MenuRegistry` / `ViewRegistry` / `StatusHub` / theme 这类 VSCode 语义数据面，不持有业务模块表。
 - 本文的“扩展”同时覆盖三类形态：内置功能模块（本仓 8 个）、内置工具箱 Pack（`toolbox/<域>/`）、外部 manifest 插件；三者走同一张注册表，差异只在发现路径与生命周期。
 
 ## 2. 对位 VSCode 什么
@@ -71,10 +71,10 @@
 
 ## 5. ExtensionService 激活
 
-激活服务位于**装配层**（`src/application/assembly/`）。壳目录不放任何“装配贡献”的类，否则“壳零业务”边界含混。
+激活服务位于**装配层**（`src/workbench/services/assembly/`）。工作台目录不放任何“装配贡献”的类，否则“工作台零业务”边界含混。
 
-- 生命周期抽象（已落地）：`src/libs/workbench/include/IExtensionLifecycle.h`，接口方法 `activateAll(disabledIds, ui)` / `deactivate(extensionId)` / `deactivateAll()` / `isActive` / `activeIds` / `descriptions()`；装配层 `assembly::ExtensionService` 直接实现本接口，不反向依赖壳。
-- 现状旧服务：`src/application/assembly/include/ExtensionActivationService.h`、`src/application/assembly/src/ExtensionActivationService.cpp`（把贡献命令灌进命令表 + 挂 ViewRegistry）。
+- 生命周期抽象（已落地）：`src/libs/workbench/include/IExtensionLifecycle.h`，接口方法 `activateAll(disabledIds, ui)` / `deactivate(extensionId)` / `deactivateAll()` / `isActive` / `activeIds` / `descriptions()`；装配层 `assembly::ExtensionService` 直接实现本接口，不反向依赖工作台。
+- 现状旧服务：`src/workbench/services/assembly/include/ExtensionActivationService.h`、`src/workbench/services/assembly/src/ExtensionActivationService.cpp`（把贡献命令灌进命令表 + 挂 ViewRegistry）。
 - 目标装配类 `assembly::ExtensionService`（对位 VSCode `ExtensionService` / `AbstractExtensionService.activateExtension`）实现 `IExtensionLifecycle`；与旧 `ExtensionActivationService` 的合并/改名以代码落地为准（见 §8 第 3 条）。
 
 ### 5.1 激活流程（`activateAll()`）
@@ -98,12 +98,12 @@
 `RuntimeHost` 整块删除，不留过渡态。职责按 VSCode 对位拆成两个既有对象：
 
 - 命令与意图执行 → `src/libs/command/include/command/CommandService.h`（实现 `ICommands` + `IIntentExecutor`；handler 存 `CommandsRegistry`，系统 handler 由 `registerSystemHandler` 挂）。
-- 扩展装载/激活/反激活 → `src/application/assembly/include/ExtensionService.h`（依赖拓扑装载、失败隔离、`activateByEvent` / `deactivateExtension`）。模块编译期固定，仅启动期可按配置禁用，无运行时卸载产品能力。
+- 扩展装载/激活/反激活 → `src/workbench/services/assembly/include/ExtensionService.h`（依赖拓扑装载、失败隔离、`activateByEvent` / `deactivateExtension`）。模块编译期固定，仅启动期可按配置禁用，无运行时卸载产品能力。
 - 组合根：`src/application/app/core/App.cpp` 直接驱动 `ExtensionService`；`App` 是唯一组合根，`AppContext` 与装配层服务容器都归它持有。
 
 ## 6. contributes 各项灌到哪张表
 
-`ContributesDoc` 定义在 `src/libs/registry/include/ContributionParser.h`。装配层把各字段灌进对应数据面注册表，壳只读回渲染。
+`ContributesDoc` 定义在 `src/libs/registry/include/ContributionParser.h`。装配层把各字段灌进对应数据面注册表，工作台只读回渲染。
 
 | contributes 键                | 目标数据面注册表                                                                | 代码落点                                                                     | VSCode 出处                                                                               |
 | ----------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -111,7 +111,7 @@
 | `menus`（各 place）           | `MenuRegistry::appendMenuItem(menuId, item)`                                    | `src/libs/registry/include/MenuRegistry.h`                                   | `vs/workbench/api/common/menusExtensionPoint.ts`；`vs/platform/actions/common/actions.ts` |
 | `viewsContainers` / `views`   | `ViewRegistry::declare(doc)`                                                    | `src/libs/registry/include/ViewRegistry.h`                                   | `vs/workbench/api/browser/viewsExtensionPoint.ts`                                         |
 | `statusbar`                   | `StatusHub::registerSpec(spec)`                                                 | `src/libs/context/include/StatusHub.h`                                       | statusbar 贡献点（⚠️ 扩展点路径待核）                                                     |
-| `colors`                      | 主题 token 面（语义名 + 兜底色，壳解析成画笔）                                  | `ContributionParser.h`（`ContributedColor`）；theme 读取面在壳主题层         | colors 贡献点（⚠️ 路径待核）                                                              |
+| `colors`                      | 主题 token 面（语义名 + 兜底色，工作台解析成画笔）                              | `ContributionParser.h`（`ContributedColor`）；theme 读取面在工作台主题层     | colors 贡献点（⚠️ 路径待核）                                                              |
 | `customEditors`               | `ViewRegistry::registerEditorProvider`；声明先于 provider                       | `src/libs/registry/include/ViewRegistry.h`                                   | `contributes.customEditors`（清单字段）                                                   |
 | `configuration`               | 设置服务（`ConfigurationSpec` / `ConfigurationProperty`），Settings editor 读回 | `ContributionParser.h`；装配层设置服务                                       | `contributes.configuration`（清单字段）                                                   |
 | 视图标题 / 条目右键动作提供器 | `ViewRegistry::registerActionProvider`                                          | `src/libs/registry/include/ViewRegistry.h`                                   | `view/title` / `view/item/context`（菜单 place）                                          |
@@ -121,21 +121,21 @@
 - place 存原串：`view/title`、`view/item/context`、`viewContainer/title`、`menubar/<pageId>`；菜单 place 不许写成点号（对位表 §4）。
 - 声明层与运行层分离：先 mount 声明，再注册 provider 工厂；`unmount(owner)` 时声明与工厂整批撤。
 - 菜单不是动态数据源：`MenuRegistry` 不创建 `QAction`、不渲染，那是 gui 层 `ActionBar` / Part 的事；变更经 `onDidChangeMenu` 增量通知。
-- 业务文案边界：命令标签、分组名、面板标题、状态栏项文案、Activity 标签一律来自 contributes 声明，不进 `ProductSpec`（见 [裸壳契约 19b](shell-contract-c8-d18a-19.md)）。
+- 业务文案边界：命令标签、分组名、面板标题、状态栏项文案、Activity 标签一律来自 contributes 声明，不进 `ProductSpec`（见 [空工作台契约 19b](shell-contract-c8-d18a-19.md)）。
 
 ## 7. 被替换掉的旧概念
 
 Stage 1 落地后，下列概念整体退场。现状落点是 HEAD 基线，便于考古对照；新代码不许再引用旧名。
 
-| 旧概念                                  | 现状落点（HEAD 基线）                                                                                                                                        | 目标去向                                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `BuiltinModuleHub`                      | `src/application/host/include/BuiltinModuleHub.h`（8 个模块尚未逐文件迁出）                                                                                  | 删除；登记归 `ExtensionRegistry::registerBuiltinExtension`                                                                      |
-| `ModuleInfo`（`provides` / `requires`） | `src/libs/module/include/ModuleInfo.h`（唯一消费者 `RuntimeHost.h` 已删除，目标整库待删）                                                                    | 并入 `ExtensionDescription`（`dependencies`）；`libs/module` 目标整库删除（CMake 一并）                                         |
-| `PS_REGISTER_MODULE`                    | `BuiltinModuleHub.h` 内的宏                                                                                                                                  | 换 `PS_REGISTER_EXTENSION`（`description()` / `create()` 静态接口）                                                             |
-| `ModuleContributions`                   | `src/libs/registry/include/ModuleContributions.h`（旧头仍在；接口已切到 `ContributesDoc`）                                                                   | 字段并入 `ContributesDoc`，owner 由 `identifier` 写；类型整体退场，旧头待删                                                     |
-| `ContributionsInstaller`                | `src/application/assembly/include/ExtensionActivationService.h` 内；接口 `src/libs/workbench/include/IContributionsInstaller.h`（`install(ContributesDoc)`） | 收进 `ExtensionService` 激活链路；灌写目标随壳债清零改为 `MenuRegistry` / `ViewRegistry` / `StatusHub` / theme                  |
-| 槽位面（已退役）                        | 已删除（原 `ISlotsService.h` / `UiSlotHub.h`）                                                                                                               | 页/组走 `contributes.ribbonPages/ribbonGroups`，条目走 `MenuRegistry`（`menubar/<pageId>` + `group`），活动走 `viewsContainers` |
-| `RuntimeHost` 模块装载语义（已退役）    | 已删除（M4）：执行归 `CommandService`、装载/激活归 `ExtensionService`、静态节点归 `StaticRegistryNodes`                                                      | 不设替代类；激活编排在 `ExtensionService`，组合根在 `App`                                                                       |
+| 旧概念                                  | 现状落点（HEAD 基线）                                                                                                                                               | 目标去向                                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `BuiltinModuleHub`                      | `src/application/host/include/BuiltinModuleHub.h`（8 个模块尚未逐文件迁出）                                                                                         | 删除；登记归 `ExtensionRegistry::registerBuiltinExtension`                                                                      |
+| `ModuleInfo`（`provides` / `requires`） | `src/libs/module/include/ModuleInfo.h`（唯一消费者 `RuntimeHost.h` 已删除，目标整库待删）                                                                           | 并入 `ExtensionDescription`（`dependencies`）；`libs/module` 目标整库删除（CMake 一并）                                         |
+| `PS_REGISTER_MODULE`                    | `BuiltinModuleHub.h` 内的宏                                                                                                                                         | 换 `PS_REGISTER_EXTENSION`（`description()` / `create()` 静态接口）                                                             |
+| `ModuleContributions`                   | `src/libs/registry/include/ModuleContributions.h`（旧头仍在；接口已切到 `ContributesDoc`）                                                                          | 字段并入 `ContributesDoc`，owner 由 `identifier` 写；类型整体退场，旧头待删                                                     |
+| `ContributionsInstaller`                | `src/workbench/services/assembly/include/ExtensionActivationService.h` 内；接口 `src/libs/workbench/include/IContributionsInstaller.h`（`install(ContributesDoc)`） | 收进 `ExtensionService` 激活链路；灌写目标随工作台债清零改为 `MenuRegistry` / `ViewRegistry` / `StatusHub` / theme              |
+| 槽位面（已退役）                        | 已删除（原 `ISlotsService.h` / `UiSlotHub.h`）                                                                                                                      | 页/组走 `contributes.ribbonPages/ribbonGroups`，条目走 `MenuRegistry`（`menubar/<pageId>` + `group`），活动走 `viewsContainers` |
+| `RuntimeHost` 模块装载语义（已退役）    | 已删除（M4）：执行归 `CommandService`、装载/激活归 `ExtensionService`、静态节点归 `StaticRegistryNodes`                                                             | 不设替代类；激活编排在 `ExtensionService`，组合根在 `App`                                                                       |
 
 `ModuleContributions` 现字段与 `ContributesDoc` 的对位关系（迁移时逐字段核对，不丢呈现字段）：
 

@@ -11,7 +11,7 @@ Makefile
 
 # Rust
 target/
-src/kernel/target/
+src/contrib/data/common/dataset/kernel/target/
 
 # 本地产物 / 抓取数据
 *.psl

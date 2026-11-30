@@ -13,18 +13,12 @@
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::intent;
 using namespace nextpilot::plotscope::uischema;
-using namespace nextpilot::plotscope::registry;
+using namespace nextpilot::plotscope::workbench;
 using namespace nextpilot::plotscope::parser;
 
-QString CustomProtocolFormatParser::id() const
-{
-    return QStringLiteral("custom-protocol");
-}
+QString CustomProtocolFormatParser::id() const { return QStringLiteral("custom-protocol"); }
 
-QString CustomProtocolFormatParser::displayName() const
-{
-    return QStringLiteral("自定义顺序协议");
-}
+QString CustomProtocolFormatParser::displayName() const { return QStringLiteral("自定义顺序协议"); }
 
 nextpilot::plotscope::parser::Domain CustomProtocolFormatParser::domain() const
 {
@@ -42,8 +36,7 @@ bool CustomProtocolFormatParser::acceptsFormat(const QString &format) const
     return format == QStringLiteral("custom-protocol");
 }
 
-QString CustomProtocolFormatParser::preferredTableName(const Intent &intent,
-                                                        const QString &sourcePath) const
+QString CustomProtocolFormatParser::preferredTableName(const Intent &intent, const QString &sourcePath) const
 {
     const QString explicitName = intent.params.value(QStringLiteral("table")).toString();
     if (!explicitName.isEmpty())
@@ -61,8 +54,8 @@ QJsonObject CustomProtocolFormatParser::configSchema() const
         {QStringLiteral("type"), QStringLiteral("file")},
         {QStringLiteral("label"), QStringLiteral("协议模板 (.psproto)")},
         {QStringLiteral("description"), QStringLiteral("选择协议模板")},
-        {QStringLiteral("flags"), QJsonObject{{QStringLiteral("fileFilter"),
-                                               QStringLiteral("PlotScope 协议 (*.psproto);;JSON (*.json)")}}},
+        {QStringLiteral("flags"),
+         QJsonObject{{QStringLiteral("fileFilter"), QStringLiteral("PlotScope 协议 (*.psproto);;JSON (*.json)")}}},
     });
     s[QStringLiteral("fields")] = fields;
     QJsonObject ui;
@@ -71,8 +64,7 @@ QJsonObject CustomProtocolFormatParser::configSchema() const
     return s;
 }
 
-QByteArray CustomProtocolFormatParser::prepareParserOptions(const Intent &intent,
-                                                             const QByteArray &options) const
+QByteArray CustomProtocolFormatParser::prepareParserOptions(const Intent &intent, const QByteArray &options) const
 {
     QJsonObject o = QJsonDocument::fromJson(options).object();
     // 也允许 intent 参数直接给 templatePath（脚本场景，跳过对话框）。

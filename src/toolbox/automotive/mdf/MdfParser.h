@@ -16,8 +16,7 @@
  *   info.streaming = false：宿主喂满整个文件字节后由 finish() 一次解析。
  *   feed() 只累积字节，不产生批。
  */
-namespace nextpilot::plotscope::ext::mdf
-{
+namespace nextpilot::plotscope::ext::mdf {
 
 // 解析器元数据与 vtable。
 const PsParserInfo &parserInfo();
