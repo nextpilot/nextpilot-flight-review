@@ -14,6 +14,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_actions PRIVATE ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
     add_test(NAME ps_actions COMMAND ps_test_actions)
+    set_tests_properties(ps_actions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # ps_commands：when 语法 / 编译缓存 / 上下文覆盖 / 键位冲突。
     add_executable(ps_test_command test_command.cpp)
@@ -89,6 +90,7 @@ target_include_directories(ps_test_actions PRIVATE ${CMAKE_SOURCE_DIR}/src/minim
 target_link_libraries(ps_test_actions PRIVATE ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
 add_test(NAME ps_actions COMMAND ps_test_actions)
+set_tests_properties(ps_actions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_parser_catalog）
 add_executable(ps_test_parser_catalog test_parser_catalog.cpp)

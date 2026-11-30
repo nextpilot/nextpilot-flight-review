@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 架构反证：
 #   1. configure 期源码守卫；
-#   2. ps_bare 独立 configure + build + smoke；
+#   2. 空工作台 plotscope-minimal 独立 configure + build + smoke；
 #   3. 逐个剔除 ps_module_* 后，plotscope-gui 仍能 configure + build。
 #
 # 用法：
@@ -29,15 +29,15 @@ cmake "${CMAKE_ARGS[@]}" > /tmp/ps_arch_cfg.log 2>&1 || {
 grep -E '守卫通过|架构守卫' /tmp/ps_arch_cfg.log | tail -5 || true
 echo "OK: configure + 守卫通过"
 
-echo "=== [2/3] ps_bare 独立构建 + 冒烟 ==="
-cmake --build "${WORK}" -j4 --target ps_bare > /tmp/ps_arch_bare.log 2>&1 || {
-    echo "FAIL: ps_bare 构建失败"; tail -30 /tmp/ps_arch_bare.log; exit 1; }
-BARE_BIN="${WORK}/src/product/bare/ps_bare"
+echo "=== [2/3] 空工作台 plotscope-minimal 独立构建 + 冒烟 ==="
+cmake --build "${WORK}" -j4 --target plotscope-minimal > /tmp/ps_arch_bare.log 2>&1 || {
+    echo "FAIL: plotscope-minimal 构建失败"; tail -30 /tmp/ps_arch_bare.log; exit 1; }
+BARE_BIN="${WORK}/src/product/minimal/plotscope-minimal"
 [[ -x "${BARE_BIN}.exe" ]] && BARE_BIN="${BARE_BIN}.exe"
 QT_QPA_PLATFORM=offscreen PATH="${QT_PREFIX}/bin:${PATH}" timeout 15 "${BARE_BIN}" --smoke \
     > /tmp/ps_arch_bare_run.log 2>&1 || {
-    echo "FAIL: ps_bare 运行失败"; tail -20 /tmp/ps_arch_bare_run.log; exit 1; }
-echo "OK: ps_bare 独立 build + run"
+    echo "FAIL: plotscope-minimal 运行失败"; tail -20 /tmp/ps_arch_bare_run.log; exit 1; }
+echo "OK: plotscope-minimal 独立 build + run"
 
 if [[ "${QUICK}" -eq 1 ]]; then
     echo "=== --quick：跳过逐模块剔除 ==="
