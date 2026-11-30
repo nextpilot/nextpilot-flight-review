@@ -15,7 +15,7 @@
 - 三阶段：**开发期**（编码与本地验证，不受分支限制）、**提交期**（git commit）、**推送期**（git push）受纪律约束。
 - 一个提交一个完整语义单元（编译通过、不破坏测试）；禁止“临时存一版”的废提交。
 - 禁止在主干分支上先 `git commit` 再迁移；应先检出特性分支，后提交。
-- 作者身份按项目约定设置（本项目 `latercomer <latercomer@qq.com>`），用 `git -c user.name=... -c user.email=... commit` 逐次指定，不改全局配置。
+- 作者身份使用**令牌对应用户**的 `name`/`email`（通过 `GET /api/v5/user?access_token=<TOKEN>` 取 `login`、`name`、`email`），用 `git -c user.name=... -c user.email=... commit` 逐次指定，不改全局配置。
 
 ### 提交信息格式（Conventional Commits）
 
@@ -139,9 +139,27 @@ git push origin <特性分支>
    - PR 内每个提交符合 Conventional Commits 且 footer 含 `Refs:`（自查见“提交信息格式”）；
    - PR 描述与实际提交一致（多提交逐条列出）；
    - Gitee 侧 review 已通过、CI 门禁已过（操作见 `references/gitee-operations.md`）。
-5. 合并方式：本仓库只开放 squash 与 rebase，用 squash（保持 `main` 历史线性、每节点语义完整）。squash 会把各提交的 `Refs:` footer 吃掉，追溯线索由 PR 描述的「提交清单」承载。
+5. 一般要求一个 issue 对应一个 PR。合并方式按 PR 内提交内容判断，原则是**尽量保留提交信息，不让平台对多提交 PR 做自动 squash**：
+   - **多个提交，但都是针对同一个简单问题的修复**：先在本地把这组提交压成一个提交，压的时候把“做了什么、为什么、验证结果、Refs”写进提交正文；重新 push 后用 `merge_method=rebase` 合并，避免平台二次 squash 把刚写好的正文丢掉。
+   - **各提交内容有较大区别**（不同模块、不同目的、需要保留各自边界）：不压提交，直接用 `merge_method=rebase` 合并，保留各提交及其 `Refs:` footer。
+   - `merge_method=squash` 只用于 PR 最终只有一个提交、且该提交正文不需要完整保留的场景；多提交 PR 不使用自动 squash。
+   - squash 会把各提交的 `Refs:` footer 吃掉；rebase 保留各提交的 footer。
 6. 合并由 PM 或用户执行；Dev 不自行合并。
 7. 合并后按 `references/gitee-operations.md` 关闭目标 issue、校验源分支是否已删，缺失项才手动兜底；本地分支始终手动删。
+
+### 多提交 PR 的处理
+
+一个 PR 一般只承载一个 issue 的工作（免 issue 的简单流程除外）。PR 里已有多个提交时，按内容判断：
+
+- **同一简单问题的多个修复提交**：本地压成一个再推，保持 PR 最终只有一个提交，且提交正文完整。
+  1. `git rebase -i origin/main`，把本次 PR 的提交压成一个；
+  2. 提交正文写清做了什么、为什么、验证结果和 `Refs:`；
+  3. 经用户确认后，用 `git push --force-with-lease origin <特性分支>` 更新远端（只允许本次特性分支，不碰 `main`）；
+  4. 刷新 PR 描述，提交清单只保留压缩后的这一条；
+  5. 走完三道门禁后用 `merge_method=rebase` 合并，避免平台再次 squash。
+- **各提交内容差异较大**（不同模块、不同目的，需要保留各自边界）：不要压提交，直接走 `merge_method=rebase` 合并，保留各提交及其 `Refs:` footer。
+- `merge_method=squash` 只用于最终只有一个提交、且不需要保留提交正文的场景；不要用它处理多提交 PR。
+- 判断不清时按“保留信息”处理，先问用户，不擅自压提交或改合并方式。
 
 ## PR 描述随提交同步更新
 

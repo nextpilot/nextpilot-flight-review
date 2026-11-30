@@ -4,13 +4,13 @@
 
 ## 认证与令牌（三种方式，均已实测）
 
-令牌是**仓库级私人令牌**，所属账号 `latercomer`。**令牌运行时从用户获取，严禁写入仓库任何文件**（包括 skill 与 reference）。
+令牌是**仓库级私人令牌**，所属账号以 `GET /api/v5/user?access_token=<TOKEN>` 返回的 `login` 为准。**令牌运行时从用户获取，严禁写入仓库任何文件**（包括 skill 与 reference）。
 
 ### ① git 推送：URL 内嵌令牌
 
 ```bash
 # 用户名必须是"令牌所属账号"，不是仓库属主！
-git push https://latercomer:<TOKEN>@gitee.com/nextpilot/nextpilot-advance-plotscope.git <refspec>
+git push https://<令牌所属账号>:<TOKEN>@gitee.com/nextpilot/nextpilot-advance-plotscope.git <refspec>
 ```
 
 ⚠️ 写 `nextpilot:<TOKEN>` 会报 403 `The token username invalid`——即令牌有效，用户名对不上账号也不行（实测踩坑）。拿不准所属账号时先查：`GET /api/v5/user?access_token=<TOKEN>` 返回的 `login` 字段就是正确用户名。
@@ -44,25 +44,25 @@ curl -s -H "Authorization: token <TOKEN>" "https://gitee.com/api/v5/repos/..."
 
 ## 关键 API 端点（均已验证）
 
-| 操作             | 方法 + 路径                                                                      | 备注                                                                                                                                  |
-| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 建 issue         | `POST /api/v5/repos/nextpilot/issues`                                            | 表单参数：`repo=nextpilot-advance-plotscope` + `title`/`body` + `issue_type=任务`（企业扁平路径，**路径里不带仓库名**）               |
-| 读/列 issue      | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues`                 | `number` 形如 `IKX6N2`                                                                                                                |
-| 追加评论（回填） | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues/<num>/comments` | 表单参数 `body`（Markdown）                                                                                                           |
-| 读评论           | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues/<num>/comments`  | enterprises 路径会因仓库级令牌报 403，用 repos 路径                                                                                   |
-| 建 PR            | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls`                 | JSON body：`head`/`base`/`title`/`body`/`close_related_issue`（**必须显式传 `0`**，见「issue 关闭由 AI 执行」）                       |
-| 更新 PR 描述     | `PATCH /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>`            | JSON body：`body`（新描述全文，**整段替换**）；首行写 `Closes #IKxxxxx`；分支每新增提交都要刷新，多提交需全列                         |
-| 审批 PR          | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/review`      | body 带 `event=APPROVE`；成功返回 204                                                                                                 |
-| 查 PR 状态       | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>`              | 看 `state`（`open`/`merged`/`closed`）、`mergeable`、**`close_related_issue`**                                                        |
-| 合并 PR          | `PUT /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/merge`        | body 带 `merge_method=squash`（**参数名是 `merge_method`，不是 `merge_style`**）；**须先过 review + testers + test 三道门禁**（见下） |
-| 指定测试人       | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/testers`     | body 带 `testers=<用户名>`（复数）；成功返回 201                                                                                      |
-| 提交测试通过     | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/test`        | body 带 `event=APPROVE`；成功返回 204                                                                                                 |
-| 关闭 issue       | `PATCH /api/v5/repos/nextpilot/issues/<num>`                                     | **由 AI 显式执行**：表单参数必须带 `repo=nextpilot-advance-plotscope` + `state=closed`；只关目标 issue                                |
-| 删文件（免强推） | `DELETE /api/v5/repos/nextpilot/nextpilot-advance-plotscope/contents/<path>`     | body 带 `sha`/`branch`/`message`；清理误传文件用，绕过保护分支                                                                        |
+| 操作             | 方法 + 路径                                                                      | 备注                                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 建 issue         | `POST /api/v5/repos/nextpilot/issues`                                            | 表单参数：`repo=nextpilot-advance-plotscope` + `title`/`body` + `issue_type=任务`（企业扁平路径，**路径里不带仓库名**）                                                                                     |
+| 读/列 issue      | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues`                 | `number` 形如 `IKX6N2`                                                                                                                                                                                      |
+| 追加评论（回填） | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues/<num>/comments` | 表单参数 `body`（Markdown）                                                                                                                                                                                 |
+| 读评论           | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/issues/<num>/comments`  | enterprises 路径会因仓库级令牌报 403，用 repos 路径                                                                                                                                                         |
+| 建 PR            | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls`                 | JSON body：`head`/`base`/`title`/`body`/`close_related_issue`（**必须显式传 `0`**，见「issue 关闭由 AI 执行」）                                                                                             |
+| 更新 PR 描述     | `PATCH /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>`            | JSON body：`body`（新描述全文，**整段替换**）；首行写 `Closes #IKxxxxx`；分支每新增提交都要刷新，多提交需全列                                                                                               |
+| 审批 PR          | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/review`      | body 带 `event=APPROVE`；成功返回 204                                                                                                                                                                       |
+| 查 PR 状态       | `GET /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>`              | 看 `state`（`open`/`merged`/`closed`）、`mergeable`、**`close_related_issue`**                                                                                                                              |
+| 合并 PR          | `PUT /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/merge`        | body 带 `merge_method=rebase`（默认，保留提交信息）；仅单提交且不保留正文时用 `merge_method=squash`（**参数名是 `merge_method`，不是 `merge_style`**）；**须先过 review + testers + test 三道门禁**（见下） |
+| 指定测试人       | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/testers`     | body 带 `testers=<用户名>`（复数）；成功返回 201                                                                                                                                                            |
+| 提交测试通过     | `POST /api/v5/repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/test`        | body 带 `event=APPROVE`；成功返回 204                                                                                                                                                                       |
+| 关闭 issue       | `PATCH /api/v5/repos/nextpilot/issues/<num>`                                     | **由 AI 显式执行**：表单参数必须带 `repo=nextpilot-advance-plotscope` + `state=closed`；只关目标 issue                                                                                                      |
+| 删文件（免强推） | `DELETE /api/v5/repos/nextpilot/nextpilot-advance-plotscope/contents/<path>`     | body 带 `sha`/`branch`/`message`；清理误传文件用，绕过保护分支                                                                                                                                              |
 
 ## 平台踩坑
 
-- **git 推送用户名 = 令牌所属账号**：`https://nextpilot:<TOKEN>@...` → 403 `The token username invalid`（令牌本身有效也没用）；改 `https://latercomer:<TOKEN>@...` 即成功。不确定所属账号先 `GET /api/v5/user?access_token=<TOKEN>` 看 `login`。
+- **git 推送用户名 = 令牌所属账号**：`https://nextpilot:<TOKEN>@...` → 403 `The token username invalid`（令牌本身有效也没用）；必须换成 `GET /api/v5/user?access_token=<TOKEN>` 返回的 `login`。不确定所属账号先查该接口。
 - **项目型仓库 issue 只走扁平路径**：`POST/PATCH /repos/nextpilot/issues`（仓库名放表单参数 `repo`）。标准路径 `POST/PATCH /repos/nextpilot/nextpilot-advance-plotscope/issues/<num>` → 404/「project or enterprise」——项目型仓库的 issue 编号是 `IKxxxxx` 标识串，不是纯数字。
 - 关闭 issue **只能**用 `PATCH /repos/nextpilot/issues/<num>` + `repo=`。`PATCH /enterprises/nextpilot/issues/<num>` → 403「仓库级私人令牌无权」。
 - `main` 是保护分支：**任何直推**（哪怕带令牌）都返回 `No permission to push this protected branch`。改动只能经 PR；清理误传文件用 contents API（见上表），不强推。
@@ -76,20 +76,20 @@ curl -s -H "Authorization: token <TOKEN>" "https://gitee.com/api/v5/repos/..."
      ```bash
      # 对：表单 → 201
      curl -s -X POST ".../pulls/<n>/testers" \
-       -H "Authorization: token <TOKEN>" -d "testers=latercomer"
+       -H "Authorization: token <TOKEN>" -d "testers=<用户名>"
      # 错：JSON body → 400 {"messages":["testers is invalid"]}
      curl -s -X POST ".../pulls/<n>/testers" \
-       -H "Content-Type: application/json" -d '{"testers":["latercomer"]}'
+       -H "Content-Type: application/json" -d '{"testers":["<用户名>"]}'
      ```
 
   3. `POST /repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/test`（body 带 `event=APPROVE`）→ 204
-  4. `PUT /repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/merge`（body 带 `merge_method=squash`）→ 200
+  4. `PUT /repos/nextpilot/nextpilot-advance-plotscope/pulls/<n>/merge`（body 带 `merge_method=squash` 或 `merge_method=rebase`）→ 200
 
   三道门禁的报错分别是 405「未通过设置的审查」（缺第 1 步）、405「未通过设置的测试」（缺第 2 或第 3 步）。第 2 步是「指定测试人」、第 3 步是「测试通过」，**两者都要做**，只做其一时 `can_merge_check` 仍为 `False`。
 
-- **合并参数名是 `merge_method`，不是 `merge_style`**：写 `merge_style=squash` / `merge_style=rebase` / `merge_style=fast-forward` 一律返回 405「当前仓库 Pull Request 已关闭 merge 合并，请使用其他合并方式」。正确写法是 `merge_method=squash`，返回 200 与 `merged: true`。
-- **本仓库已关闭 merge 合并方式**：仓库「功能设置」只开放 squash 与 rebase。传 `merge_method=merge` 同样被 405 拦下。当前用 `merge_method=squash`。
-- **squash 会把各提交的 `Refs:` footer 吃掉**：合并后 main 上是单个压缩提交，历史里查不到原始提交的 `Refs:`。追溯线索因此必须由 PR 描述的「提交清单」承载，commit footer 只作过程记录。同理不要为补 `PR:` footer 而 amend 已推送的提交。
+- **合并参数名是 `merge_method`，不是 `merge_style`**：写 `merge_style=squash` / `merge_style=rebase` / `merge_style=fast-forward` 一律返回 405「当前仓库 Pull Request 已关闭 merge 合并，请使用其他合并方式」。正确写法是 `merge_method=squash` 或 `merge_method=rebase`，返回 200 与 `merged: true`。
+- **本仓库已关闭 merge 合并方式**：仓库「功能设置」只开放 squash 与 rebase。传 `merge_method=merge` 同样被 405 拦下。默认用 `merge_method=rebase`，保留提交信息；只有 PR 最终只有一个提交、且不需要保留提交正文时才用 `merge_method=squash`。多提交 PR 禁止自动 squash。
+- **squash 会把各提交的 `Refs:` footer 吃掉**：合并后 main 上是单个压缩提交，历史里查不到原始提交的 `Refs:`。追溯线索因此必须由 PR 描述的「提交清单」承载，commit footer 只作过程记录。rebase 合并保留各提交及其 footer，不适用此条。同理不要为补 `PR:` footer 而 amend 已推送的提交。
 - **issue 关闭由 AI 显式执行，不由平台自动关**：仓库设置已关闭「合并时自动关闭关联 issue」，建 PR 时仍显式传 `close_related_issue: 0`，避免仓库设置被改回后无声失效。该字段为 `1` 时，平台在 PR 合并时会把描述中**所有**带 `#` 的 issue ident 一并关闭——不只 `Closes #` 那一个，仅作引用、来源说明、评审裁定的 ident 同样会被连带关闭。为 `0` 时平台不关闭任何 issue，关闭动作由 AI 在合并后显式执行。
 
   **建 PR 时必传**：
