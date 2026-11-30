@@ -74,7 +74,7 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache | tee "$LOG"
           grep -q '工作台模式' "$LOG" || { echo '::error::PS_WORKBENCH_ONLY 未生效'; exit 1; }
-          grep -q 'ps_bare 传递闭包无业务模块' "$LOG" || { echo '::error::closure-guard 未覆盖空工作台'; exit 1; }
+          grep -q 'plotscope-minimal 传递闭包无业务模块' "$LOG" || { echo '::error::closure-guard 未覆盖最小工作台'; exit 1; }
 
       - name: Build（工作台 + 工作台测试）
         run: |
