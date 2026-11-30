@@ -13,6 +13,15 @@
 namespace nextpilot::plotscope::workbench {
 
 using nextpilot::plotscope::instantiation::InstantiationService;
+
+namespace {
+// 壳声明本身作为一个内置扩展，供 Ribbon 页/组读取 contributes；无运行期行为。
+class ShellContribution final : public IWorkbenchContribution
+{
+public:
+    void initialize(InstantiationService &) override {}
+};
+} // namespace
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
 
 WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec,
@@ -71,7 +80,16 @@ void WorkbenchStarter::startup()
                                  QStringLiteral("workbench"), 1,
                                  ServiceTypeTag<nextpilot::plotscope::commands::ICommandService>::value());
 
+    auto shellDoc = shellContributes();
+    shellDoc.owner = QStringLiteral("core.workbench.shell");
+    ExtensionDescription shellDescription;
+    shellDescription.identifier = shellDoc.owner;
+    shellDescription.name = QStringLiteral("Workbench Shell");
+    shellDescription.activationEvents = {QStringLiteral("onStartupFinished")};
+    shellDescription.contributes = shellDoc;
     m_extensionService = std::make_unique<ExtensionService>(m_services);
+    if (!m_extensionService->registerExtension(shellDescription, [] { return new ShellContribution(); }))
+        qWarning() << "[WorkbenchStarter] 壳扩展登记失败";
     for (const PendingExtension &pending : m_pendingExtensions)
         if (!m_extensionService->registerExtension(pending.description, pending.factory))
             qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
@@ -87,7 +105,9 @@ void WorkbenchStarter::startup()
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
 
     // 骨架自有 Ribbon 页/组、诊断入口与 output/diagnostics provider 随组合根安装。
-    m_viewsRegistry.declare(shellContributes());
+    m_viewsRegistry.declare(shellDoc);
+    if (!declareBuiltinWorkbenchViews(&m_services))
+        qWarning() << "[WorkbenchStarter] 工作台内置视图声明失败";
     if (!registerWorkbenchViews(&m_services))
         qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";
 

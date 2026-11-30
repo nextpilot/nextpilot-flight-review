@@ -5,6 +5,8 @@
 #include "ProductConfiguration.h"
 #include "IExtensionService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
+#include "workbench/common/views/ViewRegistry.h"
+#include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "HelloExtension.h"
 
 #include <QApplication>
@@ -91,6 +93,12 @@ int main(int argc, char *argv[])
     CHECK(ready->sawViews);
     CHECK(window->extensionService() != nullptr);
     CHECK(window->extensionService()->isActivated(QStringLiteral("example.hello")));
+    CHECK(window->extensionService()->isActivated(QStringLiteral("core.workbench.shell")));
+    // 壳视图声明：sidebar/panel 容器 + output/diagnostics 两个视图；Ribbon 页/组来自壳扩展 contributes。
+    const auto containers = window->viewRegistry()->containersOf(QStringLiteral("core.workbench"));
+    CHECK(containers.size() == 2);
+    CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);
+    CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
 
     QString error;
     CHECK(window->invokeCommand(QStringLiteral("hello.say"), &error));

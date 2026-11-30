@@ -71,14 +71,14 @@ add_library(ps_gui OBJECT
     parts/activitybar/ActivityBar.h
     parts/views/ViewsService.cpp
     parts/views/ViewsService.h
+    parts/views/BuiltinWorkbenchViews.cpp
     workbench/WorkbenchStarter.cpp
     workbench/WorkbenchStarter.h
     ../services/editor/browser/EditorService.cpp
     ../services/editor/browser/EditorService.h
     ../services/extensions/browser/ExtensionService.cpp
     ../services/extensions/browser/ExtensionService.h
-    # 工作台内置工作台视图装配·注册半（复审必修 2）：registerViewProvider 在 gui 侧，
-    # 与 assembly 的声明半（BuiltinWorkbenchViews）分立，装配层次不倒挂。
+    # 工作台内置视图声明/注册半：minimal 组合根启动时先声明容器与视图，再装 provider。
     parts/views/WorkbenchViewContributions.cpp
     parts/views/WorkbenchViewContributions.h
     ../contrib/quickaccess/browser/CommandPalette.cpp
