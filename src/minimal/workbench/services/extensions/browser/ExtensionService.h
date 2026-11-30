@@ -20,6 +20,7 @@ public:
     using ExtensionFactory = std::function<IWorkbenchContribution *()>;
 
     explicit ExtensionService(nextpilot::plotscope::instantiation::InstantiationService &services);
+    ~ExtensionService() override;
 
     // 登记一个内置扩展；identifier 重复返回 false。
     bool registerExtension(const ExtensionDescription &description, ExtensionFactory factory);

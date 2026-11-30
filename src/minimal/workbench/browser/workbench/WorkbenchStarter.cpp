@@ -7,6 +7,8 @@
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
 
+#include <QDebug>
+
 namespace nextpilot::plotscope::workbench {
 
 using nextpilot::plotscope::instantiation::InstantiationService;
@@ -18,14 +20,21 @@ WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductC
 {
 }
 
-WorkbenchStarter::~WorkbenchStarter() = default;
+WorkbenchStarter::~WorkbenchStarter()
+{
+    // 扩展/贡献的 dispose 可能访问 Workbench 服务，必须在 Workbench 销毁前完成。
+    m_extensionService.reset();
+    m_contributions.disposeAll();
+    m_workbench.reset();
+}
 
 void WorkbenchStarter::registerExtension(const ExtensionDescription &description,
                                          std::function<IWorkbenchContribution *()> factory)
 {
     if (m_extensionService)
     {
-        m_extensionService->registerExtension(description, std::move(factory));
+        if (!m_extensionService->registerExtension(description, std::move(factory)))
+            qWarning() << "[WorkbenchStarter] 扩展登记失败:" << description.identifier;
         return;
     }
     PendingExtension pending;
@@ -63,7 +72,8 @@ void WorkbenchStarter::startup()
 
     m_extensionService = std::make_unique<ExtensionService>(m_services);
     for (const PendingExtension &pending : m_pendingExtensions)
-        m_extensionService->registerExtension(pending.description, pending.factory);
+        if (!m_extensionService->registerExtension(pending.description, pending.factory))
+            qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
     m_pendingExtensions.clear();
     m_services.registerSingleton(
         QStringLiteral("vscode.extensions"),

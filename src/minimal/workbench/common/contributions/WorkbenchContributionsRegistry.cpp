@@ -4,12 +4,15 @@
 
 namespace nextpilot::plotscope::workbench {
 
-WorkbenchContributionsRegistry::~WorkbenchContributionsRegistry()
+WorkbenchContributionsRegistry::~WorkbenchContributionsRegistry() { disposeAll(); }
+
+void WorkbenchContributionsRegistry::disposeAll()
 {
     // 贡献实例归注册表，先 dispose 再析构，顺序与激活相反。
     for (auto it = m_instances.rbegin(); it != m_instances.rend(); ++it)
         if (*it)
             (*it)->dispose();
+    m_instances.clear();
 }
 
 void WorkbenchContributionsRegistry::registerWorkbenchContribution(

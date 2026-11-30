@@ -9,6 +9,13 @@ ExtensionService::ExtensionService(nextpilot::plotscope::instantiation::Instanti
 {
 }
 
+ExtensionService::~ExtensionService()
+{
+    // 按激活逆序反激活，确保扩展注册的命令/回调在容器销毁前撤销。
+    while (!m_activatedOrder.isEmpty())
+        deactivateExtension(m_activatedOrder.last());
+}
+
 bool ExtensionService::registerExtension(const ExtensionDescription &description, ExtensionFactory factory)
 {
     if (description.identifier.isEmpty() || !factory || m_entries.find(description.identifier) != m_entries.end())
@@ -56,7 +63,9 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
         if (!activateExtension(dependency, disabledIds, stack, skipped))
         {
             stack.remove(extensionId);
-            skipped.insert(extensionId, QStringLiteral("依赖未激活: %1").arg(dependency));
+            // 保留最早、最具体的原因（例如依赖环），不被泛化的“依赖未激活”覆盖。
+            if (!skipped.contains(extensionId))
+                skipped.insert(extensionId, QStringLiteral("依赖未激活: %1").arg(dependency));
             return false;
         }
 

@@ -21,6 +21,9 @@ public:
     void instantiate(nextpilot::plotscope::instantiation::InstantiationService &services,
                      LifecyclePhase phase) override;
 
+    // 按实例化逆序 dispose，并清空实例表；供组合根在 Workbench 销毁前显式调用。
+    void disposeAll();
+
     int instantiatedCount() const { return static_cast<int>(m_instances.size()); }
     QStringList diagnostics() const { return m_diagnostics; }
 

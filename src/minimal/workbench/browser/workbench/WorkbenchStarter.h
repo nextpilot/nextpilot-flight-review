@@ -74,8 +74,9 @@ private:
     WorkbenchContributionsRegistry m_contributions;
 
     std::vector<PendingExtension> m_pendingExtensions;
-    std::unique_ptr<ExtensionService> m_extensionService;
+    // 声明顺序决定析构顺序：Workbench 先声明、后析构，让扩展/贡献先于 Workbench 清理。
     std::unique_ptr<Workbench> m_workbench;
+    std::unique_ptr<ExtensionService> m_extensionService;
 };
 
 } // namespace nextpilot::plotscope::workbench
