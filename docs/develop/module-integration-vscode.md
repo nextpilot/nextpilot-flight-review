@@ -78,8 +78,7 @@ void HelloExtension::initialize(InstantiationService &services)
 - `WorkbenchStarter::startup()` 是唯一启动入口；产品入口只保留产品身份与扩展清单。
 - `Workbench` 只接收组合根建好的服务容器，不再自建容器，也不接收父容器注入。
 - `WorkbenchContributionsRegistry` 已落地，阶段为 `Starting / Ready / Restored / Eventually`。
-- `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 暂留为兼容层，
-  等 `src/contrib` 模块入口全部迁到新契约后再删。
+- `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 已删除。
 - `src/contrib/examples/hello` 是第一个可运行扩展示例，单独 target `plotscope-hello`；
   `plotscope-minimal` 保持零扩展。
 - 下一步：把 `src/contrib` 的模块入口统一改成 `ExtensionDescription + IWorkbenchContribution`
