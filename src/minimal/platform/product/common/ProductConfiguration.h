@@ -32,7 +32,7 @@ struct ProductPanelPlacement
 // 一份产品的完整身份：工作台只从这里取身份文案、默认布局与模块清单。
 struct ProductConfiguration
 {
-    // 产品稳定标识（小写 id，如 "plotscope" / "bare"）；默认文件名等派生值用它。
+    // 产品稳定标识（小写 id，如 "plotscope" / "plotscope-minimal"）；默认文件名等派生值用它。
     QString id;
     // 显示名：窗口标题 / 关于页主名。
     QString displayName;

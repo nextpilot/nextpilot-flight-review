@@ -1,7 +1,7 @@
 // 内置 Settings editor（控件 + provider）。
 // provider 是工作台内置 owner core.settings 的编辑器实现，经 registerEditorProvider
 // 注册（M3-a 通道，无第二注册面）；控件只依赖 IConfigurationService（职责边界：
-// owner 不读写配置文件，持久化归工作台 SettingsStore）。
+// owner 不读写配置文件，持久化归壳的 ConfigurationService）。
 
 #include "SettingsEditorWidget.h"
 
@@ -140,6 +140,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
     if (group.isEmpty())
     {
         m_focusCategory.clear();
+        m_focusKeys.clear();
         m_focusDiagnostic.clear();
         rebuild();
         return false;
@@ -150,29 +151,27 @@ bool SettingsEditorWidget::focusSection(const QString &section)
     bool hit = false;
     QString matchedCategory;
     QString matchedTitle;
+    QStringList matchedKeys;
     for (const auto &cfg : m_svc.configurations())
     {
         if (cfg.id.compare(group, Qt::CaseInsensitive) != 0)
             continue;
         hit = true;
         matchedTitle = cfg.title.isEmpty() ? cfg.id : cfg.title;
-        // 该组属性的 category（设置目录分组标题）即过滤键；无 category 时用 title。
+        // 该组属性的 category（设置目录分组标题）即过滤键；无 category 时按 key 集合过滤。
         for (const auto &prop : cfg.properties)
         {
-            if (!prop.category.isEmpty())
-            {
+            matchedKeys.append(prop.key);
+            if (matchedCategory.isEmpty() && !prop.category.isEmpty())
                 matchedCategory = prop.category;
-                break;
-            }
         }
-        if (matchedCategory.isEmpty())
-            matchedCategory = matchedTitle;
         break;
     }
 
     if (hit)
     {
         m_focusCategory = matchedCategory;
+        m_focusKeys = matchedKeys;
         // 聚焦时清掉搜索框，避免旧的 key 子串把分组内的项也滤掉；目录回「全部」。
         m_search->clear();
         m_toc->setCurrentRow(0);
@@ -182,6 +181,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
     {
         // 无命中：退回全屏列表，并给出诊断——绝不静默吞掉 section。
         m_focusCategory.clear();
+        m_focusKeys.clear();
         m_search->clear();
         m_toc->setCurrentRow(0);
         m_focusDiagnostic = QStringLiteral("未找到设置分组「%1」，已显示全部").arg(group);
@@ -228,8 +228,13 @@ bool SettingsEditorWidget::matchesFilter(const ConfigurationProperty &prop) cons
         if (ownerCfg && ownerCfg->title != m_toc->item(toc)->text())
             return false;
     }
-    // 分组聚焦（section → category）：命中后只显示该分组的属性。
-    if (!m_focusCategory.isEmpty() && prop.category != m_focusCategory)
+    // 分组聚焦：有 key 集合时按精确 key（组内无 category 也成立）；否则按 category。
+    if (!m_focusKeys.isEmpty())
+    {
+        if (!m_focusKeys.contains(prop.key))
+            return false;
+    }
+    else if (!m_focusCategory.isEmpty() && prop.category != m_focusCategory)
         return false;
     // 搜索：key + description 子串（不区分大小写）。
     const QString needle = m_search->text().trimmed();
@@ -318,6 +323,13 @@ void SettingsEditorWidget::rebuild()
                 const int idx = box->findData(cur.toString());
                 if (idx >= 0)
                     box->setCurrentIndex(idx);
+                else
+                {
+                    // 生效值不在声明枚举里时不能静默落到第一项：把它作为临时项显示，
+                    // 让 UI 与实际生效值保持一致。
+                    box->addItem(cur.toString(), cur.toString());
+                    box->setCurrentIndex(box->count() - 1);
+                }
                 connect(box, &QComboBox::currentIndexChanged, this, [this, key = prop.key, box](int) {
                     setSettingValue(key, QJsonValue(box->currentData().toString()));
                 });

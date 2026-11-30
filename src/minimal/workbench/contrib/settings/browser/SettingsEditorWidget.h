@@ -19,6 +19,7 @@
 #include "workbench/common/editor/ResourceRef.h"
 
 #include <QJsonValue>
+#include <QStringList>
 #include <QWidget>
 
 class QCheckBox;
@@ -86,6 +87,7 @@ private:
     bool m_jsonMode = false;
     ResourceRef m_ref;         // createEditor 传入的资源
     QString m_focusCategory;   // 非空 = 按 spec.id 聚焦命中后的 category（只显示该组）
+    QStringList m_focusKeys;   // 聚焦命中组的属性 key；组内无 category 时也按 key 精确过滤
     QString m_focusDiagnostic; // 最近一次 focusSection 的反馈
 };
 

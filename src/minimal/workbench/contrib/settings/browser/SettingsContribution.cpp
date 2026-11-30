@@ -57,10 +57,10 @@ void SettingsContribution::initialize(InstantiationService &services)
     metadata.title = QStringLiteral("打开设置");
     metadata.category = QStringLiteral("首选项");
     metadata.provider = QStringLiteral("core.settings");
-    (void)commands->addCommandMetadata(metadata);
+    if (!commands->addCommandMetadata(metadata))
+        qWarning() << "[SettingsContribution] 命令元数据注册失败:" << metadata.id;
 
-    (void)commands->registerCommand(
-        QStringLiteral("workbench.action.openSettings"), [editors](const QVariantMap &args) {
+    if (!commands->registerCommand(QStringLiteral("workbench.action.openSettings"), [editors](const QVariantMap &args) {
             ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
             QWidget *page = editors->openEditor(SettingsEditorProvider::viewType(), ref);
             if (!page)
@@ -72,7 +72,8 @@ void SettingsContribution::initialize(InstantiationService &services)
                 if (auto *settings = qobject_cast<SettingsEditorWidget *>(page))
                     settings->focusSection(section);
             return Result<QVariant>(QVariant(true));
-        });
+        }))
+        qWarning() << "[SettingsContribution] 命令注册失败: workbench.action.openSettings";
 }
 
 void SettingsContribution::dispose()

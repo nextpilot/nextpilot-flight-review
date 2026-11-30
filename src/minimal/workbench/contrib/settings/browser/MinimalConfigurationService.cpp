@@ -37,11 +37,11 @@ ConfigurationSpec builtinSpec()
 
 MinimalConfigurationService::MinimalConfigurationService(
     nextpilot::plotscope::configuration::ConfigurationService &settings)
-    : m_settings(settings)
+    : m_settings(settings), m_specs{builtinSpec()}
 {
 }
 
-QList<ConfigurationSpec> MinimalConfigurationService::configurations() const { return {builtinSpec()}; }
+QList<ConfigurationSpec> MinimalConfigurationService::configurations() const { return m_specs; }
 
 void MinimalConfigurationService::setUserValue(const QString &key, const QJsonValue &value)
 {

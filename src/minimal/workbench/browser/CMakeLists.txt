@@ -94,12 +94,8 @@ add_library(ps_gui OBJECT
     ../contrib/quickaccess/browser/CommandPalette.h
     ../contrib/keybindings/browser/KeybindingDialog.cpp
     ../contrib/keybindings/browser/KeybindingDialog.h
-    # 导入对话框已迁至 modules/data/gui（D18a）：外壳按 id 经装配注入的启动器回调触发。
-    # 协议编辑器/检查器对话框已迁至 modules/protocol/gui（D18a）：
-    # 外壳零业务对话框，只通过意图触发；ps_gui 不再编译任何协议 UI。
+    # 业务对话框/面板都已迁出外壳，归各自的 contributions 声明；外壳只通过命令/意图触发。
     # 设置入口（preferences.open）：只转派到工作台内置 Settings editor，不提供界面。
-    # 报告导出已迁至 modules/report/gui（D18a）：装配层注册 viewAction，外壳零业务 include。
-    # PropertyPanel 已归位 modules/plot/gui（A2c：业务视图模块自声明自注册），
     # 工作台只留骨架自有视图：诊断（diagnostics）+ 输出（workbench.panel.output）。
     # 「问题」「调试控制台」按 VSCode 内置 contrib 归位到 script 模块呈现层。
     # --- 诊断面板（dock.diagnostics）：注册树全景，走 diag.registries 取数（M2.8）---
@@ -127,7 +123,7 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/theme
     # 注册半（BuiltinViewProviders）需要 gui/views 各面板的导出头（复审必修 2：
-    # 工厂实现留 gui/views，ps_gui 自己 include 自己的子目录——ps_assembly 不沾）。
+    # 工厂实现留在 parts/views，ps_gui 自己 include 自己的子目录，不沾装配层）。
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/output/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/diagnostics/browser)
 # c8（契约 §11 链接关 / 验收 6）：ps_gui 的链接依赖**只许**是 libs 层
@@ -145,8 +141,6 @@ set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON CXX_STANDARD 17)
 # 罩 ps_gui 与最小工作台 plotscope-minimal。
 include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
 ps_guard_shell_links(ps_gui)
-
-# 完整产品的可执行已搬到装配层 src/code/assembly/（c8：工作台目录不出现模块清单）。
 
 # （c8b），工作台目录不再持有引用模块呈现层头文件的源码。
 

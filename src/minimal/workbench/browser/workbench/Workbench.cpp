@@ -31,7 +31,7 @@
 #include <QHBoxLayout>
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
-#include "IconRegistry.h" // A2c：缩略图绘制器归位 modules/plot/gui，工作台只查 IconRegistry
+#include "IconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只查 base 的 IconRegistry
 #include "ThemeManager.h"
 
 #include "Workbench.h"
@@ -82,9 +82,7 @@ using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::workbench;
 using nextpilot::plotscope::commands::CommandMetadata;
 using namespace nextpilot::plotscope::product;
-using namespace nextpilot::plotscope::workbench;
 using nextpilot::plotscope::configuration::ConfigurationScope;
-using namespace nextpilot::plotscope::host;
 
 // SARibbon 是**静态库**：它的 qrc 资源（主题配色 JSON、图标等）不会随
 // 链接自动初始化——静态库的目标文件若未被引用，链接器会直接丢弃，
@@ -153,7 +151,7 @@ Workbench::~Workbench()
 void Workbench::declareViewToggleCommands()
 {
     if (!m_viewsService || !m_menuRegistry || !m_extensionService)
-        return; // bare 工作台 / 未装配：无视图声明可枚举，保持空
+        return; // 构建前/未装配：无视图声明可枚举，保持空
 
     // 组 → 页映射取自扩展 contributes 的页/组声明；只给 MenuRegistry 定 MenuId。
     QHash<QString, QString> groupPage;
@@ -219,7 +217,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
 
     // 工作台读回服务（裁定 52441633 §三 + 52442006 Step 4）：格式提示/扩展主题 token/
     // Ribbon 页组/视图声明都经 workbench 接口；实现由装配层注册进服务容器。
-    // 未装配（bare 工作台反证冒烟/极简装配）时保持 nullptr，各读回点退化为空。
+    // 尚未装配（build 前/冒烟极简装配）时保持 nullptr，各读回点退化为空。
     using namespace nextpilot::plotscope::instantiation;
     using namespace nextpilot::plotscope::workbench;
     if (services)

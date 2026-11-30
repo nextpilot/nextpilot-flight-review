@@ -1,11 +1,11 @@
 #pragma once
 
 // 工作台内置工作台视图的**声明半 + 注册半**：minimal 组合根在 startup 内先
-// declareBuiltinWorkbenchViews 再 registerWorkbenchViews；两类都在 gui 侧 TU，
-// 工厂实现留 gui/views，ps_assembly 不 include 任何 gui 头。
+// declareBuiltinWorkbenchViews 再 registerWorkbenchViews；两类都在 minimal 壳侧 TU，
+// 工厂实现留在各自的模块目录，工作台不反向 include 装配层。
 //
-// 调用时序（gui_main / test_gui）：先 declareBuiltinWorkbenchViews（声明进
-// views.registry），后本函数（provider 登记）——两半都先于 MainWindow::build。
+// 调用时序（WorkbenchStarter::startup）：先 declareBuiltinWorkbenchViews（声明进
+// views.registry），后本函数（provider 登记）——两半都先于 Workbench::build。
 
 namespace nextpilot::plotscope::instantiation {
 class InstantiationService;

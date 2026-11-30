@@ -53,10 +53,15 @@ int main(int argc, char *argv[])
         ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
         auto *page = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
         CHECK(page != nullptr);
+        auto *pageAgain = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
+        CHECK(pageAgain == page); // 同一 ResourceRef 必须复用页签，不新建
+
         settings::SettingsEditorWidget *editor = nullptr;
         editor = qobject_cast<settings::SettingsEditorWidget *>(page);
         CHECK(editor != nullptr);
         CHECK(editor->visibleSettingCount() > 0);
+        CHECK(editor->focusSection(QStringLiteral("core.settings")));
+        CHECK(editor->visibleSettingCount() > 0); // 组内无 category 也不能被过滤成空
         editor->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
         window->close();
     }
@@ -66,6 +71,13 @@ int main(int argc, char *argv[])
     CHECK(file.open(QIODevice::ReadOnly));
     const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
     CHECK(root.value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
+    // 窗口状态属于 Workspace 层：几何 / ADS 布局 / Ribbon 页签必须真实落盘。
+    CHECK(root.contains(QStringLiteral("ws/window/state")));
+    const QJsonObject windowState =
+        QJsonDocument::fromJson(root.value(QStringLiteral("ws/window/state")).toString().toUtf8()).object();
+    CHECK(!windowState.value(QStringLiteral("windowGeometry")).toString().isEmpty());
+    CHECK(!windowState.value(QStringLiteral("adsLayout")).toString().isEmpty());
+    CHECK(windowState.contains(QStringLiteral("ribbonPage")));
 
     {
         WorkbenchStarter starter(spec, settingsPath);

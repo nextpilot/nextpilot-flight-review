@@ -37,8 +37,9 @@ private:
     EditorPart *m_editor = nullptr;  // 借用
     QMainWindow *m_window = nullptr; // 借用
 
-    // 已 dock 的 widget → 自身（widget 被关后 QPointer 失效，下次重新摆放）。
-    QHash<QWidget *, QPointer<QWidget>> m_open;
+    // 资源键（uri + mime）→ 已打开的 widget；widget 被关后 QPointer 失效，下次重新摆放。
+    // 同一 ResourceRef 必须复用页签，而不是由 provider 每次新建一个编辑器。
+    QHash<QString, QPointer<QWidget>> m_openByRef;
 };
 
 } // namespace nextpilot::plotscope::workbench

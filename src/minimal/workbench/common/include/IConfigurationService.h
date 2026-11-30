@@ -13,7 +13,8 @@
 //   - 旧值迁移：历史 "config/<键>" 位置的值在装配时一次性补位到键原文（旧值保留）。
 //   - owner unmount：其属性从目录消失；旧命名空间里的残留值保留但不生效 + 诊断
 //     （不删用户数据）。
-//   - 实现放 assembly（ConfigurationServiceAdapter）；工作台经本接口读写，不 include registry。
+//   - minimal 实现：workbench/contrib/settings/browser/MinimalConfigurationService；
+//     完整产品接业务声明时在同一接口上扩展，不再恢复 assembly 适配层。
 
 #include "workbench/common/contributions/ContributionParser.h" // ConfigurationSpec（纯数据）
 

@@ -1,7 +1,7 @@
 #pragma once
 
-// A8b-M3-a 第 2 笔：编辑器声明/注册的读回与打开经本服务——工作台不直接持有 ViewRegistry，
-// 不 include workbench:: 类型。实现放 assembly（EditorServiceAdapter，内部转 ViewRegistry）。
+// A8b-M3-a 第 2 笔：编辑器声明/注册的读回与打开经本服务——工作台不直接持有 ViewRegistry。
+// minimal 实现：workbench/services/editor/browser/EditorService（内部转 ViewRegistry）。
 // VSCode 对位 `vscode.window.registerCustomEditorProvider` 的消费面 + customEditors 查询。
 
 #include "workbench/common/contributions/ContributionParser.h" // ContributedCustomEditor（纯数据）

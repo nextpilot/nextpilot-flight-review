@@ -30,16 +30,19 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
     IEditorProvider *provider = m_views.editorProvider(viewType);
     if (provider == nullptr || !provider->canOpen(ref))
         return nullptr;
+
+    // 同一 ResourceRef 复用同页签：先查资源键，再决定是否让 provider 新建。
+    const QString refKey = ref.uri + QLatin1Char('\n') + ref.mime;
+    if (QPointer<QWidget> existing = m_openByRef.value(refKey); !existing.isNull())
+    {
+        if (m_layout)
+            m_layout->focusPanel(existing);
+        return existing;
+    }
+
     QWidget *widget = provider->createEditor(ref, parent);
     if (!widget)
         return nullptr;
-    // 同一 ref 复用同页签（provider 保证同 ref 返回同 widget）：已 dock 的只置前。
-    if (QPointer<QWidget> existing = m_open.value(widget); !existing.isNull())
-    {
-        if (m_layout)
-            m_layout->focusPanel(widget);
-        return widget;
-    }
     // 页签标题：ref.title（资源名）优先，空则回退声明里的 displayName。
     QString title = ref.title;
     if (title.isEmpty())
@@ -55,7 +58,7 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
     }
     if (m_layout)
         m_layout->setCentralContent(widget, title);
-    m_open.insert(widget, widget);
+    m_openByRef.insert(refKey, widget);
     return widget;
 }
 
