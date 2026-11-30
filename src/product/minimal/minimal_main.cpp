@@ -56,6 +56,15 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
                 std::fprintf(stderr, "[minimal-smoke][plat] %s\n", msg.toUtf8().constData());
                 break;
             }
+            // macOS 上 Qt 默认字体别名回退的性能提示（非本产品代码）：平台字体库
+            // 找不到 "Sans Serif" 别名时触发，只影响首次字体解析耗时，不影响渲染结果。
+            // 同样如实打印但不计入判据；其他字体缺失警告仍按失败处理。
+            if (msg.contains(QStringLiteral("Populating font family aliases")) &&
+                msg.contains(QStringLiteral("missing font family \"Sans Serif\"")))
+            {
+                std::fprintf(stderr, "[minimal-smoke][font] %s\n", msg.toUtf8().constData());
+                break;
+            }
             ++g_warnings;
             std::fprintf(stderr, "[minimal-smoke][warn] %s\n", msg.toUtf8().constData());
             break;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""架构反证：configure 守卫、ps_bare 独立构建、逐模块剔除。"""
+"""架构反证：configure 守卫、plotscope-minimal 独立构建、逐模块剔除。"""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def tail(path: Path, lines: int) -> None:
 def main() -> int:
     global ROOT, WORK, TMP
     parser = argparse.ArgumentParser(add_help=True)
-    parser.add_argument("--quick", action="store_true", help="只做 configure 与 ps_bare")
+    parser.add_argument("--quick", action="store_true", help="只做 configure 与 plotscope-minimal")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="仓库根，默认当前目录")
     parser.add_argument("--scope", default=None, help="保留公共接口")
     parser.add_argument("--stage", choices=("develop", "commit", "push", "ci"), default=None, help="保留公共接口")
@@ -80,24 +80,26 @@ def main() -> int:
         print("\n".join(lines[-5:]))
     print("OK: configure + 守卫通过")
 
-    print("=== [2/3] ps_bare 独立构建 + 冒烟 ===")
-    bare_log = TMP / "ps_arch_bare.log"
-    if run(["cmake", "--build", str(WORK), f"-j{JOBS}", "--target", "ps_bare"], root=ROOT, log=bare_log).returncode:
-        print("FAIL: ps_bare 构建失败")
-        tail(bare_log, 30)
+    print("=== [2/3] plotscope-minimal 独立构建 + 冒烟 ===")
+    minimal_log = TMP / "ps_arch_minimal.log"
+    if run(
+        ["cmake", "--build", str(WORK), f"-j{JOBS}", "--target", "plotscope-minimal"], root=ROOT, log=minimal_log
+    ).returncode:
+        print("FAIL: plotscope-minimal 构建失败")
+        tail(minimal_log, 30)
         return 1
 
-    bare_bin = WORK / "src/product/bare/ps_bare"
-    if (bare_bin.parent / f"{bare_bin.name}.exe").is_file():
-        bare_bin = bare_bin.parent / f"{bare_bin.name}.exe"
-    run_log = TMP / "ps_arch_bare_run.log"
+    minimal_bin = WORK / "src/product/minimal/plotscope-minimal"
+    if (minimal_bin.parent / f"{minimal_bin.name}.exe").is_file():
+        minimal_bin = minimal_bin.parent / f"{minimal_bin.name}.exe"
+    run_log = TMP / "ps_arch_minimal_run.log"
     env = os.environ.copy()
     env["QT_QPA_PLATFORM"] = "offscreen"
     env["PATH"] = str(qt_prefix / "bin") + os.pathsep + env.get("PATH", "")
     with run_log.open("wb") as handle:
         try:
             rc = subprocess.run(
-                [str(bare_bin), "--smoke"],
+                [str(minimal_bin), "--smoke"],
                 cwd=ROOT,
                 stdout=handle,
                 stderr=subprocess.STDOUT,
@@ -110,10 +112,10 @@ def main() -> int:
         except FileNotFoundError:
             rc = 127
     if rc:
-        print("FAIL: ps_bare 运行失败")
+        print("FAIL: plotscope-minimal 运行失败")
         tail(run_log, 20)
         return 1
-    print("OK: ps_bare 独立 build + run")
+    print("OK: plotscope-minimal 独立 build + run")
 
     if args.quick:
         print("=== --quick：跳过逐模块剔除 ===")
