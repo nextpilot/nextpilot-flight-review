@@ -33,7 +33,7 @@ void HelloExtension::initialize(nextpilot::plotscope::instantiation::Instantiati
     if (!m_commands)
         return;
 
-    m_commands->registerCommand(QStringLiteral("hello.say"), [this](const QVariantMap &) {
+    (void)m_commands->registerCommand(QStringLiteral("hello.say"), [this](const QVariantMap &) {
         if (m_statusbar)
             m_statusbar->flash(QStringLiteral("hello from extension"));
         return Result<QVariant>(QVariant(QStringLiteral("hello")));

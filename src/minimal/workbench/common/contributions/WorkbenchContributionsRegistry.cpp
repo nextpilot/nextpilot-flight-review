@@ -1,5 +1,6 @@
 #include "WorkbenchContributionsRegistry.h"
 
+#include <QDebug>
 #include <QString>
 
 namespace nextpilot::plotscope::workbench {
@@ -11,7 +12,16 @@ void WorkbenchContributionsRegistry::disposeAll()
     // 贡献实例归注册表，先 dispose 再析构，顺序与激活相反。
     for (auto it = m_instances.rbegin(); it != m_instances.rend(); ++it)
         if (*it)
-            (*it)->dispose();
+        {
+            try
+            {
+                (*it)->dispose();
+            }
+            catch (...)
+            {
+                qWarning() << "[WorkbenchContributionsRegistry] dispose threw";
+            }
+        }
     m_instances.clear();
 }
 
@@ -46,8 +56,19 @@ void WorkbenchContributionsRegistry::instantiate(nextpilot::plotscope::instantia
             continue;
         }
 
-        contribution->initialize(services);
-        m_instances.emplace_back(contribution);
+        // createRaw 返回裸指针：先交给 unique_ptr 接管，initialize 抛异常时也不会泄漏。
+        std::unique_ptr<IWorkbenchContribution> instance(contribution);
+        try
+        {
+            instance->initialize(services);
+        }
+        catch (...)
+        {
+            m_diagnostics.append(
+                QStringLiteral("contribution initialize threw (phase=%1)").arg(static_cast<int>(phase)));
+            continue;
+        }
+        m_instances.emplace_back(std::move(instance));
     }
 }
 

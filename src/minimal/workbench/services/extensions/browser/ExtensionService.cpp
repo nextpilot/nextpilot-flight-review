@@ -134,7 +134,14 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
     auto it = m_entries.find(extensionId);
     if (it == m_entries.end() || !it->second.instance)
         return false;
-    it->second.instance->dispose();
+    try
+    {
+        it->second.instance->dispose();
+    }
+    catch (...)
+    {
+        qWarning() << "[ExtensionService] deactivate dispose threw:" << extensionId;
+    }
     it->second.instance.reset();
     m_activatedOrder.removeAll(extensionId);
     return true;
