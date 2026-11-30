@@ -65,8 +65,9 @@ python3 tools/ci/check-minimal-boundary.py
 - `CommandMetadata` 已从 `MenuRegistry` 迁回 `commands`：与 handler 同 id 空间，
   存放在 `CommandsRegistry`，经 `ICommandService` 暴露给命令面板/快捷键编辑器。
 - `MenuRegistry` 不再 include `workbench/common/contributions/Contribution.h`；
-  `IMenuItem` 保留 VSCode 字段 `command/group/when/value/order`，并保留仓内渲染键
-  `owner/actionId/checkable/large/galleryGroup`（对应卸载归属与 SARibbon 呈现，不是命令元数据）；
+  `IMenuItem` 保留 VSCode 字段 `command/group/when/value`，并保留仓内扩展键
+  `order/owner/actionId/checkable/large/galleryGroup`（`order` 供 Ribbon 排序，`owner` 管卸载归属，
+  其余对应 SARibbon 呈现，不是命令元数据）；
   `UiAction → IMenuItem` 的适配由装配/工作台在写菜单时完成。
 - 工作台侧 `ICommands` 成为 `commands::ICommandService` 的别名，不再另立命令接口。
 
@@ -120,18 +121,18 @@ python3 tools/ci/check-minimal-boundary.py
 
 ## 十一、A0-M6 P0 收口对照
 
-| P0 项                           | 覆盖 issue | 当前证据                                                                | 状态                |
-| ------------------------------- | ---------- | ----------------------------------------------------------------------- | ------------------- |
-| P0-1 平台反向依赖 workbench     | M6a        | `ps_commands` 不链 `ps_workbench`；`platform/**` 已无 workbench include | 完成                |
-| P0-2 菜单兼任命令元数据         | M6a        | `CommandMetadata` 归 `CommandsRegistry`，`MenuRegistry` 只存菜单项      | 完成                |
-| P0-3 命令 handler/元数据双表    | M6a        | `CommandsRegistry` 唯一 handler 表，`ICommandService` 统一读面          | 完成                |
-| P0-4 字符串服务 locator         | M6e        | minimal/assembly 已迁 `accessor()`；contrib/toolbox 仍用旧 locator      | **部分，转 IKZ3MF** |
-| P0-5 `IViewsService` 自包含     | M6b        | 不 include `ViewRegistry.h` / `ICommands.h`                             | 完成                |
-| P0-6 `ActivitySpec` 描述字段    | M6b        | 只剩 `id/label/icon/order/provider`                                     | 完成                |
-| P0-7 快捷键按控件类名分流       | M6c        | 改 `editor.multiTab` / `editor.closable` context key                    | 完成                |
-| P0-8 启动按业务标题找面板       | M6c        | 改 `ProductPanelPlacement::raiseAfter` + `Layout::focusByViewId`        | 完成                |
-| P0-9 shell 命令清单在 Workbench | M6c        | 声明迁 `WorkbenchActions.cpp`；`Workbench` 只留 `runShellAction` 路由   | 完成                |
-| P0-10 面板引用诊断丢来源        | M6b        | `PanelReference::source` 保留容器级来源                                 | 完成                |
-| P0-11 主题/状态栏静态与徽标混层 | M6d        | `ThemeManager` 实例化，QSS 归部件，徽标归 `ActivitybarPart`             | 完成                |
+| P0 项                           | 覆盖 issue | 当前证据                                                                    | 状态                |
+| ------------------------------- | ---------- | --------------------------------------------------------------------------- | ------------------- |
+| P0-1 平台反向依赖 workbench     | M6a        | `ps_commands` 不链 `ps_workbench`；`platform/**` 已无 workbench include     | 完成                |
+| P0-2 菜单兼任命令元数据         | M6a        | `CommandMetadata` 归 `CommandsRegistry`，`MenuRegistry` 只存菜单项          | 完成                |
+| P0-3 命令 handler/元数据双表    | M6a        | `CommandsRegistry` 唯一 handler 表，`ICommandService` 统一读面              | 完成                |
+| P0-4 字符串服务 locator         | M6e        | minimal/assembly 已迁 `accessor()`；contrib/toolbox 仍用旧 locator          | **部分，转 IKZ3MF** |
+| P0-5 `IViewsService` 自包含     | M6b        | 不 include `ViewRegistry.h` / `ICommands.h`                                 | 完成                |
+| P0-6 `ActivitySpec` 描述字段    | M6b        | 只剩 `id/label/icon/order/provider`                                         | 完成                |
+| P0-7 快捷键按控件类名分流       | M6c        | 改 `editor.multiTab` / `editor.closable` context key                        | 完成                |
+| P0-8 启动按业务标题找面板       | M6c        | 改 `ProductPanelPlacement::raiseAfter` + `Layout::focusByViewId`            | 完成                |
+| P0-9 shell 命令清单在 Workbench | M6c        | 声明迁 `WorkbenchActions.cpp`；`Workbench` 只留 `runShellAction` 路由       | 完成                |
+| P0-10 面板引用诊断丢来源        | M6b        | `PanelReference::source` 保留容器级来源                                     | 完成                |
+| P0-11 主题/状态栏静态与徽标混层 | M6d        | 主题/token 状态归实例，静态入口只转发；QSS 归部件，徽标归 `ActivitybarPart` | 完成                |
 
 结论：P0 仅 P0-4 仍为部分完成；`IKYTOA` 保持 open，待 `IKZ3MF` / `IKZ285` 收口后再关。

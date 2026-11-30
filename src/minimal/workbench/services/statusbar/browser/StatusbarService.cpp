@@ -141,7 +141,7 @@ void StatusBarItem::dispose()
     if (m_visible)
         hide();
     m_disposed = true;
-    deleteLater(); // hub 不再留句柄；QObject 父（hub）保证析构顺序
+    deleteLater(); // service 不再留句柄；QObject 父（service）保证析构顺序
 }
 
 void StatusBarItem::setText(const QString &t)

@@ -21,7 +21,7 @@ namespace nextpilot::plotscope::statusbar {
 //
 // 职责边界（重要）：
 //   - 本类只管"声明 + 文案 + 排序"，**不管节流**。某个键要不要限频是**生产方**的
-//     领域知识（例如游标 10Hz 属 plot 域，见 D2），工作台与 hub 都不该认识业务键。
+//     领域知识（例如游标 10Hz 属 plot 域，见 D2），工作台与本服务都不该认识业务键。
 //   - 平滑/闪烁动画、倒计时样式归工作台；本类只发事件。
 //
 // 铁律与 Workbench 一致：不含 QWidget；文案全为可序列化字符串；实例归 Workbench，
@@ -72,7 +72,7 @@ public:
     void registerSpec(const workbench::StatusSpec &spec);
 
     // A8b-M3-a 3a-3：vscode.window.createStatusBarItem(alignment, priority) 对位。
-    // 句柄由 hub 拥有（dispose 后失效），id 自动生成保证唯一；owner 语义归调用方记录。
+    // 句柄由本服务拥有（dispose 后失效），id 自动生成保证唯一；owner 语义归调用方记录。
     StatusBarItem *createStatusBarItem(workbench::StatusSide alignment, int priority = 0);
 
     // 撤销声明（hide/dispose 的底层）：未声明静默；文案一并撤。
@@ -108,7 +108,7 @@ Q_SIGNALS:
 private:
     QHash<QString, workbench::StatusSpec> m_specs;
     QHash<QString, QString> m_text;
-    QList<StatusBarItem *> m_dynamicItems; // hub 拥有，clear/dispose 释放
+    QList<StatusBarItem *> m_dynamicItems; // 本服务拥有，clear/dispose 释放
     int m_dynamicCounter = 0;
 };
 
