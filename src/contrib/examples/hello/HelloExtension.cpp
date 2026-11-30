@@ -25,6 +25,7 @@ nextpilot::plotscope::workbench::ExtensionDescription HelloExtension::descriptio
 
     // VSCode package.json 的 contributes.commands / menus.commandPalette：
     // 声明归 manifest，运行期只负责注册 handler。
+    // 命令面板消费链路待壳侧补齐；当前样例的可验证路径是 invokeCommand("hello.say")。
     nextpilot::plotscope::workbench::ContributedCommand command;
     command.command = QStringLiteral("hello.say");
     command.title = QStringLiteral("Hello");
