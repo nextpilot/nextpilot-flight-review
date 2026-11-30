@@ -71,8 +71,12 @@ add_library(ps_gui OBJECT
     parts/activitybar/ActivityBar.h
     parts/views/ViewsService.cpp
     parts/views/ViewsService.h
+    workbench/WorkbenchStarter.cpp
+    workbench/WorkbenchStarter.h
     ../services/editor/browser/EditorService.cpp
     ../services/editor/browser/EditorService.h
+    ../services/extensions/browser/ExtensionService.cpp
+    ../services/extensions/browser/ExtensionService.h
     # 工作台内置工作台视图装配·注册半（复审必修 2）：registerViewProvider 在 gui 侧，
     # 与 assembly 的声明半（BuiltinWorkbenchViews）分立，装配层次不倒挂。
     parts/views/WorkbenchViewContributions.cpp
@@ -106,6 +110,7 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/parts/activitybar
     ${CMAKE_CURRENT_SOURCE_DIR}/parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/browser
+    ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/statusbar/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/quickaccess/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/keybindings/browser

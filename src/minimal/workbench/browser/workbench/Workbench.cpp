@@ -39,7 +39,9 @@
 #include "IExtensionService.h"
 #include "InstantiationService.h"
 #include "platform/actions/common/MenuRegistry.h"
-#include "InstantiationService.h"
+#include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
+#include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
+#include "workbench/services/extensions/browser/ExtensionService.h"
 #include "IThemeService.h"
 #include "IThemeTokensService.h"
 #include "WorkbenchActions.h"
@@ -113,13 +115,15 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plot
 
 } // namespace
 
-Workbench::Workbench(const product::ProductConfiguration &spec, const QString &settingsPath, QWidget *parent)
+Workbench::Workbench(const product::ProductConfiguration &spec, const QString &settingsPath,
+                     nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry &contributions,
+                     nextpilot::plotscope::workbench::ViewRegistry &viewRegistry, QWidget *parent)
     : SARibbonMainWindow(parent,
                          // UseRibbonFrame    = 无边框（framelesshelper 接管拖拽/缩放/贴边，
                          //                     并由 SARibbon 自绘窗口按钮）
                          // UseRibbonMenuBar = 用 ribbon 条取代系统菜单栏
                          SARibbonMainWindowStyleFlag::UseRibbonFrame | SARibbonMainWindowStyleFlag::UseRibbonMenuBar),
-      m_spec(spec), m_configuration(settingsPath)
+      m_spec(spec), m_contributionRegistry(&contributions), m_viewRegistry(&viewRegistry), m_configuration(settingsPath)
 {
     initSaribbonResources();
 
@@ -202,40 +206,12 @@ void Workbench::declareViewToggleCommands()
     }
 }
 
-void Workbench::startup()
-{
-    // 组合根只启动一次：防止重复创建 owned 对象，或覆盖外部先调用 build() 的上下文。
-    if (m_ownedServices || m_commandService)
-        return;
-
-    using namespace nextpilot::plotscope::instantiation;
-
-    m_ownedCommandRegistry = std::make_unique<nextpilot::plotscope::commands::CommandsRegistry>();
-    m_ownedCommandService = std::make_unique<nextpilot::plotscope::commands::CommandService>(*m_ownedCommandRegistry);
-    m_ownedMenuRegistry = std::make_unique<nextpilot::plotscope::workbench::MenuRegistry>();
-    m_ownedServices = std::make_unique<nextpilot::plotscope::instantiation::InstantiationService>();
-
-    // 壳内服务由 startup 注册；产品服务留给后续 contribution 接入，壳不反向依赖产品。
-    m_ownedServices->registerSingleton(
-        QStringLiteral("vscode.configuration"), &m_configuration, QStringLiteral("workbench"), 1,
-        ServiceTypeTag<nextpilot::plotscope::configuration::ConfigurationService>::value());
-    // 对外统一按 IStatusbarService 取用，和 contribute/扩展读回面一致。
-    m_ownedServices->registerSingleton(QStringLiteral("vscode.statusbar"),
-                                       static_cast<nextpilot::plotscope::workbench::IStatusbarService *>(&m_statusbar),
-                                       QStringLiteral("workbench"), 1,
-                                       ServiceTypeTag<nextpilot::plotscope::workbench::IStatusbarService>::value());
-    m_ownedServices->registerSingleton(QStringLiteral("vscode.log"), &m_log, QStringLiteral("workbench"), 1,
-                                       ServiceTypeTag<nextpilot::plotscope::log::LogService>::value());
-
-    nextpilot::plotscope::workbench::registerWorkbenchActions(*m_ownedMenuRegistry, *m_ownedCommandRegistry);
-    build(m_ownedServices.get(), *m_ownedCommandService, nullptr, *m_ownedMenuRegistry);
-}
-
 void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService *services,
                       nextpilot::plotscope::commands::CommandService &commands,
                       nextpilot::plotscope::workbench::IExtensionService *extensions,
                       nextpilot::plotscope::workbench::MenuRegistry &menus)
 {
+    m_services = services;
     m_commandService = &commands;
     m_extensionService = extensions;
     m_menuRegistry = &menus;

@@ -1,0 +1,99 @@
+// minimal 可扩展闭环验收：组合根自建容器、贡献阶段顺序、内置扩展激活。
+#include "Workbench.h"
+#include "WorkbenchStarter.h"
+#include "ProductConfiguration.h"
+#include "IExtensionService.h"
+#include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
+#include "HelloExtension.h"
+
+#include <QApplication>
+
+#include <cstdio>
+#include <cstdlib>
+
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            fprintf(stderr, "[FAIL] %s:%d  %s\n", __FILE__, __LINE__, #cond);                                          \
+            std::exit(1);                                                                                              \
+        }                                                                                                              \
+    } while (0)
+
+namespace {
+
+using namespace nextpilot::plotscope;
+
+struct PhaseProbe final : workbench::IWorkbenchContribution
+{
+    int starts = 0;
+    int readies = 0;
+    bool sawViewsAtStart = false;
+
+    void initialize(instantiation::InstantiationService &services) override
+    {
+        if (services.getServiceUnchecked(QStringLiteral("views.readback")))
+            sawViewsAtStart = true;
+        ++starts;
+    }
+};
+
+struct ReadyProbe final : workbench::IWorkbenchContribution
+{
+    int ready = 0;
+    bool sawViews = false;
+
+    void initialize(instantiation::InstantiationService &services) override
+    {
+        sawViews = services.getServiceUnchecked(QStringLiteral("views.readback")) != nullptr;
+        ++ready;
+    }
+};
+
+} // namespace
+
+int main(int argc, char *argv[])
+{
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication qtApp(argc, argv);
+
+    using namespace nextpilot::plotscope::instantiation;
+    using namespace nextpilot::plotscope::workbench;
+
+    product::ProductConfiguration spec;
+    spec.id = QStringLiteral("extensions-test");
+    spec.displayName = QStringLiteral("Extensions Test");
+
+    WorkbenchStarter starter(spec, QString());
+    auto *contributions = starter.contributions();
+    CHECK(contributions != nullptr);
+
+    auto *starting = new PhaseProbe();
+    auto *ready = new ReadyProbe();
+    contributions->registerWorkbenchContribution(
+        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting);
+    contributions->registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
+                                                 LifecyclePhase::Ready);
+
+    starter.registerExtension(contrib::examples::HelloExtension::description(),
+                              contrib::examples::HelloExtension::create);
+    starter.startup();
+    auto *window = starter.workbench();
+
+    CHECK(window->services() != nullptr);
+    CHECK(window->viewRegistry() != nullptr);
+    CHECK(window->viewsService() != nullptr);
+    CHECK(starting->starts == 1);
+    CHECK(!starting->sawViewsAtStart);
+    CHECK(ready->ready == 1);
+    CHECK(ready->sawViews);
+    CHECK(window->extensionService() != nullptr);
+    CHECK(window->extensionService()->isActivated(QStringLiteral("example.hello")));
+
+    QString error;
+    CHECK(window->invokeCommand(QStringLiteral("hello.say"), &error));
+
+    fprintf(stdout, "[ok] 组合根、贡献阶段、hello 扩展均就位\n");
+    return 0;
+}

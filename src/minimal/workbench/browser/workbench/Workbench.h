@@ -8,6 +8,7 @@
 #include "parts/statusbar/StatusbarPart.h"
 #include "commands/CommandsRegistry.h"
 #include "commands/KeybindingRegistry.h"
+#include "workbench/common/contributions/IWorkbenchContribution.h"
 #include <QJsonObject>
 #include <QHash>
 #include <QStringList>
@@ -44,6 +45,10 @@ class InstantiationService;
 }
 namespace nextpilot::plotscope::workbench {
 class MenuRegistry;
+class IWorkbenchContributionsRegistry;
+class WorkbenchContributionsRegistry;
+class ExtensionService;
+class ViewRegistry;
 }
 
 class QEvent;
@@ -107,8 +112,9 @@ public:
     // 无边框窗体：UseRibbonFrame = SARibbon 自绘边框（ framelesshelper 接管
     // 拖拽/缩放/贴边），UseRibbonMenuBar = 用 ribbon 条而不是系统菜单栏。
     // spec：产品身份（标题/默认布局/模块清单）；工作台不按产品名分支，全部从 spec 取。
-    explicit Workbench(const nextpilot::plotscope::product::ProductConfiguration &spec = {},
-                       const QString &settingsPath = QString(), QWidget *parent = nullptr);
+    explicit Workbench(const nextpilot::plotscope::product::ProductConfiguration &spec, const QString &settingsPath,
+                       nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry &contributions,
+                       nextpilot::plotscope::workbench::ViewRegistry &viewRegistry, QWidget *parent = nullptr);
     ~Workbench() override;
 
     // 壳内服务（VSCode Workbench 的 service collection；只暴露最小必要面）。
@@ -118,19 +124,19 @@ public:
     const nextpilot::plotscope::statusbar::StatusbarService &statusbarService() const { return m_statusbar; }
     nextpilot::plotscope::log::LogService &log() { return m_log; }
     const nextpilot::plotscope::log::LogService &log() const { return m_log; }
-    // startup() 自建的最小服务容器；build() 外部注入时为 nullptr。
-    nextpilot::plotscope::instantiation::InstantiationService *services() const { return m_ownedServices.get(); }
+    // 组合根登记的服务容器；build() 之前为空。
+    nextpilot::plotscope::instantiation::InstantiationService *services() const { return m_services; }
+    nextpilot::plotscope::workbench::IExtensionService *extensionService() const { return m_extensionService; }
+    nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry *contributions() const
+    {
+        return m_contributionRegistry;
+    }
     void appendMessage(const QString &level, const QString &source, const QString &text,
                        const QString &locator = QString());
     void setCommandHooks(std::function<bool(const QString &, QString *)> invoke,
                          std::function<bool(const QString &, const QHash<QString, QVariant> &)> when);
     bool invokeCommand(const QString &commandId, QString *error = nullptr) const;
     bool evaluateWhen(const QString &when, const QHash<QString, QVariant> &extra = {}) const;
-
-    // 壳内启动：自己建最小命令层与服务容器，再走 build()。
-    // 对应 VSCode Workbench.startup() 的最小职责：服务容器 -> 命令/菜单 -> 部件。
-    // 产品级服务/扩展不在这里注册，由产品入口在 startup 前注入。
-    void startup();
 
     // 启动装配：建骨架、声明插槽、装载模块（GUI 模式）。
     // services / extensions 可为空（空工作台反证冒烟：零服务、零模块）；
@@ -170,6 +176,8 @@ public:
     ViewPane *viewPane() const { return m_parts.viewPane.get(); }
     // 工作台内工作台服务（诊断/测试用；模块侧按名字从服务容器取，不从这里伸手）。
     nextpilot::plotscope::workbench::IViewsService *viewsService() const { return m_viewsService; }
+    // 组合根持有的视图注册表。
+    nextpilot::plotscope::workbench::ViewRegistry *viewRegistry() const { return m_viewRegistry; }
     nextpilot::plotscope::workbench::IEditorService *editorService() const { return m_editorService; }
     // 状态栏写入面（`IStatusbarService` 工作台内实现）：工作台外不再直接摸 QStatusBar。
     StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
@@ -252,11 +260,10 @@ private:
 
     // 产品身份快照：装配层注入，工作台只读；不含任何产品分支判断。
     const nextpilot::plotscope::product::ProductConfiguration m_spec;
-    // startup() 自有的最小命令层与服务容器；build() 外部注入时保持空。
-    std::unique_ptr<nextpilot::plotscope::commands::CommandsRegistry> m_ownedCommandRegistry;
-    std::unique_ptr<nextpilot::plotscope::commands::CommandService> m_ownedCommandService;
-    std::unique_ptr<nextpilot::plotscope::workbench::MenuRegistry> m_ownedMenuRegistry;
-    std::unique_ptr<nextpilot::plotscope::instantiation::InstantiationService> m_ownedServices;
+    // 组合根拥有的服务/注册表；Workbench 只借用，不创建。
+    nextpilot::plotscope::instantiation::InstantiationService *m_services = nullptr;
+    nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry *m_contributionRegistry = nullptr;
+    nextpilot::plotscope::workbench::ViewRegistry *m_viewRegistry = nullptr;
     // 服务面借用指针：命令执行归 CommandService、扩展生命周期归 IExtensionService。
     nextpilot::plotscope::commands::CommandService *m_commandService = nullptr;
     nextpilot::plotscope::workbench::IExtensionService *m_extensionService = nullptr;

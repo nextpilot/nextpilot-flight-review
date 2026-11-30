@@ -11,6 +11,7 @@
 //                            warning/critical/fatal 计数，任一非零即非零退出。
 
 #include "Workbench.h"
+#include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
 
@@ -95,15 +96,16 @@ int main(int argc, char *argv[])
     if (smoke)
         qInstallMessageHandler(smokeMessageHandler);
 
-    // 组合根唯一持有 Workbench；命令层与服务容器由 Workbench::startup 自建。
+    // 组合根在 minimal 内部：入口只给产品身份，不建服务容器。
     // 空路径 = 内存设置，不落盘；空工作台不装配任何业务扩展。
-    nextpilot::plotscope::workbench::Workbench window(spec, QString());
-    window.startup();
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString());
+    starter.startup();
+    auto *window = starter.workbench();
 
     if (parser.isSet(contribOpt))
     {
         // A2c 反证面：空工作台零声明（工作台不代声明业务视图，A2c 打回线 2）。
-        auto *views = static_cast<nextpilot::plotscope::workbench::ViewRegistry *>(nullptr);
+        auto *views = starter.viewRegistry();
         int count = 0;
         if (views)
         {
@@ -127,12 +129,12 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    window.show();
+    window->show();
 
     if (smoke)
     {
         // 一轮事件循环：让 dock、ribbon、面板工厂补登、首帧布局跑完，再退出。
-        QTimer::singleShot(0, &window, [&app]() {
+        QTimer::singleShot(0, window, [&app]() {
             app.processEvents();
             app.quit();
         });

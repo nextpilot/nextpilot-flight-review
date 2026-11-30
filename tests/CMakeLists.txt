@@ -47,7 +47,7 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
     set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # Workbench::startup 最小验收：命令层/服务容器由壳自建，入口不再手工装配。
+    # WorkbenchStarter::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
     add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
     target_link_libraries(ps_test_workbench_startup PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -55,7 +55,26 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_workbench_startup COMMAND ps_test_workbench_startup)
     set_tests_properties(ps_workbench_startup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # 空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
+    # minimal 可扩展闭环：父服务容器 + 贡献阶段 + hello 扩展激活。
+    add_executable(ps_test_workbench_extensions test_workbench_extensions.cpp)
+    target_link_libraries(ps_test_workbench_extensions PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_contrib_examples_hello Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_workbench_extensions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_workbench_extensions COMMAND ps_test_workbench_extensions)
+    set_tests_properties(ps_workbench_extensions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
+    if(TARGET plotscope-minimal)
+        add_test(NAME ps_minimal_smoke COMMAND plotscope-minimal --smoke)
+        set_tests_properties(ps_minimal_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+    if(TARGET plotscope-hello)
+        add_test(NAME ps_hello_smoke COMMAND plotscope-hello --smoke)
+        set_tests_properties(ps_hello_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+
+    # 旧空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
     if(PS_BUILD_BARE AND TARGET ps_bare)
         add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)
         set_tests_properties(ps_bare_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" RESOURCE_LOCK ps_gui)

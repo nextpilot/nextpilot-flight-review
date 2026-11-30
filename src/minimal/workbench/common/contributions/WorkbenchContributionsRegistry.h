@@ -1,0 +1,40 @@
+#pragma once
+
+#include "IWorkbenchContributionsRegistry.h"
+
+#include <QStringList>
+
+#include <memory>
+#include <vector>
+
+namespace nextpilot::plotscope::workbench {
+
+class WorkbenchContributionsRegistry final : public IWorkbenchContributionsRegistry
+{
+public:
+    WorkbenchContributionsRegistry() = default;
+    ~WorkbenchContributionsRegistry() override;
+
+    void registerWorkbenchContribution(
+        const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor,
+        LifecyclePhase phase) override;
+    void instantiate(nextpilot::plotscope::instantiation::InstantiationService &services,
+                     LifecyclePhase phase) override;
+
+    int instantiatedCount() const { return static_cast<int>(m_instances.size()); }
+    QStringList diagnostics() const { return m_diagnostics; }
+
+private:
+    struct Entry
+    {
+        std::shared_ptr<const nextpilot::plotscope::instantiation::IDescriptor> descriptor;
+        LifecyclePhase phase = LifecyclePhase::Starting;
+        bool instantiated = false;
+    };
+
+    std::vector<Entry> m_entries;
+    std::vector<std::unique_ptr<IWorkbenchContribution>> m_instances;
+    QStringList m_diagnostics;
+};
+
+} // namespace nextpilot::plotscope::workbench

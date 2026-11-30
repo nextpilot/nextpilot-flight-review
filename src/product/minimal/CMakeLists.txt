@@ -23,3 +23,14 @@ if(PS_BUILD_MINIMAL)
     ps_deploy_windows_runtime(plotscope-minimal)
     ps_deploy_windows_qt(plotscope-minimal)
 endif()
+
+option(PS_BUILD_HELLO_DEMO "构建 minimal 扩展示例 plotscope-hello" ON)
+
+if(PS_BUILD_HELLO_DEMO)
+    add_executable(plotscope-hello hello_main.cpp)
+    target_link_libraries(plotscope-hello PRIVATE ps_minimal ps_gui ps_gui_theme ps_base_browser ps_contrib_examples_hello)
+    set_target_properties(plotscope-hello PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+
+    ps_deploy_windows_runtime(plotscope-hello)
+    ps_deploy_windows_qt(plotscope-hello)
+endif()

@@ -253,6 +253,9 @@ target_link_libraries(ps_minimal INTERFACE
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)
 
+# 扩展示例：只依赖 ps_minimal 的公开面，不链任何业务模块。
+add_subdirectory(contrib/examples/hello)
+
 # 组合根 + 入口面：ps_app（headless/GUI 共用核心）+ plotscope（node 面）+ plotscope-gui
 # （electron-browser 面）。两个入口在 code/ 平级，只消费 ps_app 与 PS_PRODUCT_MODULES。
 add_subdirectory(product/minimal)

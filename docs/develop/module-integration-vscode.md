@@ -36,27 +36,27 @@ ConfigurationService`，模块自己不往全局表单里塞条目。
 
 ## 激活
 
-组合根只做一件事：把模块描述注册进 `IExtensionService`，然后按事件激活。
+组合根在 minimal 内部：`WorkbenchStarter` 建根服务容器并登记扩展，然后进入 `Workbench`。
 
 ```cpp
-extensions.registerExtension(desc, moduleEntry);
-extensions.activateByEvent("onStartupFinished", {});
-extensions.activateByEvent("onView:workbench.view.data", {});
+WorkbenchStarter starter(spec, QString());
+starter.registerExtension(desc, HelloExtension::create);
+starter.startup();  // build 内 activateByEvent("onStartupFinished")
 ```
 
-模块入口只允许做注册，不做业务初始化：
+扩展入口只允许做注册，不做业务初始化：
 
 ```cpp
-void activate(IExtensionContext &ctx)
+void HelloExtension::initialize(InstantiationService &services)
 {
-    ctx.commands().registerCommand("data.load", handler);
-    ctx.views().registerViewProvider("workbench.view.data", factory, "plotscope.data");
-    ctx.menus().appendMenuItem("data.load", MenuId::EditorContext, "Load…");
+    m_commands = services.getService<ICommandService>("vscode.commands");
+    m_commands->registerCommand("hello.say", handler);
 }
 ```
 
-注册句柄必须可撤销：`IDisposable` / `unregisterOwner(owner)` / `unregisterCommand(id)`。
-`deactivateExtension(id)` 时按 owner 整批撤，避免悬空 QAction、悬空 view provider。
+命令必须可撤销：`dispose()` 里调用 `unregisterCommand(id)`。`deactivateExtension(id)`
+会调用贡献的 `dispose()`，避免悬空命令。视图/菜单的 `owner` 整批撤仍走
+`ViewRegistry::unregisterOwner` / `MenuRegistry`。
 
 ## 禁止项
 
@@ -72,6 +72,13 @@ void activate(IExtensionContext &ctx)
 - `platform/intent`、`uischema`、业务对象树 `RegistryTree` 已迁出壳。
 - `ProductConfiguration` 归 `platform/product`（VSCode `platform/product` 对位）。
 - `workbench/browser/shell` 已删除；服务按 `workbench/services/*` 归位。
-- `Workbench::startup()` 已接管最小命令层与服务容器；入口只保留产品身份与 `startup()`。
-- 下一步：把 `src/contrib` 的模块入口统一改成上面的 `ExtensionDescription + activate` 形态，
-  组合根只保留 `IExtensionService::activateByEvent`。
+- 组合根由 `WorkbenchStarter` 持有：根服务容器、命令层、菜单表、贡献注册表、扩展运行时；
+  `Workbench` 只做布局与部件，不再自建服务。
+- `WorkbenchStarter::startup()` 是唯一启动入口；产品入口只保留产品身份与扩展清单。
+- `Workbench` 可接收父 `InstantiationService`，产品服务（如 `views.registry`）在 startup 前注入。
+- `WorkbenchContributionsRegistry` 已落地，阶段为 `Starting / Ready / Restored / Eventually`。
+- `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 已删除。
+- `src/contrib/examples/hello` 是第一个可运行扩展示例，单独 target `plotscope-hello`；
+  `plotscope-minimal` 保持零扩展。
+- 下一步：把 `src/contrib` 的模块入口统一改成 `ExtensionDescription + IWorkbenchContribution`
+  形态，再按需引入 `IExtensionContext`。
