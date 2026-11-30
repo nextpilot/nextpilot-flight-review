@@ -18,9 +18,12 @@
 #include "IConfigurationService.h"
 #include "workbench/common/editor/ResourceRef.h"
 
+#include <QHash>
 #include <QJsonValue>
 #include <QStringList>
 #include <QWidget>
+
+#include <memory>
 
 class QCheckBox;
 class QComboBox;
@@ -36,7 +39,7 @@ class SettingsEditorWidget : public QWidget
 {
     Q_OBJECT
 public:
-    explicit SettingsEditorWidget(IConfigurationService &svc, QWidget *parent = nullptr);
+    explicit SettingsEditorWidget(std::shared_ptr<IConfigurationService> svc, QWidget *parent = nullptr);
     void setResourceRef(const ResourceRef &ref) { m_ref = ref; }
 
     // ---- 测试驱动面 ----
@@ -67,7 +70,8 @@ private:
     bool isModified(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 
-    IConfigurationService &m_svc;
+    std::shared_ptr<IConfigurationService> m_svc;
+    QHash<QString, QString> m_ownerTitleByKey;
 
     QLineEdit *m_search = nullptr;
     QCheckBox *m_modifiedOnly = nullptr;

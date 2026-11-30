@@ -45,8 +45,8 @@ void SettingsContribution::initialize(InstantiationService &services)
     doc.customEditors.append(settingsDecl);
     views->declare(doc);
 
-    m_configuration = std::make_unique<MinimalConfigurationService>(*configuration);
-    m_provider = new SettingsEditorProvider(*m_configuration);
+    m_configuration = std::make_shared<MinimalConfigurationService>(*configuration);
+    m_provider = new SettingsEditorProvider(m_configuration);
     m_providerRegistration =
         views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider, QStringLiteral("core.settings"));
     if (!m_providerRegistration)
@@ -69,8 +69,12 @@ void SettingsContribution::initialize(InstantiationService &services)
 
             const QString section = args.value(QStringLiteral("section")).toString();
             if (!section.isEmpty())
-                if (auto *settings = qobject_cast<SettingsEditorWidget *>(page))
-                    settings->focusSection(section);
+            {
+                auto *settings = qobject_cast<SettingsEditorWidget *>(page);
+                if (!settings || !settings->focusSection(section))
+                    return Result<QVariant>(nextpilot::plotscope::foundation::Error{
+                        QStringLiteral("FocusFailed"), QStringLiteral("设置分组聚焦失败")});
+            }
             return Result<QVariant>(QVariant(true));
         }))
         qWarning() << "[SettingsContribution] 命令注册失败: workbench.action.openSettings";

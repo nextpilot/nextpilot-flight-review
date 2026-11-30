@@ -18,9 +18,11 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 namespace nextpilot::plotscope::workbench::settings {
 
@@ -34,8 +36,8 @@ QString rowTitle(const QString &key, bool modified) { return modified ? QStringL
 
 // ================= SettingsEditorWidget =================
 
-SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
-    : QWidget(parent), m_svc(svc)
+SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<wb::IConfigurationService> svc, QWidget *parent)
+    : QWidget(parent), m_svc(std::move(svc))
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 8);
@@ -56,8 +58,8 @@ SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidg
     m_toc = new QListWidget(this);
     m_toc->setMaximumWidth(180);
     m_toc->addItem(QStringLiteral("全部"));
-    for (const auto &cfg : m_svc.configurations()) // configurations() 保持声明序；
-        m_toc->addItem(cfg.title);                 // 目录排序 (order,title) 归渲染层（§5）
+    for (const auto &cfg : m_svc->configurations()) // configurations() 保持声明序；
+        m_toc->addItem(cfg.title);                  // 目录排序 (order,title) 归渲染层（§5）
     body->addWidget(m_toc);
 
     m_jsonView = new QPlainTextEdit(this);
@@ -111,7 +113,7 @@ int SettingsEditorWidget::visibleSettingCount() const
 
 void SettingsEditorWidget::setSettingValue(const QString &key, const QJsonValue &value)
 {
-    m_svc.setUserValue(key, value);
+    m_svc->setUserValue(key, value);
     // 只就地刷新该行的标记与来源层：控件写回发生在自己的信号回调里，
     // 此时整表重建会 delete sender，Qt 明令禁止。行外的 refresh() 才走全量重建。
     for (Row &row : m_rows)
@@ -123,7 +125,8 @@ void SettingsEditorWidget::setSettingValue(const QString &key, const QJsonValue 
         row.sourceLabel->setText(firstSetLayer(key));
         break;
     }
-    rebuildJson();
+    if (m_jsonMode)
+        rebuildJson();
 }
 
 QString SettingsEditorWidget::layerHintOf(const QString &key) const { return firstSetLayer(key); }
@@ -131,7 +134,8 @@ QString SettingsEditorWidget::layerHintOf(const QString &key) const { return fir
 void SettingsEditorWidget::refresh()
 {
     rebuild();
-    rebuildJson();
+    if (m_jsonMode)
+        rebuildJson();
 }
 
 bool SettingsEditorWidget::focusSection(const QString &section)
@@ -152,7 +156,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
     QString matchedCategory;
     QString matchedTitle;
     QStringList matchedKeys;
-    for (const auto &cfg : m_svc.configurations())
+    for (const auto &cfg : m_svc->configurations())
     {
         if (cfg.id.compare(group, Qt::CaseInsensitive) != 0)
             continue;
@@ -173,8 +177,13 @@ bool SettingsEditorWidget::focusSection(const QString &section)
         m_focusCategory = matchedCategory;
         m_focusKeys = matchedKeys;
         // 聚焦时清掉搜索框，避免旧的 key 子串把分组内的项也滤掉；目录回「全部」。
-        m_search->clear();
-        m_toc->setCurrentRow(0);
+        // 两个控件都会触发 rebuild，屏蔽信号后只保留末尾一次全量重建。
+        {
+            const QSignalBlocker blockSearch(m_search);
+            const QSignalBlocker blockToc(m_toc);
+            m_search->clear();
+            m_toc->setCurrentRow(0);
+        }
         m_focusDiagnostic = QStringLiteral("已聚焦分组：%1").arg(matchedTitle);
     }
     else
@@ -182,8 +191,12 @@ bool SettingsEditorWidget::focusSection(const QString &section)
         // 无命中：退回全屏列表，并给出诊断——绝不静默吞掉 section。
         m_focusCategory.clear();
         m_focusKeys.clear();
-        m_search->clear();
-        m_toc->setCurrentRow(0);
+        {
+            const QSignalBlocker blockSearch(m_search);
+            const QSignalBlocker blockToc(m_toc);
+            m_search->clear();
+            m_toc->setCurrentRow(0);
+        }
         m_focusDiagnostic = QStringLiteral("未找到设置分组「%1」，已显示全部").arg(group);
     }
     rebuild();
@@ -192,7 +205,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
 
 bool SettingsEditorWidget::isModified(const QString &key) const
 {
-    const auto ins = m_svc.inspect(key);
+    const auto ins = m_svc->inspect(key);
     if (!ins.declared)
         return false;
     // application 作用域只看 user；其余作用域才是任一层显式设置过。
@@ -203,7 +216,7 @@ bool SettingsEditorWidget::isModified(const QString &key) const
 
 QString SettingsEditorWidget::firstSetLayer(const QString &key) const
 {
-    const auto ins = m_svc.inspect(key);
+    const auto ins = m_svc->inspect(key);
     if (ins.scope != QLatin1String("application"))
     {
         if (ins.document.set)
@@ -220,19 +233,8 @@ bool SettingsEditorWidget::matchesFilter(const ConfigurationProperty &prop) cons
 {
     // 目录过滤：第 0 行 = 全部；否则按标题精确匹配所属组。
     const int toc = m_toc->currentRow();
-    if (toc > 0)
-    {
-        const auto configs = m_svc.configurations();
-        const auto *ownerCfg = [&]() -> const nextpilot::plotscope::workbench::ConfigurationSpec * {
-            for (const auto &c : configs)
-                for (const auto &p : c.properties)
-                    if (p.key == prop.key)
-                        return &c;
-            return nullptr;
-        }();
-        if (ownerCfg && ownerCfg->title != m_toc->item(toc)->text())
-            return false;
-    }
+    if (toc > 0 && m_ownerTitleByKey.value(prop.key) != m_toc->item(toc)->text())
+        return false;
     // 分组聚焦：有 key 集合时按精确 key（组内无 category 也成立）；否则按 category。
     if (!m_focusKeys.isEmpty())
     {
@@ -275,12 +277,22 @@ void SettingsEditorWidget::rebuild()
     {
         ConfigurationProperty prop;
     };
+    const auto configs = m_svc->configurations();
+    m_ownerTitleByKey.clear();
     QList<Entry> entries;
-    for (const auto &cfg : m_svc.configurations())
+    for (const auto &cfg : configs)
+    {
         for (const auto &prop : cfg.properties)
+        {
             entries.append(Entry{prop});
-    std::stable_sort(entries.begin(), entries.end(),
-                     [](const Entry &a, const Entry &b) { return a.prop.category < b.prop.category; });
+            m_ownerTitleByKey.insert(prop.key, cfg.title);
+        }
+    }
+    std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
+        if (a.prop.category.isEmpty() != b.prop.category.isEmpty())
+            return !a.prop.category.isEmpty(); // 非空 category 在前，空 category 散排在最后
+        return a.prop.category < b.prop.category;
+    });
 
     QString currentCategory;
     QLabel *currentHeader = nullptr; // 分组标题随组内行显隐（搜索过滤后组空则藏标题）
@@ -306,7 +318,7 @@ void SettingsEditorWidget::rebuild()
             lay->addWidget(keyLabel, 0);
 
             // 控件按元数据生成（§5）。
-            const QJsonValue cur = m_svc.effectiveValue(prop.key);
+            const QJsonValue cur = m_svc->effectiveValue(prop.key);
             QWidget *ctl = nullptr;
             if (prop.type == QLatin1String("boolean"))
             {
@@ -379,7 +391,7 @@ void SettingsEditorWidget::rebuild()
             auto *resetBtn = new QPushButton(QStringLiteral("重置"), row);
             resetBtn->setToolTip(QStringLiteral("恢复 %1 的默认值").arg(prop.key));
             connect(resetBtn, &QPushButton::clicked, this, [this, key = prop.key]() {
-                m_svc.reset(key);
+                m_svc->reset(key);
                 // 同样不重建：只更新该行；Modified 过滤下已回默认的行直接隐藏。
                 for (Row &row : m_rows)
                 {
@@ -392,7 +404,8 @@ void SettingsEditorWidget::rebuild()
                         row.widget->setVisible(false);
                     break;
                 }
-                rebuildJson();
+                if (m_jsonMode)
+                    rebuildJson();
             });
             lay->addWidget(resetBtn);
 
@@ -408,9 +421,9 @@ void SettingsEditorWidget::rebuild()
 void SettingsEditorWidget::rebuildJson()
 {
     QJsonObject obj;
-    for (const auto &cfg : m_svc.configurations())
+    for (const auto &cfg : m_svc->configurations())
         for (const auto &prop : cfg.properties)
-            obj.insert(prop.key, m_svc.effectiveValue(prop.key));
+            obj.insert(prop.key, m_svc->effectiveValue(prop.key));
     m_jsonView->setPlainText(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented)));
 }
 } // namespace nextpilot::plotscope::workbench::settings

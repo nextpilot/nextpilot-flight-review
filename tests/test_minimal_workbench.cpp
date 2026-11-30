@@ -79,6 +79,9 @@ int main(int argc, char *argv[])
         editor = qobject_cast<settings::SettingsEditorWidget *>(page);
         CHECK(editor != nullptr);
         CHECK(editor->visibleSettingCount() > 0);
+        CHECK(editor->layerHintOf(QStringLiteral("app/theme")) == QStringLiteral("默认"));
+        CHECK(!editor->focusSection(QStringLiteral("missing.group")));
+        CHECK(editor->focusDiagnostic().contains(QStringLiteral("未找到")));
         CHECK(editor->focusSection(QStringLiteral("core.settings")));
         CHECK(editor->visibleSettingCount() > 0); // 组内无 category 也不能被过滤成空
 
@@ -96,6 +99,7 @@ int main(int argc, char *argv[])
         CHECK(!resetInspect.workspace.set);
         CHECK(!resetInspect.document.set);
         editor->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
+        CHECK(editor->layerHintOf(QStringLiteral("app/theme")) == QStringLiteral("user"));
 
         window->close();
     }

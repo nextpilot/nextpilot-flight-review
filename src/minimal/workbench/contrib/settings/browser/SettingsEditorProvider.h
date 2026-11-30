@@ -7,6 +7,9 @@
 
 #include "workbench/common/editor/IEditorProvider.h"
 
+#include <memory>
+#include <utility>
+
 namespace nextpilot::plotscope::workbench {
 class IConfigurationService;
 }
@@ -18,13 +21,16 @@ class SettingsEditorProvider final : public nextpilot::plotscope::workbench::IEd
 public:
     static QString viewType() { return QStringLiteral("workbench.editor.settings2"); }
 
-    explicit SettingsEditorProvider(nextpilot::plotscope::workbench::IConfigurationService &svc) : m_svc(svc) {}
+    explicit SettingsEditorProvider(std::shared_ptr<nextpilot::plotscope::workbench::IConfigurationService> svc)
+        : m_svc(std::move(svc))
+    {
+    }
 
     bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &ref, QWidget *parent) override;
 
 private:
-    nextpilot::plotscope::workbench::IConfigurationService &m_svc;
+    std::shared_ptr<nextpilot::plotscope::workbench::IConfigurationService> m_svc;
 };
 
 } // namespace nextpilot::plotscope::workbench::settings
