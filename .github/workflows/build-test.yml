@@ -199,17 +199,17 @@ jobs:
           # 当前默认 PS_WORKBENCH_ONLY=ON，只产出 plotscope-minimal；完整装配回来前
           # 仍要验证「GUI 能起窗、零 warning/critical」，所以优先跑 minimal 的 --smoke。
           BIN=build/src/product/minimal/plotscope-minimal
-          ARGS=--smoke
+          ARGS=(--smoke)
           if [ ! -x "$BIN" ]; then
             BIN=build/src/product/assembly/plotscope-gui
-            ARGS=
+            ARGS=()
           fi
           if [ ! -x "$BIN" ]; then
             echo "::error::no GUI binary built (plotscope-minimal / plotscope-gui)"
             exit 1
           fi
           LOG="$RUNNER_TEMP/gui-smoke.log"
-          QT_QPA_PLATFORM=offscreen timeout 20 "$BIN" $ARGS > "$LOG" 2>&1
+          QT_QPA_PLATFORM=offscreen timeout 20 "$BIN" "${ARGS[@]}" > "$LOG" 2>&1
           rc=$?
           set -e
           cat "$LOG"
