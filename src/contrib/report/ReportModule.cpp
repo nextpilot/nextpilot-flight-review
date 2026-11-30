@@ -21,8 +21,6 @@ ExtensionDescription ReportModule::description()
     d.version = QStringLiteral("1.0");
     d.isBuiltin = true;
     d.activationEvents = {QStringLiteral("onStartupFinished")};
-    d.contributes.owner = d.identifier;
-
     // A8b-M2：声明式数据（单一通道）。「报告」页 = "导出"组：一键导出 PDF。
     ContributesDoc c;
     c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.report"), QStringLiteral("报告"), 7});
@@ -37,6 +35,7 @@ ExtensionDescription ReportModule::description()
     a.order = 0;
     c.actions.append(a);
     d.contributes = c;
+    d.contributes.owner = d.identifier;
     return d;
 }
 
