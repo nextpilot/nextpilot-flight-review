@@ -32,11 +32,22 @@ if(PS_WORKBENCH_ONLY)
     set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
     add_test(NAME ps_instantiation COMMAND ps_test_instantiation)
 
+    # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
+    add_executable(ps_test_editor_part test_editor_part.cpp)
+    target_link_libraries(ps_test_editor_part PRIVATE ps_gui ps_gui_theme Qt6::Widgets Qt6::Core)
+    set_target_properties(ps_test_editor_part PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_editor_part COMMAND ps_test_editor_part)
+    set_tests_properties(ps_editor_part PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
     if(PS_BUILD_BARE AND TARGET ps_bare)
         add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)
         set_tests_properties(ps_bare_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" RESOURCE_LOCK ps_gui)
     endif()
+
+    # Windows：工作台测试里 ps_editor_part 链 ps_gui，需要 ads.dll 与 Qt DLL；
+    # 测试目录必须在 return 前也走一遍部署，否则 ctest 直接 0xc0000135。
+    ps_deploy_windows_runtime_all()
 
     return()
 endif()

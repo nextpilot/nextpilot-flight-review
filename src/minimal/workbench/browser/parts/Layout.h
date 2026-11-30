@@ -81,6 +81,8 @@ public:
     // 聚焦：按内容控件或按区域+标题找页签并置前。
     bool focusPanel(QWidget *panel);
     bool focusByTitle(nextpilot::plotscope::workbench::ViewContainerLocation location, const QString &title);
+    // 按视图 id 聚焦（启动默认面板走 defaultPanels[].viewId，不按业务标题猜）。
+    bool focusByViewId(const QString &viewId);
 
     using AreaMap = QHash<nextpilot::plotscope::workbench::ViewContainerLocation, ads::CDockAreaWidget *>;
     using PanelMap = QHash<nextpilot::plotscope::workbench::ViewContainerLocation, ads::CDockWidget *>;

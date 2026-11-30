@@ -301,6 +301,17 @@ bool Layout::focusPanel(QWidget *panel)
     return false;
 }
 
+bool Layout::focusByViewId(const QString &viewId)
+{
+    if (viewId.isEmpty())
+        return false;
+    ads::CDockWidget *dock = pageDock(viewId);
+    if (!dock)
+        return false;
+    activateDock(dock);
+    return true;
+}
+
 bool Layout::focusByTitle(nextpilot::plotscope::workbench::ViewContainerLocation location, const QString &title)
 {
     for (ads::CDockWidget *dw : m_docksByArea.value(location))

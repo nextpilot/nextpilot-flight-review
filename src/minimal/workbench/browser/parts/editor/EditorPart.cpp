@@ -7,6 +7,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QTabWidget>
 #include <QWidget>
 
 namespace nextpilot::plotscope::workbench {
@@ -152,6 +153,46 @@ QString EditorPart::currentTitle() const
         return QString();
     ads::CDockWidget *current = m_editorDock->dockAreaWidget()->currentDockWidget();
     return current ? current->windowTitle() : QString();
+}
+
+bool EditorPart::hasClosableTab() const
+{
+    if (!m_editorDock || !m_editorDock->dockAreaWidget())
+        return false;
+    ads::CDockWidget *current = m_editorDock->dockAreaWidget()->currentDockWidget();
+    return current && current != m_editorDock;
+}
+
+bool EditorPart::isMultiTabAtFocus(QWidget *focus) const
+{
+    // 不能只以 content() 为边界：它只记住首个中央内容（画布）。脚本编辑器是
+    // 后到的兄弟页签，焦点落在它里面时 content->isAncestorOf(focus) 恒为 false。
+    // 这里遍历中央区全部页签内容，先找到焦点所属页签，再沿父链找它内层的页签栏。
+    if (!focus)
+        return false;
+    for (QWidget *content : widgets())
+    {
+        if (!content || (content != focus && !content->isAncestorOf(focus)))
+            continue;
+        for (QWidget *w = focus; w; w = w->parentWidget())
+        {
+            if (auto *tabs = qobject_cast<QTabWidget *>(w))
+                return tabs->count() > 1;
+            if (w == content)
+                break;
+        }
+    }
+    return false;
+}
+
+bool EditorPart::containsFocus(QWidget *focus) const
+{
+    if (!focus)
+        return false;
+    for (QWidget *content : widgets())
+        if (content && (content == focus || content->isAncestorOf(focus)))
+            return true;
+    return false;
 }
 
 bool EditorPart::closeCurrent()

@@ -68,3 +68,9 @@ python3 tools/ci/check-minimal-boundary.py
   `IMenuItem` 只保留 VSCode 字段 `command/group/when/value/order/owner`，
   `UiAction → IMenuItem` 的适配由装配/工作台在写菜单时完成。
 - 工作台侧 `ICommands` 成为 `commands::ICommandService` 的别名，不再另立命令接口。
+
+## 七、A0-M6c 收敛记录（2026-11-30）
+
+- 快捷键分流不再看控件类名：`editor.multiTab` 由 `RawContextKey` 声明，工作台遍历中央区全部页签内容，按焦点所在页签的内层页签数写入；`Ctrl+Tab` 用 `when: !editor.multiTab`，`Ctrl+W` 用 `when: editor.closable`。事件过滤按键位注册表的 `sequenceFor()` 取当前键位，只按 `when` 求值；`Ctrl+W` 在编辑器焦点内不可关闭时仍给状态栏反馈。
+- 启动置前不再按业务标题找面板：产品 `defaultPanels` 用 `raiseAfter` 声明默认落点（完整产品是 `data.datasetTree`），经 `Layout::focusByViewId` 置前；顺序不再由 `addDock` 先后决定。
+- shell UI 命令的元数据声明迁到 `actions/WorkbenchActions.cpp`（`provider=app.shell`），`Workbench` 删除 `kShellUiCommands` 与 op 清单，只按已声明命令 id 挂 `runShellAction` 路由。

@@ -237,7 +237,7 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
         nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::MenuRegistry>::value());
     // 工作台级标准动作（骨架 Ribbon 入口）落 MenuRegistry；声明清单归 host::ShellContributions。
     // MenuRegistry 归本容器持有，工作台经 menuRegistry() 读回。
-    nextpilot::plotscope::workbench::registerWorkbenchActions(m_menuRegistry);
+    nextpilot::plotscope::workbench::registerWorkbenchActions(m_menuRegistry, m_commands.registry());
 
     // 工作台骨架的页/组与动作同源：走 contributes 数据面（owner=app.skeleton），
     // 不再独占插槽通道；RibbonPart 读 IRibbonService 即见 9 页。

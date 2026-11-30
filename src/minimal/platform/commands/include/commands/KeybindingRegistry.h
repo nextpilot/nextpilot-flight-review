@@ -20,7 +20,7 @@ struct KeybindingConflict
 class KeybindingRegistry
 {
 public:
-    void setDefault(const QString &commandId, const QString &sequence);
+    void setDefault(const QString &commandId, const QString &sequence, const QString &when = QString());
     bool setOverride(const QString &commandId, const QString &sequence);
     bool clearOverride(const QString &commandId);
     bool hasOverride(const QString &commandId) const;
@@ -29,6 +29,8 @@ public:
 
     QString sequenceFor(const QString &commandId) const;
     QString defaultSequenceFor(const QString &commandId) const { return m_defaults.value(commandId); }
+    // 快捷键的 when 表达式（VSCode IKeybindingItem.when）：只存串，求值归命令层。
+    QString whenFor(const QString &commandId) const { return m_when.value(commandId); }
     QHash<QString, QString> bindings() const;
     QStringList commandIds() const;
 
@@ -42,6 +44,7 @@ public:
 private:
     QHash<QString, QString> m_defaults;
     QHash<QString, QString> m_overrides;
+    QHash<QString, QString> m_when;
 };
 
 } // namespace nextpilot::plotscope::commands

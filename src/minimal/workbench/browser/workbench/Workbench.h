@@ -232,6 +232,8 @@ private:
     void registerShellCommands();
     // shell 命令 op → GUI 动作分派（工作台的 UI 实现，与 PreferencesIntentHandler 同类）。
     bool runShellAction(const QString &op, QString *error);
+    bool hasFocusedMultiTabEditor() const;
+    void updateEditorMultiTabContext();
     void updateCommandContext();
     QList<CommandPalette::Item> buildCommandItems();
     QList<CommandPalette::Item> buildQuickItems() const;

@@ -73,7 +73,6 @@
 #include <QTimer>
 #include <QStandardPaths>
 #include <QStatusBar>
-#include <QTabWidget>
 
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::workbench;
@@ -102,6 +101,8 @@ namespace {
 // 不再有全局"契约键唯一表"）。键名沿点号命名空间，供 when 表达式引用。
 const commands::RawContextKey<QString> kActivityActive(QStringLiteral("activity.active"), QString());
 const commands::RawContextKey<QString> kEditorActive(QStringLiteral("editor.active"), QString());
+const commands::RawContextKey<bool> kEditorMultiTab(QStringLiteral("editor.multiTab"), false);
+const commands::RawContextKey<bool> kEditorClosable(QStringLiteral("editor.closable"), false);
 
 } // namespace
 
@@ -483,7 +484,7 @@ void Workbench::writeSessionSnapshot()
 {
     // 快照 = document 段（各 owner 的持久化状态，键名归它们）
     //      + session 段（各面板自述的运行态，hub 按登记序收集）。
-    // 数据源清单不在快照里：它是 data 模块自己的设置（settings），由该模块落盘与读回。
+    // 业务清单不在快照里：归 owner 模块自己的设置（settings），由该模块落盘与读回。
     // 空工作台没有业务 owner，快照只写壳自己的窗口状态（见 saveState）。
     QJsonObject root;
     root.insert(QStringLiteral("version"), 1);
@@ -584,12 +585,17 @@ void Workbench::showEvent(QShowEvent *event)
             // 兜底再试一次 ribbon 页：首帧里页签栏偶尔还没完成布局，
             // 前面那次可能没切成（切成功则这里是空操作）。
             m_parts.ribbon->applyPendingRibbonPage();
-            // 初始面板显式指定为「数据源」：左栏两个页签谁先装配不该决定默认显示
-            // （实测新增扩展包换了链接顺序后，启动落在「脚本文件」）。
-            // 延时 300ms：ADS 的 tab 插入与布局收尾都在首帧之后，0ms 抢不过它。
-            // A2c：调试 fprintf 残留已删——空工作台启动 3 秒无 stderr（A2c 判据）。
-            m_layout->focusByTitle(nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar,
-                                   QStringLiteral("数据源"));
+            // 启动置前只认产品声明的 raiseAfter——不再按业务标题猜默认面板。
+            // 未标 raiseAfter 的视图由 owner 自己的 openView 决定是否置前。
+            QString startupViewId;
+            for (const product::ProductPanelPlacement &placement : m_spec.defaultPanels)
+                if (placement.raiseAfter && !placement.viewId.isEmpty())
+                {
+                    startupViewId = placement.viewId;
+                    break;
+                }
+            if (!startupViewId.isEmpty())
+                m_layout->focusByViewId(startupViewId);
         });
     }
     // 首次显示后才恢复会话：此时各面板（含画布工作区）已创建，条目的 restore 才有落点。
@@ -681,24 +687,11 @@ void Workbench::buildCommandLayer()
     // 唯一命令表来自 CommandService（组合根持有）；工作台只借用，不另建。
     m_commands = &m_commandService->registry();
 
-    // 命令自己带 handler（VSCode 口径）：工作台动作在下面逐条 registerCommand，
-    // 模块命令由模块 onAttach 时注册，意图统一走 CommandService。
+    // 命令自己带 handler（VSCode 口径）：shell 动作在 registerShellCommands()
+    // 按声明挂路由，模块命令由模块 onAttach 时注册，意图统一走 CommandService。
 
-    // VSCode 口径：工作台 UI 动作就是命令，逐条注册进同一张命令表。
-    auto registerShell = [this](const QString &op) {
-        m_commandService->registerCommand(op, [this, op](const QVariantMap &) -> Result<QVariant> {
-            QString error;
-            if (runShellAction(op, &error))
-                return Result<QVariant>(QVariant());
-            return nextpilot::plotscope::foundation::fail(
-                QStringLiteral("E_SHELL_ACTION"), error.isEmpty() ? QStringLiteral("shell 命令执行失败") : error);
-        });
-    };
-    for (const QString &op :
-         {QStringLiteral("palette.show"), QStringLiteral("quick.switch"), QStringLiteral("view.toggleSideBar"),
-          QStringLiteral("view.toggleAuxZone"), QStringLiteral("view.togglePanel"), QStringLiteral("editor.next"),
-          QStringLiteral("editor.close"), QStringLiteral("preferences.keybindings")})
-        registerShell(op);
+    // 工作台 UI 动作的声明在 actions/contributes（provider=app.shell），
+    // 这里不再维护 op 清单；registerShellCommands() 按声明统一挂路由。
 
     // 命令接缝注入上下文：模块呈现层（右键/标题栏/设置页）没法反向依赖外壳，
     // 由外壳把"执行"与"when 求值"两个能力挂到 Workbench 上。
@@ -711,6 +704,8 @@ void Workbench::buildCommandLayer()
             return m_commands->whenExpr(when).evaluate(m_commands->contextKeyService().createOverlay(extra));
         });
     m_keybindings = std::make_unique<KeybindingRegistry>();
+    QObject::connect(qApp, &QApplication::focusChanged, this,
+                     [this](QWidget *, QWidget *) { updateEditorMultiTabContext(); });
 
     m_commandPalette = new CommandPalette(this);
     m_commandPalette->setActivationHandler([this](const QString &) {
@@ -724,14 +719,20 @@ void Workbench::buildCommandLayer()
     {
         const char *id;
         const char *sequence;
+        const char *when;
     };
     static const DefaultBinding kDefaults[] = {
-        {"palette.show", "Ctrl+Shift+P"},     {"quick.switch", "Ctrl+P"},     {"view.toggleSideBar", "Ctrl+B"},
-        {"view.toggleAuxZone", "Ctrl+Alt+B"}, {"view.togglePanel", "Ctrl+J"}, {"editor.next", "Ctrl+Tab"},
-        {"editor.close", "Ctrl+W"},
+        {"palette.show", "Ctrl+Shift+P", ""},
+        {"quick.switch", "Ctrl+P", ""},
+        {"view.toggleSideBar", "Ctrl+B", ""},
+        {"view.toggleAuxZone", "Ctrl+Alt+B", ""},
+        {"view.togglePanel", "Ctrl+J", ""},
+        {"editor.next", "Ctrl+Tab", "!editor.multiTab"},
+        {"editor.close", "Ctrl+W", "editor.closable"},
     };
     for (const DefaultBinding &binding : kDefaults)
-        m_keybindings->setDefault(QString::fromLatin1(binding.id), QString::fromLatin1(binding.sequence));
+        m_keybindings->setDefault(QString::fromLatin1(binding.id), QString::fromLatin1(binding.sequence),
+                                  QString::fromLatin1(binding.when));
 
     const QStringList activities = m_parts.activitybar->activityIds();
     for (int i = 0; i < activities.size() && i < 9; ++i)
@@ -908,91 +909,64 @@ void Workbench::registerContributionCommands()
 
 void Workbench::registerShellCommands()
 {
-    // 工作台命令＝描述 + handler（VSCode 口径）：handler 直接分派到 runShellAction。
-    auto add = [this](const QString &id, const QString &title, const QString &category, const QString &shortcut,
-                      const QString &when) {
-        CommandMetadata command;
-        command.id = id;
-        command.title = title;
-        command.category = category;
-        command.shortcut = shortcut;
-        command.when = when;
-        command.provider = QStringLiteral("app.shell");
-        if (m_commands)
-            (void)m_commands->addCommandMetadata(command);
-        const QString commandId = id;
+    if (!m_commands)
+        return;
+
+    // 命令声明归 actions/contributes（provider=app.shell）；工作台只按 id 挂路由：
+    // 不在这里维护命令 id/标题/分类表，避免第二份事实源。
+    auto route = [this](const QString &commandId) {
+        using nextpilot::plotscope::foundation::Result;
         m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {
-            using nextpilot::plotscope::foundation::Result;
             QString error;
             if (runShellAction(commandId, &error))
                 return Result<QVariant>(QVariant(true));
-            return Result<QVariant>(nextpilot::plotscope::foundation::fail(QStringLiteral("E_COMMAND_FAILED"), error));
+            return Result<QVariant>(nextpilot::plotscope::foundation::fail(
+                QStringLiteral("E_COMMAND_FAILED"), error.isEmpty() ? QStringLiteral("shell 命令执行失败") : error));
         });
-        return true;
     };
 
-    add(QStringLiteral("palette.show"), QStringLiteral("命令面板"), QStringLiteral("视图"),
-        QStringLiteral("Ctrl+Shift+P"), QString());
-    add(QStringLiteral("quick.switch"), QStringLiteral("快速切换"), QStringLiteral("导航"), QStringLiteral("Ctrl+P"),
-        QString());
-    add(QStringLiteral("view.toggleSideBar"), QStringLiteral("显示/隐藏左栏"), QStringLiteral("视图"),
-        QStringLiteral("Ctrl+B"), QString());
-    add(QStringLiteral("view.toggleAuxZone"), QStringLiteral("显示/隐藏辅助栏"), QStringLiteral("视图"),
-        QStringLiteral("Ctrl+Alt+B"), QString());
-    add(QStringLiteral("view.togglePanel"), QStringLiteral("显示/隐藏底部面板"), QStringLiteral("视图"),
-        QStringLiteral("Ctrl+J"), QString());
-    add(QStringLiteral("editor.next"), QStringLiteral("下一个编辑器"), QStringLiteral("导航"),
-        QStringLiteral("Ctrl+Tab"), QString());
-    add(QStringLiteral("editor.close"), QStringLiteral("关闭当前编辑器"), QStringLiteral("视图"),
-        QStringLiteral("Ctrl+W"), QString());
-    add(QStringLiteral("preferences.keybindings"), QStringLiteral("快捷键设置"), QStringLiteral("设置"), QString(),
-        QString());
-
-    // 工作台自有 UI 命令：描述可能已由 contributes 声明（已存在则 add 返回 false，
-    // 忽略即可），handler 必须挂在工作台的动作面上——实现都在 runShellAction。
-    // 语义都属"工作台的交互"（对话框 / 窗口状态），没有模块业务。
-    const struct
+    for (const CommandMetadata &command : m_commands->commandMetadata())
     {
-        const char *id;
-        const char *title;
-        const char *category;
-    } kShellUiCommands[] = {
-        {"file.screenshot", "截图", "文件"},
-        {"file.exportSettings", "导出设置", "文件"},
-        {"help.about", "关于", "帮助"},
-        {"file.saveLayout", "保存布局", "视图"},
-        {"file.importLayout", "导入布局", "视图"},
-        {"layout.save", "保存布局", "视图"},
-        {"layout.import", "导入布局", "视图"},
-    };
-    for (const auto &entry : kShellUiCommands)
-    {
-        CommandMetadata command;
-        command.id = QString::fromLatin1(entry.id);
-        command.title = QString::fromUtf8(entry.title);
-        command.category = QString::fromUtf8(entry.category);
-        command.provider = QStringLiteral("app.shell");
-        if (m_commands)
-            (void)m_commands->addCommandMetadata(command);
-        const QString commandId = command.id;
-        m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {
-            using nextpilot::plotscope::foundation::Result;
-            QString error;
-            if (runShellAction(commandId, &error))
-                return Result<QVariant>(QVariant(true));
-            return Result<QVariant>(nextpilot::plotscope::foundation::fail(QStringLiteral("E_COMMAND_FAILED"), error));
-        });
+        if (command.provider != QStringLiteral("app.shell") || m_commands->contains(command.id))
+            continue;
+        route(command.id);
     }
 
-    // activity.activate.* 是数据驱动的动态命令，op 同样用命令 id。
+    // activity.activate.* 是数据驱动的动态命令：声明与路由都按当前 Activity 清单生成。
     const QStringList activities = m_parts.activitybar->activityIds();
     for (const QString &activityId : activities)
     {
         const ActivitySpec spec = m_parts.activitybar->activitySpec(activityId);
         const QString label = spec.id.isEmpty() ? activityId : spec.label;
-        add(QStringLiteral("activity.activate.%1").arg(activityId), QStringLiteral("转到 %1").arg(label),
-            QStringLiteral("导航"), QString(), QString());
+        const QString id = QStringLiteral("activity.activate.%1").arg(activityId);
+        if (m_commands->contains(id))
+            continue;
+        CommandMetadata command;
+        command.id = id;
+        command.title = QStringLiteral("转到 %1").arg(label);
+        command.category = QStringLiteral("导航");
+        command.provider = QStringLiteral("app.shell");
+        (void)m_commands->addCommandMetadata(command);
+        route(id);
     }
+}
+
+bool Workbench::hasFocusedMultiTabEditor() const
+{
+    return m_parts.editor->isMultiTabAtFocus(QApplication::focusWidget());
+}
+
+void Workbench::updateEditorMultiTabContext()
+{
+    if (!m_commands || !m_parts.editor)
+        return;
+    commands::ContextKeyService &keys = m_commands->contextKeyService();
+    const bool multiTab = hasFocusedMultiTabEditor();
+    const bool closable = m_parts.editor->hasClosableTab();
+    if (kEditorMultiTab.getValue(keys) != multiTab)
+        kEditorMultiTab.setValue(keys, multiTab);
+    if (kEditorClosable.getValue(keys) != closable)
+        kEditorClosable.setValue(keys, closable);
 }
 
 void Workbench::updateCommandContext()
@@ -1003,6 +977,7 @@ void Workbench::updateCommandContext()
     commands::ContextKeyService &keys = m_commands->contextKeyService();
     kActivityActive.setValue(keys, m_parts.activitybar->activeActivity());
     kEditorActive.setValue(keys, m_parts.editor->currentTitle());
+    updateEditorMultiTabContext();
     // 上下文变了，Ribbon 上下文页签要跟着收起/展开（只在可见集合变化时重建）。
     m_parts.ribbon->refreshWhenVisible();
 }
@@ -1169,8 +1144,24 @@ void Workbench::applyKeybindingConfig()
     const QVariant raw = configuration().scopedValue(ConfigurationScope::Workspace, QStringLiteral("ui.keybindings"));
     QJsonObject object = QJsonDocument::fromJson(raw.toString().toUtf8()).object();
     QHash<QString, QString> overrides;
+    // 旧命令 id 迁移：file.saveLayout/file.importLayout 已统一为 layout.save/layout.import。
+    // 旧配置里的键位映射到新 id；新 id 同时存在时以新 id 为准。
+    static const QHash<QString, QString> kLegacyCommandIds = {
+        {QStringLiteral("file.saveLayout"), QStringLiteral("layout.save")},
+        {QStringLiteral("file.importLayout"), QStringLiteral("layout.import")},
+    };
     for (auto it = object.constBegin(); it != object.constEnd(); ++it)
-        overrides.insert(it.key(), it.value().toString());
+    {
+        QString id = it.key();
+        const auto legacy = kLegacyCommandIds.constFind(id);
+        if (legacy != kLegacyCommandIds.constEnd())
+        {
+            if (object.contains(legacy.value()))
+                continue;
+            id = legacy.value();
+        }
+        overrides.insert(id, it.value().toString());
+    }
     m_keybindings->setOverrides(overrides);
 }
 
@@ -1235,42 +1226,58 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
 {
     Q_UNUSED(watched);
     if ((event->type() != QEvent::KeyPress && event->type() != QEvent::ShortcutOverride) || !m_keybindings)
-        return QMainWindow::eventFilter(watched, event);
+        return SARibbonMainWindow::eventFilter(watched, event);
 
     auto *key = static_cast<QKeyEvent *>(event);
     const QString sequence = QKeySequence(key->keyCombination()).toString(QKeySequence::PortableText);
     if (sequence.isEmpty())
-        return QMainWindow::eventFilter(watched, event);
+        return SARibbonMainWindow::eventFilter(watched, event);
 
-    bool scriptTabs = false;
-    for (QWidget *w = QApplication::focusWidget(); w; w = w->parentWidget())
-    {
-        if (!QString::fromLatin1(w->metaObject()->className()).contains(QStringLiteral("ScriptEditorPanel")))
-            continue;
-        QTabWidget *tabs = w->findChild<QTabWidget *>();
-        scriptTabs = tabs && tabs->count() > 1;
-        break;
-    }
+    // 快捷键分流只按 keybinding 的 when 求值，不看控件类名。
+    updateEditorMultiTabContext();
+    const QString editorNextSequence = m_keybindings->sequenceFor(QStringLiteral("editor.next"));
+    const QString editorCloseSequence = m_keybindings->sequenceFor(QStringLiteral("editor.close"));
+    if (editorNextSequence.isEmpty() && editorCloseSequence.isEmpty())
+        return SARibbonMainWindow::eventFilter(watched, event);
+    if (!m_parts.editor)
+        return SARibbonMainWindow::eventFilter(watched, event);
+    const bool editorNextAllowed = evaluateWhen(m_keybindings->whenFor(QStringLiteral("editor.next")));
+    const bool editorCloseAllowed = evaluateWhen(m_keybindings->whenFor(QStringLiteral("editor.close")));
+    const bool editorFocused = m_parts.editor->containsFocus(QApplication::focusWidget());
+    const bool isEditorNext = !editorNextSequence.isEmpty() && sequence == editorNextSequence;
+    const bool isEditorClose = !editorCloseSequence.isEmpty() && sequence == editorCloseSequence;
 
     // 快捷键系统里仍有同键 QAction，先在 ShortcutOverride 阶段接管，避免歧义吞键。
+    // Ctrl+W 不可关闭时也要在编辑器焦点内接管，才能给出状态栏反馈。
     if (event->type() == QEvent::ShortcutOverride)
     {
-        if (sequence == QStringLiteral("Ctrl+W") || (sequence == QStringLiteral("Ctrl+Tab") && !scriptTabs))
+        if ((isEditorClose && (editorCloseAllowed || editorFocused)) || (isEditorNext && editorNextAllowed))
         {
             event->accept();
             return true;
         }
-        return QMainWindow::eventFilter(watched, event);
+        return SARibbonMainWindow::eventFilter(watched, event);
     }
 
     // 脚本编辑器内有多个脚本页签时，Ctrl+Tab 交给面板循环；
-    // 只有一个页签或焦点不在脚本编辑器时，切中央页签。Ctrl+W 统一关中央页签。
-    if (sequence == QStringLiteral("Ctrl+Tab") || sequence == QStringLiteral("Ctrl+W"))
+    // 只有一个页签或焦点不在脚本编辑器时，切中央页签。
+    // Ctrl+W 在编辑器焦点内始终消费：可关闭就关，不可关闭就给状态提示；
+    // 焦点不在编辑器区时不劫持，让当前控件自己处理。
+    if (isEditorNext || isEditorClose)
     {
-        if (sequence == QStringLiteral("Ctrl+Tab") && scriptTabs)
-            return QMainWindow::eventFilter(watched, event);
-        const QString id =
-            sequence == QStringLiteral("Ctrl+Tab") ? QStringLiteral("editor.next") : QStringLiteral("editor.close");
+        const QString id = isEditorNext ? QStringLiteral("editor.next") : QStringLiteral("editor.close");
+        const bool allowed = isEditorNext ? editorNextAllowed : editorCloseAllowed;
+        if (!allowed)
+        {
+            if (isEditorClose && editorFocused)
+            {
+                // 不可关闭时不再走 runShellAction，直接在工作台层给出可见反馈，
+                // 保证键盘路径与命令面板路径口径一致。
+                m_parts.statusbar->showMessage(QStringLiteral("当前页签不可关闭"));
+                return true;
+            }
+            return SARibbonMainWindow::eventFilter(watched, event);
+        }
         if (m_commands->contains(id))
         {
             (void)executeCommand(id);
@@ -1309,7 +1316,7 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
         }
     }
 
-    return QMainWindow::eventFilter(watched, event);
+    return SARibbonMainWindow::eventFilter(watched, event);
 }
 
 void Workbench::saveState()

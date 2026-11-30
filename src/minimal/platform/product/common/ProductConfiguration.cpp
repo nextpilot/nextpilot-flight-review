@@ -13,13 +13,14 @@ ProductConfiguration plotScopeProductConfiguration()
     spec.aboutText += QStringLiteral("\n架构底座：Workbench / Commands / Contributions / Extensions");
     spec.aboutText += QStringLiteral("\n绘图库：fastplot（Figure / Axes / Line / Artist）");
     spec.defaultPanels = {
-        // 工作台启动只自动打开**骨架自有**的面板：输出（workbench.panel.output）与工作台诊断（diagnostics）。
-        // 面板（workbench.panel.markers / workbench.panel.repl）的声明与 provider 归内置呈现模块
-        // （script 模块的 gui 侧）——VSCode 对位：它们属内置 contrib（markers / debug），不是空工作台部件。
-        // 业务面板（plot.properties、script.console 等）同理：打开权归 owner 模块自己 openView。
+        // 工作台启动自动打开的面板：骨架自有的输出/诊断，以及业务默认入口。
+        // 业务视图的声明与 provider 归 owner 模块；这里只声明产品默认布局要停在
+        // 哪个 viewId，raiseAfter 让工作台在装配完成后置前，不靠“谁先 addDock 谁露脸”。
         // 工作台模式下这些声明不存在，登记在这里只会让工作台启动时对着未声明的 view 打 warn。
         {QStringLiteral("workbench.panel.output"), QString(), false},
         {QStringLiteral("diagnostics"), QString(), false},
+        // 完整产品默认停在数据集树：与 A2c 前按标题选中“数据源”的行为一致。
+        {QStringLiteral("data.datasetTree"), QString(), true},
     };
     spec.moduleIds = {
         QStringLiteral("mod.data"),     QStringLiteral("mod.plot"),      QStringLiteral("mod.script"),

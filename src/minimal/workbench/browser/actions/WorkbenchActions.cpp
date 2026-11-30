@@ -64,9 +64,44 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     };
 
     const QString owner = QStringLiteral("app.skeleton");
+
+    // shell UI 命令的声明面（VSCode 口径：命令先声明、handler 后挂）。
+    // 这里只登记元数据；实现仍由工作台按 id 路由到既有 UI 动作。
+    auto declareShell = [&commands](const QString &id, const QString &title, const QString &category,
+                                    const QString &shortcut, const QString &when) {
+        commands::CommandMetadata metadata;
+        metadata.id = id;
+        metadata.title = title;
+        metadata.category = category;
+        metadata.shortcut = shortcut;
+        metadata.when = when;
+        metadata.provider = QStringLiteral("app.shell");
+        (void)commands.addCommandMetadata(metadata);
+    };
+    declareShell(QStringLiteral("palette.show"), QStringLiteral("命令面板"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+Shift+P"), QString());
+    declareShell(QStringLiteral("quick.switch"), QStringLiteral("快速切换"), QStringLiteral("导航"),
+                 QStringLiteral("Ctrl+P"), QString());
+    declareShell(QStringLiteral("view.toggleSideBar"), QStringLiteral("显示/隐藏左栏"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+B"), QString());
+    declareShell(QStringLiteral("view.toggleAuxZone"), QStringLiteral("显示/隐藏辅助栏"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+Alt+B"), QString());
+    declareShell(QStringLiteral("view.togglePanel"), QStringLiteral("显示/隐藏底部面板"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+J"), QString());
+    declareShell(QStringLiteral("editor.next"), QStringLiteral("下一个编辑器"), QStringLiteral("导航"),
+                 QStringLiteral("Ctrl+Tab"), QStringLiteral("!editor.multiTab"));
+    declareShell(QStringLiteral("editor.close"), QStringLiteral("关闭当前编辑器"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+W"), QStringLiteral("editor.closable"));
+    declareShell(QStringLiteral("preferences.keybindings"), QStringLiteral("快捷键设置"), QStringLiteral("设置"),
+                 QString(), QString());
+    declareShell(QStringLiteral("file.exportSettings"), QStringLiteral("导出设置"), QStringLiteral("文件"), QString(),
+                 QString());
+
+    // 工作台 Ribbon 动作：命令元数据只在这里声明一次；shell 命中的用 app.shell，
+    // 由工作台统一挂路由，其余归骨架 owner。
     auto add = [&menus, &commands, &pageOf, &owner](const QString &id, const QString &label, const QString &group,
                                                     const QString &op, const QString &icon, const QString &shortcut,
-                                                    int order) {
+                                                    int order, const QString &provider) {
         const QString pageId = pageOf(group);
         if (pageId.isEmpty())
             return;
@@ -76,7 +111,7 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
         metadata.category = QStringLiteral("工作台");
         metadata.icon = icon;
         metadata.shortcut = shortcut;
-        metadata.provider = owner;
+        metadata.provider = provider;
         (void)commands.addCommandMetadata(metadata);
         workbench::IMenuItem item{op, group, QString(), QVariant(), order, owner};
         item.actionId = id; // 呈现侧 id 与命令 id 分离，避免共享命令被菜单去重
@@ -85,26 +120,27 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
 
     // 文件页 · 文件组：导入布局(1) / 设置(2)。打开文件等业务动作由业务扩展贡献。
     add(QStringLiteral("file.importLayout"), QStringLiteral("导入布局"), QStringLiteral("ribbon.group.file.document"),
-        QStringLiteral("layout.import"), QStringLiteral("import"), QString(), 1);
+        QStringLiteral("layout.import"), QStringLiteral("import"), QString(), 1, QStringLiteral("app.shell"));
     add(QStringLiteral("file.settings"), QStringLiteral("设置"), QStringLiteral("ribbon.group.file.document"),
-        QStringLiteral("preferences.open"), QStringLiteral("settings"), QStringLiteral("Ctrl+,"), 2);
+        QStringLiteral("preferences.open"), QStringLiteral("settings"), QStringLiteral("Ctrl+,"), 2, owner);
 
     // 视图页 · 外观组：切换主题(0)
     add(QStringLiteral("app.action.toggleTheme"), QStringLiteral("切换主题"),
         QStringLiteral("ribbon.group.view.appearance"), QStringLiteral("theme.toggle"), QStringLiteral("theme_toggle"),
-        QStringLiteral("Ctrl+T"), 0);
+        QStringLiteral("Ctrl+T"), 0, owner);
 
     // 文件页 · 导出组：保存布局(0)。导出设置/导出数据由业务扩展贡献。
     add(QStringLiteral("file.saveLayout"), QStringLiteral("保存布局"), QStringLiteral("ribbon.group.file.export"),
-        QStringLiteral("layout.save"), QStringLiteral("export"), QStringLiteral("Ctrl+S"), 0);
+        QStringLiteral("layout.save"), QStringLiteral("export"), QStringLiteral("Ctrl+S"), 0,
+        QStringLiteral("app.shell"));
 
     // 文件页 · 截图组：截图(0)
     add(QStringLiteral("file.screenshot"), QStringLiteral("截图"), QStringLiteral("ribbon.group.file.screenshot"),
-        QStringLiteral("file.screenshot"), QStringLiteral("screenshot"), QString(), 0);
+        QStringLiteral("file.screenshot"), QStringLiteral("screenshot"), QString(), 0, QStringLiteral("app.shell"));
 
     // 文件页 · 帮助组：关于(0)
     add(QStringLiteral("help.about"), QStringLiteral("关于"), QStringLiteral("ribbon.group.file.help"),
-        QStringLiteral("help.about"), QStringLiteral("settings"), QString(), 0);
+        QStringLiteral("help.about"), QStringLiteral("settings"), QString(), 0, QStringLiteral("app.shell"));
 }
 
 workbench::ContributesDoc shellContributes()

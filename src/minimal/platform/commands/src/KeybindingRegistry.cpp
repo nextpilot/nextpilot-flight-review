@@ -6,15 +6,22 @@
 
 namespace nextpilot::plotscope::commands {
 
-void KeybindingRegistry::setDefault(const QString &commandId, const QString &sequence)
+void KeybindingRegistry::setDefault(const QString &commandId, const QString &sequence, const QString &when)
 {
     if (commandId.isEmpty())
         return;
     const QString normalized = normalize(sequence);
     if (normalized.isEmpty())
+    {
         m_defaults.remove(commandId);
+        m_when.remove(commandId);
+        return;
+    }
+    m_defaults.insert(commandId, normalized);
+    if (when.isEmpty())
+        m_when.remove(commandId);
     else
-        m_defaults.insert(commandId, normalized);
+        m_when.insert(commandId, when);
 }
 
 bool KeybindingRegistry::setOverride(const QString &commandId, const QString &sequence)

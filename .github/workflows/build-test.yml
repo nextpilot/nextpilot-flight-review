@@ -10,10 +10,13 @@ name: build-test
 #
 # NOTE: Same prerequisite as pack-release.yml: this is GitHub Actions configuration.
 #   The Gitee primary repository does not run it; the repo must be mirrored to GitHub.
+#
+# Gitee PR 不会在 GitHub 产生 pull_request 事件。特性分支推送必须直接触发全量构建，
+# 否则只在 PR/main 上跑会漏掉每次推送（M6c 实际只有 lint/tidy，没有 build-test）。
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
   workflow_dispatch:

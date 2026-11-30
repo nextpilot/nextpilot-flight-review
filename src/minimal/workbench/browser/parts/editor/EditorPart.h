@@ -43,6 +43,12 @@ public:
     bool activateIndex(int index);
     QString currentTitle() const;
     bool closeCurrent();
+    // 当前中央页签是否可关闭：首个中央内容（画布）是主体，不参与关闭。
+    bool hasClosableTab() const;
+    // 焦点是否落在某个中央页签内容里的内层页签栏（页签数 > 1）。
+    bool isMultiTabAtFocus(QWidget *focus) const;
+    // 焦点是否落在任一中央页签内容内（用于 Ctrl+W 不可关闭时的反馈边界）。
+    bool containsFocus(QWidget *focus) const;
 
 protected:
     QWidget *createContent(QWidget *parent) override;
