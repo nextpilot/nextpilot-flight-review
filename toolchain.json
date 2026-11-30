@@ -49,7 +49,7 @@
     },
     "python": {
       "require": ">=3.10",
-      "requirements": "tools/requirements.txt",
+      "requirements": "requirements.txt",
       "artifacts": [
         {
           "os": "linux",

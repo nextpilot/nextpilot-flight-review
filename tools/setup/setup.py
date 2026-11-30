@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""开发环境守卫内核，由 tools/ps-setup.sh|ps1|bat 薄壳拉起。
+"""开发环境守卫内核，由 tools/setup/ubunt.sh|windows.ps1|windows.bat 薄壳拉起。
 
 薄壳只负责搞到 Python 解释器，其余（体检、安装、卸载、env 生成、入口挂载）
 都在这个文件里，平台无关。子命令见 main() 里的 help。
@@ -172,9 +172,10 @@ class RepoPathLayout:
         self.settings = self.vscode / "settings.json"
         self.logo = root / "docs" / "assets" / "logo.png"
         self.tools = root / "tools"
+        self.setup = self.tools / "setup"
 
 
-REPO = RepoPathLayout(Path(__file__).resolve().parent.parent)
+REPO = RepoPathLayout(Path(__file__).resolve().parent.parent.parent)
 
 
 # ---------- 版本清单：仓库根 toolchain.json 是唯一声明处 ----------
@@ -277,7 +278,7 @@ def tool_artifact(name: str, os_name: str | None = None, arch: str | None = None
         if os_key not in ("linux", "windows"):
             raise RuntimeError(
                 f"{os_key} 不在自动化支持范围（清单只有 linux/windows 产物）：请自备 {name}，"
-                f"体检仍可用 `ps-setup.py check`（系统安装的会被识别）"
+                f"体检仍可用 `setup.py check`（系统安装的会被识别）"
             ) from e
         raise
 
@@ -1040,7 +1041,7 @@ class ActionlintTool(ToolBase):
     """GitHub Actions workflow 的静态检查器（rhysd/actionlint）。
 
     版本与哈希来自 toolchain.json，CI 与本地走同一份：CI 用
-    `node tools/ci/toolchain-ver.cjs actionlint` 拼下载地址，本地由这里装到
+    `node .github/scripts/toolchain-ver.cjs actionlint` 拼下载地址，本地由这里装到
     `$PS_DEPS_ROOT/toolchain/actionlint`，并在 `<root>/bin` 建链接（env.sh 已把该目录
     放在 PATH 前面，preflight 的 `have actionlint` 直接命中）。
     资产只有 2.3 MB，装一次之后零网络。
@@ -1185,7 +1186,7 @@ class PythonTool(ToolBase):
                 shutil.rmtree(p.venv, ignore_errors=True)
                 raise RuntimeError(f"venv 创建失败：{p.venv}（pbs 解释器 {pbs}）")
 
-        req = REPO.root / (m.get("python", "requirements", default="tools/requirements.txt") or "")
+        req = REPO.root / (m.get("python", "requirements", default="requirements.txt") or "")
         if req.is_file():
             PipInstaller.install(m, "-r", str(req))
             log(f"pip 依赖已安装：{req}")
@@ -1202,7 +1203,7 @@ class CcacheTool(ToolBase):
     # ccache 的纯策略正文。用户可能手工改过（比如调 max_size），所以只有"内容与模板一致"
     # 时才重写；改过就保留，绝不静默覆盖。
     CONF_BODY = (
-        "# 由 tools/ps-setup.py 生成；纯策略，与路径无关。\n"
+        "# 由 tools/setup/setup.py 生成；纯策略，与路径无关。\n"
         "# 改这里对命令行 / IDE / CI 同时生效（不要用 shell export 覆盖）。\n"
         "max_size = 5G\n"
         "# depend mode：用编译器 -MD 依赖信息判命中，跳过完整预处理（实测命中路径 90ms→65ms）。\n"
@@ -1610,7 +1611,7 @@ class QtTool(ToolBase):
         if PLATFORM.is_windows and not MsvcTool(self.m, self.root).detect_installed_version():
             raise RuntimeError(
                 "没找到 MSVC：Windows 的 Qt 预编译包必须与编译器 ABI 配套。\n"
-                "先装编译器：python tools/ps-setup.py install msvc"
+                "先装编译器：python tools/setup/setup.py install msvc"
                 "（用 winget 装 VS 2022 Build Tools 最小负载），或手工装 VS 后重跑。"
             )
         return PLATFORM.qt_abi_default()
@@ -1954,7 +1955,7 @@ class CcacheProbe:
             "reason": "",
         }
         if not path:
-            state["reason"] = "未找到 ccache（python tools/ps-setup.py install ccache）"
+            state["reason"] = "未找到 ccache（python tools/setup/setup.py install ccache）"
             return state
         disable = os.environ.get("CCACHE_DISABLE", "")
         if disable and disable != "0":
@@ -2040,13 +2041,15 @@ class CommandRunner:
             for r in bad:
                 name = r["tool"]
                 if name == "qt":
-                    fix = "python tools/ps-setup.py install qt   # 或 cmake -DPS_QT_DIR=<Qt 前缀（含 lib/cmake/Qt6）>"
+                    fix = (
+                        "python tools/setup/setup.py install qt   # 或 cmake -DPS_QT_DIR=<Qt 前缀（含 lib/cmake/Qt6）>"
+                    )
                 elif name == "rust":
-                    fix = "python tools/ps-setup.py install rust   # 或 rustup toolchain install <钉住的版本>"
+                    fix = "python tools/setup/setup.py install rust   # 或 rustup toolchain install <钉住的版本>"
                 elif name == "gcc":
                     fix = "sudo apt-get install -y build-essential   # gcc 归系统包，内核不代装"
                 else:
-                    fix = f"python tools/ps-setup.py install {name}"
+                    fix = f"python tools/setup/setup.py install {name}"
                 lines.append(f"    {name:<8} {fix}")
         return "\n".join(lines)
 
@@ -2089,7 +2092,7 @@ class CommandRunner:
             rows = scan()
             missing = [r["tool"] for r in rows if not r["ok"]]
         if missing:
-            messages.append(f"仍有缺失：{', '.join(missing)}（python tools/ps-setup.py doctor 看修法）")
+            messages.append(f"仍有缺失：{', '.join(missing)}（python tools/setup/setup.py doctor 看修法）")
         return rows, missing, installed
 
     @staticmethod
@@ -2151,7 +2154,7 @@ class CommandRunner:
                 messages.append(f"Git hooks 挂载失败：{e}")
             hook_ok, hook_cur = EntryPointMounter.check_git_hooks()
         if not hook_ok:
-            messages.append("Git hooks 仍未就位（python tools/ps-setup.py mount）")
+            messages.append("Git hooks 仍未就位（python tools/setup/setup.py mount）")
         return hook_ok, hook_cur, action
 
     @staticmethod
@@ -2517,7 +2520,7 @@ class EnvFileWriter:
         tmp = root / "env.sh.tmp"
         root.mkdir(parents=True, exist_ok=True)
         body = (
-            f'# 由 tools/ps-setup.py 生成；非交互 shell 用 . "{f}" 引入。\n'
+            f'# 由 tools/setup/setup.py 生成；非交互 shell 用 . "{f}" 引入。\n'
             "# 同一个 shell 里重复 source 只在首次生效，不层层追加 PATH。\n"
             'if [ -z "${PS_DEPS_ENV_LOADED:-}" ]; then\n' + self.build_env_body() + "\nexport PS_DEPS_ENV_LOADED=1\n"
             "fi\n"
@@ -2538,7 +2541,7 @@ class EnvFileWriter:
         root.mkdir(parents=True, exist_ok=True)
         base_path = f"{p.bin};{p.venv_bin};{p.ccache_bin_dir}"
         lines = [
-            "# 由 tools/ps-setup.py 生成；PowerShell 用 . <路径> 引入。",
+            "# 由 tools/setup/setup.py 生成；PowerShell 用 . <路径> 引入。",
             "# 同一个会话里重复加载只生效一次，不层层追加 PATH。",
             "if (-not $env:PS_DEPS_ENV_LOADED) {",
             f'  $env:PS_DEPS_ROOT = "{root}"',
@@ -2572,7 +2575,7 @@ class EnvFileWriter:
         vcvars_arg = str(vcvars) if vcvars else ""
         lines = [
             "@echo off",
-            "rem 由 tools/ps-setup.py 生成；cmd 用 call 引入。",
+            "rem 由 tools/setup/setup.py 生成；cmd 用 call 引入。",
             "if defined PS_DEPS_ENV_LOADED goto :eof",
         ]
         if vcvars_arg:
@@ -2901,18 +2904,18 @@ class EntryPointMounter:
 
 # ---------- 薄壳生成 ----------
 # 薄壳里的版本常量从清单渲染，不手写，避免多处漏改。
-# 改了版本跑：python3 tools/ps-setup.py gen-shell
+# 改了版本跑：python3 tools/setup/setup.py gen-shell
 
 
 SHELL_SH_TEMPLATE = """#!/usr/bin/env bash
-# ps-setup.sh — Linux 薄壳，由 gen-shell 生成，勿手改。
-# 找到 Python 就把参数原样交给 ps-setup.py。
-# 改 Python 版本后重跑：python3 tools/ps-setup.py gen-shell
+# ubunt.sh — Linux 薄壳，由 gen-shell 生成，勿手改。
+# 找到 Python 就把参数原样交给 setup.py。
+# 改 Python 版本后重跑：python3 tools/setup/setup.py gen-shell
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PS_DEPS_ROOT="${PS_DEPS_ROOT:-$HOME/.ps-deps}"
-TOOL_PY="$ROOT/tools/ps-setup.py"
+TOOL_PY="$ROOT/tools/setup/setup.py"
 
 log() { echo "[ps-setup] $*"; }
 
@@ -2967,15 +2970,15 @@ log "受管 Python 已就位：$PBS_PY（sha256 校验通过）"
 exec "$PBS_PY" "$TOOL_PY" "$@"
 """
 
-SHELL_PS1_TEMPLATE = """# ps-setup.ps1 — Windows 薄壳，由 gen-shell 生成，勿手改。
-# 找到 Python 就把参数原样交给 ps-setup.py。
-# ExecutionPolicy 拦 .ps1 时：powershell -ExecutionPolicy Bypass -File tools\\ps-setup.ps1
-# 或直接用 tools\\ps-setup.bat。
-# 改 Python 版本后重跑：python3 tools/ps-setup.py gen-shell
+SHELL_PS1_TEMPLATE = """# windows.ps1 — Windows 薄壳，由 gen-shell 生成，勿手改。
+# 找到 Python 就把参数原样交给 setup.py。
+# ExecutionPolicy 拦 .ps1 时：powershell -ExecutionPolicy Bypass -File tools\\setup\\windows.ps1
+# 或直接用 tools\\setup\\windows.bat。
+# 改 Python 版本后重跑：python3 tools/setup/setup.py gen-shell
 $ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$RepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $DepsRoot = if ($env:PS_DEPS_ROOT) { $env:PS_DEPS_ROOT } else { "$env:USERPROFILE\\.ps-deps" }
-$ToolPy = Join-Path $RepoRoot "tools\\ps-setup.py"
+$ToolPy = Join-Path $RepoRoot "tools\\setup\\setup.py"
 $File = "{file_win_x86}"
 $Sha = "{sha_win_x86}"
 $Tag = "{tag}"
@@ -3063,10 +3066,10 @@ class ShellGenerator:
         if not all([c["tag"], c["file_linux_x86"], c["file_win_x86"], c["sha_linux_x86"], c["sha_win_x86"]]):
             raise RuntimeError("清单缺 python 的 artifacts（构建标识/文件名/sha256），无法生成薄壳")
         targets: list[tuple[str, str]] = []
-        if target in (None, "sh", "all"):
-            targets.append(("ps-setup.sh", self.render(SHELL_SH_TEMPLATE, c)))
-        if target in (None, "ps1", "all"):
-            targets.append(("ps-setup.ps1", self.render(SHELL_PS1_TEMPLATE, c)))
+        if target in (None, "ubunt", "sh", "all"):
+            targets.append(("ubunt.sh", self.render(SHELL_SH_TEMPLATE, c)))
+        if target in (None, "windows", "ps1", "all"):
+            targets.append(("windows.ps1", self.render(SHELL_PS1_TEMPLATE, c)))
         return targets
 
     @staticmethod
@@ -3088,7 +3091,7 @@ class ShellGenerator:
         """
         bad: list[str] = []
         for name, body in self._targets(target):
-            f = REPO.tools / name
+            f = REPO.setup / name
             if not f.is_file():
                 bad.append(f"{name}（缺文件）")
             elif f.read_bytes() != self._encode(name, body, f.read_bytes()):
@@ -3096,9 +3099,9 @@ class ShellGenerator:
         return bad
 
     def generate(self, target: str | None = None, out_dir: Path | None = None) -> list[Path]:
-        """渲染 ps-setup.sh / .ps1 到 tools/；pbs 常量缺失时拒绝生成。"""
+        """渲染 ubunt.sh / .ps1 到 tools/；pbs 常量缺失时拒绝生成。"""
         targets = self._targets(target)
-        d = out_dir or REPO.tools
+        d = out_dir or REPO.setup
         written = []
         for name, body in targets:
             f = d / name
@@ -3357,7 +3360,7 @@ COMMANDS = {
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="ps-setup", description="开发环境守卫内核（issue IKYGHE + Tool 化重构）")
+    ap = argparse.ArgumentParser(prog="setup", description="开发环境守卫内核")
     ap.add_argument(
         "command",
         nargs="?",
@@ -3369,7 +3372,7 @@ def build_parser() -> argparse.ArgumentParser:
             "doctor：全量自检（表 + 路径 + 修法）；prepare：configure 门禁一次算完（JSON，见 --out）；"
             "gen-env：生成 env.sh/env.ps1/env.bat；"
             "install [name ...]：全量/指定组件安装；uninstall [name|all]：卸载受管组件；"
-            "bootstrap：一键引导；mount：入口挂载；gen-shell [sh|ps1|all]：重生成薄壳常量；"
+            "bootstrap：一键引导；mount：入口挂载；gen-shell [ubunt|windows|all]：重生成薄壳常量；"
             "gen-shell --check：只比对薄壳是否漂移；install-<name>：单项安装（旧写法兼容）"
         ),
     )
@@ -3379,7 +3382,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="check/install/uninstall 的组件名，可给多个（如 cmake ninja ccache / qt / all）",
     )
-    ap.add_argument("--version", action="version", version=f"ps-setup {app_version()}")
+    ap.add_argument("--version", action="version", version=f"setup {app_version()}")
     ap.add_argument("--json", action="store_true", help="以 JSON 输出体检结果（供门禁/CI 消费）")
     ap.add_argument("--dry-run", action="store_true", help="install/uninstall：只列出将做什么，不改磁盘")
     ap.add_argument("--write", action="store_true", help="versions --update-hashes：确认后把新哈希回写 toolchain.json")

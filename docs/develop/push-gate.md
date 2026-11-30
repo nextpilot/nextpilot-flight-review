@@ -1,52 +1,55 @@
 # 推送前门禁
 
-推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/local-preflight.sh`](../../tools/ci/local-preflight.sh) 一条命令。
+推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/preflightcheck.sh`](../../tools/ci/preflightcheck.sh) 一条命令（门面找 Python，内部执行 `preflightcheck.py`）。
 
 ## 基准
 
-改动行增量判定（`format` / `markdown` / `python` / `python-types` / `tidy`）在本地和 CI 都用 `origin/main` 当基准：
+改动行增量判定（`format` / `markdown` / `python` / `python-types` / `tidy`）本地和 CI 都需要同一基线：pre-push 用当前分支 upstream，CI 用目标分支，手动跑可用 `--scope <rev>` 指定。推之前仍然先同步主线：
 
 ```bash
 git fetch origin
 git rebase origin/main
 ```
 
-CI 与本地同一口径：特性分支和手动触发取 `merge-base(origin/main, HEAD)`，合入 `main` 的推送取 `event.before`（不可达退 `HEAD~1`）。解析集中在 `tools/ci/resolve-base.sh`，`format` / `markdown` / `python` / `tidy` 共用。本地不 rebase，两边基准不一致，仍然会出现"本地过、推上去红"。
+CI 与本地同一口径：特性分支和手动触发取 `merge-base(目标分支, HEAD)`；合入 `main` 的推送取 `event.before`（不可达退 `HEAD~1`）。解析集中在 `.github/scripts/resolve-base.sh`，`format` / `markdown` / `python` / `tidy` 共用。本地不 rebase，两边基准不一致，仍然会出现“本地过、推上去红”。
 
 ## 命令
 
 ```bash
-tools/ci/local-preflight.sh           # quick：格式 / 脚本 / workflow / mypy / 重排告警
-tools/ci/local-preflight.sh --full    # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch-guard
+tools/ci/preflightcheck.sh --stage commit   # 模拟提交：暂存区格式化 + 重排告警
+tools/ci/preflightcheck.sh --stage push --scope branch:origin/main  # 推前：格式 / 脚本 / workflow / mypy / 重排告警
+tools/ci/preflightcheck.sh --stage ci       # 全量：加 构建 + ctest + tidy + arch-guard
 ```
 
-参数：`--base <ref>` 换基准（默认 `origin/main`）；`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
+`--stage` 只接受 `develop` / `commit` / `push` / `ci`：`develop` 是本地手动，默认 `scope=worktree`；`commit` 强制 `staged + write`；`push` / `ci` 强制 `branch + check`。手动跑可用 `--scope worktree|changed|head|staged|all|branch|branch:<rev>|<rev>` 指定文件集（`changed`=工作区未提交，`head`=最近一次提交），`HEAD^`、`HEAD~1`、hash、`origin/main` 都可直接作为 scope；分支基线写成 `branch:origin/main`。`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
 
 工具缺失打印 `[skip]` 并继续，退出码只由真实失败决定。**`[skip]` 落在你改过的类型上，要自己确认对应 CI job 不会红**。
 
-`--full` 的构建落在 `build-preflight-Release` 与 `build-preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 用 `build-tidy`。互不干扰，也不碰现有 `build/`。
+`ci` 阶段的构建落在 `build-preflight-Release` 与 `build-preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 用 `build-tidy`。互不干扰，也不碰现有 `build/`。
 
-## 三档与 CI job
+## 阶段与 CI job
 
-| 档            | 何时跑                     | 检查项                                                                                                                       | CI job                                                                       |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| quick（默认） | 每次推之前                 | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
-| full          | 改过 `.cpp/.h`，或推分支前 | quick + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick`                                             | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
+| 阶段    | 何时跑                | 检查项                                                                                                                       | CI job                                                                       |
+| ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                  | 无                                                                           |
+| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                     | hook 本地执行                                                                |
+| push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
+| ci      | 改过 `.cpp/.h`，或 CI | push + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick`                                              | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
 
-`tidy` 只断新增行：`tools/clang-tidy-diff-gate.py` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
+> `tidy` 只断新增行：`tools/ci/check-clang-tidy.py --log` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
-触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/clang-tidy-diff-gate.py`、`tools/ci/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
+触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
 
 ## vendored 第三方（ads / lua / saribbon）
 
 `src/3rdparty/<lib>` 的源码必须等于上游基线，差异必须登记在各自的 `src/3rdparty/<lib>/VENDOR.md`，清单是同目录的 `vendor.sha256`（`--gen` 生成，勿手改）。纳入门禁的是 `ads`、`lua`、`saribbon`；`mavlink/generated` 是生成物，见其 `VENDOR.md` 说明，不比对。
 
-quick 的「2b)」段按库循环，只在改动命中该库目录、`tools/ci/check-vendoring.sh` 或任一 `VENDOR.md` 时执行。覆盖：未登记差异、未登记新增文件、工具丢失、补丁被上游内容覆盖、补丁改了没重新登记、清单多出文件、清单与台账基线不一致。
+push 阶段的「2b)」段按库循环，只在改动命中该库目录、`tools/ci/check-vendoring.py` 或任一 `VENDOR.md` 时执行。覆盖：未登记差异、未登记新增文件、工具丢失、补丁被上游内容覆盖、补丁改了没重新登记、清单多出文件、清单与台账基线不一致。
 
 ```bash
-tools/ci/check-vendoring.sh --lib lua                 # 离线，按 vendor.sha256 比对
-tools/ci/check-vendoring.sh --all                     # 三库一起
-tools/ci/check-vendoring.sh --lib ads --gen           # 升级后联网重算清单
+tools/ci/check-vendoring.py --lib lua                 # 离线，按 vendor.sha256 比对
+tools/ci/check-vendoring.py --all                     # 三库一起
+tools/ci/check-vendoring.py --lib ads --gen           # 升级后联网重算清单
 ```
 
 哈希取**入库字节**（`git cat-file blob`），不读工作区：Windows 上 `core.autocrlf` 会改写检出的行尾，读工作区会让同一提交在 Windows 必红。文件集合也取 `git ls-files` 而不是 `find`——被 `.gitignore` 吃掉的上游文件在 CI 新检出里不存在，按 `find` 收录会「本地绿、CI 红」。
@@ -74,7 +77,7 @@ CI 对应 `vendoring` workflow（GitHub 镜像，按路径触发，三库各一�
 ## 红了怎么查
 
 1. 报错行号与本地对不上：先 `rebase origin/main`，再看。
-2. `format` / `markdown`：`tools/format.sh --staged` 修完重提交。
+2. `format` / `markdown`：`tools/ci/check-format.py --scope staged --action write` 修完重提交。
 3. `tidy`：看命中的是不是你新增的行；命中存量行是基准错。
 4. 平台腿：对照上表，走 owner 指派。
 5. 真 bug：修。
@@ -83,7 +86,7 @@ CI 对应 `vendoring` workflow（GitHub 镜像，按路径触发，三库各一�
 
 CI 全绿不等于可合。主线合并前同时满足：
 
-1. 本地 `--full` 通过，含 `main` 与本分支合并后的状态；
+1. 本地 `--stage ci` 通过，含 `main` 与本分支合并后的状态；
 2. PR 最后一轮 CI 全绿；
 3. 四步门禁（APPROVE / testers / test APPROVE / merge）走完；
 4. owner 点头。
@@ -91,12 +94,12 @@ CI 全绿不等于可合。主线合并前同时满足：
 ## hook
 
 ```bash
-python3 tools/ps-setup.py install        # 环境 + 仓库存在 .githooks 时注册 hook
-python3 tools/ps-setup.py mount  # 只注册 hook（状态用 check 看，卸载工具链用 uninstall <组件|all>）
+python3 tools/setup/setup.py install        # 环境 + 仓库存在 .githooks 时注册 hook
+python3 tools/setup/setup.py mount  # 只注册 hook（状态用 check 看，卸载工具链用 uninstall <组件|all>）
 ```
 
-- `pre-commit`：格式化暂存区（只修不拦），并对疑似整文件重排告警。
-- `pre-push`：跑 `local-preflight.sh` quick，失败阻断。
+- `pre-commit`：`--stage commit`，格式化暂存区（只修不拦），并对疑似整文件重排告警。
+- `pre-push`：`--stage push`，失败阻断。
 - 非 Git 工作树跳过 hook 注册与检查；在 Git 工作树内 `.githooks` 缺失时 `check git-hook` 直接失败。
-- CMake configure 会自动注册 hook，并跑一次 `python3 tools/ps-setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
+- CMake configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
 - 绕过：`SKIP_PREFLIGHT=1 git push`、`git commit --no-verify`。不建议，CI 仍会拦。

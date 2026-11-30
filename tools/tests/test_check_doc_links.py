@@ -13,10 +13,12 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent.parent
+CI = TOOLS / "ci"
+sys.path.insert(0, str(CI))
 
 
 def load_module(name: str, filename: str):
-    spec = importlib.util.spec_from_file_location(name, TOOLS / filename)
+    spec = importlib.util.spec_from_file_location(name, CI / filename)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod

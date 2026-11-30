@@ -1,7 +1,7 @@
 # Python 代码风格与静态检查的唯一配置。
 #
 # 工具是 ruff：一个二进制同时做 format 与 lint，不需要 black + flake8 + isort 三件套。
-# 版本钉在 tools/requirements.txt，本地与 CI 必须一致，否则"本地已格式化、CI 仍报 diff"。
+# 版本钉在 requirements.txt，本地与 CI 必须一致，否则"本地已格式化、CI 仍报 diff"。
 #
 # 门禁口径与 C++/Markdown 一致：首次全量，之后只对改动文件做检查。
 

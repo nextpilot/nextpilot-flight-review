@@ -6,4 +6,4 @@
 - `saribbon/`：SARibbon 2.9.7（`959e20491`），一条 Gallery 弹窗补丁（上游 PR #165）；门禁在册
 - `mavlink/`：`generated/` 是代码生成物，不在门禁内
 
-规则：只收锁版本的库；Qwt / Qt Charts / Qt Graphs / QCustomPlot 不进入（D3b / D12）。入库即登记 `VENDOR.md` + `vendor.sha256`，由 `tools/ci/check-vendoring.sh` 校验。
+规则：只收锁版本的库；Qwt / Qt Charts / Qt Graphs / QCustomPlot 不进入（D3b / D12）。入库即登记 `VENDOR.md` + `vendor.sha256`，由 `tools/ci/check-vendoring.py` 校验。

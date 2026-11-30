@@ -56,14 +56,14 @@
 
 ```bash
 # Linux
-python3 tools/ps-setup.py bootstrap
+python3 tools/setup/setup.py bootstrap
 cmake --preset default && cmake --build --preset default -j
 ctest --test-dir build --output-on-failure
 ```
 
 ```powershell
 # Windows
-tools\ps-setup.bat bootstrap
+tools\setup\windows.bat bootstrap
 cmake --preset default; cmake --build --preset default -j
 ctest --test-dir build --output-on-failure
 ```

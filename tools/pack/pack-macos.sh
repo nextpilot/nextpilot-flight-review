@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PlotScope macOS 发布包：PlotScope.app + PlotScope-<ver>-macOS-<arch>.dmg
 #
-#   tools/pack-macos.sh [构建目录] [输出目录] [Qt目录]
+#   tools/pack/pack-macos.sh [构建目录] [输出目录] [Qt目录]
 #
 # 必须在 macOS 上运行（macdeployqt / sips / iconutil / codesign / hdiutil 都是系统工具）。
 # 产出的架构与当前机器一致：Apple Silicon 出 arm64，Intel 出 x86_64。
@@ -13,7 +13,7 @@
 #     APPLE_APP_PASSWORD 可走 notarytool 公证，用户双击无警告。
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
 QT_DIR="${3:-}"

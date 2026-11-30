@@ -62,11 +62,11 @@ need_copy() {
   grep -qE 'licenses' "$file" || bad "$file 没把 licenses/ 放进产物"
   grep -qE 'THIRD_PARTY_NOTICES' "$file" || bad "$file 没把 $NOTICES 放进产物"
 }
-need_copy "tools/pack-linux.sh"
-need_copy "tools/pack-deb.sh"
-need_copy "tools/pack-appimage.sh"
-need_copy "tools/pack-windows.ps1"
-need_copy "tools/pack-macos.sh"
+need_copy "tools/pack/pack-linux.sh"
+need_copy "tools/pack/pack-deb.sh"
+need_copy "tools/pack/pack-appimage.sh"
+need_copy "tools/pack/pack-windows.ps1"
+need_copy "tools/pack/pack-macos.sh"
 
 # NSIS 还要有许可页；安装文件用 `File /r ${STAGE}\*.*` 已经把 licenses/ 带进去。
 NSI="packaging/windows/installer.nsi"

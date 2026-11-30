@@ -27,8 +27,8 @@
 ## 基线自检
 
 ```bash
-tools/ci/check-vendoring.sh --lib saribbon           # 离线
-tools/ci/check-vendoring.sh --lib saribbon --gen     # 联网取基线 tarball，重算清单
+tools/ci/check-vendoring.py --lib saribbon           # 离线
+tools/ci/check-vendoring.py --lib saribbon --gen     # 联网取基线 tarball，重算清单
 ```
 
 ## 升级步骤

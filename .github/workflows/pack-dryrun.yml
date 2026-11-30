@@ -53,8 +53,8 @@ jobs:
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
@@ -116,15 +116,15 @@ jobs:
           cmake --build build --target "${targets[@]}" -j"$(nproc)"
 
       - name: Build AppImage
-        run: bash tools/pack-appimage.sh build dist "$QT_ROOT_DIR"
+        run: bash tools/pack/pack-appimage.sh build dist "$QT_ROOT_DIR"
 
       - name: Build DEB package
-        run: bash tools/pack-deb.sh build dist
+        run: bash tools/pack/pack-deb.sh build dist
 
       # 构建机装着整套 Qt/xcb，dlopen 一个不缺；只有干净基础镜像才暴露
       # 「Depends 少写 / 包内 .so 没带够」这类装完起不来的问题。
       - name: Smoke test - DEB in clean ubuntu:22.04
-        run: bash tools/ci/smoke-deb.sh dist/PlotScope-*.deb "$PS_PACK_MODE"
+        run: bash .github/scripts/smoke-deb.sh dist/PlotScope-*.deb "$PS_PACK_MODE"
 
       - name: Smoke test - AppImage CLI
         run: |

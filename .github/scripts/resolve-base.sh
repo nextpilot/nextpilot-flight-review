@@ -2,7 +2,7 @@
 # 解析 CI 的改动行基准，输出一个可给 `git diff <base>...HEAD` 用的 ref。
 #
 # 用法（在 workflow 的 Resolve base 步骤里）：
-#   tools/ci/resolve-base.sh "${{ github.event_name }}" "${{ github.base_ref }}" \
+#   .github/scripts/resolve-base.sh "${{ github.event_name }}" "${{ github.base_ref }}" \
 #       "${{ github.event.before }}" "${GITHUB_REF_NAME}"
 #
 # 规则：

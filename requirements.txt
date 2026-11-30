@@ -1,7 +1,7 @@
-# Python 包版本唯一源。由 tools/ps-setup.py install python 装进
+# Python 包版本唯一源。由 tools/setup/setup.py install python 装进
 # $PS_DEPS_ROOT/toolchain/python/venv，不污染系统 site-packages。
-# 解释器版本门槛见 tools/ps-setup.py 里 PythonTool 的 version；
-# 升级包版本后重跑 `python tools/ps-setup.py install python`。
+# 解释器版本门槛见 tools/setup/setup.py 里 PythonTool 的 version；
+# 升级包版本后重跑 `python tools/setup/setup.py install python`。
 # 注意 aqtinstall 是 Qt 下载器（`install qt` 依赖它），不是运行时依赖。
 
 pynmea2==1.19.0

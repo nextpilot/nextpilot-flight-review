@@ -10,7 +10,7 @@
 # 预编译第三方库的前缀是另一个变量 PS_LIBS_PREFIX（见 cmake/Dependencies.cmake）。
 # 两者曾经同名，导致 `-DPS_DEPS_ROOT` 顺带改了库搜索路径；已拆开，互不影响。
 #
-# 只有这一处写默认值：DevEnvCheck、CMakeLists 的 ccache 提示、tools/ps-setup.py
+# 只有这一处写默认值：DevEnvCheck、CMakeLists 的 ccache 提示、tools/setup/setup.py
 # 全部按同一个变量与同一套顺序解析（python 侧由门禁用 --root 传进来），
 # 避免各写一份默认路径导致"装到 A、找不到 B"。
 include_guard(GLOBAL)

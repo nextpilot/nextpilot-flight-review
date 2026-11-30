@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 # Windows 的 hook 运行在 MSYS sh，平台差异从 ps-env.sh 取。
-. "$ROOT/tools/lib/ps-env.sh"
+. "$ROOT/tools/ci/ps-env.sh"
 
 # Windows 下 git 输出 UTF-8 路径，Python 默认按 locale 解码；统一启用 UTF-8 模式。
 export PYTHONUTF8=1
@@ -63,16 +63,16 @@ else
 fi
 
 bold "1) 格式（C++ / Markdown / Python 的改动行）"
-if [ ! -f tools/format.sh ]; then
-    skip "tools/format.sh 不存在"
+if [ ! -f tools/ci/format.sh ]; then
+    skip "tools/ci/format.sh 不存在"
 else
     CPP_FILES="$(changed '*.cpp' '*.h' '*.hpp' '*.cc')"
     MD_FILES="$(changed '*.md')"
     PY_FILES="$(changed '*.py')"
-    FMT="ps_run_script tools/format.sh"
+    FMT="ps_run_script tools/ci/format.sh"
     if [ -n "$CPP_FILES" ]; then
         if ps_clang_format >/dev/null 2>&1 && ps_git_clang_format >/dev/null 2>&1; then
-            $FMT --check "$BASE" --only cpp && ok "C++ 改动行格式" || bad "C++ 改动行格式（跑 tools/format.sh --staged 修）"
+            $FMT --check "$BASE" --only cpp && ok "C++ 改动行格式" || bad "C++ 改动行格式（跑 tools/ci/format.sh --staged 修）"
         else
             skip "clang-format 缺失，C++ 格式未查"
         fi
@@ -106,7 +106,7 @@ if [ -n "$SH_FILES" ]; then
     if SC="$(ps_shellcheck)"; then
         "$SC" -S error $SH_FILES && ok "shellcheck (error)" || bad "shellcheck (error)"
     else
-        skip "shellcheck 未安装（python tools/ps-setup.py install python 装 shellcheck-py）"
+        skip "shellcheck 未安装（python tools/setup/setup.py install python 装 shellcheck-py）"
     fi
 else
     ok "无 shell 改动"
@@ -128,10 +128,10 @@ if [ -n "$WF_FILES" ]; then
     if [ -n "$AL" ]; then
         "$AL" .github/workflows/*.yml && ok "actionlint" || bad "actionlint"
     else
-        skip "actionlint 未安装（可跑 tools/ps-setup.py install actionlint）"
+        skip "actionlint 未安装（可跑 tools/setup/setup.py install actionlint）"
     fi
     if [ -n "$PYTHON" ]; then
-        "$PYTHON" tools/check-workflow-outputs.py .github/workflows && ok "workflow 输出契约" || bad "workflow 输出契约"
+        "$PYTHON" tools/ci/check-workflow-outputs.py .github/workflows && ok "workflow 输出契约" || bad "workflow 输出契约"
     else
         skip "python 缺失，workflow 输出契约未查"
     fi
@@ -142,14 +142,14 @@ fi
 bash tools/ci/check-licenses.sh >"$TMP/preflight-licenses.log" 2>&1 \
     && ok "第三方许可台账" || bad "第三方许可台账（看 $TMP/preflight-licenses.log）"
 # ps-setup 的纯函数单测：不碰网络与用户环境，秒级，改了内核就跑。
-if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qE 'tools/(ps-setup\.py|check-workflow-outputs\.py|check-doc-links\.py|tests/)'; then
+if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qE 'tools/(setup/setup\.py|ci/check-workflow-outputs\.py|ci/check-doc-links\.py|tests/)'; then
     "$PYTHON" -m unittest discover -s tools/tests -p 'test_*.py' >"$TMP/preflight-unit.log" 2>&1 \
         && ok "tools 单测" || bad "tools 单测红（看 $TMP/preflight-unit.log）"
 fi
-# 薄壳（ps-setup.sh/.ps1）是产物却入库，改了清单/脚本就必须与之一致，否则手改会长期漂移。
-if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qe 'tools/ps-setup.py' -e 'toolchain.json'; then
-    "$PYTHON" tools/ps-setup.py gen-shell --check >"$TMP/preflight-workbench.log" 2>&1 \
-        && ok "薄壳与清单一致" || bad "薄壳漂移（跑 python tools/ps-setup.py gen-shell 后重提交）"
+# 薄壳（ubunt.sh/.ps1）是产物却入库，改了清单/脚本就必须与之一致，否则手改会长期漂移。
+if [ -n "$PYTHON" ] && git diff --name-only "$BASE"...HEAD | grep -qe 'tools/setup/setup.py' -e 'toolchain.json'; then
+    "$PYTHON" tools/setup/setup.py gen-shell --check >"$TMP/preflight-workbench.log" 2>&1 \
+        && ok "薄壳与清单一致" || bad "薄壳漂移（跑 python tools/setup/setup.py gen-shell 后重提交）"
 fi
 
 bold "2b) vendoring 漂移（ads / lua / saribbon）"
@@ -168,7 +168,7 @@ done
 
 bold "2c) 文档相对链接（全仓）"
 if [ -n "$PYTHON" ]; then
-    "$PYTHON" tools/check-doc-links.py && ok "文档相对链接" || bad "文档断链（清单见上）"
+    "$PYTHON" tools/ci/check-doc-links.py && ok "文档相对链接" || bad "文档断链（清单见上）"
 else
     skip "python 缺失，文档链接未查"
 fi
@@ -258,7 +258,7 @@ if [ "$MODE" = "full" ]; then
                 echo "=== $f ===" >>"$TMP/tidy.log"
                 clang-tidy -p build-tidy "$f" >>"$TMP/tidy.log" 2>&1
             done
-            "$PYTHON" tools/clang-tidy-diff-gate.py --log "$TMP/tidy.log" --base "$BASE" \
+            "$PYTHON" tools/ci/check-clang-tidy.py --log "$TMP/tidy.log" --scope "branch:$BASE" \
                 && ok "tidy 新增行 0" || bad "tidy 新增行有告警（看 $TMP/tidy.log）"
         else
             bad "tidy configure 失败（看 $TMP/tidy-cmake.log）"

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 供 CI 读取工具链版本：只读文件，不执行 ps-setup（CI 里没有仓库外的 deps 根）。
 //
-// 用法：node tools/ci/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>
+// 用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>
 //
 // 取值来源：
 //   - qt / cmake / ninja / ccache / python / actionlint → 仓库根 toolchain.json 的 toolchains.<name>.require
@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const KEY = process.argv[2];
 
 if (!KEY) {
-    console.error('用法：node tools/ci/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>');
+    console.error('用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>');
     process.exit(2);
 }
 

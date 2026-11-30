@@ -1,4 +1,4 @@
-# soname<TAB>包名 —— deb Depends 的映射表，由 tools/ci/deb-depends.py --gen 生成。
+# soname<TAB>包名 —— deb Depends 的映射表，由 tools/pack/deb-depends.py --gen 生成。
 # 手工补行只用于本机没装的包（按 Debian 命名约定：libxcb-icccm.so.4 → libxcb-icccm4）。
 libEGL.so.1	libegl1
 libGL.so.1	libgl1

@@ -1,4 +1,4 @@
-# 由 tools/ci/check-vendoring.sh --gen 生成，勿手改。
+# 由 tools/ci/check-vendoring.py --gen 生成，勿手改。
 # baseline edba03d
 # upstream <sha256> <path>  与基线逐字节一致
 # patch    <基线sha256> <本仓sha256> <path>  本地改写/补丁

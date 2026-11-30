@@ -47,7 +47,7 @@ include(Dependencies)
 # 关掉，都会在 configure 阶段硬失败，而不是“以为开了、实际直连编译器”。
 # 完全不用缓存时显式 -DPS_USE_CCACHE=OFF。
 # 两条可用性结论（能不能找到 ccache、当前环境实测能否命中）由 DevEnvCheck 的
-# ps-setup.py prepare 给出，这里只按结论开关，不重复判定。
+# setup.py prepare 给出，这里只按结论开关，不重复判定。
 option(PS_USE_CCACHE "探测 ccache 并启用编译缓存" ON)
 # Linux 本地默认硬门禁；Windows 走 sccache 或系统未装 ccache 时保持可配置，
 # 需要严格验收时显式 -DPS_REQUIRE_CCACHE=ON。
@@ -82,7 +82,7 @@ if(PS_USE_CCACHE)
         if(PS_REQUIRE_CCACHE AND DEFINED _PS_CCACHE_OK AND NOT _PS_CCACHE_OK)
             message(FATAL_ERROR
                 "[ccache] 门禁实测未通过：${_PS_CCACHE_MSG}（CCACHE_DIR=$ENV{CCACHE_DIR}）；"
-                "修法：python3 tools/ps-setup.py doctor；不用缓存就 -DPS_USE_CCACHE=OFF。")
+                "修法：python3 tools/setup/setup.py doctor；不用缓存就 -DPS_USE_CCACHE=OFF。")
         endif()
         if(PS_REQUIRE_CCACHE AND NOT DEFINED _PS_CCACHE_OK)
             message(STATUS "[ccache] 未跑环境实测（CI 跳过 prepare），跳过硬门禁：仅确认 ${CCACHE_PROGRAM} 存在")
@@ -91,7 +91,7 @@ if(PS_USE_CCACHE)
     elseif(PS_REQUIRE_CCACHE)
         message(STATUS "[ccache] 期望的 ccache：${_ps_ccache_hint}")
         message(FATAL_ERROR
-            "[ccache] PS_REQUIRE_CCACHE=ON 但没有探到 ccache；装法 python3 tools/ps-setup.py install cmake ninja ccache，"
+            "[ccache] PS_REQUIRE_CCACHE=ON 但没有探到 ccache；装法 python3 tools/setup/setup.py install cmake ninja ccache，"
             "非交互 shell 先 source \"${_ps_ccache_root}/env.sh\"；不用缓存就 -DPS_USE_CCACHE=OFF。")
     else()
         message(WARNING

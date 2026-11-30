@@ -13,17 +13,22 @@ run 名显示成文件路径、一个 job 都不建，PyYAML 却会静默取后�
 能过、CI 直接废掉一个 workflow（改名时把 job 的 `name:` 插重了就是这么炸的）。
 
 用法：
-    tools/check-workflow-outputs.py .github/workflows          # 目录
-    tools/check-workflow-outputs.py .github/workflows/build-test.yml   # 单文件
+    tools/ci/check-workflow-outputs.py .github/workflows          # 目录
+    tools/ci/check-workflow-outputs.py .github/workflows/build-test.yml   # 单文件
 
 退出码：0 = 全部一致；1 = 存在未声明的引用；2 = 参数/文件问题。
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
+
+from check_runtime import add_common_args, context, matches
+
+STAGES = ("push", "ci")
 
 # job 头：2 空格缩进的 `name:`（jobs: 的直接子键）
 JOB_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
@@ -114,20 +119,37 @@ def check_file(path: Path) -> list[str]:
 
 
 def main() -> int:
-    args = sys.argv[1:]
-    if not args:
-        args = [".github/workflows"]
+    parser = argparse.ArgumentParser(add_help=True)
+    add_common_args(parser)
+    parser.add_argument("targets", nargs="*", default=(), help="workflow 文件或目录")
+    args = parser.parse_args()
+    ctx = context(args)
+    targets_arg = args.targets or ctx.dirs or (".github/workflows",)
 
     targets: list[Path] = []
-    for a in args:
+    for a in targets_arg:
         p = Path(a)
-        if p.is_dir():
-            targets.extend(sorted(p.glob("*.yml")) + sorted(p.glob("*.yaml")))
-        elif p.is_file():
-            targets.append(p)
-        else:
+        if not p.is_absolute():
+            p = ctx.root / p
+        found = [p]
+        if any(ch in a for ch in "*?["):
+            found = [item for item in ctx.root.glob(a)]
+        if not found:
             print(f"[outputs] 找不到路径：{a}", file=sys.stderr)
             return 2
+        for item in found:
+            if item.is_dir():
+                targets.extend(sorted(item.glob("*.yml")) + sorted(item.glob("*.yaml")))
+            elif item.is_file():
+                targets.append(item)
+
+    def rel_to_root(path: Path) -> str:
+        try:
+            return path.resolve().relative_to(ctx.root.resolve()).as_posix()
+        except ValueError:
+            return path.resolve().as_posix()
+
+    targets = [t for t in targets if matches(rel_to_root(t), ctx)]
 
     if not targets:
         print("[outputs] 没有可检查的 workflow 文件", file=sys.stderr)

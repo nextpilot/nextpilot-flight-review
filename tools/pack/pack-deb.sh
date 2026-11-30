@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PlotScope Debian/Ubuntu 安装包（.deb，可 apt install）。
 #
-# 用法：tools/pack-deb.sh [构建目录] [输出目录]
+# 用法：tools/pack/pack-deb.sh [构建目录] [输出目录]
 #   构建目录默认 <repo>/build，输出默认 <repo>/dist
 # 依赖：dpkg-deb（Debian/Ubuntu 自带）。
 #
@@ -10,7 +10,7 @@
 # 系统库（glibc/X11）不打包，写在 Depends 里由 apt 解析。
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
 log() { printf '[pack-deb] %s\n' "$*"; }
@@ -22,7 +22,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 # ---- 1. 复用 pack-linux.sh 产出 stage ----
 log "调用 pack-linux.sh 生成自包含 stage ..."
-bash "$ROOT/tools/pack-linux.sh" "$BUILD_DIR" "$WORK" >/dev/null || die "pack-linux.sh 失败"
+bash "$ROOT/tools/pack/pack-linux.sh" "$BUILD_DIR" "$WORK" >/dev/null || die "pack-linux.sh 失败"
 STAGE="$(find "$WORK" -maxdepth 1 -type d -name 'plotscope-*-linux-x86_64' | head -1)"
 [ -n "$STAGE" ] || die "未找到 pack-linux.sh 的 stage 目录"
 # 前置校验：stage 必须是「patchelf 已写 $ORIGIN」的形态。
@@ -126,11 +126,11 @@ EOF
 fi
 
 # ---- 4. control ----
-# Depends 由 ELF 的 NEEDED 推导（tools/ci/deb-depends.py）：包内已带的 .so 不列，
+# Depends 由 ELF 的 NEEDED 推导（tools/pack/deb-depends.py）：包内已带的 .so 不列，
 # 其余交给 apt。手写清单漏了 libz1g / libsqlite3-0，装完起不来；这里不再手抄。
 # Installed-Size 只算 /usr（KB），不含 DEBIAN 元数据，与 dpkg 口径一致。
 INST_SIZE="$(du -sk "$DEBROOT/usr" | cut -f1)"
-DEPENDS="$(python3 "$ROOT/tools/ci/deb-depends.py" --stage "$STAGE")" || die "Depends 推导失败（看上面的缺失 soname）"
+DEPENDS="$(python3 "$ROOT/tools/pack/deb-depends.py" --stage "$STAGE")" || die "Depends 推导失败（看上面的缺失 soname）"
 log "Depends：$DEPENDS"
 cat > "$DEBROOT/DEBIAN/control" <<EOF
 Package: plotscope

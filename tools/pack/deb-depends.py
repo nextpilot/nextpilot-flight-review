@@ -13,8 +13,8 @@ libqxcb 需要的一排 xcb 库更是随 Qt 版本变。少写一个，apt 装�
 - 查不到就报错，不退化成「少写一个也能过」。
 
 用法：
-    tools/ci/deb-depends.py --stage build/plotscope-0.1.0-linux-x86_64      # 打印 Depends
-    tools/ci/deb-depends.py --stage ... --gen                               # 重生成映射表
+    tools/pack/deb-depends.py --stage build/plotscope-0.1.0-linux-x86_64      # 打印 Depends
+    tools/pack/deb-depends.py --stage ... --gen                               # 重生成映射表
 退出码：0 = 全部可解析；1 = 有 soname 没有对应包；2 = 参数/环境问题。
 """
 
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
             if pkg:
                 rows[s] = pkg
         header = [
-            "# soname<TAB>包名 —— deb Depends 的映射表，由 tools/ci/deb-depends.py --gen 生成。",
+            "# soname<TAB>包名 —— deb Depends 的映射表，由 tools/pack/deb-depends.py --gen 生成。",
             "# 手工补行只用于本机没装的包（按 Debian 命名约定：libxcb-icccm.so.4 → libxcb-icccm4）。",
         ]
         MAP.parent.mkdir(parents=True, exist_ok=True)

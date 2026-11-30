@@ -4,22 +4,22 @@ PlotScope 每个包都含**两个可执行文件**：`plotscope-gui`（GUI 主�
 
 ## 三平台产物
 
-| 平台                 | 脚本                     | 产物                                                         | 形态                                         |
-| -------------------- | ------------------------ | ------------------------------------------------------------ | -------------------------------------------- |
-| Linux x86_64         | `tools/pack-appimage.sh` | `PlotScope-<ver>-linux-x86_64.AppImage`                      | 单文件，chmod +x 双击即用，Qt 闭包在包内     |
-| Linux amd64          | `tools/pack-deb.sh`      | `PlotScope-<ver>-linux-amd64.deb`                            | apt 安装包，注册桌面条目与 `plotscope*` 命令 |
-| Linux x86_64         | `tools/pack-linux.sh`    | `plotscope-<ver>-linux-x86_64.tar.gz`                        | 便携目录，无 FUSE 环境/服务器用              |
-| Windows x86_64       | `tools/pack-windows.ps1` | `PlotScope-<ver>-windows-x86_64-setup.exe` + `-portable.zip` | 安装器（开始菜单/卸载/版本信息）+ 便携 zip   |
-| macOS arm64 / x86_64 | `tools/pack-macos.sh`    | `PlotScope-<ver>-macOS-<arch>.dmg`                           | `.app` 拖拽安装                              |
+| 平台                 | 脚本                          | 产物                                                         | 形态                                         |
+| -------------------- | ----------------------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| Linux x86_64         | `tools/pack/pack-appimage.sh` | `PlotScope-<ver>-linux-x86_64.AppImage`                      | 单文件，chmod +x 双击即用，Qt 闭包在包内     |
+| Linux amd64          | `tools/pack/pack-deb.sh`      | `PlotScope-<ver>-linux-amd64.deb`                            | apt 安装包，注册桌面条目与 `plotscope*` 命令 |
+| Linux x86_64         | `tools/pack/pack-linux.sh`    | `plotscope-<ver>-linux-x86_64.tar.gz`                        | 便携目录，无 FUSE 环境/服务器用              |
+| Windows x86_64       | `tools/pack/pack-windows.ps1` | `PlotScope-<ver>-windows-x86_64-setup.exe` + `-portable.zip` | 安装器（开始菜单/卸载/版本信息）+ 便携 zip   |
+| macOS arm64 / x86_64 | `tools/pack/pack-macos.sh`    | `PlotScope-<ver>-macOS-<arch>.dmg`                           | `.app` 拖拽安装                              |
 
 三条命令（都在仓库根）：
 
 ```bash
-tools/pack-appimage.sh build dist                      # Linux，第三参可指定 Qt 前缀
-tools/pack-deb.sh      build dist                      # Linux deb 安装包
-tools/pack-linux.sh    build dist                      # Linux 便携 tar.gz（兜底）
-powershell -File tools\pack-windows.ps1 -BuildDir build -QtDir C:\Qt\6.8.3\msvc2019_64 -OutDir dist
-tools/pack-macos.sh    build dist                      # 只在 macOS 上跑
+tools/pack/pack-appimage.sh build dist                      # Linux，第三参可指定 Qt 前缀
+tools/pack/pack-deb.sh      build dist                      # Linux deb 安装包
+tools/pack/pack-linux.sh    build dist                      # Linux 便携 tar.gz（兜底）
+powershell -File tools\pack\pack-windows.ps1 -BuildDir build -QtDir C:\Qt\6.8.3\msvc2019_64 -OutDir dist
+tools/pack/pack-macos.sh    build dist                      # 只在 macOS 上跑
 ```
 
 前置永远相同：先构建两个目标。
@@ -52,7 +52,7 @@ chmod +x PlotScope-*-linux-x86_64.AppImage
 
 ### Linux：deb 安装包
 
-`tools/pack-deb.sh` 复用 `pack-linux.sh` 的自包含 stage，重排成 FHS 布局后用 `dpkg-deb` 打包：
+`tools/pack/pack-deb.sh` 复用 `pack-linux.sh` 的自包含 stage，重排成 FHS 布局后用 `dpkg-deb` 打包：
 
 - 真实二进制与 Qt/ADS 库装在 `/usr/lib/plotscope/`（RPATH=`$ORIGIN/lib`，天然契合）；
 - `/usr/bin/plotscope-gui` 与 `/usr/bin/plotscope` 为转发 wrapper；
@@ -71,7 +71,7 @@ plotscope --help              # CLI
 
 ## Windows：安装器 + 便携包
 
-`tools/pack-windows.ps1` 的流程：
+`tools/pack/pack-windows.ps1` 的流程：
 
 1. 取 `plotscope-gui.exe` 与 `plotscope.exe`（自动兼容 MSVC 多配置的 `Release\` 与 Ninja 单配置）；
 2. `windeployqt --release` 同时扫两个 exe 部署 Qt 运行库与插件；
@@ -86,7 +86,7 @@ plotscope --help              # CLI
 
 ## macOS：.app + dmg
 
-`tools/pack-macos.sh` 只能在 macOS 上跑，产物架构跟随构建机（Apple Silicon 出 arm64，Intel 出 x86_64）。流程：
+`tools/pack/pack-macos.sh` 只能在 macOS 上跑，产物架构跟随构建机（Apple Silicon 出 arm64，Intel 出 x86_64）。流程：
 
 1. 手工组装 `PlotScope.app`（`Contents/MacOS` 放两个二进制，`Contents/Info.plist` 见 `packaging/macos/Info.plist`）；
 2. 从 512 PNG 生成 `plotscope.icns`（`sips` + `iconutil`）；

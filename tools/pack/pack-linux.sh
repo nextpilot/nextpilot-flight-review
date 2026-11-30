@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PlotScope Linux 发布包打包（便携 tar.gz，解压即用）。
 #
-#   tools/pack-linux.sh [构建目录] [输出目录]
+#   tools/pack/pack-linux.sh [构建目录] [输出目录]
 #   默认：构建目录 = <repo>/build，输出目录 = <repo>/dist
 #
 # 产物：dist/plotscope-<ver>-linux-x86_64.tar.gz，解压后目录结构：
@@ -18,7 +18,7 @@
 #   - 系统库（/lib、/usr/lib、/lib64）不打包，依赖目标机器自带 glibc/stdc++ 等基础库。
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
 log() { printf '[pack-linux] %s\n' "$*"; }

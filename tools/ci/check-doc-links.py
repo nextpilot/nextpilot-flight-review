@@ -12,21 +12,27 @@ markdownlint 管排版，不管链接死活；文档一搬家，`[xx](../develop
 - 文件集合取 `git ls-files '*.md'`，与 CI 干净检出同一集合（构建目录、deps 不参与）。
 
 用法：
-    tools/check-doc-links.py            # 全仓
-    tools/check-doc-links.py docs/      # 只查一个子目录（不存在或没有 md 时退出 2）
+    tools/ci/check-doc-links.py            # 全仓
+    tools/ci/check-doc-links.py docs/      # 只查一个子目录（不存在或没有 md 时退出 2）
 
 退出码：0 = 全部可解析；1 = 存在断链；2 = 参数/环境问题。
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
 import urllib.parse
+from collections.abc import Sequence
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from check_runtime import add_common_args, context, matches
+
+STAGES = ("push", "ci")
+
+ROOT = Path(__file__).resolve().parents[2]
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 # vendored 上游文档是被裁剪过的第三方代码，其断链属上游问题（markdownlint 同样排除该目录）
 EXCLUDE_PREFIXES = ("src/3rdparty/",)
@@ -54,7 +60,7 @@ def excluded(rel: str) -> bool:
     return any(rel.startswith(prefix) for prefix in EXCLUDE_PREFIXES)
 
 
-def md_files(argv: list[str]) -> list[Path]:
+def md_files(argv: Sequence[str]) -> list[Path]:
     try:
         # Windows 下 text=True 按 locale（GBK）解码 git 的 UTF-8 输出，
         # 遇到中文/特殊字符路径直接 UnicodeDecodeError，stdout 变成 None。
@@ -78,11 +84,14 @@ def md_files(argv: list[str]) -> list[Path]:
     if argv:
         bases: list[Path] = []
         for a in argv:
-            base = (ROOT / a).resolve()
-            if not base.is_dir():
+            if any(ch in a for ch in "*?["):
+                found = [p for p in ROOT.glob(a) if p.is_dir()]
+            else:
+                found = [ROOT / a]
+            if not found:
                 print(f"[doc-links] 不是目录：{a}", file=sys.stderr)
                 raise SystemExit(2)
-            bases.append(base)
+            bases.extend(p.resolve() for p in found)
         files = [f for f in files if any(f.resolve().is_relative_to(base) for base in bases)]
         if not files:
             print(f"[doc-links] 指定范围内没有 markdown：{' '.join(argv)}", file=sys.stderr)
@@ -90,8 +99,9 @@ def md_files(argv: list[str]) -> list[Path]:
     return sorted(files)
 
 
-def check(path: Path, root: Path = ROOT) -> list[str]:
+def check(path: Path, root: Path | None = None) -> list[str]:
     """返回该 markdown 的断链清单；root 只影响提示里的相对路径，便于单测临时目录。"""
+    root = root or ROOT
     problems: list[str] = []
 
     def shown() -> str:
@@ -122,7 +132,14 @@ def check(path: Path, root: Path = ROOT) -> list[str]:
 
 
 def main() -> int:
-    files = md_files(sys.argv[1:])
+    global ROOT
+    parser = argparse.ArgumentParser(add_help=True)
+    add_common_args(parser)
+    args = parser.parse_args()
+    ctx = context(args)
+    ROOT = ctx.root
+
+    files = [f for f in md_files(ctx.dirs) if matches(f.relative_to(ctx.root).as_posix(), ctx)]
     bad: list[str] = []
     for f in files:
         bad.extend(check(f))

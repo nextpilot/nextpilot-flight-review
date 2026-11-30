@@ -76,7 +76,7 @@ set(PS_DEPS_NANOARROW_URL
 | ccache       | `PS_USE_CCACHE`（默认 ON）  | 根 `CMakeLists.txt` 裸 `find_program(ccache)`，命中即设 `CMAKE_CXX_COMPILER_LAUNCHER`；探测不到就静默直连 |
 | 测试目标裁剪 | `PS_BUILD_TESTS`（默认 ON） | 关闭后不编测试目标，显著缩短日常迭代构建；此时 ctest 无用例可跑，属预期                                   |
 
-ccache 本身由 `python3 tools/ps-setup.py install cmake ninja ccache` 安装（自包含目录落
+ccache 本身由 `python3 tools/setup/setup.py install cmake ninja ccache` 安装（自包含目录落
 `~/.ps-deps/toolchain/ccache/`）。因为 `CMakeLists.txt` 里的探测靠 shell 的 `PATH`，
 换机器后重跑一次脚本即可，不需要改仓库配置。
 
@@ -98,7 +98,7 @@ ccache 的配置**不要堆在 shell 环境变量里**。环境变量优先级�
 不 source env.sh 的入口也继承同一份值，策略（尤其 `sloppiness=pch_defines`）才不会失效——与 PCH 共存时
 策略丢失会把所有编译判为 Uncacheable。preset 只注入 `CCACHE_BASEDIR`，不注入 `CCACHE_DIR`。
 
-**两层校验，别混为一谈：**`python3 tools/ps-setup.py check` / `doctor` 只检查工具实际安装路径是否存在、
+**两层校验，别混为一谈：**`python3 tools/setup/setup.py check` / `doctor` 只检查工具实际安装路径是否存在、
 版本是否达标；它不判断当前 shell 的 PATH，也不做编译验证。`cmake configure`（内部跑 `prepare`）面向
 “这次构建”，会检查解析出的 `CCACHE_DIR` 是否存在且可写、`CCACHE_DISABLE` 是否关闭，并用生成器最终
 选中的编译器实编两次验证命中；Linux 本地 `PS_REQUIRE_CCACHE` 默认 ON，不通过直接失败。
@@ -266,7 +266,7 @@ ccache --print-stats | grep -E "direct_cache_hit|preprocessed_cache_hit|cache_mi
 
 ## 工具安装镜像（rustup / pip / Qt / apt）
 
-源码依赖走构建期的 `FetchContent` 镜像（上文）；而**工具本身**的安装由 `tools/ps-setup.py` 负责，
+源码依赖走构建期的 `FetchContent` 镜像（上文）；而**工具本身**的安装由 `tools/setup/setup.py` 负责，
 下载地址集中在各 Tool 类的 `urls`（代码常量）。每个工具给一组 URL，脚本按顺序轮询、第一个可达的即用：
 
 | 工具   | 注入方式                                                | 镜像列表（节选，国内在前、官方兜底）         |

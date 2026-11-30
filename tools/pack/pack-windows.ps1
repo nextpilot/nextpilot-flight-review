@@ -15,7 +15,7 @@
   the whole script dies with a ParserError (seen in build-packages run 45553764956).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\pack-windows.ps1 -BuildDir build -QtDir C:\Qt\6.2.4\msvc2019_64 -OutDir dist
+  powershell -ExecutionPolicy Bypass -File tools\pack\pack-windows.ps1 -BuildDir build -QtDir C:\Qt\6.2.4\msvc2019_64 -OutDir dist
 #>
 param(
     [string]$BuildDir = "build",
@@ -25,7 +25,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not (Test-Path $BuildDir)) { throw "Build directory does not exist: $BuildDir" }
 
 function Find-First($candidates, $what) {

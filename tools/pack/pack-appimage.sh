@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PlotScope Linux AppImage 打包（单文件、双击即用、自带 Qt 闭包）。
 #
-#   tools/pack-appimage.sh [构建目录] [输出目录] [Qt目录]
+#   tools/pack/pack-appimage.sh [构建目录] [输出目录] [Qt目录]
 #   默认：构建目录 = <repo>/build，输出目录 = <repo>/dist
 #
 # 产物：dist/PlotScope-<ver>-linux-x86_64.AppImage
@@ -15,7 +15,7 @@
 # 工具首次运行时下载到 <repo>/.tools 并缓存；离线环境可预先放好再跑。
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
 QT_DIR="${3:-}"

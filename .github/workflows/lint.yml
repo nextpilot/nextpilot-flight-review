@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           # 版本只有一处：toolchain.json 的 toolchains.actionlint（本地 ps-setup 装同一版）。
-          VER="$(node tools/ci/toolchain-ver.cjs actionlint)"
+          VER="$(node .github/scripts/toolchain-ver.cjs actionlint)"
           curl -fsSL -o /tmp/al.tgz \
             "https://github.com/rhysd/actionlint/releases/download/v${VER}/actionlint_${VER}_linux_amd64.tar.gz"
           tar xzf /tmp/al.tgz -C /tmp actionlint
@@ -78,7 +78,7 @@ jobs:
         # actionlint 管语法和 run 块的 shellcheck，管不到「引用了哪个 step 的哪个 output」：
         # GitHub Actions 对写错的 id/key 不报错，运行时只给空串——tidy 的 base 就是这么丢的，
         # 空串传到 git diff 里才炸，失败点离原因几十行，还被 if: 门挡着看不见。
-        run: python3 tools/check-workflow-outputs.py .github/workflows
+        run: python3 tools/ci/check-workflow-outputs.py .github/workflows
 
   format:
     name: format (C++, changed lines)
@@ -123,7 +123,7 @@ jobs:
       - name: Format changed lines only
         run: |
           set -euo pipefail
-          BASE="$(tools/ci/resolve-base.sh \
+          BASE="$(.github/scripts/resolve-base.sh \
             "${{ github.event_name }}" "${{ github.base_ref }}" \
             "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
           echo "base = $BASE"
@@ -147,7 +147,7 @@ jobs:
     # to leading_and_trailing and the two never fight. MD013 is off: this tree is
     # Chinese prose, an 80-column budget produces nothing but noise.
     #
-    # Versions are pinned here and in tools/format.sh on purpose: formatter output
+    # Versions are pinned here and in tools/ci/check-format.py on purpose: formatter output
     # drifts between releases, and a skew shows up as "clean locally, red in CI".
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -167,13 +167,20 @@ jobs:
         id: base
         run: |
           set -euo pipefail
-          BASE="$(tools/ci/resolve-base.sh \
+          BASE="$(.github/scripts/resolve-base.sh \
             "${{ github.event_name }}" "${{ github.base_ref }}" \
             "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
 
       - name: prettier --check (changed markdown)
-        run: tools/format.sh --check "${{ steps.base.outputs.base }}" --only md
+        run: |
+          set -euo pipefail
+          B="${{ steps.base.outputs.base }}"
+          mapfile -t FILES < <(git -c core.quotePath=false diff --name-only --diff-filter=d \
+            "$B...HEAD" -- '*.md' | grep -v '^src/3rdparty/' || true)
+          if [ "${#FILES[@]}" -eq 0 ]; then echo "no markdown changes"; exit 0; fi
+          printf '%s\n' "${FILES[@]}"
+          npx --yes "prettier@${PRETTIER_VERSION}" --check --end-of-line auto -- "${FILES[@]}"
 
       - name: markdownlint (changed markdown)
         run: |
@@ -188,14 +195,14 @@ jobs:
       # 链接死活与排版无关：文档搬家、目录改名都不会让 markdownlint 变红，
       # 只会让读者点不开。全仓扫（49 个文件，亚秒级），不做改动行过滤。
       - name: relative links (whole repo)
-        run: python3 tools/check-doc-links.py
+        run: python3 tools/ci/check-doc-links.py
 
   python:
     name: python (format)
     # Changed-files-only python gate: ruff format --check + ruff check.
     #
     # ruff does both jobs (no black + flake8 + isort). The version is read from
-    # tools/requirements.txt so CI and the developer venv cannot drift apart.
+    # requirements.txt so CI and the developer venv cannot drift apart.
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -203,11 +210,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install ruff (pinned in tools/requirements.txt)
+      - name: Install ruff (pinned in requirements.txt)
         run: |
           set -euo pipefail
-          V="$(sed -n 's/^ruff==//p' tools/requirements.txt)"
-          if [ -z "$V" ]; then echo "::error::ruff is not pinned in tools/requirements.txt"; exit 1; fi
+          V="$(sed -n 's/^ruff==//p' requirements.txt)"
+          if [ -z "$V" ]; then echo "::error::ruff is not pinned in requirements.txt"; exit 1; fi
           python3 -m pip install --user "ruff==$V"
           "$HOME/.local/bin/ruff" --version
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -216,13 +223,21 @@ jobs:
         id: base
         run: |
           set -euo pipefail
-          BASE="$(tools/ci/resolve-base.sh \
+          BASE="$(.github/scripts/resolve-base.sh \
             "${{ github.event_name }}" "${{ github.base_ref }}" \
             "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
 
       - name: ruff (changed python)
-        run: tools/format.sh --check "${{ steps.base.outputs.base }}" --only py
+        run: |
+          set -euo pipefail
+          B="${{ steps.base.outputs.base }}"
+          mapfile -t FILES < <(git -c core.quotePath=false diff --name-only --diff-filter=d \
+            "$B...HEAD" -- '*.py' | grep -v '^src/3rdparty/' || true)
+          if [ "${#FILES[@]}" -eq 0 ]; then echo "no python changes"; exit 0; fi
+          printf '%s\n' "${FILES[@]}"
+          ruff format --check -- "${FILES[@]}"
+          ruff check -- "${FILES[@]}"
 
   python-types:
     name: python (mypy)
@@ -236,11 +251,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install mypy (pinned in tools/requirements.txt)
+      - name: Install mypy (pinned in requirements.txt)
         run: |
           set -euo pipefail
-          V="$(sed -n 's/^mypy==//p' tools/requirements.txt)"
-          if [ -z "$V" ]; then echo "::error::mypy is not pinned in tools/requirements.txt"; exit 1; fi
+          V="$(sed -n 's/^mypy==//p' requirements.txt)"
+          if [ -z "$V" ]; then echo "::error::mypy is not pinned in requirements.txt"; exit 1; fi
           python3 -m pip install --user "mypy==$V"
           "$HOME/.local/bin/mypy" --version
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

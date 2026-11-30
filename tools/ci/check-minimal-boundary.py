@@ -10,8 +10,13 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
+
+from check_runtime import add_common_args, context
+
+STAGES = ("push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]
 MINIMAL = ROOT / "src" / "minimal"
@@ -41,6 +46,14 @@ def scan(root: Path, needle: str) -> list[tuple[Path, int, str]]:
 
 
 def main() -> int:
+    global ROOT, MINIMAL, CONTRIB
+    parser = argparse.ArgumentParser(add_help=True)
+    add_common_args(parser)
+    args = parser.parse_args()
+    ROOT = context(args).root
+    MINIMAL = ROOT / "src" / "minimal"
+    CONTRIB = ROOT / "src" / "contrib"
+
     violations: list[str] = []
 
     for path, no, line in scan(CONTRIB, "minimal/workbench/browser"):

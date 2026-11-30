@@ -2,27 +2,27 @@
 # 统一格式化 / 校验入口：C/C++、Markdown、Python 三类。
 #
 # 口径（三类一致）：
-#   首次已全量，之后只处理改动文件；CI 对改动文件做硬校验，本地 hook 只做修复。
+#   首次已全量，之后只处理改动文件；本地 hook 修复暂存区，preflight 校验改动。
 #
 # 各后端的细节差别：
 #   C/C++   —— 仓库不做整树重排（原因见 .clang-format 头注释），只格式变更行。
 #              --all 默认跳过 C++，必须显式 --cpp 才整树重排（一次性动作，慎用）。
 #   Markdown —— prettier，版本与 CI 严格一致（版本漂移会让本地"已格式化"在 CI 仍红）。
-#   Python  —— ruff（format + check 一个工具），版本取 tools/requirements.txt。
+#   Python  —— ruff（format + check 一个工具），版本取 requirements.txt。
 #
 # 用法：
-#   tools/format.sh --staged              修复暂存区改动（pre-commit 调用）
-#   tools/format.sh --check [BASE]        校验改动相对 BASE（CI 调用，默认 HEAD~1）
-#   tools/format.sh --all                 全量格式化 md + py
-#   tools/format.sh --all --cpp           全量格式化 md + py + C/C++
+#   tools/ci/format.sh --staged              修复暂存区改动（pre-commit 调用）
+#   tools/ci/format.sh --check [BASE]        校验改动相对 BASE（local-preflight 调用，默认 HEAD~1）
+#   tools/ci/format.sh --all                 全量格式化 md + py
+#   tools/ci/format.sh --all --cpp           全量格式化 md + py + C/C++
 #
 # 可选：
-#   --only md|py|cpp    只处理某一类（CI 按类型拆 job 时用）
+#   --only md|py|cpp    只处理某一类（preflight 按类型调用）
 #   --cpp               允许 --all 触及整树 C/C++（默认禁止）
 
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 PRETTIER_VERSION_DEFAULT=3.10.1
@@ -77,10 +77,9 @@ fi
 # ---------------------------------------------------------------- 工具解析
 
 # 平台与工具定位都在 ps-env.sh（Windows 的 PATH 约定与 Linux 不同，规则只有这一份）。
-. "$ROOT/tools/lib/ps-env.sh"
+. "$ROOT/tools/ci/ps-env.sh"
 
 PYTHON="$(ps_python || true)"
-DEPS_ROOT="$(ps_deps_root)"
 
 PRETTIER=()
 if command -v prettier >/dev/null 2>&1; then
@@ -259,7 +258,7 @@ case "$MODE" in
     if [ -z "$BASE" ] || ! git rev-parse --verify --quiet "${BASE}^{commit}" >/dev/null 2>&1; then
       BASE="HEAD~1"
     fi
-    echo "format: base = $BASE"
+    echo "format: scope=branch，base = $BASE"
 
     if want cpp; then
       if [ -z "$CF" ] || [ -z "$GCF" ]; then

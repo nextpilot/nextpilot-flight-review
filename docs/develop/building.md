@@ -12,14 +12,14 @@
 
 版本写在哪：
 
-- 工具链（cmake / ninja / ccache / python / rust / qt）：仓库根 `toolchain.json` 是唯一声明处，`tools/ps-setup.py` 只读它，代码里没有版本号。每个工具只有两种字段：
+- 工具链（cmake / ninja / ccache / python / rust / qt）：仓库根 `toolchain.json` 是唯一声明处，`tools/setup/setup.py` 只读它，代码里没有版本号。每个工具只有两种字段：
   - `require` —— 门禁要求。裸版本号（如 `6.8.3`）表示「≥ 这一版、并且安装这一版」，带 `>=` 的表示只能给下限；
   - `artifacts` —— 实际下载的产物表，一条记录 = 一个可下载物，版本、文件名、哈希同处一条（改版本时三样一起改，哈希不手抄）。没有产物的系统组件（gcc / msvc / cmake / qt）不写这一段。
   - 平台统一用 `os` + `arch` 两个字段（`windows`/`linux`、`x86_64`/`aarch64`），不再有 `windows-x86_64`、`x86_64-unknown-linux-gnu` 这类拼出来的键；
   - `rust` 没有自己的版本号，用 `channel_from` 指向 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml`（rustup 与 CI 的原生入口，`cargo` 直读）；`artifacts` 只描述 rustup 安装器本身。
-- 哈希：`artifacts[].sha256` 由 `python3 tools/ps-setup.py versions --update-hashes` 下载后回算；默认只列差异，确认来源后加 `--write` 回写，人不手抄。
-- 给 CI / 打包取确切值：`python3 tools/ps-setup.py versions --json`（只输出纯值，不含下限语义的组件）。
-- CI 取单个值：`node tools/ci/toolchain-ver.cjs qt|cmake|ninja|ccache|python|rust`。它只读文件、不执行 ps-setup（CI 里没有仓库外的 deps 根），Qt 读 `toolchain.json`，Rust 读 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml` 的 `channel`，遇到 `>=` 这类门禁范围直接报错退出，避免把区间当可安装版本喂给 action。
+- 哈希：`artifacts[].sha256` 由 `python3 tools/setup/setup.py versions --update-hashes` 下载后回算；默认只列差异，确认来源后加 `--write` 回写，人不手抄。
+- 给 CI / 打包取确切值：`python3 tools/setup/setup.py versions --json`（只输出纯值，不含下限语义的组件）。
+- CI 取单个值：`node .github/scripts/toolchain-ver.cjs qt|cmake|ninja|ccache|python|rust`。它只读文件、不执行 ps-setup（CI 里没有仓库外的 deps 根），Qt 读 `toolchain.json`，Rust 读 `src/contrib/data/common/dataset/kernel/rust-toolchain.toml` 的 `channel`，遇到 `>=` 这类门禁范围直接报错退出，避免把区间当可安装版本喂给 action。
 - `versions.env` 当前只剩发布版本 `PS_APP_VERSION` 与 CI 的 `CMakeLists project(VERSION)` 一致性校验；工具链版本已不再从这里取，后续退役该文件（本卡不动打包流程）。
 - 三方库（zlib / zstd / lz4 / nanoarrow）：`cmake/Dependencies.cmake` 顶部的 `PS_VER_*` 与 `PS_MIRRORS_*`。镜像按 `URL|SHA256` 排列，构建时按顺序探测，第一个可用的即用。
 
@@ -49,9 +49,9 @@ configure 的固定顺序是"体检 → 用现成的 → 缺了才装"，所以�
 ## Linux / 云主机
 
 ```bash
-tools/ps-setup.sh bootstrap        # 装齐 cmake / ninja / ccache / python / qt / rust
-tools/ps-setup.sh check            # 体检：实测 / 要求 / 来源
-tools/ps-setup.sh install qt       # 只补某一样
+tools/setup/ubunt.sh bootstrap        # 装齐 cmake / ninja / ccache / python / qt / rust
+tools/setup/ubunt.sh check            # 体检：实测 / 要求 / 来源
+tools/setup/ubunt.sh install qt       # 只补某一样
 ```
 
 新机器上系统 cmake 低于 3.24 时先跑 `bootstrap`：它会下载一份受管的 Python 与 cmake，装进 `$PS_DEPS_ROOT`，不碰系统包。
@@ -71,14 +71,14 @@ cmake --preset debug                            # Debug + 断言，落 build-deb
 
 三个 preset 都用 Ninja。若旧目录是别的生成器建的（Makefiles 等），删掉 `build/` 重建——CMake 不允许在生成器不同的目录上 configure。
 
-Windows 上 Ninja 还要求 PATH 中有 `cl.exe`。`tools\ps-setup.bat bootstrap` 会把 MSVC 环境写进 `env.ps1` 并注册到终端，重开终端后直接 configure 即可；临时排查也可以 `call %USERPROFILE%\.ps-deps\env.bat` 后再跑 cmake。
+Windows 上 Ninja 还要求 PATH 中有 `cl.exe`。`tools\setup\windows.bat bootstrap` 会把 MSVC 环境写进 `env.ps1` 并注册到终端，重开终端后直接 configure 即可；临时排查也可以 `call %USERPROFILE%\.ps-deps\env.bat` 后再跑 cmake。
 
-configure 会跑一次 `tools/ps-setup.py prepare` 做门禁：缺什么自动补装，装完复查，仍不过才终止并给出手动命令；只想体检不改机器就 `prepare --no-install`。
+configure 会跑一次 `tools/setup/setup.py prepare` 做门禁：缺什么自动补装，装完复查，仍不过才终止并给出手动命令；只想体检不改机器就 `prepare --no-install`。
 
 ## Windows
 
 ```powershell
-tools\ps-setup.bat bootstrap   # 装齐并生成 %USERPROFILE%\.ps-deps\env.ps1
+tools\setup\windows.bat bootstrap   # 装齐并生成 %USERPROFILE%\.ps-deps\env.ps1
 # 关闭当前终端，重新开一个（或 VSCode 里新开终端）
 cmake --preset default
 cmake --build --preset default -j
@@ -87,9 +87,9 @@ ctest --test-dir build --output-on-failure
 
 `bootstrap` 结束时会把环境注册到 PowerShell profile、Windows Terminal 的 `PlotScope Dev` 终端和 VSCode 默认终端，新开终端自动加载 `env.ps1`，不需要手动 source，也没有 `dev.bat build/test/run` 这类第二套命令。
 
-想体检就 `tools\ps-setup.bat check`；想手动兜底就在 cmd 里 `call %USERPROFILE%\.ps-deps\env.bat`，之后同样只用原生 cmake 命令。
+想体检就 `tools\setup\windows.bat check`；想手动兜底就在 cmd 里 `call %USERPROFILE%\.ps-deps\env.bat`，之后同样只用原生 cmake 命令。
 
-bat / ps1 薄壳只做一件事：找不到受管 Python 就下载一份独立的 python-build-standalone 到 `$PS_DEPS_ROOT\toolchain\python\`，然后把参数交给 `ps-setup.py`。系统 Python 不被改动。受管安装落 `$PS_DEPS_ROOT`，清单：
+bat / ps1 薄壳只做一件事：找不到受管 Python 就下载一份独立的 python-build-standalone 到 `$PS_DEPS_ROOT\toolchain\python\`，然后把参数交给 `setup.py`。系统 Python 不被改动。受管安装落 `$PS_DEPS_ROOT`，清单：
 
 | 项               | 说明                                                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ bat / ps1 薄壳只做一件事：找不到受管 Python 就下载一份独立�
 
 Windows 上软件常常不在统一目录，所以 configure 会先找现成的、找不到才装受管副本。
 
-查找分两步，都写在 `tools/ps-setup.py`：
+查找分两步，都写在 `tools/setup/setup.py`：
 
 1. 先看 `PATH`（受管 `$PS_DEPS_ROOT\bin` 在最前，然后是系统）。
 2. 不在 `PATH` 的再扫已知落点：`Program Files`、`Program Files (x86)`、`%LOCALAPPDATA%\Programs`、WinGet 的 `Links`，以及 Visual Studio 实例目录（vswhere 优先）。VS 自带的 cmake / ninja、scoop 的 ccache、手工装 Python 都在这一层找到。
@@ -132,8 +132,8 @@ $env:PS_QT_DIR = "D:/program/Qt/6.12.0/msvc2022_64"      # 或者先设环境变
 想看清每个组件的落点和版本：
 
 ```powershell
-python tools/ps-setup.py doctor        # 逐项：实测 / 要求 / 来源 / 路径 / 修法
-python tools/ps-setup.py resolve qt    # 只看某一项
+python tools/setup/setup.py doctor        # 逐项：实测 / 要求 / 来源 / 路径 / 修法
+python tools/setup/setup.py resolve qt    # 只看某一项
 ```
 
 ### 缺组件怎么补
@@ -141,23 +141,23 @@ python tools/ps-setup.py resolve qt    # 只看某一项
 configure 会自己补：`prepare` 默认缺什么装什么，装不上才 FATAL。想先看清缺哪一项，跑 `check` / `doctor`。手动作业按组件来：
 
 ```powershell
-python tools\ps-setup.py check                 # 只体检，不改机器
-python tools\ps-setup.py install msvc           # 缺编译器：winget 装 VS 2022 Build Tools（VC Tools + Windows SDK）
-python tools\ps-setup.py install python         # 缺 Python / venv：pbs Python + venv（aqt、ruff 都落这里）
-python tools\ps-setup.py install qt             # 缺 Qt：aqt 装 6.8.3 的 win64_msvc2022_64
+python tools\setup\setup.py check                 # 只体检，不改机器
+python tools\setup\setup.py install msvc           # 缺编译器：winget 装 VS 2022 Build Tools（VC Tools + Windows SDK）
+python tools\setup\setup.py install python         # 缺 Python / venv：pbs Python + venv（aqt、ruff 都落这里）
+python tools\setup\setup.py install qt             # 缺 Qt：aqt 装 6.8.3 的 win64_msvc2022_64
 ```
 
-**缺 Python**：一般不用自己装。`tools\ps-setup.bat` 先找受管 venv（`$PS_DEPS_ROOT\toolchain\python\venv`），其次找已下载的 pbs 解释器（`…\python\pbs\python\python.exe`），都没有才按版本 + sha256 下载 python-build-standalone 到 `$PS_DEPS_ROOT\toolchain\python`；全程不碰、也不依赖系统 Python。想显式重建 venv：`tools\ps-setup.bat install python`。
+**缺 Python**：一般不用自己装。`tools\setup\windows.bat` 先找受管 venv（`$PS_DEPS_ROOT\toolchain\python\venv`），其次找已下载的 pbs 解释器（`…\python\pbs\python\python.exe`），都没有才按版本 + sha256 下载 python-build-standalone 到 `$PS_DEPS_ROOT\toolchain\python`；全程不碰、也不依赖系统 Python。想显式重建 venv：`tools\setup\windows.bat install python`。
 
 **缺 Qt**，按机器现状三选一：
 
 1. 已有 MSVC 版 Qt（≥ 6.8.3）——不用装，指过去就行：`-DPS_QT_DIR=D:/program/Qt/6.12.0/msvc2022_64`。不在上面那些常见落点时尤其要显式指。
-2. 完全没有 Qt——`python tools\ps-setup.py install qt`。前置是 MSVC 和 venv：没有 MSVC 时 `abi_name()` 直接报"先装 msvc"，不会替你装一份 ABI 不配套的 Qt。装完落在 `%PS_DEPS_ROOT%\toolchain\qt\6.8.3\win64_msvc2022_64`，下次 configure 自动命中。
+2. 完全没有 Qt——`python tools\setup\setup.py install qt`。前置是 MSVC 和 venv：没有 MSVC 时 `abi_name()` 直接报"先装 msvc"，不会替你装一份 ABI 不配套的 Qt。装完落在 `%PS_DEPS_ROOT%\toolchain\qt\6.8.3\win64_msvc2022_64`，下次 configure 自动命中。
 3. 只有 MinGW 版 Qt——不认。MSVC 配 MinGW 的 Qt 能过 configure，链接期才炸 LNK2038；必须换 MSVC 版（`install qt`，或用官方安装器装 MSVC 2022 64-bit 组件）。
 
 内网或完全离线：`install qt` 走 aqt 在线源（官方 + 阿里云镜像），断网装不了；改用 Qt 官方 Online Installer 装 6.8.3+ 的 **MSVC 2022 64-bit** 组件，再 `-DPS_QT_DIR` 指过去。
 
-Linux 同构：`tools/ps-setup.sh install qt` 装 `linux_gcc_64`；gcc / ninja / ccache 走 apt，脚本只在有免密 sudo 时代装，否则打印命令。
+Linux 同构：`tools/setup/ubunt.sh install qt` 装 `linux_gcc_64`；gcc / ninja / ccache 走 apt，脚本只在有免密 sudo 时代装，否则打印命令。
 
 ### 构建与运行
 
@@ -170,20 +170,20 @@ Qt 的 DLL 在 `<Qt>\bin`，构建期已经处理：`PS_DEPLOY_QT=ON`（默认�
 
 ## 格式化
 
-统一入口 `tools/format.sh`，覆盖 C/C++ 变更行、Markdown、Python：
+统一入口 `tools/ci/check-format.py`，覆盖 C/C++ 变更行、Markdown、Python：
 
 ```bash
-tools/format.sh --staged              # 修复暂存区（pre-commit 调的就是它）
-tools/format.sh --check origin/main   # 只检查改动（CI 调它）
-tools/format.sh --all                 # 全量 Markdown + Python
-tools/format.sh --check HEAD~1 --only py   # 只查一类
+tools/ci/check-format.py --scope staged --action write   # 修复暂存区（pre-commit 调的就是它）
+tools/ci/check-format.py --check origin/main             # 只检查改动（preflight 调它）
+tools/ci/check-format.py --all                           # 全量 Markdown + Python
+tools/ci/check-format.py --scope HEAD~1 --only py        # 只查一类
 ```
 
 C/C++ 只格式化变更行（整树重排会毁 git blame，默认不做；确需整树才加 `--cpp`）。
 
-提交前自动格式化靠 Git hook：`python3 tools/ps-setup.py mount` 注册 `core.hooksPath=.githooks`（configure 也会自动补上）。临时绕过：`git commit --no-verify`；彻底关闭：`git config --unset core.hooksPath`。hook 只看已暂存内容，`git add` 之后又改文件请重新 add。
+提交前自动格式化靠 Git hook：`python3 tools/setup/setup.py mount` 注册 `core.hooksPath=.githooks`（configure 也会自动补上）。临时绕过：`git commit --no-verify`；彻底关闭：`git config --unset core.hooksPath`。hook 只看已暂存内容，`git add` 之后又改文件请重新 add。
 
-工具版本固定在 `tools/requirements.txt`（`clang-format`、`ruff`、`mypy`、`shellcheck-py`），装法 `python3 tools/ps-setup.py install python`；prettier / markdownlint 由 `tools/format.sh` 用 `npx` 现取固定版本。本地与 CI 必须同版本，否则会出现"本地已格式化、CI 仍报 diff"。
+工具版本固定在 `requirements.txt`（`clang-format`、`ruff`、`mypy`、`shellcheck-py`），装法 `python3 tools/setup/setup.py install python`；prettier / markdownlint 由 `tools/ci/check-format.py` 用 `npx` 现取固定版本。本地与 CI 必须同版本，否则会出现"本地已格式化、CI 仍报 diff"。
 
 ## 构建加速开关
 
@@ -251,11 +251,11 @@ xvfb-run -a -s '-screen 0 1600x1000x24' \
 推 `v*` tag 或手动触发 `.github/workflows/pack-release.yml`，三平台各自出包；矩阵与体积说明见 [packaging.md](packaging.md)。本地出包需先构建 `plotscope-gui plotscope`：
 
 ```bash
-tools/pack-appimage.sh build dist                    # Linux AppImage
-tools/pack-deb.sh      build dist                    # Linux deb
-tools/pack-linux.sh    build dist                    # Linux 便携 tar.gz
-powershell -File tools\pack-windows.ps1 -BuildDir build -OutDir dist
-tools/pack-macos.sh    build dist                    # macOS
+tools/pack/pack-appimage.sh build dist                    # Linux AppImage
+tools/pack/pack-deb.sh      build dist                    # Linux deb
+tools/pack/pack-linux.sh    build dist                    # Linux 便携 tar.gz
+powershell -File tools\pack\pack-windows.ps1 -BuildDir build -OutDir dist
+tools/pack/pack-macos.sh    build dist                    # macOS
 ```
 
 ## 设置存储

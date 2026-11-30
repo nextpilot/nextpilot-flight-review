@@ -6,7 +6,7 @@ include(GNUInstallDirs)
 # ---------------- 三方库版本与源码镜像：本文件是唯一源 ----------------
 #
 # 版本、镜像 URL、sha256 全部写在这里。仓库不再有外部版本清单文件
-# （原 deps-version.json 的 packages 段已并进来，toolchains 段归 tools/ps-setup.py）。
+# （原 deps-version.json 的 packages 段已并进来，toolchains 段归 tools/setup/setup.py）。
 #
 # 每行 "<url>|<sha256>"：gitee 归档 zip 与 GitHub tar.gz 内容不同、哈希不同，
 # 而 CMake 的 URL_HASH 只接受单值，所以用 _ps_pick_mirror() 逐个探测下载 +

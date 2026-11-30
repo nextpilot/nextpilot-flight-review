@@ -24,7 +24,7 @@
 - 测试：根 `tests/`（`ctest`，fixture 在 `tests/fixture/`）
 - Rust 内核：`src/contrib/data/common/dataset/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
 - 第三方锁版本库：`src/3rdparty`（lua / saribbon / ads / mavlink）
-- 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/ps-setup.py install` 生成）
+- 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/setup/setup.py install` 生成）
 
 ## 2. 文档边界
 
@@ -43,14 +43,15 @@
 推之前必须过门禁，权威口径见 [`docs/develop/push-gate.md`](docs/develop/push-gate.md)。一条命令：
 
 ```bash
-tools/ci/local-preflight.sh          # quick：格式 / 脚本 / workflow / mypy / 重排告警
-tools/ci/local-preflight.sh --full   # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch-guard
+tools/ci/preflightcheck.sh --stage push   # 推前：格式 / 脚本 / workflow / mypy / 重排告警
+tools/ci/preflightcheck.sh --stage ci    # 全量：加 构建 + ctest + tidy + arch-guard
 ```
 
-- **基准统一 `origin/main`**：先 `git fetch origin && git rebase origin/main`。不允许在旧 base 上推送，否则改动行口径与 CI 不一致。
-- **启用 hook**：`python3 tools/ps-setup.py install` 在仓库存在 `.githooks` 时自动注册；`python3 tools/ps-setup.py mount` 只注册 hook，状态用 `check` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `python3 tools/ps-setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
+- **阶段即模式**：`--stage develop` 本地手动，`commit` 对应 pre-commit，`push` 对应 pre-push，`ci` 对应 CI；不再有独立档位。
+- **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；本地手动跑默认 `scope=worktree`，可用 `--scope <rev>` 指定。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。
+- **启用 hook**：`python3 tools/setup/setup.py install` 在仓库存在 `.githooks` 时自动注册；`python3 tools/setup/setup.py mount` 只注册 hook，状态用 `check` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
 - 改动符合 `src/AGENTS.md` 的目录、依赖与层级边界；新增 include 不跨越依赖矩阵；UI 遵守主题硬约束。
 - 新模块/扩展有对应测试；改 UI 做 GUI 冒烟。
 - **三条硬禁令**：不整文件重排；不放宽门禁换绿（不改断言、删测试、加 `#ifdef` 绕守卫、调 `.clang-tidy` 白名单）；不用 `--no-verify`、不 force-push `main`。
-- **CI 绿 ≠ 可合**：主线合并前还要本地 `--full`（含合并后状态）+ PR 最后一轮 CI 绿 + 四步门禁 + owner 点头。
+- **CI 绿 ≠ 可合**：主线合并前还要本地 `--stage ci`（含合并后状态）+ PR 最后一轮 CI 绿 + 四步门禁 + owner 点头。
 - 文档归位正确：成熟指南在 `docs/develop/`，长期规划在 `docs/roadmap/`；任务跟踪在 gitee issue。

@@ -1,7 +1,7 @@
 # 开发环境门禁（configure 期一次，幂等）
 #
 # 分工：判定、补装缺失组件、复查、环境变量、Qt 发现、Git hooks、ccache 实测全部在
-# tools/ps-setup.py 的 `prepare` 里写一份（与 doctor 同一口径），输出一份 JSON。
+# tools/setup/setup.py 的 `prepare` 里写一份（与 doctor 同一口径），输出一份 JSON。
 # CMake 只做"落地"，四件事：
 #   1. 把 JSON 的 env{} 写进本进程环境（PATH / PS_DEPS_ROOT / PS_QT_DIR /
 #      CMAKE_PREFIX_PATH / CCACHE_DIR / LD_LIBRARY_PATH）；
@@ -35,8 +35,8 @@ endif()
 set(PS_QT_DIR "" CACHE PATH "Qt 前缀（-D 优先，其次环境变量 PS_QT_DIR / QTDIR / CMAKE_PREFIX_PATH，最后自动发现）")
 set(CCACHE_DIR "" CACHE PATH "ccache 缓存目录（-D 优先，其次环境变量；缺省 <PS_DEPS_ROOT>/caches/ccache）")
 
-# 调 ps-setup.py prepare：系统里有 python 就直接跑内核；没有就走薄壳
-# （tools/ps-setup.bat / .sh，自己下受管解释器再 exec 内核），小白机器也能走通。
+# 调 setup.py prepare：系统里有 python 就直接跑内核；没有就走薄壳
+# （tools/setup/windows.bat / ubunt.sh，自己下受管解释器再 exec 内核），小白机器也能走通。
 # 结论写文件、CMake 读文件：stdout/stderr 只留给人看，日志与 JSON 不抢同一条流。
 function(_ps_prepare out_json out_log)
     set(_ps_json_file "${CMAKE_BINARY_DIR}/ps-env.json")
@@ -61,17 +61,17 @@ function(_ps_prepare out_json out_log)
     endif()
     find_program(_ps_py NAMES python3 python QUIET)
     if(_ps_py)
-        set(_ps_cmd "${_ps_py}" "${CMAKE_SOURCE_DIR}/tools/ps-setup.py" ${_args})
-    elseif(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/tools/ps-setup.bat")
-        set(_ps_cmd "${CMAKE_SOURCE_DIR}/tools/ps-setup.bat" ${_args})
-    elseif(EXISTS "${CMAKE_SOURCE_DIR}/tools/ps-setup.sh")
+        set(_ps_cmd "${_ps_py}" "${CMAKE_SOURCE_DIR}/tools/setup/setup.py" ${_args})
+    elseif(WIN32 AND EXISTS "${CMAKE_SOURCE_DIR}/tools/setup/windows.bat")
+        set(_ps_cmd "${CMAKE_SOURCE_DIR}/tools/setup/windows.bat" ${_args})
+    elseif(EXISTS "${CMAKE_SOURCE_DIR}/tools/setup/ubunt.sh")
         find_program(_ps_bash NAMES bash sh QUIET)
         if(NOT _ps_bash)
-            message(FATAL_ERROR "[dev-env] 未找到 python/bash，无法执行 tools/ps-setup.sh prepare")
+            message(FATAL_ERROR "[dev-env] 未找到 python/bash，无法执行 tools/setup/ubunt.sh prepare")
         endif()
-        set(_ps_cmd "${_ps_bash}" "${CMAKE_SOURCE_DIR}/tools/ps-setup.sh" ${_args})
+        set(_ps_cmd "${_ps_bash}" "${CMAKE_SOURCE_DIR}/tools/setup/ubunt.sh" ${_args})
     else()
-        message(FATAL_ERROR "[dev-env] 未找到 python3，也没有 tools/ps-setup 薄壳，无法执行 ps-setup prepare")
+        message(FATAL_ERROR "[dev-env] 未找到 python3，也没有 tools/setup 薄壳，无法执行 setup prepare")
     endif()
     file(REMOVE "${_ps_json_file}")
     execute_process(
@@ -85,7 +85,7 @@ function(_ps_prepare out_json out_log)
         message(FATAL_ERROR
             "[dev-env] ps-setup prepare 没写出结论（${_ps_json_file} 不存在，返回 ${_ps_rc}）：\n"
             "${_ps_out}${_ps_err}\n"
-            "[dev-env] 手动跑一次看完整输出：python3 tools/ps-setup.py prepare")
+            "[dev-env] 手动跑一次看完整输出：python3 tools/setup/setup.py prepare")
     endif()
     file(READ "${_ps_json_file}" _ps_json)
     set(${out_json} "${_ps_json}" PARENT_SCOPE)
@@ -152,7 +152,7 @@ if(NOT _ps_ok)
     message(FATAL_ERROR
         "[dev-env] 开发环境门禁未通过${_ps_missing_text}${_ps_hook_text}\n"
         "[dev-env] ps-setup prepare 输出尾部：\n${_ps_log}\n"
-        "[dev-env] 手动修复：python3 tools/ps-setup.py doctor（逐项给实测/要求/落点/修法）")
+        "[dev-env] 手动修复：python3 tools/setup/setup.py doctor（逐项给实测/要求/落点/修法）")
 endif()
 
 # ---- 3) Qt 前缀：固化进缓存 + 注入前缀链 ----
@@ -162,7 +162,7 @@ if(_ps_qt_path STREQUAL "")
         "[dev-env] 已按顺序找过：CMakeCache/env（PS_QT_DIR、QTDIR、CMAKE_PREFIX_PATH）→ "
         "受管前缀 ${_ps_root}/toolchain → 常见安装根 → 包管理器。\n"
         "[dev-env] 修法一：cmake -DPS_QT_DIR=<Qt 前缀，如 D:/program/Qt/6.8.3/msvc2022_64> ...\n"
-        "[dev-env] 修法二：python3 tools/ps-setup.py install qt")
+        "[dev-env] 修法二：python3 tools/setup/setup.py install qt")
 endif()
 if(NOT _ps_qt_src STREQUAL "cache")
     set(PS_QT_DIR "${_ps_qt_path}" CACHE PATH "Qt 前缀（ps-setup prepare 自动发现，可用 -D 覆盖）" FORCE)

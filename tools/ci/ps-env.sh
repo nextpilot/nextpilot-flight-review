@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# 平台与工具定位：tools/format.sh、tools/ci/local-preflight.sh 共用。
+# 平台与工具定位：tools/ci/format.sh、tools/ci/local-preflight.sh 共用。
 #
 # Windows 的 hook 运行在 MSYS sh，PATH 与 Linux 不同；平台差异集中在本文件。
 #

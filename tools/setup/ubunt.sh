@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# ps-setup.sh — Linux 薄壳，由 gen-shell 生成，勿手改。
-# 找到 Python 就把参数原样交给 ps-setup.py。
-# 改 Python 版本后重跑：python3 tools/ps-setup.py gen-shell
+# ubunt.sh — Linux 薄壳，由 gen-shell 生成，勿手改。
+# 找到 Python 就把参数原样交给 setup.py。
+# 改 Python 版本后重跑：python3 tools/setup/setup.py gen-shell
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PS_DEPS_ROOT="${PS_DEPS_ROOT:-$HOME/.ps-deps}"
-TOOL_PY="$ROOT/tools/ps-setup.py"
+TOOL_PY="$ROOT/tools/setup/setup.py"
 
 log() { echo "[ps-setup] $*"; }
 

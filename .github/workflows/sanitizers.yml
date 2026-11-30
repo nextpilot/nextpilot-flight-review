@@ -48,8 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies

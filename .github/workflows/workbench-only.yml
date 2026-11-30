@@ -32,8 +32,8 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies
@@ -98,4 +98,4 @@ jobs:
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
       - name: 工作台守卫
-        run: bash tools/ci/workbench-guard.sh
+        run: python3 tools/ci/check-workbench-guard.py

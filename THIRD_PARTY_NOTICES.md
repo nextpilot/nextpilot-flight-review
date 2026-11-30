@@ -4,7 +4,7 @@
 
 发布包（AppImage / deb / tar.gz / NSIS 安装器 / macOS DMG）内一并附带本文件与 `licenses/` 目录，
 目录下是各第三方组件的完整许可文本。**改依赖时要同步这张表**：加组件就加一行 + 一份文本，
-删组件就删行（`tools/ci/check-licenses.sh` 会拦住“表里有、包里没有”的漂移）。
+删组件就删行（`tools/ci/check-licenses.py` 会拦住“表里有、包里没有”的漂移）。
 
 ## 运行时组件
 
@@ -38,5 +38,5 @@
 
 ## 只在构建期出现、不随产品分发的工具
 
-`ps-setup.py` 管理的工具链（CMake / Ninja / ccache / Rust / Python / actionlint）、
+`setup.py` 管理的工具链（CMake / Ninja / ccache / Rust / Python / actionlint）、
 `tools/codegen` 的生成脚本、CI 用的 GitHub Actions 均只在构建期使用，不进入发布包。

@@ -12,7 +12,7 @@ name: pack-release
 #   3. Manual workflow_dispatch -> same as a tag, but with a manually chosen ref.
 #
 # NOTE: This is GitHub Actions configuration. The Gitee primary repository does not run it;
-#   the repo must also be mirrored to GitHub (or run tools/pack-*.sh locally).
+#   the repo must also be mirrored to GitHub (or run tools/pack/pack-*.sh locally).
 #   Gitee pushes sync to GitHub, so pushing the marked branch triggers this workflow.
 #   Each job builds on its native runner: macOS packages can only be produced on macOS,
 #   and the Windows installer must be built with windeployqt on Windows.
@@ -49,8 +49,8 @@ jobs:
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
@@ -102,10 +102,10 @@ jobs:
         run: cmake --build build --target plotscope-gui plotscope -j"$(nproc)"
 
       - name: Build AppImage
-        run: bash tools/pack-appimage.sh build dist "$QT_ROOT_DIR"
+        run: bash tools/pack/pack-appimage.sh build dist "$QT_ROOT_DIR"
 
       - name: Build DEB package
-        run: bash tools/pack-deb.sh build dist
+        run: bash tools/pack/pack-deb.sh build dist
 
       - name: Smoke test - AppImage CLI
         run: |
@@ -194,8 +194,8 @@ jobs:
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
@@ -256,7 +256,7 @@ jobs:
       - name: Build installer and portable archive
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File tools/pack-windows.ps1 `
+          powershell -ExecutionPolicy Bypass -File tools/pack/pack-windows.ps1 `
             -BuildDir build -QtDir "$env:QT_ROOT_DIR" -OutDir dist
 
       - name: Smoke test - silent install
@@ -360,8 +360,8 @@ jobs:
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
@@ -401,7 +401,7 @@ jobs:
           # QT_ROOT_DIR is already an absolute path containing clang_64 (install-qt-action v4);
           # do not prepend $(pwd)/ or append /macos.
           # CMAKE_OSX_ARCHITECTURES is pinned to the runner's own architecture so the .app is a
-          # single-arch binary the matching Mac can launch; tools/pack-macos.sh names the DMG
+          # single-arch binary the matching Mac can launch; tools/pack/pack-macos.sh names the DMG
           # after `uname -m`, so the two legs produce arm64 / x86_64 files.
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -422,7 +422,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: bash tools/pack-macos.sh build dist "$QT_ROOT_DIR"
+        run: bash tools/pack/pack-macos.sh build dist "$QT_ROOT_DIR"
 
       - name: Smoke test - DMG CLI
         run: |

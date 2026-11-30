@@ -11,6 +11,7 @@
 
 .gitattributes text eol=lf
 .githooks/* text eol=lf
+.github/scripts/* text eol=lf
 *.sh text eol=lf
 *.bash text eol=lf
 *.py text eol=lf

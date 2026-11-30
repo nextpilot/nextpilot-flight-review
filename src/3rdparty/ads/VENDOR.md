@@ -28,16 +28,16 @@
 
 ## 基线自检
 
-本目录由 `tools/ci/check-vendoring.sh --lib ads` 强制校验，清单是 `vendor.sha256`（由 `--gen` 生成，勿手改）：
+本目录由 `tools/ci/check-vendoring.py --lib ads` 强制校验，清单是 `vendor.sha256`（由 `--gen` 生成，勿手改）：
 
 ```bash
-tools/ci/check-vendoring.sh --lib ads           # 离线，只算本地哈希
-tools/ci/check-vendoring.sh --lib ads --gen     # 联网取基线 tarball，重算清单
+tools/ci/check-vendoring.py --lib ads           # 离线，只算本地哈希
+tools/ci/check-vendoring.py --lib ads --gen     # 联网取基线 tarball，重算清单
 ```
 
 失败条件：文件与基线不同且未登记、新增文件未登记、补丁被上游内容覆盖、清单与本文基线不一致。
 
-校验在两个地方跑：`tools/ci/local-preflight.sh` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `ads-vendoring` workflow。
+校验在两个地方跑：`tools/ci/preflightcheck.py` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `ads-vendoring` workflow。
 
 ## 本地补丁
 
@@ -49,7 +49,7 @@ tools/ci/check-vendoring.sh --lib ads --gen     # 联网取基线 tarball，重�
 
 ## 升级步骤
 
-1. 改本节顶部的基线提交，跑 `tools/ci/check-vendoring.sh --lib ads --gen` 重算清单；`--gen` 会把「既有差异但本文未记载」的文件直接报错，先补台账再重跑。
+1. 改本节顶部的基线提交，跑 `tools/ci/check-vendoring.py --lib ads --gen` 重算清单；`--gen` 会把「既有差异但本文未记载」的文件直接报错，先补台账再重跑。
 2. 覆盖 `src/`、`cmake/modules/`、`README.md`、`.clang-format`、`.gitignore`、`LICENSE`、`gnu-lgpl-v2.1.md`。
 3. **不要覆盖 `CMakeLists.txt`**（本仓重写）。若上游 `src/` 新增文件（例如新的平台实现），同步更新其 `file(GLOB)` 与 Linux 源列表。
 4. 重放「本地补丁」表；已在上游合并的条目删除，并同步删掉清单里的 `patch` 行（跑 `--gen`）。

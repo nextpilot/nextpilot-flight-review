@@ -1,12 +1,12 @@
-﻿# ps-setup.ps1 — Windows 薄壳，由 gen-shell 生成，勿手改。
-# 找到 Python 就把参数原样交给 ps-setup.py。
-# ExecutionPolicy 拦 .ps1 时：powershell -ExecutionPolicy Bypass -File tools\ps-setup.ps1
-# 或直接用 tools\ps-setup.bat。
-# 改 Python 版本后重跑：python3 tools/ps-setup.py gen-shell
+﻿# windows.ps1 — Windows 薄壳，由 gen-shell 生成，勿手改。
+# 找到 Python 就把参数原样交给 setup.py。
+# ExecutionPolicy 拦 .ps1 时：powershell -ExecutionPolicy Bypass -File tools\setup\windows.ps1
+# 或直接用 tools\setup\windows.bat。
+# 改 Python 版本后重跑：python3 tools/setup/setup.py gen-shell
 $ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$RepoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
 $DepsRoot = if ($env:PS_DEPS_ROOT) { $env:PS_DEPS_ROOT } else { "$env:USERPROFILE\.ps-deps" }
-$ToolPy = Join-Path $RepoRoot "tools\ps-setup.py"
+$ToolPy = Join-Path $RepoRoot "tools\setup\setup.py"
 $File = "cpython-3.12.12+20251014-x86_64-pc-windows-msvc-install_only.tar.gz"
 $Sha = "2d670beb3b930d30e3a13cc909923a001dbdfcb5537692d5da40b6b41643ce1c"
 $Tag = "20251014"

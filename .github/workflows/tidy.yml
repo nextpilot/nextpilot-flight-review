@@ -24,8 +24,8 @@ on:
       - '**/*.hpp'
       - '**/*.hxx'
       - '.clang-tidy'
-      - 'tools/clang-tidy-diff-gate.py'
-      - 'tools/ci/resolve-base.sh'
+      - 'tools/ci/check-clang-tidy.py'
+      - '.github/scripts/resolve-base.sh'
       - '.github/workflows/tidy.yml'
   pull_request:
     branches: [main]
@@ -37,8 +37,8 @@ on:
       - '**/*.hpp'
       - '**/*.hxx'
       - '.clang-tidy'
-      - 'tools/clang-tidy-diff-gate.py'
-      - 'tools/ci/resolve-base.sh'
+      - 'tools/ci/check-clang-tidy.py'
+      - '.github/scripts/resolve-base.sh'
       - '.github/workflows/tidy.yml'
   workflow_dispatch:
 
@@ -77,7 +77,7 @@ jobs:
         id: changed
         run: |
           set -euo pipefail
-          BASE="$(tools/ci/resolve-base.sh \
+          BASE="$(.github/scripts/resolve-base.sh \
             "${{ github.event_name }}" "${{ github.base_ref }}" \
             "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
           echo "base = $BASE"
@@ -107,8 +107,8 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node tools/ci/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node tools/ci/toolchain-ver.cjs rust)"
+            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
           } >> "$GITHUB_ENV"
 
       - name: Install Qt
@@ -162,8 +162,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # 存量不计、新增阻断。脚本自己解析 diff 的新增行号与 warning 行号的交集，
           # 有交集才 exit 1——报的是你这次新写的那一行，不是历史欠账。
-          python3 tools/clang-tidy-diff-gate.py \
-            --log "$LOG" --base "${{ steps.changed.outputs.base }}" 
+          python3 tools/ci/check-clang-tidy.py \
+            --log "$LOG" --scope "branch:${{ steps.changed.outputs.base }}" 
 
       - name: Upload clang-tidy log
         if: always() && steps.changed.outputs.files != ''

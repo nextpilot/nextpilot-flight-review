@@ -106,7 +106,7 @@ VSCode 没有"领域数据 + 绘图内核"这一层；它的 `vs/editor` 是可�
 
 **D5 开关改名 `PS_WORKBENCH_ONLY` → `PS_WORKBENCH_ONLY`？**
 
-- 推荐：改。牵动 `src/CMakeLists.txt`、`assembly`、`app`、`tests/CMakeLists.txt`、`tools/ci/workbench-guard.sh`、`local-preflight.sh`、`.github/workflows/workbench-only.yml`、文档共约 20 处，单独立一笔提交。
+- 推荐：改。牵动 `src/CMakeLists.txt`、`assembly`、`app`、`tests/CMakeLists.txt`、`tools/ci/check-workbench-guard.py`、`preflightcheck.py`、`.github/workflows/workbench-only.yml`、文档共约 20 处，单独立一笔提交。
 
 **D6 装配类 `MainWindow` 是否改名 `Workbench`？**
 
@@ -120,4 +120,4 @@ VSCode 没有"领域数据 + 绘图内核"这一层；它的 `vs/editor` 是可�
 3. **libs 归层**：`foundation/instantiation` → `base`；`command/intent/context/registry/uischema/widget` → `platform`；`workbench`（接口） → `workbench/common`；D1 决策落地。
 4. **出 src / 改名**：D3、D4 落地；D5 开关改名；文档（`docs/develop/layers.md`、各 `AGENTS.md`、`vscode-alignment.md`）同步。
 
-每笔都要求：`local-preflight` FAIL=0、工作台（bare workbench）ctest 全绿、全量 `plotscope` + `plotscope-gui` 编译通过。
+每笔都要求：`preflightcheck.py --stage push` FAIL=0、工作台（bare workbench）ctest 全绿、全量 `plotscope` + `plotscope-gui` 编译通过。

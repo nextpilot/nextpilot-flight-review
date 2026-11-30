@@ -3,8 +3,8 @@
 首次搭建环境（工具链体检 + Qt + ccache 全部就位）：
 
 ```bash
-python3 tools/ps-setup.py check     # 只体检
-python3 tools/ps-setup.py install   # 补齐并写入 shell 变量
+python3 tools/setup/setup.py check     # 只体检
+python3 tools/setup/setup.py install   # 补齐并写入 shell 变量
 ```
 
 跑完新开终端即可；没跑脚本的机器仍按下文手工带 `LD_LIBRARY_PATH`。
@@ -42,14 +42,14 @@ cmake --build build -j"${PS_JOBS:-$(nproc)}" && ctest --test-dir build --output-
 **编译缓存**。先跑一次环境脚本，把 ccache 装到持久目录 `~/.ps-deps/` 并写进 `~/.bashrc`、`~/.profile`：
 
 ```bash
-python3 tools/ps-setup.py install  # 安装/更新，幂等
-python3 tools/ps-setup.py check    # 只看状态
-python3 tools/ps-setup.py uninstall all --force   # 卸载受管工具链（env / hooks 保留）
+python3 tools/setup/setup.py install  # 安装/更新，幂等
+python3 tools/setup/setup.py check    # 只看状态
+python3 tools/setup/setup.py uninstall all --force   # 卸载受管工具链（env / hooks 保留）
 ```
 
 之后新开终端，cmake configure 会打印 `[ccache] 已启用`。configure 时自动探测 ccache 并写入 `CMAKE_CXX_COMPILER_LAUNCHER`，探测不到则静默退化为直连编译器。
 
-**路径不在仓库里写死**：`CMakeLists.txt` 只用裸 `find_program(ccache)`，搜索范围由 shell 的 `PATH` 决定。换机器、换 HOME、多套工具链都不要改仓库，重跑一次 `tools/ps-setup.py` 即可，CMake 侧零改动。
+**路径不在仓库里写死**：`CMakeLists.txt` 只用裸 `find_program(ccache)`，搜索范围由 shell 的 `PATH` 决定。换机器、换 HOME、多套工具链都不要改仓库，重跑一次 `tools/setup/setup.py` 即可，CMake 侧零改动。
 
 缓存容量与命中率：
 

@@ -15,12 +15,13 @@ import zipfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(TOOLS))
+SETUP = TOOLS / "setup"
+sys.path.insert(0, str(SETUP))
 
 
 def load_ps_setup():
-    """文件名带连字符，常规 import 不行；按路径载入并登记进 sys.modules（dataclass 需要）。"""
-    spec = importlib.util.spec_from_file_location("ps_setup", TOOLS / "ps-setup.py")
+    """按路径载入并登记进 sys.modules（dataclass 需要）。"""
+    spec = importlib.util.spec_from_file_location("ps_setup", SETUP / "setup.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules["ps_setup"] = mod
@@ -114,7 +115,7 @@ class LazyLoadTest(unittest.TestCase):
         import subprocess
 
         r = subprocess.run(
-            [sys.executable, str(TOOLS / "ps-setup.py"), "--help"], capture_output=True, text=True, timeout=30
+            [sys.executable, str(SETUP / "setup.py"), "--help"], capture_output=True, text=True, timeout=30
         )
         self.assertEqual(r.returncode, 0)
 

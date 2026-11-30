@@ -5,8 +5,8 @@
 不要手装 Qt / Rust / Ninja 到系统里。用受管环境：
 
 ```bash
-tools/ps-setup.sh install      # Linux/macOS；Windows 用 tools\ps-setup.bat install
-tools/ps-setup.sh check        # 体检；缺件按提示补
+tools/setup/ubunt.sh install      # Linux/macOS；Windows 用 tools\setup\windows.bat install
+tools/setup/ubunt.sh check        # 体检；缺件按提示补
 ```
 
 装完新开终端（或 source `~/.ps-deps/env.sh`），再 `cmake --preset default`。
@@ -24,16 +24,16 @@ tools/ps-setup.sh check        # 体检；缺件按提示补
 ## 推送前
 
 ```bash
-bash tools/ci/local-preflight.sh          # quick：格式、脚本、workflow、mypy、许可台账
-bash tools/ci/local-preflight.sh --full   # 改 C++ 或推分支前：双构建 + ctest + clang-tidy 增量
+tools/ci/preflightcheck.sh --stage push   # 推前：格式、脚本、workflow、mypy、许可台账
+tools/ci/preflightcheck.sh --stage ci    # 全量：双构建 + ctest + clang-tidy 增量
 ```
 
-`pre-push` hook 会自动跑 quick；`SKIP_PREFLIGHT=1` 只用于删除分支这类不碰代码的操作。
+`pre-push` hook 会自动跑 `--stage push`；`SKIP_PREFLIGHT=1` 只用于删除分支这类不碰代码的操作。
 
 ## 改动面约定
 
 - `src/3rdparty/**` 是 vendored 上游代码：改它必须登记进该库的 `VENDOR.md` 并跑
-  `tools/ci/check-vendoring.sh --lib <lib> --gen`，否则 CI 的 vendoring 门禁会红
+  `tools/ci/check-vendoring.py --lib <lib> --gen`，否则 CI 的 vendoring 门禁会红
 - 打包脚本改动会在 PR 上跑 `pack-dryrun`（Linux 干跑）；三平台回归推
   `*-workflow-packaging` 分支跑 `pack-release`
 - 新增第三方组件：更新 `THIRD_PARTY_NOTICES.md` 并把许可文本放进 `licenses/`

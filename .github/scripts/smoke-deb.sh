@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # deb 干净容器冒烟：在官方 ubuntu:22.04 里 apt 安装，再跑 CLI 与离屏 GUI。
 #
-# 用法：tools/ci/smoke-deb.sh <deb 文件> [full|minimal]
+# 用法：.github/scripts/smoke-deb.sh <deb 文件> [full|minimal]
 #   第 2 参数省略时按完整产品（CLI 无参打印用法）冒烟；工作台模式传 minimal，
 #   改用 plotscope-minimal 的实际无头判据（--contributions / --smoke）。
 #
