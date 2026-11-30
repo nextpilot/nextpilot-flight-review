@@ -189,7 +189,7 @@ else
     for f in "${!ADD[@]}"; do
         A="${ADD[$f]:-0}"
         W="${WADD[$f]:-0}"
-        if grep -qxF "$f" tools/ci/reflow-allowlist.txt; then
+        if grep -qxF "$f" tools/ci/bulk-reformat-allowlist.txt; then
             continue
         fi
         if [ "$A" -gt 200 ] && [ "$A" -gt $((3 * (W + 1))) ]; then
