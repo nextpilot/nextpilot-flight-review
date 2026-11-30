@@ -48,7 +48,7 @@ def main() -> int:
 
     # workbench/contrib 是 VSCode 内建贡献点，合法；只有 src/contrib 业务层才是硬线。
     for path, no, line in scan(MINIMAL, "contrib/"):
-        text = str(path)
+        text = path.as_posix()
         if "workbench/contrib/" in text or "workbench/contrib" in line:
             continue
         if text.startswith("src/minimal/workbench/") and (
