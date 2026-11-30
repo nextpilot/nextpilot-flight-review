@@ -32,7 +32,7 @@ echo "OK: configure + 守卫通过"
 echo "=== [2/3] 空工作台 plotscope-minimal 独立构建 + 冒烟 ==="
 cmake --build "${WORK}" -j4 --target plotscope-minimal > /tmp/ps_arch_bare.log 2>&1 || {
     echo "FAIL: plotscope-minimal 构建失败"; tail -30 /tmp/ps_arch_bare.log; exit 1; }
-BARE_BIN="${WORK}/src/product/minimal/plotscope-minimal"
+BARE_BIN="${WORK}/src/code/electron-browser/workbench/plotscope-minimal"
 [[ -x "${BARE_BIN}.exe" ]] && BARE_BIN="${BARE_BIN}.exe"
 QT_QPA_PLATFORM=offscreen PATH="${QT_PREFIX}/bin:${PATH}" timeout 15 "${BARE_BIN}" --smoke \
     > /tmp/ps_arch_bare_run.log 2>&1 || {

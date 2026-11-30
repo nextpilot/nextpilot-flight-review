@@ -19,7 +19,7 @@ detect_product_bins() {
   local build_dir="$1"
   local full_gui="$build_dir/src/product/assembly/plotscope-gui"
   local full_cli="$build_dir/src/product/plotscope"
-  local min_bin="$build_dir/src/product/minimal/plotscope-minimal"
+  local min_bin="$build_dir/src/code/electron-browser/workbench/plotscope-minimal"
 
   # stage/AppDir 里的可执行名恒定，AppRun/desktop/deb wrapper 都按这两个名字引用。
   GUI_NAME=plotscope-gui
