@@ -1,39 +1,29 @@
 #include "ReportModule.h"
 
-#include "ExtensionRegistration.h"
-#include "workbench/common/contributions/Contribution.h"
 #include "IReportExportHost.h"
 #include "InstantiationService.h"
 
-using nextpilot::plotscope::instantiation::InstantiationService;
+namespace nextpilot::plotscope::report {
 
-ExtensionDescription ReportModule::extensionDescription()
+using nextpilot::plotscope::instantiation::InstantiationService;
+using nextpilot::plotscope::workbench::ContributesDoc;
+using nextpilot::plotscope::workbench::ExtensionDescription;
+using nextpilot::plotscope::workbench::IWorkbenchContribution;
+using nextpilot::plotscope::workbench::RibbonGroupDecl;
+using nextpilot::plotscope::workbench::RibbonPageDecl;
+using nextpilot::plotscope::workbench::UiAction;
+
+ExtensionDescription ReportModule::description()
 {
     ExtensionDescription d;
     d.identifier = QStringLiteral("mod.report");
     d.name = QStringLiteral("报告模块");
     d.version = QStringLiteral("1.0");
     d.isBuiltin = true;
-    d.activationEvents = {QStringLiteral("*")};
-    return d;
-}
+    d.activationEvents = {QStringLiteral("onStartupFinished")};
+    d.contributes.owner = d.identifier;
 
-ExtensionDescription ReportModule::description() const { return extensionDescription(); }
-
-IWorkbenchContribution *ReportModule::create() { return new ReportModule(); }
-
-void ReportModule::initialize(InstantiationService &services)
-{
-    // headless 没有实现（导出要 Qt Widgets），取不到就跳过：report.export 不出现。
-    m_host = services.getService<nextpilot::plotscope::report::IReportExportHost>(QStringLiteral("report.exportHost"));
-    if (m_host)
-        m_host->install();
-}
-
-ContributesDoc ReportModule::contributes() const
-{
     // A8b-M2：声明式数据（单一通道）。「报告」页 = "导出"组：一键导出 PDF。
-    using namespace nextpilot::plotscope::workbench;
     ContributesDoc c;
     c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.report"), QStringLiteral("报告"), 7});
     c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.report.export"), QStringLiteral("导出"),
@@ -46,16 +36,25 @@ ContributesDoc ReportModule::contributes() const
     a.large = true;
     a.order = 0;
     c.actions.append(a);
-    return c;
+    d.contributes = c;
+    return d;
 }
 
-void ReportModule::onDetach()
+IWorkbenchContribution *ReportModule::create() { return new ReportModule(); }
+
+void ReportModule::initialize(InstantiationService &services)
+{
+    // headless 没有实现（导出要 Qt Widgets），取不到就跳过：report.export 不出现。
+    m_host = services.accessor().get(kReportExportHostId);
+    if (m_host)
+        m_host->install();
+}
+
+void ReportModule::dispose()
 {
     if (m_host)
         m_host->uninstall();
+    m_host = nullptr;
 }
 
-#include "ReportModule.moc"
-
-// 编译期自注册：新增报告模块无需改 App / 宿主。
-PS_REGISTER_EXTENSION(ReportModule)
+} // namespace nextpilot::plotscope::report
