@@ -53,7 +53,8 @@ int main(int argc, char *argv[])
         ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
         auto *page = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
         CHECK(page != nullptr);
-        auto *editor = qobject_cast<settings::SettingsEditorWidget *>(page);
+        settings::SettingsEditorWidget *editor = nullptr;
+        editor = qobject_cast<settings::SettingsEditorWidget *>(page);
         CHECK(editor != nullptr);
         CHECK(editor->visibleSettingCount() > 0);
         editor->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));

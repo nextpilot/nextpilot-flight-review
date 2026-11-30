@@ -127,7 +127,8 @@ int main(int argc, char *argv[])
                                   QStringLiteral("设置")};
     auto *settingsPage = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), settingsRef);
     CHECK(settingsPage != nullptr);
-    auto *settingsWidget = qobject_cast<settings::SettingsEditorWidget *>(settingsPage);
+    settings::SettingsEditorWidget *settingsWidget = nullptr;
+    settingsWidget = qobject_cast<settings::SettingsEditorWidget *>(settingsPage);
     CHECK(settingsWidget != nullptr);
     CHECK(settingsWidget->visibleSettingCount() > 0);
     settingsWidget->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));

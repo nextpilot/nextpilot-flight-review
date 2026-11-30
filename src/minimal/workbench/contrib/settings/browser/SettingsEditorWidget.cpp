@@ -112,7 +112,17 @@ int SettingsEditorWidget::visibleSettingCount() const
 void SettingsEditorWidget::setSettingValue(const QString &key, const QJsonValue &value)
 {
     m_svc.setUserValue(key, value);
-    rebuild(); // 刷新 ● 标记 / 来源层
+    // 只就地刷新该行的标记与来源层：控件写回发生在自己的信号回调里，
+    // 此时整表重建会 delete sender，Qt 明令禁止。行外的 refresh() 才走全量重建。
+    for (Row &row : m_rows)
+    {
+        if (row.key != key)
+            continue;
+        row.modifiedMarked = isModified(key);
+        row.keyLabel->setText(rowTitle(key, row.modifiedMarked));
+        row.sourceLabel->setText(firstSetLayer(key));
+        break;
+    }
     rebuildJson();
 }
 
@@ -238,8 +248,12 @@ bool SettingsEditorWidget::matchesFilter(const ConfigurationProperty &prop) cons
 
 void SettingsEditorWidget::rebuild()
 {
-    auto *formHost = m_scroll->widget();
-    delete formHost->layout();
+    // 整表重建用 takeWidget 一次性换掉宿主：旧宿主连同全部行控件一起 deleteLater，
+    // 不会出现“只 delete 布局、子控件变孤儿”的泄漏；也不在当前信号栈里同步销毁 sender。
+    if (auto *oldHost = m_scroll->takeWidget())
+        oldHost->deleteLater();
+    auto *formHost = new QWidget;
+    m_scroll->setWidget(formHost);
     auto *form = new QFormLayout(formHost);
     form->setContentsMargins(4, 4, 4, 4);
     m_rows.clear();
@@ -349,7 +363,18 @@ void SettingsEditorWidget::rebuild()
             resetBtn->setToolTip(QStringLiteral("恢复 %1 的默认值").arg(prop.key));
             connect(resetBtn, &QPushButton::clicked, this, [this, key = prop.key]() {
                 m_svc.reset(key);
-                rebuild();
+                // 同样不重建：只更新该行；Modified 过滤下已回默认的行直接隐藏。
+                for (Row &row : m_rows)
+                {
+                    if (row.key != key)
+                        continue;
+                    row.modifiedMarked = isModified(key);
+                    row.keyLabel->setText(rowTitle(key, row.modifiedMarked));
+                    row.sourceLabel->setText(firstSetLayer(key));
+                    if (m_modifiedOnly->isChecked())
+                        row.widget->setVisible(false);
+                    break;
+                }
                 rebuildJson();
             });
             lay->addWidget(resetBtn);
