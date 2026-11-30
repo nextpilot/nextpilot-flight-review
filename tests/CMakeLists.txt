@@ -47,6 +47,14 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
     set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # Workbench::startup 最小验收：命令层/服务容器由壳自建，入口不再手工装配。
+    add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
+    target_link_libraries(ps_test_workbench_startup PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_workbench_startup COMMAND ps_test_workbench_startup)
+    set_tests_properties(ps_workbench_startup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
     if(PS_BUILD_BARE AND TARGET ps_bare)
         add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)

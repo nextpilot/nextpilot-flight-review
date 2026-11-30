@@ -118,6 +118,8 @@ public:
     const nextpilot::plotscope::statusbar::StatusbarService &statusbarService() const { return m_statusbar; }
     nextpilot::plotscope::log::LogService &log() { return m_log; }
     const nextpilot::plotscope::log::LogService &log() const { return m_log; }
+    // startup() 自建的最小服务容器；build() 外部注入时为 nullptr。
+    nextpilot::plotscope::instantiation::InstantiationService *services() const { return m_ownedServices.get(); }
     void appendMessage(const QString &level, const QString &source, const QString &text,
                        const QString &locator = QString());
     void setCommandHooks(std::function<bool(const QString &, QString *)> invoke,
@@ -125,7 +127,11 @@ public:
     bool invokeCommand(const QString &commandId, QString *error = nullptr) const;
     bool evaluateWhen(const QString &when, const QHash<QString, QVariant> &extra = {}) const;
 
-    // 启动装配：建骨架、声明插槽、装载模块（GUI 模式）。
+    // 壳内启动：自己建最小命令层与服务容器，再走 build()。
+    // 对应 VSCode Workbench.startup() 的最小职责：服务容器 -> 命令/菜单 -> 部件。
+    // 产品级服务/扩展不在这里注册，由产品入口在 startup 前注入。
+    void startup();
+
     // 启动装配：建骨架、声明插槽、装载模块（GUI 模式）。
     // services / extensions 可为空（空工作台反证冒烟：零服务、零模块）；
     // 命令执行与菜单注册表必需（工作台自己也要派发动作）。
@@ -246,6 +252,11 @@ private:
 
     // 产品身份快照：装配层注入，工作台只读；不含任何产品分支判断。
     const nextpilot::plotscope::product::ProductConfiguration m_spec;
+    // startup() 自有的最小命令层与服务容器；build() 外部注入时保持空。
+    std::unique_ptr<nextpilot::plotscope::commands::CommandsRegistry> m_ownedCommandRegistry;
+    std::unique_ptr<nextpilot::plotscope::commands::CommandService> m_ownedCommandService;
+    std::unique_ptr<nextpilot::plotscope::workbench::MenuRegistry> m_ownedMenuRegistry;
+    std::unique_ptr<nextpilot::plotscope::instantiation::InstantiationService> m_ownedServices;
     // 服务面借用指针：命令执行归 CommandService、扩展生命周期归 IExtensionService。
     nextpilot::plotscope::commands::CommandService *m_commandService = nullptr;
     nextpilot::plotscope::workbench::IExtensionService *m_extensionService = nullptr;

@@ -202,6 +202,35 @@ void Workbench::declareViewToggleCommands()
     }
 }
 
+void Workbench::startup()
+{
+    // 组合根只启动一次：防止重复创建 owned 对象，或覆盖外部先调用 build() 的上下文。
+    if (m_ownedServices || m_commandService)
+        return;
+
+    using namespace nextpilot::plotscope::instantiation;
+
+    m_ownedCommandRegistry = std::make_unique<nextpilot::plotscope::commands::CommandsRegistry>();
+    m_ownedCommandService = std::make_unique<nextpilot::plotscope::commands::CommandService>(*m_ownedCommandRegistry);
+    m_ownedMenuRegistry = std::make_unique<nextpilot::plotscope::workbench::MenuRegistry>();
+    m_ownedServices = std::make_unique<nextpilot::plotscope::instantiation::InstantiationService>();
+
+    // 壳内服务由 startup 注册；产品服务留给后续 contribution 接入，壳不反向依赖产品。
+    m_ownedServices->registerSingleton(
+        QStringLiteral("vscode.configuration"), &m_configuration, QStringLiteral("workbench"), 1,
+        ServiceTypeTag<nextpilot::plotscope::configuration::ConfigurationService>::value());
+    // 对外统一按 IStatusbarService 取用，和 contribute/扩展读回面一致。
+    m_ownedServices->registerSingleton(QStringLiteral("vscode.statusbar"),
+                                       static_cast<nextpilot::plotscope::workbench::IStatusbarService *>(&m_statusbar),
+                                       QStringLiteral("workbench"), 1,
+                                       ServiceTypeTag<nextpilot::plotscope::workbench::IStatusbarService>::value());
+    m_ownedServices->registerSingleton(QStringLiteral("vscode.log"), &m_log, QStringLiteral("workbench"), 1,
+                                       ServiceTypeTag<nextpilot::plotscope::log::LogService>::value());
+
+    nextpilot::plotscope::workbench::registerWorkbenchActions(*m_ownedMenuRegistry, *m_ownedCommandRegistry);
+    build(m_ownedServices.get(), *m_ownedCommandService, nullptr, *m_ownedMenuRegistry);
+}
+
 void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService *services,
                       nextpilot::plotscope::commands::CommandService &commands,
                       nextpilot::plotscope::workbench::IExtensionService *extensions,
@@ -296,9 +325,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             services->registerSingleton(QStringLiteral("editor.readback"), static_cast<IEditorService *>(m_editor),
                                         QStringLiteral("core.workbench.shell"), 1,
                                         ServiceTypeTag<IEditorService>::value());
-            services->registerSingleton(
-                QStringLiteral("vscode.statusbar"), static_cast<IStatusbarService *>(&m_statusbar),
-                QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IStatusbarService>::value());
+            // startup() 已按 IStatusbarService 注册过时不再重复注册；同 id 重复会被容器拒绝。
+            if (!services->getServiceUnchecked(QStringLiteral("vscode.statusbar")))
+                services->registerSingleton(
+                    QStringLiteral("vscode.statusbar"), static_cast<IStatusbarService *>(&m_statusbar),
+                    QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IStatusbarService>::value());
             // 声明读回面在激活前就位：rebuild / declareViewToggleCommands 依赖它。
             setPanelReferenceContext(m_spec.defaultPanels, m_viewsService, m_editorService);
         }

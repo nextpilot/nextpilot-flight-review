@@ -72,5 +72,6 @@ void activate(IExtensionContext &ctx)
 - `platform/intent`、`uischema`、业务对象树 `RegistryTree` 已迁出壳。
 - `ProductConfiguration` 归 `platform/product`（VSCode `platform/product` 对位）。
 - `workbench/browser/shell` 已删除；服务按 `workbench/services/*` 归位。
+- `Workbench::startup()` 已接管最小命令层与服务容器；入口只保留产品身份与 `startup()`。
 - 下一步：把 `src/contrib` 的模块入口统一改成上面的 `ExtensionDescription + activate` 形态，
   组合根只保留 `IExtensionService::activateByEvent`。

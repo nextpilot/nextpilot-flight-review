@@ -11,10 +11,6 @@
 //                            warning/critical/fatal 计数，任一非零即非零退出。
 
 #include "Workbench.h"
-#include "commands/CommandService.h"
-#include "commands/CommandsRegistry.h"
-#include "platform/actions/common/MenuRegistry.h"
-#include "WorkbenchActions.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
 
@@ -99,16 +95,10 @@ int main(int argc, char *argv[])
     if (smoke)
         qInstallMessageHandler(smokeMessageHandler);
 
-    // 直接用 libs 层运行态：不走 ps_app（ps_app 会装配完整产品的模块与知识包）。
-    // 空工作台零服务装配：只有工作台自己的菜单面（骨架动作）与命令执行体。
-    nextpilot::plotscope::commands::CommandsRegistry commandRegistry;
-    nextpilot::plotscope::commands::CommandService commands(commandRegistry);
-    nextpilot::plotscope::workbench::MenuRegistry menus;
-    nextpilot::plotscope::workbench::registerWorkbenchActions(menus, commandRegistry);
-
-    // 组合根唯一持有 Workbench；壳内服务由 Workbench 自己持有，不再有 AppContext。
-    nextpilot::plotscope::workbench::Workbench window(spec, QString()); // 空路径 = 内存设置，不落盘
-    window.build(nullptr, commands, nullptr, menus);
+    // 组合根唯一持有 Workbench；命令层与服务容器由 Workbench::startup 自建。
+    // 空路径 = 内存设置，不落盘；空工作台不装配任何业务扩展。
+    nextpilot::plotscope::workbench::Workbench window(spec, QString());
+    window.startup();
 
     if (parser.isSet(contribOpt))
     {
