@@ -56,13 +56,19 @@ def excluded(rel: str) -> bool:
 
 def md_files(argv: list[str]) -> list[Path]:
     try:
+        # Windows 下 text=True 按 locale（GBK）解码 git 的 UTF-8 输出，
+        # 遇到中文/特殊字符路径直接 UnicodeDecodeError，stdout 变成 None。
+        # 必须显式钉 UTF-8；errors=replace 只兜底异常字节。
         out = subprocess.run(
             ["git", "-c", "core.quotePath=false", "ls-files", "*.md"],
             cwd=ROOT,
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
         ).stdout
+        out = out or ""
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:  # pragma: no cover
         print(f"[doc-links] 无法列出 markdown：{exc}", file=sys.stderr)
         raise SystemExit(2) from exc

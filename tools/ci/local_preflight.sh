@@ -22,6 +22,12 @@ cd "$ROOT" || exit 1
 # 生成器也不是 Ninja（MSVC 需要 VS 生成器）。平台差异统一从 ps-env.sh 取。
 . "$ROOT/tools/lib/ps-env.sh"
 
+# Windows 上 git 输出的是 UTF-8 路径，Python 文本模式却按 locale（GBK）解码，
+# 遇到 `0x81` 这类字节直接抛 UnicodeDecodeError、stdout 变 None（见 check-doc-links）。
+# 让本轮所有 Python 子进程走 UTF-8 模式；脚本内部另加显式 encoding 兜底。
+export PYTHONUTF8=1
+export PYTHONIOENCODING=utf-8
+
 PYTHON="$(ps_python || true)"
 JOBS="$(ps_jobs)"
 TMP="$(ps_tmpdir)"
