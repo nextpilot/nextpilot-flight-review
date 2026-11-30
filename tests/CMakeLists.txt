@@ -75,8 +75,8 @@ if(PS_WORKBENCH_ONLY)
 
     # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
     if(TARGET plotscope-minimal)
-        add_test(NAME ps_minimal_smoke COMMAND plotscope-minimal --smoke)
-        set_tests_properties(ps_minimal_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        add_test(NAME plotscope-minimal_smoke COMMAND plotscope-minimal --smoke)
+        set_tests_properties(plotscope-minimal_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endif()
     if(TARGET plotscope-hello)
         add_test(NAME ps_hello_smoke COMMAND plotscope-hello --smoke)

@@ -2,8 +2,11 @@
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
+#include "parts/activitybar/ActivitybarPart.h"
+#include "parts/editor/EditorPart.h"
+#include "parts/Layout.h"
+#include "ActivityBar.h"
 #include "workbench/common/include/IEditorService.h"
-#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 
@@ -12,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QToolButton>
 
 #include <cstdio>
 #include <cstdlib>
@@ -49,12 +53,25 @@ int main(int argc, char *argv[])
         CHECK(window->viewsService() != nullptr);
         CHECK(window->editorService() != nullptr);
 
+        // 活动栏齿轮必须从空工作台直接打开 settings 页签（不靠其它入口预热）。
+        // 视图尚未创建时 ADS 懒建，先建立壳骨架，等价真实启动时的视图装配点。
+        CHECK(window->layout() != nullptr);
+        window->layout()->dockHost(window, window->editorPart());
+        CHECK(window->activitybarPart()->bar() != nullptr);
+        auto *gear = window->activitybarPart()->bar()->findChild<QToolButton *>(QStringLiteral("activity.settings"));
+        CHECK(gear != nullptr);
+        gear->click();
+        CHECK(window->editorPart()->widgets().size() == 1);
+        auto *gearPage = qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first());
+        CHECK(gearPage != nullptr);
+
         QString error;
         CHECK(window->invokeCommand(QStringLiteral("preferences.open"), &error));
 
         ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
         auto *page = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
         CHECK(page != nullptr);
+        CHECK(page == gearPage);
         auto *pageAgain = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
         CHECK(pageAgain == page); // 同一 ResourceRef 必须复用页签，不新建
 
@@ -101,6 +118,17 @@ int main(int argc, char *argv[])
         starter.startup();
         auto *window = starter.workbench();
         CHECK(window->configuration().value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
+
+        // 命令面板入口：从干净工作台经命令项执行 openSettings，必须落到 settings 页签。
+        window->showCommandPalette();
+        auto *palette = window->commandPalette();
+        CHECK(palette != nullptr);
+        palette->setQuery(QStringLiteral("打开设置"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("workbench.action.openSettings")));
+        CHECK(palette->activateCurrent());
+        CHECK(window->editorPart()->widgets().size() == 1);
+        CHECK(qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first()) != nullptr);
+        window->close();
     }
 
     fprintf(stdout, "[ok] minimal 壳服务、设置页签与 settings 落盘恢复均就位\n");
