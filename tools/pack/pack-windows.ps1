@@ -33,15 +33,16 @@ function Find-First($candidates, $what) {
     throw "Cannot find $what. Candidates: $($candidates -join ', ')"
 }
 
+# The old product assembly layer is deleted. The only product binary is
+# plotscope-minimal; stage it under both legacy names so AppRun/desktop/deb
+# wrappers keep working unchanged.
 # MSVC multi-config puts binaries under Release\; Ninja single-config uses the target dir directly.
-$gui = Find-First @(
-    "$BuildDir\src\application\assembly\Release\plotscope-gui.exe",
-    "$BuildDir\src\application\assembly\plotscope-gui.exe"
-) "plotscope-gui.exe"
-$cli = Find-First @(
-    "$BuildDir\src\application\app\Release\plotscope.exe",
-    "$BuildDir\src\application\app\plotscope.exe"
-) "plotscope.exe"
+$bin = Find-First @(
+    "$BuildDir\src\code\electron-browser\workbench\Release\plotscope-minimal.exe",
+    "$BuildDir\src\code\electron-browser\workbench\plotscope-minimal.exe"
+) "plotscope-minimal.exe"
+$gui = $bin
+$cli = $bin
 
 # Qt prefix: explicit argument first, otherwise derive it from Qt6_DIR in CMakeCache.
 if (-not $QtDir) {
@@ -102,7 +103,7 @@ if ($adsCandidates) {
     Write-Warning "ads.dll not found; the GUI will fail to start with a missing DLL"
 }
 
-# 许可文本：安装器许可页与便携 zip 都要带（Stage 被 zip 与 NSIS 一起收走）
+# License files: installer license page and portable zip both need them (Stage is packed by zip and NSIS).
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "licenses") | Out-Null
 Copy-Item (Join-Path $Root "LICENSE") (Join-Path $Stage "LICENSE")
 Copy-Item (Join-Path $Root "THIRD_PARTY_NOTICES.md") (Join-Path $Stage "THIRD_PARTY_NOTICES.md")

@@ -23,10 +23,10 @@ die() { log "错误：$*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "本脚本只能在 macOS 上运行（当前 $(uname -s)）"
 
-GUI_BIN="$BUILD_DIR/src/product/assembly/plotscope-gui"
-CLI_BIN="$BUILD_DIR/src/product/plotscope"
-[ -f "$GUI_BIN" ] || die "找不到 GUI $GUI_BIN"
-[ -f "$CLI_BIN" ] || die "找不到 CLI $CLI_BIN"
+# 旧 product 装配层已删除，当前唯一产物是 plotscope-minimal；
+# 与 Linux/AppImage 共用同一个探测入口，完整产品重建后只改产品探测脚本。
+. "$ROOT/tools/ci/product-bins.sh"
+detect_product_bins "$BUILD_DIR" || die "找不到 plotscope-minimal"
 
 if [ -z "$QT_DIR" ]; then
   _qt6_dir="$(grep -E '^Qt6_DIR:PATH=' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | cut -d= -f2-)"

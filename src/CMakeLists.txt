@@ -31,6 +31,15 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Svg)
 # 工作台模式（默认）：只有空工作台，业务地基与扩展一概不进构建。
 option(PS_WORKBENCH_ONLY "只构建工作台（不含数据/绘图/协议/脚本等业务）" ON)
 
+# 旧 product 装配层（App / assembly / 完整产品入口）已删除，业务模块尚未按
+# VSCode 贡献模型重建。OFF 不再产出任何东西，显式拦截，避免 configure 在旧测试
+# 目标上抛出难懂的 add_test 错误。
+if(NOT PS_WORKBENCH_ONLY)
+  message(FATAL_ERROR
+    "PS_WORKBENCH_ONLY=OFF 暂不可用：完整产品入口已删除，等待按 VSCode 贡献模型重建。"
+    " 当前只支持 PS_WORKBENCH_ONLY=ON（plotscope-minimal / plotscope-hello）。")
+endif()
+
 # === Rust kernel（数据地基，仅完整产品需要）===
 # Dataset 的数据本体、typed 表、ring、LOD、缓存、滤波全部由 Rust 实现；
 # C++ 侧只 include ps_kernel.h 这一张 C ABI 门。ps-abi staticlib 路径相对 src/ 自身。
