@@ -39,6 +39,13 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_editor_part COMMAND ps_test_editor_part)
     set_tests_properties(ps_editor_part PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # 主题服务：IThemeService 实例面 + 全局 QSS 不产第三方选择器。
+    add_executable(ps_test_theme_service test_theme_service.cpp)
+    target_link_libraries(ps_test_theme_service PRIVATE ps_gui_theme ps_configuration Qt6::Widgets Qt6::Core)
+    set_target_properties(ps_test_theme_service PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
+    set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 空工作台冒烟：offscreen 下建窗、跑一轮事件循环；warning/critical/fatal 即非零退出。
     if(PS_BUILD_BARE AND TARGET ps_bare)
         add_test(NAME ps_bare_smoke COMMAND ps_bare --smoke)

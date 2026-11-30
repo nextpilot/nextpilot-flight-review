@@ -41,6 +41,7 @@
 #include "platform/actions/common/MenuRegistry.h"
 #include "InstantiationService.h"
 #include "IThemeService.h"
+#include "IThemeTokensService.h"
 #include "WorkbenchActions.h"
 #include "Result.h"
 #include "workbench/common/contributions/Contribution.h"
@@ -211,7 +212,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     using namespace nextpilot::plotscope::workbench;
     if (services)
     {
-        m_themeService = services->getService<IThemeService>(QStringLiteral("theme.readback"));
+        m_themeTokensService = services->getService<IThemeTokensService>(QStringLiteral("theme.tokens.readback"));
     }
 
     // 工作台部件：VSCode Workbench 结构——Layout 持 ADS，各 Part 持自己区域的状态。
@@ -280,8 +281,6 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_views = new ViewsService(*viewsRegistry, *this, m_commandService, m_layout.get(), m_parts.editor.get(),
                                        m_parts.sidebar.get(), m_parts.activitybar.get(), this);
             m_editor = new EditorService(*viewsRegistry, m_layout.get(), m_parts.editor.get(), this);
-            m_statusbar.setActivityBadgeHandler(
-                [this](const QString &activityId, int count) { m_parts.activitybar->setBadge(activityId, count); });
             m_viewsService = m_views;
             m_editorService = m_editor;
             // Activity 声明读回面要在 rebuild 之前就位（containersIn("activitybar")）。
@@ -331,16 +330,17 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.ribbon->createRibbon(ribbonBar());
 
     // 2.1) 主题管理（系统级 GUI 能力，生命周期归宿主）。
-    //    ThemeManager 只产出 token/色/QSS 并发 themeChanged；
-    //    ribbon 换肤由绑定器订阅后套用——守 ARCHITECTURE §7"绑定器是唯一知道
-    //    SARibbon/ADS 的地方"。注册为系统级 handler，theme.* 意图走与按钮/脚本
-    //    同一条执行路径；headless 无此 handler，会诚实报"无模块能处理意图"。
+    //    ThemeManager 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
+    //    SARibbon/ADS 选择器归 TitlebarPart/Layout，它们订阅后各自套用——守
+    //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
     m_theme = new ThemeManager(configuration(), this);
+    if (services)
+        services->registerSingleton(QStringLiteral("vscode.theme"), static_cast<IThemeService *>(m_theme),
+                                    QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IThemeService>::value());
     refreshThemeTokens();
-    QObject::connect(m_theme, &ThemeManager::themeChanged, this, [this](ThemeManager::Theme theme) {
-        if (m_parts.ribbon->bar())
-            m_parts.ribbon->bar()->setStyleSheet(m_theme->ribbonStyleSheet());
-        m_layout->applyDockTheme(m_theme->dockStyleSheet());
+    QObject::connect(m_theme, &ThemeManager::themeChanged, this, [this](ThemeManager::Theme) {
+        m_parts.ribbon->applyTheme(*m_theme);
+        m_layout->applyDockTheme(*m_theme);
         // 换肤后把语义色重推一遍：绘制路径读的是这份表，
         // 不重推就会停在旧主题的实色上（验收 8 的消费面）。
         refreshThemeTokens();
@@ -653,10 +653,10 @@ void Workbench::refreshThemeTokens()
 {
     if (!m_theme)
         return;
-    // 扩展 token 全集（包 token 优先、模块 token 兜底、按 id 去重）经 IThemeService
+    // 扩展 token 全集（包 token 优先、模块 token 兜底、按 id 去重）经 IThemeTokensService
     // 一次取齐（裁定 52441633 §三），工作台不再自己合并两路来源。
-    if (m_themeService)
-        m_theme->setExtensionTokens(m_themeService->tokens());
+    if (m_themeTokensService)
+        m_theme->setExtensionTokens(m_themeTokensService->tokens());
 
     // 语义色的消费由**画布自己**完成（验收 8）：AxesView::applyPalette 里
     // 从 ThemeManager 取已声明 token 的实色，注入本画布的 Axes；

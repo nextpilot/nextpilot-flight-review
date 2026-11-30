@@ -72,8 +72,8 @@ private:
     WorkspaceAdapter m_workspace;
     commands::CommandService &m_commands;
     ScriptCapabilitiesAdapter m_scriptCaps;
-    // 主题 token 读回：工作台经 IThemeService 只读，不直连 ExtensionRegistry。
-    ThemeServiceAdapter m_themeService;
+    // 主题 token 读回：工作台经 IThemeTokensService 只读，不直连 ExtensionRegistry。
+    ThemeTokensServiceAdapter m_themeTokensService;
     // 视图注册表（Step 5）：模块 contributes.views 与扩展包 manifest 汇同一张表，
     // 工作台经 IViewsService 读回/打开。
     workbench::ViewRegistry m_viewRegistry;

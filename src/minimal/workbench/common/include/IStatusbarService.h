@@ -17,8 +17,6 @@ public:
     virtual void updateEntry(const QString &id, const QString &text) = 0;
     // 瞬时消息（对位 QStatusBar::showMessage 的短时提示）。
     virtual void flash(const QString &text) = 0;
-    // 活动栏徽标（VSCode 由 activitybar 部件消费；工作台内落 ActivitybarPart）。
-    virtual void setActivityBadge(const QString &activityId, int count) = 0;
 };
 
 } // namespace nextpilot::plotscope::workbench

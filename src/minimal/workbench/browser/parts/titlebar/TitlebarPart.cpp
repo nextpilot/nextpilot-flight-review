@@ -5,6 +5,7 @@
 #include "commands/CommandsRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/common/include/IExtensionService.h"
+#include "workbench/common/include/IThemeService.h"
 
 #include "ActionBar.h"
 #include "IconRegistry.h"
@@ -42,6 +43,31 @@ QIcon iconFor(const QString &name)
 } // namespace
 
 TitlebarPart::TitlebarPart() : Part(QStringLiteral("workbench.titlebar")) {}
+
+void TitlebarPart::applyTheme(const nextpilot::plotscope::workbench::IThemeService &theme)
+{
+    if (!m_bar)
+        return;
+    const QString panel = theme.color(QStringLiteral("panel")).name();
+    const QString border = theme.color(QStringLiteral("border")).name();
+    const QString textDim = theme.color(QStringLiteral("textDim")).name();
+    const QString text = theme.color(QStringLiteral("text")).name();
+    const QString accent = theme.color(QStringLiteral("accent")).name();
+    const QString accentText = theme.color(QStringLiteral("accentText")).name();
+    // SARibbon 专属覆盖：设给 SARibbonBar 自身（它自绘，全局 QSS 压不住）。
+    // 选择器归本部件，ThemeManager 只提供 token 实色。
+    m_bar->setStyleSheet(QStringLiteral(R"(
+SARibbonBar { background: %1; }
+SARibbonCategory { background: %1; }
+SARibbonCategory > QWidget { background: transparent; }
+SARibbonPanel { background: %1; border-right: 1px solid %2; }
+SARibbonPanelLabel { color: %3; background: transparent; }
+SARibbonToolButton { color: %4; background: transparent; border: 1px solid transparent; }
+SARibbonToolButton:hover { background: %2; color: %4; }
+SARibbonToolButton:checked { background: %5; color: %6; }
+)")
+                             .arg(panel, border, textDim, text, accent, accentText));
+}
 
 void TitlebarPart::attach(SARibbonBar *bar)
 {

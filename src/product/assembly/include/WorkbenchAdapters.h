@@ -13,7 +13,7 @@
 #include "IWorkspace.h"
 #include "ICommands.h"
 #include "IScriptCapabilities.h"
-#include "IThemeService.h"
+#include "IThemeTokensService.h"
 #include "IViewsService.h"
 #include "IEditorService.h"
 #include "IConfigurationService.h"
@@ -349,12 +349,12 @@ private:
     std::function<QStringList()> m_opsProvider;
 };
 
-// ---- IThemeService（同裁定）：扩展 token 全集 = 包 token + 模块 token（兜底），
+// ---- IThemeTokensService（同裁定）：扩展 token 全集 = 包 token + 模块 token（兜底），
 // 按 id 去重（先到者优先）、按 id 升序——语义与工作台原合并逻辑一致。
-class ThemeServiceAdapter : public wb::IThemeService
+class ThemeTokensServiceAdapter : public wb::IThemeTokensService
 {
 public:
-    explicit ThemeServiceAdapter(ctx::AppContext &appCtx) : m_appCtx(appCtx) {}
+    explicit ThemeTokensServiceAdapter(ctx::AppContext &appCtx) : m_appCtx(appCtx) {}
 
     QList<workbench::ThemeTokenSpec> tokens() const override
     {

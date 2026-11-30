@@ -1,12 +1,16 @@
 #pragma once
 
-// A8b-M2 裁定 52441074 §3：语义色 token 读回经服务接口，工作台不直连 registry Hub。
-// 纯数据 ThemeTokenSpec；实现放 assembly，内部从唯一扩展注册表汇总。
-// test_gui 的 moduleThemeTokens 断言改为精确集合（plot.cursor/data.source/script.breakpoint）。
+// 主题服务（VSCode `IThemeService` 对位）：主题标识用 string，服务面收当前主题、
+// 切换、变更事件与 token 取色；进程级静态状态不在这里。
+//
+// 主题 id 沿用 VSCode `IWorkbenchTheme.id` 的口径（`light` / `dark`），不把
+// `ThemeManager::Theme` 实现枚举泄漏到 common 接口。
 
-#include "workbench/common/contributions/Contribution.h" // ThemeTokenSpec（纯数据）
+#include <QColor>
+#include <QMetaObject>
+#include <QString>
 
-#include <QList>
+#include <functional>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -15,9 +19,14 @@ class IThemeService
 public:
     virtual ~IThemeService() = default;
 
-    // 扩展 token 全集：包 token 优先、模块 token 兜底，按 id 去重（先到者优先）、
-    // 按 id 升序。工作台（MainWindow::refreshThemeTokens）一次取齐，不再自己合并两路来源。
-    virtual QList<nextpilot::plotscope::workbench::ThemeTokenSpec> tokens() const = 0;
+    // 当前主题 id。
+    virtual QString currentTheme() const = 0;
+    // 按 id 切换主题；实现负责持久化与 palette 应用。
+    virtual void setTheme(const QString &id) = 0;
+    // 当前主题下的语义 token 实色；未登记 token 返回哨兵色。
+    virtual QColor color(const QString &token) const = 0;
+    // 主题变更订阅；返回连接用于断开（VSCode `onDidChangeTheme` 对位）。
+    virtual QMetaObject::Connection onDidChangeTheme(std::function<void(const QString &themeId)> listener) = 0;
 };
 
 } // namespace nextpilot::plotscope::workbench

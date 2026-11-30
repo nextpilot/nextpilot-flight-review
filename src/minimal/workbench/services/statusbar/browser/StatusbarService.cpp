@@ -78,12 +78,6 @@ void StatusbarService::flash(const QString &text, int durationMs)
     Q_EMIT statusFlashed(text); // 时长交给工作台（QStatusBar 的 timeout 语义）
 }
 
-void StatusbarService::setActivityBadge(const QString &activityId, int count)
-{
-    if (m_badgeHandler)
-        m_badgeHandler(activityId, count);
-}
-
 void StatusbarService::clear()
 {
     m_specs.clear();

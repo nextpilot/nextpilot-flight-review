@@ -1,6 +1,7 @@
 #pragma once
 
 #include "configuration/ConfigurationService.h"
+#include "IThemeService.h"
 #include "Result.h"
 #include "workbench/common/contributions/Contribution.h"
 
@@ -29,7 +30,7 @@ namespace nextpilot::plotscope::workbench {
 //     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
 //   · **走命令**：theme.set / theme.toggle / theme.get 由 Workbench 注册命令，
 //     与 CLI/脚本同一条命令路径；本类只提供纯操作。
-class ThemeManager final : public QObject
+class ThemeManager final : public QObject, public IThemeService
 {
     Q_OBJECT
 public:
@@ -42,6 +43,13 @@ public:
 
     explicit ThemeManager(nextpilot::plotscope::configuration::ConfigurationService &settings,
                           QObject *parent = nullptr);
+    ~ThemeManager() override;
+
+    // --- IThemeService ---
+    QString currentTheme() const override;
+    void setTheme(const QString &id) override;
+    QColor color(const QString &token) const override;
+    QMetaObject::Connection onDidChangeTheme(std::function<void(const QString &themeId)> listener) override;
 
     // --- 当前主题状态 ---
     Theme current() const { return m_current; }
@@ -59,7 +67,7 @@ public:
     void applyCurrent();
 
     // --- token 取色（§12.1：UI 颜色的唯一来源）---
-    QColor color(const QString &token) const; // 当前主题（含扩展包兜底色）
+    // 当前主题（含扩展包兜底色）见上方 IThemeService::color。
     // 以下三个静态入口委托 uischema::ThemeTokens（纯函数，可测试）。
     static QColor color(Theme theme, const QString &token); // 指定主题
     static QColor seriesColor(int index, Theme theme);      // 数据语义色集中定义
@@ -67,10 +75,8 @@ public:
 
     // --- 进程级当前主题（供 delegate 绘制时取色）---
     //
-    // 为什么需要静态入口：视图的绘制委托（如数据源列表的状态圆点）在
-    // paint 时才需要取色，而视图由工厂创建、拿不到 ThemeManager 实例。
-    // 静态入口让"绘制时动态取色"成立（§12.5：树/表用 delegate 动态取色），
-    // 且颜色自动跟随主题切换，无需额外信号。
+    // 过渡兼容：业务绘制委托仍按静态入口取色。静态入口只转发到当前实例，
+    // 主题与扩展 token 状态本身只存在实例里（不再有进程级静态表）。
     static Theme activeTheme();
     static QColor themeColor(const QString &token);
     // 解析后的语义色：内置表优先，未命中查模块/包声明的扩展 token 兜底色。
@@ -83,13 +89,6 @@ public:
     // 与 QSS 配套的调色板：SARibbon 内部、画布等吃 palette 的控件靠它换肤。
     // 所有颜色同样来自 token，不含硬编码。
     QPalette palette() const;
-    // SARibbon 专属覆盖 QSS：设给 ribbonBar 本身，解决它自绘/内建主题压过
-    // 全局 QSS 的问题。颜色同样全部来自 token。
-    QString ribbonStyleSheet() const;
-    // ADS 停靠区页签条样式：ADS 自带的是 linux 浅色 palette 规则，与主题不符，
-    // 且各停靠组外观会分裂。这里用 token 重写一套，四个停靠组（画布/左/右/底）
-    // 统一为「未选中灰底、选中白底 + 主色下划线、选中文字加粗」。
-    QString dockStyleSheet() const;
     // 运行时内联样式：把 QSS 片段里的 $(token) 占位符替换成当前主题的实色。
     // §12.1：内联样式必须当场 map，不能依赖启动扫描（后加的控件才不会残留旧主题色）。
     QString mapStyleSheet(const QString &fragment) const;

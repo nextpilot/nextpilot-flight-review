@@ -4,8 +4,12 @@
 #include "configuration/ConfigurationService.h"
 
 #include <QApplication>
+#include <QDebug>
 #include <QHash>
+#include <QList>
 #include <QStyleFactory>
+
+#include <utility>
 
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::configuration;
@@ -13,10 +17,10 @@ using namespace nextpilot::plotscope::configuration;
 namespace nextpilot::plotscope::workbench {
 
 namespace {
-// 进程级当前主题：供 delegate 绘制时取色（见头文件说明）。
-ThemeManager::Theme g_activeTheme = ThemeManager::Theme::Light;
-// 扩展 token 的进程级影子表（与实例表同步）：绘制期无实例取色用（同 g_activeTheme 的理由）。
-QHash<QString, QColor> g_extTokens;
+// 当前实例登记：只供绘制委托的静态兼容入口转发，主题/token 状态都在实例里。
+// 用列表而不是单指针，避免两个实例生命周期重叠时后建者析构把存活实例静默降级。
+QList<ThemeManager *> s_instances;
+ThemeManager *currentInstance() { return s_instances.isEmpty() ? nullptr : s_instances.constLast(); }
 } // namespace
 
 namespace {
@@ -103,53 +107,6 @@ QStatusBar { color: $(textDim); }
 QSplitter::handle { background: $(border); }
 )");
 
-// SARibbon 专属覆盖：设给 SARibbonBar 自身（它自绘，全局 QSS 压不住）。
-// 用最小必要选择器（§12.4），颜色全来自 token（§12.1）。
-const QString kRibbonQss = QStringLiteral(R"(
-SARibbonBar { background: $(panel); }
-SARibbonCategory { background: $(panel); }
-SARibbonCategory > QWidget { background: transparent; }
-SARibbonPanel { background: $(panel); border-right: 1px solid $(border); }
-SARibbonPanelLabel { color: $(textDim); background: transparent; }
-SARibbonToolButton { color: $(text); background: transparent; border: 1px solid transparent; }
-SARibbonToolButton:hover { background: $(border); color: $(text); }
-SARibbonToolButton:checked { background: $(accent); color: $(accentText); }
-)");
-
-// 停靠区/页签条样式。
-//
-// 为什么必须单独一套：ADS 自带 default_linux.css 用 palette(window) 画容器与
-// 页签，active 页签是「window→light」渐变。ADS 的 palette 由 Fusion 主题给出，
-// 与 token 化的面板底色不同源——于是画布组和侧栏组看起来是两种皮。更糟的是
-// 旧代码给每个页签塞了内联 `background: transparent`，把 active 渐变也抹平了，
-// 结果四组页签「底色不一致 + 看不出当前是哪一个」，页签高度还被压塌到与内容行
-// 重叠。这里统一重写：容器与标题栏用 $(panel)，页签未选中 $(window)、选中
-// $(panel) + 主色下划线 + 加粗文字，并用 min-height 固定高度防止内容压行。
-const QString kDockQss = QStringLiteral(R"(
-ads--CDockContainerWidget { background: $(panel); }
-ads--CDockContainerWidget ads--CDockSplitter::handle { background: $(border); }
-ads--CDockAreaWidget { background: $(panel); }
-ads--CDockAreaTitleBar { background: $(panel); border-bottom: 1px solid $(border); }
-ads--CDockWidget { background: $(panel); border: none; }
-ads--CDockWidgetTab {
-    background: $(window);
-    border: none;
-    border-right: 1px solid $(border);
-    padding: 0 6px;
-    min-height: 28px;
-}
-ads--CDockWidgetTab[activeTab="true"] {
-    background: $(panel);
-    border-bottom: 2px solid $(accent);
-}
-ads--CDockWidgetTab QLabel { color: $(textMuted); background: transparent; }
-ads--CDockWidgetTab[activeTab="true"] QLabel {
-    color: $(text);
-    font-weight: 600;
-    background: transparent;
-}
-)");
-
 QString themeName(ThemeManager::Theme theme)
 {
     return theme == ThemeManager::Theme::Dark ? QStringLiteral("dark") : QStringLiteral("light");
@@ -165,6 +122,29 @@ theme::ThemeTokens::Theme toTokensTheme(ThemeManager::Theme theme)
 ThemeManager::ThemeManager(ConfigurationService &settings, QObject *parent) : QObject(parent), m_settings(settings)
 {
     m_current = load();
+    if (!s_instances.isEmpty())
+        qWarning() << "[ThemeManager] multiple instances; static delegate follows the newest one";
+    s_instances.append(this);
+}
+
+ThemeManager::~ThemeManager() { s_instances.removeAll(this); }
+
+QString ThemeManager::currentTheme() const { return currentName(); }
+
+void ThemeManager::setTheme(const QString &id)
+{
+    if (id == QStringLiteral("dark"))
+        setTheme(Theme::Dark);
+    else if (id == QStringLiteral("light"))
+        setTheme(Theme::Light);
+    else
+        qWarning() << "[ThemeManager] unknown theme id" << id;
+}
+
+QMetaObject::Connection ThemeManager::onDidChangeTheme(std::function<void(const QString &themeId)> listener)
+{
+    return connect(this, &ThemeManager::themeChanged, this,
+                   [listener = std::move(listener)](Theme theme) { listener(themeName(theme)); });
 }
 
 QString ThemeManager::currentName() const { return themeName(m_current); }
@@ -179,7 +159,6 @@ void ThemeManager::persist() const { m_settings.setValue(QString::fromLatin1(kTh
 
 void ThemeManager::applyCurrent()
 {
-    g_activeTheme = m_current; // 进程级当前主题：delegate 取色用
     apply();
     emit themeChanged(m_current);
 }
@@ -195,32 +174,33 @@ void ThemeManager::setTheme(Theme theme)
 
 void ThemeManager::toggle() { setTheme(m_current == Theme::Dark ? Theme::Light : Theme::Dark); }
 
-ThemeManager::Theme ThemeManager::activeTheme() { return g_activeTheme; }
+ThemeManager::Theme ThemeManager::activeTheme()
+{
+    ThemeManager *instance = currentInstance();
+    return instance ? instance->current() : Theme::Light;
+}
 
-QColor ThemeManager::themeColor(const QString &token) { return color(g_activeTheme, token); }
+QColor ThemeManager::themeColor(const QString &token)
+{
+    ThemeManager *instance = currentInstance();
+    return instance ? instance->color(token) : color(Theme::Light, token);
+}
 
 QColor ThemeManager::resolvedColor(const QString &token)
 {
-    // 内置表优先；未命中再查模块/包声明的扩展 token 兜底色。
-    // 画布绘制代码（AxesView）靠它取实色注入下层绘图库（验收 8 消费面）。
-    const QColor base = color(g_activeTheme, token);
-    if (base != QColor(QStringLiteral("#FF00FF")))
-        return base;
-    auto it = g_extTokens.constFind(token);
-    return it != g_extTokens.constEnd() ? it.value() : base;
+    ThemeManager *instance = currentInstance();
+    return instance ? instance->color(token) : color(Theme::Light, token);
 }
 
 void ThemeManager::setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
 {
     m_extTokens.clear();
-    g_extTokens.clear();
     for (const auto &spec : tokens)
     {
         QColor c(spec.fallback);
         if (!c.isValid())
             continue; // 兜底色非法就不登记：宁可不出现，也不登记一个洋红
         m_extTokens.insert(spec.id, c);
-        g_extTokens.insert(spec.id, c); // 进程级影子表：绘制委托/画布无实例也能取到
     }
 }
 
@@ -262,10 +242,6 @@ QString ThemeManager::mapStyleSheet(const QString &fragment) const
 }
 
 QString ThemeManager::styleSheet() const { return mapStyleSheet(kGlobalQss); }
-
-QString ThemeManager::ribbonStyleSheet() const { return mapStyleSheet(kRibbonQss); }
-
-QString ThemeManager::dockStyleSheet() const { return mapStyleSheet(kDockQss); }
 
 QPalette ThemeManager::palette() const
 {

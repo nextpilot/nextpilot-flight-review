@@ -114,7 +114,7 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
           }),
       m_commands(commands),
       m_scriptCaps(appCtx.interactions(), appCtx, commands, &recorder, [&commands]() { return commands.commandIds(); }),
-      m_themeService(appCtx),
+      m_themeTokensService(appCtx),
       m_configurationService(appCtx.settings(),
                              (*static_cast<nextpilot::plotscope::workbench::ExtensionRegistry *>(
                                  appCtx.registryTree().find(nextpilot::plotscope::workbench::RegistryKind::Extension))),
@@ -216,10 +216,11 @@ WorkbenchServices::WorkbenchServices(nextpilot::plotscope::context::AppContext &
     m_services.registerSingleton(QStringLiteral("script.capabilities"), &m_scriptCaps, QStringLiteral("assembly"), 1,
                                  nextpilot::plotscope::instantiation::ServiceTypeTag<
                                      nextpilot::plotscope::uischema::IScriptCapabilities>::value());
-    // 主题 token 读回：工作台经 IThemeService 只读，不直连 ExtensionRegistry。
-    m_services.registerSingleton(
-        QStringLiteral("theme.readback"), &m_themeService, QStringLiteral("assembly"), 1,
-        nextpilot::plotscope::instantiation::ServiceTypeTag<nextpilot::plotscope::workbench::IThemeService>::value());
+    // 主题 token 读回：工作台经 IThemeTokensService 只读，不直连 ExtensionRegistry。
+    m_services.registerSingleton(QStringLiteral("theme.tokens.readback"), &m_themeTokensService,
+                                 QStringLiteral("assembly"), 1,
+                                 nextpilot::plotscope::instantiation::ServiceTypeTag<
+                                     nextpilot::plotscope::workbench::IThemeTokensService>::value());
     // 视图注册表（Step 5）：写面给装配层内部（ExtensionService 经
     // getService<ViewRegistry> 灌数），读/打开面给工作台（IViewsService）。
     m_services.registerSingleton(

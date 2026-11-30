@@ -8,6 +8,7 @@
 #include "parts/statusbar/StatusbarPart.h"
 
 #include "workbench/common/views/ViewContainerLocation.h"
+#include "workbench/common/include/IThemeService.h"
 
 // ADS（vendored）：用相对路径引入，避开与本目录同名文件的歧义。
 #include "../../../3rdparty/ads/src/DockAreaWidget.h"
@@ -183,8 +184,41 @@ QWidget *Layout::dockHost(QMainWindow *window, EditorPart *editor)
     return m_dock;
 }
 
-void Layout::applyDockTheme(const QString &qss)
+void Layout::applyDockTheme(const nextpilot::plotscope::workbench::IThemeService &theme)
 {
+    const QString panel = theme.color(QStringLiteral("panel")).name();
+    const QString border = theme.color(QStringLiteral("border")).name();
+    const QString window = theme.color(QStringLiteral("window")).name();
+    const QString accent = theme.color(QStringLiteral("accent")).name();
+    const QString textMuted = theme.color(QStringLiteral("textMuted")).name();
+    const QString text = theme.color(QStringLiteral("text")).name();
+    // ADS 自带 default_linux.css 用 palette 画容器与页签，与 token 面板底色不同源。
+    // 这里按 token 生成一套，四个停靠组统一为「未选中灰底、选中面板底 + 主色下划线」。
+    const QString qss = QStringLiteral(R"(
+ads--CDockContainerWidget { background: %1; }
+ads--CDockContainerWidget ads--CDockSplitter::handle { background: %2; }
+ads--CDockAreaWidget { background: %1; }
+ads--CDockAreaTitleBar { background: %1; border-bottom: 1px solid %2; }
+ads--CDockWidget { background: %1; border: none; }
+ads--CDockWidgetTab {
+    background: %3;
+    border: none;
+    border-right: 1px solid %2;
+    padding: 0 6px;
+    min-height: 28px;
+}
+ads--CDockWidgetTab[activeTab="true"] {
+    background: %1;
+    border-bottom: 2px solid %4;
+}
+ads--CDockWidgetTab QLabel { color: %5; background: transparent; }
+ads--CDockWidgetTab[activeTab="true"] QLabel {
+    color: %6;
+    font-weight: 600;
+    background: transparent;
+}
+)")
+                            .arg(panel, border, window, accent, textMuted, text);
     // **必须缓存 dockQss**：主题信号早在 CDockManager 建好前就发出，未缓存时
     // 样式被静默跳过，页签继续走 ADS 的 palette 渐变（每组选中页签一块深灰）。
     m_dockQss = qss;
@@ -381,7 +415,7 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
     }
     dock->setIcon(iconFor(iconName));
     // 标题文字不再带一块异色底——但**不写内联样式**：页签外观统一交给
-    // ThemeManager 的 dockStyleSheet()（token 化、四组一致）。内联样式优先级
+    // 本部件 applyDockTheme() 生成的 dock QSS（token 化、四组一致）。内联样式优先级
     // 高于 ADS 的 activeTab 选择器，写一条 `background: transparent` 就会把
     // 选中底色与渐变一起抹平，四组页签从此看不出当前是哪一个（历史缺陷）。
     if (auto *tab = dock->tabWidget())

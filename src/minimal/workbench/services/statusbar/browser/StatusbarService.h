@@ -99,11 +99,6 @@ public:
     // --- workbench::IStatusbarService ---
     void updateEntry(const QString &id, const QString &text) override { updateStatus(id, text); }
     void flash(const QString &text) override { flash(text, 3000); }
-    void setActivityBadge(const QString &activityId, int count) override;
-    void setActivityBadgeHandler(std::function<void(const QString &, int)> handler)
-    {
-        m_badgeHandler = std::move(handler);
-    }
 
 Q_SIGNALS:
     void statusChanged(const QString &id, const QString &text);
@@ -115,7 +110,6 @@ private:
     QHash<QString, QString> m_text;
     QList<StatusBarItem *> m_dynamicItems; // hub 拥有，clear/dispose 释放
     int m_dynamicCounter = 0;
-    std::function<void(const QString &, int)> m_badgeHandler;
 };
 
 } // namespace nextpilot::plotscope::statusbar

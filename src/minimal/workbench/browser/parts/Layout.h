@@ -27,6 +27,7 @@ namespace nextpilot::plotscope::workbench {
 using base::Dimension;
 
 class EditorPart;
+class IThemeService;
 class PanelPart;
 class Part;
 class StatusbarPart;
@@ -47,7 +48,7 @@ public:
     // 视图/编辑器控件的 parent：ADS 容器本体（未建时先建）。
     QWidget *dockHost(QMainWindow *window, EditorPart *editor);
     // 停靠区换肤：以 ADS 内建表为底叠 token 化样式；dock 未建时只缓存。
-    void applyDockTheme(const QString &qss);
+    void applyDockTheme(const IThemeService &theme);
     void applyProportions(EditorPart *editor);
     QByteArray saveState() const;
     bool restoreState(const QByteArray &state);
@@ -135,7 +136,7 @@ private:
     ads::CDockManager *m_dock = nullptr;
     // ADS 构造时装上的内建样式表：换肤时以它为底再叠停靠区样式。
     QString m_adsBaseQss;
-    // ThemeManager 产出的停靠区页签样式（早于 CDockManager 创建时要缓存）。
+    // 本部件按 token 生成的停靠区页签样式（早于 CDockManager 创建时要缓存）。
     QString m_dockQss;
     AreaMap m_lastArea;        // location -> 该侧最后一个 DockArea
     PanelMap m_panels;         // location -> 该侧主 dock

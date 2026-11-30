@@ -19,21 +19,22 @@ using nextpilot::plotscope::workbench::Workbench;
 namespace {
 
 // 级别 → 语义 token。颜色一律走 ThemeManager（§12.1：视图不认色值）。
-QString levelColor(const QString &level)
+QString levelColor(const ThemeManager &theme, const QString &level)
 {
     if (level == QStringLiteral("error"))
-        return ThemeManager::themeColor(QStringLiteral("stateError")).name();
+        return theme.color(QStringLiteral("stateError")).name();
     if (level == QStringLiteral("warn"))
-        return ThemeManager::themeColor(QStringLiteral("stateWarn")).name();
+        return theme.color(QStringLiteral("stateWarn")).name();
     if (level == QStringLiteral("debug"))
-        return ThemeManager::themeColor(QStringLiteral("textMuted")).name();
-    return ThemeManager::themeColor(QStringLiteral("textDim")).name();
+        return theme.color(QStringLiteral("textMuted")).name();
+    return theme.color(QStringLiteral("textDim")).name();
 }
 
-QString renderLine(const QString &level, const QString &source, const QString &text, const QString &locator, qint64 ts)
+QString renderLine(const ThemeManager &theme, const QString &level, const QString &source, const QString &text,
+                   const QString &locator, qint64 ts)
 {
     const QString stamp = QDateTime::fromMSecsSinceEpoch(ts).toString(QStringLiteral("HH:mm:ss"));
-    const QString color = levelColor(level);
+    const QString color = levelColor(theme, level);
     // 正文可能多行：换行转 <br>，否则整段会挤成一行。
     QString body = text.toHtmlEscaped();
     body.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
@@ -43,8 +44,7 @@ QString renderLine(const QString &level, const QString &source, const QString &t
     return QStringLiteral("<span style=\"color:%1\">[%2]</span> "
                           "<span style=\"color:%3\">%4</span> "
                           "<span style=\"color:%1\">%5</span>%6")
-        .arg(ThemeManager::themeColor(QStringLiteral("textMuted")).name(), stamp, color, source.toHtmlEscaped(), body,
-             tail);
+        .arg(theme.color(QStringLiteral("textMuted")).name(), stamp, color, source.toHtmlEscaped(), body, tail);
 }
 
 } // namespace
@@ -91,15 +91,21 @@ OutputPanel::OutputPanel(Workbench &workbench, QWidget *parent) : QWidget(parent
 
 void OutputPanel::reloadFromLog()
 {
+    const ThemeManager *theme = m_workbench.themeManager();
+    if (!theme)
+        return;
     m_view->clear();
     for (const Message &m : m_workbench.log().all())
-        m_view->appendHtml(renderLine(m.level, m.source, m.text, m.locator, m.ts));
+        m_view->appendHtml(renderLine(*theme, m.level, m.source, m.text, m.locator, m.ts));
 }
 
 void OutputPanel::appendMessage(const QString &level, const QString &source, const QString &text,
                                 const QString &locator)
 {
-    m_view->appendHtml(renderLine(level, source, text, locator, QDateTime::currentMSecsSinceEpoch()));
+    const ThemeManager *theme = m_workbench.themeManager();
+    if (!theme)
+        return;
+    m_view->appendHtml(renderLine(*theme, level, source, text, locator, QDateTime::currentMSecsSinceEpoch()));
 }
 
 void OutputPanel::clearLog()
