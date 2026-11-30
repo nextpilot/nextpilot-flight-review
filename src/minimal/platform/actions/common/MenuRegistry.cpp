@@ -11,8 +11,8 @@ void MenuRegistry::appendMenuItem(const QString &menuId, const IMenuItem &item)
     if (menuId.isEmpty() || item.command.isEmpty())
         return;
     for (const IMenuItem &e : m_items.value(menuId))
-        if (e.command == item.command)
-            return; // 先到者为准（VSCode 同 menu 同 id 不重复出项）
+        if (menuItemActionId(e) == menuItemActionId(item))
+            return; // 先到者为准（同 action 键不重复出项；command 可被多个入口引用）
     m_items[menuId].append(item);
     emit menuChanged(menuId);
 }

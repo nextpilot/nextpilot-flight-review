@@ -29,7 +29,20 @@ struct IMenuItem
     QVariant value;  // VSCode `IMenuItem.command` 的参数值（可选）
     int order = 0;   // 菜单内排序（本仓 Ribbon renderer 用）
     QString owner;   // 本仓卸载归属（VSCode 用 IDisposable）
+
+    // 呈现侧键：旧 `UiAction.id` 与 `commandId` 分离的等价面。`actionId` 空时退回
+    // `command`（VSCode 仅有 command，二者同值）；有值时按钮/图库/快捷键共用它，
+    // 同一 command 可由多个 action 入口引用而不被菜单去重吃掉。
+    QString actionId;
+    bool checkable = false; // 切换态按钮（网格/边框/图例/工具模式）
+    bool large = false;     // 显式声明主入口（Ribbon 大按钮）
+    QString galleryGroup;   // 非空则进图库，按组名聚合
 };
+
+inline QString menuItemActionId(const IMenuItem &item)
+{
+    return item.actionId.isEmpty() ? item.command : item.actionId;
+}
 
 // 菜单/组只剩**展示元数据**（标题、顺序），不含任何命令：
 // - 菜单 = VSCode menubar 的一个顶层菜单（`MenuId::menubar(pageId)`），标题/顺序在 VSCode 里

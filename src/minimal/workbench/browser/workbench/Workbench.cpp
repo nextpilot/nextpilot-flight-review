@@ -176,7 +176,7 @@ void Workbench::declareViewToggleCommands()
                 toggle.category = QStringLiteral("视图");
                 toggle.icon = a.icon;
                 toggle.provider = QStringLiteral("app.shell");
-                if (m_menuRegistry)
+                if (m_commands)
                     (void)m_commands->addCommandMetadata(toggle);
                 const QString toggleId = a.id;
                 m_commands->registerCommand(toggleId, [this, toggleId](const QVariantMap &) {
@@ -916,7 +916,7 @@ void Workbench::registerShellCommands()
         command.shortcut = shortcut;
         command.when = when;
         command.provider = QStringLiteral("app.shell");
-        if (m_menuRegistry)
+        if (m_commands)
             (void)m_commands->addCommandMetadata(command);
         const QString commandId = id;
         m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {
@@ -970,7 +970,7 @@ void Workbench::registerShellCommands()
         command.title = QString::fromUtf8(entry.title);
         command.category = QString::fromUtf8(entry.category);
         command.provider = QStringLiteral("app.shell");
-        if (m_menuRegistry)
+        if (m_commands)
             (void)m_commands->addCommandMetadata(command);
         const QString commandId = command.id;
         m_commands->registerCommand(commandId, [this, commandId](const QVariantMap &) {

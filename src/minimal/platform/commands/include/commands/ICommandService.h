@@ -30,6 +30,9 @@ struct CommandMetadata
     QString when;
     QString shortcut;
     QString provider;
+    bool checkable = false; // 切换态按钮（网格/边框/图例/工具模式）
+    bool large = false;     // 显式主入口（Ribbon 大按钮）
+    QString galleryGroup;   // 非空则进图库，按组名聚合
     std::function<QString()> disabledReason;
 };
 

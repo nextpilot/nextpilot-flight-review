@@ -74,7 +74,6 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     auto add = [&menus, &commands, &pageOf, &owner](const QString &id, const QString &label, const QString &group,
                                                     const QString &op, const QString &icon, const QString &shortcut,
                                                     int order) {
-        Q_UNUSED(id);
         const QString pageId = pageOf(group);
         if (pageId.isEmpty())
             return;
@@ -86,8 +85,9 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
         metadata.shortcut = shortcut;
         metadata.provider = owner;
         (void)commands.addCommandMetadata(metadata);
-        menus.appendMenuItem(workbench::MenuId::menubar(pageId),
-                             workbench::IMenuItem{op, group, QString(), QVariant(), order, owner});
+        workbench::IMenuItem item{op, group, QString(), QVariant(), order, owner};
+        item.actionId = id; // 呈现侧 id 与命令 id 分离，避免共享命令被菜单去重
+        menus.appendMenuItem(workbench::MenuId::menubar(pageId), item);
     };
 
     // 文件页 · 文件组：导入布局(1) / 设置(2)。打开文件等业务动作由业务扩展贡献。
