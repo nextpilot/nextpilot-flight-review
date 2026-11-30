@@ -23,9 +23,9 @@ ProductConfiguration plotScopeProductConfiguration()
         {QStringLiteral("data.datasetTree"), QString(), true},
     };
     spec.moduleIds = {
-        QStringLiteral("mod.data"),     QStringLiteral("mod.plot"),      QStringLiteral("mod.script"),
-        QStringLiteral("mod.protocol"), QStringLiteral("mod.analysis"),  QStringLiteral("mod.settings"),
-        QStringLiteral("mod.report"),   QStringLiteral("mod.workspace"),
+        QStringLiteral("mod.data"),      QStringLiteral("mod.plot"),     QStringLiteral("mod.script"),
+        QStringLiteral("mod.protocol"),  QStringLiteral("mod.analysis"), QStringLiteral("mod.report"),
+        QStringLiteral("mod.workspace"),
     };
     return spec;
 }

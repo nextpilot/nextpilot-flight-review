@@ -482,7 +482,6 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
 | `mod.report`   | 报告导出：声明「报告」页与 `report.export` 入口（PDF 管线在外壳层）                             | `ribbon.page.report` 页                 | 不知道报告内容结构               |
 | `mod.script`   | 脚本引擎：Lua 门面、Job 录制回放                                                                | —                                       | 不知道业务语义                   |
 | `mod.protocol` | 协议编辑：模板库、意图处理（`protocol.*`）                                                      | 协议编辑器入口                          | 不做解码（解码在 libs/protocol） |
-| `mod.settings` | 设置承载与意图（`settings.* / theme.*`）                                                        | 设置面板                                | 不持业务状态                     |
 
 > Source 与 Dataset 合在一个 `mod.data` 里（`DataModule`），是当前实现形态：
 > 打开数据源与浏览数据集是同一条数据通路的两侧，拆分留待通路稳定后按需评审。

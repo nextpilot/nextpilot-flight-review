@@ -305,7 +305,6 @@ int main(int argc, char **argv)
           9); // 8 内置（含 mod.report / mod.workspace）+ 1 探针
     CHECK(application.extensions().isActivated(QStringLiteral("mod.probe")));
     // 内置模块：数据/绘图/脚本/设置 + 本轮补齐的协议/分析/报告。
-    CHECK(application.extensions().isActivated(QStringLiteral("mod.settings")));
     CHECK(application.extensions().isActivated(QStringLiteral("mod.protocol")));
     CHECK(application.extensions().isActivated(QStringLiteral("mod.analysis")));
     CHECK(application.extensions().isActivated(QStringLiteral("mod.report")));

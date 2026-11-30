@@ -197,7 +197,6 @@ add_subdirectory(contrib/plotting)
 add_subdirectory(contrib/scripting)
 add_subdirectory(contrib/protocol)
 add_subdirectory(contrib/analysis)
-add_subdirectory(contrib/settings)
 add_subdirectory(contrib/workspace)
 add_subdirectory(contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。

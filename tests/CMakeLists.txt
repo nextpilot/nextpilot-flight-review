@@ -278,7 +278,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_py
 add_executable(ps_test_python test_python.cpp)
 target_include_directories(ps_test_python PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_python PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # ps_app 已包含 App.cpp 且只编译一次；这里只链接，不再重复吃源码
     ps_app ps_host ps_context ps_recording Qt6::Core)
@@ -293,7 +293,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_ba
 add_executable(ps_test_batch test_batch.cpp)
 target_include_directories(ps_test_batch PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_batch PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
 set_target_properties(ps_test_batch PROPERTIES AUTOMOC ON CXX_STANDARD 17)
@@ -307,7 +307,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_re
 add_executable(ps_test_registry_node test_registry_node.cpp)
 target_include_directories(ps_test_registry_node PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_registry_node PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_actions ps_contributions ps_views ps_app ps_host ps_context ps_recording Qt6::Core)
 set_target_properties(ps_test_registry_node PROPERTIES AUTOMOC ON CXX_STANDARD 17)
@@ -367,7 +367,7 @@ add_executable(ps_test_architecture test_architecture.cpp)
 target_include_directories(ps_test_architecture PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 # OBJECT 库必须显式链接：模块/知识包靠 TU 静态对象自注册。
 target_link_libraries(ps_test_architecture PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
 set_target_properties(ps_test_architecture PROPERTIES AUTOMOC ON CXX_STANDARD 17)
@@ -383,7 +383,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_tr
 add_executable(ps_test_transform test_transform.cpp)
 target_include_directories(ps_test_transform PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_transform PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
 set_target_properties(ps_test_transform PROPERTIES AUTOMOC ON CXX_STANDARD 17)
@@ -402,7 +402,7 @@ add_executable(ps_ui_driver ui_driver.cpp)
 target_include_directories(ps_ui_driver PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_ui_driver PRIVATE
     ps_gui ps_gui_theme ps_widgets
-    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
@@ -443,7 +443,7 @@ target_link_libraries(ps_test_gui PRIVATE
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
     ps_gui_theme
     ps_widgets
-    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # 领域面板呈现层（OBJECT 库）：自注册 TU 必须显式链接进来。
     ps_toolbox_automotive_gui
@@ -556,7 +556,7 @@ target_link_libraries(ps_test_instrument PRIVATE
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
     ps_gui_theme
     ps_widgets
-    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_recording
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -575,7 +575,7 @@ target_link_libraries(ps_test_plot_io PRIVATE
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
     ps_gui_theme
     ps_widgets
-    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_recording
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -599,7 +599,7 @@ add_executable(ps_test_mcp_bridge test_mcp_bridge.cpp)
 target_include_directories(ps_test_mcp_bridge PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core ${CMAKE_SOURCE_DIR}/src/product/mcp)
 # App.cpp 与 mcp_bridge.cpp 都已在 ps_app 里（各自只编一次），链接即可
 target_link_libraries(ps_test_mcp_bridge PRIVATE
-    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
 target_compile_definitions(ps_test_mcp_bridge PRIVATE
@@ -613,7 +613,7 @@ add_executable(ps_test_live_udp test_live_udp.cpp)
 target_include_directories(ps_test_live_udp PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_live_udp PRIVATE
     ps_gui ps_gui_theme ps_widgets
-    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_settings ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
+    ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
