@@ -95,8 +95,25 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Build targets (plotscope-gui, plotscope)
-        run: cmake --build build --target plotscope-gui plotscope -j"$(nproc)"
+      - name: Detect product targets（完整产品优先，工作台模式回退 minimal）
+        run: |
+          set -euo pipefail
+          TARGETS="$(cmake --build build --target help 2>/dev/null || true)"
+          if grep -qE '^plotscope-gui:' <<<"$TARGETS" && grep -qE '^plotscope:' <<<"$TARGETS"; then
+            echo "PS_PACK_TARGETS=plotscope-gui plotscope" >> "$GITHUB_ENV"
+            echo "PS_PACK_MODE=full" >> "$GITHUB_ENV"
+          elif grep -qE '^plotscope-minimal:' <<<"$TARGETS"; then
+            echo "PS_PACK_TARGETS=plotscope-minimal" >> "$GITHUB_ENV"
+            echo "PS_PACK_MODE=minimal" >> "$GITHUB_ENV"
+          else
+            echo "::error::构建目录里既无 plotscope-gui/plotscope 也无 plotscope-minimal target"; exit 1
+          fi
+
+      - name: Build targets
+        run: |
+          set -euo pipefail
+          read -ra targets <<<"$PS_PACK_TARGETS"
+          cmake --build build --target "${targets[@]}" -j"$(nproc)"
 
       - name: Build AppImage
         run: bash tools/pack-appimage.sh build dist "$QT_ROOT_DIR"
@@ -107,15 +124,18 @@ jobs:
       # 构建机装着整套 Qt/xcb，dlopen 一个不缺；只有干净基础镜像才暴露
       # 「Depends 少写 / 包内 .so 没带够」这类装完起不来的问题。
       - name: Smoke test - DEB in clean ubuntu:22.04
-        run: bash tools/ci/smoke-deb.sh dist/PlotScope-*.deb
+        run: bash tools/ci/smoke-deb.sh dist/PlotScope-*.deb "$PS_PACK_MODE"
 
       - name: Smoke test - AppImage CLI
         run: |
           chmod +x dist/*.AppImage
           # The runner has no FUSE; use extract-and-run, otherwise fusermount is missing.
+          # 完整产品 CLI 认 --help；工作台模式的最小入口认 --contributions。
+          CLI_ARG="--help"
+          [ "$PS_PACK_MODE" = minimal ] && CLI_ARG="--contributions"
           env -i HOME="$HOME" PATH=/usr/bin:/bin APPIMAGE_EXTRACT_AND_RUN=1 \
-            dist/PlotScope-*.AppImage --cli --help
-          echo "AppImage CLI smoke test passed"
+            dist/PlotScope-*.AppImage --cli "$CLI_ARG"
+          echo "AppImage CLI smoke test passed (mode=$PS_PACK_MODE)"
 
       - name: Smoke test - AppImage GUI (offscreen)
         run: |
@@ -133,8 +153,10 @@ jobs:
           # DEB: extract and run the real binary (FHS layout, RPATH=$ORIGIN/lib).
           mkdir -p /tmp/deb-root
           dpkg-deb -x dist/*.deb /tmp/deb-root
-          env -i HOME="$HOME" PATH=/usr/bin:/bin /tmp/deb-root/usr/lib/plotscope/plotscope --help
-          echo "DEB CLI smoke test passed"
+          CLI_ARG="--help"
+          [ "$PS_PACK_MODE" = minimal ] && CLI_ARG="--contributions"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin /tmp/deb-root/usr/lib/plotscope/plotscope "$CLI_ARG"
+          echo "DEB CLI smoke test passed (mode=$PS_PACK_MODE)"
 
       - name: Smoke test - DEB GUI (offscreen)
         run: |

@@ -21,15 +21,16 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${1:-$ROOT/build}"
 OUT_DIR="${2:-$ROOT/dist}"
-GUI_BIN="$BUILD_DIR/src/product/assembly/plotscope-gui"
-CLI_BIN="$BUILD_DIR/src/product/plotscope"
-
 log() { printf '[pack-linux] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }
 
-# GUI 与 CLI 都要发布，缺一即报错，避免产出不完整发布包。
-[ -f "$GUI_BIN" ] || die "找不到 GUI ${GUI_BIN}（先构建：cmake --build <build> --target plotscope-gui plotscope）"
-[ -f "$CLI_BIN" ] || die "找不到 CLI ${CLI_BIN}（构建目标需包含 plotscope）"
+# 完整产品（GUI+CLI）优先；工作台模式只有 plotscope-minimal 时回退到单二进制，
+# 仍按 plotscope-gui / plotscope 两名入 stage，下游 AppRun/desktop/RPATH 逻辑不变。
+# 完整装配 target 重建后自动切回双二进制，无需改本脚本。
+source "$ROOT/tools/ci/product-bins.sh" || die "缺 product-bins.sh"
+detect_product_bins "$BUILD_DIR" \
+  || die "未找到任何产品二进制（先构建 plotscope-gui+plotscope 或 plotscope-minimal）"
+log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
 command -v ldd >/dev/null || die "缺 ldd"
 HAS_PATCHELF=0
 command -v patchelf >/dev/null 2>&1 && HAS_PATCHELF=1
