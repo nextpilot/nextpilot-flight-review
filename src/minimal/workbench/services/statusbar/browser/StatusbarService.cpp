@@ -6,7 +6,10 @@
 
 namespace nextpilot::plotscope::statusbar {
 
-StatusBarItem::StatusBarItem(const QString &itemId, StatusbarService *hub) : QObject(hub), id(itemId), m_hub(hub) {}
+StatusBarItem::StatusBarItem(const QString &itemId, StatusbarService *service)
+    : QObject(service), id(itemId), m_service(service)
+{
+}
 
 StatusbarService::StatusbarService(QObject *parent) : QObject(parent) {}
 
@@ -109,7 +112,7 @@ void StatusbarService::unregisterSpec(const QString &id)
 
 void StatusBarItem::show()
 {
-    if (m_disposed || m_visible || !m_hub)
+    if (m_disposed || m_visible || !m_service)
         return;
     workbench::StatusSpec spec;
     spec.id = id;
@@ -119,15 +122,15 @@ void StatusBarItem::show()
     spec.priority = priority;
     if (!command.isEmpty())
         spec.commandId = command;
-    m_hub->registerSpec(spec); // 声明 + statusSpecDeclared + 初始文案入表
+    m_service->registerSpec(spec); // 声明 + statusSpecDeclared + 初始文案入表
     m_visible = true;
 }
 
 void StatusBarItem::hide()
 {
-    if (m_disposed || !m_visible || !m_hub)
+    if (m_disposed || !m_visible || !m_service)
         return;
-    m_hub->unregisterSpec(id);
+    m_service->unregisterSpec(id);
     m_visible = false;
 }
 
@@ -144,8 +147,8 @@ void StatusBarItem::dispose()
 void StatusBarItem::setText(const QString &t)
 {
     text = t;
-    if (m_visible && m_hub)
-        m_hub->updateStatus(id, text);
+    if (m_visible && m_service)
+        m_service->updateStatus(id, text);
 }
 
 void StatusBarItem::setTooltip(const QString &tip)

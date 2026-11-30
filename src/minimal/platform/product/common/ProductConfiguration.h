@@ -8,9 +8,7 @@
 //   由组合根（exe / 装配层）填好后注入工作台；工作台代码里**不允许出现产品常量分支**
 // （没有 `if (product == "bare")` 这类判断）。
 //
-// 本文件只放纯数据（值语义 + Region 枚举），无 QWidget、无运行态，headless 可用。
-
-#include "workbench/common/views/ViewContainerLocation.h"
+// 本文件只放纯数据（值语义），无 QWidget、无运行态，headless 可用；不反向依赖 workbench。
 
 #include <QList>
 #include <QString>

@@ -56,8 +56,8 @@ public:
 
 private:
     friend class StatusbarService;
-    StatusBarItem(const QString &itemId, StatusbarService *hub);
-    StatusbarService *m_hub = nullptr;
+    StatusBarItem(const QString &itemId, StatusbarService *service);
+    StatusbarService *m_service = nullptr;
     bool m_visible = false;
     bool m_disposed = false;
 };

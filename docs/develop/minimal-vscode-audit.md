@@ -65,7 +65,8 @@ python3 tools/ci/check-minimal-boundary.py
 - `CommandMetadata` 已从 `MenuRegistry` 迁回 `commands`：与 handler 同 id 空间，
   存放在 `CommandsRegistry`，经 `ICommandService` 暴露给命令面板/快捷键编辑器。
 - `MenuRegistry` 不再 include `workbench/common/contributions/Contribution.h`；
-  `IMenuItem` 只保留 VSCode 字段 `command/group/when/value/order/owner`，
+  `IMenuItem` 保留 VSCode 字段 `command/group/when/value/order`，并保留仓内渲染键
+  `owner/actionId/checkable/large/galleryGroup`（对应卸载归属与 SARibbon 呈现，不是命令元数据）；
   `UiAction → IMenuItem` 的适配由装配/工作台在写菜单时完成。
 - 工作台侧 `ICommands` 成为 `commands::ICommandService` 的别名，不再另立命令接口。
 
@@ -75,7 +76,18 @@ python3 tools/ci/check-minimal-boundary.py
 - 启动置前不再按业务标题找面板：产品 `defaultPanels` 用 `raiseAfter` 声明默认落点（完整产品是 `data.datasetTree`），经 `Layout::focusByViewId` 置前；顺序不再由 `addDock` 先后决定。
 - shell UI 命令的元数据声明迁到 `actions/WorkbenchActions.cpp`（`provider=app.shell`），`Workbench` 删除 `kShellUiCommands` 与 op 清单，只按已声明命令 id 挂 `runShellAction` 路由。
 
-## 八、A0-M6d 收敛记录（2026-11-30）
+## 八、A0-M6b 收敛记录（2026-11-30）
+
+- `ActivitySpec` 只保留 `id/label/icon/order/provider`；`panelTypes/centralEditor/centralRef/ribbonPage`
+  移到 `ContributedViewContainer`，`ActivitybarPart::activityBinding()` 只从容器声明读绑定。
+- `IViewsService.h` 不再 include `ViewRegistry.h` / `ICommands.h`；视图声明经
+  `ContributionParser.h` 的纯数据类型传入，实现仍在装配层。
+- `ps_product` 不再链接 `ps_contributions` / `ps_views`，只依赖 `Qt6::Core` 与 `ps_foundation`；
+  `ProductConfiguration.h` 不反向 include `workbench/**`。
+- `PanelReferenceValidator` 的 `PanelReference::source` 保留容器级来源（activity id + 字段），
+  未命中诊断按来源逐条输出。
+
+## 九、A0-M6d 收敛记录（2026-11-30）
 
 - `ThemeManager` 实现 `IThemeService`：主题 id 用 string（`light`/`dark`），服务面提供
   `currentTheme/setTheme/color/onDidChangeTheme`；`ThemeManager::Theme` 只留实现内部，
@@ -88,3 +100,38 @@ python3 tools/ci/check-minimal-boundary.py
   `Layout::applyDockTheme` 生成 dock QSS，`ThemeManager` 只发 token/palette。
 - `IStatusbarService` 删除 `setActivityBadge`；徽标只走 `ActivitybarPart::setBadge`，
   状态栏服务不再保留 badge handler。
+
+## 十、A0-M6e 收敛记录（2026-11-30）
+
+- 新增 `ServiceIdentifier<T>`、`IInstantiationService`、`IDescriptor` / `SyncDescriptor<T>`、
+  `ServiceCollection`、`ServicesAccessor`；`InstantiationService` 实现
+  `accessor()` / `createInstanceRaw()` / `createChild()`，并保留旧 locator 供 `src/contrib` 过渡。
+- `SyncDescriptor::supportsDelayedInstantiation()` 已接入 `createChild`：延迟项只存 descriptor，
+  首次 `accessor().get()` 才 `createRaw()`；非延迟项仍在 child 构造期 eager。
+- 所有权：`IDescriptor::destroyRaw` + `Entry::ownsInstance`；child 析构、`clear()`、
+  `unregister()`、`unregisterOwner()` 统一走 `releaseOwned()`，descriptor 自有实例不再泄漏。
+- 生产迁移：`Workbench`、`WorkbenchViewContributions`、`BuiltinWorkbenchViews`、
+  `WorkbenchServices`、`ExtensionService` 已改 `accessor().get(...)`；
+  `src/contrib` / `src/toolbox` 的字符串 locator 仍在，转 `IKZ3MF` 收口。
+- 单测：`tests/test_instantiation.cpp` 覆盖 accessor、`invokeFunction`、父子覆盖/回退、
+  eager/delayed descriptor 的创建时机与析构归零；`ps_test_instantiation` 全绿。
+- `src/product/assembly` 仍未接入任何 CMake 目标，且 `AppContext.h` / `SettingsStore.h`
+  已不在主线；三处 accessor 迁移的编译证据转 `IKZ285`。
+
+## 十一、A0-M6 P0 收口对照
+
+| P0 项                           | 覆盖 issue | 当前证据                                                                | 状态                |
+| ------------------------------- | ---------- | ----------------------------------------------------------------------- | ------------------- |
+| P0-1 平台反向依赖 workbench     | M6a        | `ps_commands` 不链 `ps_workbench`；`platform/**` 已无 workbench include | 完成                |
+| P0-2 菜单兼任命令元数据         | M6a        | `CommandMetadata` 归 `CommandsRegistry`，`MenuRegistry` 只存菜单项      | 完成                |
+| P0-3 命令 handler/元数据双表    | M6a        | `CommandsRegistry` 唯一 handler 表，`ICommandService` 统一读面          | 完成                |
+| P0-4 字符串服务 locator         | M6e        | minimal/assembly 已迁 `accessor()`；contrib/toolbox 仍用旧 locator      | **部分，转 IKZ3MF** |
+| P0-5 `IViewsService` 自包含     | M6b        | 不 include `ViewRegistry.h` / `ICommands.h`                             | 完成                |
+| P0-6 `ActivitySpec` 描述字段    | M6b        | 只剩 `id/label/icon/order/provider`                                     | 完成                |
+| P0-7 快捷键按控件类名分流       | M6c        | 改 `editor.multiTab` / `editor.closable` context key                    | 完成                |
+| P0-8 启动按业务标题找面板       | M6c        | 改 `ProductPanelPlacement::raiseAfter` + `Layout::focusByViewId`        | 完成                |
+| P0-9 shell 命令清单在 Workbench | M6c        | 声明迁 `WorkbenchActions.cpp`；`Workbench` 只留 `runShellAction` 路由   | 完成                |
+| P0-10 面板引用诊断丢来源        | M6b        | `PanelReference::source` 保留容器级来源                                 | 完成                |
+| P0-11 主题/状态栏静态与徽标混层 | M6d        | `ThemeManager` 实例化，QSS 归部件，徽标归 `ActivitybarPart`             | 完成                |
+
+结论：P0 仅 P0-4 仍为部分完成；`IKYTOA` 保持 open，待 `IKZ3MF` / `IKZ285` 收口后再关。
