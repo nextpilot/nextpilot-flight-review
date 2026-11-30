@@ -37,7 +37,7 @@ tools/ci/check-vendoring.sh --lib ads --gen     # 联网取基线 tarball，重�
 
 失败条件：文件与基线不同且未登记、新增文件未登记、补丁被上游内容覆盖、清单与本文基线不一致。
 
-校验在两个地方跑：`tools/ci/local_preflight.sh` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `ads-vendoring` workflow。
+校验在两个地方跑：`tools/ci/local-preflight.sh` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `ads-vendoring` workflow。
 
 ## 本地补丁
 

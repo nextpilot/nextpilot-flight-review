@@ -1,13 +1,7 @@
 #!/usr/bin/env sh
-# 平台与工具定位的唯一实现（tools/format.sh、tools/ci/local_preflight.sh 共用）。
+# 平台与工具定位：tools/format.sh、tools/ci/local-preflight.sh 共用。
 #
-# 为什么单独抽出来：
-#   Windows 上 git 的 hook 跑在 Git for Windows 自带的 sh（MSYS）里，
-#   但 PATH 不是 Linux 那套约定——没有 python3、没有 /usr/bin/ruff、
-#   clang-format 装在 LLVM 或 VS 的目录里而不在 PATH。
-#   这些"在哪个平台、工具在哪"的差异集中在这里，
-#   格式规则、门禁口径仍然只有一份（format.sh / local_preflight.sh），
-#   不允许出现"Windows 版规则"。
+# Windows 的 hook 运行在 MSYS sh，PATH 与 Linux 不同；平台差异集中在本文件。
 #
 # 只依赖 POSIX sh；被 source，不单独执行。
 
@@ -23,8 +17,6 @@ ps_platform() {
 ps_is_windows() { [ "$(ps_platform)" = windows ]; }
 
 # 依赖根：环境变量优先，其次平台缺省。
-# 与 cmake/DepsRoot.cmake 的 ps_deps_root() 同一口径：CMake 侧 `-D` 还会压过环境变量，
-# shell 里看不到 `-D`，所以这里只表达"环境变量 > 缺省"。
 ps_deps_root() {
     if [ -n "${PS_DEPS_ROOT:-}" ]; then
         printf '%s\n' "$PS_DEPS_ROOT"
@@ -42,8 +34,8 @@ ps_deps_root() {
 }
 
 # ps_find_file <候选绝对路径...>
-# 只按路径探测（不看 PATH）：存在即可执行（MSYS 对 .exe 的 -x 判定不稳，存在即认）。
-# 命中打印路径，全不命中返回 1。ps_find_tool 与"必须先看固定路径"的调用方共用这一份口径。
+# 只按路径探测：存在即可执行；MSYS 对 .exe 的 -x 判定不稳。
+# 命中打印路径，全不命中返回 1。
 ps_find_file() {
     for _pff_cand in "$@"; do
         [ -n "$_pff_cand" ] || continue
@@ -128,9 +120,7 @@ ps_ruff() {
     return 1
 }
 
-# ShellCheck（本仓库本地那份来自 venv 里的 shellcheck-py，钉在 requirements.txt）：
-# CI 用 apt 装 shellcheck，本地用 venv 二进制；与 CI 同一档，只查 error（-S error），
-# 历史脚本的 style warning 不拦。
+# ShellCheck：本地用 venv 的 shellcheck-py，CI 用 apt；只查 error。
 ps_shellcheck() {
     _root="$(ps_deps_root)"
     if _sc_path="$(ps_find_tool shellcheck \
@@ -144,9 +134,7 @@ ps_shellcheck() {
     return 1
 }
 
-# Python 解释器：优先受管 venv（mypy / ruff / clang-format 都装在这里，preflight 的
-# mypy 检查必须命中它，否则会退到系统 Python 然后静默 skip）；没有再退 PATH。
-# 找不到返回 1，调用方把对应检查降级为 skip（不假装通过）。
+# Python：优先受管 venv，其次 PATH；找不到返回 1，调用方降级为 skip。
 # 临时变量收尾时 unset（本文件被 source，保持 POSIX sh，不用非标准的 local）。
 ps_python() {
     _pp_root="$(ps_deps_root)"
@@ -154,7 +142,7 @@ ps_python() {
         /*) ;;
         *) if command -v cygpath >/dev/null 2>&1; then _pp_root="$(cygpath -u "$_pp_root")"; fi ;;
     esac
-    # 受管 venv 优先，且必须先于 PATH——系统 Python 在 PATH 前面会抢走解释器。
+    # 受管 venv 优先于 PATH。
     if _pp_py="$(ps_find_file "$_pp_root/toolchain/python/venv/Scripts/python.exe" "$_pp_root/toolchain/python/venv/bin/python")"; then
         printf '%s\n' "$_pp_py"
         unset _pp_py _pp_root
@@ -184,8 +172,7 @@ ps_jobs() {
     echo 4
 }
 
-# 跑仓库内的脚本：Windows 上 NTFS 丢了执行位时用 bash 兜底，
-# 避免"hook 静默不跑"这种最难查的失败。
+# 跑仓库内脚本：Windows 无执行位时用 bash 兜底。
 ps_run_script() {
     _prs_script="$1"
     shift

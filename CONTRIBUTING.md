@@ -24,8 +24,8 @@ tools/ps-setup.sh check        # 体检；缺件按提示补
 ## 推送前
 
 ```bash
-bash tools/ci/local_preflight.sh          # quick：格式、脚本、workflow、mypy、许可台账
-bash tools/ci/local_preflight.sh --full   # 改 C++ 或推分支前：双构建 + ctest + clang-tidy 增量
+bash tools/ci/local-preflight.sh          # quick：格式、脚本、workflow、mypy、许可台账
+bash tools/ci/local-preflight.sh --full   # 改 C++ 或推分支前：双构建 + ctest + clang-tidy 增量
 ```
 
 `pre-push` hook 会自动跑 quick；`SKIP_PREFLIGHT=1` 只用于删除分支这类不碰代码的操作。

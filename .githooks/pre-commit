@@ -13,7 +13,7 @@
 # 本 hook 不阻断提交：格式化只修不拦，工具缺失时打印提示后放行。
 # 唯一会打印告警的是"疑似整文件重排"——告警后仍放行，但推之前必须处理
 # （见 docs/develop/push-gate.md 的三条硬禁令）。
-# 真正阻断推送的是 pre-push（调 tools/ci/local_preflight.sh）。
+# 真正阻断推送的是 pre-push（调 tools/ci/local-preflight.sh）。
 #
 # 具体逻辑在 tools/format.sh，避免 hook 与 CI 各写一套规则。
 
@@ -33,7 +33,7 @@ else
 fi
 
 # 整文件重排告警：暂存区的 C/C++ 改动行数与忽略空白后的行数差得离谱时提示。
-# 阈值与 tools/ci/local_preflight.sh 一致（>200 行且 >3 倍）。
+# 阈值与 tools/ci/local-preflight.sh 一致（>200 行且 >3 倍）。
 cd "$ROOT" || exit 0
 for f in $(git diff --cached --name-only --diff-filter=ACMR -- '*.cpp' '*.h' '*.hpp'); do
     A=$(git diff --cached --numstat -- "$f" | awk '{print $1+0}')

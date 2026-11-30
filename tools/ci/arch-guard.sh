@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
-# 架构铁律反证（A4a）：把"空工作台零业务、模块可插拔"从纸面变成可重复执行的门禁。
-#
-# 三项检查：
-#   1. configure 期源码守卫（LibBoundary/LayerContract/ArchitectureGuard）——configure 即验证；
-#   2. ps_bare 独立 configure + build + run smoke（零模块第二产品）；
-#   3. 逐个剔除任一 ps_module_* 后，完整产品 plotscope-gui 仍能 configure + build。
+# 架构反证：
+#   1. configure 期源码守卫；
+#   2. ps_bare 独立 configure + build + smoke；
+#   3. 逐个剔除 ps_module_* 后，plotscope-gui 仍能 configure + build。
 #
 # 用法：
-#   tools/ci/arch_guard.sh                 # 全跑（较慢，逐模块 configure+build）
-#   tools/ci/arch_guard.sh --quick         # 只做 1+2（快，日常提交前）
-#   RUSTUP_TOOLCHAIN=stable tools/ci/arch_guard.sh   # 环境 rust 工具链钉死时的绕过
+#   tools/ci/arch-guard.sh                 # 全跑（较慢，逐模块 configure+build）
+#   tools/ci/arch-guard.sh --quick         # 只做 1+2
 #
-# 退出码：0 全过；非 0 表示某项反证失败（脚本会打印具体阶段）。
+# 退出码：0 通过；非 0 失败。
 
 set -euo pipefail
 

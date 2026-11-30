@@ -8,7 +8,7 @@
 | ------------------ | ---------------------------------------------------------------------- | ---------------------------- |
 | Windows 构建与运行 | 只记 `cmake --preset default` / `cmake --build --preset default -j`    | 无包装命令                   |
 | 环境安装与体检     | `tools\ps-setup.bat bootstrap` / `check`；Linux 用 `tools/ps-setup.sh` | `ps-setup.*` → `ps-setup.py` |
-| 推前门禁           | `tools/ci/local_preflight.sh`，C++ 或推分支用 `--full`                 | `ci/local_preflight.sh`      |
+| 推前门禁           | `tools/ci/local-preflight.sh`，C++ 或推分支用 `--full`                 | `ci/local-preflight.sh`      |
 
 Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备，并生成 `%USERPROFILE%\.ps-deps\env.ps1`，注册到 PowerShell profile、Windows Terminal 和 VSCode 默认终端；不提供 `dev.bat build/test/run` 这类第二套命令。手动兜底只有 `%USERPROFILE%\.ps-deps\env.bat` 一个入口。
 
@@ -39,9 +39,9 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 
 统一格式化入口。`--staged` 修暂存区、`--check [BASE]` 校验改动、`--all` 全量（默认 md+py，加 `--cpp` 才整树重排 C/C++）、`--only md|py|cpp` 只跑一类。pre-commit hook 调的就是它。
 
-### ci/local_preflight.sh
+### ci/local-preflight.sh
 
-推前门禁。quick 检查格式、脚本、workflow、mypy、重排，改动命中 vendored 库（ads / lua / saribbon）时加一道 vendoring 漂移校验；`--full` 加 Release/Debug 双构建、双 ctest、clang-tidy 增量与 `arch_guard`。
+推前门禁。quick 检查格式、脚本、workflow、mypy、重排，改动命中 vendored 库（ads / lua / saribbon）时加一道 vendoring 漂移校验；`--full` 加 Release/Debug 双构建、双 ctest、clang-tidy 增量与 `arch-guard`。
 
 ## 内部工具
 
@@ -53,7 +53,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `ps-setup.py` 准备�
 ### 门禁
 
 - `ci/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
-- `ci/arch_guard.sh`：分层与依赖守卫
+- `ci/arch-guard.sh`：分层与依赖守卫
 - `ci/check-vendoring.sh`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`
 - `check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）

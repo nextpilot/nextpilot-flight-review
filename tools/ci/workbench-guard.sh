@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# 工作台守卫（M5）：工作台只认自己的骨架，业务扩展一律在门外。
+# 工作台守卫：扫描 src/minimal/workbench/browser，检查业务依赖回流。
 #
-# 四条机械判据（纯 grep，秒级，进 local_preflight），扫描根 = 整个工作台目录
-#（parts/ + views/ + theme/ + actions/，含任何新增子目录）：
-#   1. 工作台目录不 include 任何业务 target 的头；
-#   2. 工作台目录不出现业务模块 id 字面量（data./plot./script./... 与 mod.*）；
-#   3. ps_gui 的链接清单不出现 ps_module_* / ps_toolbox_* / ps_parser_* / ps_assembly / ps_app；
-#   4. 工作台目录不含 IIntentHandler 的业务 op 表（op 字面量判定，避免"工作台重新长出分派表"）。
+# 判据（纯 grep，quick 档）：
+#   1. 不 include 业务 target 的头；
+#   2. 无业务模块 id 字面量；
+#   3. ps_gui 不链接业务 target；
+#   4. 无业务 op 分派表。
 #
-# 用法：tools/ci/workbench_guard.sh   退出码 0 = 通过。
+# 用法：tools/ci/workbench-guard.sh   退出码 0 = 通过。
 
 set -uo pipefail
 

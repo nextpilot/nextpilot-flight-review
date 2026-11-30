@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
-# 推送前门禁：跑 tools/ci/local_preflight.sh（quick 档）。
+# 推送前门禁：跑 tools/ci/local-preflight.sh（quick 档）。
 #
 # 每个 clone 启用一次：
 #   git config core.hooksPath .githooks
 #
 # 跑什么、为什么、红了怎么查：docs/develop/push-gate.md
-# 改过 .cpp/.h 的，推分支前再手动跑一遍 --full（构建 + ctest + tidy + arch_guard）。
+# 改过 .cpp/.h 的，推分支前再手动跑一遍 --full（构建 + ctest + tidy + arch-guard）。
 #
 # 跳过（不建议；CI 同一口径仍会拦，且必须在 PR 写明原因）：
 #   SKIP_PREFLIGHT=1 git push
@@ -18,15 +18,15 @@ set -u
 }
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-[ -f "$ROOT/tools/ci/local_preflight.sh" ] || exit 0
+[ -f "$ROOT/tools/ci/local-preflight.sh" ] || exit 0
 
 # 与 pre-commit 同理：Windows 无执行位时用 bash 兜底，别让门禁静默失效。
 . "$ROOT/tools/lib/ps-env.sh" 2>/dev/null || true
 
 if command -v ps_run_script >/dev/null 2>&1; then
-    RUN="ps_run_script tools/ci/local_preflight.sh"
+    RUN="ps_run_script tools/ci/local-preflight.sh"
 else
-    RUN="tools/ci/local_preflight.sh"
+    RUN="tools/ci/local-preflight.sh"
 fi
 
 if ! (cd "$ROOT" && $RUN); then

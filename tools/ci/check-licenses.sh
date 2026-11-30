@@ -8,9 +8,6 @@
 #   2. licenses/ 下的文本全部在表里登记（不允许有未登记的散装文件）；
 #   3. 从 vendor 源码抄来的许可文本没漂（ADS / SARibbon / MAVLink 与上游文件逐字节一致）；
 #   4. 五个打包入口都真的把 LICENSE / 说明 / licenses 放进产物（抓「改了表没改脚本」）。
-#
-# 为什么放在 preflight 而不是 CI：成本是一次 grep，但漏了就是合规问题，
-# 且 CI 侧的 pack-dryrun/pack-release 只在特定触发下跑，覆盖不到本地打包。
 
 set -uo pipefail
 

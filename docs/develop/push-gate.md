@@ -1,6 +1,6 @@
 # 推送前门禁
 
-推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/local_preflight.sh`](../../tools/ci/local_preflight.sh) 一条命令。
+推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/local-preflight.sh`](../../tools/ci/local-preflight.sh) 一条命令。
 
 ## 基准
 
@@ -16,8 +16,8 @@ CI 与本地同一口径：特性分支和手动触发取 `merge-base(origin/mai
 ## 命令
 
 ```bash
-tools/ci/local_preflight.sh           # quick：格式 / 脚本 / workflow / mypy / 重排告警
-tools/ci/local_preflight.sh --full    # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch_guard
+tools/ci/local-preflight.sh           # quick：格式 / 脚本 / workflow / mypy / 重排告警
+tools/ci/local-preflight.sh --full    # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch-guard
 ```
 
 参数：`--base <ref>` 换基准（默认 `origin/main`）；`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
@@ -31,7 +31,7 @@ tools/ci/local_preflight.sh --full    # 改过 C++，或推分支前最后一遍
 | 档            | 何时跑                     | 检查项                                                                                                                       | CI job                                                                       |
 | ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | quick（默认） | 每次推之前                 | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
-| full          | 改过 `.cpp/.h`，或推分支前 | quick + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch_guard --quick`                                             | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
+| full          | 改过 `.cpp/.h`，或推分支前 | quick + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick`                                             | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
 
 `tidy` 只断新增行：`tools/clang-tidy-diff-gate.py` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
@@ -96,7 +96,7 @@ python3 tools/ps-setup.py mount  # 只注册 hook（状态用 check 看，卸载
 ```
 
 - `pre-commit`：格式化暂存区（只修不拦），并对疑似整文件重排告警。
-- `pre-push`：跑 `local_preflight.sh` quick，失败阻断。
+- `pre-push`：跑 `local-preflight.sh` quick，失败阻断。
 - 非 Git 工作树跳过 hook 注册与检查；在 Git 工作树内 `.githooks` 缺失时 `check git-hook` 直接失败。
 - CMake configure 会自动注册 hook，并跑一次 `python3 tools/ps-setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
 - 绕过：`SKIP_PREFLIGHT=1 git push`、`git commit --no-verify`。不建议，CI 仍会拦。

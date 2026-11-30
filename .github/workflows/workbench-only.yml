@@ -98,4 +98,4 @@ jobs:
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
       - name: 工作台守卫
-        run: bash tools/ci/workbench_guard.sh
+        run: bash tools/ci/workbench-guard.sh

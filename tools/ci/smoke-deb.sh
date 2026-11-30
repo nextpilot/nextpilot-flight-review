@@ -3,10 +3,9 @@
 #
 # 用法：tools/ci/smoke-deb.sh <deb 文件>
 #
-# 为什么必须换环境：depends 写漏、包内 .so 没带够，在构建机上永远看不见——
-# 构建机装着整套 Qt 与 xcb，dlopen 一个不缺。只有干净基础镜像能暴露「装完起不来」。
+# 需要干净基础镜像：构建机装有 Qt 与 xcb，无法暴露 depends 缺失。
 #
-# 没有 docker 时跳过（本地开发常见），CI 的 ubuntu runner 一定有。
+# 无 docker 时跳过；CI 的 ubuntu runner 会真跑。
 set -uo pipefail
 
 DEB="${1:?用法：smoke-deb.sh <deb>}"

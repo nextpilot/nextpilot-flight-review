@@ -1,30 +1,25 @@
 #!/usr/bin/env bash
-# 推送前门禁：本地复现 CI 的「改动行增量」判定，基准统一为 origin/main。
+# 推送前门禁：按 origin/main 改动行复现 CI 检查。
 #
 # 用法：
-#   tools/ci/local_preflight.sh               # quick（默认）：格式 / shell / workflow / mypy / 重排告警
-#   tools/ci/local_preflight.sh --full        # 追加 构建 + ctest + tidy 增量 + arch_guard --quick
-#   tools/ci/local_preflight.sh --base <ref>  # 换基准，默认 origin/main
+#   tools/ci/local-preflight.sh               # quick（默认）：格式 / shell / workflow / mypy / 重排告警
+#   tools/ci/local-preflight.sh --full        # 追加 构建 + ctest + tidy 增量 + arch-guard --quick
+#   tools/ci/local-preflight.sh --base <ref>  # 换基准，默认 origin/main
 #
-# 口径：
-#   - 只查本次改动（<base>...HEAD），与 CI 的 changed-lines 判定一致；
-#   - 工具缺失打印 [skip] 并继续，不假装通过；退出码只由真实失败决定；
-#   - 重排告警可用 ALLOW_REFORMAT=1 放行（仅限 owner 批准的独立 style 提交）。
-#
-# 权威说明见 docs/develop/push-gate.md。
+# 规则：
+#   - 只查本次改动（<base>...HEAD）；
+#   - 工具缺失打印 [skip] 并继续；退出码只反映真实失败；
+#   - ALLOW_REFORMAT=1 放行重排告警，仅限 owner 批准的独立 style 提交。
 
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 1
 
-# Windows 上 hook 跑在 Git for Windows 的 sh 里：没有 python3、没有 nproc、
-# 生成器也不是 Ninja（MSVC 需要 VS 生成器）。平台差异统一从 ps-env.sh 取。
+# Windows 的 hook 运行在 MSYS sh，平台差异从 ps-env.sh 取。
 . "$ROOT/tools/lib/ps-env.sh"
 
-# Windows 上 git 输出的是 UTF-8 路径，Python 文本模式却按 locale（GBK）解码，
-# 遇到 `0x81` 这类字节直接抛 UnicodeDecodeError、stdout 变 None（见 check-doc-links）。
-# 让本轮所有 Python 子进程走 UTF-8 模式；脚本内部另加显式 encoding 兜底。
+# Windows 下 git 输出 UTF-8 路径，Python 默认按 locale 解码；统一启用 UTF-8 模式。
 export PYTHONUTF8=1
 export PYTHONIOENCODING=utf-8
 
@@ -271,11 +266,11 @@ if [ "$MODE" = "full" ]; then
     fi
 
     bold "6) 架构反证"
-    if [ -f tools/ci/arch_guard.sh ]; then
-        ps_run_script tools/ci/arch_guard.sh --quick >"$TMP/preflight-arch.log" 2>&1 \
-            && ok "arch_guard --quick" || bad "arch_guard 红（看 $TMP/preflight-arch.log）"
+    if [ -f tools/ci/arch-guard.sh ]; then
+        ps_run_script tools/ci/arch-guard.sh --quick >"$TMP/preflight-arch.log" 2>&1 \
+            && ok "arch-guard --quick" || bad "arch-guard 红（看 $TMP/preflight-arch.log）"
     else
-        skip "arch_guard.sh 缺失"
+        skip "arch-guard.sh 缺失"
     fi
 fi
 
@@ -287,15 +282,15 @@ else
     skip "check-minimal-boundary.py 缺失"
 fi
 
-bold "7) 工作台守卫（M5：工作台只认骨架）"
-if [ -f tools/ci/workbench_guard.sh ]; then
-    if ps_run_script tools/ci/workbench_guard.sh >"$TMP/preflight-workbench.log" 2>&1; then
-        ok "workbench_guard（零业务 id / 零业务 include / ps_gui 零业务链接 / 零 op 分派）"
+bold "7) 工作台守卫（工作台只认骨架）"
+if [ -f tools/ci/workbench-guard.sh ]; then
+    if ps_run_script tools/ci/workbench-guard.sh >"$TMP/preflight-workbench.log" 2>&1; then
+        ok "workbench-guard（零业务 id / 零业务 include / ps_gui 零业务链接 / 零 op 分派）"
     else
-        bad "workbench_guard 红（看 $TMP/preflight-workbench.log）"
+        bad "workbench-guard 红（看 $TMP/preflight-workbench.log）"
     fi
 else
-    skip "workbench_guard.sh 缺失"
+    skip "workbench-guard.sh 缺失"
 fi
 
 printf '\n== 汇总：FAIL=%d SKIP=%d（mode=%s）==\n' "$FAIL" "$SKIPPED" "$MODE"

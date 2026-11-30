@@ -28,7 +28,7 @@ tools/ci/check-vendoring.sh --lib lua --gen     # 联网取 lua.org 发行包，
 
 失败条件：与基线不同且未登记、新增文件未登记、补丁被上游内容覆盖、清单与本文基线不一致。
 
-校验在两个地方跑：`tools/ci/local_preflight.sh` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `vendoring` workflow。
+校验在两个地方跑：`tools/ci/local-preflight.sh` 的「2b)」段（仅当本目录或脚本本身有改动时触发），以及 CI 的 `vendoring` workflow。
 
 ## 升级步骤
 

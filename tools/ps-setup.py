@@ -1467,11 +1467,10 @@ class RustTool(ToolBase):
 
 
 class MsvcTool(ToolBase):
-    """Windows 的 MSVC（VS 2022 / VS 2022 Build Tools）。
+    """Windows MSVC（VS 2022 / VS 2022 Build Tools）。
 
-    为什么当成"组件"来管：Qt 的 aqt arch 必须与机器上真实的编译器配套
-    （MSVC 只能配 win64_msvc2022_64）。所以顺序是"先定编译器 ABI，再定装哪份 Qt"。
-    没有 VS 的机器用 winget 装只含 C++ 生成工具的最小 VS，用户不用去官网点安装器。
+    Qt 的 aqt arch 必须匹配编译器 ABI，因此先定编译器，再定 Qt 包。
+    无 VS 时用 winget 安装最小 C++ 生成工具。
     """
 
     name = "msvc"
@@ -1646,8 +1645,7 @@ class QtTool(ToolBase):
             if base:
                 cmd += ["--base", base]
             r = run(cmd, timeout=INSTALL_MAX_TIME)
-            # 成功判据 = 退出码 0 且 Qt6Config.cmake 真的落盘：
-            # aqt 偶发下载中断却静默 exit 0，残留半个目录会被当成“已安装”（实测踩过）。
+            # 成功条件：退出码 0 且 Qt6Config.cmake 已落盘；aqt 可能中断后仍返回 0。
             if r.returncode == 0 and self.get_qt_dir():
                 break
             log(f"该源不可用或安装不完整（exit={r.returncode}），清理残留后换下一个")
@@ -1688,9 +1686,7 @@ class QtTool(ToolBase):
 
     @staticmethod
     def _scan_roots() -> list[Path]:
-        """已知安装根：只扫这些顶层目录的两级子目录（版本/架构），不遍历整盘。
-        Windows 上软件落点天然分散，但也别为了发现去扫 C 盘——扫盘一次几十秒，
-        用户还得怀疑为什么 configure 卡住。"""
+        """扫描已知 Qt 安装根的两级子目录，不遍历整盘。"""
         if PLATFORM.is_windows:
             env = os.environ
             roots = [Path("C:/Qt"), Path("D:/Qt"), Path("E:/Qt")]
@@ -1699,8 +1695,7 @@ class QtTool(ToolBase):
                     roots.append(Path(env[var]) / "Qt")
             if env.get("LOCALAPPDATA"):
                 roots.append(Path(env["LOCALAPPDATA"]) / "Programs" / "Qt")
-            # 自定义安装目录（实测 D:\program\Qt 这种很常见）：只看盘符下一层的
-            # "<任意目录>/Qt"，不递归。列一层目录是毫秒级，扫盘才会几十秒。
+            # 自定义安装目录：只看盘符下一层的 "<任意目录>/Qt"，不递归。
             for drive in ("C:/", "D:/", "E:/"):
                 try:
                     for child in Path(drive).iterdir():

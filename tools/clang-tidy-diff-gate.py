@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""clang-tidy 增量门禁：只让「本次变更新增的行」上的 finding 阻断 CI。
+"""clang-tidy 增量门禁：只阻断本次变更新增行上的 finding。
 
-为什么要按行而不是按条数：全仓存量有几百条 init-variables / use-override，
-一刀切成硬门禁会让每个 PR 直接变红，然后所有人都开始忽略这个检查。
-按行比对的好处是——存量不背锅，但只要你在某个文件里新写了一行带问题的代码，
-它立刻红，而且报的就是你刚写的那一行。
+存量问题不阻断；新增行命中即失败，并打印对应行。
 
-用法（CI 里由 lint.yml 调用）：
+用法（CI 由 lint.yml 调用）：
     tools/clang-tidy-diff-gate.py --log tidy.log --base origin/main [--max 200]
 
 退出码：0 = 新增行无 finding；1 = 新增行有 finding（已打印清单）；
-        2 = 门禁没跑起来（基线缺失 / git diff 失败）——按**阻断**处理。
-            宁可红一次让人来看，也不让门禁静默放过：检查通过必须是「真的比对过」，
-            而不是「没比成所以没报错」。
+        2 = 门禁未运行（基线缺失 / git diff 失败），按阻断处理。
 """
 
 from __future__ import annotations
@@ -101,8 +96,7 @@ def main() -> int:
     if not base:
         base = resolve_base(root) or ""
         if not base:
-            # 连兜底基线都找不到：门禁没有基线可算 → fail-closed 阻断。
-            # 宁可红一次让人来看，也不静默放过（绿了但没检查比红更危险）。
+            # 无可用基线：fail-closed 阻断。
             print(
                 "[gate] --base 为空且无可用基线（origin/main / HEAD~1 都不可用）："
                 "门禁没有基线可算 → 按阻断处理（fail-closed）",

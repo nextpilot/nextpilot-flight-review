@@ -20,7 +20,7 @@ Refs: #
 
 <!-- 贴命令与实际输出，不写「应该没问题」。至少包含： -->
 
-- [ ] `bash tools/ci/local_preflight.sh`（改 C++ 或推分支时用 `--full`）`FAIL=0`
+- [ ] `bash tools/ci/local-preflight.sh`（改 C++ 或推分支时用 `--full`）`FAIL=0`
 - [ ] 受影响的门禁本地跑过（format / markdown / python / shell / workflows / vendoring / tidy 之一）
 - [ ] CI 上相关 workflow 绿
 

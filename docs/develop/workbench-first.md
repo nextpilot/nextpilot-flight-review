@@ -21,7 +21,7 @@ cmake -S . -B build-full  -DPS_WORKBENCH_ONLY=OFF    # 全量
 
 ## 工作台守卫
 
-`tools/ci/workbench_guard.sh` 已挂进 `local_preflight`（quick 也跑）。四条判据：
+`tools/ci/workbench-guard.sh` 已挂进 `local-preflight`（quick 也跑）。四条判据：
 
 1. 整个 `src/application/gui`（`shell/` + `parts/` + `views/` + 任何新增子目录，只扫 `*.cpp`/`*.h`）不 include 业务头；
 2. 同上范围无业务模块 id 字面量，**无白名单**——"恢复现场"改由组合根注入的 `setWorkspaceDataRestorer` 执行；
@@ -44,7 +44,7 @@ cmake -S . -B build-full  -DPS_WORKBENCH_ONLY=OFF    # 全量
 1. 该模块目录从 `src/CMakeLists.txt` 的跳过段挪到 `if(PS_WORKBENCH_ONLY)` 之外（或给该模块单独开关）；
 2. `src/workbench/services/assembly/CMakeLists.txt` 把该 target 加回 `PS_PRODUCT_MODULES`；
 3. `tests/CMakeLists.txt` 去掉该模块测试块外层的 `if(NOT PS_WORKBENCH_ONLY)`；
-4. `bash tools/ci/workbench_guard.sh` + `local_preflight.sh` + 该模块测试 + 工作台测试；
+4. `bash tools/ci/workbench-guard.sh` + `local-preflight.sh` + 该模块测试 + 工作台测试；
 5. 文档本页登记状态。
 
 ## 状态

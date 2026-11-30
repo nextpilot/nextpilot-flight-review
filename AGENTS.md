@@ -43,8 +43,8 @@
 推之前必须过门禁，权威口径见 [`docs/develop/push-gate.md`](docs/develop/push-gate.md)。一条命令：
 
 ```bash
-tools/ci/local_preflight.sh          # quick：格式 / 脚本 / workflow / mypy / 重排告警
-tools/ci/local_preflight.sh --full   # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch_guard
+tools/ci/local-preflight.sh          # quick：格式 / 脚本 / workflow / mypy / 重排告警
+tools/ci/local-preflight.sh --full   # 改过 C++，或推分支前最后一遍：加 构建 + ctest + tidy + arch-guard
 ```
 
 - **基准统一 `origin/main`**：先 `git fetch origin && git rebase origin/main`。不允许在旧 base 上推送，否则改动行口径与 CI 不一致。
