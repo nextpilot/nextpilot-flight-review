@@ -2,24 +2,15 @@
 
 ## 状态机
 
-| 状态          | 负责人   | 含义                           | 进入下一状态的条件                      |
-| ------------- | -------- | ------------------------------ | --------------------------------------- |
-| `ready`       | PM       | 需求已定义，可领取             | Dev 领取                                |
-| `in-progress` | Dev      | 正在实现，含提 PR 后处理 AI/CI | AI 无阻断、CI 绿，发起 `review-request` |
-| `in-review`   | Dev → PM | 等待评审/验收                  | PM 通过或退回                           |
-| `blocked`     | PM       | 有外部阻塞或待决策             | 阻塞解除                                |
-| `closed`      | PM       | PR 已合并，验收完成            | 关闭 issue                              |
+| 状态          | 负责人         | 含义                           | 进入下一状态的条件                                           |
+| ------------- | -------------- | ------------------------------ | ------------------------------------------------------------ |
+| `ready`       | PM             | 需求已定义，可领取             | Dev 评论 `claim`，PM 置 `in-progress`                        |
+| `in-progress` | Dev（PM 回写） | 正在实现，含提 PR 后处理 AI/CI | AI 无阻断、CI 绿，Dev 发 `review-request`，PM 置 `in-review` |
+| `in-review`   | PM             | 等待评审/验收                  | PM 通过或退回                                                |
+| `blocked`     | PM             | 有外部阻塞或待决策             | 阻塞解除                                                     |
+| `closed`      | PM             | PR 已合并，验收完成            | 关闭 issue                                                   |
 
-状态写回 issue 正文顶部或评论，格式建议：
-
-```text
-> 状态：in-review
-> 负责人：Dev-Agent-01
-> 分支：fix/script-panel-overlap
-> PR：!123
-```
-
-状态变更必须由对应角色回写；口头说明或聊天记录不算。
+状态行由 PM 回写；Dev 只发 `claim` / `question` / `done` / `review-request` 评论推进流程，不回填正文。PM 可随时修订正文的需求、验收标准、当前进度和关联 PR。
 
 ## 交接模板
 
@@ -33,7 +24,7 @@ branch: <branch-name>
 plan: <实现步骤概述>
 ```
 
-**Dev 完成：**
+**Dev 完成（写 issue 评论，不写正文）：**
 
 ```text
 done: <commit sha>
@@ -90,7 +81,8 @@ next: <解除阻塞后的下一步>
 ## 交接纪律
 
 - 接手的 Agent 必须先读 issue 最新正文、全部评论和 PR 最新 review/CI 状态，再开始动作。
-- 开发提问、管理答复、请求审核和验收记录都写原 issue；**代码审核意见只写 PR**，issue 只回写结论与链接。
+- 开发提问、管理答复、请求审核和验收记录都写原 issue 评论；**代码审核意见只写 PR**，issue 只回写结论与链接。
+- Dev 不改写 issue 正文；需求、验收标准、当前进度、关联 PR 由 PM 维护。确需变更验收标准时走 `question`，由 PM 修订正文。
 - AI 阻断项和 CI 红未清零，不得发 `review-request`；非阻断建议不阻塞合并，需要处理时另开 follow-up issue。
 - 同一 issue 同时只能有一个 Dev 在实现，避免并行改同一分支。
 - PM 不改代码，Dev 不改验收标准；需要变更时由对应角色回写并说明原因。
@@ -103,7 +95,7 @@ next: <解除阻塞后的下一步>
 1. PR 状态为 `merged`，不是 `closed`。
 2. 目标分支 CI/测试通过。
 3. issue 的验收标准逐条满足。
-4. issue 中已有完成记录评论：PR 号、commit、变更摘要、测试数字、偏差说明。
+4. issue 评论已有 Dev `done` 与 PM `accept`；`accept` 逐条对应 ⑦ 验收标准，偏差已处理或已转 follow-up。
 5. 需要同步的文档、配置、迁移说明已完成。
 
 关闭动作由 PM 负责，Dev 不关闭 issue。平台不自动关闭（建 PR 时传 `close_related_issue: 0`），PM 在 PR 合并后显式执行：
@@ -122,7 +114,7 @@ next: <解除阻塞后的下一步>
 - 合并后出现回归、测试失败或用户验收不通过。
 - PR 被关闭但未合并，工作仍需继续。
 - issue 被误关闭，仍有未完成项。
-- 完成记录与实际变更不一致。
+- `done` / `accept` 记录与实际变更不一致。
 
 重开时 PM 必须写清：
 

@@ -1,6 +1,6 @@
 ---
 name: ai-develop-workflow
-description: 本仓库双角色 AI 开发工作流（产品经理 Agent + 开发者 Agent）。产品经理负责需求、issue、验收与关闭；开发者负责实现、验证、分支与 PR。标准任务走 issue → 分支 → PR → 合并 → 显式关闭 issue；简单低风险修改可免 issue，但仍必须走分支、PR 和验证。含修改前确认、issue 规范、issue 配图图床、状态机、多 Agent 交接、分支提交、提交信息格式（Conventional Commits + `Refs` 追溯）、PR 描述随提交同步（多提交全列）、Gitee 平台操作、合并后闭环校验与 PR 门槛。触发词：开发任务、修 bug、新建功能、任务计划、Plan、派发、回填、issue、PR、分支、github flow、commit、push、提交、推送、合代码、产品经理、开发者、验收、修改前确认、复述、更新 PR 描述、提交信息格式、commit 规范、截图、图床、配图。
+description: 本仓库双角色 AI 开发工作流（产品经理 Agent + 开发者 Agent）。产品经理负责需求、issue、验收与关闭；开发者负责实现、验证、分支与 PR。标准任务走 issue → 分支 → PR → 合并 → 显式关闭 issue；简单低风险修改可免 issue，但仍必须走分支、PR 和验证。含修改前确认、issue 规范、issue 配图图床、状态机、多 Agent 交接、分支提交、提交信息格式（Conventional Commits + `Refs` 追溯）、PR 描述随提交同步（多提交全列）、Gitee 平台操作、合并后闭环校验与 PR 门槛。触发词：开发任务、修 bug、新建功能、任务计划、Plan、派发、完成记录、issue、PR、分支、github flow、commit、push、提交、推送、合代码、产品经理、开发者、验收、修改前确认、复述、更新 PR 描述、提交信息格式、commit 规范、截图、图床、配图。
 ---
 
 # 开发工作流（PM/Dev 双角色 + GitHub Flow）
@@ -50,13 +50,13 @@ main 是唯一长期分支，始终可发布、可回退。所有改动经短命
 - 负责定义目标、范围、排除项和验收标准。
 - 负责跟踪 issue 进度，处理阻塞、范围变更和验收争议。
 - 负责审查 PR 是否满足 issue 的验收标准。
-- PR 合并后，负责回填验收结论，并显式关闭目标 issue（平台不自动关闭）。
+- PR 合并后，负责在 issue 评论发 `accept` 验收结论，并显式关闭目标 issue（平台不自动关闭）。
 - 不直接修改业务代码；不替开发者决定实现细节。
 - 不关闭未合并 PR 对应的 issue；不把“已提交 PR”当成“已完成”。
 
 ### 2.2 开发者 Agent（Dev）
 
-- 负责领取 issue，按 issue 正文实现。
+- 负责领取 issue，按 issue 正文实现；只通过 issue 评论交接，不改写正文。
 - 负责从最新 `main` 切出短命特性分支。
 - 负责编码、编译、测试和自检。
 - 负责提交 commit、推送分支、创建 PR。
@@ -75,7 +75,7 @@ main 是唯一长期分支，始终可发布、可回退。所有改动经短命
 
 适用于新功能、缺陷修复、重构、契约/数据/构建/架构变更，以及任何拿不准是否“简单”的修改。
 
-角色对应：**管理 = PM Agent，开发 = Dev Agent**；用户可代替管理执行合并，但验收回填与关闭 issue 仍由管理完成。
+角色对应：**管理 = PM Agent，开发 = Dev Agent**；用户可代替管理执行合并，但验收结论与关闭 issue 仍由管理完成。
 
 ```text
 管理发布 issue
@@ -86,33 +86,34 @@ main 是唯一长期分支，始终可发布、可回退。所有改动经短命
   → 清零后在 issue 请求审核
   → 管理在 PR 审核，有意见直接回复 PR
   → 开发修改并再次请求审核
-  → 管理验收通过后合并 main，回填 issue
+  → 管理验收通过后合并 main，发 accept 评论并关闭 issue
   → 确认 PR 已 merged，关闭 issue，清理分支
 ```
 
-| 步骤 | 角色 | 动作                                                                                                                          | 完成标志 / 回写                                                                      |
-| ---- | ---- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| ①    | 管理 | 查重后发布 issue，写清目标、范围、排除项、验收标准                                                                            | issue 状态 `ready`                                                                   |
-| ②    | 开发 | 领取 issue，从最新 `main` 切特性分支                                                                                          | issue 评论 `claim`：agent、分支、计划；状态 `in-progress`                            |
-| ③    | 开发 | 开发中遇到歧义、阻塞或需要决策                                                                                                | 在原 issue 评论 `question` / `blocked`：现象、已尝试、需要管理决定什么               |
-| ④    | 管理 | 响应问题：必要的修订 issue 正文（范围/验收标准/排除项），并在 issue 评论给出结论                                              | 说明修订原因；状态按结论回到 `ready` / `in-progress` / `blocked`                     |
-| ⑤    | 开发 | 提交 PR，关联 issue；持续跟踪 Gitee AI 评审和 CI，有阻断项或红灯就在同一分支修复                                              | PR 描述含变更、验证、提交清单、偏差；issue 回写 PR 号，状态仍 `in-progress`          |
-| ⑥    | 开发 | AI 阻断项清零、CI 全绿后，在原 issue 发起审核请求                                                                             | issue 评论 `review-request`：PR、最新 commit、AI/CI 结果；状态 `in-review`           |
-| ⑦    | 管理 | 在 PR 内审核；有意见直接写 PR review comment，标注阻断项与非阻断项                                                            | issue 评论 `changes-requested`；状态保持 `in-review`                                 |
-| ⑧    | 开发 | 按 PR 意见在同一分支修改并追加提交；重跑 preflight、AI、CI；刷新 PR 描述；全绿后再次 `review-request`                         | 新一轮审核开始；PR 描述与最新提交一致                                                |
-| ⑨    | 管理 | 验收通过后过 review/testers/test 门禁，按提交内容选择 rebase 或 squash 合并到 `main`；回填 `accept`，关闭 issue，清理特性分支 | PR `merged`；issue `closed`；PR 描述引用过的其他 issue 仍 `open`；远端与本地分支已删 |
+| 步骤 | 角色 | 动作                                                                                                                             | 完成标志 / 回写                                                                                   |
+| ---- | ---- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ①    | 管理 | 查重后发布 issue，写清目标、范围、排除项、验收标准                                                                               | issue 状态 `ready`                                                                                |
+| ②    | 开发 | 领取 issue，从最新 `main` 切特性分支                                                                                             | issue 评论 `claim`：agent、分支、计划；PM 置状态 `in-progress`                                    |
+| ③    | 开发 | 开发中遇到歧义、阻塞或需要决策                                                                                                   | 在原 issue 评论 `question` / `blocked`：现象、已尝试、需要管理决定什么                            |
+| ④    | 管理 | 响应问题：必要的修订 issue 正文（范围/验收标准/排除项），并在 issue 评论给出结论                                                 | 说明修订原因；状态按结论回到 `ready` / `in-progress` / `blocked`                                  |
+| ⑤    | 开发 | 提交 PR，关联 issue；持续跟踪 Gitee AI 评审和 CI，有阻断项或红灯就在同一分支修复                                                 | PR 描述含变更、验证、提交清单、偏差；issue 评论 PR 链接；PM 更新正文关联 PR，状态仍 `in-progress` |
+| ⑥    | 开发 | AI 阻断项清零、CI 全绿后，在 issue 评论发 `done`（commit/变更/测试/PR/偏差），再发 `review-request`                              | issue 评论有 `done` + `review-request`；PM 置状态 `in-review`                                     |
+| ⑦    | 管理 | 在 PR 内审核；有意见直接写 PR review comment，标注阻断项与非阻断项                                                               | issue 评论 `changes-requested`；状态保持 `in-review`                                              |
+| ⑧    | 开发 | 按 PR 意见在同一分支修改并追加提交；重跑 preflight、AI、CI；刷新 PR 描述并重新发 `done` 评论；全绿后再次 `review-request`        | `done` 与最新 commit 一致；PR 描述与最新提交一致                                                  |
+| ⑨    | 管理 | 验收通过后过 review/testers/test 门禁，按提交内容选择 rebase 或 squash 合并到 `main`；发 `accept` 评论，关闭 issue，清理特性分支 | PR `merged`；issue `closed`；PR 描述引用过的其他 issue 仍 `open`；远端与本地分支已删              |
 
 **关键约束：**
 
+- issue 正文是管理发布的开工依据（工作基线）；开工后正文只由 PM 修改（需求、验收标准、当前进度、关联 PR），Dev 不改正文，只发 `claim` / `question` / `done` / `review-request` 评论。只有状态 `ready` 且 Dev 领取后，才视为正式开工。
 - PM 建 issue 前先查重。同一问题已有 open issue 的，更新原 issue，不重复创建。
 - 开发领取 issue 后才开工。同一 issue 同时只允许一个 Dev 负责。
 - 分支必须从最新 `main` 切出；提交信息按 Conventional Commits 写（`type(scope): 摘要` + footer `Refs:`），简单流程写 `Refs: none`，破坏性变更加 `!` 与 `BREAKING CHANGE:`（见 `references/git-pr-delivery.md`）。
-- 开发只在原 issue 里领取、提问、请求审核和回填完成记录；**代码审核意见只在 PR 里写**，避免两处讨论分叉。
+- 开发在原 issue 里领取、提问、发 `done` 和请求审核，全部走评论；不改写 issue 正文，正文的需求、验收标准、进度与关联 PR 由 PM 维护。**代码审核意见只在 PR 里写**，避免两处讨论分叉。
 - AI 阻断项和 CI 红未清零，不得发起 `review-request`。非阻断建议不阻塞合并，需要处理时另开 follow-up issue。
 - PR 描述首行写 `Closes #<issue-id>`。建 PR 时必须显式传 `close_related_issue: 0`，平台便不在合并时自动关闭任何 issue，关闭动作由 PM 在合并后显式执行；PR 描述里的 issue 编号可照常引用其他 issue 用于说明来源与关系。按仓库设置自动删除源分支；PM 合并后必须校验实际状态，issue 未关或分支仍在时才手动处理。
 - PR 描述随提交演进：分支每新增一个提交，都要按最新状态刷新描述，多提交必须逐条列出（见 `references/git-pr-delivery.md`）。
 - PR 合并由 PM 或用户执行。Dev 只负责提交 PR 和响应评审。
-- issue 只能由 PM 关闭。Dev 在 AI 阻断清零、CI 全绿后标记 `in-review`；不能自行关闭。
+- issue 只能由 PM 关闭。Dev 在 AI 阻断清零、CI 全绿后发 `done` 与 `review-request`，由 PM 置 `in-review`；不能自行关闭。
 - PR 合并后平台会自动关闭 PR，**不要手动 close PR**；收尾只确认 `merged` 状态，再关闭目标 issue 和清理分支。
 
 **PR 不通过时：**
@@ -171,7 +172,7 @@ Verification: <编译与测试结果>
 - issue 状态为 `closed`（合并后由 PM 显式关闭）；
 - 关联 PR 为 `merged`；
 - 验收标准全部通过；
-- 完成记录已回填；
+- issue 评论有 Dev `done` 与 PM `accept`，且 `accept` 按验收标准逐条给出结论，偏差已说明或已转 follow-up；
 - 提交信息符合 Conventional Commits 且含 `Refs:`；
 - PR 描述与实际提交一致（多提交逐条列出）；
 - 特性分支已删除（远端与本地）；
