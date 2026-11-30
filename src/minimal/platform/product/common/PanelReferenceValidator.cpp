@@ -1,10 +1,6 @@
 #include "PanelReferenceValidator.h"
 
-#include "workbench/common/views/ViewContainerLocation.h"
-
 namespace nextpilot::plotscope::product {
-
-using nextpilot::plotscope::workbench::ActivitySpec;
 
 namespace {
 PanelReferenceIssue makeIssue(const QString &source, const QString &type)
@@ -20,7 +16,7 @@ PanelReferenceIssue makeIssue(const QString &source, const QString &type)
 }
 } // namespace
 
-QList<PanelReferenceIssue> validatePanelReferences(const QList<ActivitySpec> &activities,
+QList<PanelReferenceIssue> validatePanelReferences(const QList<PanelReference> &panelRefs,
                                                    const QList<ProductPanelPlacement> &placements,
                                                    const QStringList &knownViewIds,
                                                    const QStringList &customEditorViewTypes)
@@ -33,13 +29,9 @@ QList<PanelReferenceIssue> validatePanelReferences(const QList<ActivitySpec> &ac
         issues.append(makeIssue(source, type));
     };
 
-    // 1) Activity Bar 入口关联的左栏 section 视图与中央编辑器。
-    for (const ActivitySpec &activity : activities)
-    {
-        for (const QString &type : activity.panelTypes)
-            check(QStringLiteral("Activity \"%1\" panelTypes").arg(activity.id), type);
-        check(QStringLiteral("Activity \"%1\" centralEditor").arg(activity.id), activity.centralEditor);
-    }
+    // 1) Activity Bar 入口关联的视图 id（来源由调用方按容器 id + 字段写明）。
+    for (const PanelReference &ref : panelRefs)
+        check(ref.source, ref.viewId);
 
     // 2) 产品默认布局占位。
     for (const ProductPanelPlacement &placement : placements)

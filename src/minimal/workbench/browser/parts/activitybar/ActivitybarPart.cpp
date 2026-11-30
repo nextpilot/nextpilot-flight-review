@@ -40,14 +40,16 @@ QList<nextpilot::plotscope::workbench::ActivitySpec> ActivitybarPart::activities
         spec.label = c.title;
         spec.icon = c.icon;
         spec.order = c.order;
-        spec.ribbonPage = c.ribbonPage;
-        spec.panelTypes = c.panelTypes;
-        spec.centralEditor = c.centralEditor;
-        spec.centralRef = c.centralRef;
         spec.provider = c.owner;
         out.append(spec);
     }
     return out;
+}
+
+nextpilot::plotscope::workbench::ContributedViewContainer ActivitybarPart::activityBinding(const QString &id) const
+{
+    // 以注册表为准，不缓存容器声明：owner 卸载/重声明后不会返回脏绑定。
+    return m_views ? m_views->containerForId(id) : nextpilot::plotscope::workbench::ContributedViewContainer{};
 }
 
 nextpilot::plotscope::workbench::ActivitySpec ActivitybarPart::activitySpec(const QString &id) const
@@ -103,9 +105,10 @@ QString ActivitybarPart::activityForPanel(const QString &pageKey) const
 {
     if (hasViewActivity(pageKey))
         return viewActivity(pageKey);
-    for (const auto &spec : activities())
-        if (spec.panelTypes.contains(pageKey))
-            return spec.id;
+    if (m_views)
+        for (const auto &container : m_views->containersIn(QStringLiteral("activitybar")))
+            if (container.panelTypes.contains(pageKey))
+                return container.id;
     return m_activeActivity;
 }
 
@@ -145,12 +148,13 @@ bool ActivitybarPart::activate(const QString &activityId)
     const auto spec = activitySpec(activityId);
     if (spec.id.isEmpty())
         return false;
+    const auto binding = activityBinding(activityId);
     m_activeActivity = activityId;
     if (m_bar)
         m_bar->setActiveActivity(activityId);
     syncViews(activityId);
-    if (!spec.ribbonPage.isEmpty() && m_ribbon)
-        m_ribbon->setRibbonPage(spec.ribbonPage);
+    if (!binding.ribbonPage.isEmpty() && m_ribbon)
+        m_ribbon->setRibbonPage(binding.ribbonPage);
     notifyActivated(spec);
     return true;
 }

@@ -5,6 +5,7 @@
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "workbench/common/contributions/Contribution.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 namespace nextpilot::plotscope::workbench {
 
@@ -38,15 +39,7 @@ void applyWorkbenchContributions(PageFn page, GroupFn group, ActivityFn activity
     group(QStringLiteral("ribbon.group.view.appearance"), QStringLiteral("外观"), QStringLiteral("ribbon.page.view"),
           1);
 
-    // 诊断入口归工作台 actions。
-    nextpilot::plotscope::workbench::ActivitySpec diagnostics;
-    diagnostics.id = QStringLiteral("diagnostics");
-    diagnostics.label = QStringLiteral("诊断");
-    diagnostics.icon = QStringLiteral("diagnostics");
-    diagnostics.order = 3;
-    diagnostics.ribbonPage = QStringLiteral("ribbon.page.view");
-    diagnostics.provider = owner;
-    activity(diagnostics);
+    // 诊断入口的容器绑定由 shellContributes 直接追加（ActivitySpec 不再携带 Ribbon 页）。
 }
 
 } // namespace
@@ -141,12 +134,19 @@ workbench::ContributesDoc shellContributes()
             container.area = QStringLiteral("activitybar");
             container.icon = spec.icon;
             container.order = spec.order;
-            container.ribbonPage = spec.ribbonPage;
-            container.panelTypes = spec.panelTypes;
-            container.centralEditor = spec.centralEditor;
-            container.centralRef = spec.centralRef;
             doc.viewContainers.append(container);
         });
+
+    // 诊断入口（Activity Bar）：Ribbon 页绑定归容器描述，不属于入口最小面。
+    workbench::ContributedViewContainer diagnostics;
+    diagnostics.id = QStringLiteral("diagnostics");
+    diagnostics.title = QStringLiteral("诊断");
+    diagnostics.area = QStringLiteral("activitybar");
+    diagnostics.icon = QStringLiteral("diagnostics");
+    diagnostics.order = 3;
+    diagnostics.ribbonPage = QStringLiteral("ribbon.page.view");
+    diagnostics.owner = doc.owner;
+    doc.viewContainers.append(diagnostics);
     return doc;
 }
 } // namespace nextpilot::plotscope::workbench

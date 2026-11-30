@@ -61,7 +61,7 @@ ContributedView ViewsService::viewForId(const QString &viewId) const
     return ContributedView{};
 }
 
-bool ViewsService::registerViewProvider(const QString &viewId, ViewRegistry::ViewFactory factory, const QString &owner)
+bool ViewsService::registerViewProvider(const QString &viewId, ViewFactory factory, const QString &owner)
 {
     return m_views.registerViewProvider(viewId, std::move(factory), owner);
 }

@@ -40,7 +40,7 @@ public:
     QList<nextpilot::plotscope::workbench::ContributedView> viewsInContainer(const QString &containerId) const override;
     nextpilot::plotscope::workbench::ContributedViewContainer containerForId(const QString &containerId) const override;
     nextpilot::plotscope::workbench::ContributedView viewForId(const QString &viewId) const override;
-    bool registerViewProvider(const QString &viewId, nextpilot::plotscope::workbench::ViewRegistry::ViewFactory factory,
+    bool registerViewProvider(const QString &viewId, nextpilot::plotscope::workbench::ViewFactory factory,
                               const QString &owner) override;
     QWidget *openView(const QString &viewId) override;
 

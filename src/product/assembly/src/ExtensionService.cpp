@@ -1,4 +1,6 @@
 #include "ExtensionService.h"
+
+#include <algorithm>
 #include "IWorkbenchContribution.h"
 
 #include "IEditorService.h"
@@ -163,8 +165,8 @@ int ExtensionService::triggeredCount(const QString &commandId) const
 void ContributionsInstaller::install(const workbench::ContributesDoc &c)
 {
     // contributes.viewsContainers / views / customEditors 与 activity 入口：声明灌 ViewRegistry，
-    // 工作台经 IViewsService 读回。F2：Activity Bar 入口按 viewsContainers[area=activitybar] 承接，
-    // 专属字段（panelTypes/centralEditor/centralRef/ribbonPage）沿用 ActivitySpec 原名。
+    // 工作台经 IViewsService 读回。F2：Activity Bar 入口按 viewsContainers[area=activitybar] 承接；
+    // 入口最小面（ActivitySpec）不再携带 Ribbon/中央区/面板栈字段，这些绑定归容器声明。
     workbench::ContributesDoc doc;
     doc.owner = c.owner.isEmpty() ? QStringLiteral("extension") : c.owner;
     doc.viewContainers = c.viewContainers;
@@ -172,16 +174,18 @@ void ContributionsInstaller::install(const workbench::ContributesDoc &c)
     doc.customEditors = c.customEditors;
     for (const ActivitySpec &a : c.activities)
     {
+        // 模块若已显式声明 activitybar 容器（带绑定字段），以容器声明为准，不再合成空壳。
+        const auto exists =
+            std::any_of(doc.viewContainers.cbegin(), doc.viewContainers.cend(),
+                        [&a](const workbench::ContributedViewContainer &container) { return container.id == a.id; });
+        if (exists)
+            continue;
         workbench::ContributedViewContainer container;
         container.id = a.id;
         container.title = a.label;
         container.area = QStringLiteral("activitybar");
         container.icon = a.icon;
         container.order = a.order;
-        container.panelTypes = a.panelTypes;
-        container.centralEditor = a.centralEditor;
-        container.centralRef = a.centralRef;
-        container.ribbonPage = a.ribbonPage;
         doc.viewContainers.append(container);
     }
     if (!doc.viewContainers.isEmpty() || !doc.views.isEmpty() || !doc.customEditors.isEmpty())

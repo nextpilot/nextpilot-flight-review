@@ -211,7 +211,7 @@ bool installPlotViewFactories(instantiation::InstantiationService *services, con
         instrumentProvider().reset(new InstrumentEditorProvider(*appCtx, *executor));
     ok &=
         views->registerEditorProvider(QStringLiteral("plot.instrument"), instrumentProvider().get(), owner) != nullptr;
-    // plot.workspace（editor；ActivitySpec.centralRef=plot://workspace 由工作台透传打开）。
+    // plot.workspace（editor；容器 centralRef=plot://workspace 由工作台透传打开）。
     if (!workspaceProvider())
         workspaceProvider().reset(new WorkspaceEditorProvider(*appCtx, *executor));
     ok &= views->registerEditorProvider(QStringLiteral("plot.workspace"), workspaceProvider().get(), owner) != nullptr;

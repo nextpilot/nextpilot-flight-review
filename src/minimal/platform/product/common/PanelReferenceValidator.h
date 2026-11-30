@@ -3,14 +3,13 @@
 // 面板引用启动期校验（验收 4）。
 //
 // 声明侧引用视图 id 的入口（A2d 第②步后两源：旧包面板声明面已退场）：
-//   1) ActivitySpec::panelTypes / centralPanel（Activity Bar 入口关联的视图）；
+//   1) panelRefs：Activity Bar 入口关联的视图 id + 容器级来源（由调用方从容器绑定收集）；
 //   2) ProductConfiguration::defaultPanels[].viewId（产品默认布局占位）。
 //
 // 这些 id 必须在声明面（views 声明 / customEditors 声明）命中；
 // 任一未命中即产出一条 error 诊断：说明归属来源、未命中类型、可用类型从哪查。
 // 纯函数、headless 可测；不在本层构造任何 QWidget。
 
-#include "workbench/common/contributions/Contribution.h" // ActivitySpec（Activity Bar 入口声明）
 #include "ProductConfiguration.h"
 
 #include <QList>
@@ -18,7 +17,13 @@
 
 namespace nextpilot::plotscope::product {
 
-using nextpilot::plotscope::workbench::ActivitySpec;
+// 一条带归属的活动面板引用。source 保留容器级来源（activity id + 字段），
+// 用于诊断精确定位；viewId 是待校验的视图 id。
+struct PanelReference
+{
+    QString source;
+    QString viewId;
+};
 
 // 一条未命中的面板引用诊断。
 struct PanelReferenceIssue
@@ -35,7 +40,7 @@ struct PanelReferenceIssue
 // customEditorViewTypes：editor 命中面（第③步顺延必修补齐）——customEditors
 // 声明的 viewType（IEditorService::customEditors() 取回）由工作台传入。
 // 命中面 = views ∪ customEditors。
-QList<PanelReferenceIssue> validatePanelReferences(const QList<ActivitySpec> &activities,
+QList<PanelReferenceIssue> validatePanelReferences(const QList<PanelReference> &panelRefs,
                                                    const QList<ProductPanelPlacement> &placements,
                                                    const QStringList &knownViewIds = {},
                                                    const QStringList &customEditorViewTypes = {});

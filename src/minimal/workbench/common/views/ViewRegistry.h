@@ -17,6 +17,7 @@
 
 #include "workbench/common/contributions/ContributionParser.h"
 #include "workbench/common/include/ICommands.h"
+#include "workbench/common/include/IViewsService.h"
 #include "workbench/common/editor/IEditorProvider.h"
 #include "base/common/lifecycle/IDisposable.h"
 #include "workbench/common/editor/ResourceRef.h"
@@ -39,9 +40,8 @@ namespace nextpilot::plotscope::workbench {
 class ViewRegistry
 {
 public:
-    // 视图内容工厂：签名 = (Workbench&, ICommands&, QWidget*)，工作台创建时注入上下文/执行器/父控件。
-    using ViewFactory = std::function<QWidget *(nextpilot::plotscope::workbench::Workbench &,
-                                                nextpilot::plotscope::workbench::ICommands &, QWidget *)>;
+    // 工厂契约的唯一声明在 IViewsService.h；这里保留同名别名，注册表调用点无需改型。
+    using ViewFactory = nextpilot::plotscope::workbench::ViewFactory;
 
     struct ProviderEntry
     {

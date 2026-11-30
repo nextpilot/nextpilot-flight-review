@@ -6,16 +6,25 @@
 // `vscode.window.registerWebviewViewProvider` 的消费面 + `viewsContainers` 查询。
 
 #include "workbench/common/contributions/ContributionParser.h" // ContributedView / ContributedViewContainer（纯数据）
-#include "workbench/common/include/ICommands.h"
-#include "workbench/common/views/ViewRegistry.h"               // ViewFactory（纯类型：std::function 工厂签名）
+
+#include <functional>
 
 class QWidget;
 
+namespace nextpilot::plotscope::commands {
+class ICommandService;
+}
 namespace nextpilot::plotscope::workbench {
 class Workbench;
 }
 
 namespace nextpilot::plotscope::workbench {
+
+// 视图内容工厂：签名 = (Workbench&, ICommandService&, QWidget*)，工作台创建时注入上下文/
+// 执行器/父控件。契约放在服务接口头，IViewsService 不再为了一个 std::function
+// 去 include 注册表实现头。
+using ViewFactory = std::function<QWidget *(nextpilot::plotscope::workbench::Workbench &,
+                                            nextpilot::plotscope::commands::ICommandService &, QWidget *)>;
 
 class IViewsService
 {
@@ -42,8 +51,7 @@ public:
 
     // 装配口（A2d 第⑤步）：呈现层装配 TU 经本接口注册 provider——工作台/模块侧
     // 都不再直查 ViewRegistry（先到者为准；owner 参与卸载与校验）。
-    virtual bool registerViewProvider(const QString &viewId,
-                                      nextpilot::plotscope::workbench::ViewRegistry::ViewFactory factory,
+    virtual bool registerViewProvider(const QString &viewId, nextpilot::plotscope::workbench::ViewFactory factory,
                                       const QString &owner) = 0;
 
     // 打开视图内容（VSCode 对位 `IViewsService.openView`）：工作台侧实现负责

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Part.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 #include <QHash>
 #include <QStringList>
@@ -76,9 +77,13 @@ public:
     // 部件协作：停靠体系（Layout）、左栏成员（SidebarPart）、顶部页签（TitlebarPart）。
     void attachWorkbench(Layout *layout, SidebarPart *sidebar, TitlebarPart *ribbon);
 
-    // 声明读回：containersIn("activitybar") -> ActivitySpec（字段沿用原名）。
+    // 声明读回：containersIn("activitybar") -> 入口最小面（ActivitySpec）。
     QList<nextpilot::plotscope::workbench::ActivitySpec> activities() const;
     nextpilot::plotscope::workbench::ActivitySpec activitySpec(const QString &id) const;
+
+    // 容器归属绑定（VSCode IViewContainerDescriptor 的附加面）：Ribbon 页、面板栈、
+    // 中央编辑器引用不在 ActivitySpec 里，由本部件按容器 id 向注册表读回（不缓存）。
+    nextpilot::plotscope::workbench::ContributedViewContainer activityBinding(const QString &id) const;
 
     // 重建 Activity Bar（声明/顺序变化后调用）：只同步视图显隐，不触发中央面板请求。
     void rebuild();

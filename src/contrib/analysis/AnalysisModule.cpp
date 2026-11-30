@@ -6,6 +6,7 @@
 #include "DataSource.h"
 #include "Dataset.h"
 #include "workbench/common/contributions/Contribution.h"
+#include "workbench/common/contributions/ContributionParser.h"
 #include "IWorkbenchContribution.h"
 #include "InstantiationService.h"
 #include "IWorkspace.h"
@@ -333,13 +334,14 @@ ContributesDoc AnalysisModule::contributes() const
     c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.analysis"), QStringLiteral("分析"), 6});
     c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.analysis.apps"), QStringLiteral("应用库"),
                                           QStringLiteral("ribbon.page.analysis"), 0});
-    ActivitySpec analysisActivity;
+    ContributedViewContainer analysisActivity;
     analysisActivity.id = QStringLiteral("analysis");
-    analysisActivity.label = QStringLiteral("分析");
+    analysisActivity.title = QStringLiteral("分析");
     analysisActivity.icon = QStringLiteral("plot_refresh");
+    analysisActivity.area = QStringLiteral("activitybar");
     analysisActivity.order = 2;
     analysisActivity.ribbonPage = QStringLiteral("ribbon.page.analysis");
-    c.activities.append(analysisActivity);
+    c.viewContainers.append(analysisActivity);
 
     // 分析页"应用库"gallery："全部/最近/收藏"三组。
     const QString slotId = QStringLiteral("ribbon.group.analysis.apps");

@@ -12,6 +12,7 @@
 //   - 全文唯一名 ContributesDoc（不再出现 ContributionDoc）。
 
 #include "workbench/common/contributions/Contribution.h"
+#include "workbench/common/editor/ResourceRef.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -86,8 +87,9 @@ struct ContributedViewContainer
     int order = 0;
     QString owner; // 声明者归属（parse 不填；ViewRegistry.declare 时写）
 
-    // Activity Bar 入口（area=activitybar）对位 ActivitySpec 的专属字段；普通
-    // sidebar/bottom/auxiliary/ribbon 容器留空。字段名沿用 ActivitySpec 原名，不另起。
+    // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
+    // 容器留空。A0-M6b 前挂在 ActivitySpec 上，现由容器承载：ActivitySpec 只描述入口外观，
+    // 归属绑定归容器声明，工作台/装配期只消费不解析业务语义。
     QStringList panelTypes; // 属于本 activity 的面板类型 id
     QString centralEditor;  // 点击后打开的中央编辑器 viewType（空=不动中央）
     ResourceRef centralRef; // 中央编辑器资源引用（owner 构造，工作台只消费不解析）

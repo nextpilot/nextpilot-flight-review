@@ -14,11 +14,9 @@
 // 查询方只做一件事：按类型读表——registry.uiActions / panels / docs / ...
 
 #include "workbench/common/views/ViewContainerLocation.h"
-#include "workbench/common/editor/ResourceRef.h"
 
 #include <QList>
 #include <QString>
-#include <QStringList>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -129,16 +127,15 @@ struct StatusSpec
 
 // 一个 Activity Bar 入口：点击后切左栏 section 栈并同步 Ribbon 页。
 // 纯数据，不持有 QWidget；实际控件由外壳按描述创建。
+// VSCode `IViewContainerDescriptor` 的 activity 入口最小面：只描述“入口长什么样”，
+// 不携带 Ribbon 页、面板栈或中央编辑器引用。这些归属绑定属于容器声明
+// （ContributedViewContainer）与 owner 的显式打开动作，由装配期/消费方解析。
 struct ActivitySpec
 {
-    QString id;             // 稳定标识，如 "script"
-    QString label;          // 显示名，如 "脚本"
-    QString icon;           // 图标名，如 "script"
-    int order = 0;          // Activity Bar 排序
-    QString ribbonPage;     // 点击后切到的 ribbon 页 area，如 "ribbon.page.script"
-    QStringList panelTypes; // 左栏 section 栈里属于本 activity 的面板类型 id
-    QString centralEditor;  // 点击后打开的中央编辑器 viewType（空=不动中央；A2b 笔2b 由 centralPanel 改名）
-    ResourceRef centralRef; // 中央编辑器资源引用：由 owner 模块构造，工作台只消费不解析（A2b 笔2b）
+    QString id;    // 稳定标识，如 "script"
+    QString label; // 显示名，如 "脚本"
+    QString icon;  // 图标名，如 "script"
+    int order = 0; // Activity Bar 排序
 
     QString provider; // mount() 自动写入
 };

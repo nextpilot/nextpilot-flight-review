@@ -1,4 +1,6 @@
 #include "Workbench.h"
+// 工作台在装配期构造 ViewsService/EditorService：getService<ViewRegistry> 需要完整类型。
+#include "workbench/common/views/ViewRegistry.h"
 
 #include <cstdio>
 
@@ -301,11 +303,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
 
     m_parts.activitybar->setActivatedHandler([this](const ActivitySpec &spec) {
         // Activity 的侧栏切换由 ActivitybarPart 完成；这里只处理"要打开哪个中央面板"。
-        // 第①步只做接口声明与字段改名；调用点迁移（→ openEditor/openView）随各 owner 步进行。
-        // A2c：centralEditor 走 openEditor——ResourceRef 由 owner 模块在
-        // ActivitySpec.centralRef 构造（如 plot://workspace），工作台只透传不解析 uri；
+        // 中央编辑器引用不在 ActivitySpec 里：按容器 id 从 ActivitybarPart 读回
+        // ContributedViewContainer（装配期绑定），工作台只透传不解析 uri；
         // 同 ref 已开时 EditorService 簿记置前复用。
-        if (!spec.centralEditor.isEmpty() && m_editorService->openEditor(spec.centralEditor, spec.centralRef))
+        const auto binding = m_parts.activitybar->activityBinding(spec.id);
+        if (!binding.centralEditor.isEmpty() && m_editorService->openEditor(binding.centralEditor, binding.centralRef))
         {
             // 请求成功即已置前；没有额外业务动作。
         }
@@ -1396,7 +1398,17 @@ QStringList Workbench::missingPanelTypes() const
         return missing;
 
     // 命中面（A2d）：views 声明 ∪ customEditors 声明——工作台只查接口，不直连注册表。
-    const QList<ActivitySpec> slotActivities = m_parts.activitybar->activities();
+    // 面板引用带容器级来源：诊断能定位到具体 activity 的 panelTypes/centralEditor。
+    QList<PanelReference> panelRefs;
+    for (const ContributedViewContainer &container : m_viewsService->containersIn(QStringLiteral("activitybar")))
+    {
+        const QString base = QStringLiteral("Activity \"%1\"").arg(container.id);
+        for (const QString &panelId : container.panelTypes)
+            if (!panelId.isEmpty())
+                panelRefs.append(PanelReference{base + QStringLiteral(" panelTypes"), panelId});
+        if (!container.centralEditor.isEmpty())
+            panelRefs.append(PanelReference{base + QStringLiteral(" centralEditor"), container.centralEditor});
+    }
     QStringList knownViewIds;
     for (const ProductPanelPlacement &placement : m_layout->placements())
     {
@@ -1405,16 +1417,9 @@ QStringList Workbench::missingPanelTypes() const
         if (!m_viewsService->viewForId(placement.viewId).owner.isEmpty())
             knownViewIds << placement.viewId;
     }
-    for (const ActivitySpec &activity : slotActivities)
-    {
-        for (const QString &type : activity.panelTypes)
-            if (!type.isEmpty() && !knownViewIds.contains(type) && !m_viewsService->viewForId(type).owner.isEmpty())
-                knownViewIds << type;
-        const QString &central = activity.centralEditor;
-        if (!central.isEmpty() && !knownViewIds.contains(central) &&
-            !m_viewsService->viewForId(central).owner.isEmpty())
-            knownViewIds << central;
-    }
+    for (const PanelReference &ref : panelRefs)
+        if (!knownViewIds.contains(ref.viewId) && !m_viewsService->viewForId(ref.viewId).owner.isEmpty())
+            knownViewIds << ref.viewId;
     QStringList customEditorViewTypes;
     if (m_editorService)
         for (const ContributedCustomEditor &ce : m_editorService->customEditors())
@@ -1426,8 +1431,7 @@ QStringList Workbench::missingPanelTypes() const
                 if (!v.id.isEmpty())
                     knownViewIds << v.id;
 
-    const auto issues =
-        validatePanelReferences(slotActivities, m_layout->placements(), knownViewIds, customEditorViewTypes);
+    const auto issues = validatePanelReferences(panelRefs, m_layout->placements(), knownViewIds, customEditorViewTypes);
     for (const PanelReferenceIssue &issue : issues)
         missing << QStringLiteral("%1:%2").arg(issue.source, issue.type);
     return missing;

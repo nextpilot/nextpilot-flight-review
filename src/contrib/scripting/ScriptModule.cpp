@@ -2,6 +2,7 @@
 #include "ExtensionRegistration.h"
 #include "ViewActionService.h"
 #include "ScriptModule.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 #include "BatchRunner.h"
 #include "PythonHandler.h"
@@ -580,17 +581,18 @@ ContributesDoc ScriptModule::contributes() const
     c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.console"), QStringLiteral("控制台"),
                                           QStringLiteral("ribbon.page.script"), 3});
 
-    ActivitySpec scriptActivity;
+    ContributedViewContainer scriptActivity;
     scriptActivity.id = QStringLiteral("script");
-    scriptActivity.label = QStringLiteral("脚本");
+    scriptActivity.title = QStringLiteral("脚本");
     scriptActivity.icon = QStringLiteral("script");
+    scriptActivity.area = QStringLiteral("activitybar");
     scriptActivity.order = 1;
     scriptActivity.ribbonPage = QStringLiteral("ribbon.page.script");
     scriptActivity.panelTypes = {QStringLiteral("script.files")};   // A2c：script-files 归位 view id
     scriptActivity.centralEditor = QStringLiteral("script.editor"); // A2c：script-editor editor 化
     scriptActivity.centralRef = nextpilot::plotscope::workbench::ResourceRef{QStringLiteral("script://editor"),
                                                                              QString(), QStringLiteral("脚本编辑器")};
-    c.activities.append(scriptActivity);
+    c.viewContainers.append(scriptActivity);
 
     using nextpilot::plotscope::workbench::UiAction;
     const auto addRibbon = [&c](const QString &id, const QString &label, const QString &slot, const QString &data,

@@ -238,17 +238,18 @@ ContributesDoc DataModule::contributes() const
     for (const UiAction &a : sourceGalleryActions(m_driverMetas))
         c.actions.append(a);
 
-    ActivitySpec dataActivity;
+    ContributedViewContainer dataActivity;
     dataActivity.id = QStringLiteral("data");
-    dataActivity.label = QStringLiteral("数据");
+    dataActivity.title = QStringLiteral("数据");
     dataActivity.icon = QStringLiteral("datasource");
+    dataActivity.area = QStringLiteral("activitybar");
     dataActivity.order = 0;
     dataActivity.ribbonPage = QStringLiteral("ribbon.page.data");
     // A2b 笔2b 第③步：值随 views 声明改名（viewId "data.datasetTree"）——
     // 校验器三命中面（工厂 ∪ views ∪ customEditors）从此值起走声明命中，
     // 工厂表不再有 "dataset-tree"。
     dataActivity.panelTypes = {QStringLiteral("data.datasetTree")};
-    c.activities.append(dataActivity);
+    c.viewContainers.append(dataActivity);
 
     // 开始页"常用"组：打开 / 最近。
     auto addHome = [&c](const QString &id, const QString &label, const QString &op, const QString &icon,

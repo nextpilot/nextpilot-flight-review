@@ -2,6 +2,7 @@
 #include "ExtensionRegistration.h"
 #include "DerivedSeriesStore.h"
 #include "PlotModule.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 #include "PlotDocument.h"
 
@@ -717,10 +718,11 @@ ContributesDoc PlotModule::contributes() const
         c.themeTokens.append(t);
     }
 
-    ActivitySpec plotActivity;
+    ContributedViewContainer plotActivity;
     plotActivity.id = QStringLiteral("plot");
-    plotActivity.label = QStringLiteral("绘图");
+    plotActivity.title = QStringLiteral("绘图");
     plotActivity.icon = QStringLiteral("plot_refresh");
+    plotActivity.area = QStringLiteral("activitybar");
     plotActivity.order = 3;
     plotActivity.ribbonPage = QStringLiteral("ribbon.page.plot");
     // A2c：plot.properties 归位左栏（views 声明 area=sidebar）——activity 归属
@@ -730,7 +732,7 @@ ContributesDoc PlotModule::contributes() const
     plotActivity.centralEditor = QStringLiteral("plot.workspace");
     plotActivity.centralRef = nextpilot::plotscope::workbench::ResourceRef{QStringLiteral("plot://workspace"),
                                                                            QString(), QStringLiteral("绘图工作区")};
-    c.activities.append(plotActivity);
+    c.viewContainers.append(plotActivity);
 
     c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.plot"), QStringLiteral("绘图"), 3});
     c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.figure"), QStringLiteral("页面"),
