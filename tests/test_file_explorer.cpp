@@ -189,7 +189,7 @@ int main(int argc, char **argv)
 
     // 走真实 minimal 入口同款 registrar，而不是测试手工注册：删掉入口装配测试会红。
     nextpilot::plotscope::workbench::WorkbenchStarter starter(
-        spec, dir.filePath(QStringLiteral("settings.json")),
+        spec, dir.filePath(QStringLiteral("settings.json")), QString(),
         nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
     starter.startup();
 

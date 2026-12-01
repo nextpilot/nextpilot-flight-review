@@ -223,7 +223,6 @@ int main(int argc, char *argv[])
     nextpilot::plotscope::workbench::WorkbenchStarter starter(
         spec, settingsPath, extRoot, nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
 
-
     // environment 服务在构造时已装配（含权威 extensionsDir），此处经服务取根登记外部扩展。
     registerExternalExtensions(starter);
     starter.startup();
