@@ -44,10 +44,14 @@ public:
     int activeGroupIndex() const { return m_activeGroup; }
     bool setActiveGroup(int index);
     bool splitGroup();
+    // 以下三个是 pillar 内的 widget 寻址辅助，无 VSCode 对位：VSCode 用
+    // EditorInput/EditorGroup 定位，本仓中央区的内容以 QWidget* 交付。
     // 激活承载该内容的组，并让该页签置前（跨组聚焦用）。
     bool activateGroupOf(QWidget *content);
     // 内容所在的组下标；不在任何组返回 -1。
     int groupIndexOfContent(QWidget *content) const;
+    // 承载该内容的页签；不在中央区返回 nullptr。
+    ads::CDockWidget *dockForContent(QWidget *content) const;
 
     QWidget *content() const { return m_content; }
     // 以下页签接口按激活组寻址；跨组判定走 containsFocus。
@@ -68,6 +72,8 @@ protected:
     QWidget *createContent(QWidget *parent) override;
 
 private:
+    // 对位 VSCode `EditorGroupView` 的最小态：只记停靠区与占位页签，
+    // 未搬 EditorGroupModel（页签模型、preview、sticky 都不在此层）。
     struct EditorGroup
     {
         int id = 0;
@@ -82,17 +88,23 @@ private:
     void adoptGroup(ads::CDockAreaWidget *area, ads::CDockWidget *home, bool empty);
     void watchTabClose(ads::CDockWidget *dock);
     void dropGroupById(int id);
+    // 对位 VSCode `EditorPart.removeEmptyGroup`：清扫已经没有页签的组。
+    // 除了关闭，页签被拖出组也会让组变空，这条兜住拖拽路径。
+    void removeEmptyGroups();
+    int indexOfGroupId(int id) const;
     void syncActiveGroup(ads::CDockWidget *dock);
     QList<QWidget *> groupWidgets(const EditorGroup &group) const;
     int groupIndexOf(const ads::CDockAreaWidget *area) const;
 
     ads::CDockManager *m_dock = nullptr;
+    // 首组占位/首个内容的页签；页签可关闭即销毁，销毁时本指针置空（不持有）。
     ads::CDockWidget *m_editorDock = nullptr;
     QWidget *m_content = nullptr;
     bool m_installed = false;
     int m_seq = 0;
     int m_groupSeq = 0;
     int m_activeGroup = 0;
+    bool m_reaping = false; // removeEmptyGroups 重入保护（拆 area 会再触发信号）
     QList<EditorGroup> m_groups;
 };
 

@@ -270,9 +270,9 @@ void Layout::setCentralContent(QWidget *content, const QString &title, const QSt
         return;
     // 首个内容替换占位，之后的内容并成页签——画家/脚本编辑器同一套逻辑，
     // 由 EditorPart 持有中央区状态（含页签 seq 与 feature 口径）。
-    auto *dock = m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon), groupIndex);
-    if (dock)
-        m_dockByWidget.insert(content, dock);
+    // 不进 m_dockByWidget：中央页签关掉即销毁，按内容记住 dock 会在销毁后
+    // 留下悬空指针。中央区的内容→页签由 EditorPart::dockForContent 现查。
+    m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon), groupIndex);
 }
 
 ads::CDockWidget *Layout::pageDock(const QString &pageKey) const { return m_dockByKey.value(pageKey, nullptr); }
@@ -377,6 +377,9 @@ bool Layout::focusPanel(QWidget *panel)
         return true;
     };
     if (activate(m_dockByWidget.value(panel, nullptr)))
+        return true;
+    // 中央区页签不在上面那张表里，按内容向 EditorPart 现查（跨组也能命中）。
+    if (m_editor && activate(m_editor->dockForContent(panel)))
         return true;
     // 兜底：映射表没命中（面板被重建/换过实例）时按 content 指针逐个扫。
     for (auto it = m_docksByArea.constBegin(); it != m_docksByArea.constEnd(); ++it)

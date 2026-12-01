@@ -54,9 +54,17 @@ int main(int argc, char **argv)
     check(part.isMultiTabAtFocus(scriptTabs->widget(0)), "focus in script multi-tab");
     // 焦点在首个内容画布时不算多页签。
     check(!part.isMultiTabAtFocus(canvas), "focus in canvas is not multi-tab");
-    // 首个内容不可关闭，脚本页签可关闭。
+    // 组内页签一律可关闭，关掉即销毁；首组关空后补占位页签，组本身不回收。
     check(part.activateIndex(1) && part.hasClosableTab(), "script tab closable");
-    check(part.activateIndex(0) && !part.hasClosableTab(), "canvas tab not closable");
+    check(part.activateIndex(0) && part.hasClosableTab(), "canvas tab closable");
+    check(part.closeCurrent(), "close canvas tab");
+    check(part.groupCount() == 1 && part.widgets().size() == 1 && part.widgets().first() == scriptHost,
+          "closing canvas leaves the other tab");
+    check(part.activateIndex(0) && part.closeCurrent(), "close the last tab of the first group");
+    check(part.groupCount() == 1 && part.widgets().isEmpty(), "first group re-arms a placeholder");
+    auto *reopened = new QWidget; // 旧画布控件关闭后已 deleteLater，不能复用
+    check(part.setContent(reopened, QStringLiteral("画布"), QIcon()) != nullptr, "reopen canvas after placeholder");
+    check(part.widgets().size() == 1 && part.widgets().first() == reopened, "reopened canvas is the only tab");
 
     // 中央区多组：分裂出右侧新组，新组有自己的页签；组内唯一页签关闭后回收。
     check(part.splitGroup(), "split right group");
@@ -66,7 +74,7 @@ int main(int argc, char **argv)
     check(part.widgets().size() == 1 && part.widgets().first() == compare, "split group has its own tab");
     check(part.hasClosableTab(), "split group tab closable");
     check(part.setActiveGroup(0), "back to first group");
-    check(part.widgets().size() == 2, "first group keeps both tabs");
+    check(part.widgets().size() == 1 && part.widgets().first() == reopened, "first group keeps its tab");
     check(part.setActiveGroup(1) && part.closeCurrent(), "close split group tab");
     check(part.groupCount() == 1, "empty group recycled");
 
@@ -74,12 +82,12 @@ int main(int argc, char **argv)
     check(part.setActiveGroup(0), "active group back to 0");
     auto *later = new QWidget;
     check(part.setContent(later, QStringLiteral("后开"), QIcon()) != nullptr, "content lands in active group");
-    check(part.widgets().size() == 3 && part.widgets().last() == later, "default placement follows active group");
+    check(part.widgets().size() == 2 && part.widgets().last() == later, "default placement follows active group");
 
     // 跨组聚焦：内容在组 0、激活组在组 1 时，activateGroupOf 要把组 0 拉回激活。
     check(part.splitGroup() && part.groupCount() == 2, "split again");
     check(part.activeGroupIndex() == 1, "split group becomes active");
-    check(part.activateGroupOf(canvas), "activate the group holding the canvas");
+    check(part.activateGroupOf(reopened), "activate the group holding the canvas");
     check(part.activeGroupIndex() == 0, "canvas group is active again");
     check(part.currentTitle() == QStringLiteral("画布"), "canvas tab raised");
 

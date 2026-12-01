@@ -177,13 +177,45 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
 
     const int index = (groupIndex < 0 || groupIndex >= m_groups.size()) ? m_activeGroup : groupIndex;
     EditorGroup &group = m_groups[index];
-    if (!group.area || !group.home)
-        return nullptr;
+    // 组内页签全部关掉后，ADS 会把空 area 从容器摘走（可能还在 deleteLater
+    // 队列里）：这里把它当成"无 area"，后面的重建路径会新建一条页签栏。
+    if (group.area && group.area->dockWidgets().isEmpty())
+    {
+        group.area = nullptr;
+        group.home = nullptr;
+        group.empty = true;
+    }
+
+    if (!group.area)
+    {
+        // 组还在、页签栏没了（首组关空或内容关光）：重建一个页签承接内容。
+        ads::CDockWidget *dock = newDock(content, title, icon, true);
+        ads::CDockAreaWidget *rebuilt = m_dock->addDockWidget(ads::CenterDockWidgetArea, dock);
+        if (!rebuilt)
+        {
+            delete dock;
+            return nullptr;
+        }
+        rebuilt->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, true);
+        rebuilt->setAllowedAreas(ads::CenterDockWidgetArea);
+        group.area = rebuilt;
+        group.home = dock;
+        group.empty = false;
+        if (index == 0)
+        {
+            m_editorDock = dock;
+            m_content = content;
+        }
+        watchTabClose(dock);
+        return dock;
+    }
 
     if (group.empty)
     {
         // 组内首个内容：把占位换成本体，页签沿用占位那一个。
-        ads::CDockWidget *dock = group.home;
+        ads::CDockWidget *dock = group.home.data();
+        if (!dock)
+            return nullptr;
         if (QWidget *placeholder = dock->takeWidget())
             placeholder->deleteLater();
         dock->setWindowTitle(title.isEmpty() ? QStringLiteral("主视图") : title);
@@ -192,10 +224,10 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         content->setMinimumWidth(kEditorMinWidth);
         content->setMinimumHeight(kEditorMinHeight);
         dock->setWidget(content);
-        // 首组首个内容（画布）是主体，不参与关闭；分裂组里的首内容与普通页签同权。
-        dock->setFeature(ads::CDockWidget::DockWidgetClosable, index != 0);
-        // 分裂组里的首个内容与普通页签同权：关掉即销毁，组随之回收。
-        dock->setFeature(ads::CDockWidget::DockWidgetDeleteOnClose, index != 0);
+        // 组内首个内容与普通页签同权：可关闭、关掉即销毁。
+        // 首组关空后组留着，下次 setContent 重建页签栏。
+        dock->setFeature(ads::CDockWidget::DockWidgetClosable, true);
+        dock->setFeature(ads::CDockWidget::DockWidgetDeleteOnClose, true);
         dock->setFeature(ads::CDockWidget::DockWidgetMovable, true);
         group.empty = false;
         if (index == 0)
@@ -256,11 +288,14 @@ bool EditorPart::setActiveGroup(int index)
 
 void EditorPart::syncActiveGroup(ads::CDockWidget *dock)
 {
-    if (!dock)
-        return;
-    const int index = groupIndexOf(dock->dockAreaWidget());
-    if (index >= 0)
-        m_activeGroup = index;
+    if (dock)
+    {
+        const int index = groupIndexOf(dock->dockAreaWidget());
+        if (index >= 0)
+            m_activeGroup = index;
+    }
+    // 页签被拖出组不会触发 closed，组可能悄悄变空，这里兜一次。
+    removeEmptyGroups();
 }
 
 int EditorPart::groupIndexOf(const ads::CDockAreaWidget *area) const
@@ -285,10 +320,28 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
             groupId = group.id;
     if (groupId < 0)
         return;
-    QObject::connect(dock, &ads::CDockWidget::closed, dock, [this, area, groupId]() {
+    QObject::connect(dock, &ads::CDockWidget::closed, dock, [this, dock, area, groupId]() {
+        if (dock == m_editorDock)
+        {
+            m_editorDock = nullptr;
+            m_content = nullptr;
+        }
+        const int index = indexOfGroupId(groupId);
+        if (index < 0)
+            return;
         if (area && !area->dockWidgets().isEmpty())
             return;
-        dropGroupById(groupId);
+        if (index != 0)
+        {
+            dropGroupById(groupId);
+            return;
+        }
+        // 首组不回收（VSCode：组留着）：只把状态退化为空组，下一次打开内容时
+        // 由 setContent 重建页签栏。这里不能往正在被 ADS 摘除的 area 加页签。
+        EditorGroup &group = m_groups[index];
+        group.home = nullptr;
+        group.empty = true;
+        group.area = nullptr;
     });
 }
 
@@ -308,6 +361,58 @@ void EditorPart::dropGroupById(int id)
         m_activeGroup = int(m_groups.size()) - 1;
     if (m_activeGroup < 0)
         m_activeGroup = 0;
+}
+
+int EditorPart::indexOfGroupId(int id) const
+{
+    for (int i = 0; i < m_groups.size(); ++i)
+        if (m_groups[i].id == id)
+            return i;
+    return -1;
+}
+
+void EditorPart::removeEmptyGroups()
+{
+    // 页签被拖出组时不会触发 closed，组可能已经空掉；每次焦点/页签变化都扫一遍。
+    if (m_reaping || m_groups.size() <= 1)
+        return;
+    m_reaping = true;
+    for (int i = m_groups.size() - 1; i >= 0 && m_groups.size() > 1; --i)
+    {
+        const EditorGroup &group = m_groups[i];
+        if (group.empty)
+            continue; // 占位态是合法空组，留着等首个内容
+        ads::CDockAreaWidget *area = group.area.data();
+        if (area && !area->dockWidgets().isEmpty())
+            continue;
+        m_groups.removeAt(i);
+        if (i < m_activeGroup)
+            --m_activeGroup;
+    }
+    if (m_activeGroup >= m_groups.size())
+        m_activeGroup = int(m_groups.size()) - 1;
+    if (m_activeGroup < 0)
+        m_activeGroup = 0;
+    m_reaping = false;
+}
+
+ads::CDockWidget *EditorPart::dockForContent(QWidget *content) const
+{
+    if (!content)
+        return nullptr;
+    for (const EditorGroup &group : m_groups)
+    {
+        ads::CDockAreaWidget *area = group.area.data();
+        if (!area)
+            continue;
+        for (ads::CDockWidget *dock : area->dockWidgets())
+        {
+            QWidget *widget = dock ? dock->widget() : nullptr;
+            if (widget && (widget == content || widget->isAncestorOf(content)))
+                return dock;
+        }
+    }
+    return nullptr;
 }
 
 QList<QWidget *> EditorPart::groupWidgets(const EditorGroup &group) const
