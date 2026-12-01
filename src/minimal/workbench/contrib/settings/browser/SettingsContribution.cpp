@@ -91,7 +91,13 @@ void SettingsContribution::initialize(InstantiationService &services)
     m_provider = std::make_unique<SettingsEditorProvider>(m_configuration);
     m_providerRegistration = views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider.get(), owner);
     if (!m_providerRegistration)
-        qWarning() << "[SettingsContribution] 设置 provider 注册失败";
+    {
+        // provider 失败不能留下已 declare 的半套状态；回滚声明后不再注册命令。
+        views->undeclare(owner);
+        m_provider.reset();
+        qWarning() << "[SettingsContribution] 设置 provider 注册失败，已回滚声明";
+        return;
+    }
 
     CommandMetadata metadata;
     metadata.id = QString::fromLatin1(kOpenSettingsCommand);
@@ -132,7 +138,10 @@ void SettingsContribution::dispose()
 {
     if (m_commands)
     {
-        m_commands->unregisterCommand(QString::fromLatin1(kOpenSettingsCommand));
+        if (!m_commands->unregisterCommand(QString::fromLatin1(kOpenSettingsCommand)))
+            qWarning() << "[SettingsContribution] 命令注销失败，可能仍留有旧 handler";
+        // removeCommandMetadata(owner) 按 metadata.provider 过滤（不是按 command id）；
+        // initialize 里 metadata.provider = core.settings，所以这里传 owner 是正确的。
         m_commands->removeCommandMetadata(QString::fromLatin1(kOwner));
         m_commands = nullptr;
     }

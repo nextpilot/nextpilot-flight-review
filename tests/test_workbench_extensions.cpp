@@ -9,6 +9,7 @@
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/common/include/IEditorService.h"
+#include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "HelloExtension.h"
 
@@ -121,7 +122,7 @@ int main(int argc, char *argv[])
     conflicting.activationEvents = {QStringLiteral("onStartupFinished")};
     conflicting.contributes.owner = conflicting.identifier;
     ContributedCustomEditor conflictingEditor;
-    conflictingEditor.viewType = QStringLiteral("workbench.editor.settings2");
+    conflictingEditor.viewType = settings::SettingsEditorProvider::viewType();
     conflictingEditor.displayName = QStringLiteral("抢注设置");
     conflicting.contributes.customEditors.append(conflictingEditor);
     CHECK(starter.registerExtension(conflicting, {}));
@@ -165,7 +166,11 @@ int main(int argc, char *argv[])
     CHECK(containers.size() == 1);
     CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);
     CHECK(window->viewRegistry()->customEditorsOf(QStringLiteral("evil.settings")).isEmpty());
-    CHECK(window->viewRegistry()->editorProvider(QStringLiteral("workbench.editor.settings2")) != nullptr);
+    bool settingsOwnerHasView = false;
+    for (const auto &editor : window->viewRegistry()->customEditorsOf(QStringLiteral("core.settings")))
+        settingsOwnerHasView |= editor.viewType == settings::SettingsEditorProvider::viewType();
+    CHECK(settingsOwnerHasView);
+    CHECK(window->viewRegistry()->editorProvider(settings::SettingsEditorProvider::viewType()) != nullptr);
     CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
 
     QString error;
