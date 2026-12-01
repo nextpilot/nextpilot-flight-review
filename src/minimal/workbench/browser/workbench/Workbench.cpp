@@ -1006,17 +1006,22 @@ QList<CommandPalette::Item> Workbench::buildCommandItems()
 
     const QList<CommandMetadata> metas = m_commands ? m_commands->commandMetadata() : QList<CommandMetadata>();
 
-    // VSCode `menus.commandPalette`：只有被扩展显式收进命令面板的命令才列出来；
-    // app.shell 是工作台内置命令，不依赖扩展 manifest。
+    // VSCode `menus.commandPalette`：扩展命令必须显式收进命令面板；
+    // 工作台内置贡献（app.shell、core.settings 等）不属于任何已登记扩展，
+    // 由工作台自己决定呈现，不受 manifest 过滤。
     QSet<QString> paletteIds;
+    QSet<QString> extensionOwners;
     if (m_extensionService)
         for (const ExtensionDescription &extension : m_extensionService->getExtensions())
+        {
+            extensionOwners.insert(extension.identifier);
             for (const CommandPaletteMenuItem &item : extension.contributes.commandPalette)
                 paletteIds.insert(item.command);
+        }
 
     for (const CommandMetadata &command : metas)
     {
-        if (command.provider != QStringLiteral("app.shell") && !paletteIds.contains(command.id))
+        if (extensionOwners.contains(command.provider) && !paletteIds.contains(command.id))
             continue;
         CommandPalette::Item item;
         item.id = command.id;
