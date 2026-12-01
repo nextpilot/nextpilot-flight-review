@@ -82,7 +82,7 @@ void HelloExtension::initialize(InstantiationService &services)
 - `src/contrib/examples/hello` 是第一个扩展示例库（`ExtensionDescription + IWorkbenchContribution`），
   不单独产出产品二进制；登记与激活链由 `tests/test_workbench_extensions.cpp` 覆盖。
   `plotscope-minimal` 保持零扩展，GUI 入口只有 `src/minimal/code/electron-browser/workbench/gui_main.cpp`。
-- minimal headless CLI 入口在 `src/minimal/code/node/cli_main.cpp`；命令由
-  `node/cli_commands.cpp` 登记，入口不维护命令 switch，也不加载业务命令。
+- minimal headless CLI 入口在 `src/minimal/code/node/cli_main.cpp`；参数声明在
+  `node/CliArgs.cpp`，进程内命令执行在 `node/CliProcessMain.cpp`，入口不维护命令 switch，也不加载业务命令。
 - 下一步：把 `src/contrib` 的模块入口统一改成 `ExtensionDescription + IWorkbenchContribution`
   形态，再按需引入 `IExtensionContext`。

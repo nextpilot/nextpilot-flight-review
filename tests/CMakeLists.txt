@@ -104,6 +104,7 @@ if(PS_WORKBENCH_ONLY)
     endif()
     if(TARGET plotscope-minimal-cli)
         add_test(NAME plotscope-minimal-cli_version COMMAND plotscope-minimal-cli --version)
+        add_test(NAME plotscope-minimal-cli_help COMMAND plotscope-minimal-cli --help)
     endif()
 
     # 内置 File Explorer：声明、QFileSystemModel 根、文本打开与无匹配诊断。
