@@ -175,6 +175,15 @@ bool ExtensionService::registerExtension(const ExtensionDescription &description
     // IKZ621：纯声明扩展允许无工厂——只 mount contributes，激活时直接标记 active。
     if (description.identifier.isEmpty() || m_entries.find(description.identifier) != m_entries.end())
         return false;
+
+    // core./app. 是工作台内置保留命名空间；外部扩展借用会抢占 view/owner/命令。
+    const bool reservedNamespace = description.identifier.startsWith(QStringLiteral("core.")) ||
+                                   description.identifier.startsWith(QStringLiteral("app."));
+    if (!description.isBuiltin && reservedNamespace)
+    {
+        qWarning() << "[ExtensionService] reserved extension id rejected:" << description.identifier;
+        return false;
+    }
     Entry entry;
     entry.description = description;
     entry.factory = std::move(factory);

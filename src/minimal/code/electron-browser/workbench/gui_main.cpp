@@ -16,7 +16,7 @@
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
-#include "workbench/contrib/files/browser/FileExplorerContribution.h"
+#include "MinimalBuiltins.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/services/extensions/common/ExtensionScanner.h"
 #include "workbench/services/extensions/browser/NativeExtensionLoader.h"
@@ -33,23 +33,6 @@
 #include <cstdlib>
 
 namespace {
-
-// 最小工作台的产品身份：空模块清单、空默认布局（面板区走空态占位）。
-// 这份实例只属于入口，工作台代码不认识任何产品分支。
-nextpilot::plotscope::product::ProductConfiguration minimalProductConfiguration()
-{
-    using nextpilot::plotscope::product::ProductConfiguration;
-    ProductConfiguration spec;
-    spec.id = QStringLiteral("minimal");
-    spec.displayName = QStringLiteral("PlotScope Minimal");
-    spec.version = QStringLiteral("0.1.0");
-    // aboutText 留空：空工作台不带 PlotScope 的用途说明（19b——业务文案不随产品身份外溢）。
-    // defaultPanels 用 fileExplorerViewId() 保持 viewId 单一真源；文件能力
-    // 作为内置 workbench contribution 由组合根 import（见 main 中 registerFileExplorerContribution）。
-    spec.defaultPanels = {{nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true}};
-    // moduleIds 留空：不装载任何模块。
-    return spec;
-}
 
 int g_warnings = 0;
 int g_criticals = 0;
@@ -183,7 +166,8 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
 
-    nextpilot::plotscope::product::ProductConfiguration spec = minimalProductConfiguration();
+    nextpilot::plotscope::product::ProductConfiguration spec =
+        nextpilot::plotscope::workbench::minimalProductConfiguration();
     QApplication::setApplicationName(spec.id);
     QApplication::setApplicationVersion(spec.version);
 
@@ -234,15 +218,11 @@ int main(int argc, char *argv[])
     if (!settingsDir.isEmpty())
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
-    // extRoot 注入 WorkbenchStarter，由构造函数装配进 environment 服务（权威 extensionsDir）。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath, extRoot);
+    // extRoot 注入 environment 服务；内置 registrar 触发产品内置清单登记。
+    // 入口只给产品身份与登记回调，不认识具体 contrib，新增内置功能不再改这里。
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(
+        spec, settingsPath, extRoot, nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
 
-    // 对位 VSCode workbench.desktop.main.ts 的 `import '.../files.contribution'`：
-    // 组合根触发内置 workbench contribution 的注册（模块内 registerWorkbenchContribution，
-    // BlockStartup/Starting 阶段）。入口不认识 FileExplorerContribution 具体类型、不写工厂；
-    // 装配细节（声明 + provider + 生命周期阶段）全在 files 模块内自包含。
-    nextpilot::plotscope::workbench::files::registerFileExplorerContribution(*starter.contributions(),
-                                                                             spec.workspaceFolder);
 
     // environment 服务在构造时已装配（含权威 extensionsDir），此处经服务取根登记外部扩展。
     registerExternalExtensions(starter);
@@ -251,11 +231,10 @@ int main(int argc, char *argv[])
 
     if (parser.isSet(contribOpt))
     {
-        // 壳/设置 owner 白名单；任何其他 owner 都算业务渗入。
+        // core 命名空间是内置保留区（外部扩展已被拒绝）；app.skeleton 是壳布局 owner。
+        // 不再逐 feature 维护白名单，新增内置 owner 不需要改入口。
         auto isShellOwner = [](const QString &owner) {
-            return owner == QStringLiteral("core.workbench") || owner == QStringLiteral("core.workbench.shell") ||
-                   owner == QStringLiteral("app.skeleton") || owner == QStringLiteral("core.settings") ||
-                   owner == QStringLiteral("core.workbench.files");
+            return owner == QStringLiteral("app.skeleton") || owner.startsWith(QStringLiteral("core."));
         };
         auto *views = starter.viewRegistry();
         int count = 0;

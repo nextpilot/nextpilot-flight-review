@@ -15,7 +15,8 @@ public:
     WorkbenchContributionsRegistry() = default;
     ~WorkbenchContributionsRegistry() override;
 
-    void registerWorkbenchContribution(
+    bool registerWorkbenchContribution(
+        const QString &id,
         const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor,
         LifecyclePhase phase) override;
     void instantiate(nextpilot::plotscope::instantiation::InstantiationService &services,
@@ -30,6 +31,7 @@ public:
 private:
     struct Entry
     {
+        QString id;
         std::shared_ptr<const nextpilot::plotscope::instantiation::IDescriptor> descriptor;
         LifecyclePhase phase = LifecyclePhase::Starting;
         bool instantiated = false;

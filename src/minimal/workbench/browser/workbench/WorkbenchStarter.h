@@ -60,16 +60,24 @@ class Workbench;
 class WorkbenchStarter
 {
 public:
+    // 产品内置登记回调：startup 在标准内置之后、外部扩展之前调用；只拿组合根公开面。
+    using BuiltinRegistrar = std::function<void(WorkbenchStarter &)>;
+
     explicit WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec = {},
-                              const QString &settingsPath = QString(), const QString &extensionsDir = QString());
+                              const QString &settingsPath = QString(), const QString &extensionsDir = QString(),
+                              BuiltinRegistrar builtinRegistrar = {});
     ~WorkbenchStarter();
 
     WorkbenchStarter(const WorkbenchStarter &) = delete;
     WorkbenchStarter &operator=(const WorkbenchStarter &) = delete;
 
-    // startup 前登记内置扩展；startup 时交给 ExtensionService 按 activationEvents 激活。
-    // 失败（空 id / 空工厂 / 重复 id）返回 false，并写 qWarning。
+    // startup 前登记外部扩展；startup 时交给 ExtensionService 按 activationEvents 激活。
+    // 外部扩展禁止 core.* / app.* 命名空间；失败（空 id / 保留 id / 重复 id）返回 false。
     bool registerExtension(const ExtensionDescription &description, std::function<IWorkbenchContribution *()> factory);
+
+    // 内置扩展专用入口：只有标准内置/产品内置清单调用，允许 core.* / app.* 命名空间。
+    bool registerBuiltinExtension(const ExtensionDescription &description,
+                                  std::function<IWorkbenchContribution *()> factory);
 
     // 启动组合根：建根容器 -> 注册壳服务 -> 建 Workbench -> build -> 生命周期阶段。
     // 只启动一次；重复调用为空操作。
@@ -80,6 +88,11 @@ public:
     IWorkbenchContributionsRegistry *contributions() { return &m_contributions; }
     ViewRegistry *viewRegistry() { return &m_viewsRegistry; }
     Workbench *workbench() { return m_workbench.get(); }
+    const nextpilot::plotscope::product::ProductConfiguration &productConfiguration() const { return m_spec; }
+    std::shared_ptr<settings::MinimalConfigurationService> minimalConfiguration() const
+    {
+        return m_minimalConfiguration;
+    }
 
 private:
     struct PendingExtension
@@ -88,9 +101,13 @@ private:
         std::function<IWorkbenchContribution *()> factory;
     };
 
+    bool queueOrRegister(ExtensionDescription description, std::function<IWorkbenchContribution *()> factory,
+                         bool builtin);
+
     const nextpilot::plotscope::product::ProductConfiguration m_spec;
     const QString m_settingsPath;
     const QString m_extensionsDir;
+    const BuiltinRegistrar m_builtinRegistrar;
 
     nextpilot::plotscope::instantiation::InstantiationService m_services;
     nextpilot::plotscope::commands::CommandsRegistry m_commandsRegistry;

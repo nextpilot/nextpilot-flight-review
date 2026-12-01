@@ -4,12 +4,11 @@
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "WorkbenchActions.h"
 #include "WorkbenchViewContributions.h"
+#include "BuiltinExtensions.h"
 #include "IExtensionService.h"
 #include "IStatusbarService.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
-#include "workbench/contrib/settings/browser/SettingsContribution.h"
-#include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workspace/WorkspaceService.h"
@@ -25,21 +24,13 @@
 
 namespace nextpilot::plotscope::workbench {
 
-using nextpilot::plotscope::instantiation::InstantiationService;
-
-namespace {
-// 壳声明本身作为一个内置扩展，供 Ribbon 页/组读取 contributes；无运行期行为。
-class ShellContribution final : public IWorkbenchContribution
-{
-public:
-    void initialize(InstantiationService &) override {}
-};
-} // namespace
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
 
 WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec,
-                                   const QString &settingsPath, const QString &extensionsDir)
-    : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir), m_commandService(m_commandsRegistry)
+                                   const QString &settingsPath, const QString &extensionsDir,
+                                   BuiltinRegistrar builtinRegistrar)
+    : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir),
+      m_builtinRegistrar(std::move(builtinRegistrar)), m_commandService(m_commandsRegistry)
 {
     // environment 无上层依赖，构造即装配：入口可在 startup 前经服务取扩展扫描根
     // （registerExternalExtensions 登记 pending 扩展发生在 startup 之前）。
@@ -63,7 +54,30 @@ WorkbenchStarter::~WorkbenchStarter()
 bool WorkbenchStarter::registerExtension(const ExtensionDescription &description,
                                          std::function<IWorkbenchContribution *()> factory)
 {
-    // IKZ621：factory 可空（纯声明扩展只 mount contributes，激活时直接 active）。
+    ExtensionDescription external = description;
+    external.isBuiltin = false;
+    return queueOrRegister(std::move(external), std::move(factory), false);
+}
+
+bool WorkbenchStarter::registerBuiltinExtension(const ExtensionDescription &description,
+                                                std::function<IWorkbenchContribution *()> factory)
+{
+    ExtensionDescription builtin = description;
+    builtin.isBuiltin = true;
+    return queueOrRegister(std::move(builtin), std::move(factory), true);
+}
+
+bool WorkbenchStarter::queueOrRegister(ExtensionDescription description,
+                                       std::function<IWorkbenchContribution *()> factory, bool builtin)
+{
+    // 外部扩展的命名空间边界：core/app 是工作台内置保留区，外部借用会抢 view/owner/命令。
+    if (!builtin && (description.identifier.startsWith(QStringLiteral("core.")) ||
+                     description.identifier.startsWith(QStringLiteral("app."))))
+    {
+        qWarning() << "[WorkbenchStarter] reserved extension id rejected:" << description.identifier;
+        return false;
+    }
+
     if (description.identifier.isEmpty())
     {
         qWarning() << "[WorkbenchStarter] invalid extension registration:" << description.identifier;
@@ -88,7 +102,7 @@ bool WorkbenchStarter::registerExtension(const ExtensionDescription &description
     }
 
     PendingExtension pending;
-    pending.description = description;
+    pending.description = std::move(description);
     pending.factory = std::move(factory);
     m_pendingExtensions.push_back(std::move(pending));
     return true;
@@ -153,55 +167,8 @@ void WorkbenchStarter::startup()
                                  static_cast<telemetry::ITelemetryService *>(m_telemetryService.get()),
                                  QStringLiteral("platform"), 1, ServiceTypeTag<telemetry::ITelemetryService>::value());
 
-    auto shellDoc = shellContributes();
-    shellDoc.owner = QStringLiteral("core.workbench.shell");
-    ExtensionDescription shellDescription;
-    shellDescription.identifier = shellDoc.owner;
-    shellDescription.name = QStringLiteral("Workbench Shell");
-    shellDescription.activationEvents = {QStringLiteral("onStartupFinished")};
-    shellDescription.contributes = shellDoc;
+    // 扩展运行时先于内置清单创建：标准内置/产品内置都经它挂声明面。
     m_extensionService = std::make_unique<ExtensionService>(m_services);
-    if (!m_extensionService->registerExtension(shellDescription, [] { return new ShellContribution(); }))
-        qWarning() << "[WorkbenchStarter] 壳扩展登记失败";
-
-    // 工作台内置视图与 Settings 也是内置扩展：声明走同一条 binder，不手写 declare。
-    ExtensionDescription builtinViewsDescription;
-    builtinViewsDescription.identifier = QStringLiteral("core.workbench");
-    builtinViewsDescription.name = QStringLiteral("Workbench Builtin Views");
-    builtinViewsDescription.activationEvents = {QStringLiteral("onStartupFinished")};
-    builtinViewsDescription.contributes = builtinWorkbenchViewContributes();
-    if (!m_extensionService->registerExtension(builtinViewsDescription, [] { return new ShellContribution(); }))
-        qWarning() << "[WorkbenchStarter] 内置视图扩展登记失败";
-
-    ExtensionDescription settingsDescription;
-    settingsDescription.identifier = QStringLiteral("core.settings");
-    settingsDescription.name = QStringLiteral("Settings");
-    settingsDescription.activationEvents = {QStringLiteral("onStartupFinished")};
-    ContributedCustomEditor settingsEditor;
-    settingsEditor.viewType = settings::SettingsEditorProvider::viewType();
-    settingsEditor.displayName = QStringLiteral("设置");
-    settingsEditor.priority = -10;
-    ContributedEditorSelector settingsSelector;
-    settingsSelector.mime = QStringLiteral("application/json");
-    settingsEditor.selector.append(settingsSelector);
-    settingsDescription.contributes.customEditors.append(settingsEditor);
-    ContributedCommand settingsCommand;
-    settingsCommand.command = QStringLiteral("workbench.action.openSettings");
-    settingsCommand.title = QStringLiteral("打开设置");
-    settingsCommand.category = QStringLiteral("首选项");
-    settingsDescription.contributes.commands.append(settingsCommand);
-    CommandPaletteMenuItem settingsPaletteItem;
-    settingsPaletteItem.command = settingsCommand.command;
-    settingsDescription.contributes.commandPalette.append(settingsPaletteItem);
-    if (!m_extensionService->registerExtension(settingsDescription, [configuration = m_minimalConfiguration] {
-            return new settings::SettingsContribution(configuration);
-        }))
-        qWarning() << "[WorkbenchStarter] 设置扩展登记失败";
-
-    for (const PendingExtension &pending : m_pendingExtensions)
-        if (!m_extensionService->registerExtension(pending.description, pending.factory))
-            qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
-    m_pendingExtensions.clear();
     m_services.registerSingleton(
         QStringLiteral("vscode.extensions"),
         static_cast<nextpilot::plotscope::workbench::IExtensionService *>(m_extensionService.get()),
@@ -212,12 +179,25 @@ void WorkbenchStarter::startup()
         QStringLiteral("core.workbench.shell"), 1,
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
 
+    // 内置装配只有两处清单：标准内置（shell/builtinViews/Settings）与产品内置（files）。
+    // 入口不再逐 feature 写注册；新增内置功能只改对应清单。
+    registerStandardBuiltinExtensions(*this);
+    if (m_builtinRegistrar)
+        m_builtinRegistrar(*this);
+
     // 骨架自有 Ribbon 页/组与 Problems/Output provider 随组合根安装；
     // shell 的视图声明已由 ExtensionService 在登记时统一挂载，这里不再重复 declare。
     if (!registerWorkbenchViews(&m_services))
         qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";
 
+    // 顺序是防抢注的关键：core 的 Starting contribution 先 declare 占位，随后才登记外部扩展。
     m_contributions.instantiate(m_services, LifecyclePhase::Starting);
+
+    // 外部扩展最后登记：core contribution 已占 id/owner，外部只能落在自己的命名空间。
+    for (const PendingExtension &pending : m_pendingExtensions)
+        if (!m_extensionService->registerExtension(pending.description, pending.factory))
+            qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
+    m_pendingExtensions.clear();
 
     registerWorkbenchActions(m_menuRegistry, m_commandsRegistry);
     workbench->build(&m_services, m_commandService, m_extensionService.get(), m_menuRegistry);

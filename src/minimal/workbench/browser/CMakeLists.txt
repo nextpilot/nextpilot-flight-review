@@ -103,6 +103,10 @@ add_library(ps_gui OBJECT
     parts/views/BuiltinWorkbenchViews.cpp
     workbench/WorkbenchStarter.cpp
     workbench/WorkbenchStarter.h
+    workbench/BuiltinExtensions.cpp
+    workbench/BuiltinExtensions.h
+    workbench/MinimalBuiltins.cpp
+    workbench/MinimalBuiltins.h
     ../services/editor/browser/EditorService.cpp
     ../services/editor/browser/EditorService.h
     ../services/extensions/browser/ExtensionService.cpp

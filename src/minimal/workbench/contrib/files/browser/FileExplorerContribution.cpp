@@ -86,17 +86,18 @@ ContributesDoc fileExplorerContributes()
     return doc;
 }
 
-void registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder)
+bool registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder)
 {
     using nextpilot::plotscope::instantiation::SyncDescriptor;
 
     // 对位 VSCode `registerWorkbenchContribution2(id, ctor, WorkbenchPhase.BlockStartup)`：
     // files 是内置 workbench contribution，不是扩展。声明面与 provider 由 initialize 自包含，
     // 组合根只调用本函数，不认识具体类型、不写工厂。descriptor 只用于延迟创建，不进服务容器。
-    contributions.registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([folder = workspaceFolder]() {
-                                                    return new FileExplorerContribution(folder);
-                                                }),
-                                                LifecyclePhase::Starting);
+    return contributions.registerWorkbenchContribution(
+        fileExplorerOwner(), SyncDescriptor<IWorkbenchContribution>([folder = workspaceFolder]() {
+            return new FileExplorerContribution(folder);
+        }),
+        LifecyclePhase::Starting);
 }
 
 FileExplorerContribution::FileExplorerContribution(QString workspaceFolder)
@@ -156,11 +157,9 @@ void FileExplorerContribution::dispose()
 {
     m_textRegistration.reset();
     m_textProvider.reset();
+    // undeclare 已内含 unregisterOwner；再调一次会把 provider 清理写两遍。
     if (m_registry)
-    {
-        m_registry->unregisterOwner(fileExplorerOwner());
         m_registry->undeclare(fileExplorerOwner());
-    }
     m_registry = nullptr;
 }
 

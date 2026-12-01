@@ -25,14 +25,34 @@ void WorkbenchContributionsRegistry::disposeAll()
     m_instances.clear();
 }
 
-void WorkbenchContributionsRegistry::registerWorkbenchContribution(
-    const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor, LifecyclePhase phase)
+bool WorkbenchContributionsRegistry::registerWorkbenchContribution(
+    const QString &id, const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor,
+    LifecyclePhase phase)
 {
+    // VSCode 以 id 区分贡献；同 id 重复登记会让 initialize 跑两遍（provider/命令双份），
+    // 这里先到先得，后到直接拒绝并留下诊断。
+    if (id.isEmpty())
+    {
+        m_diagnostics.append(QStringLiteral("contribution id is empty (phase=%1)").arg(static_cast<int>(phase)));
+        return false;
+    }
+    for (const Entry &existing : m_entries)
+    {
+        if (existing.id == id)
+        {
+            m_diagnostics.append(
+                QStringLiteral("duplicate contribution id %1 (phase=%2)").arg(id).arg(static_cast<int>(phase)));
+            return false;
+        }
+    }
+
     Entry entry;
+    entry.id = id;
     entry.descriptor =
         std::make_shared<nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution>>(descriptor);
     entry.phase = phase;
     m_entries.push_back(std::move(entry));
+    return true;
 }
 
 void WorkbenchContributionsRegistry::instantiate(nextpilot::plotscope::instantiation::InstantiationService &services,
@@ -51,8 +71,9 @@ void WorkbenchContributionsRegistry::instantiate(nextpilot::plotscope::instantia
         auto *contribution = static_cast<IWorkbenchContribution *>(raw);
         if (!contribution)
         {
-            m_diagnostics.append(
-                QStringLiteral("contribution factory returned null (phase=%1)").arg(static_cast<int>(phase)));
+            m_diagnostics.append(QStringLiteral("contribution %1 factory returned null (phase=%2)")
+                                     .arg(m_entries[i].id)
+                                     .arg(static_cast<int>(phase)));
             continue;
         }
 
@@ -64,8 +85,9 @@ void WorkbenchContributionsRegistry::instantiate(nextpilot::plotscope::instantia
         }
         catch (...)
         {
-            m_diagnostics.append(
-                QStringLiteral("contribution initialize threw (phase=%1)").arg(static_cast<int>(phase)));
+            m_diagnostics.append(QStringLiteral("contribution %1 initialize threw (phase=%2)")
+                                     .arg(m_entries[i].id)
+                                     .arg(static_cast<int>(phase)));
             continue;
         }
         m_instances.emplace_back(std::move(instance));

@@ -14,7 +14,10 @@ class IWorkbenchContributionsRegistry
 public:
     virtual ~IWorkbenchContributionsRegistry() = default;
 
-    virtual void registerWorkbenchContribution(
+    // 对位 VSCode `registerWorkbenchContribution2(id, ctor, phase)`：id 是贡献的稳定身份，
+    // 重复 id 拒绝登记并返回 false；诊断按 id 定位，不靠 phase 猜。
+    virtual bool registerWorkbenchContribution(
+        const QString &id,
         const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor,
         LifecyclePhase phase) = 0;
 

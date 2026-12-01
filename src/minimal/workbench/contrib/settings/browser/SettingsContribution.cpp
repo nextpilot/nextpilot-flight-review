@@ -5,7 +5,8 @@
 #include "SettingsEditorWidget.h"
 #include "Result.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
-#include "IExtensionService.h"
+#include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
+#include "workbench/common/contributions/LifecyclePhase.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "commands/ICommandService.h"
 
@@ -13,9 +14,46 @@
 
 namespace nextpilot::plotscope::workbench::settings {
 
+using nextpilot::plotscope::commands::CommandMetadata;
 using nextpilot::plotscope::commands::ICommandService;
 using nextpilot::plotscope::foundation::Result;
 using nextpilot::plotscope::instantiation::InstantiationService;
+
+namespace {
+
+constexpr const char *kOwner = "core.settings";
+constexpr const char *kOpenSettingsCommand = "workbench.action.openSettings";
+
+} // namespace
+
+ContributesDoc settingsContributes()
+{
+    ContributesDoc doc;
+    doc.owner = QString::fromLatin1(kOwner);
+
+    ContributedCustomEditor editor;
+    editor.viewType = SettingsEditorProvider::viewType();
+    editor.displayName = QStringLiteral("设置");
+    editor.priority = -10;
+    ContributedEditorSelector selector;
+    selector.mime = QStringLiteral("application/json");
+    editor.selector.append(selector);
+    doc.customEditors.append(editor);
+
+    return doc;
+}
+
+bool registerSettingsContribution(IWorkbenchContributionsRegistry &contributions,
+                                  std::shared_ptr<MinimalConfigurationService> configuration)
+{
+    using nextpilot::plotscope::instantiation::SyncDescriptor;
+
+    return contributions.registerWorkbenchContribution(
+        QString::fromLatin1(kOwner),
+        SyncDescriptor<IWorkbenchContribution>(
+            [configuration = std::move(configuration)]() { return new SettingsContribution(configuration); }),
+        LifecyclePhase::Starting);
+}
 
 SettingsContribution::SettingsContribution(std::shared_ptr<MinimalConfigurationService> configuration)
     : m_configuration(std::move(configuration))
@@ -27,9 +65,8 @@ SettingsContribution::~SettingsContribution() { dispose(); }
 void SettingsContribution::initialize(InstantiationService &services)
 {
     auto *commands = services.accessor().get(kCommandServiceId);
-    auto *editors = services.accessor().get(kEditorServiceId);
     auto *views = services.accessor().get(kViewRegistryServiceId);
-    if (!commands || !editors || !views)
+    if (!commands || !views)
     {
         qWarning() << "[SettingsContribution] 壳服务缺失，设置入口不可用";
         return;
@@ -40,13 +77,38 @@ void SettingsContribution::initialize(InstantiationService &services)
         qWarning() << "[SettingsContribution] 配置声明服务缺失，设置页不可用";
         return;
     }
+
+    const QString owner = QString::fromLatin1(kOwner);
+    // 声明先于 provider：registerEditorProvider 要求 viewType 已声明；失败即早退，避免半套状态。
+    if (!views->declare(settingsContributes(), owner))
+    {
+        qWarning() << "[SettingsContribution] 设置声明未登记（全局 id 冲突）";
+        return;
+    }
+    m_registry = views;
+    m_commands = commands;
+
     m_provider = std::make_unique<SettingsEditorProvider>(m_configuration);
-    m_providerRegistration = views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider.get(),
-                                                           QStringLiteral("core.settings"));
+    m_providerRegistration = views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider.get(), owner);
     if (!m_providerRegistration)
         qWarning() << "[SettingsContribution] 设置 provider 注册失败";
 
-    if (!commands->registerCommand(QStringLiteral("workbench.action.openSettings"), [editors](const QVariantMap &args) {
+    CommandMetadata metadata;
+    metadata.id = QString::fromLatin1(kOpenSettingsCommand);
+    metadata.title = QStringLiteral("打开设置");
+    metadata.category = QStringLiteral("首选项");
+    metadata.provider = owner;
+    if (!commands->addCommandMetadata(metadata))
+        qWarning() << "[SettingsContribution] 命令元数据登记失败:" << metadata.id;
+
+    // 命令元数据在 Starting 就挂好（命令面板 build 时可见）；editor.readback 由 Workbench::build
+    // 才注册，所以 handler 延迟到执行时再按服务名取，不在 initialize 里提前依赖。
+    if (!commands->registerCommand(QString::fromLatin1(kOpenSettingsCommand), [services =
+                                                                                   &services](const QVariantMap &args) {
+            auto *editors = services->accessor().get(kEditorServiceId);
+            if (!editors)
+                return Result<QVariant>(nextpilot::plotscope::foundation::Error{QStringLiteral("NoEditorService"),
+                                                                                QStringLiteral("编辑器服务未就绪")});
             ResourceRef ref{QStringLiteral("settings:"), QStringLiteral("application/json"), QStringLiteral("设置")};
             QWidget *page = editors->openEditor(SettingsEditorProvider::viewType(), ref);
             if (!page)
@@ -68,8 +130,21 @@ void SettingsContribution::initialize(InstantiationService &services)
 
 void SettingsContribution::dispose()
 {
+    if (m_commands)
+    {
+        m_commands->unregisterCommand(QString::fromLatin1(kOpenSettingsCommand));
+        m_commands->removeCommandMetadata(QString::fromLatin1(kOwner));
+        m_commands = nullptr;
+    }
+
     m_providerRegistration.reset(); // 先从 registry 移除借用引用
     m_provider.reset();             // 再销毁 provider，避免裸指针悬空
+    if (m_registry)
+    {
+        // undeclare 已内含 unregisterOwner；声明与 provider 一次撤干净。
+        m_registry->undeclare(QString::fromLatin1(kOwner));
+        m_registry = nullptr;
+    }
     m_configuration.reset();
 }
 
