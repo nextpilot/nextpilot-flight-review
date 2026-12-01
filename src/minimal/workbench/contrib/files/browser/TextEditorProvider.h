@@ -3,9 +3,11 @@
 #include "workbench/common/editor/IEditorProvider.h"
 
 #include <QHash>
+#include <QList>
 #include <QPointer>
 
 #include <functional>
+#include <memory>
 
 namespace nextpilot::plotscope::workbench {
 class IThemeService;
@@ -25,6 +27,10 @@ public:
 
     bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &ref, QWidget *parent) override;
+    std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput>
+    createInput(const nextpilot::plotscope::workbench::ResourceRef &ref) override;
+    QWidget *createView(const std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput> &input,
+                        const nextpilot::plotscope::workbench::ResourceRef &ref, QWidget *parent) override;
     bool save(const nextpilot::plotscope::workbench::ResourceRef &ref) override;
     bool isDirty() const override;
     void setDirtyCallback(std::function<void(bool)> callback) override;
@@ -34,11 +40,21 @@ public:
     static bool isTextMime(const QString &mime);
 
 private:
+    class TextFileInput;
     void wireDirtyCallback(TextFileEditor *editor);
+    void syncViews(TextFileEditor *source);
+    // 清掉已销毁的视图；某资源的最后一个视图也没了就释放它的共享输入，下次打开重新读盘。
+    void pruneWidgets(const QString &key, bool releaseInput);
+    void emitDirty();
+    TextFileInput *inputFor(const nextpilot::plotscope::workbench::ResourceRef &ref);
 
     nextpilot::plotscope::workbench::IThemeService *m_theme = nullptr;
-    QHash<QString, QPointer<TextFileEditor>> m_widgets;
+    // 资源键（uri + mime）→ 共享模型；不支持共享的 provider 不产生输入。
+    QHash<QString, std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput>> m_inputs;
+    // 资源键 → 该资源的全部视图；同一资源可能在多个组各一份。
+    QHash<QString, QList<QPointer<TextFileEditor>>> m_widgets;
     std::function<void(bool)> m_dirtyCallback;
+    bool m_syncing = false;
 };
 
 } // namespace nextpilot::plotscope::workbench::files

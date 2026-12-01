@@ -14,9 +14,8 @@ struct ResourceRef
     QString title; // 页签显示名
 };
 
-inline bool operator==(const ResourceRef &a, const ResourceRef &b)
-{
-    return a.uri == b.uri && a.mime == b.mime && a.title == b.title;
-}
+// 同一性只认资源身份（uri + mime），title 只是显示名：
+// 同一个文件换标题仍是同一个输入，不能被判成另一个资源。
+inline bool operator==(const ResourceRef &a, const ResourceRef &b) { return a.uri == b.uri && a.mime == b.mime; }
 
 } // namespace nextpilot::plotscope::workbench

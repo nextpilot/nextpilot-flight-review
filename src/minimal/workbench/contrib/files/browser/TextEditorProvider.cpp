@@ -1,12 +1,92 @@
 #include "TextEditorProvider.h"
 #include "TextFileEditor.h"
 
+#include <QDebug>
+#include <QFile>
+#include <QFileInfo>
 #include <QMimeDatabase>
 #include <QMimeType>
-
-#include <QFileInfo>
+#include <QSaveFile>
+#include <QSignalBlocker>
+#include <QTextCursor>
 
 namespace nextpilot::plotscope::workbench::files {
+
+namespace {
+// 文本页只接有界文件；超出上限不读入内存，避免打开大文件时卡住 UI 线程。
+constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
+
+QString refKeyOf(const ResourceRef &ref) { return ref.uri + QLatin1Char('\n') + ref.mime; }
+} // namespace
+
+// 对位 vscode 的 text file input：一个文件一份模型（文本 + 脏态 + 保存），
+// 多组视图共享它；每个视图仍持有自己的页面文档，内容由 provider 对齐。
+class TextEditorProvider::TextFileInput final : public nextpilot::plotscope::workbench::IEditorInput
+{
+public:
+    explicit TextFileInput(const ResourceRef &ref) : m_ref(ref) {}
+
+    ResourceRef resource() const override { return m_ref; }
+    bool isDirty() const override { return m_dirty; }
+    void setDirtyCallback(std::function<void(bool)> callback) override { m_dirtyCallback = std::move(callback); }
+
+    const QString &text() const { return m_text; }
+    const QString &unavailable() const { return m_unavailable; }
+    bool isAvailable() const { return m_unavailable.isEmpty(); }
+
+    void setText(const QString &text) { m_text = text; }
+    void setDirty(bool dirty)
+    {
+        if (m_dirty == dirty)
+            return;
+        m_dirty = dirty;
+        if (m_dirtyCallback)
+            m_dirtyCallback(dirty);
+    }
+
+    bool load()
+    {
+        const QFileInfo info(m_ref.uri);
+        if (!info.isFile())
+            return fail(QStringLiteral("文件不存在：%1").arg(m_ref.uri));
+        if (info.size() > kMaxTextFileBytes)
+            return fail(QStringLiteral("文件过大，未打开（上限 5 MiB）：%1").arg(m_ref.uri));
+        QFile file(m_ref.uri);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+            return fail(QStringLiteral("无法读取文件：%1").arg(m_ref.uri));
+        m_text = QString::fromUtf8(file.readAll());
+        m_dirty = false;
+        return true;
+    }
+
+    bool save()
+    {
+        if (m_ref.uri.isEmpty() || !isAvailable())
+            return false;
+        QSaveFile file(m_ref.uri);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
+            return false;
+        file.write(m_text.toUtf8());
+        if (!file.commit())
+            return false;
+        setDirty(false);
+        return true;
+    }
+
+private:
+    bool fail(const QString &message)
+    {
+        m_unavailable = message;
+        m_dirty = false;
+        return false;
+    }
+
+    ResourceRef m_ref;
+    QString m_text;
+    QString m_unavailable;
+    bool m_dirty = false;
+    std::function<void(bool)> m_dirtyCallback;
+};
 
 bool TextEditorProvider::canOpen(const ResourceRef &ref) const
 {
@@ -26,36 +106,116 @@ TextEditorProvider::TextEditorProvider(IThemeService *theme) : m_theme(theme) {}
 
 TextEditorProvider::~TextEditorProvider()
 {
-    for (const auto &widget : m_widgets)
-        if (!widget.isNull())
-            widget->setDirtyCallback({});
+    for (const auto &widgets : m_widgets)
+        for (const auto &widget : widgets)
+            if (!widget.isNull())
+            {
+                widget->setDirtyCallback({});
+                widget->setSavedCallback({});
+            }
+    // 输入可能与 EditorService 共同持有；provider 先销毁时解绑回调，避免回调打到已释放的 this。
+    for (const auto &input : m_inputs)
+        if (input)
+            input->setDirtyCallback({});
+}
+
+TextEditorProvider::TextFileInput *TextEditorProvider::inputFor(const ResourceRef &ref)
+{
+    return static_cast<TextFileInput *>(m_inputs.value(refKeyOf(ref)).get());
+}
+
+std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput> TextEditorProvider::createInput(const ResourceRef &ref)
+{
+    const QString key = refKeyOf(ref);
+    pruneWidgets(key, true);
+    const auto existing = m_inputs.constFind(key);
+    if (existing != m_inputs.constEnd() && existing.value())
+        return existing.value();
+
+    auto input = std::make_shared<TextFileInput>(ref);
+    // load 失败时输入进入 unavailable 状态，createView 据此展示只读提示页，故此处只记日志。
+    if (!input->load())
+        qWarning() << "TextFileInput load failed:" << input->unavailable();
+    input->setDirtyCallback([this](bool) { emitDirty(); });
+    m_inputs.insert(key, input);
+    return input;
+}
+
+QWidget *TextEditorProvider::createView(const std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput> &in,
+                                        const ResourceRef &ref, QWidget *parent)
+{
+    const QString key = refKeyOf(ref);
+    pruneWidgets(key, false);
+    // 输入必须属于本 provider；不是本 provider 的输入说明调用方串了线，拒绝建视图。
+    if (!in || in->resource().uri != ref.uri || in->resource().mime != ref.mime)
+        return nullptr;
+    // 输入由本 provider 的 createInput 产出，按不变量可安全下转；换 provider 复用需改 dynamic_cast。
+    TextFileInput *input = static_cast<TextFileInput *>(in.get());
+
+    auto *editor = new TextFileEditor(ref, parent, m_theme);
+    if (input->isAvailable())
+        editor->applyModelText(input->text());
+    else
+        editor->applyUnavailable(input->unavailable());
+    wireDirtyCallback(editor);
+    // 视图 Ctrl+S 落盘后：共享模型与同资源的其它视图一起清脏。
+    editor->setSavedCallback([this, editor]() {
+        if (TextFileInput *input = inputFor(editor->resourceRef()))
+        {
+            input->setText(editor->toPlainText());
+            input->setDirty(false);
+        }
+        for (const auto &widget : m_widgets.value(refKeyOf(editor->resourceRef())))
+            if (!widget.isNull() && widget != editor)
+                widget->markSaved();
+        emitDirty();
+    });
+    editor->setModelDirty(input->isDirty());
+    m_widgets[key].append(editor);
+    return editor;
 }
 
 QWidget *TextEditorProvider::createEditor(const ResourceRef &ref, QWidget *parent)
 {
-    const auto existing = m_widgets.constFind(ref.uri);
-    if (existing != m_widgets.constEnd() && !existing.value().isNull())
-        return existing.value();
+    auto input = createInput(ref);
+    return createView(input, ref, parent);
+}
 
-    auto *editor = new TextFileEditor(ref, parent, m_theme);
-    wireDirtyCallback(editor);
-    m_widgets.insert(ref.uri, editor);
-    editor->load();
-    return editor;
+void TextEditorProvider::pruneWidgets(const QString &key, bool releaseInput)
+{
+    auto it = m_widgets.find(key);
+    if (it == m_widgets.end())
+        return;
+    QList<QPointer<TextFileEditor>> &widgets = it.value();
+    for (int i = widgets.size() - 1; i >= 0; --i)
+        if (widgets.at(i).isNull())
+            widgets.removeAt(i);
+    if (!widgets.isEmpty())
+        return;
+    m_widgets.erase(it);
+    // 视图全关：共享输入一并释放，避免下次打开沿用旧内容与旧脏态。
+    if (releaseInput)
+        m_inputs.remove(key);
 }
 
 bool TextEditorProvider::save(const ResourceRef &ref)
 {
-    const auto it = m_widgets.constFind(ref.uri);
-    if (it == m_widgets.constEnd() || it.value().isNull())
+    TextFileInput *input = inputFor(ref);
+    if (input == nullptr)
         return false;
-    return it.value()->save();
+    if (!input->save())
+        return false;
+    for (const auto &widget : m_widgets.value(refKeyOf(ref)))
+        if (!widget.isNull())
+            widget->markSaved();
+    emitDirty();
+    return true;
 }
 
 bool TextEditorProvider::isDirty() const
 {
-    for (const auto &widget : m_widgets)
-        if (!widget.isNull() && widget->isDirty())
+    for (const auto &input : m_inputs)
+        if (input && input->isDirty())
             return true;
     return false;
 }
@@ -63,18 +223,66 @@ bool TextEditorProvider::isDirty() const
 void TextEditorProvider::setDirtyCallback(std::function<void(bool)> callback)
 {
     m_dirtyCallback = std::move(callback);
-    for (const auto &widget : m_widgets)
-        if (!widget.isNull())
-            wireDirtyCallback(widget);
+    for (const auto &input : m_inputs)
+        if (input)
+            input->setDirtyCallback([this](bool) { emitDirty(); });
+    for (const auto &widgets : m_widgets)
+        for (const auto &widget : widgets)
+            if (!widget.isNull())
+                wireDirtyCallback(widget);
+}
+
+void TextEditorProvider::emitDirty()
+{
+    if (m_dirtyCallback)
+        m_dirtyCallback(isDirty());
 }
 
 void TextEditorProvider::wireDirtyCallback(TextFileEditor *editor)
 {
-    // 页签回调必须是全部文本页的聚合脏态；单个页面保存后还有别的页面脏时不能报 clean。
-    editor->setDirtyCallback([this](bool) {
-        if (m_dirtyCallback)
-            m_dirtyCallback(isDirty());
+    // 页签回调取全部共享模型的聚合脏态；单个视图保存后别的资源仍脏时不能报 clean。
+    editor->setDirtyCallback([this, editor](bool dirty) {
+        if (m_syncing)
+            return;
+        TextFileInput *input = inputFor(editor->resourceRef());
+        if (input == nullptr)
+            return;
+        input->setText(editor->toPlainText());
+        input->setDirty(dirty);
+        syncViews(editor);
+        emitDirty();
     });
+}
+
+void TextEditorProvider::syncViews(TextFileEditor *source)
+{
+    if (m_syncing || source == nullptr)
+        return;
+    TextFileInput *input = inputFor(source->resourceRef());
+    if (input == nullptr)
+        return;
+
+    struct SyncGuard
+    {
+        explicit SyncGuard(bool &flag) : flag(flag) { flag = true; }
+        ~SyncGuard() { flag = false; }
+        bool &flag;
+    } guard(m_syncing);
+
+    for (const auto &widget : m_widgets.value(refKeyOf(source->resourceRef())))
+    {
+        if (widget.isNull() || widget == source)
+            continue;
+        const int position = widget->textCursor().position();
+        {
+            QSignalBlocker blocker(widget.data());
+            widget->applyModelText(input->text());
+        }
+        QTextCursor cursor = widget->textCursor();
+        cursor.setPosition(qMin(position, qMax(0, widget->document()->characterCount() - 1)));
+        widget->setTextCursor(cursor);
+        widget->setModelDirty(input->isDirty());
+    }
 }
 
 bool TextEditorProvider::isTextMime(const QString &mime)
@@ -82,9 +290,12 @@ bool TextEditorProvider::isTextMime(const QString &mime)
     if (mime.isEmpty())
         return false;
     const QMimeType type = QMimeDatabase().mimeTypeForName(mime);
-    return type.isValid() && (type.inherits(QStringLiteral("text/plain")) || mime.startsWith(QStringLiteral("text/")) ||
-                              mime == QStringLiteral("application/json") || mime == QStringLiteral("application/xml") ||
-                              mime == QStringLiteral("application/x-yaml"));
+    if (!type.isValid())
+        return false;
+    // JSON/XML/YAML 在多数系统 mime 库里不继承 text/plain，按纯文本打开需显式放行。
+    return type.inherits(QStringLiteral("text/plain")) || mime.startsWith(QStringLiteral("text/")) ||
+           mime == QStringLiteral("application/json") || mime == QStringLiteral("application/xml") ||
+           mime == QStringLiteral("application/x-yaml");
 }
 
 } // namespace nextpilot::plotscope::workbench::files

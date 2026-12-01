@@ -14,7 +14,7 @@ constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
 } // namespace
 
 TextFileEditor::TextFileEditor(const ResourceRef &ref, QWidget *parent, IThemeService *theme)
-    : AbstractTextEditor(parent, theme), m_path(ref.uri)
+    : AbstractTextEditor(parent, theme), m_ref(ref), m_path(ref.uri)
 {
     connect(this, &QPlainTextEdit::textChanged, this, [this]() { markDirtyFromEdit(); });
 
@@ -74,14 +74,39 @@ bool TextFileEditor::save()
     file.write(toPlainText().toUtf8());
     if (!file.commit())
         return false;
-    document()->setModified(false);
-    m_dirty = false;
+    markSaved();
     if (m_dirtyCallback)
         m_dirtyCallback(false);
+    if (m_savedCallback)
+        m_savedCallback();
     return true;
 }
 
 void TextFileEditor::setDirtyCallback(std::function<void(bool)> callback) { m_dirtyCallback = std::move(callback); }
+
+void TextFileEditor::setSavedCallback(std::function<void()> callback) { m_savedCallback = std::move(callback); }
+
+void TextFileEditor::applyModelText(const QString &text)
+{
+    m_loading = true;
+    setPlainText(text);
+    m_loading = false;
+    document()->setModified(m_dirty);
+}
+
+void TextFileEditor::markSaved()
+{
+    m_dirty = false;
+    document()->setModified(false);
+}
+
+void TextFileEditor::applyUnavailable(const QString &message) { showUnavailable(message); }
+
+void TextFileEditor::setModelDirty(bool dirty)
+{
+    m_dirty = dirty;
+    document()->setModified(dirty);
+}
 
 void TextFileEditor::markDirtyFromEdit()
 {

@@ -5,8 +5,13 @@
 
 #include "IEditorService.h"
 
+#include "workbench/common/editor/IEditorInput.h"
+
 #include <QHash>
+#include <QList>
 #include <QPointer>
+
+#include <memory>
 
 class QMainWindow;
 class QWidget;
@@ -32,14 +37,21 @@ public:
     QWidget *openEditor(const QString &viewType, const nextpilot::plotscope::workbench::ResourceRef &ref) override;
 
 private:
+    // 清掉已销毁的视图；资源所有视图都关掉后一并丢弃共享输入，下次打开重新读盘。
+    void pruneViews(const QString &refKey);
+
+    QString titleFor(const nextpilot::plotscope::workbench::ResourceRef &ref, const QString &viewType) const;
+
+private:
     nextpilot::plotscope::workbench::ViewRegistry &m_views;
     Layout *m_layout = nullptr;
     EditorPart *m_editor = nullptr;  // 借用
     QMainWindow *m_window = nullptr; // 借用
 
-    // 资源键（uri + mime）→ 已打开的 widget；widget 被关后 QPointer 失效，下次重新摆放。
-    // 同一 ResourceRef 必须复用页签，而不是由 provider 每次新建一个编辑器。
-    QHash<QString, QPointer<QWidget>> m_openByRef;
+    // 资源键（uri + mime）→ 共享输入；provider 不支持共享时为空。
+    QHash<QString, std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput>> m_inputByRef;
+    // 资源键 → 已打开的视图（同一资源可能在多个组各一份）；视图被关后 QPointer 失效。
+    QHash<QString, QList<QPointer<QWidget>>> m_viewsByRef;
 };
 
 } // namespace nextpilot::plotscope::workbench

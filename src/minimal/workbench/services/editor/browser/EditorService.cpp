@@ -31,44 +31,94 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
     if (provider == nullptr || !provider->canOpen(ref))
         return nullptr;
 
-    // 同一 ResourceRef 复用同页签：先查资源键，再决定是否让 provider 新建。
     const QString refKey = ref.uri + QLatin1Char('\n') + ref.mime;
-    auto existing = m_openByRef.find(refKey);
-    if (existing != m_openByRef.end())
+    const int activeGroup = m_editor ? m_editor->activeGroupIndex() : 0;
+
+    pruneViews(refKey);
+    // 激活组已有该资源的视图：直接置前，不重复建。
+    QList<QPointer<QWidget>> &views = m_viewsByRef[refKey];
+    for (QPointer<QWidget> &view : views)
     {
-        if (!existing->isNull())
+        if (view.isNull())
+            continue;
+        if (m_editor && m_editor->groupIndexOfContent(view) == activeGroup)
         {
-            // 命中已有页签：它可能在非激活组里，先把该组激活再置前，
-            // 否则用户看到的是"打开成功但画面没跟过去"。
-            if (m_editor)
-                m_editor->activateGroupOf(*existing);
+            m_editor->activateGroupOf(view);
             if (m_layout)
-                m_layout->focusPanel(*existing);
-            return *existing;
+                m_layout->focusPanel(view);
+            return view;
         }
-        m_openByRef.erase(existing); // 页签已销毁：顺手清理过期键，避免 map 只增不减
     }
 
-    QWidget *widget = provider->createEditor(ref, parent);
+    // 资源已在别的组开着：能共享输入就按同一模型再建一份视图，否则维持"一资源一视图"。
+    QWidget *elsewhere = nullptr;
+    for (const QPointer<QWidget> &view : views)
+        if (!view.isNull())
+            elsewhere = view;
+    if (elsewhere)
+    {
+        std::shared_ptr<IEditorInput> input = m_inputByRef.value(refKey);
+        if (!input)
+        {
+            if (m_editor)
+                m_editor->activateGroupOf(elsewhere);
+            if (m_layout)
+                m_layout->focusPanel(elsewhere);
+            return elsewhere;
+        }
+        QWidget *second = provider->createView(input, ref, parent);
+        if (!second)
+        {
+            // 建视图失败：回退聚焦已有视图，保证操作总有可见结果。
+            if (m_editor)
+                m_editor->activateGroupOf(elsewhere);
+            if (m_layout)
+                m_layout->focusPanel(elsewhere);
+            return elsewhere;
+        }
+        views.append(second);
+        if (m_layout)
+            m_layout->setCentralContent(second, titleFor(ref, viewType));
+        return second;
+    }
+
+    // 首次打开：支持共享时先建输入，再由输入建视图。
+    std::shared_ptr<IEditorInput> input = provider->createInput(ref);
+    QWidget *widget = input ? provider->createView(input, ref, parent) : provider->createEditor(ref, parent);
     if (!widget)
         return nullptr;
-    // 页签标题：ref.title（资源名）优先，空则回退声明里的 displayName。
-    QString title = ref.title;
-    if (title.isEmpty())
-    {
-        for (const ContributedCustomEditor &editor : m_views.allCustomEditors())
-        {
-            if (editor.viewType == viewType)
-            {
-                title = editor.displayName;
-                break;
-            }
-        }
-    }
+    if (input)
+        m_inputByRef.insert(refKey, input);
     if (m_layout)
-        m_layout->setCentralContent(widget, title);
-    m_openByRef.insert(refKey, widget);
+        m_layout->setCentralContent(widget, titleFor(ref, viewType));
+    views.append(widget);
     return widget;
+}
+
+void EditorService::pruneViews(const QString &refKey)
+{
+    const auto it = m_viewsByRef.find(refKey);
+    if (it == m_viewsByRef.end())
+        return;
+    QList<QPointer<QWidget>> &views = it.value();
+    for (int i = views.size() - 1; i >= 0; --i)
+        if (views.at(i).isNull())
+            views.removeAt(i);
+    if (!views.isEmpty())
+        return;
+    m_viewsByRef.erase(it);
+    m_inputByRef.remove(refKey);
+}
+
+QString EditorService::titleFor(const ResourceRef &ref, const QString &viewType) const
+{
+    // 页签标题：ref.title（资源名）优先，空则回退声明里的 displayName。
+    if (!ref.title.isEmpty())
+        return ref.title;
+    for (const ContributedCustomEditor &editor : m_views.allCustomEditors())
+        if (editor.viewType == viewType)
+            return editor.displayName;
+    return QString();
 }
 
 } // namespace nextpilot::plotscope::workbench

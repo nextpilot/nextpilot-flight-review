@@ -112,7 +112,18 @@
 - 空组回收：中央页签显式开 `DockWidgetDeleteOnClose`——ADS 默认的“关闭”只把页签隐藏、仍留在 area 里，空组会永远判不空；组内最后一个页签销毁后 area 一并消失，组从列表移除。首组常驻，不回收。
 - 跨组拖拽：中央 area 的 `allowedAreas` 只放 `CenterDockWidgetArea`，页签可在组间拖，拖向侧边栏或浮窗被拦回。
 - 激活组：`CDockManager::focusedDockWidgetChanged` 与各组 `CDockAreaWidget::currentChanged` 双路同步；命中已有页签时先激活它所在的组再置前。
-- 范围外：同一 uri 在两个组各开一份（要先做模型/视图分离）、组布局的持久化恢复。
+- 范围外：组布局的持久化恢复。
+
+### 同文档多视图（IEditorInput）
+
+同一资源（如一个脚本文件）可以在两个组各开一份视图，两视图共享同一份模型。
+
+- 身份：`ResourceRef` 的同一性只认 `uri + mime`，`title` 只作页签显示名。
+- 模型：`IEditorInput`（`workbench/common/editor/IEditorInput.h`）持有共享模型与脏态；一个资源一个输入，多视图共用。
+- 契约：`IEditorProvider::createInput()` 默认返回 `nullptr`（不支持共享，退化为「一资源一视图」）；`createView()` 默认委托 `createEditor`，既有 provider 不改也能编译。
+- 服务层：`EditorService` 按「资源键 → 共享输入」「资源键 → 视图列表」两级索引；落点组已有该资源视图则置前，已在别的组且支持共享则用同一个输入再建一份视图，不支持共享维持旧行为；所有视图关闭后丢弃输入，下次打开重新读盘。
+- 内置文本编辑器：`TextFileInput` 持文本与脏态，`TextFileEditor` 只作视图；视图编辑后 provider 把内容对齐到其余视图（各视图仍持有自己的页面文档），保存走文件、保存后同资源所有视图一起清脏。
+- 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例语义另立 issue。
 
 ### 明确否决
 

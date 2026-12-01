@@ -7,9 +7,11 @@
 // 四语义（正文 §3.0.5）：isDirty / setDirtyCallback / saveAs / readonly——
 // 工作台据此管脏标记、另存、只读页签；热退出与备份显式不做。
 
+#include "workbench/common/editor/IEditorInput.h"
 #include "workbench/common/editor/ResourceRef.h"
 
 #include <functional>
+#include <memory>
 
 class QWidget;
 
@@ -24,6 +26,21 @@ public:
     virtual bool canOpen(const ResourceRef &ref) const = 0;
     // 创建编辑器控件；工作台只拿不透明 QWidget*（只对内置扩展有效，外置扩展归 A5b）。
     virtual QWidget *createEditor(const ResourceRef &ref, QWidget *parent) = 0;
+
+    // ---- 模型 / 视图分离（对位 vscode `IEditorProvider.createEditorInput` / `createEditor`）----
+    // 资源 → 共享输入（模型）：同一资源在多个组各开一页时共用一份。默认 nullptr = 不支持共享，
+    // 工作台退化为「一资源一视图」。
+    virtual std::shared_ptr<IEditorInput> createInput(const ResourceRef &ref)
+    {
+        Q_UNUSED(ref);
+        return nullptr;
+    }
+    // 由共享输入建一页视图。默认委托 createEditor，既有 provider 不改也能编译。
+    virtual QWidget *createView(const std::shared_ptr<IEditorInput> &input, const ResourceRef &ref, QWidget *parent)
+    {
+        Q_UNUSED(input);
+        return createEditor(ref, parent);
+    }
     // 保存；返回 false 表示失败（工作台提示，不吞）。
     virtual bool save(const ResourceRef &ref) { return true; }
 

@@ -5,6 +5,8 @@
 #include "TextFileEditor.h"
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
+#include "IEditorService.h"
+#include "parts/editor/EditorPart.h"
 #include "workbench/common/editor/IEditorProvider.h"
 #include "workbench/common/views/ViewRegistry.h"
 
@@ -131,8 +133,10 @@ int main(int argc, char **argv)
             provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{textPath, QStringLiteral("text/plain"),
                                                                                QStringLiteral("hello.txt")},
                                   &host);
+        // 新契约：同一资源的第二次打开是共享模型的另一个视图，不再是同一个控件。
         CHECK(first != nullptr);
-        CHECK(first == second);
+        CHECK(second != nullptr);
+        CHECK(first != second);
     }
 
     // 文本页保存：两页同时脏时保存一页，聚合脏态仍为 true；全部保存后才回调 false。
@@ -277,6 +281,43 @@ int main(int argc, char **argv)
             if (args.at(1).toString() == QStringLiteral("file-explorer"))
                 sourceFound = true;
         CHECK(sourceFound);
+    }
+
+    // 同文档多视图：同一文件在两组各开一份，模型共享（编辑互见、保存一次落盘、关一个留一个）。
+    if (auto *part = workbench->editorPart())
+    {
+        using nextpilot::plotscope::workbench::ResourceRef;
+        const ResourceRef ref{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
+        const QString viewType = nextpilot::plotscope::workbench::files::textEditorViewType();
+        // 同一性只认 uri+mime：同资源换标题仍视为同一个输入。
+        CHECK(ref == (ResourceRef{textPath, QStringLiteral("text/plain"), QStringLiteral("另一个标题")}));
+
+        CHECK(part->setActiveGroup(0));
+        QWidget *firstView = workbench->editorService()->openEditor(viewType, ref);
+        CHECK(firstView != nullptr);
+        CHECK(part->splitGroup());
+        QWidget *secondView = workbench->editorService()->openEditor(viewType, ref);
+        CHECK(secondView != nullptr);
+        CHECK(secondView != firstView);
+        CHECK(part->groupCount() == 2);
+        CHECK(part->groupIndexOfContent(firstView) == 0);
+        CHECK(part->groupIndexOfContent(secondView) == 1);
+
+        auto *firstEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(firstView);
+        auto *secondEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(secondView);
+        CHECK(firstEdit != nullptr && secondEdit != nullptr);
+        if (firstEdit && secondEdit)
+        {
+            firstEdit->setPlainText(QStringLiteral("shared edit\n"));
+            CHECK(secondEdit->toPlainText().contains(QStringLiteral("shared edit")));
+            CHECK(secondEdit->document()->isModified());
+            // 保存一次即落盘：两个视图看到的是同一份内容。
+            CHECK(firstEdit->save());
+            QFile sharedFile(textPath);
+            CHECK(sharedFile.open(QIODevice::ReadOnly | QIODevice::Text));
+            CHECK(QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared edit")));
+            CHECK(!secondEdit->document()->isModified());
+        }
     }
 
     return g_failed == 0 ? 0 : 1;
