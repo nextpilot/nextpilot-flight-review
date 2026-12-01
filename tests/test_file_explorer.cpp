@@ -317,7 +317,25 @@ int main(int argc, char **argv)
             QFile sharedFile(textPath);
             CHECK(sharedFile.open(QIODevice::ReadOnly | QIODevice::Text));
             CHECK(QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared edit")));
+            // 读完就关句柄：Windows 上 QSaveFile 的 commit 会因文件仍被打开而失败。
+            sharedFile.close();
             CHECK(!secondEdit->document()->isModified());
+
+            // 关掉组 1 的那个视图：组 1 回收，组 0 的视图仍可编辑，共享模型还在。
+            // 归属在关闭前确认；关掉后 secondView 已销毁，不再拿它查组。
+            CHECK(part->groupIndexOfContent(secondView) == 1);
+            CHECK(part->setActiveGroup(1));
+            CHECK(part->closeCurrent());
+            CHECK(part->groupCount() == 1);
+            CHECK(part->groupIndexOfContent(firstView) == 0);
+
+            firstEdit->selectAll();
+            firstEdit->insertPlainText(QStringLiteral("after close\n"));
+            CHECK(firstEdit->document()->isModified());
+            CHECK(firstEdit->save());
+            QFile closedFile(textPath);
+            CHECK(closedFile.open(QIODevice::ReadOnly | QIODevice::Text));
+            CHECK(QString::fromUtf8(closedFile.readAll()).contains(QStringLiteral("after close")));
         }
     }
 
