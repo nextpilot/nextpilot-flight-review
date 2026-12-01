@@ -102,10 +102,16 @@ bool TextEditorProvider::canOpen(const ResourceRef &ref) const
     return byFile.isValid() && byFile.inherits(QStringLiteral("text/plain"));
 }
 
-TextEditorProvider::TextEditorProvider(IThemeService *theme) : m_theme(theme) {}
+TextEditorProvider::TextEditorProvider(IThemeService *theme) : m_theme(theme)
+{
+    m_syncTimer.setSingleShot(true);
+    m_syncTimer.setInterval(150);
+    QObject::connect(&m_syncTimer, &QTimer::timeout, [this]() { flushSync(); });
+}
 
 TextEditorProvider::~TextEditorProvider()
 {
+    m_syncTimer.stop();
     for (const auto &widgets : m_widgets)
         for (const auto &widget : widgets)
             if (!widget.isNull())
@@ -260,9 +266,28 @@ void TextEditorProvider::syncViews(TextFileEditor *source)
 {
     if (m_syncing || source == nullptr)
         return;
-    TextFileInput *input = inputFor(source->resourceRef());
-    if (input == nullptr)
+    if (inputFor(source->resourceRef()) == nullptr)
         return;
+    // 模型已即时更新；视图间对齐按 150ms 防抖，连续输入只同步一次。
+    // 换资源编辑时先把上一份待同步的视图对齐，单槽位不会把前一个资源漏掉。
+    if (!m_pendingKey.isEmpty() && m_pendingKey != refKeyOf(source->resourceRef()))
+        flushSync();
+    m_pendingKey = refKeyOf(source->resourceRef());
+    m_pendingSource = source;
+    m_syncTimer.start();
+}
+
+void TextEditorProvider::flushSync()
+{
+    const QString key = m_pendingKey;
+    m_syncTimer.stop();
+    TextFileInput *input = m_inputs.value(key) ? static_cast<TextFileInput *>(m_inputs.value(key).get()) : nullptr;
+    if (input == nullptr)
+    {
+        m_pendingKey.clear();
+        m_pendingSource.clear();
+        return;
+    }
 
     struct SyncGuard
     {
@@ -271,20 +296,28 @@ void TextEditorProvider::syncViews(TextFileEditor *source)
         bool &flag;
     } guard(m_syncing);
 
-    for (const auto &widget : m_widgets.value(refKeyOf(source->resourceRef())))
+    TextFileEditor *source = m_pendingSource.data();
+    for (const auto &widget : m_widgets.value(key))
     {
         if (widget.isNull() || widget == source)
             continue;
-        const int position = widget->textCursor().position();
+        // 选区（anchor/position 两处）在替换前后保持，undo 栈由局部替换保住。
+        const QTextCursor before = widget->textCursor();
+        const int anchor = before.anchor();
+        const int position = before.position();
         {
             QSignalBlocker blocker(widget.data());
             widget->applyModelText(input->text());
         }
-        QTextCursor cursor = widget->textCursor();
-        cursor.setPosition(qMin(position, qMax(0, widget->document()->characterCount() - 1)));
-        widget->setTextCursor(cursor);
+        const qsizetype limit = qMax<qsizetype>(0, widget->document()->characterCount() - 1);
+        QTextCursor restored(widget->document());
+        restored.setPosition(qMin(anchor, limit));
+        restored.setPosition(qMin(position, limit), QTextCursor::KeepAnchor);
+        widget->setTextCursor(restored);
         widget->setModelDirty(input->isDirty());
     }
+    m_pendingKey.clear();
+    m_pendingSource.clear();
 }
 
 bool TextEditorProvider::isTextMime(const QString &mime)

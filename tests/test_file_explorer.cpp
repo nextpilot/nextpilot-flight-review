@@ -30,6 +30,15 @@ namespace {
 
 int g_failed = 0;
 
+// 跨视图同步有 150ms 防抖：断言前把事件循环推到定时器到点。
+void waitForSync(int timeoutMs = 800)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < timeoutMs)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+}
+
 #define CHECK(cond)                                                                                                    \
     do                                                                                                                 \
     {                                                                                                                  \
@@ -334,6 +343,7 @@ int main(int argc, char **argv)
         if (firstEdit && secondEdit)
         {
             firstEdit->setPlainText(QStringLiteral("shared edit\n"));
+            waitForSync();
             CHECK(secondEdit->toPlainText().contains(QStringLiteral("shared edit")));
             CHECK(secondEdit->document()->isModified());
             // 保存一次即落盘：两个视图看到的是同一份内容。
@@ -344,6 +354,25 @@ int main(int argc, char **argv)
             // 读完就关句柄：Windows 上 QSaveFile 的 commit 会因文件仍被打开而失败。
             sharedFile.close();
             CHECK(!secondEdit->document()->isModified());
+
+            // 选区保留：另一视图先选中前 5 个字符，编辑本视图后选区仍在。
+            QTextCursor select(secondEdit->document());
+            select.setPosition(0);
+            select.setPosition(5, QTextCursor::KeepAnchor);
+            secondEdit->setTextCursor(select);
+            firstEdit->moveCursor(QTextCursor::End);
+            firstEdit->insertPlainText(QStringLiteral("typing-marker\n"));
+            waitForSync();
+            CHECK(secondEdit->toPlainText().contains(QStringLiteral("typing-marker")));
+            CHECK(secondEdit->textCursor().anchor() == 0);
+            CHECK(secondEdit->textCursor().position() == 5);
+
+            // 撤销栈还在：另一视图能 undo 掉这次同步来的改动，结果同步回本视图。
+            CHECK(secondEdit->document()->isUndoAvailable());
+            secondEdit->undo();
+            waitForSync();
+            CHECK(!secondEdit->toPlainText().contains(QStringLiteral("typing-marker")));
+            CHECK(!firstEdit->toPlainText().contains(QStringLiteral("typing-marker")));
 
             // 关掉组 1 的那个视图：组 1 回收，组 0 的视图仍可编辑，共享模型还在。
             // 归属在关闭前确认；关掉后 secondView 已销毁，不再拿它查组。
@@ -398,6 +427,7 @@ int main(int argc, char **argv)
         {
             firstEdit->selectAll();
             firstEdit->insertPlainText(QStringLiteral("only in first\n"));
+            waitForSync();
             // 两家 provider 各自的模型：不跨 provider 同步。
             CHECK(!secondEdit->toPlainText().contains(QStringLiteral("only in first")));
         }

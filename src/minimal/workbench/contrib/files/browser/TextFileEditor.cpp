@@ -88,9 +88,26 @@ void TextFileEditor::setSavedCallback(std::function<void()> callback) { m_savedC
 
 void TextFileEditor::applyModelText(const QString &text)
 {
-    m_loading = true;
-    setPlainText(text);
-    m_loading = false;
+    const QString current = toPlainText();
+    if (current != text)
+    {
+        // 只替换不同的中段：整篇 setPlainText 会清空撤销栈，局部替换给 Qt 留一条 undo 记录。
+        int prefix = 0;
+        const int maxPrefix = qMin(current.size(), text.size());
+        while (prefix < maxPrefix && current.at(prefix) == text.at(prefix))
+            ++prefix;
+        int suffix = 0;
+        const int maxSuffix = maxPrefix - prefix;
+        while (suffix < maxSuffix && current.at(current.size() - 1 - suffix) == text.at(text.size() - 1 - suffix))
+            ++suffix;
+
+        m_loading = true; // 同步期间不把这次替换当成用户编辑
+        QTextCursor cursor(document());
+        cursor.setPosition(prefix);
+        cursor.setPosition(current.size() - suffix, QTextCursor::KeepAnchor);
+        cursor.insertText(text.mid(prefix, text.size() - prefix - suffix));
+        m_loading = false;
+    }
     document()->setModified(m_dirty);
 }
 
@@ -110,10 +127,11 @@ void TextFileEditor::setModelDirty(bool dirty)
 
 void TextFileEditor::markDirtyFromEdit()
 {
-    if (m_loading || m_dirty)
+    if (m_loading)
         return;
     m_dirty = true;
     document()->setModified(true);
+    // 每次内容变化都上报：模型要跟着改，脏态只是附带；只在首次变脏时上报会漏掉后续编辑与撤销。
     if (m_dirtyCallback)
         m_dirtyCallback(true);
 }

@@ -3,6 +3,7 @@
 #include "workbench/common/editor/IEditorProvider.h"
 
 #include <QHash>
+#include <QTimer>
 #include <QList>
 #include <QPointer>
 
@@ -43,6 +44,8 @@ private:
     class TextFileInput;
     void wireDirtyCallback(TextFileEditor *editor);
     void syncViews(TextFileEditor *source);
+    // 把待同步的视图对齐到共享模型（防抖到点或需要立刻生效时调用）。
+    void flushSync();
     // 清掉已销毁的视图；某资源的最后一个视图也没了就释放它的共享输入，下次打开重新读盘。
     void pruneWidgets(const QString &key, bool releaseInput);
     void emitDirty();
@@ -55,6 +58,10 @@ private:
     QHash<QString, QList<QPointer<TextFileEditor>>> m_widgets;
     std::function<void(bool)> m_dirtyCallback;
     bool m_syncing = false;
+    // 跨视图同步防抖：连续输入只同步一次，避免逐键 O(N) 拷贝卡 UI 线程。
+    QTimer m_syncTimer;
+    QString m_pendingKey;
+    QPointer<TextFileEditor> m_pendingSource;
 };
 
 } // namespace nextpilot::plotscope::workbench::files
