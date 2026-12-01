@@ -1,7 +1,7 @@
 # ps_workspace_service（VSCode platform/workspace 对位）：工作区只读上下文。
 add_library(ps_workspace_service STATIC
     src/WorkspaceService.cpp
-    include/workspace/IWorkspaceService.h
+    include/workspace/IWorkspaceContextService.h
     include/workspace/WorkspaceService.h
 )
 target_include_directories(ps_workspace_service PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

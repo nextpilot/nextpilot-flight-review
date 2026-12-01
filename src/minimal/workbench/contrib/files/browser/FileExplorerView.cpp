@@ -5,6 +5,7 @@
 #include "Workbench.h"
 #include "IEditorService.h"
 #include "workbench/common/editor/ResourceRef.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -25,8 +26,14 @@ FileExplorerView::FileExplorerView(Workbench &workbench, QString rootPath, QWidg
 
     const QFileInfo rootInfo(rootPath);
     if (!rootPath.isEmpty() && !rootInfo.isDir())
-        m_workbench.appendMessage(QStringLiteral("warn"), QStringLiteral("file-explorer"),
-                                  QStringLiteral("工作区文件夹不存在，回退当前目录：%1").arg(rootPath), rootPath);
+    {
+        const QString text = QStringLiteral("工作区文件夹不存在，回退当前目录：%1").arg(rootPath);
+        m_workbench.appendMessage(QStringLiteral("warn"), QStringLiteral("file-explorer"), text, rootPath);
+        // 同一诊断经 notification 服务推送，UI 状态栏可订阅显示；log 仍保留完整上下文。
+        if (auto *services = m_workbench.services())
+            if (auto *notify = services->accessor().get(kNotificationServiceId))
+                notify->warn(text, QStringLiteral("file-explorer"));
+    }
     m_rootPath = rootInfo.isDir() ? rootInfo.absoluteFilePath() : QDir::currentPath();
 
     m_model = new QFileSystemModel(this);

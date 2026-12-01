@@ -38,9 +38,18 @@ public:
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
 
 WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec,
-                                   const QString &settingsPath)
-    : m_spec(spec), m_settingsPath(settingsPath), m_commandService(m_commandsRegistry)
+                                   const QString &settingsPath, const QString &extensionsDir)
+    : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir), m_commandService(m_commandsRegistry)
 {
+    // environment 无上层依赖，构造即装配：入口可在 startup 前经服务取扩展扫描根
+    // （registerExternalExtensions 登记 pending 扩展发生在 startup 之前）。
+    m_environmentService = std::make_unique<environment::EnvironmentService>(environment::EnvironmentService::Options{
+        QCoreApplication::applicationDirPath(),
+        m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath(),
+        m_extensionsDir.isEmpty() ? qEnvironmentVariable("PS_EXTENSIONS_DIR") : m_extensionsDir, false});
+    m_services.registerSingleton(
+        kEnvironmentServiceId.name(), static_cast<environment::IEnvironmentService *>(m_environmentService.get()),
+        QStringLiteral("platform"), 1, ServiceTypeTag<environment::IEnvironmentService>::value());
 }
 
 WorkbenchStarter::~WorkbenchStarter()
@@ -124,24 +133,11 @@ void WorkbenchStarter::startup()
                                  ServiceTypeTag<nextpilot::plotscope::commands::ICommandService>::value());
 
     // A0-M7h：五个 VSCode platform 服务面。组合根持有实例，容器只存借用裸指针。
-    m_workspaceService = std::make_unique<workspace::WorkspaceService>();
-    if (!m_spec.workspaceFolder.isEmpty())
-        m_workspaceService->setWorkspaceFolders({m_spec.workspaceFolder});
-    m_services.registerSingleton(kWorkspaceServiceId.name(),
-                                 static_cast<workspace::IWorkspaceService *>(m_workspaceService.get()),
-                                 QStringLiteral("platform"), 1, ServiceTypeTag<workspace::IWorkspaceService>::value());
-
-    m_environmentService = std::make_unique<environment::EnvironmentService>(environment::EnvironmentService::Options{
-        QCoreApplication::applicationDirPath(),                                          // appRoot
-        m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath(), // userDataDir
-        qEnvironmentVariable("PS_EXTENSIONS_DIR"), // extensionsDir：入口 --extensions-dir 优先，此处给环境变量默认
-        m_spec.displayName.isEmpty() ? QStringLiteral("PlotScope") : m_spec.displayName,
-        m_spec.version.isEmpty() ? QStringLiteral("0.0.0") : m_spec.version,
-        false // isDevelopment
-    });
+    m_workspaceService = std::make_unique<workspace::WorkspaceService>(
+        m_spec.workspaceFolder.isEmpty() ? QStringList{} : QStringList{m_spec.workspaceFolder});
     m_services.registerSingleton(
-        kEnvironmentServiceId.name(), static_cast<environment::IEnvironmentService *>(m_environmentService.get()),
-        QStringLiteral("platform"), 1, ServiceTypeTag<environment::IEnvironmentService>::value());
+        kWorkspaceServiceId.name(), static_cast<workspace::IWorkspaceContextService *>(m_workspaceService.get()),
+        QStringLiteral("platform"), 1, ServiceTypeTag<workspace::IWorkspaceContextService>::value());
 
     m_notificationService = std::make_unique<notification::NotificationService>();
     m_services.registerSingleton(

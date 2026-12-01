@@ -61,7 +61,7 @@ class WorkbenchStarter
 {
 public:
     explicit WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec = {},
-                              const QString &settingsPath = QString());
+                              const QString &settingsPath = QString(), const QString &extensionsDir = QString());
     ~WorkbenchStarter();
 
     WorkbenchStarter(const WorkbenchStarter &) = delete;
@@ -90,6 +90,7 @@ private:
 
     const nextpilot::plotscope::product::ProductConfiguration m_spec;
     const QString m_settingsPath;
+    const QString m_extensionsDir;
 
     nextpilot::plotscope::instantiation::InstantiationService m_services;
     nextpilot::plotscope::commands::CommandsRegistry m_commandsRegistry;

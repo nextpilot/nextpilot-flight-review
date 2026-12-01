@@ -6,8 +6,9 @@
 // 默认实现是 headless 的（confirm 返回安全默认 false，其余 no-op），保证 core /
 // headless 不引入 Widgets；UI 层可在组合阶段注入真实处理器替换默认行为。
 //
-// 注意：这里用同步签名（对位 headless 契约）。真正的模态弹窗由 UI 层在处理器里
-// 完成，platform 不关心呈现方式。
+// 非对位项（留单独卡）：官方 IDialogService.confirm 返回 Promise<IConfirmationResult>，
+// 这里是同步 bool、且会话/入参结构与官方 IConfirmation 不同。当前 minimal 无真实弹窗，
+// 故保留同步 headless 契约；接真实 UI 或二次开发插件前需单独改造为异步对位。
 
 #include "ServiceIdentifier.h"
 

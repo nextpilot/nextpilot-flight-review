@@ -1,5 +1,6 @@
-// A0-M7h：五个 VSCode platform 服务面的契约验收。
-// 每个服务测：接口行为 + 有界性 + 默认值 + typeTag；另测类型化 accessor 取用。
+// A0-M7h：五个 platform 服务面的契约验收。
+// 验证口径：接口行为 + typeTag + 类型化 accessor 取用；通过信号订阅验证通知（对位官方
+// onDidAddNotification），不在 platform 层暴露 history/events/requests 等测试接缝 API。
 // 采用自检式（自带 main + CHECK 宏），不依赖 doctest——与 test_workbench_startup 同口径，
 // 避免 clang-tidy 增量门禁在 PS_BUILD_TESTS=OFF 配置下找不到 doctest 头而误报。
 #include "InstantiationService.h"
@@ -10,6 +11,7 @@
 #include "telemetry/NoopTelemetryService.h"
 
 #include <QCoreApplication>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -33,42 +35,32 @@ using nextpilot::plotscope::instantiation::ServiceTypeTag;
 static void testWorkspace()
 {
     using namespace nextpilot::plotscope::workspace;
-    WorkspaceService ws;
-    CHECK(ws.isEmpty());
-    CHECK(ws.rootUri().isEmpty());
+    CHECK(ServiceTypeTag<IWorkspaceContextService>::value() == "vscode.workspace");
 
-    int changeCount = 0;
-    QObject::connect(&ws, &WorkspaceService::didChangeWorkspaceFolders, [&](const QStringList &) { ++changeCount; });
+    WorkspaceService empty;
+    CHECK(empty.isEmpty());
+    CHECK(empty.rootPath().isEmpty());
 
-    ws.setWorkspaceFolders({"/a/b/", "/a/b", "/c", ""});
-    CHECK(ws.workspaceFolders() == QStringList({"/a/b", "/c"})); // 去尾斜杠 + 去重 + 去空
-    CHECK(changeCount == 1);
+    WorkspaceService ws({"/a/b/", "/a/b", "/c", ""});
+    CHECK(ws.workspaceFolders() == QStringList({"/a/b", "/c"})); // 构造时规范化：去尾斜杠 + 去重 + 去空
     CHECK(ws.isMultiRoot());
-    CHECK(ws.rootUri().isEmpty());
+    CHECK(ws.rootPath().isEmpty());
     CHECK(ws.indexOf("/c") == 1);
     CHECK(ws.indexOf("/missing") == -1);
 
-    ws.setWorkspaceFolders({"/a/b", "/c"}); // 无变化不重复发信号
-    CHECK(changeCount == 1);
-
-    ws.setWorkspaceFolders({"/single"});
-    CHECK(!ws.isMultiRoot());
-    CHECK(ws.rootUri() == "/single");
-
-    CHECK(ServiceTypeTag<IWorkspaceService>::value() == "vscode.workspace");
+    WorkspaceService single({"/single"});
+    CHECK(!single.isMultiRoot());
+    CHECK(single.rootPath() == "/single");
 }
 
 static void testEnvironment()
 {
     using namespace nextpilot::plotscope::environment;
-    EnvironmentService env(EnvironmentService::Options{QStringLiteral("/app"), QStringLiteral("/data"),
-                                                       QStringLiteral("/ext"), QString(), QStringLiteral("1.2.3"),
-                                                       true});
+    EnvironmentService env(
+        EnvironmentService::Options{QStringLiteral("/app"), QStringLiteral("/data"), QStringLiteral("/ext"), true});
     CHECK(env.appRoot() == "/app");
     CHECK(env.userDataDir() == "/data");
     CHECK(env.extensionsDir() == "/ext");
-    CHECK(env.appName() == "PlotScope"); // 空名回落默认
-    CHECK(env.appVersion() == "1.2.3");
     CHECK(env.isDevelopment());
     CHECK(ServiceTypeTag<IEnvironmentService>::value() == "vscode.environment");
 }
@@ -76,73 +68,50 @@ static void testEnvironment()
 static void testNotification()
 {
     using namespace nextpilot::plotscope::notification;
-    NotificationService ns(3);
-    int notifyCount = 0;
-    QObject::connect(&ns, &NotificationService::didNotify, [&](const Notification &) { ++notifyCount; });
+    NotificationService ns;
+    // 订阅信号收集通知（官方 onDidAddNotification 的 Qt 对位），不依赖内部历史查询。
+    QList<Notification> received;
+    QObject::connect(&ns, &NotificationService::didNotify, [&](const Notification &n) { received.append(n); });
 
-    ns.notifyInfo("i");
-    ns.notifyWarn("w", "src");
-    ns.notifyError("e");
-    ns.notifyStatus("s");
-    CHECK(notifyCount == 4);
-    CHECK(ns.history().size() == 3);            // 容量 3
-    CHECK(ns.history().first().message == "w"); // 最早的 i 被挤掉
-    CHECK(ns.history().last().severity == Severity::Status);
-    CHECK(ns.history().last().timestampMs > 0);
-    CHECK(ns.history().at(0).source == "src");
-
-    ns.clearHistory();
-    CHECK(ns.history().isEmpty());
+    ns.info("i");
+    ns.warn("w", "src");
+    ns.error("e");
+    ns.status("s");
+    CHECK(received.size() == 4);
+    CHECK(received.at(0).severity == Severity::Info);
+    CHECK(received.at(1).severity == Severity::Warning);
+    CHECK(received.at(1).source == "src");
+    CHECK(received.at(2).severity == Severity::Error);
+    CHECK(received.at(3).message == "s");
+    CHECK(received.at(3).source == "status"); // status 走独立方法，落 source=status
+    CHECK(received.at(3).severity == Severity::Info);
+    CHECK(received.at(3).timestampMs > 0);
     CHECK(ServiceTypeTag<INotificationService>::value() == "vscode.notification");
 }
 
 static void testDialogs()
 {
     using namespace nextpilot::plotscope::dialogs;
-    HeadlessDialogService dlg(2);
-    CHECK(!dlg.confirm("sure?")); // 默认安全值
+    HeadlessDialogService dlg;
+    // headless 契约：confirm 恒安全默认 false，show/info/warn/error 为 no-op（不崩即可）。
+    CHECK(!dlg.confirm("sure?"));
+    CHECK(!dlg.confirm("say yes", "title"));
     dlg.info("hello");
-
-    bool invoked = false;
-    dlg.setConfirmHandler([&](const QString &m, const QString &) {
-        invoked = true;
-        return m.contains("yes");
-    });
-    CHECK(dlg.confirm("say yes"));
-    CHECK(invoked);
-
-    CHECK(dlg.requests().last().confirmed); // confirm 记录 confirmed=true
     dlg.warn("w2");
     dlg.error("e2");
-    CHECK(dlg.requests().size() == 2);       // 容量 2
-    CHECK(!dlg.requests().last().confirmed); // 最后是 show 类，confirmed=false
-    dlg.clearRequests();
-    CHECK(dlg.requests().isEmpty());
+    dlg.show("raw", DialogSeverity::Warning);
     CHECK(ServiceTypeTag<IDialogService>::value() == "vscode.dialogs");
 }
 
 static void testTelemetry()
 {
     using namespace nextpilot::plotscope::telemetry;
-    NoopTelemetryService tm(2);
-    CHECK(!tm.isOptedIn());
-
-    int sinkCalls = 0;
-    tm.setSink([&](const TelemetryEvent &) { ++sinkCalls; });
-
-    tm.sendTelemetryEvent("a", {{"k", "v"}}, {{"ms", 1.5}});
-    tm.sendTelemetryEvent("b");
-    tm.sendTelemetryEvent("c");
-    CHECK(tm.events().size() == 2);
-    CHECK(tm.events().first().name == "b"); // "a" 被容量挤掉
-    CHECK(tm.droppedCount() == 1);
-    CHECK(sinkCalls == 3);
-    tm.clearEvents();
-    tm.sendTelemetryEvent("with-data", {{"k", "v"}}, {{"ms", 1.5}});
-    CHECK(tm.events().last().properties.value("k") == "v");
-    CHECK(tm.events().last().measurements.value("ms") == 1.5);
-    tm.clearEvents();
-    CHECK(tm.events().isEmpty());
+    NoopTelemetryService tm;
+    // noop 契约：level 恒 Off，publicLog 无副作用（不崩即可）；注入属性不应改变级别。
+    CHECK(tm.telemetryLevel() == TelemetryLevel::Off);
+    tm.publicLog("a", {{"k", "v"}}, {{"ms", 1.5}});
+    tm.publicLog("b");
+    CHECK(tm.telemetryLevel() == TelemetryLevel::Off);
     CHECK(ServiceTypeTag<ITelemetryService>::value() == "vscode.telemetry");
 }
 
@@ -159,8 +128,8 @@ static void testAccessorIntegration()
     auto reg = [&](const QString &id, void *instance, const QString &tag) {
         services.registerSingleton(id, instance, "platform", 1, tag);
     };
-    reg(QStringLiteral("vscode.workspace"), static_cast<workspace::IWorkspaceService *>(&ws),
-        ServiceTypeTag<workspace::IWorkspaceService>::value());
+    reg(QStringLiteral("vscode.workspace"), static_cast<workspace::IWorkspaceContextService *>(&ws),
+        ServiceTypeTag<workspace::IWorkspaceContextService>::value());
     reg(QStringLiteral("vscode.environment"), static_cast<environment::IEnvironmentService *>(&env),
         ServiceTypeTag<environment::IEnvironmentService>::value());
     reg(QStringLiteral("vscode.notification"), static_cast<notification::INotificationService *>(&ns),
@@ -170,14 +139,14 @@ static void testAccessorIntegration()
     reg(QStringLiteral("vscode.telemetry"), static_cast<telemetry::ITelemetryService *>(&tm),
         ServiceTypeTag<telemetry::ITelemetryService>::value());
 
-    ServiceIdentifier<workspace::IWorkspaceService> kWorkspace{"vscode.workspace"};
+    ServiceIdentifier<workspace::IWorkspaceContextService> kWorkspace{"vscode.workspace"};
     ServiceIdentifier<environment::IEnvironmentService> kEnvironment{"vscode.environment"};
     ServiceIdentifier<notification::INotificationService> kNotification{"vscode.notification"};
     ServiceIdentifier<dialogs::IDialogService> kDialogs{"vscode.dialogs"};
     ServiceIdentifier<telemetry::ITelemetryService> kTelemetry{"vscode.telemetry"};
 
     auto a = services.accessor();
-    CHECK(a.get(kWorkspace) == static_cast<workspace::IWorkspaceService *>(&ws));
+    CHECK(a.get(kWorkspace) == static_cast<workspace::IWorkspaceContextService *>(&ws));
     CHECK(a.get(kEnvironment) == static_cast<environment::IEnvironmentService *>(&env));
     CHECK(a.get(kNotification) == static_cast<notification::INotificationService *>(&ns));
     CHECK(a.get(kDialogs) == static_cast<dialogs::IDialogService *>(&dlg));

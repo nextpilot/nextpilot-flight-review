@@ -16,8 +16,6 @@ public:
         QString appRoot;
         QString userDataDir;
         QString extensionsDir;
-        QString appName = QStringLiteral("PlotScope");
-        QString appVersion = QStringLiteral("0.0.0");
         bool isDevelopment = false;
     };
 
@@ -26,15 +24,10 @@ public:
     QString appRoot() const override { return m_options.appRoot; }
     QString userDataDir() const override { return m_options.userDataDir; }
     QString extensionsDir() const override { return m_options.extensionsDir; }
-    QString appName() const override
-    {
-        return m_options.appName.isEmpty() ? QStringLiteral("PlotScope") : m_options.appName;
-    }
-    QString appVersion() const override { return m_options.appVersion; }
     bool isDevelopment() const override { return m_options.isDevelopment; }
 
 private:
-    Options m_options;
+    const Options m_options;
 };
 
 } // namespace nextpilot::plotscope::environment

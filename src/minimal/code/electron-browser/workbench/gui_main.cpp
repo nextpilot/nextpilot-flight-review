@@ -13,6 +13,7 @@
 
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/contrib/files/browser/FileExplorerContribution.h"
@@ -94,9 +95,14 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
 // 扫描/校验诊断逐条 qWarning；候选扩展转 ExtensionDescription 登记：
 //   - 纯声明扩展：无工厂，注册期挂 contributes，激活直接 active（IKZ621 无工厂路径）；
 //   - native 扩展：工厂闭包惰性加载（激活期 dlopen），默认 onStartupFinished。
-static void registerExternalExtensions(nextpilot::plotscope::workbench::WorkbenchStarter &starter, const QString &root)
+static void registerExternalExtensions(nextpilot::plotscope::workbench::WorkbenchStarter &starter)
 {
     using namespace nextpilot::plotscope::workbench;
+    // 扩展扫描根从 environment 服务取——入口的 --extensions-dir/环境变量已在 WorkbenchStarter
+    // 构造时注入该服务（早于 startup，pending 扩展登记需要它），服务是唯一权威来源，
+    // 避免入口与服务各读一遍环境变量产生分歧。
+    auto *env = starter.services()->accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId);
+    const QString root = env ? env->extensionsDir() : QString();
     const NativeScanReport report = scanNativeExtensions(root);
     for (const ParseIssue &issue : report.issues)
         qWarning().noquote() << "[extensions] issue:" << issue.keyPath << "-" << issue.message;
@@ -228,7 +234,8 @@ int main(int argc, char *argv[])
     if (!settingsDir.isEmpty())
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath);
+    // extRoot 注入 WorkbenchStarter，由构造函数装配进 environment 服务（权威 extensionsDir）。
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath, extRoot);
 
     // 对位 VSCode workbench.desktop.main.ts 的 `import '.../files.contribution'`：
     // 组合根触发内置 workbench contribution 的注册（模块内 registerWorkbenchContribution，
@@ -237,8 +244,8 @@ int main(int argc, char *argv[])
     nextpilot::plotscope::workbench::files::registerFileExplorerContribution(*starter.contributions(),
                                                                              spec.workspaceFolder);
 
-    if (!extRoot.isEmpty())
-        registerExternalExtensions(starter, extRoot);
+    // environment 服务在构造时已装配（含权威 extensionsDir），此处经服务取根登记外部扩展。
+    registerExternalExtensions(starter);
     starter.startup();
     auto *window = starter.workbench();
 

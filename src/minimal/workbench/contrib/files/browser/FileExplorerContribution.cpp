@@ -9,6 +9,7 @@
 #include "workbench/common/contributions/LifecyclePhase.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "InstantiationService.h"
+#include "workspace/IWorkspaceContextService.h"
 
 #include <QDebug>
 #include <QWidget>
@@ -118,6 +119,15 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
         return;
     }
 
+    // 工作区根从 IWorkspaceContextService 取——与 workspace 服务共享同一份事实，
+    // 避免入口构造参数与服务各持一份产生分歧；无服务时回退到构造参数。
+    QString root = m_workspaceFolder;
+    if (auto *workspace = services.accessor().get(kWorkspaceServiceId))
+    {
+        const QStringList folders = workspace->workspaceFolders();
+        if (!folders.isEmpty())
+            root = folders.first();
+    }
     const QString owner = fileExplorerOwner();
     // 声明先于 provider：registerEditorProvider 要求 viewType 已声明。
     // declare 失败（全局 id 冲突）即早退，避免 provider 已注册但声明缺失的不一致状态。
@@ -129,7 +139,7 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
 
     const bool viewRegistered = m_registry->registerViewProvider(
         fileExplorerViewId(),
-        [root = m_workspaceFolder](Workbench &workbench, ICommandService &, QWidget *parent) {
+        [root](Workbench &workbench, ICommandService &, QWidget *parent) {
             return new FileExplorerView(workbench, root, parent);
         },
         owner);

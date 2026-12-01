@@ -20,7 +20,7 @@
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 
 // A0-M7h：五个 platform 服务面（VSCode 对位）。
-#include "workspace/IWorkspaceService.h"
+#include "workspace/IWorkspaceContextService.h"
 #include "environment/IEnvironmentService.h"
 #include "notification/INotificationService.h"
 #include "dialogs/IDialogService.h"
@@ -51,7 +51,8 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     kConfigSpecServiceId{"settings.config.specs"};
 
 // A0-M7h：五个 platform 服务的类型化标识。
-constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workspace::IWorkspaceService>
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
+    nextpilot::plotscope::workspace::IWorkspaceContextService>
     kWorkspaceServiceId{"vscode.workspace"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::environment::IEnvironmentService>
     kEnvironmentServiceId{"vscode.environment"};

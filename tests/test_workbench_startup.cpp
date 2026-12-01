@@ -36,8 +36,10 @@ int main(int argc, char *argv[])
     nextpilot::plotscope::product::ProductConfiguration spec;
     spec.id = QStringLiteral("startup-test");
     spec.displayName = QStringLiteral("Startup Test");
+    spec.workspaceFolder = QStringLiteral("/tmp/ps-workspace-root");
 
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString());
+    const QString kExtensionsRoot = QStringLiteral("/tmp/ps-extensions-root");
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString(), kExtensionsRoot);
     starter.startup();
     auto *window = starter.workbench();
 
@@ -64,11 +66,17 @@ int main(int argc, char *argv[])
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kConfigurationServiceId) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId) != nullptr);
     // A0-M7h：组合根必须把五个 platform 服务注册到容器，且类型化取用成功。
-    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kWorkspaceServiceId) != nullptr);
-    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId) != nullptr);
+    auto *workspace = window->services()->accessor().get(nextpilot::plotscope::workbench::kWorkspaceServiceId);
+    auto *environment = window->services()->accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId);
+    CHECK(workspace != nullptr);
+    CHECK(environment != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kNotificationServiceId) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kDialogServiceId) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kTelemetryServiceId) != nullptr);
+    // A0-M7h 消费端接线证据：入口注入的工作区/扩展目录真实流进服务，被消费方按同一份事实取用。
+    CHECK(workspace->workspaceFolders() == QStringList{spec.workspaceFolder});
+    CHECK(workspace->rootPath() == spec.workspaceFolder);
+    CHECK(environment->extensionsDir() == kExtensionsRoot);
 
     QString commandError;
     const bool commandOk = window->invokeCommand(QStringLiteral("theme.toggle"), &commandError);
