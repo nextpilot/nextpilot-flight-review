@@ -4,6 +4,7 @@
 #include "ProductConfiguration.h"
 #include "parts/activitybar/ActivitybarPart.h"
 #include "parts/editor/EditorPart.h"
+#include "parts/titlebar/TitlebarPart.h"
 #include "parts/Layout.h"
 #include "ActivityBar.h"
 #include "workbench/common/include/IEditorService.h"
@@ -52,6 +53,12 @@ int main(int argc, char *argv[])
         auto *window = starter.workbench();
         CHECK(window->viewsService() != nullptr);
         CHECK(window->editorService() != nullptr);
+        CHECK(window->titlebarPart() != nullptr);
+        CHECK(window->titlebarPart()->bar() != nullptr);
+        CHECK(window->titlebarPart()->visibleRibbonPageLabels() ==
+              QStringList({QStringLiteral("开始"), QStringLiteral("文件"), QStringLiteral("视图")}));
+        CHECK(window->titlebarPart()->action(QStringLiteral("file.settings")) != nullptr);
+        CHECK(window->titlebarPart()->action(QStringLiteral("app.action.toggleTheme")) != nullptr);
 
         // 活动栏齿轮必须从空工作台直接打开 settings 页签（不靠其它入口预热）。
         // 视图尚未创建时 ADS 懒建，先建立壳骨架，等价真实启动时的视图装配点。

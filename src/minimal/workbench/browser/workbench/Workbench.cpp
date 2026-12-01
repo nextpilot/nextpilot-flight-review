@@ -177,26 +177,20 @@ void Workbench::declareViewToggleCommands()
                 a.slotId = QStringLiteral("ribbon.group.view.panels");
                 a.icon = view.icon;
                 a.order = order++;
-                const QString pageId = groupPage.value(a.slotId);
-                if (!pageId.isEmpty())
-                    m_menuRegistry->appendMenuItem(
-                        nextpilot::plotscope::workbench::MenuId::menubar(pageId),
-                        nextpilot::plotscope::workbench::IMenuItem{a.id, a.slotId, QString(), QVariant(), a.order,
-                                                                   QStringLiteral("core.workbench")});
-
                 // 命令面：id 是工作台自己的命名空间，handler 归工作台（runShellAction）。
-                if (!m_commands)
+                // 此处早于 buildCommandLayer，直接借 CommandService 的注册表，避免元数据丢失。
+                if (!m_commandService)
                     continue;
+                auto &commandRegistry = m_commandService->registry();
                 CommandMetadata toggle;
                 toggle.id = a.id;
                 toggle.title = a.label;
                 toggle.category = QStringLiteral("视图");
                 toggle.icon = a.icon;
                 toggle.provider = QStringLiteral("app.shell");
-                if (m_commands)
-                    (void)m_commands->addCommandMetadata(toggle);
+                (void)commandRegistry.addCommandMetadata(toggle);
                 const QString toggleId = a.id;
-                m_commands->registerCommand(toggleId, [this, toggleId](const QVariantMap &) {
+                commandRegistry.registerCommand(toggleId, [this, toggleId](const QVariantMap &) {
                     using nextpilot::plotscope::foundation::Result;
                     QString error;
                     if (runShellAction(toggleId, &error))
@@ -204,6 +198,14 @@ void Workbench::declareViewToggleCommands()
                     return Result<QVariant>(
                         nextpilot::plotscope::foundation::fail(QStringLiteral("E_COMMAND_FAILED"), error));
                 });
+
+                // 元数据就位后再挂菜单项，避免 menuChanged 触发的首次 rebuild 读到无元数据项。
+                const QString pageId = groupPage.value(a.slotId);
+                if (!pageId.isEmpty())
+                    m_menuRegistry->appendMenuItem(
+                        nextpilot::plotscope::workbench::MenuId::menubar(pageId),
+                        nextpilot::plotscope::workbench::IMenuItem{a.id, a.slotId, QString(), QVariant(), a.order,
+                                                                   QStringLiteral("core.workbench")});
             }
         }
     }

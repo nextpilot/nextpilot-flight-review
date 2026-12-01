@@ -65,6 +65,20 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
 
     const QString owner = QStringLiteral("app.skeleton");
 
+    // Ribbon 读取侧从 MenuRegistry 取页/组；这里用与 contributes 相同的声明源
+    // 注册，避免两处清单漂移。
+    applyWorkbenchContributions(
+        [&menus, &owner](const QString &id, const QString &label, int order) {
+            // MenuSpec 存裸页 id：TitlebarPart 读取时再拼 menubar/<pageId>。
+            menus.registerMenu(id, label, order, owner);
+        },
+        [&menus, &owner](const QString &id, const QString &label, const QString &parent, int order) {
+            // 组读取侧按裸页 id 查（TitlebarPart::ribbonGroupsOf），与菜单项
+            // 的 menubar/<pageId> 键不同。
+            menus.registerMenuGroup(parent, id, label, order, owner);
+        },
+        [](const auto &) {});
+
     // shell UI 命令的声明面（VSCode 口径：命令先声明、handler 后挂）。
     // 这里只登记元数据；实现仍由工作台按 id 路由到既有 UI 动作。
     auto declareShell = [&commands](const QString &id, const QString &title, const QString &category,
