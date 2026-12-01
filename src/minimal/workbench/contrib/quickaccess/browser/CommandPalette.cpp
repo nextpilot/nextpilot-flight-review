@@ -1,6 +1,9 @@
 #include "CommandPalette.h"
+#include "FuzzyScore.h"
+#include "QuickAccessProvider.h"
 
 #include <QApplication>
+#include <QDebug>
 #include <QEvent>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -51,6 +54,13 @@ QTreeWidget#commandPalette.list::item:selected {
     color: palette(highlighted-text);
 }
 )";
+
+struct ScoredItem
+{
+    int score = -1;
+    int order = 0;
+    CommandPalette::Item item;
+};
 } // namespace
 
 CommandPalette::CommandPalette(QWidget *parent) : QWidget(parent)
@@ -101,14 +111,69 @@ void CommandPalette::setActivationHandler(std::function<void(const QString &)> h
     m_activationHandler = std::move(handler);
 }
 
-void CommandPalette::openCommands(const QList<Item> &items, const QString &title)
+void CommandPalette::registerProvider(QuickAccessProvider *provider)
 {
-    m_mode = QStringLiteral("commands");
-    m_items = items;
+    if (!provider)
+        return;
+    // detectPrefix 按首字符分派，故非空前缀必须是单字符；多字符前缀无法被命中，直接拒绝。
+    if (provider->prefix().size() > 1)
+    {
+        qWarning() << "CommandPalette: 拒绝多字符前缀 provider:" << provider->prefix();
+        return;
+    }
+    m_providers.insert(provider->prefix(), provider);
+}
+
+QuickAccessProvider *CommandPalette::providerForPrefix(const QString &prefix) const
+{
+    auto it = m_providers.constFind(prefix);
+    return it == m_providers.constEnd() ? nullptr : it.value();
+}
+
+QString CommandPalette::modeForPrefix(const QString &prefix) const
+{
+    if (prefix.isEmpty())
+        return QStringLiteral("quick");
+    if (prefix == QStringLiteral(">"))
+        return QStringLiteral("commands");
+    // 其它已注册前缀（当前为 ":"）归 goto；未注册前缀按 default 处理。
+    return providerForPrefix(prefix) ? QStringLiteral("goto") : QStringLiteral("quick");
+}
+
+QString CommandPalette::detectPrefix(const QString &text, QString *providerQuery) const
+{
+    // 取输入首字符，命中已注册的非空前缀则切模式；否则回退 default。
+    if (!text.isEmpty())
+    {
+        const QString first = text.left(1);
+        if (providerForPrefix(first))
+        {
+            if (providerQuery)
+                *providerQuery = text.mid(1);
+            return first;
+        }
+    }
+    if (providerQuery)
+        *providerQuery = text;
+    return QString();
+}
+
+void CommandPalette::openWithPrefix(const QString &prefix, const QString &title)
+{
+    m_mode = modeForPrefix(prefix);
     if (m_titleLabel)
-        m_titleLabel->setText(title.isEmpty() ? QStringLiteral("命令面板") : title);
-    m_input->setPlaceholderText(QStringLiteral("输入命令名或关键字…"));
-    m_input->clear();
+        m_titleLabel->setText(
+            title.isEmpty() ? (prefix == QStringLiteral(">") ? QStringLiteral("命令面板") : QStringLiteral("快速切换"))
+                            : title);
+
+    QuickAccessProvider *provider = providerForPrefix(prefix);
+    if (m_input)
+    {
+        m_input->setPlaceholderText(provider ? provider->placeholder() : QStringLiteral("输入命令名或关键字…"));
+        m_input->blockSignals(true);
+        m_input->setText(prefix); // 预填前缀；default 模式前缀为空即清空输入
+        m_input->blockSignals(false);
+    }
     rebuild();
 
     const QRect area = parentWidget() ? parentWidget()->rect() : QRect(0, 0, 1200, 800);
@@ -117,15 +182,8 @@ void CommandPalette::openCommands(const QList<Item> &items, const QString &title
     setGeometry(area.x() + (area.width() - width) / 2, area.y() + 68, width, height);
     show();
     raise();
-    m_input->setFocus();
-}
-
-void CommandPalette::openQuickSwitch(const QList<Item> &items)
-{
-    openCommands(items, QStringLiteral("快速切换"));
-    m_mode = QStringLiteral("quick");
     if (m_input)
-        m_input->setPlaceholderText(QStringLiteral("快速切换编辑器、面板或 Activity…"));
+        m_input->setFocus();
 }
 
 void CommandPalette::closePalette()
@@ -135,12 +193,20 @@ void CommandPalette::closePalette()
         parentWidget()->setFocus();
 }
 
-QString CommandPalette::query() const { return m_input ? m_input->text() : QString(); }
+QString CommandPalette::query() const
+{
+    // 返回输入框原始文本（含模式前缀），与旧契约一致：">打开设置"。
+    return m_input ? m_input->text() : QString();
+}
 
 void CommandPalette::setQuery(const QString &query)
 {
-    if (m_input)
-        m_input->setText(query);
+    if (!m_input)
+        return;
+    // 保留当前模式前缀：用户靠改写前缀切模式，setQuery 只改搜索词。
+    QString providerQuery;
+    const QString prefix = detectPrefix(m_input->text(), &providerQuery);
+    m_input->setText(prefix + query);
 }
 
 QStringList CommandPalette::visibleIds() const
@@ -181,26 +247,52 @@ void CommandPalette::rebuild()
         return;
     m_list->clear();
 
-    const QString queryText = m_input->text();
-    QList<Item> filtered;
-    for (const Item &item : m_items)
-        if (matches(item, queryText))
-            filtered.append(item);
+    QString providerQuery;
+    const QString prefix = detectPrefix(m_input->text(), &providerQuery);
+    m_mode = modeForPrefix(prefix);
 
-    std::stable_sort(filtered.begin(), filtered.end(), [this](const Item &a, const Item &b) {
-        const int ai = m_mru.indexOf(a.id);
-        const int bi = m_mru.indexOf(b.id);
-        if (ai < 0 && bi < 0)
-            return false;
-        if (ai < 0)
-            return false;
-        if (bi < 0)
+    QuickAccessProvider *provider = providerForPrefix(prefix);
+    QList<Item> candidates = provider ? provider->provide(providerQuery) : m_items;
+
+    QList<ScoredItem> scored;
+    scored.reserve(candidates.size());
+    for (int i = 0; i < candidates.size(); ++i)
+    {
+        const int score = itemScore(candidates.at(i), providerQuery);
+        if (score < 0)
+            continue;
+        ScoredItem entry;
+        entry.score = score;
+        entry.order = i;
+        entry.item = candidates.at(i);
+        scored.append(entry);
+    }
+
+    // 分数降序 → 同分看 MRU → 再保持原序；灰显项（reason 非空）统一置后。
+    std::stable_sort(scored.begin(), scored.end(), [this](const ScoredItem &a, const ScoredItem &b) {
+        const bool aDisabled = !a.item.reason.isEmpty();
+        const bool bDisabled = !b.item.reason.isEmpty();
+        if (aDisabled != bDisabled)
+            return !aDisabled;
+        if (a.score != b.score)
+            return a.score > b.score;
+        const int ai = m_mru.indexOf(a.item.id);
+        const int bi = m_mru.indexOf(b.item.id);
+        if (ai >= 0 && bi >= 0 && ai != bi)
+            return ai < bi;
+        if (ai >= 0 && bi < 0)
             return true;
-        return ai < bi;
+        if (ai < 0 && bi >= 0)
+            return false;
+        return a.order < b.order;
     });
 
-    for (const Item &item : filtered)
+    m_items.clear();
+    m_items.reserve(scored.size());
+    for (const ScoredItem &entry : scored)
     {
+        const Item &item = entry.item;
+        m_items.append(item);
         QString title = item.title;
         if (!item.category.isEmpty())
             title = QStringLiteral("%1 · %2").arg(item.category, item.title);
@@ -220,22 +312,16 @@ void CommandPalette::rebuild()
         m_list->setCurrentItem(m_list->topLevelItem(0));
 }
 
-bool CommandPalette::matches(const Item &item, const QString &query) const
+int CommandPalette::itemScore(const Item &item, const QString &query) const
 {
-    const QString q = query.trimmed().toLower();
+    const QString q = query.trimmed();
     if (q.isEmpty())
-        return true;
-    const QString haystack =
-        QStringLiteral("%1 %2 %3 %4").arg(item.title, item.id, item.category, item.keywords).toLower();
-    int pos = 0;
-    for (const QChar ch : q)
-    {
-        pos = haystack.indexOf(ch, pos);
-        if (pos < 0)
-            return false;
-        ++pos;
-    }
-    return true;
+        return 0;
+    // 标题/分类/关键字拼接串打一次分；id 单独打一次，取较高值（对位 VSCode label 与 id 分别匹配）。
+    const QString haystack = QStringLiteral("%1 %2 %3 %4").arg(item.title, item.id, item.category, item.keywords);
+    const int joined = scoreFuzzy(q, haystack);
+    const int byId = scoreFuzzy(q, item.id);
+    return qMax(joined, byId);
 }
 
 void CommandPalette::activateItem(const Item &item)

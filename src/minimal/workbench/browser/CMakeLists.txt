@@ -122,6 +122,9 @@ add_library(ps_gui OBJECT
     parts/views/WorkbenchViewContributions.h
     ../contrib/quickaccess/browser/CommandPalette.cpp
     ../contrib/quickaccess/browser/CommandPalette.h
+    ../contrib/quickaccess/browser/FuzzyScore.cpp
+    ../contrib/quickaccess/browser/FuzzyScore.h
+    ../contrib/quickaccess/browser/QuickAccessProvider.h
     ../contrib/keybindings/browser/KeybindingDialog.cpp
     ../contrib/keybindings/browser/KeybindingDialog.h
     # 业务对话框/面板都已迁出外壳，归各自的 contributions 声明；外壳只通过命令/意图触发。

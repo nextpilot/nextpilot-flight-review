@@ -8,6 +8,8 @@
 #include "StatusbarService.h"
 #include "ViewsService.h"
 #include "CommandPalette.h"
+#include "QuickAccessProvider.h"
+#include "workbench/contrib/files/browser/AbstractTextEditor.h"
 #include "commands/CommandsRegistry.h"
 #include "KeybindingDialog.h"
 #include "commands/KeybindingRegistry.h"
@@ -725,6 +727,20 @@ void Workbench::buildCommandLayer()
     m_commandPalette->setActivationHandler([this](const QString &) {
         // MRU 与关闭由 Palette 自己维护；这里留作后续埋点。
     });
+    // 快速访问 provider（对位 VSCode IQuickAccessProvider）：三个模式共用同一面板。
+    // provide 回调实时取数，避免行数/命令列表变化后候选过期。
+    m_defaultProvider =
+        std::make_unique<LambdaQuickAccessProvider>(QString(), QStringLiteral("快速切换编辑器、面板或 Activity…"),
+                                                    [this](const QString &) { return buildQuickItems(); });
+    m_commandsProvider =
+        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(">"), QStringLiteral("输入命令名或关键字…"),
+                                                    [this](const QString &) { return buildCommandItems(); });
+    m_gotoProvider =
+        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
+                                                    [this](const QString &query) { return buildLineItems(query); });
+    m_commandPalette->registerProvider(m_defaultProvider.get());
+    m_commandPalette->registerProvider(m_commandsProvider.get());
+    m_commandPalette->registerProvider(m_gotoProvider.get());
 
     registerContributionCommands();
     registerShellCommands();
@@ -1158,12 +1174,54 @@ QList<CommandPalette::Item> Workbench::buildQuickItems() const
     return items;
 }
 
+QList<CommandPalette::Item> Workbench::buildLineItems(const QString &query) const
+{
+    QList<CommandPalette::Item> items;
+    // 解析 query 中的行号：只产一个候选，避免大文件按 blockCount 全量枚举导致候选集/UI 重建爆炸。
+    bool ok = false;
+    const int line = query.trimmed().toInt(&ok);
+    if (!ok || line <= 0)
+        return items;
+
+    // 活动文本编辑器：按当前激活组的当前页签取；非文本编辑器（设置页等）不提供行号项。
+    const QList<QWidget *> central = m_parts.editor->widgets();
+    const auto index = m_parts.editor->currentIndex();
+    if (index < 0 || index >= central.size())
+        return items;
+    // 编辑器类无 Q_OBJECT，不能用 qobject_cast；RTTI 可用，走 dynamic_cast。
+    auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(central.at(index));
+    if (!editor || !editor->document())
+        return items;
+    if (line > editor->document()->blockCount())
+        return items;
+
+    CommandPalette::Item item;
+    item.id = QStringLiteral("goto.line.%1").arg(line);
+    item.title = QStringLiteral("转到第 %1 行").arg(line);
+    item.category = QStringLiteral("转到行");
+    item.keywords = query.trimmed();
+    // 实时取活动编辑器指针：候选展示到执行之间用户可能换页签，执行时再确认仍是文本编辑器。
+    item.action = [this, line]() {
+        const QList<QWidget *> current = m_parts.editor->widgets();
+        const auto currentIndex = m_parts.editor->currentIndex();
+        if (currentIndex < 0 || currentIndex >= current.size())
+            return;
+        auto *target =
+            dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(current.at(currentIndex));
+        if (target)
+            target->revealLineInCenter(line);
+    };
+    items.append(item);
+    return items;
+}
+
 void Workbench::showCommandPalette()
 {
     if (!m_commandPalette)
         return;
     updateCommandContext();
-    m_commandPalette->openCommands(buildCommandItems());
+    // 对位 VSCode Ctrl+Shift+P：预填 ">" 进入命令 provider；删掉前缀回 default。
+    m_commandPalette->openWithPrefix(QStringLiteral(">"));
 }
 
 void Workbench::showQuickSwitch()
@@ -1171,7 +1229,8 @@ void Workbench::showQuickSwitch()
     if (!m_commandPalette)
         return;
     updateCommandContext();
-    m_commandPalette->openQuickSwitch(buildQuickItems());
+    // 对位 VSCode Ctrl+P：default provider（编辑器/面板/Activity 快速切换）。
+    m_commandPalette->openWithPrefix(QString());
 }
 
 bool Workbench::executeCommand(const QString &id, QString *error)

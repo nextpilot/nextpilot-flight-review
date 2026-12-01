@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QStringList>
 #include <QWidget>
 
@@ -11,7 +12,11 @@ class QTreeWidget;
 
 namespace nextpilot::plotscope::workbench {
 
-// VS Code 式命令面板：MainWindow 的子控件叠加层。
+class QuickAccessProvider;
+
+// VS Code 式快速访问面板：MainWindow 的子控件叠加层。
+// 同一面板按输入前缀分派 QuickAccessProvider（默认 / ">" 命令 / ":" 行号），
+// 候选由 provider 实时提供，面板统一做模糊打分与排序。
 // 子控件而非独立窗口，便于随主窗口截图，也不需要额外的窗口生命周期。
 class CommandPalette : public QWidget
 {
@@ -31,12 +36,19 @@ public:
 
     void setActivationHandler(std::function<void(const QString &)> handler);
 
-    void openCommands(const QList<Item> &items, const QString &title = QStringLiteral("命令面板"));
-    void openQuickSwitch(const QList<Item> &items);
+    // 注册 provider；前缀空串者为 default。同名前缀后注册覆盖前者。
+    // provider 所有权归调用方，面板不析构它。
+    void registerProvider(QuickAccessProvider *provider);
+
+    // 以指定前缀打开面板（""=default；">"=命令；":"=行号）。
+    // title 为空时用模式默认标题；非空前缀会预填进输入框。
+    void openWithPrefix(const QString &prefix, const QString &title = QString());
     void closePalette();
 
     QString mode() const { return m_mode; }
+    // 输入框原始文本（含模式前缀，如 ">打开设置"）。
     QString query() const;
+    // 设置搜索词：保留当前模式前缀（用户靠改写前缀切模式，setQuery 只改词）。
     void setQuery(const QString &query);
     QStringList visibleIds() const;
     int visibleCount() const;
@@ -51,14 +63,19 @@ protected:
 
 private:
     void rebuild();
-    bool matches(const Item &item, const QString &query) const;
+    int itemScore(const Item &item, const QString &query) const;
+    // prefix → mode 的唯一映射：""=quick、">"=commands、其它已注册前缀=goto、未注册=quick。
+    QString modeForPrefix(const QString &prefix) const;
+    QString detectPrefix(const QString &text, QString *providerQuery) const;
+    QuickAccessProvider *providerForPrefix(const QString &prefix) const;
     void activateItem(const Item &item);
 
     QLineEdit *m_input = nullptr;
     QLabel *m_titleLabel = nullptr;
     QTreeWidget *m_list = nullptr;
-    QList<Item> m_items;
-    QString m_mode = QStringLiteral("commands");
+    QList<Item> m_items;                               // 无 provider 时的一次性回退数据源（兼容纯控件用例）
+    QHash<QString, QuickAccessProvider *> m_providers; // key=prefix，"" 为 default
+    QString m_mode = QStringLiteral("quick");
     QStringList m_mru;
     std::function<void(const QString &)> m_activationHandler;
 };

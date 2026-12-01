@@ -104,6 +104,15 @@
 | ADS `examples/dockindock`     | **只看不取**：嵌套分组属于“面板再嵌面板”，本仓视图层级只到 `sidebar / panel / auxiliary`，不引入第四层 | —                                                                                                                            |
 | 通用命令面板实现（QuickOpen） | 搜索框 + 模糊匹配 + 最近项                                                                             | `workbench.action.showCommands`（内建命令最小集）；**候选来源必须是 `commands` / `MenuRegistry` 贡献，工作台不许自带命令表** |
 
+### 命令面板的两段结构（A0-M7j / IKZGRK）
+
+快速访问面板 `CommandPalette` 拆成两段，对位 VSCode Quick Access 的 provider + 打分模型：
+
+1. **前缀 provider 分派**（`QuickAccessProvider.h`）：同一面板按输入首字符分派数据源——`""` 默认（`buildQuickItems`，编辑器/面板/Activity）、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`，调 `AbstractTextEditor::revealLineInCenter`）。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
+2. **模糊打分 + 排序**（`FuzzyScore.h/.cpp`）：`scoreFuzzy(query, target)` 一维扫描，连续命中/词边界/camelCase/首字符命中加分、gap 惩罚，不匹配返回 -1；标题拼接串与命令 id 各打一次取高值。排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足/`disabledReason`）仍展示但统一置后、回车不执行。
+
+**后续项（本次不实现）**：`@` 符号跳转、`%` 文件搜索——`src/minimal` 目前无符号表与文件索引数据源，做了也是空模式；补这两个之前需先有对应数据源，单独开卡。
+
 ### 中央区多组（EditorGroup）
 
 中央区由若干 `EditorGroup` 组成，每组一条页签栏、一个当前页；打开内容默认落激活组。

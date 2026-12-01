@@ -10,11 +10,13 @@
 #include "workbench/common/include/IEditorService.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
+#include "workbench/contrib/quickaccess/browser/FuzzyScore.h"
 
 #include <QApplication>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLineEdit>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -38,6 +40,22 @@ int main(int argc, char *argv[])
 
     using namespace nextpilot::plotscope;
     using namespace nextpilot::plotscope::workbench;
+
+    // A0-M7j 目标一：模糊打分。连续/前缀命中分更高；子序列跳字分低；不匹配返回 -1。
+    {
+        using nextpilot::plotscope::workbench::scoreFuzzy;
+        const QString exact = QStringLiteral("settings");
+        CHECK(scoreFuzzy(QStringLiteral("sett"), exact) >= 0);
+        CHECK(scoreFuzzy(QStringLiteral("zzzz"), exact) < 0);
+        // 全串连续命中 > 仅子序列命中
+        CHECK(scoreFuzzy(QStringLiteral("settings"), exact) > scoreFuzzy(QStringLiteral("sgs"), exact));
+        // 命令 id 全串命中（大小写不敏感）应得正分
+        CHECK(scoreFuzzy(QStringLiteral("OPENSETTINGS"), QStringLiteral("workbench.action.openSettings")) >= 0);
+        // 子序列弱匹配（gap 很大）仍为正分：-1 是唯一的不匹配哨兵
+        CHECK(scoreFuzzy(QStringLiteral("opn"), QStringLiteral("workbench.action.openSettings")) >= 0);
+        // 空 query 记 0 分（展示全部）
+        CHECK(scoreFuzzy(QString(), exact) == 0);
+    }
 
     product::ProductConfiguration spec;
     spec.id = QStringLiteral("minimal-test");
@@ -130,15 +148,34 @@ int main(int argc, char *argv[])
         auto *window = starter.workbench();
         CHECK(window->configuration().value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
 
-        // 命令面板入口：从干净工作台经命令项执行 openSettings，必须落到 settings 页签。
+        // 命令面板：Ctrl+Shift+P 预填 ">" 进入命令 provider（A0-M7j 目标二）。
         window->showCommandPalette();
         auto *palette = window->commandPalette();
         CHECK(palette != nullptr);
+        CHECK(palette->mode() == QStringLiteral("commands"));
+        CHECK(palette->query().startsWith(QStringLiteral(">")));
+        // setQuery 只改搜索词、保留当前前缀：仍是命令模式，能命中 openSettings。
         palette->setQuery(QStringLiteral("打开设置"));
+        CHECK(palette->query().startsWith(QStringLiteral(">")));
         CHECK(palette->visibleIds().contains(QStringLiteral("workbench.action.openSettings")));
         CHECK(palette->activateCurrent());
         CHECK(window->editorPart()->widgets().size() == 1);
         CHECK(qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first()) != nullptr);
+
+        // Ctrl+P 走 default provider（快速切换），删掉前缀回退 default。
+        window->showQuickSwitch();
+        CHECK(palette->mode() == QStringLiteral("quick"));
+        CHECK(!palette->query().startsWith(QStringLiteral(">")));
+
+        // ":" 进入行号模式；无文本编辑器活动时不应崩、列表可为空。
+        window->showCommandPalette();
+        CHECK(palette->mode() == QStringLiteral("commands"));
+        // 直接把输入改成 ":" 触发前缀切换（setQuery 会保留 ">" 前缀，这里用控件原值）。
+        auto *input = palette->findChild<QLineEdit *>(QStringLiteral("commandPalette.input"));
+        CHECK(input != nullptr);
+        input->setText(QStringLiteral(":"));
+        CHECK(palette->mode() == QStringLiteral("goto"));
+        palette->closePalette();
         window->close();
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CommandPalette.h"
+#include "QuickAccessProvider.h"
 #include "configuration/ConfigurationService.h"
 #include "log/common/LogService.h"
 #include "StatusbarService.h"
@@ -253,6 +254,9 @@ private:
     void updateCommandContext();
     QList<CommandPalette::Item> buildCommandItems();
     QList<CommandPalette::Item> buildQuickItems() const;
+    // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项（A0-M7j）。
+    // 只产单个候选而非按 blockCount 全量枚举，避免大文件下候选集与 UI 重建爆炸。
+    QList<CommandPalette::Item> buildLineItems(const QString &query) const;
     void rebuildKeybindingActions();
     void applyKeybindingConfig();
     void saveKeybindingConfig();
@@ -287,6 +291,11 @@ private:
     CommandsRegistry *m_commands = nullptr;
     std::unique_ptr<KeybindingRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
+    // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号。
+    // 面板只持有裸指针，所有权归这里的 unique_ptr。
+    std::unique_ptr<QuickAccessProvider> m_defaultProvider;
+    std::unique_ptr<QuickAccessProvider> m_commandsProvider;
+    std::unique_ptr<QuickAccessProvider> m_gotoProvider;
     QList<QAction *> m_keybindingActions;
     QString m_pendingChordCommand;
     int m_chordToken = 0;
