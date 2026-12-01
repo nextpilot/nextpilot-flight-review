@@ -1,5 +1,14 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Test)
 
+# 测试翻译单元同样显式 C++17：与 src/CMakeLists.txt 对齐。
+# 只设 target 属性 CXX_STANDARD 17 不够——GCC 默认就是 gnu++17，CMake 判定默认已满足
+# 便不写 -std，compile_commands.json 里也就没有；clang-tidy（clang 14，默认 C++14）
+# 拿到 Qt 头会直接报 "Qt requires a C++17 compiler"。关掉 GNU 扩展才会强制写出
+# -std=c++17，让构建与 clang-tidy 看到同一标准（A0-M7k）。
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 # doctest 2.4.11（src/3rdparty/doctest，单头文件，MIT）：include 路径由 INTERFACE target
 # 承载，新测试目标链 ps_test_framework 即可，不再逐个手抄路径。
 set(PS_DOCTEST_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/src/3rdparty/doctest)
