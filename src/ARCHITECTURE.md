@@ -583,12 +583,24 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 ### 5.3c contributes 契约：登记挂载、反激活撤销
 
-**通用扩展字段只有一条挂载路径**：`ExtensionService::registerExtension()` 在扩展登记时调用
+**扩展字段只有一条挂载路径**：`ExtensionService::registerExtension()` 在扩展登记时调用
 `bindContributedSurfaces()`，按 owner 把 manifest 声明挂到对应服务；`activate` 只负责创建
 `IWorkbenchContribution` 和注册运行层 provider，不重复挂声明；`deactivateExtension()` 先
 `dispose()` 运行层，再按 owner 无条件撤全部声明。扩展反激活后再次激活时，若声明面已不在，
-重新执行同一条 binder。内置扩展 `core.workbench.shell`、`core.workbench`、`core.settings`、`core.workbench.files`
-与外部扩展共用这条路径，扩展代码不再手写 `declare`。
+重新执行同一条 binder。外部扩展禁止使用 `core.*` / `app.*` 扩展 id（保留给工作台内置），
+`WorkbenchStarter::registerBuiltinExtension()` 是内置专用入口。
+
+内置功能分两类，不混用：
+
+- **声明型内置扩展**：`core.workbench.shell`（Ribbon 页/组/动作）与 `core.workbench`（panel
+  Output/Problems 容器与视图）走 `ExtensionService`；`initialize()` 为空，只借 binder 挂 manifest。
+- **行为型内置 contribution**：`core.settings` 与 `core.workbench.files` 走
+  `registerWorkbenchContribution(id, descriptor, phase)`；`initialize()` 自己 `declare()` 声明面
+  并注册 provider/命令，`dispose()` 自己撤销，不依赖 `core.settings` 扩展。内置 id 先于外部扩展
+  占位，外部同名 view/owner 会在 `ViewRegistry::declare()` 的全局冲突检查处被拒。
+
+`registerWorkbenchContribution` 的 id 是稳定身份，重复 id 拒绝登记并返回 false；诊断带 id，
+不再只靠 phase 定位。
 
 | `contributes` 字段                                        | 登记时挂载                                                                | 运行时消费                                                                                                                                                         | 反激活撤销                                                                      |
 | --------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
@@ -617,10 +629,15 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 ### 5.3d minimal 内置 File Explorer 与推荐编辑器
 
-`core.workbench.files` 是 minimal 组合根登记的内置扩展，只随 minimal 入口注册，
-完整产品不继承这套文件能力。它声明 Activity Bar `workbench.view.explorer`、Sidebar
-容器 `workbench.explorer`、视图 `workbench.explorer.fileView` 与文本编辑器
-`workbench.editor.text`。
+`core.workbench.files` 是 minimal 的内置 workbench contribution，不是扩展：由
+`MinimalBuiltins::registerMinimalBuiltinExtensions()` 登记，只随 minimal 入口装配，完整产品
+不继承这套文件能力。它声明 Activity Bar `workbench.view.explorer`、Sidebar 容器
+`workbench.explorer`、视图 `workbench.explorer.fileView` 与文本编辑器
+`workbench.editor.text`；声明面与 provider 都在 `FileExplorerContribution::initialize()`
+自包含，入口不 include 具体 contrib 头、不写工厂、不写 viewId/defaultPanels。
+
+标准内置（shell/builtinViews/Settings）集中在 `BuiltinExtensions.cpp`，minimal 产品内置
+（files 与 defaultPanels）集中在 `MinimalBuiltins.cpp`；新增内置功能只改对应清单。
 
 - 工作区根来自 `ProductConfiguration::workspaceFolder`；minimal 入口按 VSCode 的位置参数
   语义把 `plotscope-minimal <folder>` 写进去，缺省当前目录。
