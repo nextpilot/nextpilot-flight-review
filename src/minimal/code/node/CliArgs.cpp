@@ -16,8 +16,6 @@ CliArgs parseCliArgs(const QStringList &arguments)
             args.version = true;
         else if (arg == QStringLiteral("--list-extensions") || arg == QStringLiteral("--extensions"))
             args.listExtensions = true;
-        else if (arg == QStringLiteral("--show-versions"))
-            args.showVersions = true;
         else if (arg == QStringLiteral("--status"))
             args.status = true;
         else if (arg == QStringLiteral("--verbose"))
@@ -47,7 +45,6 @@ void printCliHelp(QTextStream &out)
         << "  -h, --help                 显示本帮助\n"
         << "  -v, --version              显示版本\n"
         << "  --list-extensions          列出扩展（别名 --extensions）\n"
-        << "  --show-versions            与 --list-extensions 同用时显示版本\n"
         << "  --extensions-dir <dir>     指定扩展目录\n"
         << "  --status                   输出 minimal CLI 状态\n"
         << "  --verbose                  输出详细日志\n";

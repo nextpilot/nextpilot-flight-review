@@ -14,7 +14,6 @@ struct CliArgs
     bool help = false;
     bool version = false;
     bool listExtensions = false;
-    bool showVersions = false;
     bool status = false;
     bool verbose = false;
     QString extensionsDir;
