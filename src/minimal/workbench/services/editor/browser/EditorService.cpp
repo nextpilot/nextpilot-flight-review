@@ -31,7 +31,8 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
     if (provider == nullptr || !provider->canOpen(ref))
         return nullptr;
 
-    const QString refKey = ref.uri + QLatin1Char('\n') + ref.mime;
+    // 键带 viewType：输入归 provider，同一资源换 provider 不复用上一家的模型。
+    const QString refKey = viewType + QLatin1Char('\n') + ref.uri + QLatin1Char('\n') + ref.mime;
     const int activeGroup = m_editor ? m_editor->activeGroupIndex() : 0;
 
     pruneViews(refKey);

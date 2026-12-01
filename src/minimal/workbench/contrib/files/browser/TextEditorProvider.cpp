@@ -149,8 +149,10 @@ QWidget *TextEditorProvider::createView(const std::shared_ptr<nextpilot::plotsco
     // 输入必须属于本 provider；不是本 provider 的输入说明调用方串了线，拒绝建视图。
     if (!in || in->resource().uri != ref.uri || in->resource().mime != ref.mime)
         return nullptr;
-    // 输入由本 provider 的 createInput 产出，按不变量可安全下转；换 provider 复用需改 dynamic_cast。
-    TextFileInput *input = static_cast<TextFileInput *>(in.get());
+    // 输入类型必须是本 provider 的输入类：服务层键已按 viewType 隔离，这里再兜一层类型校验。
+    TextFileInput *input = dynamic_cast<TextFileInput *>(in.get());
+    if (input == nullptr)
+        return nullptr;
 
     auto *editor = new TextFileEditor(ref, parent, m_theme);
     if (input->isAvailable())

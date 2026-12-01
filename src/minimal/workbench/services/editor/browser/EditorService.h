@@ -48,7 +48,7 @@ private:
     EditorPart *m_editor = nullptr;  // 借用
     QMainWindow *m_window = nullptr; // 借用
 
-    // 资源键（uri + mime）→ 共享输入；provider 不支持共享时为空。
+    // 资源键（viewType + uri + mime）→ 共享输入；provider 不支持共享时为空。
     QHash<QString, std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput>> m_inputByRef;
     // 资源键 → 已打开的视图（同一资源可能在多个组各一份）；视图被关后 QPointer 失效。
     QHash<QString, QList<QPointer<QWidget>>> m_viewsByRef;

@@ -8,6 +8,8 @@
 #include "IEditorService.h"
 #include "MinimalBuiltins.h"
 #include "parts/editor/EditorPart.h"
+#include "workbench/common/contributions/ContributionParser.h"
+#include "workbench/common/editor/IEditorInput.h"
 #include "workbench/common/editor/IEditorProvider.h"
 #include "workbench/common/views/ViewRegistry.h"
 
@@ -138,6 +140,28 @@ int main(int argc, char **argv)
         CHECK(first != nullptr);
         CHECK(second != nullptr);
         CHECK(first != second);
+    }
+
+    // 输入类型不符：createView 用 dynamic_cast 拒绝，不落到 static_cast 的 UB。
+    {
+        class ForeignInput final : public nextpilot::plotscope::workbench::IEditorInput
+        {
+        public:
+            explicit ForeignInput(const nextpilot::plotscope::workbench::ResourceRef &ref) : m_ref(ref) {}
+            nextpilot::plotscope::workbench::ResourceRef resource() const override { return m_ref; }
+
+        private:
+            nextpilot::plotscope::workbench::ResourceRef m_ref;
+        };
+        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+        QWidget host;
+        const nextpilot::plotscope::workbench::ResourceRef ref{textPath, QStringLiteral("text/plain"),
+                                                               QStringLiteral("hello.txt")};
+        const auto own = provider.createInput(ref);
+        CHECK(own != nullptr);
+        CHECK(provider.createView(own, ref, &host) != nullptr);
+        auto foreign = std::make_shared<ForeignInput>(ref);
+        CHECK(provider.createView(foreign, ref, &host) == nullptr);
     }
 
     // 文本页保存：两页同时脏时保存一页，聚合脏态仍为 true；全部保存后才回调 false。
@@ -336,6 +360,46 @@ int main(int argc, char **argv)
             QFile closedFile(textPath);
             CHECK(closedFile.open(QIODevice::ReadOnly | QIODevice::Text));
             CHECK(QString::fromUtf8(closedFile.readAll()).contains(QStringLiteral("after close")));
+        }
+    }
+
+    // 缓存键带 viewType：同一资源换一家 provider，不复用上一家的模型与视图。
+    if (auto *part = workbench->editorPart())
+    {
+        using namespace nextpilot::plotscope::workbench;
+        ViewRegistry *registry = workbench->viewRegistry();
+        ContributesDoc doc;
+        doc.owner = QStringLiteral("test.second.editor");
+        ContributedCustomEditor second;
+        second.viewType = QStringLiteral("test.second.editor.text");
+        second.displayName = QStringLiteral("第二文本");
+        second.priority = 99;
+        second.selector << ContributedEditorSelector{QStringLiteral("text/plain"), QString()};
+        doc.customEditors << second;
+        CHECK(registry->declare(doc, doc.owner));
+        // 测试进程内不回收：视图的回调借用 provider，提前析构会造成悬空。
+        auto *secondProvider = new nextpilot::plotscope::workbench::files::TextEditorProvider;
+        CHECK(registry->registerEditorProvider(second.viewType, secondProvider, doc.owner) != nullptr);
+
+        const ResourceRef shared{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
+        CHECK(part->setActiveGroup(0));
+        QWidget *first = workbench->editorService()->openEditor(
+            nextpilot::plotscope::workbench::files::textEditorViewType(), shared);
+        CHECK(first != nullptr);
+        CHECK(part->splitGroup());
+        QWidget *secondView = workbench->editorService()->openEditor(second.viewType, shared);
+        CHECK(secondView != nullptr);
+        CHECK(secondView != first);
+
+        auto *firstEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(first);
+        auto *secondEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(secondView);
+        CHECK(firstEdit != nullptr && secondEdit != nullptr);
+        if (firstEdit && secondEdit)
+        {
+            firstEdit->selectAll();
+            firstEdit->insertPlainText(QStringLiteral("only in first\n"));
+            // 两家 provider 各自的模型：不跨 provider 同步。
+            CHECK(!secondEdit->toPlainText().contains(QStringLiteral("only in first")));
         }
     }
 

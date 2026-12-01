@@ -121,6 +121,7 @@
 - 身份：`ResourceRef` 的同一性只认 `uri + mime`，`title` 只作页签显示名。
 - 模型：`IEditorInput`（`workbench/common/editor/IEditorInput.h`）持有共享模型与脏态；一个资源一个输入，多视图共用。
 - 契约：`IEditorProvider::createInput()` 默认返回 `nullptr`（不支持共享，退化为「一资源一视图」）；`createView()` 默认委托 `createEditor`，既有 provider 不改也能编译。
+- 归属：输入类型由 provider 自持（`createView` 用 `dynamic_cast` 校验，类型不符返回空），服务层缓存键带 `viewType`，同一资源换 provider 不复用上一家的模型。
 - 服务层：`EditorService` 按「资源键 → 共享输入」「资源键 → 视图列表」两级索引；落点组已有该资源视图则置前，已在别的组且支持共享则用同一个输入再建一份视图，不支持共享维持旧行为；所有视图关闭后丢弃输入，下次打开重新读盘。
 - 内置文本编辑器：`TextFileInput` 持文本与脏态，`TextFileEditor` 只作视图；视图编辑后 provider 把内容对齐到其余视图（各视图仍持有自己的页面文档），保存走文件、保存后同资源所有视图一起清脏。
 - 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例语义另立 issue。
