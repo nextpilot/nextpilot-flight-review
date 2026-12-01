@@ -136,9 +136,9 @@ int main(int argc, char *argv[])
     CHECK(window->extensionService() != nullptr);
     CHECK(window->extensionService()->isActivated(QStringLiteral("example.hello")));
     CHECK(window->extensionService()->isActivated(QStringLiteral("core.workbench.shell")));
-    // 壳视图声明：sidebar/panel 容器 + output/diagnostics 两个视图；Ribbon 页/组来自壳扩展 contributes。
+    // 壳视图声明：panel 容器 + output/problems 两个视图；Ribbon 页/组来自壳扩展 contributes。
     const auto containers = window->viewRegistry()->containersOf(QStringLiteral("core.workbench"));
-    CHECK(containers.size() == 2);
+    CHECK(containers.size() == 1);
     CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);
     CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
 

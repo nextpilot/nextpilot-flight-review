@@ -790,6 +790,8 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         if (!m_layout->pageDock(QStringLiteral("workbench.panel.output")) &&
             !m_layout->pageDock(QStringLiteral("diagnostics")))
         {
+            if (!m_viewsService)
+                return false;
             m_viewsService->openView(QStringLiteral("workbench.panel.output"));
             QWidget *problems = m_viewsService->openView(QStringLiteral("diagnostics"));
             if (problems)

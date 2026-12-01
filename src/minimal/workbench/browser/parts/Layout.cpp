@@ -500,7 +500,7 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
     else
     {
         content->setMinimumWidth(170);
-        content->setMaximumWidth(520);
+        content->setMaximumWidth(360);
     }
 
     // 同侧第二个及以后的面板并成标签页，不向下堆叠。
@@ -618,7 +618,7 @@ void Layout::applyProportions(EditorPart *editor)
         }
     }
 
-    // ---- 2) 横向：左侧 240–520 | 编辑器 | 右侧 300 ----
+    // ---- 2) 横向：左侧 240–360 | 编辑器 | 右侧 300 ----
     // 从侧栏 area 取 root 水平分割器：中央 area 的 parentSplitter 此时已是纵向，
     // 不能再用它算左右宽度（旧实现就是这么错的）。
     ads::CDockWidget *sideDock = m_panels.value(nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar);
@@ -644,14 +644,14 @@ void Layout::applyProportions(EditorPart *editor)
     if (ci < 0)
         return;
 
-    // 左侧默认 240px、上限 520px；右侧 300px；余下全部归中央。
+    // 左侧默认 240px、上限 360px；右侧 300px；余下全部归中央。
     QList<int> want = sizes;
     int sides = 0;
     for (int i = 0; i < sizes.size(); ++i)
     {
         if (i == ci)
             continue;
-        want[i] = (i < ci) ? qMin(sizes.at(i), 520) : qMin(sizes.at(i), 300);
+        want[i] = (i < ci) ? qMin(sizes.at(i), 360) : qMin(sizes.at(i), 300);
         sides += want[i];
     }
     want[ci] = qMax(480, total - sides);

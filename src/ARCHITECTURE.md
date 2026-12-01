@@ -1110,6 +1110,16 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 - 键名空间按域划分，模块只能写自己域内声明的键。细则见 `LAYERS.md`「when 可见条件
   与三层作用域」。
 
+### 6.11 壳视觉常量
+
+minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
+
+- Activity Bar 与设置按钮图标 24px；条目浅底、右侧 1px `Mid` 分隔线，选中项左侧 2px
+  `palette(highlight)` 条。
+- 侧栏默认宽度 240px，可拖拽范围 170–360px；`Layout` 的初始区域尺寸、内容
+  `maximumWidth` 与 `SidebarPart::setWidth()` 共用同一上限，历史配置超限时夹到 360。
+- 文件页“设置”沿用齿轮，`help.about` 使用独立 `info.svg`。
+
 ## 7. 视图层：可插拔，而非模式枚举
 
 12 种绘图模式（TimeSeries/Xy/Scatter/Bar/Histogram/Spectrum/Horizon/Compass/Gauge/Traj3D/GpsMap/Surface3D）
