@@ -97,6 +97,16 @@
 | ADS `examples/dockindock`     | **只看不取**：嵌套分组属于“面板再嵌面板”，本仓视图层级只到 `sidebar / panel / auxiliary`，不引入第四层 | —                                                                                                                            |
 | 通用命令面板实现（QuickOpen） | 搜索框 + 模糊匹配 + 最近项                                                                             | `workbench.action.showCommands`（内建命令最小集）；**候选来源必须是 `commands` / `MenuRegistry` 贡献，工作台不许自带命令表** |
 
+### 中央区多组（EditorGroup）
+
+中央区由若干 `EditorGroup` 组成，每组一条页签栏、一个当前页；打开内容默认落激活组。
+
+- 分裂：以激活组 area 为参照 `CDockManager::addDockWidget(RightDockWidgetArea, placeholderDock, area)`，新组先用占位 dock 占住 area，首个内容到达时替换。
+- 空组回收：中央页签显式开 `DockWidgetDeleteOnClose`——ADS 默认的“关闭”只把页签隐藏、仍留在 area 里，空组会永远判不空；组内最后一个页签销毁后 area 一并消失，组从列表移除。首组常驻，不回收。
+- 跨组拖拽：中央 area 的 `allowedAreas` 只放 `CenterDockWidgetArea`，页签可在组间拖，拖向侧边栏或浮窗被拦回。
+- 激活组：`CDockManager::focusedDockWidgetChanged` 与各组 `CDockAreaWidget::currentChanged` 双路同步；命中已有页签时先激活它所在的组再置前。
+- 范围外：同一 uri 在两个组各开一份（要先做模型/视图分离）、组布局的持久化恢复。
+
 ### 明确否决
 
 | 项目/方案                                            | 否决理由                                                                                                                 |

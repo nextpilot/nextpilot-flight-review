@@ -62,7 +62,9 @@ public:
     void addDock(nextpilot::plotscope::workbench::ViewContainerLocation location, const QString &title,
                  QWidget *content, const QString &icon = QString(), const QString &pageKey = QString());
     // 中央区内容（画布/编辑器）：首个替换占位，之后并成页签。
-    void setCentralContent(QWidget *content, const QString &title = QString(), const QString &icon = QString());
+    // 中央区内容：groupIndex < 0 落激活组；显式传组下标则落到指定组（该组不存在时按激活组）。
+    void setCentralContent(QWidget *content, const QString &title = QString(), const QString &icon = QString(),
+                           int groupIndex = -1);
 
     // 页签标题栏动作来源（ViewPane 提供，工作台注入；空则不加标题动作）。
     using TitleActionsProvider = std::function<QList<QAction *>(QWidget *, const QString &)>;

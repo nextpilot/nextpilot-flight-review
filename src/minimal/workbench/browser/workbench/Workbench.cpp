@@ -743,6 +743,7 @@ void Workbench::buildCommandLayer()
         {"view.togglePanel", "Ctrl+J", ""},
         {"editor.next", "Ctrl+Tab", "editor.multiTab"},
         {"editor.close", "Ctrl+W", "editor.closable"},
+        {"editor.split", "Ctrl+\\", ""},
     };
     for (const DefaultBinding &binding : kDefaults)
         m_keybindings->setDefault(QString::fromLatin1(binding.id), QString::fromLatin1(binding.sequence),
@@ -820,6 +821,12 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     {
         if (!m_parts.editor->closeCurrent())
             m_parts.statusbar->showMessage(QStringLiteral("当前页签不可关闭"));
+        return true;
+    }
+    if (op == QStringLiteral("editor.split"))
+    {
+        if (!m_parts.editor->splitGroup())
+            m_parts.statusbar->showMessage(QStringLiteral("当前无法拆分编辑器组"));
         return true;
     }
     if (op == QStringLiteral("preferences.keybindings"))

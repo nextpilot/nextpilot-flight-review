@@ -260,7 +260,7 @@ void Layout::activateDock(ads::CDockWidget *dock)
     content->update();
 }
 
-void Layout::setCentralContent(QWidget *content, const QString &title, const QString &icon)
+void Layout::setCentralContent(QWidget *content, const QString &title, const QString &icon, int groupIndex)
 {
     if (!content)
         return;
@@ -270,7 +270,7 @@ void Layout::setCentralContent(QWidget *content, const QString &title, const QSt
         return;
     // 首个内容替换占位，之后的内容并成页签——画家/脚本编辑器同一套逻辑，
     // 由 EditorPart 持有中央区状态（含页签 seq 与 feature 口径）。
-    auto *dock = m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon));
+    auto *dock = m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon), groupIndex);
     if (dock)
         m_dockByWidget.insert(content, dock);
 }

@@ -38,6 +38,10 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
     {
         if (!existing->isNull())
         {
+            // 命中已有页签：它可能在非激活组里，先把该组激活再置前，
+            // 否则用户看到的是"打开成功但画面没跟过去"。
+            if (m_editor)
+                m_editor->activateGroupOf(*existing);
             if (m_layout)
                 m_layout->focusPanel(*existing);
             return *existing;

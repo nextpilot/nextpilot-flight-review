@@ -108,6 +108,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("Ctrl+Tab"), QStringLiteral("editor.multiTab"));
     declareShell(QStringLiteral("editor.close"), QStringLiteral("关闭当前编辑器"), QStringLiteral("视图"),
                  QStringLiteral("Ctrl+W"), QStringLiteral("editor.closable"));
+    declareShell(QStringLiteral("editor.split"), QStringLiteral("拆分编辑器组"), QStringLiteral("视图"),
+                 QStringLiteral("Ctrl+\\"), QString());
     declareShell(QStringLiteral("preferences.keybindings"), QStringLiteral("快捷键设置"), QStringLiteral("设置"),
                  QString(), QString());
     declareShell(QStringLiteral("file.exportSettings"), QStringLiteral("导出设置"), QStringLiteral("文件"), QString(),

@@ -58,6 +58,31 @@ int main(int argc, char **argv)
     check(part.activateIndex(1) && part.hasClosableTab(), "script tab closable");
     check(part.activateIndex(0) && !part.hasClosableTab(), "canvas tab not closable");
 
+    // 中央区多组：分裂出右侧新组，新组有自己的页签；组内唯一页签关闭后回收。
+    check(part.splitGroup(), "split right group");
+    check(part.groupCount() == 2, "two editor groups");
+    auto *compare = new QWidget;
+    check(part.setContent(compare, QStringLiteral("对比"), QIcon()) != nullptr, "content into split group");
+    check(part.widgets().size() == 1 && part.widgets().first() == compare, "split group has its own tab");
+    check(part.hasClosableTab(), "split group tab closable");
+    check(part.setActiveGroup(0), "back to first group");
+    check(part.widgets().size() == 2, "first group keeps both tabs");
+    check(part.setActiveGroup(1) && part.closeCurrent(), "close split group tab");
+    check(part.groupCount() == 1, "empty group recycled");
+
+    // 打开落点跟随激活组：回到组 0 后不带组下标打开，内容应落在组 0。
+    check(part.setActiveGroup(0), "active group back to 0");
+    auto *later = new QWidget;
+    check(part.setContent(later, QStringLiteral("后开"), QIcon()) != nullptr, "content lands in active group");
+    check(part.widgets().size() == 3 && part.widgets().last() == later, "default placement follows active group");
+
+    // 跨组聚焦：内容在组 0、激活组在组 1 时，activateGroupOf 要把组 0 拉回激活。
+    check(part.splitGroup() && part.groupCount() == 2, "split again");
+    check(part.activeGroupIndex() == 1, "split group becomes active");
+    check(part.activateGroupOf(canvas), "activate the group holding the canvas");
+    check(part.activeGroupIndex() == 0, "canvas group is active again");
+    check(part.currentTitle() == QStringLiteral("画布"), "canvas tab raised");
+
     if (g_failures == 0)
         std::fprintf(stdout, "editor_part: ALL PASS\n");
     return g_failures == 0 ? 0 : 1;
