@@ -200,6 +200,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         ads::CDockAreaWidget *rebuilt = m_dock->addDockWidget(ads::CenterDockWidgetArea, dock);
         if (!rebuilt)
         {
+            dock->takeWidget(); // 内容归调用方，删页签不连带删它
             delete dock;
             return nullptr;
         }
@@ -329,7 +330,7 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
             groupId = group.id;
     if (groupId < 0)
         return;
-    QObject::connect(dock, &ads::CDockWidget::closed, dock, [this, dock, area, groupId]() {
+    m_connections.append(QObject::connect(dock, &ads::CDockWidget::closed, dock, [this, dock, area, groupId]() {
         if (dock == m_editorDock)
         {
             m_editorDock = nullptr;
@@ -351,7 +352,7 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
         group.home = nullptr;
         group.empty = true;
         group.area = nullptr;
-    });
+    }));
 }
 
 void EditorPart::dropGroupById(int id)
