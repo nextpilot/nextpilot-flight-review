@@ -1,7 +1,7 @@
 // ps_instantiation 独立验收（IKXUTD A1b §1.1）：注册/类型安全取用/同 id 拒绝/倒序撤。
 //
-// 本目标为 doctest 最小试点：仅此文件使用 doctest，其余测试保持 CHECK/OK 基线。
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+// 本目标为 doctest 试点：只 include 头，main 由共享的 ps_test_main 提供，
+// 这样后续可以把其它测试 TU 并进同一个 exe，而不必每个文件自带一份 main。
 #include "doctest/doctest.h"
 
 #include "InstantiationService.h"

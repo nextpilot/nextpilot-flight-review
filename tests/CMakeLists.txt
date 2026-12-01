@@ -1,7 +1,19 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Test)
 
-# doctest 单头文件：仅 ps_instantiation 试点目标使用。
+# doctest 2.4.11（src/3rdparty/doctest，单头文件，MIT）：include 路径由 INTERFACE target
+# 承载，新测试目标链 ps_test_framework 即可，不再逐个手抄路径。
 set(PS_DOCTEST_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/src/3rdparty/doctest)
+add_library(ps_test_framework INTERFACE)
+target_include_directories(ps_test_framework INTERFACE ${PS_DOCTEST_INCLUDE_DIR})
+
+# 共享主干：DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN 只在 test_main.cpp 展开一次，其余测试 TU
+# 只 include 头。这样多个测试文件能编进同一个可执行文件——按依赖闭包合并的前提。
+add_library(ps_test_main STATIC test_main.cpp)
+target_link_libraries(ps_test_main PUBLIC ps_test_framework)
+set_target_properties(ps_test_main PROPERTIES CXX_STANDARD 17)
+
+# case 级 CTest 粒度：构建后跑 --list-test-cases，每个 TEST_CASE 注册一条记录。
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 
 # === 工作台模式（PS_WORKBENCH_ONLY=ON）：只建 src/minimal 的测试 ===
 # contrib / toolbox 在裸壳阶段不参与编译与测试；下方历史用例大量引用业务模块与已退役概念，
@@ -32,10 +44,9 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_contribution_parser COMMAND ps_test_contribution_parser)
 
     add_executable(ps_test_instantiation test_instantiation.cpp)
-    target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation Qt6::Core)
-    target_include_directories(ps_test_instantiation PRIVATE ${PS_DOCTEST_INCLUDE_DIR})
+    target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation ps_test_main Qt6::Core)
     set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
-    add_test(NAME ps_instantiation COMMAND ps_test_instantiation)
+    ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)
@@ -703,10 +714,9 @@ add_test(NAME ps_status_hub COMMAND ps_test_status_hub)
 
 # ps_instantiation 独立验收（IKXUTD A1b §1.1）：注册/类型安全取用/同 id 拒绝/倒序撤。
 add_executable(ps_test_instantiation test_instantiation.cpp)
-target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation Qt6::Core)
-target_include_directories(ps_test_instantiation PRIVATE ${PS_DOCTEST_INCLUDE_DIR})
+target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation ps_test_main Qt6::Core)
 set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
-add_test(NAME ps_instantiation COMMAND ps_test_instantiation)
+ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
 # ps_workbench 契约验收（IKXUTD A1b §1.3）：接口可编译 + NullWindow 全 no-op + Subscription。
 add_executable(ps_test_workbench_contracts test_workbench_contracts.cpp)
