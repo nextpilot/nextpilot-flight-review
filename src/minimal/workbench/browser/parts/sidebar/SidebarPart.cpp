@@ -65,7 +65,8 @@ void SidebarPart::setWidth(int width)
 {
     // 侧栏宽度属于 dock 区域，不属于资源管理器内容：先把 dock 分栏拉到位，
     // 视图内容再自然充满整个 dock，不能靠给内容设 maxWidth 留出一条灰边。
-    const int target = qBound(170, width, 240);
+    // 240 是首次启动默认值，不是上限：用户仍可拖拽到 520。
+    const int target = qBound(170, width, 520);
     if (m_layout)
         m_layout->setRegionSize(reg::ViewContainerLocation::Sidebar, Dimension{target, 0});
 
