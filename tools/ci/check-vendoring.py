@@ -21,7 +21,10 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context
 
-STAGES = ("push", "ci")
+# 只在 ci 阶段跑：一次全量校验 4 个库要 18 s（逐文件 sha256 + 与基线比对），
+# 占 push 门禁总时长的 75%。CI 侧有独立的 vendoring.yml 按路径触发，
+# 覆盖面与这里同等（都是离线哈希比对），push 阶段不必重复。
+STAGES = ("ci",)
 
 ROOT = Path(__file__).resolve().parents[2]
 LIBS_ALL = ["ads", "doctest", "lua", "saribbon"]

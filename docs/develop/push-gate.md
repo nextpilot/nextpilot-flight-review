@@ -36,8 +36,10 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 | develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                  | 无                                                                           |
 | commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                     | hook 本地执行                                                                |
 | push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
-| ci      | 改过 `.cpp/.h`，或 CI | push + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick`                                              | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
+| ci      | 改过 `.cpp/.h`，或 CI | push + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick` + vendored 漂移校验                          | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
 
+> vendored 漂移校验（ads / doctest / lua / saribbon）不在 push 阶段做：四个库全量逐文件 sha256 要 18 s，占 push 门禁总时长约 75%。CI 有独立的 `.github/workflows/vendoring.yml` 按路径触发，口径相同（离线哈希比对）；本地只在 `--stage ci` 时跑。
+>
 > `tidy` 只断新增行：`tools/ci/check-clang-tidy.py --log` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
 触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
