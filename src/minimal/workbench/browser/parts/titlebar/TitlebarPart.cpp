@@ -262,15 +262,17 @@ void TitlebarPart::rebuild()
                 if (!whenVisible(when))
                     continue;
 
-                QIcon ico = workbench::IconRegistry::instance().icon(meta->icon);
+                QIcon ico = workbench::IconRegistry::instance().icon(item.icon.isEmpty() ? meta->icon : item.icon);
                 if (ico.isNull() && !meta->icon.isEmpty())
-                    ico = iconFor(meta->icon);
+                    ico = iconFor(item.icon.isEmpty() ? meta->icon : item.icon);
 
                 const bool checkable = item.checkable || meta->checkable;
                 const QString actionId = nextpilot::plotscope::workbench::menuItemActionId(item);
-                auto *action = base::ActionBar::create(
-                    bar(), base::IAction{actionId, meta->title, meta->title, ico, checkable, meta->shortcut});
-                action->setToolTip(meta->title.isEmpty() ? actionId : meta->title);
+                const QString text = item.label.isEmpty() ? meta->title : item.label;
+                const QString tooltip = text.isEmpty() ? actionId : text;
+                auto *action =
+                    base::ActionBar::create(bar(), base::IAction{actionId, text, text, ico, checkable, meta->shortcut});
+                action->setToolTip(tooltip);
                 action->setData(actionId);
                 if (checkable)
                     action->setCheckable(true);

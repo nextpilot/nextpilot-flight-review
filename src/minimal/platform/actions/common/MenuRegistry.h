@@ -29,6 +29,8 @@ struct IMenuItem
     QVariant value;  // VSCode `IMenuItem.command` 的参数值（可选）
     int order = 0;   // 菜单内排序（本仓 Ribbon renderer 用）
     QString owner;   // 本仓卸载归属（VSCode 用 IDisposable）
+    QString label;   // 本仓呈现扩展：菜单项显式标题；空 = 取 command metadata.title
+    QString icon;    // 本仓呈现扩展：菜单项显式图标；空 = 取 command metadata.icon
 
     // 呈现侧键：旧 `UiAction.id` 与 `commandId` 分离的等价面。`actionId` 空时退回
     // `command`（VSCode 仅有 command，二者同值）；有值时按钮/图库/快捷键共用它，
@@ -83,6 +85,8 @@ public:
 
     // 撤销某 owner 在 menuId 下的登记（扩展卸载路径）。
     int removeMenuItems(const QString &menuId, const QString &owner);
+    // 按 owner 跨菜单整批撤（扩展卸载路径）。
+    int removeMenuItemsByOwner(const QString &owner);
 
     // `MenuRegistry.getMenuItems`：登记顺序，同 id 只出第一条。
     QList<IMenuItem> getMenuItems(const QString &menuId) const;

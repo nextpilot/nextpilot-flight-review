@@ -59,13 +59,42 @@ void MenuRegistry::registerMenuGroup(const QString &menuId, const QString &group
     emit menuChanged(menuId);
 }
 
+int MenuRegistry::removeMenuItemsByOwner(const QString &owner)
+{
+    int removed = 0;
+    QStringList changed;
+    for (auto it = m_items.begin(); it != m_items.end();)
+    {
+        QList<IMenuItem> &items = it.value();
+        const int before = items.size();
+        items.erase(
+            std::remove_if(items.begin(), items.end(), [&](const IMenuItem &item) { return item.owner == owner; }),
+            items.end());
+        const int delta = before - items.size();
+        if (delta > 0)
+        {
+            removed += delta;
+            changed.append(it.key());
+        }
+        if (items.isEmpty())
+            it = m_items.erase(it);
+        else
+            ++it;
+    }
+    for (const QString &menuId : changed)
+        emit menuChanged(menuId);
+    return removed;
+}
+
 int MenuRegistry::removeMenuMetadata(const QString &owner)
 {
     int removed = 0;
+    QStringList changed;
     for (auto it = m_menus.begin(); it != m_menus.end();)
     {
         if (it.value().owner == owner)
         {
+            changed.append(it.key());
             it = m_menus.erase(it);
             ++removed;
         }
@@ -76,10 +105,14 @@ int MenuRegistry::removeMenuMetadata(const QString &owner)
     {
         if (m_menuGroups.at(i).owner == owner)
         {
+            changed.append(m_menuGroups.at(i).menuId);
             m_menuGroups.removeAt(i);
             ++removed;
         }
     }
+    changed.removeDuplicates();
+    for (const QString &menuId : changed)
+        emit menuChanged(menuId);
     return removed;
 }
 

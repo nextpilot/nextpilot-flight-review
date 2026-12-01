@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <limits>
 
+#include <QDebug>
+
 namespace nextpilot::plotscope::workbench {
 
 using base::IDisposable;
@@ -44,28 +46,59 @@ QWidget *ViewRegistry::create(const QString &viewId, workbench::Workbench &workb
     return e ? e->factory(workbench, executor, parent) : nullptr;
 }
 
-void ViewRegistry::declare(const ContributesDoc &doc)
+bool ViewRegistry::declare(const ContributesDoc &doc) { return declare(doc, doc.owner); }
+
+bool ViewRegistry::declare(const ContributesDoc &doc, const QString &owner)
 {
-    if (doc.owner.isEmpty())
-        return;
-    if (!m_ownerOrder.contains(doc.owner))
-        m_ownerOrder.append(doc.owner);
+    if (owner.isEmpty())
+        return false;
+
+    // 全局 id 跨 owner 唯一：容器/view/customEditor viewType 都不能被第二个 owner 冒名。
+    // 先整份校验再登记，避免一半挂上、一半冲突的中间态。
+    for (const auto &candidate : doc.viewContainers)
+        for (const auto &existing : m_containers)
+            if (!candidate.id.isEmpty() && candidate.id == existing.id && existing.owner != owner)
+            {
+                qWarning() << "ViewRegistry::declare: viewContainer id 已被其他 owner 声明:" << candidate.id
+                           << "existing=" << existing.owner << "new=" << owner;
+                return false;
+            }
+    for (const auto &candidate : doc.views)
+        for (const auto &existing : m_views)
+            if (!candidate.id.isEmpty() && candidate.id == existing.id && existing.owner != owner)
+            {
+                qWarning() << "ViewRegistry::declare: view id 已被其他 owner 声明:" << candidate.id
+                           << "existing=" << existing.owner << "new=" << owner;
+                return false;
+            }
+    for (const auto &candidate : doc.customEditors)
+        for (const auto &existing : m_editors)
+            if (!candidate.viewType.isEmpty() && candidate.viewType == existing.viewType && existing.owner != owner)
+            {
+                qWarning() << "ViewRegistry::declare: customEditor viewType 已被其他 owner 声明:" << candidate.viewType
+                           << "existing=" << existing.owner << "new=" << owner;
+                return false;
+            }
+
+    if (!m_ownerOrder.contains(owner))
+        m_ownerOrder.append(owner);
     for (auto c : doc.viewContainers)
     {
-        c.owner = doc.owner;
+        c.owner = owner;
         m_containers.append(c);
     }
     for (auto v : doc.views)
     {
-        v.owner = doc.owner;
+        v.owner = owner;
         m_views.append(v);
     }
     for (const auto &e : doc.customEditors)
     {
         auto withOwner = e;
-        withOwner.owner = doc.owner;
+        withOwner.owner = owner;
         m_editors.append(withOwner);
     }
+    return true;
 }
 
 void ViewRegistry::undeclare(const QString &owner)

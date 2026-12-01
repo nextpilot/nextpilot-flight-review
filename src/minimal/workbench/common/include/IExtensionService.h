@@ -34,6 +34,9 @@ public:
     // 反激活一个扩展：命令/菜单/视图/状态整批撤，无悬空。
     virtual bool deactivateExtension(const QString &extensionId) = 0;
 
+    // 彻底移除已登记扩展（卸载/重装路径）；deactivate 只反激活、保留登记。
+    virtual bool unregisterExtension(const QString &extensionId) = 0;
+
     virtual bool isActivated(const QString &extensionId) const = 0;
     virtual QStringList getActivatedExtensions() const = 0;
 

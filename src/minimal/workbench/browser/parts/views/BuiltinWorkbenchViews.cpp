@@ -1,23 +1,9 @@
 #include "WorkbenchViewContributions.h"
 
-#include "workbench/common/contributions/ContributionParser.h"
-#include "workbench/common/views/ViewRegistry.h"
-#include "InstantiationService.h"
-
 namespace nextpilot::plotscope::workbench {
 
-namespace {
-constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ViewRegistry> kViewRegistryId{"views.registry"};
-} // namespace
-
-bool declareBuiltinWorkbenchViews(instantiation::InstantiationService *services)
+ContributesDoc builtinWorkbenchViewContributes()
 {
-    if (!services)
-        return false;
-    ViewRegistry *views = services->accessor().get(kViewRegistryId);
-    if (!views)
-        return false;
-
     ContributesDoc doc;
     doc.owner = QStringLiteral("core.workbench");
 
@@ -49,8 +35,7 @@ bool declareBuiltinWorkbenchViews(instantiation::InstantiationService *services)
     view.order = 3;
     doc.views.append(view);
 
-    views->declare(doc);
-    return true;
+    return doc;
 }
 
 } // namespace nextpilot::plotscope::workbench

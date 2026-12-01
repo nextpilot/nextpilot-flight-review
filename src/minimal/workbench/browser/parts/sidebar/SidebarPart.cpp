@@ -27,6 +27,7 @@ void SidebarPart::attach(Layout *layout, DockLookup dockByKey, ActivityLookup ac
 }
 
 void SidebarPart::registerPage(const QString &pageKey) { m_model.addView(pageKey); }
+void SidebarPart::unregisterPage(const QString &pageKey) { m_model.removeView(pageKey); }
 
 QList<ads::CDockWidget *> SidebarPart::docks() const
 {

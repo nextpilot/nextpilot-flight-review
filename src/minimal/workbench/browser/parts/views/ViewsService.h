@@ -11,6 +11,8 @@
 #include <QHash>
 #include <QPointer>
 
+#include <functional>
+
 class QMainWindow;
 class QWidget;
 
@@ -43,8 +45,14 @@ public:
     bool registerViewProvider(const QString &viewId, nextpilot::plotscope::workbench::ViewFactory factory,
                               const QString &owner) override;
     QWidget *openView(const QString &viewId) override;
+    int closeViewsOfOwner(const QString &owner) override;
+
+    // `contributes.views[].when` 求值器由工作台注入；未注入时按“空 when 恒真”处理。
+    using WhenEvaluator = std::function<bool(const QString &)>;
+    void setWhenEvaluator(WhenEvaluator evaluator) { m_whenEvaluator = std::move(evaluator); }
 
 private:
+    bool viewVisible(const nextpilot::plotscope::workbench::ContributedView &view) const;
     nextpilot::plotscope::workbench::ViewRegistry &m_views;
     nextpilot::plotscope::workbench::Workbench &m_workbench;
     nextpilot::plotscope::workbench::ICommands *m_executor = nullptr; // 借用
@@ -53,6 +61,7 @@ private:
     SidebarPart *m_sidebar = nullptr;                                 // 借用
     ActivitybarPart *m_activitybar = nullptr;                         // 借用
     QMainWindow *m_window = nullptr;                                  // 借用，无 dock 宿主时兜底
+    WhenEvaluator m_whenEvaluator;                                    // 工作台注入的上下文求值器
 
     // 已开簿记：viewId → 已 dock 的活实例（页签关掉后 QPointer 自动失效）。
     QHash<QString, QPointer<QWidget>> m_open;

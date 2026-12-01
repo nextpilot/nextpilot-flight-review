@@ -1,6 +1,7 @@
 #include "WorkbenchStarter.h"
 
 #include "Workbench.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "WorkbenchActions.h"
 #include "WorkbenchViewContributions.h"
 #include "IExtensionService.h"
@@ -8,6 +9,8 @@
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
 #include "workbench/contrib/settings/browser/SettingsContribution.h"
+#include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
+#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 
 #include <QDebug>
@@ -95,6 +98,17 @@ void WorkbenchStarter::startup()
                                  ServiceTypeTag<nextpilot::plotscope::log::LogService>::value());
     m_services.registerSingleton(QStringLiteral("views.registry"), static_cast<ViewRegistry *>(&m_viewsRegistry),
                                  QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<ViewRegistry>::value());
+    m_services.registerSingleton(kMenuRegistryServiceId.name(), &m_menuRegistry, QStringLiteral("core.workbench.shell"),
+                                 1, ServiceTypeTag<MenuRegistry>::value());
+    m_services.registerSingleton(kStatusbarSpecServiceId.name(), &workbench->statusbarService(),
+                                 QStringLiteral("workbench"), 1,
+                                 ServiceTypeTag<nextpilot::plotscope::statusbar::StatusbarService>::value());
+    m_services.registerSingleton(kThemeManagerServiceId.name(), workbench->themeManager(), QStringLiteral("workbench"),
+                                 1, ServiceTypeTag<ThemeManager>::value());
+    m_minimalConfiguration = std::make_shared<settings::MinimalConfigurationService>(workbench->configuration());
+    m_services.registerSingleton(kConfigSpecServiceId.name(), m_minimalConfiguration.get(),
+                                 QStringLiteral("core.settings"), 1,
+                                 ServiceTypeTag<settings::MinimalConfigurationService>::value());
     m_services.registerSingleton(QStringLiteral("vscode.commands"),
                                  static_cast<nextpilot::plotscope::commands::ICommandService *>(&m_commandService),
                                  QStringLiteral("workbench"), 1,
@@ -110,6 +124,41 @@ void WorkbenchStarter::startup()
     m_extensionService = std::make_unique<ExtensionService>(m_services);
     if (!m_extensionService->registerExtension(shellDescription, [] { return new ShellContribution(); }))
         qWarning() << "[WorkbenchStarter] 壳扩展登记失败";
+
+    // 工作台内置视图与 Settings 也是内置扩展：声明走同一条 binder，不手写 declare。
+    ExtensionDescription builtinViewsDescription;
+    builtinViewsDescription.identifier = QStringLiteral("core.workbench");
+    builtinViewsDescription.name = QStringLiteral("Workbench Builtin Views");
+    builtinViewsDescription.activationEvents = {QStringLiteral("onStartupFinished")};
+    builtinViewsDescription.contributes = builtinWorkbenchViewContributes();
+    if (!m_extensionService->registerExtension(builtinViewsDescription, [] { return new ShellContribution(); }))
+        qWarning() << "[WorkbenchStarter] 内置视图扩展登记失败";
+
+    ExtensionDescription settingsDescription;
+    settingsDescription.identifier = QStringLiteral("core.settings");
+    settingsDescription.name = QStringLiteral("Settings");
+    settingsDescription.activationEvents = {QStringLiteral("onStartupFinished")};
+    ContributedCustomEditor settingsEditor;
+    settingsEditor.viewType = settings::SettingsEditorProvider::viewType();
+    settingsEditor.displayName = QStringLiteral("设置");
+    settingsEditor.priority = -10;
+    ContributedEditorSelector settingsSelector;
+    settingsSelector.mime = QStringLiteral("application/json");
+    settingsEditor.selector.append(settingsSelector);
+    settingsDescription.contributes.customEditors.append(settingsEditor);
+    ContributedCommand settingsCommand;
+    settingsCommand.command = QStringLiteral("workbench.action.openSettings");
+    settingsCommand.title = QStringLiteral("打开设置");
+    settingsCommand.category = QStringLiteral("首选项");
+    settingsDescription.contributes.commands.append(settingsCommand);
+    CommandPaletteMenuItem settingsPaletteItem;
+    settingsPaletteItem.command = settingsCommand.command;
+    settingsDescription.contributes.commandPalette.append(settingsPaletteItem);
+    if (!m_extensionService->registerExtension(settingsDescription, [configuration = m_minimalConfiguration] {
+            return new settings::SettingsContribution(configuration);
+        }))
+        qWarning() << "[WorkbenchStarter] 设置扩展登记失败";
+
     for (const PendingExtension &pending : m_pendingExtensions)
         if (!m_extensionService->registerExtension(pending.description, pending.factory))
             qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
@@ -124,17 +173,11 @@ void WorkbenchStarter::startup()
         QStringLiteral("core.workbench.shell"), 1,
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
 
-    // 骨架自有 Ribbon 页/组、诊断入口与 output/diagnostics provider 随组合根安装。
-    m_viewsRegistry.declare(shellDoc);
-    if (!declareBuiltinWorkbenchViews(&m_services))
-        qWarning() << "[WorkbenchStarter] 工作台内置视图声明失败";
+    // 骨架自有 Ribbon 页/组、诊断入口与 output/diagnostics provider 随组合根安装；
+    // shell 的视图声明已由 ExtensionService 在登记时统一挂载，这里不再重复 declare。
     if (!registerWorkbenchViews(&m_services))
         qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";
 
-    m_contributions.registerWorkbenchContribution(
-        nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution>(
-            [] { return new settings::SettingsContribution(); }),
-        LifecyclePhase::Ready);
     m_contributions.instantiate(m_services, LifecyclePhase::Starting);
 
     registerWorkbenchActions(m_menuRegistry, m_commandsRegistry);

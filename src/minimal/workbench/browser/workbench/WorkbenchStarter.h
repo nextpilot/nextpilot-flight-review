@@ -28,6 +28,10 @@
 
 namespace nextpilot::plotscope::workbench {
 
+namespace settings {
+class MinimalConfigurationService;
+}
+
 class ExtensionService;
 class IExtensionService;
 class IWorkbenchContributionsRegistry;
@@ -78,6 +82,8 @@ private:
     // 声明顺序决定析构顺序：Workbench 先声明、后析构，让扩展/贡献先于 Workbench 清理。
     std::unique_ptr<Workbench> m_workbench;
     std::unique_ptr<ExtensionService> m_extensionService;
+    // 配置声明面与扩展生命周期同批回收；SettingsContribution 只借用同一实例。
+    std::shared_ptr<settings::MinimalConfigurationService> m_minimalConfiguration;
 };
 
 } // namespace nextpilot::plotscope::workbench

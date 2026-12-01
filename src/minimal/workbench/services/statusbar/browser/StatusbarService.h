@@ -77,6 +77,8 @@ public:
 
     // 撤销声明（hide/dispose 的底层）：未声明静默；文案一并撤。
     void unregisterSpec(const QString &id);
+    // 按声明者整批撤（扩展卸载路径）。
+    int unregisterSpecsByProvider(const QString &provider);
 
     // 已登记槽位；side 为空返回全部。同侧按 priority 升序、再按 id 稳定排序。
     QList<workbench::StatusSpec> specs() const;
@@ -103,6 +105,7 @@ public:
 Q_SIGNALS:
     void statusChanged(const QString &id, const QString &text);
     void statusSpecDeclared(const nextpilot::plotscope::workbench::StatusSpec &spec);
+    void statusSpecRemoved(const QString &id);
     void statusFlashed(const QString &text);
 
 private:

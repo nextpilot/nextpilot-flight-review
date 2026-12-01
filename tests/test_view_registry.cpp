@@ -189,6 +189,14 @@ int main(int argc, char **argv)
             {"viewType":"text","displayName":"文本","priority":0,"selector":[{"mime":"text/plain"},{"filenamePattern":"*.psx"}]}
         ]})",
                         QStringLiteral("ext.a")));
+        // 跨 owner 的 viewType 必须唯一：冲突的整份声明不登记，不能覆盖先到者。
+        const auto conflict = doc(R"({"customEditors":[
+            {"viewType":"web","displayName":"冲突","selector":[{"mime":"text/html"}]}
+        ]})",
+                                  QStringLiteral("ext.b"));
+        CHECK(!eds.declare(conflict, QStringLiteral("ext.b")));
+        CHECK(eds.allCustomEditors().size() == 2);
+        CHECK(eds.editorOwner(QStringLiteral("web")) == QLatin1String("ext.a"));
         // 防冒名：owner ≠ 声明者 → 拒；未声明 viewType → 拒；空 owner/viewType → 拒。
         CHECK(!eds.registerEditorProvider(QStringLiteral("web"), &web, QStringLiteral("ext.b")));
         CHECK(!eds.registerEditorProvider(QStringLiteral("nope"), &web, QStringLiteral("ext.a")));

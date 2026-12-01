@@ -38,11 +38,12 @@ QList<QAction *> ViewPane::titleActions(QWidget *parent, const QString &viewId)
             continue;
 
         auto *action = base::ActionBar::create(parent, base::IAction{});
-        const QString text = meta->title;
+        const QString text = item.label.isEmpty() ? meta->title : item.label;
+        const QString iconName = item.icon.isEmpty() ? meta->icon : item.icon;
         action->setText(text);
         action->setToolTip(text);
-        if (!meta->icon.isEmpty())
-            action->setIcon(QIcon(QStringLiteral(":/icons/%1.svg").arg(meta->icon)));
+        if (!iconName.isEmpty())
+            action->setIcon(QIcon(QStringLiteral(":/icons/%1.svg").arg(iconName)));
         else
             action->setIcon(parent ? parent->style()->standardIcon(QStyle::SP_BrowserReload) : QIcon());
 

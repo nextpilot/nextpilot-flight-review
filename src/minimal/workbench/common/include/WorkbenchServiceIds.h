@@ -13,6 +13,10 @@
 #include "IExtensionService.h"
 #include "IEditorService.h"
 #include "workbench/common/views/ViewRegistry.h"
+#include "platform/actions/common/MenuRegistry.h"
+#include "workbench/services/statusbar/browser/StatusbarService.h"
+#include "workbench/services/themes/browser/ThemeManager.h"
+#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 
 namespace nextpilot::plotscope::workbench {
 
@@ -28,5 +32,12 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IExtensionServi
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IViewsService> kViewsReadbackId{"views.readback"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IEditorService> kEditorServiceId{"editor.readback"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ViewRegistry> kViewRegistryServiceId{"views.registry"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<MenuRegistry> kMenuRegistryServiceId{"actions.menus"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::statusbar::StatusbarService>
+    kStatusbarSpecServiceId{"statusbar.specs"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ThemeManager> kThemeManagerServiceId{"themes.manager"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
+    nextpilot::plotscope::workbench::settings::MinimalConfigurationService>
+    kConfigSpecServiceId{"settings.config.specs"};
 
 } // namespace nextpilot::plotscope::workbench

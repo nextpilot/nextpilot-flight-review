@@ -1,6 +1,7 @@
 // minimal 可扩展闭环验收：组合根自建容器、贡献阶段顺序、内置扩展激活。
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
+#include "parts/views/ViewPane.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "IExtensionService.h"
@@ -12,6 +13,11 @@
 #include "HelloExtension.h"
 
 #include <QApplication>
+#include <QAction>
+#include <QLabel>
+#include <QPointer>
+#include <QStatusBar>
+#include <QWidget>
 
 #include <cstdio>
 #include <cstdlib>
@@ -96,6 +102,20 @@ int main(int argc, char *argv[])
     contributions->registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
                                                  LifecyclePhase::Ready);
 
+    ExtensionDescription configDesc;
+    configDesc.identifier = QStringLiteral("test.config");
+    configDesc.activationEvents = {QStringLiteral("*")};
+    ConfigurationSpec configSpec;
+    configSpec.id = QStringLiteral("test.config");
+    configSpec.title = QStringLiteral("测试配置");
+    ConfigurationProperty configProp;
+    configProp.key = QStringLiteral("test.setting");
+    configProp.type = QStringLiteral("string");
+    configProp.defaultValue = QStringLiteral("on");
+    configSpec.properties.append(configProp);
+    configDesc.contributes.configurations.append(configSpec);
+    CHECK(starter.registerExtension(configDesc, [] { return new PhaseProbe(); }));
+
     CHECK(starter.registerExtension(contrib::examples::HelloExtension::description(),
                                     contrib::examples::HelloExtension::create));
     starter.startup();
@@ -104,6 +124,11 @@ int main(int argc, char *argv[])
     CHECK(window->services() != nullptr);
     CHECK(window->viewRegistry() != nullptr);
     CHECK(window->viewsService() != nullptr);
+    // view provider 由扩展运行层注册；声明 owner 已在 startup 前登记。
+    CHECK(window->viewsService()->registerViewProvider(
+        QStringLiteral("test.view"),
+        [](Workbench &, ICommands &, QWidget *parent) { return new QLabel(QStringLiteral("test"), parent); },
+        QStringLiteral("test.views")));
     CHECK(starting->starts == 1);
     CHECK(!starting->sawViewsAtStart);
     CHECK(ready->ready == 1);
@@ -130,9 +155,181 @@ int main(int argc, char *argv[])
     settings::SettingsEditorWidget *settingsWidget = nullptr;
     settingsWidget = qobject_cast<settings::SettingsEditorWidget *>(settingsPage);
     CHECK(settingsWidget != nullptr);
-    CHECK(settingsWidget->visibleSettingCount() > 0);
+    CHECK(settingsWidget->visibleSettingCount() >= 3);
     settingsWidget->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
     CHECK(window->configuration().value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
+
+    // 配置声明与其他贡献一样在登记时挂载，反激活时整批撤销。
+    auto configSpecs = window->services()->accessor().get(kConfigSpecServiceId);
+    CHECK(configSpecs != nullptr);
+    const auto configCount = configSpecs->configurations().size();
+    CHECK(window->extensionService()->deactivateExtension(QStringLiteral("test.config")));
+    CHECK(configSpecs->configurations().size() == configCount - 1);
+
+    // manifest 视图声明在扩展登记时自动挂载，反激活时整批撤。
+    ExtensionDescription viewDesc;
+    viewDesc.identifier = QStringLiteral("test.views");
+    viewDesc.activationEvents = {QStringLiteral("onStartupFinished")};
+    viewDesc.contributes.owner = viewDesc.identifier;
+    ContributedViewContainer viewContainer;
+    viewContainer.id = QStringLiteral("test.container");
+    viewContainer.title = QStringLiteral("Test");
+    viewContainer.area = QStringLiteral("bottom");
+    viewDesc.contributes.viewContainers.append(viewContainer);
+    ContributedView view;
+    view.id = QStringLiteral("test.view");
+    view.name = QStringLiteral("Test View");
+    view.container = viewContainer.id;
+    viewDesc.contributes.views.append(view);
+    ContributedMenuItem menuItem;
+    menuItem.place = QStringLiteral("view/title");
+    menuItem.command = QStringLiteral("hello.say");
+    menuItem.group = QStringLiteral("navigation");
+    menuItem.label = QStringLiteral("测试菜单");
+    menuItem.icon = QStringLiteral("play");
+    menuItem.when = QStringLiteral("true");
+    menuItem.order = 10;
+    viewDesc.contributes.menuItems.append(menuItem);
+    StatusSpec statusSpec;
+    statusSpec.id = QStringLiteral("test.status");
+    statusSpec.side = StatusSide::Right;
+    statusSpec.text = QStringLiteral("就绪");
+    viewDesc.contributes.statuses.append(statusSpec);
+    ThemeTokenSpec themeToken;
+    themeToken.id = QStringLiteral("test.ext.accent");
+    themeToken.fallback = QStringLiteral("#123456");
+    viewDesc.contributes.themeTokens.append(themeToken);
+    ContributedColor colorSpec;
+    colorSpec.id = QStringLiteral("test.ext.color");
+    colorSpec.dark = QStringLiteral("#654321");
+    colorSpec.light = QStringLiteral("#abcdef");
+    viewDesc.contributes.colors.append(colorSpec);
+    CHECK(starter.registerExtension(viewDesc, [] { return new PhaseProbe(); }));
+    auto menuRegistry = window->services()->accessor().get(kMenuRegistryServiceId);
+    CHECK(menuRegistry != nullptr);
+    const auto menuItems = menuRegistry->getMenuItems(QStringLiteral("view/title"));
+    CHECK(menuItems.size() == 1);
+    CHECK(menuItems.first().owner == viewDesc.identifier);
+    CHECK(menuItems.first().label == QStringLiteral("测试菜单"));
+    CHECK(menuItems.first().icon == QStringLiteral("play"));
+    const auto titleActions = window->viewPane()->titleActions(window, QStringLiteral("test.view"));
+    CHECK(titleActions.size() == 1);
+    CHECK(titleActions.first()->text() == QStringLiteral("测试菜单"));
+    const auto specs = window->statusbarService().specs();
+    CHECK(specs.size() == 1);
+    CHECK(specs.first().provider == viewDesc.identifier);
+    CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) == QColor(QStringLiteral("#123456")));
+    const QColor extColor = window->themeManager()->color(QStringLiteral("test.ext.color"));
+    CHECK(extColor == QColor(QStringLiteral("#654321")) || extColor == QColor(QStringLiteral("#abcdef")));
+    CHECK(window->viewRegistry()->viewsIn(viewContainer.id).size() == 1);
+    QWidget *openedView = window->viewsService()->openView(QStringLiteral("test.view"));
+    CHECK(openedView != nullptr);
+    QPointer<QWidget> openedViewGuard(openedView);
+    const auto skipped = window->extensionService()->activateByEvent(QStringLiteral("onStartupFinished"), {});
+    CHECK(skipped.isEmpty());
+    CHECK(window->extensionService()->isActivated(viewDesc.identifier));
+    CHECK(window->extensionService()->deactivateExtension(viewDesc.identifier));
+    CHECK(window->viewRegistry()->viewsIn(viewContainer.id).isEmpty());
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    CHECK(openedViewGuard.isNull());
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    CHECK(window->statusbarService().specs().isEmpty());
+    CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) != QColor(QStringLiteral("#123456")));
+    const QColor removedColor = window->themeManager()->color(QStringLiteral("test.ext.color"));
+    CHECK(removedColor != QColor(QStringLiteral("#654321")) && removedColor != QColor(QStringLiteral("#abcdef")));
+
+    // deactivate 已撤声明面；再次激活必须重新挂载，provider 注册才有 owner 可对。
+    const auto reactivated = window->extensionService()->activateByEvent(QStringLiteral("onStartupFinished"), {});
+    CHECK(reactivated.isEmpty());
+    CHECK(window->extensionService()->isActivated(viewDesc.identifier));
+    CHECK(window->viewRegistry()->viewsIn(viewContainer.id).size() == 1);
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == 1);
+    CHECK(window->statusbarService().specs().size() == 1);
+    CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) == QColor(QStringLiteral("#123456")));
+    CHECK(window->extensionService()->deactivateExtension(viewDesc.identifier));
+    CHECK(window->viewRegistry()->viewsIn(viewContainer.id).isEmpty());
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    CHECK(window->statusbarService().specs().isEmpty());
+
+    // activateByEvent 也命中了 test.config 的 "*" 事件；再次卸掉，保持后续配置计数不变。
+    CHECK(window->extensionService()->deactivateExtension(QStringLiteral("test.config")));
+    CHECK(configSpecs->configurations().size() == configCount - 1);
+
+    // 未激活扩展同样在登记时挂载声明；卸载必须无条件回收，不能走激活态 early-return。
+    ExtensionDescription unactivatedDesc;
+    unactivatedDesc.identifier = QStringLiteral("test.unactivated");
+    unactivatedDesc.activationEvents = {QStringLiteral("onCommand:test.never")};
+    ContributedViewContainer unactivatedContainer;
+    unactivatedContainer.id = QStringLiteral("test.unactivated.container");
+    unactivatedContainer.title = QStringLiteral("Unactivated");
+    unactivatedContainer.area = QStringLiteral("bottom");
+    unactivatedDesc.contributes.viewContainers.append(unactivatedContainer);
+    ContributedView unactivatedView;
+    unactivatedView.id = QStringLiteral("test.unactivated.view");
+    unactivatedView.name = QStringLiteral("Unactivated View");
+    unactivatedView.container = unactivatedContainer.id;
+    unactivatedDesc.contributes.views.append(unactivatedView);
+    ContributedMenuItem unactivatedMenu;
+    unactivatedMenu.place = QStringLiteral("view/title");
+    unactivatedMenu.command = QStringLiteral("hello.say");
+    unactivatedMenu.group = QStringLiteral("unactivated");
+    unactivatedDesc.contributes.menuItems.append(unactivatedMenu);
+    StatusSpec unactivatedStatus;
+    unactivatedStatus.id = QStringLiteral("test.unactivated.status");
+    unactivatedStatus.text = QStringLiteral("未激活");
+    unactivatedDesc.contributes.statuses.append(unactivatedStatus);
+    ConfigurationSpec unactivatedConfig;
+    unactivatedConfig.id = QStringLiteral("test.unactivated.settings");
+    unactivatedConfig.title = QStringLiteral("未激活配置");
+    ConfigurationProperty unactivatedProp;
+    unactivatedProp.key = QStringLiteral("test.unactivated.setting");
+    unactivatedProp.type = QStringLiteral("string");
+    unactivatedConfig.properties.append(unactivatedProp);
+    unactivatedDesc.contributes.configurations.append(unactivatedConfig);
+    CHECK(starter.registerExtension(unactivatedDesc, [] { return new PhaseProbe(); }));
+    CHECK(!window->extensionService()->isActivated(unactivatedDesc.identifier));
+    CHECK(window->viewRegistry()->viewsIn(unactivatedContainer.id).size() == 1);
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == 1);
+    CHECK(window->statusbarService().specs().size() == 1);
+    CHECK(configSpecs->configurations().size() == configCount);
+    CHECK(!window->extensionService()->deactivateExtension(unactivatedDesc.identifier));
+    CHECK(window->viewRegistry()->viewsIn(unactivatedContainer.id).isEmpty());
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    CHECK(window->statusbarService().specs().isEmpty());
+    CHECK(configSpecs->configurations().size() == configCount - 1);
+
+    // views.when / statuses.when 在消费点求值：false 不显示；unregister 彻底移除登记，
+    // 同一 id 可再次 register（与 deactivate 的“保留登记”语义区分）。
+    ExtensionDescription whenDesc;
+    whenDesc.identifier = QStringLiteral("test.when");
+    whenDesc.activationEvents = {QStringLiteral("onCommand:test.never")};
+    ContributedViewContainer whenContainer;
+    whenContainer.id = QStringLiteral("test.when.container");
+    whenContainer.title = QStringLiteral("When");
+    whenContainer.area = QStringLiteral("panel");
+    whenDesc.contributes.viewContainers.append(whenContainer);
+    ContributedView whenView;
+    whenView.id = QStringLiteral("test.when.view");
+    whenView.name = QStringLiteral("When View");
+    whenView.container = whenContainer.id;
+    whenView.when = QStringLiteral("false");
+    whenDesc.contributes.views.append(whenView);
+    StatusSpec whenStatus;
+    whenStatus.id = QStringLiteral("test.when.status");
+    whenStatus.text = QStringLiteral("不应显示");
+    whenStatus.when = QStringLiteral("false");
+    whenDesc.contributes.statuses.append(whenStatus);
+    CHECK(starter.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
+    CHECK(window->viewRegistry()->viewsIn(whenContainer.id).size() == 1);
+    CHECK(window->viewsService()->viewsInContainer(whenContainer.id).isEmpty());
+    CHECK(window->statusBar()->findChild<QLabel *>(QStringLiteral("status.item.test.when.status")) == nullptr);
+    CHECK(window->extensionService()->unregisterExtension(QStringLiteral("test.when")));
+    CHECK(window->viewRegistry()->viewsIn(whenContainer.id).isEmpty());
+    CHECK(window->statusbarService().specs().isEmpty());
+    // 彻底移除后可复用同一 id；deactivateExtension 不具备这个能力。
+    CHECK(starter.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
+    CHECK(window->extensionService()->unregisterExtension(QStringLiteral("test.when")));
 
     int disposed = 0;
     {

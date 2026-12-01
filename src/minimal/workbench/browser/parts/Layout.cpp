@@ -277,6 +277,39 @@ void Layout::setCentralContent(QWidget *content, const QString &title, const QSt
 
 ads::CDockWidget *Layout::pageDock(const QString &pageKey) const { return m_dockByKey.value(pageKey, nullptr); }
 
+bool Layout::removeDock(const QString &pageKey)
+{
+    auto it = m_dockByKey.find(pageKey);
+    if (it == m_dockByKey.end())
+        return false;
+    ads::CDockWidget *dock = it.value();
+    m_dockByKey.erase(it);
+    if (!dock)
+        return false;
+
+    if (QWidget *content = dock->widget())
+        m_dockByWidget.remove(content);
+
+    ads::CDockAreaWidget *area = dock->dockAreaWidget();
+    for (auto areaIt = m_docksByArea.begin(); areaIt != m_docksByArea.end(); ++areaIt)
+    {
+        areaIt.value().removeAll(dock);
+        if (m_panels.value(areaIt.key()) == dock)
+            m_panels[areaIt.key()] = areaIt.value().isEmpty() ? nullptr : areaIt.value().first();
+    }
+    // 最后一个页签被移除时，ADS 会把 DockArea 一起销毁；别留指向已销毁 area 的缓存。
+    for (auto lastIt = m_lastArea.begin(); lastIt != m_lastArea.end();)
+    {
+        if (lastIt.value() == area)
+            lastIt = m_lastArea.erase(lastIt);
+        else
+            ++lastIt;
+    }
+
+    dock->deleteDockWidget();
+    return true;
+}
+
 bool Layout::setPageVisible(const QString &pageKey, bool visible)
 {
     ads::CDockWidget *dock = pageDock(pageKey);

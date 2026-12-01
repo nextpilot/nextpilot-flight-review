@@ -61,6 +61,25 @@ const workbench::StatusSpec *StatusbarService::spec(const QString &id) const
     return it == m_specs.constEnd() ? nullptr : &it.value();
 }
 
+int StatusbarService::unregisterSpecsByProvider(const QString &provider)
+{
+    QStringList removedIds;
+    for (auto it = m_specs.begin(); it != m_specs.end();)
+    {
+        if (it.value().provider != provider)
+        {
+            ++it;
+            continue;
+        }
+        removedIds.append(it.key());
+        m_text.remove(it.key());
+        it = m_specs.erase(it);
+    }
+    for (const QString &id : removedIds)
+        Q_EMIT statusSpecRemoved(id);
+    return static_cast<int>(removedIds.size());
+}
+
 void StatusbarService::updateStatus(const QString &id, const QString &text)
 {
     const auto sit = m_specs.constFind(id);
@@ -83,8 +102,13 @@ void StatusbarService::flash(const QString &text, int durationMs)
 
 void StatusbarService::clear()
 {
+    QStringList removedIds;
+    for (auto it = m_specs.constBegin(); it != m_specs.constEnd(); ++it)
+        removedIds.append(it.key());
     m_specs.clear();
     m_text.clear();
+    for (const QString &id : removedIds)
+        Q_EMIT statusSpecRemoved(id);
     // 动态条目显示态同步复位（声明表已清）；句柄仍可再 show。
     for (auto *item : m_dynamicItems)
         item->m_visible = false;
@@ -106,6 +130,7 @@ void StatusbarService::unregisterSpec(const QString &id)
         return;
     m_specs.remove(id);
     m_text.remove(id);
+    Q_EMIT statusSpecRemoved(id);
 }
 
 // ---- StatusBarItem 行为（vscode.StatusBarItem 对位，语义见头注释）----

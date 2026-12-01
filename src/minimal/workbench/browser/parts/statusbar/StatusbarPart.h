@@ -6,6 +6,8 @@
 #include <QRect>
 #include <QString>
 
+#include <functional>
+
 class QLabel;
 class QStatusBar;
 class QWidget;
@@ -33,6 +35,10 @@ public:
     // 接上状态真源（Workbench::StatusbarService）：声明建条目、文本变化改 QLabel、
     // flash 落到消息区。条目归本部件（VSCode StatusbarPart 的 createStatusItem）。
     void watch(nextpilot::plotscope::statusbar::StatusbarService *service);
+    // `contributes.statuses[].when` 求值器由工作台注入；上下文变化后调 refreshVisibility。
+    using WhenEvaluator = std::function<bool(const QString &)>;
+    void setWhenEvaluator(WhenEvaluator evaluator) { m_whenEvaluator = std::move(evaluator); }
+    void refreshVisibility();
 
     bool visible() const;
     // 窗口坐标系下的矩形（无状态栏时为空矩形）。
@@ -50,11 +56,14 @@ protected:
 
 private:
     void declareItem(const nextpilot::plotscope::workbench::StatusSpec &spec);
+    void removeItem(const QString &id);
     void relayout();
+    bool specVisible(const nextpilot::plotscope::workbench::StatusSpec &spec) const;
 
     QStatusBar *m_bar = nullptr;                                            // 借用，QMainWindow 拥有
     nextpilot::plotscope::statusbar::StatusbarService *m_service = nullptr; // 借用，Workbench 拥有
     QHash<QString, QLabel *> m_labels;                                      // 条目真源在本部件
+    WhenEvaluator m_whenEvaluator;                                          // 空 = 不评估，全部显示
 };
 
 } // namespace nextpilot::plotscope::workbench

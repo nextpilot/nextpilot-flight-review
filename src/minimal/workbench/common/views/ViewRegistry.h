@@ -12,8 +12,8 @@
 //     registerWebviewViewProvider/createTreeView）；重复注册先到者为准 + 诊断。
 //   - 声明层（contributes）与运行层（provider 工厂）分离：先 mount 声明，再 register
 //     工厂；unmount(owner) 时声明与工厂整批撤，无悬空。
-//   - 全局 id 唯一：容器 id 与 view id 分表，跨表冲突由装配层诊断（这里不重复校验，
-//     parser 已做 owner 内去重）。
+//   - 全局 id 唯一：容器 id、view id、customEditor viewType 分表登记，跨 owner 冲突在
+//     declare() 整份校验并拒绝，避免半挂载；owner 内去重由 parser 保证。
 
 #include "workbench/common/contributions/ContributionParser.h"
 #include "workbench/common/include/ICommands.h"
@@ -81,7 +81,10 @@ public:
     QString editorViewTypeFor(const nextpilot::plotscope::workbench::ResourceRef &ref) const;
 
     // 声明层：把一份 contributes 的视图/容器声明登记进表（按 owner 分组）。
-    void declare(const ContributesDoc &doc);
+    // 返回 false 表示与既有 owner 存在全局 id 冲突（view/container/viewType），本次整份不登记。
+    bool declare(const ContributesDoc &doc);
+    // owner 显式传入：调用方已有 owner（如扩展 identifier），不必为此整份拷贝 ContributesDoc。
+    bool declare(const ContributesDoc &doc, const QString &owner);
     // unmount(owner) 时撤该 owner 的全部声明 + provider + actionProvider。
     void undeclare(const QString &owner);
 

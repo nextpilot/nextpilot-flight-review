@@ -27,6 +27,8 @@ void StatusbarPart::watch(statusbar::StatusbarService *service)
     // 连接以状态栏为上下文：窗口销毁时随它断开，不留悬空 lambda。
     QObject::connect(service, &statusbar::StatusbarService::statusSpecDeclared, m_bar,
                      [this](const workbench::StatusSpec &spec) { declareItem(spec); });
+    QObject::connect(service, &statusbar::StatusbarService::statusSpecRemoved, m_bar,
+                     [this](const QString &id) { removeItem(id); });
     QObject::connect(service, &statusbar::StatusbarService::statusChanged, m_bar,
                      [this](const QString &id, const QString &text) {
                          if (QLabel *label = m_labels.value(id, nullptr))
@@ -42,7 +44,7 @@ void StatusbarPart::watch(statusbar::StatusbarService *service)
 
 void StatusbarPart::declareItem(const workbench::StatusSpec &spec)
 {
-    if (m_labels.contains(spec.id) || !m_bar)
+    if (m_labels.contains(spec.id) || !m_bar || !specVisible(spec))
         return;
     QLabel *label = new QLabel(m_bar);
     label->setObjectName(QStringLiteral("status.item.%1").arg(spec.id));
@@ -50,6 +52,36 @@ void StatusbarPart::declareItem(const workbench::StatusSpec &spec)
         label->setToolTip(spec.tooltip);
     label->setText(m_service ? m_service->text(spec.id) : QString());
     m_labels.insert(spec.id, label);
+    relayout();
+}
+
+bool StatusbarPart::specVisible(const workbench::StatusSpec &spec) const
+{
+    return spec.when.isEmpty() || !m_whenEvaluator || m_whenEvaluator(spec.when);
+}
+
+void StatusbarPart::refreshVisibility()
+{
+    if (!m_service || !m_bar)
+        return;
+    for (const workbench::StatusSpec &spec : m_service->specs())
+    {
+        if (specVisible(spec))
+            declareItem(spec);
+        else
+            removeItem(spec.id);
+    }
+    relayout();
+}
+
+void StatusbarPart::removeItem(const QString &id)
+{
+    QLabel *label = m_labels.take(id);
+    if (!label)
+        return;
+    if (m_bar)
+        m_bar->removeWidget(label);
+    label->deleteLater();
     relayout();
 }
 
@@ -65,6 +97,8 @@ void StatusbarPart::relayout()
     QList<QLabel *> right;
     for (const workbench::StatusSpec &spec : m_service->specs())
     {
+        if (!specVisible(spec))
+            continue;
         QLabel *label = m_labels.value(spec.id, nullptr);
         if (!label)
             continue;

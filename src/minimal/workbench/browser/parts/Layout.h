@@ -74,6 +74,8 @@ public:
 
     // --- 页签（视图页）定位与显隐 ---
     ads::CDockWidget *pageDock(const QString &pageKey) const;
+    // 移除某视图页签（owner 卸载路径）：同步清 dock 簿记，再交给 ADS 销毁。
+    bool removeDock(const QString &pageKey);
     // 只切该页显隐（浮动页先收回原停靠区）；是否要联动 Activity 归调用方。
     bool setPageVisible(const QString &pageKey, bool visible);
     // 单页口径：页签未关闭即"显示"（ADS 只对当前页签 isVisible 为真）。

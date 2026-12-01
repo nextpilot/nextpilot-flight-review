@@ -580,6 +580,40 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
   自己的 `ResourceRef`。`viewsContainers.area` 白名单
   `sidebar/bottom/auxiliary/ribbon`——`area:"central"` 拒载 + 诊断，恒不存在。
 
+### 5.3c contributes 契约：登记挂载、反激活撤销
+
+**通用扩展字段只有一条挂载路径**：`ExtensionService::registerExtension()` 在扩展登记时调用
+`bindContributedSurfaces()`，按 owner 把 manifest 声明挂到对应服务；`activate` 只负责创建
+`IWorkbenchContribution` 和注册运行层 provider，不重复挂声明；`deactivateExtension()` 先
+`dispose()` 运行层，再按 owner 无条件撤全部声明。扩展反激活后再次激活时，若声明面已不在，
+重新执行同一条 binder。内置扩展 `core.workbench.shell`、`core.workbench`、`core.settings`
+与外部扩展共用这条路径，扩展代码不再手写 `declare`。
+
+| `contributes` 字段                                        | 登记时挂载                                                                | 运行时消费                                                                                                                                                         | 反激活撤销                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `commands` / `commandPalette`                             | `CommandService::addCommandMetadata()`                                    | 命令面板、菜单按 metadata 读 title/category/icon/when                                                                                                              | `removeCommandMetadata(owner)`                                                  |
+| `viewsContainers` / `views`                               | `ViewRegistry::declare(doc, owner)`；跨 owner 的容器/view id 冲突整份拒绝 | 扩展 `initialize` 注册 `registerViewProvider()`；`ViewsService::openView`/读回按 `views.when` 求值；已开 ViewPane 由 `closeViewsOfOwner(owner)` 撤 dock 与侧栏登记 | `ViewRegistry::undeclare(owner)`（声明 + provider）+ 已开视图关闭               |
+| `customEditors`                                           | 同上；`viewType` 跨 owner 唯一                                            | `registerEditorProvider()`，owner 必须等于声明者；`editorViewTypeFor()` 按 selector/priority 选                                                                    | 同上                                                                            |
+| `configuration`                                           | `MinimalConfigurationService::declare(owner, specs)`                      | Settings editor 读 `configurations()`；扁平点号键                                                                                                                  | `undeclare(owner)`                                                              |
+| `menuItems`                                               | `MenuRegistry::appendMenuItem(place, item)`                               | Titlebar/ViewPane 按 place 读；`label/icon` 非空时覆盖 command title/icon，`when` 由命令层求值                                                                     | `removeMenuItemsByOwner(owner)` + `removeMenuMetadata(owner)`，发 `menuChanged` |
+| `statuses`                                                | `StatusbarService::registerSpec(spec)`                                    | `StatusbarPart` 建条目并读 `text()`；`when` 在条目创建/上下文刷新时求值                                                                                            | `unregisterSpecsByProvider(owner)`，发 `statusSpecRemoved`                      |
+| `themeTokens`                                             | `ThemeManager::registerExtensionTokens(owner, tokens)`                    | `IThemeService::color()` 的 fallback 表                                                                                                                            | `unregisterExtensionTokens(owner)`                                              |
+| `colors`                                                  | `ThemeManager::registerExtensionColors(owner, colors)`                    | `IThemeService::color()` 的 dark/light 表                                                                                                                          | `unregisterExtensionColors(owner)`                                              |
+| `ribbonPages` / `ribbonGroups` / `actions` / `activities` | 壳扩展 `core.workbench.shell` 的 `contributes`                            | `Workbench::rebuildRibbon()` / ActivityBar 装配                                                                                                                    | 随工作台壳生命周期，不按第三方扩展卸载                                          |
+
+口径补充：
+
+- `contributes.configuration` 是 VSCode 的单数键；`ContributesDoc.configurations` 是仓内聚合后的复数成员。
+- `themeTokens` 是单值兜底 token；`colors` 是 dark/light 双值。`ThemeManager::color()` 的顺序是
+  内置主题表 → `themeTokens` → `colors`，内置色永远优先。
+- `menuItems.label/icon` 非空时由 Titlebar/ViewPane 直接使用，空则回退 command 的 title/icon；
+  `views.when` 在 `ViewsService::openView`/`viewsInContainer` 消费点求值，`statuses.when` 在
+  `StatusbarPart` 建条目和上下文刷新时求值；空 `when` 恒真。
+- `deactivateExtension(owner)` 保留登记以便再次 `activateExtension`；`unregisterExtension(owner)`
+  才从登记表删除并允许同一 id 重新登记。反激活时已打开的 ViewPane 由
+  `IViewsService::closeViewsOfOwner(owner)` 撤 dock，再撤声明。
+- 不做 JS extension host / Node RPC；外部扩展按原生动态库 + package.json 登记，仍走本表。
+
 ### 5.4 注册表全景：一张表说清谁是什么
 
 **架构裁决：`Registry<T,Key>` 是唯一的容器机制，其余全是数据，挂进去就完事**

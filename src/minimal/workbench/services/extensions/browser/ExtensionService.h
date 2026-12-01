@@ -24,6 +24,9 @@ public:
 
     // 登记一个内置扩展；identifier 重复返回 false。
     bool registerExtension(const ExtensionDescription &description, ExtensionFactory factory);
+    // 彻底移除已登记扩展（区别于 deactivate：deactivate 保留登记以便再次激活）：
+    // 先反激活/回收声明面，再从登记表删除，之后可用同一 id 重新 register。
+    bool unregisterExtension(const QString &extensionId);
 
     QHash<QString, QString> activateByEvent(const QString &activationEvent, const QStringList &disabledIds) override;
     bool deactivateExtension(const QString &extensionId) override;
@@ -42,6 +45,7 @@ private:
     };
 
     bool matchesActivationEvent(const ExtensionDescription &description, const QString &event) const;
+    void bindContributedSurfaces(const ExtensionDescription &description);
     bool activateExtension(const QString &extensionId, const QStringList &disabledIds, QSet<QString> &stack,
                            QHash<QString, QString> &skipped);
 
@@ -49,6 +53,7 @@ private:
     std::map<QString, Entry> m_entries;
     QStringList m_order;
     QStringList m_activatedOrder;
+    QSet<QString> m_boundSurfaces;
 };
 
 } // namespace nextpilot::plotscope::workbench

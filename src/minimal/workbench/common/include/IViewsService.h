@@ -57,6 +57,10 @@ public:
     // 打开视图内容（VSCode 对位 `IViewsService.openView`）：工作台侧实现负责
     // 创建（工厂经 registerViewProvider 注册）与摆放，未注册返回 nullptr。
     virtual QWidget *openView(const QString &viewId) = 0;
+
+    // owner 反激活/卸载时关闭它已打开的视图：撤 dock、侧栏页登记与活实例簿记。
+    // 返回实际关闭数量；声明面由调用方随后 `ViewRegistry::undeclare(owner)` 撤。
+    virtual int closeViewsOfOwner(const QString &owner) = 0;
 };
 
 // 纯接口（无 QObject 基类）：registerSingleton 存接口地址，类型化取用时 static_cast 恒安全。

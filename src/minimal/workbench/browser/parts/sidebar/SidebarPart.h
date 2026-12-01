@@ -40,6 +40,8 @@ public:
     void attach(Layout *layout, DockLookup dockByKey, ActivityLookup activityFor);
     // 登记一个初始停靠在左槽的视图 pageKey（幂等）。
     void registerPage(const QString &pageKey);
+    // owner 卸载时撤掉该页登记（只改容器模型，不碰 dock；dock 由 ViewsService 关闭）。
+    void unregisterPage(const QString &pageKey);
 
     void setVisible(bool visible);
     bool visible() const { return m_visible; }

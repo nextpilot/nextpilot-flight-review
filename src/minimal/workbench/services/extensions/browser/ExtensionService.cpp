@@ -11,8 +11,8 @@ namespace nextpilot::plotscope::workbench {
 
 namespace {
 
-// VSCode `contributes.commands` 在扩展登记时进命令元数据表，不等到激活：
-// 命令面板/菜单/快捷键编辑器读的是 manifest，handler 才由扩展在 activate 时注册。
+// VSCode manifest 的声明面在扩展登记时就挂进工作台，不等到 activate：
+// 命令面板/菜单/快捷键编辑器读 commands；视图/自定义编辑器读 views/customEditors。
 void registerContributedCommands(nextpilot::plotscope::instantiation::InstantiationService &services,
                                  const ExtensionDescription &description)
 {
@@ -39,6 +39,105 @@ void registerContributedCommands(nextpilot::plotscope::instantiation::Instantiat
                 metadata.when = item.when;
         if (!commands->addCommandMetadata(metadata))
             qWarning() << "[ExtensionService] duplicate command contribution:" << declared.command;
+    }
+}
+
+// 视图声明（viewsContainers/views/customEditors）与命令同一时机挂载。
+// 运行期的 provider 仍由扩展在 initialize 里注册；这里只落 manifest 声明。
+void registerContributedViews(nextpilot::plotscope::instantiation::InstantiationService &services,
+                              const ExtensionDescription &description)
+{
+    auto *views = services.accessor().get(kViewRegistryServiceId);
+    if (!views)
+    {
+        qWarning() << "[ExtensionService] ViewRegistry 不可用，跳过视图贡献:" << description.identifier;
+        return;
+    }
+    if (!views->declare(description.contributes, description.identifier))
+        qWarning() << "[ExtensionService] 视图声明未登记（全局 id 冲突）:" << description.identifier;
+}
+
+void registerContributedMenus(nextpilot::plotscope::instantiation::InstantiationService &services,
+                              const ExtensionDescription &description)
+{
+    auto *menus = services.accessor().get(kMenuRegistryServiceId);
+    if (!menus)
+    {
+        qWarning() << "[ExtensionService] MenuRegistry 不可用，跳过菜单贡献:" << description.identifier;
+        return;
+    }
+    for (const ContributedMenuItem &declared : description.contributes.menuItems)
+    {
+        if (declared.command.isEmpty() || declared.place.isEmpty())
+            continue;
+        IMenuItem item;
+        item.command = declared.command;
+        item.actionId = declared.command;
+        item.group = declared.group;
+        item.when = declared.when;
+        item.order = declared.order;
+        item.owner = description.identifier;
+        item.label = declared.label;
+        item.icon = declared.icon;
+        menus->appendMenuItem(declared.place, item);
+    }
+}
+
+void registerContributedColors(nextpilot::plotscope::instantiation::InstantiationService &services,
+                               const ExtensionDescription &description)
+{
+    auto *themes = services.accessor().get(kThemeManagerServiceId);
+    if (!themes)
+    {
+        qWarning() << "[ExtensionService] ThemeManager 不可用，跳过颜色贡献:" << description.identifier;
+        return;
+    }
+    if (!description.contributes.colors.isEmpty())
+        themes->registerExtensionColors(description.identifier, description.contributes.colors);
+}
+
+void registerContributedConfigurations(nextpilot::plotscope::instantiation::InstantiationService &services,
+                                       const ExtensionDescription &description)
+{
+    auto *configurations = services.accessor().get(kConfigSpecServiceId);
+    if (!configurations)
+    {
+        qWarning() << "[ExtensionService] MinimalConfigurationService 不可用，跳过配置贡献:" << description.identifier;
+        return;
+    }
+    if (!description.contributes.configurations.isEmpty())
+        configurations->declare(description.identifier, description.contributes.configurations);
+}
+
+void registerContributedThemeTokens(nextpilot::plotscope::instantiation::InstantiationService &services,
+                                    const ExtensionDescription &description)
+{
+    auto *themes = services.accessor().get(kThemeManagerServiceId);
+    if (!themes)
+    {
+        qWarning() << "[ExtensionService] ThemeManager 不可用，跳过主题令牌贡献:" << description.identifier;
+        return;
+    }
+    if (!description.contributes.themeTokens.isEmpty())
+        themes->registerExtensionTokens(description.identifier, description.contributes.themeTokens);
+}
+
+void registerContributedStatuses(nextpilot::plotscope::instantiation::InstantiationService &services,
+                                 const ExtensionDescription &description)
+{
+    auto *statusbar = services.accessor().get(kStatusbarSpecServiceId);
+    if (!statusbar)
+    {
+        qWarning() << "[ExtensionService] StatusbarService 不可用，跳过状态栏贡献:" << description.identifier;
+        return;
+    }
+    for (const StatusSpec &declared : description.contributes.statuses)
+    {
+        if (declared.id.isEmpty())
+            continue;
+        StatusSpec spec = declared;
+        spec.provider = description.identifier;
+        statusbar->registerSpec(spec);
     }
 }
 
@@ -80,8 +179,35 @@ bool ExtensionService::registerExtension(const ExtensionDescription &description
     entry.factory = std::move(factory);
     m_entries.emplace(description.identifier, std::move(entry));
     m_order.append(description.identifier);
-    registerContributedCommands(m_services, description);
+    bindContributedSurfaces(description);
+    m_boundSurfaces.insert(description.identifier);
     return true;
+}
+
+bool ExtensionService::unregisterExtension(const QString &extensionId)
+{
+    auto it = m_entries.find(extensionId);
+    if (it == m_entries.end())
+        return false;
+
+    // 先走完整反激活/声明面回收；deactivate 对已登记未激活扩展也会清声明。
+    (void)deactivateExtension(extensionId);
+    m_entries.erase(it);
+    m_order.removeAll(extensionId);
+    m_activatedOrder.removeAll(extensionId);
+    m_boundSurfaces.remove(extensionId);
+    return true;
+}
+
+void ExtensionService::bindContributedSurfaces(const ExtensionDescription &description)
+{
+    registerContributedCommands(m_services, description);
+    registerContributedViews(m_services, description);
+    registerContributedMenus(m_services, description);
+    registerContributedThemeTokens(m_services, description);
+    registerContributedColors(m_services, description);
+    registerContributedConfigurations(m_services, description);
+    registerContributedStatuses(m_services, description);
 }
 
 bool ExtensionService::matchesActivationEvent(const ExtensionDescription &description, const QString &event) const
@@ -131,6 +257,13 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
             return false;
         }
 
+    // deactivate 已回收声明面；再次激活必须重新挂载，provider 注册才有 owner 可对。
+    if (!m_boundSurfaces.contains(extensionId))
+    {
+        bindContributedSurfaces(it->second.description);
+        m_boundSurfaces.insert(extensionId);
+    }
+
     std::unique_ptr<IWorkbenchContribution> instance;
     try
     {
@@ -171,23 +304,50 @@ QHash<QString, QString> ExtensionService::activateByEvent(const QString &activat
 bool ExtensionService::deactivateExtension(const QString &extensionId)
 {
     auto it = m_entries.find(extensionId);
-    if (it == m_entries.end() || !it->second.instance)
+    if (it == m_entries.end())
         return false;
-    try
+
+    const bool wasActive = it->second.instance != nullptr;
+    if (wasActive)
     {
-        it->second.instance->dispose();
+        try
+        {
+            it->second.instance->dispose();
+        }
+        catch (...)
+        {
+            qWarning() << "[ExtensionService] deactivate dispose threw:" << extensionId;
+        }
+        it->second.instance.reset();
+        m_activatedOrder.removeAll(extensionId);
     }
-    catch (...)
-    {
-        qWarning() << "[ExtensionService] deactivate dispose threw:" << extensionId;
-    }
-    it->second.instance.reset();
-    m_activatedOrder.removeAll(extensionId);
-    // 反激活语义是整批撤：manifest 写进命令表的元数据也要随之清掉，
-    // 否则命令面板会留下没有 handler 的悬空条目。
+
+    // 声明面在 registerExtension 时已挂载，不依赖是否激活；卸载必须无条件回收，
+    // 否则未激活扩展会在全局注册表里留下无主条目。
+    m_boundSurfaces.remove(extensionId);
     if (auto *commands = m_services.accessor().get(kCommandServiceId))
         (void)commands->removeCommandMetadata(extensionId);
-    return true;
+    // 先销毁该 owner 已打开的 ViewPane/dock，再撤声明；否则声明没了，
+    // ViewsService 已无法按 owner 找到并关闭活实例。
+    if (auto *viewsService = m_services.accessor().get(kViewsReadbackId))
+        (void)viewsService->closeViewsOfOwner(extensionId);
+    if (auto *views = m_services.accessor().get(kViewRegistryServiceId))
+        views->undeclare(extensionId);
+    if (auto *menus = m_services.accessor().get(kMenuRegistryServiceId))
+    {
+        menus->removeMenuItemsByOwner(extensionId);
+        menus->removeMenuMetadata(extensionId);
+    }
+    if (auto *statusbar = m_services.accessor().get(kStatusbarSpecServiceId))
+        statusbar->unregisterSpecsByProvider(extensionId);
+    if (auto *themes = m_services.accessor().get(kThemeManagerServiceId))
+    {
+        themes->unregisterExtensionTokens(extensionId);
+        themes->unregisterExtensionColors(extensionId);
+    }
+    if (auto *configurations = m_services.accessor().get(kConfigSpecServiceId))
+        configurations->undeclare(extensionId);
+    return wasActive;
 }
 
 bool ExtensionService::isActivated(const QString &extensionId) const

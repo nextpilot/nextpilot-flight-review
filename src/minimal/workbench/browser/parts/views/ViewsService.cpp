@@ -42,7 +42,16 @@ QList<ContributedViewContainer> ViewsService::containersIn(const QString &area) 
 
 QList<ContributedView> ViewsService::viewsInContainer(const QString &containerId) const
 {
-    return m_views.viewsIn(containerId);
+    QList<ContributedView> out;
+    for (const ContributedView &view : m_views.viewsIn(containerId))
+        if (viewVisible(view))
+            out.append(view);
+    return out;
+}
+
+bool ViewsService::viewVisible(const ContributedView &view) const
+{
+    return view.when.isEmpty() || !m_whenEvaluator || m_whenEvaluator(view.when);
 }
 
 ContributedViewContainer ViewsService::containerForId(const QString &containerId) const
@@ -66,6 +75,29 @@ bool ViewsService::registerViewProvider(const QString &viewId, ViewFactory facto
     return m_views.registerViewProvider(viewId, std::move(factory), owner);
 }
 
+int ViewsService::closeViewsOfOwner(const QString &owner)
+{
+    if (owner.isEmpty())
+        return 0;
+    int closed = 0;
+    for (auto it = m_open.begin(); it != m_open.end();)
+    {
+        const ContributedView view = viewForId(it.key());
+        if (view.owner != owner)
+        {
+            ++it;
+            continue;
+        }
+        if (m_layout)
+            (void)m_layout->removeDock(it.key());
+        if (m_sidebar && m_sidebar->isLeftPage(it.key()))
+            m_sidebar->unregisterPage(it.key());
+        it = m_open.erase(it);
+        ++closed;
+    }
+    return closed;
+}
+
 QWidget *ViewsService::openView(const QString &viewId)
 {
     if (viewId.isEmpty())
@@ -83,6 +115,11 @@ QWidget *ViewsService::openView(const QString &viewId)
     if (view.owner.isEmpty())
     {
         qWarning() << "openView: 未声明 view, viewId =" << viewId;
+        return nullptr;
+    }
+    if (!viewVisible(view))
+    {
+        qWarning() << "openView: when 条件不满足, viewId =" << viewId << "when =" << view.when;
         return nullptr;
     }
     const ContributedViewContainer container = containerForId(view.container);

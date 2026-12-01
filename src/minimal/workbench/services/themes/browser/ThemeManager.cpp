@@ -194,14 +194,71 @@ QColor ThemeManager::resolvedColor(const QString &token)
 
 void ThemeManager::setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
 {
+    // 基础表来自 IThemeTokensService；owner 表由 contributes.themeTokens 挂载。
+    // 两者分开存，主题刷新只替换基础表，不冲掉扩展声明。
+    m_baseExtTokens = tokens;
+    rebuildExtensionTokens();
+}
+
+void ThemeManager::rebuildExtensionTokens()
+{
     m_extTokens.clear();
-    for (const auto &spec : tokens)
-    {
+    const auto insert = [this](const nextpilot::plotscope::workbench::ThemeTokenSpec &spec) {
         QColor c(spec.fallback);
         if (!c.isValid())
-            continue; // 兜底色非法就不登记：宁可不出现，也不登记一个洋红
+            return; // 兜底色非法就不登记：宁可不出现，也不登记一个洋红
         m_extTokens.insert(spec.id, c);
-    }
+    };
+    for (const auto &spec : m_baseExtTokens)
+        insert(spec);
+    for (const auto &declared : m_ownerExtTokens)
+        for (const auto &spec : declared)
+            insert(spec);
+}
+
+void ThemeManager::registerExtensionTokens(const QString &owner,
+                                           const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
+{
+    if (owner.isEmpty())
+        return;
+    m_ownerExtTokens.insert(owner, tokens);
+    rebuildExtensionTokens();
+}
+
+void ThemeManager::registerExtensionColors(const QString &owner,
+                                           const QList<nextpilot::plotscope::workbench::ContributedColor> &colors)
+{
+    if (owner.isEmpty())
+        return;
+    m_ownerExtColors.insert(owner, colors);
+    rebuildExtensionColors();
+}
+
+void ThemeManager::rebuildExtensionColors()
+{
+    m_extColors.clear();
+    for (const auto &declaredList : m_ownerExtColors)
+        for (const auto &declared : declaredList)
+        {
+            const QColor light(declared.light);
+            const QColor dark(declared.dark);
+            if (light.isValid() && dark.isValid())
+                m_extColors.insert(declared.id, qMakePair(light, dark));
+        }
+}
+
+void ThemeManager::unregisterExtensionColors(const QString &owner)
+{
+    if (m_ownerExtColors.remove(owner) == 0)
+        return;
+    rebuildExtensionColors();
+}
+
+void ThemeManager::unregisterExtensionTokens(const QString &owner)
+{
+    if (m_ownerExtTokens.remove(owner) == 0)
+        return;
+    rebuildExtensionTokens();
 }
 
 QColor ThemeManager::color(const QString &token) const
@@ -210,9 +267,12 @@ QColor ThemeManager::color(const QString &token) const
     // 内置色优先：table() 命中即返回；没命中才看包声明的兜底色。
     if (base != QColor(QStringLiteral("#FF00FF")))
         return base;
-    auto it = m_extTokens.constFind(token);
-    if (it != m_extTokens.constEnd())
-        return it.value();
+    auto tokenIt = m_extTokens.constFind(token);
+    if (tokenIt != m_extTokens.constEnd())
+        return tokenIt.value();
+    auto colorIt = m_extColors.constFind(token);
+    if (colorIt != m_extColors.constEnd())
+        return m_current == Theme::Dark ? colorIt.value().second : colorIt.value().first;
     return base;
 }
 

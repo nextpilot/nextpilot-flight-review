@@ -43,7 +43,23 @@ MinimalConfigurationService::MinimalConfigurationService(
 {
 }
 
-QList<ConfigurationSpec> MinimalConfigurationService::configurations() const { return m_specs; }
+QList<ConfigurationSpec> MinimalConfigurationService::configurations() const
+{
+    QList<ConfigurationSpec> all = m_specs;
+    for (const auto &specs : m_extensionSpecs)
+        all.append(specs);
+    return all;
+}
+
+void MinimalConfigurationService::declare(const QString &owner,
+                                          const QList<nextpilot::plotscope::workbench::ConfigurationSpec> &specs)
+{
+    if (owner.isEmpty() || specs.isEmpty())
+        return;
+    m_extensionSpecs.insert(owner, specs);
+}
+
+void MinimalConfigurationService::undeclare(const QString &owner) { m_extensionSpecs.remove(owner); }
 
 void MinimalConfigurationService::setUserValue(const QString &key, const QJsonValue &value)
 {

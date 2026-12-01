@@ -126,6 +126,10 @@ Workbench::Workbench(const product::ProductConfiguration &spec, const QString &s
 {
     initSaribbonResources();
 
+    // 主题是系统级 GUI 能力，构造期就建出来：组合根要在扩展登记前拿到它，
+    // 否则扩展的 themeTokens 贡献会因服务未就绪被跳过。QSS/ribbon 套用在 build()。
+    m_theme = new ThemeManager(m_configuration, this);
+
     // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
     setWindowTitle(m_spec.displayName);
     resize(1280, 800);
@@ -289,6 +293,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         {
             m_views = new ViewsService(*viewsRegistry, *this, m_commandService, m_layout.get(), m_parts.editor.get(),
                                        m_parts.sidebar.get(), m_parts.activitybar.get(), this);
+            m_views->setWhenEvaluator([this](const QString &when) {
+                if (!m_commands || when.isEmpty())
+                    return true;
+                return m_commands->whenExpr(when).evaluate(m_commands->contextKeyService());
+            });
             m_editor = new EditorService(*viewsRegistry, m_layout.get(), m_parts.editor.get(), this);
             m_viewsService = m_views;
             m_editorService = m_editor;
@@ -344,7 +353,6 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     //    ThemeManager 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
     //    SARibbon/ADS 选择器归 TitlebarPart/Layout，它们订阅后各自套用——守
     //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
-    m_theme = new ThemeManager(configuration(), this);
     if (services)
         services->registerSingleton(QStringLiteral("vscode.theme"), static_cast<IThemeService *>(m_theme),
                                     QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IThemeService>::value());
@@ -884,6 +892,11 @@ void Workbench::setupStatusBar()
     // 状态栏本体由 QMainWindow 懒建；条目与排布归 StatusbarPart，
     // 真源是 Workbench::StatusbarService（VSCode: StatusbarPart 持 entry，服务只写）。
     m_parts.statusbar->attach(statusBar());
+    m_parts.statusbar->setWhenEvaluator([this](const QString &when) {
+        if (!m_commands || when.isEmpty())
+            return true;
+        return m_commands->whenExpr(when).evaluate(m_commands->contextKeyService());
+    });
     m_parts.statusbar->watch(&statusbarService());
 }
 
@@ -991,6 +1004,8 @@ void Workbench::updateCommandContext()
     updateEditorMultiTabContext();
     // 上下文变了，Ribbon 上下文页签要跟着收起/展开（只在可见集合变化时重建）。
     m_parts.ribbon->refreshWhenVisible();
+    // statuses.when 也按同一上下文快照重算；视图读取面每次 openView 时再求值。
+    m_parts.statusbar->refreshVisibility();
 }
 
 QList<CommandPalette::Item> Workbench::buildCommandItems()

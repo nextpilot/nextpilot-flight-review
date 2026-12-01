@@ -4,8 +4,10 @@
 #include "IThemeService.h"
 #include "Result.h"
 #include "workbench/common/contributions/Contribution.h"
+#include "workbench/common/contributions/ContributionParser.h"
 
 #include <QColor>
+#include <QMap>
 #include <QObject>
 #include <QPalette>
 #include <QString>
@@ -59,6 +61,15 @@ public:
     // 于是内置色永远优先、包色不会覆盖产品外观。fallback 非法时按洋红处理，
     // 与"未知 token"一致——不能悄悄退化成黑/白。
     void setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens);
+    // 按声明者登记/撤销语义色（扩展加载/卸载路径）。同一 owner 重复登记覆盖；
+    // 撤销后重算合并表，内置色仍优先。
+    void registerExtensionTokens(const QString &owner,
+                                 const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens);
+    void unregisterExtensionTokens(const QString &owner);
+    // 按声明者登记/撤销 manifest `contributes.colors`（dark/light 双值）。
+    void registerExtensionColors(const QString &owner,
+                                 const QList<nextpilot::plotscope::workbench::ContributedColor> &colors);
+    void unregisterExtensionColors(const QString &owner);
     void setTheme(Theme theme);
     void toggle();
 
@@ -103,10 +114,16 @@ private:
     void apply();         // 应用全局 QSS 到 QApplication
     void persist() const; // 写 settings
     Theme load() const;   // 从 settings 读，缺省 Light
+    void rebuildExtensionTokens();
+    void rebuildExtensionColors();
 
     nextpilot::plotscope::configuration::ConfigurationService &m_settings;
     Theme m_current = Theme::Light;
     QHash<QString, QColor> m_extTokens;
+    QList<nextpilot::plotscope::workbench::ThemeTokenSpec> m_baseExtTokens;
+    QMap<QString, QList<nextpilot::plotscope::workbench::ThemeTokenSpec>> m_ownerExtTokens;
+    QMap<QString, QList<nextpilot::plotscope::workbench::ContributedColor>> m_ownerExtColors;
+    QHash<QString, QPair<QColor, QColor>> m_extColors; // id -> {light, dark}
 };
 
 } // namespace nextpilot::plotscope::workbench

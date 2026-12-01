@@ -6,6 +6,7 @@
 
 #include "IConfigurationService.h"
 
+#include <QHash>
 #include <QList>
 #include "configuration/ConfigurationService.h"
 
@@ -15,6 +16,10 @@ class MinimalConfigurationService final : public nextpilot::plotscope::workbench
 {
 public:
     explicit MinimalConfigurationService(nextpilot::plotscope::configuration::ConfigurationService &settings);
+
+    // 扩展 manifest 的 contributes.configuration 声明面。owner 用于卸载时整批撤。
+    void declare(const QString &owner, const QList<nextpilot::plotscope::workbench::ConfigurationSpec> &specs);
+    void undeclare(const QString &owner);
 
     QList<nextpilot::plotscope::workbench::ConfigurationSpec> configurations() const override;
     void setUserValue(const QString &key, const QJsonValue &value) override;
@@ -28,6 +33,7 @@ public:
 private:
     nextpilot::plotscope::configuration::ConfigurationService &m_settings;
     QList<nextpilot::plotscope::workbench::ConfigurationSpec> m_specs;
+    QHash<QString, QList<nextpilot::plotscope::workbench::ConfigurationSpec>> m_extensionSpecs;
 };
 
 } // namespace nextpilot::plotscope::workbench::settings
