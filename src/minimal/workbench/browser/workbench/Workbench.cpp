@@ -1308,6 +1308,18 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
 
     // 上限防止超大工作区遍历拖垮面板；与文件资源管理器的打开链路完全复用。
     constexpr int kMaxFiles = 500;
+    // 过滤隐藏项与常见构建产物目录（对位 VSCode search.exclude 的最小态），提升候选质量、减少噪声扫描。
+    static const QSet<QString> kIgnoredDirs = {QStringLiteral("build"), QStringLiteral("node_modules"),
+                                               QStringLiteral("__pycache__"), QStringLiteral("venv"),
+                                               QStringLiteral(".venv")};
+    auto isIgnored = [](const QString &relative) {
+        for (const QString &segment : relative.split(QLatin1Char('/')))
+        {
+            if (segment.startsWith(QLatin1Char('.')) || kIgnoredDirs.contains(segment))
+                return true;
+        }
+        return false;
+    };
     QDirIterator it(root, QDirIterator::Subdirectories);
     int scanned = 0;
     while (it.hasNext() && scanned < kMaxFiles)
@@ -1316,8 +1328,10 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
         const QFileInfo info(path);
         if (!info.isFile())
             continue;
-        ++scanned;
         const QString relative = QDir(root).relativeFilePath(path);
+        if (isIgnored(relative))
+            continue;
+        ++scanned;
         CommandPalette::Item item;
         item.id = QStringLiteral("file.%1").arg(relative);
         item.title = info.fileName();
