@@ -387,7 +387,8 @@ void EditorPart::removeEmptyGroups()
     if (m_reaping || m_groups.size() <= 1)
         return;
     m_reaping = true;
-    for (int i = m_groups.size() - 1; i >= 0 && m_groups.size() > 1; --i)
+    // 首组常驻：不参与清扫，语义与 dropGroupById 一致。
+    for (int i = m_groups.size() - 1; i >= 1 && m_groups.size() > 1; --i)
     {
         const EditorGroup &group = m_groups[i];
         if (group.empty)
