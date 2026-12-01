@@ -38,6 +38,9 @@ struct ProductConfiguration
     QString displayName;
     // 版本号（空 = 不显示版本）。
     QString version;
+    // 工作区文件夹（VSCode `--folder-uri` / 位置参数对位）；空 = 无工作区，由使用方回退。
+    // 只由组合根填值，不经过 JSON 反序列化，缺省即空字符串。
+    QString workspaceFolder;
     // 报告默认标题（空 = 回落 displayName）。
     QString reportTitle;
     // 关于页的用途说明（19b：身份文案归产品，工作台零硬编码业务描述）。

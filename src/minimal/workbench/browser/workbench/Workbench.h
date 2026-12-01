@@ -179,6 +179,8 @@ public:
     // 组合根持有的视图注册表。
     nextpilot::plotscope::workbench::ViewRegistry *viewRegistry() const { return m_viewRegistry; }
     nextpilot::plotscope::workbench::IEditorService *editorService() const { return m_editorService; }
+    // 产品声明的默认工作区文件夹；空 = 未指定。
+    QString workspaceFolder() const { return m_spec.workspaceFolder; }
     // 状态栏写入面（`IStatusbarService` 工作台内实现）：工作台外不再直接摸 QStatusBar。
     StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
     ThemeManager *themeManager() const { return m_theme; }

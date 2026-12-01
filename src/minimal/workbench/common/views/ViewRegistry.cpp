@@ -222,7 +222,9 @@ IEditorProvider *ViewRegistry::editorProvider(const QString &viewType) const
 
 QString ViewRegistry::editorViewTypeFor(const ResourceRef &ref) const
 {
-    // priority 降序取第一个「有声明且有运行层 provider」的 viewType。
+    // priority 降序取第一个「有声明、运行层 provider 在位且 canOpen」的 viewType。
+    // 只看 selector 会让 settings 这类声明抢走普通 JSON 文件：它的 selector 是
+    // application/json，但 canOpen 只接 settings: URI。
     // 哨兵必须是 int 最小值：-1 会把 priority < -1 的声明（如 settings -10）整段排除。
     QString best;
     int bestPriority = std::numeric_limits<int>::min();
@@ -244,7 +246,8 @@ QString ViewRegistry::editorViewTypeFor(const ResourceRef &ref) const
                 break;
             }
         }
-        if (!hit || editorProvider(e.viewType) == nullptr)
+        auto *provider = editorProvider(e.viewType);
+        if (!hit || provider == nullptr || !provider->canOpen(ref))
             continue;
         best = e.viewType;
         bestPriority = e.priority;

@@ -107,6 +107,15 @@ if(PS_WORKBENCH_ONLY)
         set_tests_properties(ps_hello_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endif()
 
+    # 内置 File Explorer：声明、QFileSystemModel 根、文本打开与无匹配诊断。
+    add_executable(ps_test_file_explorer test_file_explorer.cpp)
+    target_link_libraries(ps_test_file_explorer PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+    set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_file_explorer COMMAND ps_test_file_explorer)
+    set_tests_properties(ps_file_explorer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # Windows：工作台测试里 ps_editor_part 链 ps_gui，需要 ads.dll 与 Qt DLL；
     # 测试目录必须在 return 前也走一遍部署，否则 ctest 直接 0xc0000135。
     ps_deploy_windows_runtime_all()

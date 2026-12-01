@@ -6,6 +6,7 @@
 // ProductConfiguration 起起来。工作台代码本身与完整产品共用同一份 ps_gui，零产品分支。
 //
 // 用法：
+//   plotscope-minimal [folder]   打开文件夹作为工作区；缺省当前目录
 //   plotscope-minimal            正常开窗（供人工查看空态）
 //   plotscope-minimal --smoke    建窗、跑一轮事件循环后退出；
 //                            warning/critical/fatal 计数，任一非零即非零退出。
@@ -14,11 +15,13 @@
 #include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
+#include "workbench/contrib/files/browser/FileExplorerContribution.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
 #include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QTimer>
 
@@ -37,7 +40,7 @@ nextpilot::plotscope::product::ProductConfiguration minimalProductConfiguration(
     spec.displayName = QStringLiteral("PlotScope Minimal");
     spec.version = QStringLiteral("0.1.0");
     // aboutText 留空：空工作台不带 PlotScope 的用途说明（19b——业务文案不随产品身份外溢）。
-    // defaultPanels 留空：不请求任何业务面板；moduleIds 留空：不装载任何模块。
+    // defaultPanels 由入口追加内置 File Explorer；moduleIds 留空：不装载任何模块。
     return spec;
 }
 
@@ -85,7 +88,7 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
 
-    const nextpilot::plotscope::product::ProductConfiguration spec = minimalProductConfiguration();
+    nextpilot::plotscope::product::ProductConfiguration spec = minimalProductConfiguration();
     QApplication::setApplicationName(spec.id);
     QApplication::setApplicationVersion(spec.version);
 
@@ -100,7 +103,13 @@ int main(int argc, char *argv[])
     const QCommandLineOption contribOpt(QStringLiteral("contributions"),
                                         QStringLiteral("打印 views/customEditors 声明与 owner（业务 owner 必须为 0）"));
     parser.addOption(contribOpt);
+    parser.addPositionalArgument(QStringLiteral("folder"), QStringLiteral("工作区文件夹；缺省当前目录"),
+                                 QStringLiteral("[folder]"));
     parser.process(app);
+
+    const QStringList folders = parser.positionalArguments();
+    spec.workspaceFolder = folders.isEmpty() ? QDir::currentPath() : QFileInfo(folders.first()).absoluteFilePath();
+    spec.defaultPanels.append({nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true});
 
     const bool smoke = parser.isSet(smokeOpt);
     if (smoke)
@@ -113,6 +122,10 @@ int main(int argc, char *argv[])
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
     nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath);
+    starter.registerExtension(nextpilot::plotscope::workbench::files::fileExplorerExtension(),
+                              [folder = spec.workspaceFolder]() {
+                                  return new nextpilot::plotscope::workbench::files::FileExplorerContribution(folder);
+                              });
     starter.startup();
     auto *window = starter.workbench();
 
@@ -121,7 +134,8 @@ int main(int argc, char *argv[])
         // 壳/设置 owner 白名单；任何其他 owner 都算业务渗入。
         auto isShellOwner = [](const QString &owner) {
             return owner == QStringLiteral("core.workbench") || owner == QStringLiteral("core.workbench.shell") ||
-                   owner == QStringLiteral("app.skeleton") || owner == QStringLiteral("core.settings");
+                   owner == QStringLiteral("app.skeleton") || owner == QStringLiteral("core.settings") ||
+                   owner == QStringLiteral("core.workbench.files");
         };
         auto *views = starter.viewRegistry();
         int count = 0;

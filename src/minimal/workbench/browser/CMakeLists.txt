@@ -80,6 +80,15 @@ add_library(ps_gui OBJECT
     ../contrib/settings/browser/SettingsEditorProvider.h
     ../contrib/settings/browser/SettingsContribution.cpp
     ../contrib/settings/browser/SettingsContribution.h
+    # --- 内置 File Explorer（VSCode workbench/contrib/files 对位）---
+    ../contrib/files/browser/FileExplorerContribution.cpp
+    ../contrib/files/browser/FileExplorerContribution.h
+    ../contrib/files/browser/FileExplorerView.cpp
+    ../contrib/files/browser/FileExplorerView.h
+    ../contrib/files/browser/TextEditorProvider.cpp
+    ../contrib/files/browser/TextEditorProvider.h
+    ../contrib/files/browser/TextEditorWidget.cpp
+    ../contrib/files/browser/TextEditorWidget.h
     parts/views/BuiltinWorkbenchViews.cpp
     workbench/WorkbenchStarter.cpp
     workbench/WorkbenchStarter.h
@@ -117,6 +126,7 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/settings/browser
+    ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/files/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/statusbar/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/quickaccess/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/keybindings/browser

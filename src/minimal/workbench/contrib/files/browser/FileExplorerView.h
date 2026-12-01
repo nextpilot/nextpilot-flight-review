@@ -1,0 +1,35 @@
+#pragma once
+
+#include <QWidget>
+
+class QFileSystemModel;
+class QTreeView;
+
+namespace nextpilot::plotscope::workbench {
+class Workbench;
+}
+
+namespace nextpilot::plotscope::workbench::files {
+
+// 内置 File Explorer：QFileSystemModel + QTreeView，根为工作区文件夹。
+// 双击文件 → 走工作台编辑器推荐链路：先 ViewRegistry::editorViewTypeFor，
+// 文本回退内置文本编辑器，无匹配给诊断消息。
+class FileExplorerView final : public QWidget
+{
+    Q_OBJECT
+
+public:
+    FileExplorerView(nextpilot::plotscope::workbench::Workbench &workbench, QString rootPath,
+                     QWidget *parent = nullptr);
+
+    QString rootPath() const { return m_rootPath; }
+    bool openFile(const QString &path);
+
+private:
+    nextpilot::plotscope::workbench::Workbench &m_workbench;
+    QString m_rootPath;
+    QFileSystemModel *m_model = nullptr;
+    QTreeView *m_tree = nullptr;
+};
+
+} // namespace nextpilot::plotscope::workbench::files

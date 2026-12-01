@@ -1,0 +1,274 @@
+#include "FileExplorerContribution.h"
+#include "FileExplorerView.h"
+#include "ProductConfiguration.h"
+#include "TextEditorProvider.h"
+#include "TextEditorWidget.h"
+#include "Workbench.h"
+#include "WorkbenchStarter.h"
+#include "workbench/common/editor/IEditorProvider.h"
+#include "workbench/common/views/ViewRegistry.h"
+
+#include <QApplication>
+#include <QFile>
+#include <QFileSystemModel>
+#include <QPlainTextEdit>
+#include <QShortcut>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTreeView>
+
+#include <cstdio>
+
+namespace {
+
+int g_failed = 0;
+
+#define CHECK(cond)                                                                                                    \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        if (!(cond))                                                                                                   \
+        {                                                                                                              \
+            std::printf("FAIL line %d: %s\n", __LINE__, #cond);                                                        \
+            ++g_failed;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+
+class RejectingProvider final : public nextpilot::plotscope::workbench::IEditorProvider
+{
+public:
+    bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &) const override { return false; }
+    QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &, QWidget *) override { return nullptr; }
+};
+
+class AcceptingProvider final : public nextpilot::plotscope::workbench::IEditorProvider
+{
+public:
+    bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &) const override { return true; }
+    QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &, QWidget *) override { return nullptr; }
+};
+
+void writeFile(const QString &path, const QByteArray &content)
+{
+    QFile file(path);
+    CHECK(file.open(QIODevice::WriteOnly));
+    file.write(content);
+    file.close();
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    QApplication app(argc, argv);
+
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const QString textPath = dir.filePath(QStringLiteral("hello.txt"));
+    const QString binaryPath = dir.filePath(QStringLiteral("image.bin"));
+    const QString missingPath = dir.filePath(QStringLiteral("missing.txt"));
+    const QString largePath = dir.filePath(QStringLiteral("large.txt"));
+    const QString dirtyAPath = dir.filePath(QStringLiteral("dirty-a.txt"));
+    const QString dirtyBPath = dir.filePath(QStringLiteral("dirty-b.txt"));
+    writeFile(textPath, QByteArray("hello file explorer\n"));
+    writeFile(dirtyAPath, QByteArray("a\n"));
+    writeFile(dirtyBPath, QByteArray("b\n"));
+    writeFile(binaryPath, QByteArray("\x00\x01\x02", 3));
+    {
+        QFile large(largePath);
+        CHECK(large.open(QIODevice::WriteOnly));
+        CHECK(large.resize(5LL * 1024 * 1024 + 1));
+    }
+
+    // canOpen 是否在推荐链路生效：selector 命中但 canOpen=false 的声明不能抢走文件。
+    {
+        using namespace nextpilot::plotscope::workbench;
+        ViewRegistry registry;
+        ContributesDoc doc;
+        doc.owner = QStringLiteral("test.rejecting");
+        ContributedCustomEditor editor;
+        editor.viewType = QStringLiteral("test.rejecting.editor");
+        editor.displayName = QStringLiteral("拒收");
+        editor.priority = 50;
+        editor.selector << ContributedEditorSelector{QStringLiteral("text/plain"), QString()};
+        ContributedCustomEditor fallback;
+        fallback.viewType = QStringLiteral("test.fallback.editor");
+        fallback.displayName = QStringLiteral("低优先级");
+        fallback.priority = 0;
+        fallback.selector << ContributedEditorSelector{QStringLiteral("text/plain"), QString()};
+        ContributedCustomEditor custom;
+        custom.viewType = QStringLiteral("test.custom.editor");
+        custom.displayName = QStringLiteral("高优先级");
+        custom.priority = 10;
+        custom.selector << ContributedEditorSelector{QStringLiteral("text/plain"), QString()};
+        doc.customEditors << editor << fallback << custom;
+        CHECK(registry.declare(doc, doc.owner));
+        RejectingProvider rejecting;
+        AcceptingProvider low;
+        AcceptingProvider high;
+        CHECK(registry.registerEditorProvider(editor.viewType, &rejecting, doc.owner) != nullptr);
+        CHECK(registry.registerEditorProvider(fallback.viewType, &low, doc.owner) != nullptr);
+        CHECK(registry.registerEditorProvider(custom.viewType, &high, doc.owner) != nullptr);
+        ResourceRef text{QStringLiteral("/tmp/a.txt"), QStringLiteral("text/plain"), QStringLiteral("a.txt")};
+        CHECK(registry.editorViewTypeFor(text) == custom.viewType);
+    }
+
+    // provider 选型：文件必须存在且是普通文件；扩展名可判定的纯文本直接接。
+    {
+        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+        CHECK(!provider.canOpen(nextpilot::plotscope::workbench::ResourceRef{missingPath, QStringLiteral("text/plain"),
+                                                                             QStringLiteral("missing.txt")}));
+        CHECK(provider.canOpen(nextpilot::plotscope::workbench::ResourceRef{textPath, QStringLiteral("text/plain"),
+                                                                            QStringLiteral("hello.txt")}));
+
+        QWidget host;
+        auto *first =
+            provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{textPath, QStringLiteral("text/plain"),
+                                                                               QStringLiteral("hello.txt")},
+                                  &host);
+        auto *second =
+            provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{textPath, QStringLiteral("text/plain"),
+                                                                               QStringLiteral("hello.txt")},
+                                  &host);
+        CHECK(first != nullptr);
+        CHECK(first == second);
+    }
+
+    // 文本页保存：两页同时脏时保存一页，聚合脏态仍为 true；全部保存后才回调 false。
+    {
+        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+        QWidget host;
+        auto *first = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(
+            provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{dirtyAPath, QStringLiteral("text/plain"),
+                                                                               QStringLiteral("dirty-a.txt")},
+                                  &host));
+        auto *second = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(
+            provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{dirtyBPath, QStringLiteral("text/plain"),
+                                                                               QStringLiteral("dirty-b.txt")},
+                                  &host));
+        CHECK(first != nullptr);
+        CHECK(second != nullptr);
+
+        QList<bool> dirtyEvents;
+        provider.setDirtyCallback([&dirtyEvents](bool dirty) { dirtyEvents.append(dirty); });
+        CHECK(!provider.isDirty());
+
+        if (first && second)
+        {
+            first->setPlainText(QStringLiteral("a2\n"));
+            CHECK(provider.isDirty());
+            second->setPlainText(QStringLiteral("b2\n"));
+            CHECK(provider.isDirty());
+
+            CHECK(first->save());
+            CHECK(provider.isDirty());
+            CHECK(!dirtyEvents.isEmpty() && dirtyEvents.last());
+            CHECK(second->save());
+            CHECK(!provider.isDirty());
+            CHECK(!dirtyEvents.isEmpty() && !dirtyEvents.last());
+
+            QFile firstFile(dirtyAPath);
+            CHECK(firstFile.open(QIODevice::ReadOnly | QIODevice::Text));
+            CHECK(QString::fromUtf8(firstFile.readAll()) == QStringLiteral("a2\n"));
+        }
+    }
+
+    nextpilot::plotscope::product::ProductConfiguration spec;
+    spec.id = QStringLiteral("file-explorer-test");
+    spec.displayName = QStringLiteral("File Explorer Test");
+    spec.version = QStringLiteral("0.1.0");
+    spec.workspaceFolder = dir.path();
+    spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
+        nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
+
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, dir.filePath(QStringLiteral("settings.json")));
+    CHECK(starter.registerExtension(
+        nextpilot::plotscope::workbench::files::fileExplorerExtension(),
+        [root = dir.path()]() { return new nextpilot::plotscope::workbench::files::FileExplorerContribution(root); }));
+    starter.startup();
+
+    auto *workbench = starter.workbench();
+    CHECK(workbench != nullptr);
+    CHECK(workbench->workspaceFolder() == dir.path());
+    CHECK(
+        workbench->viewRegistry()->viewsIn(nextpilot::plotscope::workbench::files::fileExplorerContainerId()).size() ==
+        1);
+
+    bool activityFound = false;
+    for (const auto &container :
+         workbench->viewRegistry()->containersOf(nextpilot::plotscope::workbench::files::fileExplorerOwner()))
+        if (container.id == nextpilot::plotscope::workbench::files::fileExplorerActivityId())
+            activityFound = true;
+    CHECK(activityFound);
+
+    auto *tree = workbench->findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
+    CHECK(tree != nullptr);
+    QFileSystemModel *model = nullptr;
+    if (tree)
+        model = qobject_cast<QFileSystemModel *>(tree->model());
+    CHECK(model != nullptr);
+    if (model)
+    {
+        CHECK(model->rootPath() == dir.path());
+        QCoreApplication::processEvents();
+        const QModelIndex root = tree->rootIndex();
+        while (model->canFetchMore(root))
+            model->fetchMore(root);
+        CHECK(model->rowCount(root) >= 1);
+    }
+
+    auto *view = workbench->findChild<nextpilot::plotscope::workbench::files::FileExplorerView *>(
+        QStringLiteral("workbench.explorer.fileView"));
+    CHECK(view != nullptr);
+    if (view)
+    {
+        CHECK(view->rootPath() == dir.path());
+        CHECK(view->openFile(textPath));
+        auto *text = workbench->findChild<QPlainTextEdit *>(QStringLiteral("workbench.editor.text"));
+        CHECK(text != nullptr);
+        if (text)
+        {
+            CHECK(text->toPlainText().contains(QStringLiteral("hello file explorer")));
+            text->selectAll();
+            text->insertPlainText(QStringLiteral("hello saved\n"));
+            CHECK(text->document()->isModified());
+            QShortcut *saveShortcut = nullptr;
+            saveShortcut = text->findChild<QShortcut *>();
+            CHECK(saveShortcut != nullptr);
+            if (saveShortcut)
+            {
+                CHECK(saveShortcut->key() == QKeySequence(QKeySequence::Save));
+                saveShortcut->activated();
+            }
+            QCoreApplication::processEvents();
+
+            QFile saved(textPath);
+            CHECK(saved.open(QIODevice::ReadOnly | QIODevice::Text));
+            CHECK(QString::fromUtf8(saved.readAll()) == QStringLiteral("hello saved\n"));
+            CHECK(!text->document()->isModified());
+        }
+
+        CHECK(view->openFile(largePath));
+        nextpilot::plotscope::workbench::files::TextEditorWidget *largeEditor = nullptr;
+        for (auto *widget : workbench->findChildren<QPlainTextEdit *>())
+            if (auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(widget))
+                if (editor->filePath() == largePath)
+                    largeEditor = editor;
+        CHECK(largeEditor != nullptr);
+        if (largeEditor)
+        {
+            CHECK(largeEditor->isReadOnly());
+            CHECK(largeEditor->toPlainText().contains(QStringLiteral("文件过大")));
+        }
+
+        QSignalSpy messages(workbench, &nextpilot::plotscope::workbench::Workbench::messageAppended);
+        CHECK(!view->openFile(binaryPath));
+        CHECK(messages.count() >= 1);
+        bool sourceFound = false;
+        for (const auto &args : messages)
+            if (args.at(1).toString() == QStringLiteral("file-explorer"))
+                sourceFound = true;
+        CHECK(sourceFound);
+    }
+
+    return g_failed == 0 ? 0 : 1;
+}

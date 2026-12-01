@@ -553,7 +553,8 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
   `isDirty/setDirtyCallback/saveAs/readonly`）经 `registerEditorProvider(viewType, provider, owner)`
   注册，防冒名——owner ≠ 声明者拒；返回 `IDisposable` 句柄可撤销。
   资源 → 编辑器匹配：selector 命中（mime 精确 / filenamePattern glob 大小写不敏感）且
-  provider 在位，priority 降序取先；工作台内置 `text` 最小编辑器（`core.text`）零扩展兜底。
+  provider 在位，priority 降序取先；内置文本编辑器 `workbench.editor.text`（owner
+  `core.workbench.files`）做通用文本回退，不需要扩展即可打开纯文本。
 - **`createStatusBarItem(alignment, priority)`**：运行层动态条目（`StatusBarItem` 对位
   vscode.StatusBarItem）——id 自动生成（`dynamic.N`）不撞声明键，`show/hide/dispose` 三态，
   `setText` 显示中直推；与声明式 `contributes.statusbar` 汇同一张 StatusHub 表。
@@ -586,7 +587,7 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 `bindContributedSurfaces()`，按 owner 把 manifest 声明挂到对应服务；`activate` 只负责创建
 `IWorkbenchContribution` 和注册运行层 provider，不重复挂声明；`deactivateExtension()` 先
 `dispose()` 运行层，再按 owner 无条件撤全部声明。扩展反激活后再次激活时，若声明面已不在，
-重新执行同一条 binder。内置扩展 `core.workbench.shell`、`core.workbench`、`core.settings`
+重新执行同一条 binder。内置扩展 `core.workbench.shell`、`core.workbench`、`core.settings`、`core.workbench.files`
 与外部扩展共用这条路径，扩展代码不再手写 `declare`。
 
 | `contributes` 字段                                        | 登记时挂载                                                                | 运行时消费                                                                                                                                                         | 反激活撤销                                                                      |
@@ -613,6 +614,23 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
   才从登记表删除并允许同一 id 重新登记。反激活时已打开的 ViewPane 由
   `IViewsService::closeViewsOfOwner(owner)` 撤 dock，再撤声明。
 - 不做 JS extension host / Node RPC；外部扩展按原生动态库 + package.json 登记，仍走本表。
+
+### 5.3d minimal 内置 File Explorer 与推荐编辑器
+
+`core.workbench.files` 是 minimal 组合根登记的内置扩展，只随 minimal 入口注册，
+完整产品不继承这套文件能力。它声明 Activity Bar `workbench.view.explorer`、Sidebar
+容器 `workbench.explorer`、视图 `workbench.explorer.fileView` 与文本编辑器
+`workbench.editor.text`。
+
+- 工作区根来自 `ProductConfiguration::workspaceFolder`；minimal 入口按 VSCode 的位置参数
+  语义把 `plotscope-minimal <folder>` 写进去，缺省当前目录。
+- File Explorer 用 `QFileSystemModel` + `QTreeView`；双击文件时用 `QMimeDatabase` 构造
+  `ResourceRef`，先走 `ViewRegistry::editorViewTypeFor()`，文本回退到
+  `workbench.editor.text`，无匹配写 `file-explorer` 诊断消息，不静默失败。
+- `editorViewTypeFor()` 只接受 selector 命中、provider 在位且 `canOpen(ref)` 为真的候选；
+  否则 Settings 的 `application/json` selector 会抢走普通 JSON 文件。
+- 文本编辑器可编辑、修改即脏、Ctrl+S 保存同一文件；文件不可读或超过 5 MiB 时
+  页面切只读并显示原因，正常文本不做只读特例。
 
 ### 5.4 注册表全景：一张表说清谁是什么
 
