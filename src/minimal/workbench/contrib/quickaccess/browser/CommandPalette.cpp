@@ -136,8 +136,16 @@ QString CommandPalette::modeForPrefix(const QString &prefix) const
         return QStringLiteral("quick");
     if (prefix == QStringLiteral(">"))
         return QStringLiteral("commands");
-    // 其它已注册前缀（当前为 ":"）归 goto；未注册前缀按 default 处理。
-    return providerForPrefix(prefix) ? QStringLiteral("goto") : QStringLiteral("quick");
+    // 已注册前缀按语义归模式；未注册前缀按 default 处理。
+    if (!providerForPrefix(prefix))
+        return QStringLiteral("quick");
+    if (prefix == QStringLiteral(":"))
+        return QStringLiteral("goto");
+    if (prefix == QStringLiteral("@"))
+        return QStringLiteral("symbols");
+    if (prefix == QStringLiteral("%"))
+        return QStringLiteral("files");
+    return QStringLiteral("quick");
 }
 
 QString CommandPalette::detectPrefix(const QString &text, QString *providerQuery) const

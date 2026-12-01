@@ -11,9 +11,12 @@
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "workbench/contrib/quickaccess/browser/FuzzyScore.h"
+#include "workbench/contrib/files/browser/TextFileEditor.h"
+#include "workbench/common/editor/ResourceRef.h"
 
 #include <QApplication>
 #include <QFile>
+#include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLineEdit>
@@ -63,6 +66,19 @@ int main(int argc, char *argv[])
 
     QTemporaryDir dir;
     CHECK(dir.isValid());
+    // A0-M7j "%" 文件搜索的 workspace 根：放两个带符号的文件供扫描。
+    spec.workspaceFolder = dir.path();
+    const QString symbolsPath = dir.filePath(QStringLiteral("sample.cpp"));
+    {
+        QFile f(symbolsPath);
+        CHECK(f.open(QIODevice::WriteOnly));
+        QByteArray content =
+            "int add(int a, int b) {\n  return a + b;\n}\nclass Config {\npublic:\n  void setupUi();\n};\n";
+        while (content.count('\n') < 50) // 补足到 50 行，供 :42 跳转测试。
+            content.append("// fill line\n");
+        f.write(content);
+        f.close();
+    }
     const QString settingsPath = dir.filePath(QStringLiteral("settings.json"));
 
     {
@@ -175,6 +191,47 @@ int main(int argc, char *argv[])
         CHECK(input != nullptr);
         input->setText(QStringLiteral(":"));
         CHECK(palette->mode() == QStringLiteral("goto"));
+        palette->closePalette();
+
+        // A0-M7j 新数据源：把带符号的真实文本编辑器放进中央区，验证 @ 符号 / : 跳转 / % 文件搜索。
+        window->layout()->dockHost(window, window->editorPart());
+        nextpilot::plotscope::workbench::ResourceRef ref{symbolsPath, QStringLiteral("text/plain"),
+                                                         QStringLiteral("sample.cpp")};
+        auto *textEditor = new nextpilot::plotscope::workbench::files::TextFileEditor(ref, window);
+        CHECK(textEditor->load());
+        CHECK(window->editorPart()->setContent(textEditor, QStringLiteral("sample.cpp"), QIcon()) != nullptr);
+        CHECK(window->editorPart()->currentIndex() >= 0);
+
+        // ":" 行号真实跳转：:42 回车后光标落到第 42 行（0-based blockNumber=41）。
+        window->showQuickSwitch();
+        input->setText(QStringLiteral(":42"));
+        CHECK(palette->mode() == QStringLiteral("goto"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.42")));
+        CHECK(palette->activateCurrent());
+        CHECK(textEditor->textCursor().blockNumber() == 41);
+        // 非法行号不崩、无候选。
+        input->setText(QStringLiteral(":abc"));
+        CHECK(palette->mode() == QStringLiteral("goto"));
+        CHECK(palette->visibleCount() == 0);
+        input->setText(QStringLiteral(":99999"));
+        CHECK(palette->visibleCount() == 0);
+
+        // "@" 符号：扫描出 class Config / int add，命中项跳到对应行。
+        input->setText(QStringLiteral("@Config"));
+        CHECK(palette->mode() == QStringLiteral("symbols"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("symbol.4.Config")));
+        CHECK(palette->activateCurrent());
+        CHECK(textEditor->textCursor().blockNumber() == 3); // 第 4 行
+
+        // "%" 文件搜索：列出工作区文件（sample.cpp / settings.json）。
+        input->setText(QStringLiteral("%sample.cpp"));
+        CHECK(palette->mode() == QStringLiteral("files"));
+        bool sawFile = false;
+        for (const QString &id : palette->visibleIds())
+            if (id.startsWith(QStringLiteral("file.")) && id.contains(QStringLiteral("sample.cpp")))
+                sawFile = true;
+        CHECK(sawFile);
+
         palette->closePalette();
         window->close();
     }

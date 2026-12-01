@@ -102,6 +102,24 @@ src/
 
 未列出的扩展名不装配高亮器，纯文本不加噪声。
 
+## 快速访问面板（Quick Access）
+
+命令面板 `CommandPalette` 对位 VSCode Quick Access 的两段结构，同一面板按输入首字符分派 provider（`QuickAccessProvider`，对位 `IQuickAccessProvider`），候选统一做模糊打分与排序：
+
+| 前缀 | provider | 数据源                                               | 动作                                         |
+| ---- | -------- | ---------------------------------------------------- | -------------------------------------------- |
+| `""` | default  | 打开的编辑器 / 面板 / Activity（`buildQuickItems`）  | 激活对应项                                   |
+| `>`  | commands | 命令注册表（`buildCommandItems`）                    | `executeCommand`                             |
+| `:`  | goto     | 解析 query 行号，单候选（`buildLineItems`）          | `AbstractTextEditor::revealLineInCenter`     |
+| `@`  | symbols  | 扫描活动文本编辑器文档的声明行（`buildSymbolItems`） | 同上，跳到声明所在行                         |
+| `%`  | files    | 遍历 workspaceFolder（`buildFileItems`，上限 500）   | 复用 file-explorer 的 `editorService` 打开链 |
+
+分段细节见[VSCode 命名对位表](vscode-alignment.md#命令面板的两段结构a0-m7j--ikzgrk)。
+
+排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足 / `disabledReason`）仍展示但统一置后、回车不执行。`scoreFuzzy`（连续命中 / 词边界 / camelCase / 首字符命中加分、gap 惩罚）对位 VSCode `fuzzyScore`。
+
+**`@` 的边界**：这里是**纯文本正则扫描**（类 / 结构 / 枚举 / 命名空间 / C-C++ 函数、Python `def`、JS `function/class` 声明行），不是符号表服务，也不做语义解析——与上文"编辑器不做符号表"不矛盾；它只是 Quick Access 的一个候选来源。要升级为真正的 Go to Symbol（跨文件、语义级）需另立卡，先有 `DocumentSymbolProvider` 数据源。
+
 ## 构建入口
 
 顶层 `CMakeLists.txt` 是薄壳：`project(PlotScope)` + `enable_testing()` + `add_subdirectory(src)` + `add_subdirectory(tests)` + 分层守卫。`src/CMakeLists.txt` 是构建事实源。详见[编译与构建](building.md)。

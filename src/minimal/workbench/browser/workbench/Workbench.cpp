@@ -10,6 +10,9 @@
 #include "CommandPalette.h"
 #include "QuickAccessProvider.h"
 #include "workbench/contrib/files/browser/AbstractTextEditor.h"
+#include "workbench/contrib/files/browser/TextEditorProvider.h"
+#include "workbench/contrib/files/browser/FileExplorerContribution.h"
+#include "workbench/common/editor/ResourceRef.h"
 #include "commands/CommandsRegistry.h"
 #include "KeybindingDialog.h"
 #include "commands/KeybindingRegistry.h"
@@ -56,8 +59,12 @@
 #include <QApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QMimeDatabase>
+#include <QRegularExpression>
+#include <QTextBlock>
 #include <QAction>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -738,9 +745,17 @@ void Workbench::buildCommandLayer()
     m_gotoProvider =
         std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
                                                     [this](const QString &query) { return buildLineItems(query); });
+    m_symbolsProvider =
+        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
+                                                    [this](const QString &query) { return buildSymbolItems(query); });
+    m_filesProvider =
+        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
+                                                    [this](const QString &query) { return buildFileItems(query); });
     m_commandPalette->registerProvider(m_defaultProvider.get());
     m_commandPalette->registerProvider(m_commandsProvider.get());
     m_commandPalette->registerProvider(m_gotoProvider.get());
+    m_commandPalette->registerProvider(m_symbolsProvider.get());
+    m_commandPalette->registerProvider(m_filesProvider.get());
 
     registerContributionCommands();
     registerShellCommands();
@@ -1212,6 +1227,119 @@ QList<CommandPalette::Item> Workbench::buildLineItems(const QString &query) cons
             target->revealLineInCenter(line);
     };
     items.append(item);
+    return items;
+}
+
+QList<CommandPalette::Item> Workbench::buildSymbolItems(const QString &query) const
+{
+    Q_UNUSED(query); // 过滤与排序统一交给面板的 scoreFuzzy，这里只产出候选全集。
+    QList<CommandPalette::Item> items;
+    const QList<QWidget *> central = m_parts.editor->widgets();
+    const auto index = m_parts.editor->currentIndex();
+    if (index < 0 || index >= central.size())
+        return items;
+    // 活动编辑器必须是文本编辑器：设置页等不提供符号（对齐 : provider 的取法）。
+    auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(central.at(index));
+    if (!editor || !editor->document())
+        return items;
+
+    // 声明行正则（对位 VSCode Go to Symbol 的最小数据源）：C/C++ 类型与函数、Python/JS 顶层声明。
+    // cap(1) 为符号名；函数内 static 保证 QApplication 之后再构造正则。
+    static const QList<QPair<QRegularExpression, QString>> kPatterns = {
+        {QRegularExpression(
+             QStringLiteral(R"(^\s*(?:class|struct|enum(?:\s+class)?|union|namespace)\s+([A-Za-z_]\w*))")),
+         QStringLiteral("类型")},
+        {QRegularExpression(QStringLiteral(
+             R"(^\s*(?:template\s*<[^>]*>\s*)?(?:[\w:<>,\s\*&]+?\s+)?([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{)")),
+         QStringLiteral("函数")},
+        {QRegularExpression(QStringLiteral(R"(^\s*(?:async\s+)?def\s+([A-Za-z_]\w*))")), QStringLiteral("函数")},
+        {QRegularExpression(QStringLiteral(R"(^\s*(?:export\s+)?(?:function|class)\s+([A-Za-z_]\w*))")),
+         QStringLiteral("声明")},
+    };
+
+    // 上限防止超大文件扫描拖垮面板；面板 scoreFuzzy 会过滤不匹配项。
+    constexpr int kMaxSymbols = 500;
+    QTextBlock block = editor->document()->firstBlock();
+    int line = 1;
+    while (block.isValid() && items.size() < kMaxSymbols)
+    {
+        const QString text = block.text();
+        for (const auto &entry : kPatterns)
+        {
+            const QRegularExpressionMatch match = entry.first.match(text);
+            if (!match.hasMatch())
+                continue;
+            const QString name = match.captured(1);
+            if (name.isEmpty())
+                break;
+            CommandPalette::Item item;
+            item.id = QStringLiteral("symbol.%1.%2").arg(line).arg(name);
+            item.title = name;
+            item.category = entry.second;
+            item.keywords = text.trimmed();
+            // 执行时再取活动编辑器，候选展示到回车之间换页签也不失效。
+            const int targetLine = line;
+            item.action = [this, targetLine]() {
+                const QList<QWidget *> current = m_parts.editor->widgets();
+                const auto currentIndex = m_parts.editor->currentIndex();
+                if (currentIndex < 0 || currentIndex >= current.size())
+                    return;
+                auto *target = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(
+                    current.at(currentIndex));
+                if (target)
+                    target->revealLineInCenter(targetLine);
+            };
+            items.append(item);
+            break; // 一行只取一个符号，避免同一声明被多条正则重复收录。
+        }
+        block = block.next();
+        ++line;
+    }
+    return items;
+}
+
+QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) const
+{
+    Q_UNUSED(query); // 过滤与排序统一交给面板的 scoreFuzzy。
+    QList<CommandPalette::Item> items;
+    const QString root = workspaceFolder();
+    if (root.isEmpty() || !QDir(root).exists())
+        return items;
+
+    // 上限防止超大工作区遍历拖垮面板；与文件资源管理器的打开链路完全复用。
+    constexpr int kMaxFiles = 500;
+    QDirIterator it(root, QDirIterator::Subdirectories);
+    int scanned = 0;
+    while (it.hasNext() && scanned < kMaxFiles)
+    {
+        const QString path = it.next();
+        const QFileInfo info(path);
+        if (!info.isFile())
+            continue;
+        ++scanned;
+        const QString relative = QDir(root).relativeFilePath(path);
+        CommandPalette::Item item;
+        item.id = QStringLiteral("file.%1").arg(relative);
+        item.title = info.fileName();
+        item.category = QStringLiteral("文件");
+        item.keywords = relative;
+        // 打开逻辑逐字复用 FileExplorerView::openFile：先 editorViewTypeFor，
+        // 文本 mime 回退 textEditorViewType，再经 editorService 打开。
+        item.action = [this, path]() {
+            const QFileInfo fileInfo(path);
+            if (!fileInfo.isFile() || !m_editorService)
+                return;
+            const ResourceRef ref{fileInfo.absoluteFilePath(),
+                                  QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(),
+                                  fileInfo.fileName()};
+            QString viewType = m_editorService->editorViewTypeFor(ref);
+            if (viewType.isEmpty() && nextpilot::plotscope::workbench::files::TextEditorProvider::isTextMime(ref.mime))
+                viewType = nextpilot::plotscope::workbench::files::textEditorViewType();
+            if (!viewType.isEmpty())
+                m_editorService->openEditor(viewType, ref);
+        };
+        items.append(item);
+    }
     return items;
 }
 

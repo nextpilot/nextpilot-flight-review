@@ -257,6 +257,12 @@ private:
     // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项（A0-M7j）。
     // 只产单个候选而非按 blockCount 全量枚举，避免大文件下候选集与 UI 重建爆炸。
     QList<CommandPalette::Item> buildLineItems(const QString &query) const;
+    // "@" 符号 provider（A0-M7j）：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
+    // 命中项的 action 调 revealLineInCenter（对位 VSCode Go to Symbol in Editor）。
+    QList<CommandPalette::Item> buildSymbolItems(const QString &query) const;
+    // "%" 文件搜索 provider（A0-M7j）：遍历 workspaceFolder，按文件名/相对路径做候选，
+    // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
+    QList<CommandPalette::Item> buildFileItems(const QString &query) const;
     void rebuildKeybindingActions();
     void applyKeybindingConfig();
     void saveKeybindingConfig();
@@ -291,11 +297,13 @@ private:
     CommandsRegistry *m_commands = nullptr;
     std::unique_ptr<KeybindingRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
-    // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号。
-    // 面板只持有裸指针，所有权归这里的 unique_ptr。
+    // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号 /
+    // "@" 符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
     std::unique_ptr<QuickAccessProvider> m_defaultProvider;
     std::unique_ptr<QuickAccessProvider> m_commandsProvider;
     std::unique_ptr<QuickAccessProvider> m_gotoProvider;
+    std::unique_ptr<QuickAccessProvider> m_symbolsProvider;
+    std::unique_ptr<QuickAccessProvider> m_filesProvider;
     QList<QAction *> m_keybindingActions;
     QString m_pendingChordCommand;
     int m_chordToken = 0;
