@@ -77,6 +77,15 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_minimal_workbench COMMAND ps_test_minimal_workbench)
     set_tests_properties(ps_minimal_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
+    add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
+    target_link_libraries(ps_test_settings_qtest PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+    set_target_properties(ps_test_settings_qtest PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_test_settings_qtest COMMAND ps_test_settings_qtest)
+    set_tests_properties(ps_test_settings_qtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
     if(TARGET plotscope-minimal)
         add_test(NAME plotscope-minimal_smoke COMMAND plotscope-minimal --smoke)

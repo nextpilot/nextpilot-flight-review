@@ -223,5 +223,11 @@ xvfb-run -a -s '-screen 0 1600x1000x24' bash -c '
 
 doctest 只做最小试点：`tests/test_instantiation.cpp` 使用 vendored 的
 `src/3rdparty/doctest/doctest/doctest.h`（v2.4.11，MIT，许可证副本见
-`licenses/MIT-doctest.txt`），`ps_instantiation` 仍由 CTest 以同名用例调度。头文件用
-测试文件相对路径包含，因此不在 `tests/CMakeLists.txt` 增加全局 include 目录。
+`licenses/MIT-doctest.txt`），`ps_instantiation` 仍由 CTest 以同名用例调度。
+`tests/CMakeLists.txt` 只给该目标增加 `src/3rdparty/doctest` include 目录，不做全局 include。
+
+## QTest 试点边界
+
+QTest 只做 Settings 入口的最小试点：新增独立 `tests/test_settings_qtest.cpp` 与
+`ps_test_settings_qtest`，用真实鼠标点击活动栏齿轮、键盘输入命令面板并回车，验证
+Settings 页签落点；不改造现有 `test_minimal_workbench.cpp`。
