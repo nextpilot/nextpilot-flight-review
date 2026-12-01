@@ -1,0 +1,15 @@
+{
+  "id": "acme.demo",
+  "name": "Acme Demo（纯声明示例）",
+  "version": "1.0.0",
+  "contributes": {
+    "commands": [
+      { "command": "acme.demo.hello", "title": "Acme: Hello", "category": "示例" }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "acme.demo.hello", "group": "navigation@1" }
+      ]
+    }
+  }
+}

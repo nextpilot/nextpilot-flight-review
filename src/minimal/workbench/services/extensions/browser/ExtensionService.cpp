@@ -172,7 +172,8 @@ ExtensionService::~ExtensionService()
 
 bool ExtensionService::registerExtension(const ExtensionDescription &description, ExtensionFactory factory)
 {
-    if (description.identifier.isEmpty() || !factory || m_entries.find(description.identifier) != m_entries.end())
+    // IKZ621：纯声明扩展允许无工厂——只 mount contributes，激活时直接标记 active。
+    if (description.identifier.isEmpty() || m_entries.find(description.identifier) != m_entries.end())
         return false;
     Entry entry;
     entry.description = description;
@@ -232,7 +233,10 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
         skipped.insert(extensionId, QStringLiteral("已禁用"));
         return false;
     }
-    if (it->second.instance)
+    // 已激活判定：instance 非空（有工厂且已创建）或已在激活序表中（无工厂纯声明）。
+    // 只查 m_activatedOrder 会让重复事件重复 append；只查 instance 会让纯声明扩展
+    // 每次都重走激活（IKZ621 评审阻断 C）。
+    if (it->second.instance || m_activatedOrder.contains(extensionId))
         return true;
     if (stack.contains(extensionId))
     {
@@ -265,21 +269,25 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
     }
 
     std::unique_ptr<IWorkbenchContribution> instance;
-    try
+    if (it->second.factory)
     {
-        instance.reset(it->second.factory());
-        if (!instance)
+        try
         {
-            skipped.insert(extensionId, QStringLiteral("工厂返回空"));
+            instance.reset(it->second.factory());
+            if (!instance)
+            {
+                skipped.insert(extensionId, QStringLiteral("工厂返回空"));
+                return false;
+            }
+            instance->initialize(m_services);
+        }
+        catch (...)
+        {
+            skipped.insert(extensionId, QStringLiteral("激活异常: %1").arg(extensionId));
             return false;
         }
-        instance->initialize(m_services);
     }
-    catch (...)
-    {
-        skipped.insert(extensionId, QStringLiteral("激活异常: %1").arg(extensionId));
-        return false;
-    }
+    // 无工厂（纯声明扩展，IKZ621）：contributes 已在注册期挂载，激活直接标记 active。
 
     it->second.instance = std::move(instance);
     m_activatedOrder.append(extensionId);
@@ -307,8 +315,10 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
     if (it == m_entries.end())
         return false;
 
-    const bool wasActive = it->second.instance != nullptr;
-    if (wasActive)
+    // 激活状态以 m_activatedOrder 为准（IKZ621：无工厂纯声明扩展激活后 instance 为空，
+    // 但仍是 active——反激活照常走 dispose/回收路径）。
+    const bool wasActive = m_activatedOrder.contains(extensionId);
+    if (it->second.instance)
     {
         try
         {
@@ -319,8 +329,9 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
             qWarning() << "[ExtensionService] deactivate dispose threw:" << extensionId;
         }
         it->second.instance.reset();
-        m_activatedOrder.removeAll(extensionId);
     }
+    if (wasActive)
+        m_activatedOrder.removeAll(extensionId);
 
     // 声明面在 registerExtension 时已挂载，不依赖是否激活；卸载必须无条件回收，
     // 否则未激活扩展会在全局注册表里留下无主条目。
@@ -352,8 +363,9 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
 
 bool ExtensionService::isActivated(const QString &extensionId) const
 {
-    auto it = m_entries.find(extensionId);
-    return it != m_entries.end() && it->second.instance != nullptr;
+    // 以激活序表为准，而不是 instance 非空：无工厂纯声明扩展（IKZ621）激活后
+    // 没有 contribution 实例，但状态必须是 active。
+    return m_activatedOrder.contains(extensionId);
 }
 
 QStringList ExtensionService::getActivatedExtensions() const { return m_activatedOrder; }

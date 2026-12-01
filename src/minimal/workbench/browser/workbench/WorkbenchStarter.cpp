@@ -46,7 +46,8 @@ WorkbenchStarter::~WorkbenchStarter()
 bool WorkbenchStarter::registerExtension(const ExtensionDescription &description,
                                          std::function<IWorkbenchContribution *()> factory)
 {
-    if (description.identifier.isEmpty() || !factory)
+    // IKZ621：factory 可空（纯声明扩展只 mount contributes，激活时直接 active）。
+    if (description.identifier.isEmpty())
     {
         qWarning() << "[WorkbenchStarter] invalid extension registration:" << description.identifier;
         return false;

@@ -96,6 +96,12 @@ add_library(ps_gui OBJECT
     ../services/editor/browser/EditorService.h
     ../services/extensions/browser/ExtensionService.cpp
     ../services/extensions/browser/ExtensionService.h
+    # A0-M7d：外部扩展扫描 + 原生库加载（ps.native.v1，仅 QLibrary）。
+    ../services/extensions/common/ExtensionScanner.cpp
+    ../services/extensions/common/ExtensionScanner.h
+    ../services/extensions/common/ps_native_abi.h
+    ../services/extensions/browser/NativeExtensionLoader.cpp
+    ../services/extensions/browser/NativeExtensionLoader.h
     # 工作台内置视图声明/注册半：minimal 组合根启动时先声明容器与视图，再装 provider。
     parts/views/WorkbenchViewContributions.cpp
     parts/views/WorkbenchViewContributions.h
@@ -125,6 +131,7 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/browser
+    ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/common
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/settings/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/files/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/statusbar/browser

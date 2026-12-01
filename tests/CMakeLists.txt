@@ -97,6 +97,40 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_test_settings_qtest COMMAND ps_test_settings_qtest)
     set_tests_properties(ps_test_settings_qtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # === A0-M7d 原生外部扩展（IKZ621）===
+    # fixture 库：最小 native parser 示例 + 缺符号反例（MODULE = 运行时 dlopen，不链接）。
+    # 产物名跨平台/跨配置统一为 lib*.so（禁 Debug "d" 后缀、禁平台前缀/后缀差异），
+    # 与 checked-in 示例 manifest 的 main 文件名保持一致，CI 全矩阵可复用同一 manifest。
+    add_library(ps_fixture_native_sample MODULE native_ext/sample_parser_ext.cpp)
+    target_include_directories(ps_fixture_native_sample PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
+    set_target_properties(ps_fixture_native_sample PROPERTIES
+        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+
+    add_library(ps_fixture_native_nosym MODULE native_ext/no_symbol_ext.cpp)
+    target_include_directories(ps_fixture_native_nosym PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
+    set_target_properties(ps_fixture_native_nosym PROPERTIES
+        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+
+    # 对抗 fixture：vtable next 自环（评审阻断①回归——宿主必须 fail-closed 而非挂死）。
+    add_library(ps_fixture_native_cycle MODULE native_ext/cycle_chain_ext.cpp)
+    target_include_directories(ps_fixture_native_cycle PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
+    set_target_properties(ps_fixture_native_cycle PROPERTIES
+        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+
+    add_executable(ps_test_native_extensions test_native_extensions.cpp)
+    target_link_libraries(ps_test_native_extensions PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Core)
+    target_compile_definitions(ps_test_native_extensions PRIVATE
+        PS_FIXTURE_SAMPLE_LIB="$<TARGET_FILE:ps_fixture_native_sample>"
+        PS_FIXTURE_NOSYM_LIB="$<TARGET_FILE:ps_fixture_native_nosym>"
+        PS_FIXTURE_CYCLE_LIB="$<TARGET_FILE:ps_fixture_native_cycle>"
+        PS_NATIVE_EXT_SAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/native_ext/samples")
+    set_target_properties(ps_test_native_extensions PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+    add_test(NAME ps_native_extensions COMMAND ps_test_native_extensions)
+
     # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
     if(TARGET plotscope-minimal)
         add_test(NAME plotscope-minimal_smoke COMMAND plotscope-minimal --smoke)

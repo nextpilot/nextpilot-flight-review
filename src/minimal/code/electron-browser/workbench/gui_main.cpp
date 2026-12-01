@@ -16,6 +16,9 @@
 #include "ProductConfiguration.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/contrib/files/browser/FileExplorerContribution.h"
+#include "workbench/services/extensions/common/ExtensionDescription.h"
+#include "workbench/services/extensions/common/ExtensionScanner.h"
+#include "workbench/services/extensions/browser/NativeExtensionLoader.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -84,6 +87,89 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
 
 } // namespace
 
+// A0-M7d：外部扩展登记。--extensions-dir 指向的目录是权威来源（优先于环境变量）。
+// 扫描/校验诊断逐条 qWarning；候选扩展转 ExtensionDescription 登记：
+//   - 纯声明扩展：无工厂，注册期挂 contributes，激活直接 active（IKZ621 无工厂路径）；
+//   - native 扩展：工厂闭包惰性加载（激活期 dlopen），默认 onStartupFinished。
+static void registerExternalExtensions(nextpilot::plotscope::workbench::WorkbenchStarter &starter, const QString &root)
+{
+    using namespace nextpilot::plotscope::workbench;
+    const NativeScanReport report = scanNativeExtensions(root);
+    for (const ParseIssue &issue : report.issues)
+        qWarning().noquote() << "[extensions] issue:" << issue.keyPath << "-" << issue.message;
+    for (const NativeExtensionCandidate &cand : report.candidates)
+    {
+        ExtensionDescription desc;
+        desc.identifier = cand.identifier;
+        desc.name = cand.name;
+        desc.version = cand.version;
+        desc.isBuiltin = false;
+        desc.activationEvents = cand.activationEvents;
+        desc.contributes = cand.contributes;
+        if (cand.hasNative)
+        {
+            // native 扩展缺省激活事件时默认启动期加载，否则库永远不会被激活。
+            if (desc.activationEvents.isEmpty())
+                desc.activationEvents = {QStringLiteral("onStartupFinished")};
+            const QString libPath = cand.mainFilePath;
+            const QList<NativeProviderDecl> providers = cand.native.providers;
+            const QString id = cand.identifier;
+            starter.registerExtension(desc, [libPath, providers, id]() -> IWorkbenchContribution * {
+                const NativeLoadResult loaded = loadNativeProvider(libPath, providers);
+                if (!loaded.error.isEmpty())
+                {
+                    qWarning().noquote() << "[extensions]" << id << "native 加载失败:" << loaded.error;
+                    return nullptr; // 激活失败由 ExtensionService 记 skipped，不拖垮工作台
+                }
+                return new NativeProviderContribution(loaded.providers);
+            });
+        }
+        else
+        {
+            // 纯声明扩展与 native 一致：缺省激活事件默认 onStartupFinished，
+            // 否则 isActivated 永远为 false、状态语义不一致（IKZ621 评审阻断 C）。
+            if (desc.activationEvents.isEmpty())
+                desc.activationEvents = {QStringLiteral("onStartupFinished")};
+            starter.registerExtension(desc, {}); // 无工厂：纯声明扩展
+        }
+    }
+}
+
+// --list-extensions 判据输出：扫描/校验/加载结果逐行打印，供 CI 断言。恒退 0。
+static int listExtensions(const QString &root)
+{
+    using namespace nextpilot::plotscope::workbench;
+    const NativeScanReport report = scanNativeExtensions(root);
+    for (const QString &dir : report.scannedDirs)
+        std::printf("scanned %s\n", qPrintable(dir));
+    for (const ParseIssue &issue : report.issues)
+        std::printf("issue %s: %s\n", qPrintable(issue.keyPath), qPrintable(issue.message));
+    for (const NativeExtensionCandidate &cand : report.candidates)
+    {
+        if (!cand.hasNative)
+        {
+            std::printf("extension %s version=%s kind=declarative\n", qPrintable(cand.identifier),
+                        qPrintable(cand.version));
+            continue;
+        }
+        const NativeLoadResult loaded = loadNativeProvider(cand.mainFilePath, cand.native.providers);
+        if (loaded.error.isEmpty())
+        {
+            for (const NativeProvider &p : loaded.providers)
+                std::printf("extension %s version=%s kind=native provider=%s role-ok\n", qPrintable(cand.identifier),
+                            qPrintable(cand.version), qPrintable(p.providerId));
+        }
+        else
+        {
+            std::printf("extension %s version=%s kind=native load-error: %s\n", qPrintable(cand.identifier),
+                        qPrintable(cand.version), qPrintable(loaded.error));
+        }
+    }
+    std::printf("extensions: %d candidates: %d issues: %d\n", static_cast<int>(report.scannedDirs.size()),
+                static_cast<int>(report.candidates.size()), static_cast<int>(report.issues.size()));
+    return 0;
+}
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -103,9 +189,28 @@ int main(int argc, char *argv[])
     const QCommandLineOption contribOpt(QStringLiteral("contributions"),
                                         QStringLiteral("打印 views/customEditors 声明与 owner（业务 owner 必须为 0）"));
     parser.addOption(contribOpt);
+    // A0-M7d：外部扩展目录（权威来源，优先于 PS_EXTENSIONS_DIR 环境变量）与判据输出。
+    const QCommandLineOption extDirOpt(QStringLiteral("extensions-dir"), QStringLiteral("扫描并登记外部扩展目录"),
+                                       QStringLiteral("dir"));
+    parser.addOption(extDirOpt);
+    const QCommandLineOption listExtOpt(QStringLiteral("list-extensions"),
+                                        QStringLiteral("扫描 --extensions-dir 并打印扫描/校验/加载结果后退出"));
+    parser.addOption(listExtOpt);
     parser.addPositionalArgument(QStringLiteral("folder"), QStringLiteral("工作区文件夹；缺省当前目录"),
                                  QStringLiteral("[folder]"));
     parser.process(app);
+
+    const QString extRoot =
+        parser.isSet(extDirOpt) ? QDir::cleanPath(parser.value(extDirOpt)) : qEnvironmentVariable("PS_EXTENSIONS_DIR");
+    if (parser.isSet(listExtOpt))
+    {
+        if (extRoot.isEmpty())
+        {
+            std::fprintf(stderr, "--list-extensions 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
+            return 2;
+        }
+        return listExtensions(extRoot);
+    }
 
     const QStringList folders = parser.positionalArguments();
     spec.workspaceFolder = folders.isEmpty() ? QDir::currentPath() : QFileInfo(folders.first()).absoluteFilePath();
@@ -126,6 +231,8 @@ int main(int argc, char *argv[])
                               [folder = spec.workspaceFolder]() {
                                   return new nextpilot::plotscope::workbench::files::FileExplorerContribution(folder);
                               });
+    if (!extRoot.isEmpty())
+        registerExternalExtensions(starter, extRoot);
     starter.startup();
     auto *window = starter.workbench();
 

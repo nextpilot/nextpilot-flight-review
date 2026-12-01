@@ -1,0 +1,14 @@
+{
+  "id": "sample.native",
+  "name": "Sample Native Parser（最小 native 示例）",
+  "version": "0.1.0",
+  "main": "bin/${os}-${arch}/libps_fixture_native_sample.so",
+  "capabilities": {
+    "native": {
+      "abi": "ps.native.v1",
+      "providers": [
+        { "id": "sample.parser", "role": "parser" }
+      ]
+    }
+  }
+}
