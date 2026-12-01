@@ -323,9 +323,14 @@ include(cmake/SARibbonQwkDeploy.cmake)
 ########################################################
 # 自动化生成配置头文件
 ########################################################
+# 输出会回写源码树，而该文件在 vendoring 基线里是 CRLF（vendor.sha256 按
+# 入库字节计哈希）。不指定 NEWLINE_STYLE 时 CMake 只在 Windows 转 CRLF、
+# Linux 写出 LF，导致每次 configure 都把已跟踪文件改成整文件 diff。
+# 显式 DOS 让各平台产出一致，配合 .gitattributes 的 -text 锁死换行。
 configure_file (
   "${CMAKE_CURRENT_LIST_DIR}/src/SARibbonBar/SARibbonBarVersionInfo.h.in"
   "${CMAKE_CURRENT_LIST_DIR}/src/SARibbonBar/SARibbonBarVersionInfo.h"
+  NEWLINE_STYLE DOS
 )
 
 ##################################

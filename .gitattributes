@@ -1,6 +1,7 @@
 # 换行与文本属性（唯一口径）。
 #
-# 仓库里一律存 LF；检出时按平台转换，但"要被执行"的脚本必须保持 LF：
+# 除按上游基线锁死的少数生成文件外，仓库里一律存 LF；检出时按平台转换，
+# 但"要被执行"的脚本必须保持 LF：
 # Git for Windows 用自带的 sh 执行 .githooks，CRLF 的 shebang 会
 # bad interpreter: /usr/bin/env sh^M——同一份 hook 在 Linux 好好的，
 # 到 Windows 就炸，而且报错指向并不存在的解释器。
@@ -11,16 +12,20 @@
 
 .gitattributes text eol=lf
 .githooks/* text eol=lf
-.github/scripts/* text eol=lf
 *.sh text eol=lf
 *.bash text eol=lf
 *.py text eol=lf
-tools/ci/* text eol=lf
 
 # vendoring 台账必须保持 LF：清单是逐行解析的，CRLF 检出会把 \r 带进路径，
 # Windows 上 preflight 直接读错文件名。
 src/3rdparty/*/vendor.sha256 text eol=lf
 src/3rdparty/*/VENDOR.md text eol=lf
+
+# SARibbon 版本信息头由 configure_file 回写源码树，入库字节是 CRLF
+# （与上游 tarball 基线逐字节一致，vendor.sha256 就按该字节计哈希）。
+# 用 -text 锁死：既禁止 Git 归一化，也禁止 core.autocrlf 在 Windows 上
+# 改写换行——否则入库哈希会随检出环境漂移，vendoring 校验无故报错。
+src/3rdparty/saribbon/src/SARibbonBar/SARibbonBarVersionInfo.h -text
 
 # Windows 原生脚本用 CRLF：PowerShell 两种都认，但 cmd.exe 对纯 LF 不稳定。
 *.bat text eol=crlf
