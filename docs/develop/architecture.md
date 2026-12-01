@@ -105,3 +105,5 @@ src/
 ## 构建入口
 
 顶层 `CMakeLists.txt` 是薄壳：`project(PlotScope)` + `enable_testing()` + `add_subdirectory(src)` + `add_subdirectory(tests)` + 分层守卫。`src/CMakeLists.txt` 是构建事实源。详见[编译与构建](building.md)。
+
+C++ 标准只在目录级声明一次：`src/CMakeLists.txt` 与 `tests/CMakeLists.txt` 各一处 `CMAKE_CXX_STANDARD` / `CMAKE_CXX_STANDARD_REQUIRED` / `CMAKE_CXX_EXTENSIONS`，target 上不再重复写 `CXX_STANDARD`。
