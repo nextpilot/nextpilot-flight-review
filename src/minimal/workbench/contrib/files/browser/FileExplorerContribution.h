@@ -1,7 +1,6 @@
 #pragma once
 
 #include "workbench/common/contributions/IWorkbenchContribution.h"
-#include "workbench/services/extensions/common/ExtensionDescription.h"
 
 #include <memory>
 
@@ -10,10 +9,16 @@ class IDisposable;
 }
 namespace nextpilot::plotscope::workbench {
 class IEditorProvider;
+class IWorkbenchContributionsRegistry;
 class ViewRegistry;
 }
 
 namespace nextpilot::plotscope::workbench::files {
+
+// 对位 VSCode `files.contribution.ts` 的模块顶层自注册：files 是一个内置 workbench
+// contribution，经 `registerWorkbenchContribution` 在 BlockStartup（Starting）阶段装配。
+// 组合根只需调用本函数，不认识 FileExplorerContribution 具体类型、不写工厂。
+void registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder);
 
 // 内置文件资源管理器视图 id（对位 VSCode `workbench.explorer.fileView`）。
 QString fileExplorerViewId();
@@ -23,11 +28,8 @@ QString fileExplorerActivityId();
 QString fileExplorerContainerId();
 // 内置文本编辑器 viewType（对位 VSCode `workbench.editor.text`）。
 QString textEditorViewType();
-// 内置文件能力扩展 owner。
+// 内置文件能力 owner（workbench contribution id）。
 QString fileExplorerOwner();
-
-// 内置文件能力扩展描述：Activity/Sidebar/View/TextEditor 的唯一一份静态声明。
-ExtensionDescription fileExplorerExtension();
 
 // 只给 minimal 组合根使用的内置贡献：在工作区根上注册 File Explorer 视图 provider
 // 与文本编辑器 provider。完整产品不注册它，避免把 minimal 的文件能力带进业务产品。

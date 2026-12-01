@@ -43,7 +43,10 @@ nextpilot::plotscope::product::ProductConfiguration minimalProductConfiguration(
     spec.displayName = QStringLiteral("PlotScope Minimal");
     spec.version = QStringLiteral("0.1.0");
     // aboutText 留空：空工作台不带 PlotScope 的用途说明（19b——业务文案不随产品身份外溢）。
-    // defaultPanels 由入口追加内置 File Explorer；moduleIds 留空：不装载任何模块。
+    // defaultPanels 用 fileExplorerViewId() 保持 viewId 单一真源；文件能力
+    // 作为内置 workbench contribution 由组合根 import（见 main 中 registerFileExplorerContribution）。
+    spec.defaultPanels = {{nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true}};
+    // moduleIds 留空：不装载任何模块。
     return spec;
 }
 
@@ -214,7 +217,6 @@ int main(int argc, char *argv[])
 
     const QStringList folders = parser.positionalArguments();
     spec.workspaceFolder = folders.isEmpty() ? QDir::currentPath() : QFileInfo(folders.first()).absoluteFilePath();
-    spec.defaultPanels.append({nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true});
 
     const bool smoke = parser.isSet(smokeOpt);
     if (smoke)
@@ -227,10 +229,14 @@ int main(int argc, char *argv[])
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
     nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath);
-    starter.registerExtension(nextpilot::plotscope::workbench::files::fileExplorerExtension(),
-                              [folder = spec.workspaceFolder]() {
-                                  return new nextpilot::plotscope::workbench::files::FileExplorerContribution(folder);
-                              });
+
+    // 对位 VSCode workbench.desktop.main.ts 的 `import '.../files.contribution'`：
+    // 组合根触发内置 workbench contribution 的注册（模块内 registerWorkbenchContribution，
+    // BlockStartup/Starting 阶段）。入口不认识 FileExplorerContribution 具体类型、不写工厂；
+    // 装配细节（声明 + provider + 生命周期阶段）全在 files 模块内自包含。
+    nextpilot::plotscope::workbench::files::registerFileExplorerContribution(*starter.contributions(),
+                                                                             spec.workspaceFolder);
+
     if (!extRoot.isEmpty())
         registerExternalExtensions(starter, extRoot);
     starter.startup();

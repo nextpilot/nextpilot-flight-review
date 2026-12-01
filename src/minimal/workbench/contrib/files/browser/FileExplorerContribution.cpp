@@ -4,9 +4,11 @@
 #include "TextEditorProvider.h"
 
 #include "commands/ICommandService.h"
-#include "IViewsService.h"
 #include "WorkbenchServiceIds.h"
+#include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
+#include "workbench/common/contributions/LifecyclePhase.h"
 #include "workbench/common/views/ViewRegistry.h"
+#include "InstantiationService.h"
 
 #include <QDebug>
 #include <QWidget>
@@ -73,21 +75,27 @@ QString fileExplorerContainerId() { return QStringLiteral("workbench.explorer");
 QString textEditorViewType() { return QStringLiteral("workbench.editor.text"); }
 QString fileExplorerOwner() { return QString::fromLatin1(kOwner); }
 
-ExtensionDescription fileExplorerExtension()
+ContributesDoc fileExplorerContributes()
 {
-    ExtensionDescription description;
-    description.identifier = fileExplorerOwner();
-    description.name = QStringLiteral("内置文件资源管理器");
-    description.version = QStringLiteral("0.1.0");
-    description.activationEvents << QStringLiteral("onStartupFinished");
-
     ContributesDoc doc;
-    doc.owner = description.identifier;
+    doc.owner = fileExplorerOwner();
     doc.viewContainers << activityContainer() << sidebarContainer();
     doc.views << fileView();
     doc.customEditors << textEditor();
-    description.contributes = doc;
-    return description;
+    return doc;
+}
+
+void registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder)
+{
+    using nextpilot::plotscope::instantiation::SyncDescriptor;
+
+    // 对位 VSCode `registerWorkbenchContribution2(id, ctor, WorkbenchPhase.BlockStartup)`：
+    // files 是内置 workbench contribution，不是扩展。声明面与 provider 由 initialize 自包含，
+    // 组合根只调用本函数，不认识具体类型、不写工厂。descriptor 只用于延迟创建，不进服务容器。
+    contributions.registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([folder = workspaceFolder]() {
+                                                    return new FileExplorerContribution(folder);
+                                                }),
+                                                LifecyclePhase::Starting);
 }
 
 FileExplorerContribution::FileExplorerContribution(QString workspaceFolder)
@@ -99,16 +107,26 @@ FileExplorerContribution::~FileExplorerContribution() { dispose(); }
 
 void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::InstantiationService &services)
 {
-    auto *views = services.accessor().get(kViewsReadbackId);
+    // 对位 VSCode ExplorerViewletViewsContribution：声明面（views/customEditors）与运行层
+    // provider 由 contribution 自包含地挂进 views.registry。该表在组合根早期就绪，早于
+    // build——因此 contribution 走 BlockStartup(Starting) 阶段即可，稳定早于默认面板 openView。
     m_registry = services.accessor().get(kViewRegistryServiceId);
-    if (!views || !m_registry)
+    if (!m_registry)
     {
-        qWarning() << "files: 视图服务未就绪，File Explorer 不注册";
+        qWarning() << "files: views.registry 未就绪，File Explorer 不注册";
         return;
     }
 
     const QString owner = fileExplorerOwner();
-    const bool viewRegistered = views->registerViewProvider(
+    // 声明先于 provider：registerEditorProvider 要求 viewType 已声明。
+    // declare 失败（全局 id 冲突）即早退，避免 provider 已注册但声明缺失的不一致状态。
+    if (!m_registry->declare(fileExplorerContributes(), owner))
+    {
+        qWarning() << "files: 视图声明未登记（全局 id 冲突），File Explorer 不注册";
+        return;
+    }
+
+    const bool viewRegistered = m_registry->registerViewProvider(
         fileExplorerViewId(),
         [root = m_workspaceFolder](Workbench &workbench, ICommandService &, QWidget *parent) {
             return new FileExplorerView(workbench, root, parent);
@@ -128,7 +146,10 @@ void FileExplorerContribution::dispose()
     m_textRegistration.reset();
     m_textProvider.reset();
     if (m_registry)
+    {
         m_registry->unregisterOwner(fileExplorerOwner());
+        m_registry->undeclare(fileExplorerOwner());
+    }
     m_registry = nullptr;
 }
 

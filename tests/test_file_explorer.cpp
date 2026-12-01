@@ -181,9 +181,9 @@ int main(int argc, char **argv)
         nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
 
     nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, dir.filePath(QStringLiteral("settings.json")));
-    CHECK(starter.registerExtension(
-        nextpilot::plotscope::workbench::files::fileExplorerExtension(),
-        [root = dir.path()]() { return new nextpilot::plotscope::workbench::files::FileExplorerContribution(root); }));
+    // 对位 VSCode：files 走 workbench contribution 自注册（registerWorkbenchContribution /
+    // BlockStartup），而非扩展激活路径。组合根触发模块注册，不写工厂、不认识具体类型。
+    nextpilot::plotscope::workbench::files::registerFileExplorerContribution(*starter.contributions(), dir.path());
     starter.startup();
 
     auto *workbench = starter.workbench();
