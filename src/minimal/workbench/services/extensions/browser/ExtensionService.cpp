@@ -18,7 +18,10 @@ void registerContributedCommands(nextpilot::plotscope::instantiation::Instantiat
 {
     auto *commands = services.accessor().get(kCommandServiceId);
     if (!commands)
+    {
+        qWarning() << "[ExtensionService] ICommandService 不可用，跳过命令贡献:" << description.identifier;
         return;
+    }
 
     for (const ContributedCommand &declared : description.contributes.commands)
     {
@@ -180,6 +183,10 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
     }
     it->second.instance.reset();
     m_activatedOrder.removeAll(extensionId);
+    // 反激活语义是整批撤：manifest 写进命令表的元数据也要随之清掉，
+    // 否则命令面板会留下没有 handler 的悬空条目。
+    if (auto *commands = m_services.accessor().get(kCommandServiceId))
+        (void)commands->removeCommandMetadata(extensionId);
     return true;
 }
 

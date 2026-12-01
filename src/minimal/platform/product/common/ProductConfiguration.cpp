@@ -22,10 +22,11 @@ ProductConfiguration plotScopeProductConfiguration()
         // 完整产品默认停在数据集树：与 A2c 前按标题选中“数据源”的行为一致。
         {QStringLiteral("data.datasetTree"), QString(), true},
     };
+    // mod.report 的旧自注册入口已删除，新注册通道尚未接回；先不声明，
+    // 避免产品配置指向一个实际不会被装载的模块。
     spec.moduleIds = {
-        QStringLiteral("mod.data"),      QStringLiteral("mod.plot"),     QStringLiteral("mod.script"),
-        QStringLiteral("mod.protocol"),  QStringLiteral("mod.analysis"), QStringLiteral("mod.report"),
-        QStringLiteral("mod.workspace"),
+        QStringLiteral("mod.data"),     QStringLiteral("mod.plot"),     QStringLiteral("mod.script"),
+        QStringLiteral("mod.protocol"), QStringLiteral("mod.analysis"), QStringLiteral("mod.workspace"),
     };
     return spec;
 }
