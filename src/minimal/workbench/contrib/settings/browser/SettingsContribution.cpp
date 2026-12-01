@@ -46,9 +46,9 @@ void SettingsContribution::initialize(InstantiationService &services)
     views->declare(doc);
 
     m_configuration = std::make_shared<MinimalConfigurationService>(*configuration);
-    m_provider = new SettingsEditorProvider(m_configuration);
-    m_providerRegistration =
-        views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider, QStringLiteral("core.settings"));
+    m_provider = std::make_unique<SettingsEditorProvider>(m_configuration);
+    m_providerRegistration = views->registerEditorProvider(SettingsEditorProvider::viewType(), m_provider.get(),
+                                                           QStringLiteral("core.settings"));
     if (!m_providerRegistration)
         qWarning() << "[SettingsContribution] 设置 provider 注册失败";
 
@@ -82,9 +82,8 @@ void SettingsContribution::initialize(InstantiationService &services)
 
 void SettingsContribution::dispose()
 {
-    m_providerRegistration.reset();
-    delete m_provider;
-    m_provider = nullptr;
+    m_providerRegistration.reset(); // 先从 registry 移除借用引用
+    m_provider.reset();             // 再销毁 provider，避免裸指针悬空
     m_configuration.reset();
 }
 

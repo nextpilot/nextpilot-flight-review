@@ -64,14 +64,17 @@ public:
     QString layerHintOf(const QString &key) const;
 
 private:
-    void rebuild();     // 按目录选择 + 搜索 + Modified 过滤重建属性表
-    void rebuildJson(); // 重建 JSON 视图文本
+    void rebuild();                    // 按目录选择 + 搜索 + Modified 过滤重建属性表
+    void resetFiltersWithoutRebuild(); // 清搜索与目录且不触发中间态 rebuild
+    void rebuildJson();                // 重建 JSON 视图文本
     bool matchesFilter(const ConfigurationProperty &prop) const;
     bool isModified(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 
     std::shared_ptr<IConfigurationService> m_svc;
     QHash<QString, QString> m_ownerTitleByKey;
+    QHash<QString, bool> m_modifiedByKey;
+    bool m_rebuilding = false;
 
     QLineEdit *m_search = nullptr;
     QCheckBox *m_modifiedOnly = nullptr;

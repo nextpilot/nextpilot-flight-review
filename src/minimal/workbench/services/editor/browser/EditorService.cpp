@@ -33,11 +33,16 @@ QWidget *EditorService::openEditor(const QString &viewType, const ResourceRef &r
 
     // 同一 ResourceRef 复用同页签：先查资源键，再决定是否让 provider 新建。
     const QString refKey = ref.uri + QLatin1Char('\n') + ref.mime;
-    if (QPointer<QWidget> existing = m_openByRef.value(refKey); !existing.isNull())
+    auto existing = m_openByRef.find(refKey);
+    if (existing != m_openByRef.end())
     {
-        if (m_layout)
-            m_layout->focusPanel(existing);
-        return existing;
+        if (!existing->isNull())
+        {
+            if (m_layout)
+                m_layout->focusPanel(*existing);
+            return *existing;
+        }
+        m_openByRef.erase(existing); // 页签已销毁：顺手清理过期键，避免 map 只增不减
     }
 
     QWidget *widget = provider->createEditor(ref, parent);

@@ -138,6 +138,14 @@ void SettingsEditorWidget::refresh()
         rebuildJson();
 }
 
+void SettingsEditorWidget::resetFiltersWithoutRebuild()
+{
+    const QSignalBlocker blockSearch(m_search);
+    const QSignalBlocker blockToc(m_toc);
+    m_search->clear();
+    m_toc->setCurrentRow(0);
+}
+
 bool SettingsEditorWidget::focusSection(const QString &section)
 {
     const QString group = section.trimmed();
@@ -178,12 +186,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
         m_focusKeys = matchedKeys;
         // 聚焦时清掉搜索框，避免旧的 key 子串把分组内的项也滤掉；目录回「全部」。
         // 两个控件都会触发 rebuild，屏蔽信号后只保留末尾一次全量重建。
-        {
-            const QSignalBlocker blockSearch(m_search);
-            const QSignalBlocker blockToc(m_toc);
-            m_search->clear();
-            m_toc->setCurrentRow(0);
-        }
+        resetFiltersWithoutRebuild();
         m_focusDiagnostic = QStringLiteral("已聚焦分组：%1").arg(matchedTitle);
     }
     else
@@ -191,12 +194,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
         // 无命中：退回全屏列表，并给出诊断——绝不静默吞掉 section。
         m_focusCategory.clear();
         m_focusKeys.clear();
-        {
-            const QSignalBlocker blockSearch(m_search);
-            const QSignalBlocker blockToc(m_toc);
-            m_search->clear();
-            m_toc->setCurrentRow(0);
-        }
+        resetFiltersWithoutRebuild();
         m_focusDiagnostic = QStringLiteral("未找到设置分组「%1」，已显示全部").arg(group);
     }
     rebuild();
@@ -253,17 +251,25 @@ bool SettingsEditorWidget::matchesFilter(const ConfigurationProperty &prop) cons
             return false;
     }
     // Modified 过滤：只显示改过的项。
-    if (m_modifiedOnly->isChecked() && !isModified(prop.key))
+    if (m_modifiedOnly->isChecked() && !m_modifiedByKey.value(prop.key, false))
         return false;
     return true;
 }
 
 void SettingsEditorWidget::rebuild()
 {
-    // 整表重建用 takeWidget 一次性换掉宿主：旧宿主连同全部行控件一起 deleteLater，
-    // 不会出现“只 delete 布局、子控件变孤儿”的泄漏；也不在当前信号栈里同步销毁 sender。
+    if (m_rebuilding)
+        return;
+    m_rebuilding = true;
+    // 整表重建用 takeWidget 一次性换掉宿主：旧宿主连同全部行控件一起 deleteLater。
+    // 先断开旧行到本控件的信号，避免 deleteLater 前仍有排队回调打到新表。
     if (auto *oldHost = m_scroll->takeWidget())
+    {
+        const auto children = oldHost->findChildren<QObject *>();
+        for (QObject *child : children)
+            QObject::disconnect(child, nullptr, this, nullptr);
         oldHost->deleteLater();
+    }
     auto *formHost = new QWidget;
     m_scroll->setWidget(formHost);
     auto *form = new QFormLayout(formHost);
@@ -279,6 +285,7 @@ void SettingsEditorWidget::rebuild()
     };
     const auto configs = m_svc->configurations();
     m_ownerTitleByKey.clear();
+    m_modifiedByKey.clear();
     QList<Entry> entries;
     for (const auto &cfg : configs)
     {
@@ -286,6 +293,7 @@ void SettingsEditorWidget::rebuild()
         {
             entries.append(Entry{prop});
             m_ownerTitleByKey.insert(prop.key, cfg.title);
+            m_modifiedByKey.insert(prop.key, isModified(prop.key));
         }
     }
     std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
@@ -313,7 +321,7 @@ void SettingsEditorWidget::rebuild()
             auto *lay = new QHBoxLayout(row);
             lay->setContentsMargins(0, 0, 0, 0);
 
-            auto *keyLabel = new QLabel(rowTitle(prop.key, isModified(prop.key)), row);
+            auto *keyLabel = new QLabel(rowTitle(prop.key, m_modifiedByKey.value(prop.key, false)), row);
             keyLabel->setToolTip(prop.description.isEmpty() ? prop.markdownDescription : prop.description);
             lay->addWidget(keyLabel, 0);
 
@@ -397,7 +405,7 @@ void SettingsEditorWidget::rebuild()
                 {
                     if (row.key != key)
                         continue;
-                    row.modifiedMarked = isModified(key);
+                    row.modifiedMarked = m_modifiedByKey.value(key, isModified(key));
                     row.keyLabel->setText(rowTitle(key, row.modifiedMarked));
                     row.sourceLabel->setText(firstSetLayer(key));
                     if (m_modifiedOnly->isChecked())
@@ -410,12 +418,13 @@ void SettingsEditorWidget::rebuild()
             lay->addWidget(resetBtn);
 
             form->addRow(row);
-            m_rows.append(Row{prop.key, row, src, keyLabel, isModified(prop.key)});
+            m_rows.append(Row{prop.key, row, src, keyLabel, m_modifiedByKey.value(prop.key, false)});
             row->setVisible(visible);
             if (visible && currentHeader)
                 currentHeader->setHidden(false);
         }
     }
+    m_rebuilding = false;
 }
 
 void SettingsEditorWidget::rebuildJson()

@@ -27,7 +27,7 @@ public:
 
 private:
     std::shared_ptr<nextpilot::plotscope::workbench::IConfigurationService> m_configuration;
-    nextpilot::plotscope::workbench::IEditorProvider *m_provider = nullptr;
+    std::unique_ptr<nextpilot::plotscope::workbench::IEditorProvider> m_provider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_providerRegistration;
 };
 
