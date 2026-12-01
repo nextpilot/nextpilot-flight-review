@@ -89,7 +89,7 @@ def main() -> int:
         tail(minimal_log, 30)
         return 1
 
-    minimal_bin = WORK / "src/code/electron-browser/workbench/plotscope-minimal"
+    minimal_bin = WORK / "src/minimal/code/plotscope-minimal"
     if (minimal_bin.parent / f"{minimal_bin.name}.exe").is_file():
         minimal_bin = minimal_bin.parent / f"{minimal_bin.name}.exe"
     run_log = TMP / "ps_arch_minimal_run.log"

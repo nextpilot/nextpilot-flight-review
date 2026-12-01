@@ -37,13 +37,13 @@
 
 ## 1. 现状要点
 
-| 条目     | 事实                                                                                                                                                                                                                              |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 单工程   | 仓库顶层薄壳 CMakeLists 只做 `project(PlotScope)` + 守卫 + `add_subdirectory`；`src/` 为唯一工程                                                                                                                                  |
-| 物理布局 | `base/`（无依赖地基）、`platform/`（服务层，Rust 内核在 `platform/dataset/kernel`）、`workbench/`（工作台：browser/services/contrib）、`code/`（组合根 + node/electron-browser 两个入口面）；`tests/`、`cmake/`、`deps/` 在仓库根 |
-| 格式通路 | 每种格式只有一份解析器实现，统一走 SPI 管道（设计见 `ARCHITECTURE.md` §3.2/§3.7）                                                                                                                                                 |
-| 格式实作 | ulog / csv / pspx / apbin / blf / mdf4 / rosbag2 / can.asc 等已在 toolbox 领域包内                                                                                                                                                |
-| 测试基线 | ctest 35/35 全绿（Debug）                                                                                                                                                                                                         |
+| 条目     | 事实                                                                                                                                                                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 单工程   | 仓库顶层薄壳 CMakeLists 只做 `project(PlotScope)` + 守卫 + `add_subdirectory`；`src/` 为唯一工程                                                                                                                                                                                                    |
+| 物理布局 | `minimal/`（工作台骨架：`base`、`platform`、`workbench`，入口在 `minimal/code/electron-browser/workbench/gui_main.cpp` 与 `minimal/code/node/cli_main.cpp`）、`kernel/`（Rust 内核）、`contrib/`（业务贡献；`examples/hello` 为示例库）、`toolbox/`（工具箱）；`tests/`、`cmake/`、`deps/` 在仓库根 |
+| 格式通路 | 每种格式只有一份解析器实现，统一走 SPI 管道（设计见 `ARCHITECTURE.md` §3.2/§3.7）                                                                                                                                                                                                                   |
+| 格式实作 | ulog / csv / pspx / apbin / blf / mdf4 / rosbag2 / can.asc 等已在 toolbox 领域包内                                                                                                                                                                                                                  |
+| 测试基线 | ctest 35/35 全绿（Debug）                                                                                                                                                                                                                                                                           |
 
 ## 2. 待办问题清单
 

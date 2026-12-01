@@ -79,7 +79,10 @@ void HelloExtension::initialize(InstantiationService &services)
 - `Workbench` 只接收组合根建好的服务容器，不再自建容器，也不接收父容器注入。
 - `WorkbenchContributionsRegistry` 已落地，阶段为 `Starting / Ready / Restored / Eventually`。
 - `ExtensionService` 与 `IWorkbenchContribution` 已收回 minimal；`src/contrib/host` 已删除。
-- `src/contrib/examples/hello` 是第一个可运行扩展示例，单独 target `plotscope-hello`；
-  `plotscope-minimal` 保持零扩展。
+- `src/contrib/examples/hello` 是第一个扩展示例库（`ExtensionDescription + IWorkbenchContribution`），
+  不单独产出产品二进制；登记与激活链由 `tests/test_workbench_extensions.cpp` 覆盖。
+  `plotscope-minimal` 保持零扩展，GUI 入口只有 `src/minimal/code/electron-browser/workbench/gui_main.cpp`。
+- minimal headless CLI 入口在 `src/minimal/code/node/cli_main.cpp`；命令由
+  `node/cli_commands.cpp` 登记，入口不维护命令 switch，也不加载业务命令。
 - 下一步：把 `src/contrib` 的模块入口统一改成 `ExtensionDescription + IWorkbenchContribution`
   形态，再按需引入 `IExtensionContext`。

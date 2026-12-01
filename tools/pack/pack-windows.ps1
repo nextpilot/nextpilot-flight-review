@@ -38,8 +38,8 @@ function Find-First($candidates, $what) {
 # wrappers keep working unchanged.
 # MSVC multi-config puts binaries under Release\; Ninja single-config uses the target dir directly.
 $bin = Find-First @(
-    "$BuildDir\src\code\electron-browser\workbench\Release\plotscope-minimal.exe",
-    "$BuildDir\src\code\electron-browser\workbench\plotscope-minimal.exe"
+    "$BuildDir\src\minimal\code\Release\plotscope-minimal.exe",
+    "$BuildDir\src\minimal\code\plotscope-minimal.exe"
 ) "plotscope-minimal.exe"
 $gui = $bin
 $cli = $bin

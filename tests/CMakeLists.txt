@@ -102,9 +102,8 @@ if(PS_WORKBENCH_ONLY)
         add_test(NAME plotscope-minimal_smoke COMMAND plotscope-minimal --smoke)
         set_tests_properties(plotscope-minimal_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endif()
-    if(TARGET plotscope-hello)
-        add_test(NAME ps_hello_smoke COMMAND plotscope-hello --smoke)
-        set_tests_properties(ps_hello_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    if(TARGET plotscope-minimal-cli)
+        add_test(NAME plotscope-minimal-cli_version COMMAND plotscope-minimal-cli --version)
     endif()
 
     # 内置 File Explorer：声明、QFileSystemModel 根、文本打开与无匹配诊断。

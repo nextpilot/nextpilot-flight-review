@@ -37,7 +37,7 @@ option(PS_WORKBENCH_ONLY "只构建工作台（不含数据/绘图/协议/脚本
 if(NOT PS_WORKBENCH_ONLY)
   message(FATAL_ERROR
     "PS_WORKBENCH_ONLY=OFF 暂不可用：完整产品入口已删除，等待按 VSCode 贡献模型重建。"
-    " 当前只支持 PS_WORKBENCH_ONLY=ON（plotscope-minimal / plotscope-hello）。")
+    " 当前只支持 PS_WORKBENCH_ONLY=ON（plotscope-minimal / plotscope-minimal-cli）。")
 endif()
 
 # === Rust kernel（数据地基，仅完整产品需要）===
@@ -261,13 +261,11 @@ target_link_libraries(ps_minimal INTERFACE
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)
 
-# 扩展示例：只依赖 ps_minimal 的公开面，不链任何业务模块。
+# 扩展示例：只依赖 ps_minimal 的公开面，不链任何业务模块；不产出独立产品二进制。
 add_subdirectory(contrib/examples/hello)
 
-# 最小发行体入口按 VSCode 布局放在 code/electron-browser/workbench。
-# 旧 product 层（App / assembly / electron / node / mcp / diag）已删除，
-# 完整产品后续只按 VSCode 贡献契约重建，不再经 product 旧契约。
-add_subdirectory(code/electron-browser/workbench)
+# 最小发行体入口只依赖 minimal 自身：产品入口在 minimal/code（GUI/CLI 两个 target），顶层 code/ 已删除。
+add_subdirectory(minimal/code)
 # 空工作台独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
 # 装配层工具 / 基准产物（可链模块与工具箱）——工作台模式下业务模块不存在，bench 无从链接，
 # 同样不进构建；接入扩展时随最后一个模块一起回来。

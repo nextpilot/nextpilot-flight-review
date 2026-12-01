@@ -46,7 +46,7 @@ class ToolsLayoutTest(unittest.TestCase):
     def test_detect_minimal_product(self):
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp)
-            minimal = build / "src/code/electron-browser/workbench/plotscope-minimal"
+            minimal = build / "src/minimal/code/plotscope-minimal"
             minimal.parent.mkdir(parents=True)
             minimal.touch()
             bins = product_bins.detect(build)

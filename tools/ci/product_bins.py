@@ -38,7 +38,7 @@ def _existing(path: Path) -> str | None:
 
 def detect(build_dir: Path) -> ProductBins:
     root = build_dir.expanduser().resolve()
-    minimal = _existing(root / "src/code/electron-browser/workbench/plotscope-minimal")
+    minimal = _existing(root / "src/minimal/code/plotscope-minimal")
     if minimal:
         return ProductBins("minimal", minimal, minimal, headless_arg="--contributions")
     raise FileNotFoundError(f"未找到产品二进制：{root}")
