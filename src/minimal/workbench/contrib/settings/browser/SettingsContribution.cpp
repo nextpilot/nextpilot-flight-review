@@ -95,6 +95,8 @@ void SettingsContribution::initialize(InstantiationService &services)
         // provider 失败不能留下已 declare 的半套状态；回滚声明后不再注册命令。
         views->undeclare(owner);
         m_provider.reset();
+        m_registry = nullptr;
+        m_commands = nullptr;
         qWarning() << "[SettingsContribution] 设置 provider 注册失败，已回滚声明";
         return;
     }
