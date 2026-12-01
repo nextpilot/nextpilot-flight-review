@@ -18,4 +18,4 @@ add_library(ps_recording STATIC
 )
 target_include_directories(ps_recording PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_recording PUBLIC ps_context Qt6::Core Qt6::Network)
-set_target_properties(ps_recording PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_recording PROPERTIES AUTOMOC ON)

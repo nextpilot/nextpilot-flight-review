@@ -84,4 +84,4 @@ target_link_libraries(ps_contrib_plot_gui PUBLIC
     ps_gui_theme
     ps_widgets
     Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_contrib_plot_gui PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_plot_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

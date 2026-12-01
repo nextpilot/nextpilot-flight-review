@@ -22,4 +22,4 @@ target_include_directories(ps_contrib_protocol_gui PUBLIC ${CMAKE_CURRENT_SOURCE
 target_link_libraries(ps_contrib_protocol_gui PUBLIC
     ps_workbench ps_context ps_actions ps_contributions ps_views ps_parser ps_intent ps_protocol
     ps_gui_theme ps_widgets Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_contrib_protocol_gui PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_protocol_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

@@ -10,4 +10,4 @@ add_library(ps_business_registry STATIC
 )
 target_include_directories(ps_business_registry PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_business_registry PUBLIC Qt6::Core ps_foundation)
-set_target_properties(ps_business_registry PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
+set_target_properties(ps_business_registry PROPERTIES AUTOMOC ON)

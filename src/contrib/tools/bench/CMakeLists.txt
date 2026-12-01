@@ -10,4 +10,4 @@ target_link_libraries(plotscope-gui-bench PRIVATE
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
     ps_workbench_actions ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(plotscope-gui-bench PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(plotscope-gui-bench PROPERTIES AUTOMOC ON)

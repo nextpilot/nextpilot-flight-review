@@ -7,7 +7,7 @@ add_library(ps_contrib_workspace OBJECT
 )
 target_include_directories(ps_contrib_workspace PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_contrib_workspace PUBLIC ps_workbench_actions PRIVATE ps_minimal)
-set_target_properties(ps_contrib_workspace PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_workspace PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 呈现层（工作区预设的 GUI 交互）：单独一个产物，只被 GUI 链接。
 add_subdirectory(gui)

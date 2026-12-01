@@ -19,7 +19,6 @@ target_include_directories(ps_test_framework INTERFACE ${PS_DOCTEST_INCLUDE_DIR}
 # 只 include 头。这样多个测试文件能编进同一个可执行文件——按依赖闭包合并的前提。
 add_library(ps_test_main STATIC test_main.cpp)
 target_link_libraries(ps_test_main PUBLIC ps_test_framework)
-set_target_properties(ps_test_main PROPERTIES CXX_STANDARD 17)
 
 # case 级 CTest 粒度：构建后跑 --list-test-cases，每个 TEST_CASE 注册一条记录。
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
@@ -36,25 +35,25 @@ if(PS_WORKBENCH_ONLY)
         ${CMAKE_SOURCE_DIR}/src/minimal/platform/actions/common
         ${CMAKE_SOURCE_DIR}/src/minimal/workbench/common)
     target_link_libraries(ps_test_actions PRIVATE ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON)
     add_test(NAME ps_actions COMMAND ps_test_actions)
     set_tests_properties(ps_actions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # ps_commands：when 语法 / 编译缓存 / 上下文覆盖 / 键位冲突。
     add_executable(ps_test_command test_command.cpp)
     target_link_libraries(ps_test_command PRIVATE ps_commands)
-    set_target_properties(ps_test_command PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_command PROPERTIES AUTOMOC ON)
     add_test(NAME ps_command COMMAND ps_test_command)
 
     # 贡献解析：contributes 纯解析，不依赖 contrib/host。
     add_executable(ps_test_contribution_parser test_contribution_parser.cpp)
     target_link_libraries(ps_test_contribution_parser PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-    set_target_properties(ps_test_contribution_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_contribution_parser PROPERTIES AUTOMOC ON)
     add_test(NAME ps_contribution_parser COMMAND ps_test_contribution_parser)
 
     add_executable(ps_test_instantiation test_instantiation.cpp)
     target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation ps_test_main Qt6::Core)
-    set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+    set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
     # A0-M7h：五个 platform 服务面契约验收（workspace/environment/notification/dialogs/telemetry）。
@@ -64,20 +63,20 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_platform_services PRIVATE
         ps_instantiation ps_workspace_service ps_environment_service ps_notification_service
         ps_dialogs_service ps_telemetry_service Qt6::Core)
-    set_target_properties(ps_test_platform_services PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+    set_target_properties(ps_test_platform_services PROPERTIES AUTOMOC OFF)
     add_test(NAME ps_platform_services COMMAND ps_test_platform_services)
 
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)
     target_link_libraries(ps_test_editor_part PRIVATE ps_gui ps_gui_theme Qt6::Widgets Qt6::Core)
-    set_target_properties(ps_test_editor_part PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_editor_part PROPERTIES AUTOMOC ON)
     add_test(NAME ps_editor_part COMMAND ps_test_editor_part)
     set_tests_properties(ps_editor_part PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # 主题服务：IThemeService 实例面 + 全局 QSS 不产第三方选择器。
     add_executable(ps_test_theme_service test_theme_service.cpp)
     target_link_libraries(ps_test_theme_service PRIVATE ps_gui_theme ps_configuration Qt6::Widgets Qt6::Core)
-    set_target_properties(ps_test_theme_service PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_theme_service PROPERTIES AUTOMOC ON)
     add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
     set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -85,7 +84,7 @@ if(PS_WORKBENCH_ONLY)
     add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
     target_link_libraries(ps_test_workbench_startup PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON)
     add_test(NAME ps_workbench_startup COMMAND ps_test_workbench_startup)
     set_tests_properties(ps_workbench_startup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -94,7 +93,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_workbench_extensions PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_contrib_examples_hello Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_workbench_extensions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_workbench_extensions PROPERTIES AUTOMOC ON)
     add_test(NAME ps_workbench_extensions COMMAND ps_test_workbench_extensions)
     set_tests_properties(ps_workbench_extensions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -103,7 +102,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_minimal_workbench PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON)
     add_test(NAME ps_minimal_workbench COMMAND ps_test_minimal_workbench)
     set_tests_properties(ps_minimal_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -112,7 +111,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_text_editor PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
-    set_target_properties(ps_test_text_editor PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_text_editor PROPERTIES AUTOMOC ON)
     add_test(NAME ps_text_editor COMMAND ps_test_text_editor)
     set_tests_properties(ps_text_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -121,7 +120,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_settings_qtest PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
-    set_target_properties(ps_test_settings_qtest PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_settings_qtest PROPERTIES AUTOMOC ON)
     add_test(NAME ps_test_settings_qtest COMMAND ps_test_settings_qtest)
     set_tests_properties(ps_test_settings_qtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -133,20 +132,20 @@ if(PS_WORKBENCH_ONLY)
     target_include_directories(ps_fixture_native_sample PRIVATE
         ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
     set_target_properties(ps_fixture_native_sample PROPERTIES
-        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+ PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
 
     add_library(ps_fixture_native_nosym MODULE native_ext/no_symbol_ext.cpp)
     target_include_directories(ps_fixture_native_nosym PRIVATE
         ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
     set_target_properties(ps_fixture_native_nosym PROPERTIES
-        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+ PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
 
     # 对抗 fixture：vtable next 自环（评审阻断①回归——宿主必须 fail-closed 而非挂死）。
     add_library(ps_fixture_native_cycle MODULE native_ext/cycle_chain_ext.cpp)
     target_include_directories(ps_fixture_native_cycle PRIVATE
         ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common)
     set_target_properties(ps_fixture_native_cycle PROPERTIES
-        CXX_STANDARD 17 PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
+ PREFIX "lib" SUFFIX ".so" DEBUG_POSTFIX "")
 
     add_executable(ps_test_native_extensions test_native_extensions.cpp)
     target_link_libraries(ps_test_native_extensions PRIVATE
@@ -156,7 +155,7 @@ if(PS_WORKBENCH_ONLY)
         PS_FIXTURE_NOSYM_LIB="$<TARGET_FILE:ps_fixture_native_nosym>"
         PS_FIXTURE_CYCLE_LIB="$<TARGET_FILE:ps_fixture_native_cycle>"
         PS_NATIVE_EXT_SAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/native_ext/samples")
-    set_target_properties(ps_test_native_extensions PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+    set_target_properties(ps_test_native_extensions PROPERTIES AUTOMOC OFF)
     add_test(NAME ps_native_extensions COMMAND ps_test_native_extensions)
 
     # 空工作台 / 扩展示例冒烟：offscreen 下启动；warning/critical/fatal 即非零退出。
@@ -174,7 +173,7 @@ if(PS_WORKBENCH_ONLY)
     target_link_libraries(ps_test_file_explorer PRIVATE
         ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
-    set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON)
     add_test(NAME ps_file_explorer COMMAND ps_test_file_explorer)
     set_tests_properties(ps_file_explorer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -205,7 +204,7 @@ endif()
 # 任何 Dataset 对 core 业务类型的反向依赖都会在此链接失败。
 add_executable(ps_test_dataset_standalone test_dataset_standalone.cpp)
 target_link_libraries(ps_test_dataset_standalone PRIVATE ps_dataset Qt6::Core)
-set_target_properties(ps_test_dataset_standalone PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_dataset_standalone PROPERTIES AUTOMOC ON)
 add_test(NAME ps_dataset_standalone COMMAND ps_test_dataset_standalone)
 
 # === M4 第 2 笔验收：MenuId / MenuRegistry / ActionBar ===
@@ -213,7 +212,7 @@ add_executable(ps_test_actions test_actions.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/workbench/browser/actions/ActionBar.cpp)
 target_include_directories(ps_test_actions PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal/workbench/browser)
 target_link_libraries(ps_test_actions PRIVATE ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON)
 add_test(NAME ps_actions COMMAND ps_test_actions)
 set_tests_properties(ps_actions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -221,14 +220,14 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_pa
 add_executable(ps_test_parser_catalog test_parser_catalog.cpp)
 # 需要真实解析器自注册进注册表：link OBJECT 库带进 CsvParser 等内置解析器 TU。
 target_link_libraries(ps_test_parser_catalog PRIVATE ps_context ps_toolbox_common Qt6::Core)
-set_target_properties(ps_test_parser_catalog PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_parser_catalog PROPERTIES AUTOMOC ON)
 add_test(NAME ps_parser_catalog COMMAND ps_test_parser_catalog)
 
 endif()
 
 add_executable(ps_test_persistent_state test_persistent_state.cpp)
 target_link_libraries(ps_test_persistent_state PRIVATE ps_context Qt6::Core)
-set_target_properties(ps_test_persistent_state PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_persistent_state PROPERTIES AUTOMOC ON)
 add_test(NAME ps_persistent_state COMMAND ps_test_persistent_state)
 
 # === DataTableModel 验收（2.2.2）：懒加载分页 + 百万行 <100ms ===
@@ -236,7 +235,7 @@ add_test(NAME ps_persistent_state COMMAND ps_test_persistent_state)
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_data_table）
 add_executable(ps_test_data_table test_data_table.cpp)
 target_link_libraries(ps_test_data_table PRIVATE ps_data_tablemodel ps_dataset Qt6::Core)
-set_target_properties(ps_test_data_table PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_data_table PROPERTIES AUTOMOC ON)
 add_test(NAME ps_data_table COMMAND ps_test_data_table)
 
 # === ps_command 验收（IKXGYH 基线 13）：when 白名单语法 / 编译缓存 / 三层作用域 / 键位冲突 ===
@@ -244,7 +243,7 @@ add_test(NAME ps_data_table COMMAND ps_test_data_table)
 endif()
 add_executable(ps_test_command test_command.cpp)
 target_link_libraries(ps_test_command PRIVATE ps_commands)
-set_target_properties(ps_test_command PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_command PROPERTIES AUTOMOC ON)
 add_test(NAME ps_command COMMAND ps_test_command)
 
 # === ps_actions ps_contributions ps_views 独立链接验收（B3）===
@@ -252,69 +251,69 @@ add_test(NAME ps_command COMMAND ps_test_command)
 # 任何注册表核对 core 业务类型/QWidget/Rust 的反向依赖都会在此编译或链接失败。
 add_executable(ps_test_registry_standalone test_registry_standalone.cpp)
 target_link_libraries(ps_test_registry_standalone PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_registry_standalone PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_registry_standalone PROPERTIES AUTOMOC ON)
 add_test(NAME ps_registry_standalone COMMAND ps_test_registry_standalone)
 
 # A8b-M1 贡献解析：只链 ps_actions ps_contributions ps_views + Qt6::Core，纯解析无副作用。
 add_executable(ps_test_contribution_parser test_contribution_parser.cpp)
 target_link_libraries(ps_test_contribution_parser PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_contribution_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_contribution_parser PROPERTIES AUTOMOC ON)
 add_test(NAME ps_contribution_parser COMMAND ps_test_contribution_parser)
 
 # A8b-M1 扩展注册表的 contributes 属性面：mount/unmount/owner 索引/整批撤回，只链 ps_actions ps_contributions ps_views。
 add_executable(ps_test_extension_contributions test_extension_contributions.cpp)
 target_link_libraries(ps_test_extension_contributions PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_extension_contributions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_extension_contributions PROPERTIES AUTOMOC ON)
 add_test(NAME ps_extension_contributions COMMAND ps_test_extension_contributions)
 
 # IConfigurationService：分层合并 / reset 单键 / unmount 残留诊断。
 # 链 ps_assembly（adapter 头文件内联）+ Qt6::Core；SettingsStore 内存态，不碰 GUI。
 add_executable(ps_test_configuration_service test_configuration_service.cpp)
 target_link_libraries(ps_test_configuration_service PRIVATE ps_assembly Qt6::Core)
-set_target_properties(ps_test_configuration_service PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_configuration_service PROPERTIES AUTOMOC ON)
 add_test(NAME ps_configuration_service COMMAND ps_test_configuration_service)
 
 # A8b-M1 扩展扫描：扫目录读 manifest.json，只登记 contributes，不链 GUI/toolbox。
 add_executable(ps_test_extension_scanner test_extension_scanner.cpp)
 target_link_libraries(ps_test_extension_scanner PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_extension_scanner PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_extension_scanner PROPERTIES AUTOMOC ON)
 add_test(NAME ps_extension_scanner COMMAND ps_test_extension_scanner)
 
 # A8b-M2 视图注册表：视图声明 + registerViewProvider + unmount 整批撤，只链 ps_actions ps_contributions ps_views。
 add_executable(ps_test_view_registry test_view_registry.cpp)
 target_link_libraries(ps_test_view_registry PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_view_registry PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_view_registry PROPERTIES AUTOMOC ON)
 add_test(NAME ps_view_registry COMMAND ps_test_view_registry)
 
 # A8b-M2 契约面：ISubscriptions/SubscriptionBag（补建 M1 e0 欠账接口）。
 add_executable(ps_test_subscriptions test_subscriptions.cpp)
 target_link_libraries(ps_test_subscriptions PRIVATE ps_workbench Qt6::Core)
-set_target_properties(ps_test_subscriptions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_subscriptions PROPERTIES AUTOMOC ON)
 add_test(NAME ps_subscriptions COMMAND ps_test_subscriptions)
 
 # 验收 4：面板引用启动期校验（A2d 第②步后两源：Activity panelTypes+centralPanel /
 # 产品 defaultPanels）；负向用例故意声明不存在的面板类型，断言校验器真的报错。
 add_executable(ps_test_panel_ref test_panel_ref.cpp)
 target_link_libraries(ps_test_panel_ref PRIVATE ps_product Qt6::Core)
-set_target_properties(ps_test_panel_ref PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_panel_ref PROPERTIES AUTOMOC ON)
 add_test(NAME ps_panel_ref COMMAND ps_test_panel_ref)
 
 # 意图契约独立验收：只链 ps_intent + foundation + Qt Core，不链 ps_context。
 add_executable(ps_test_intent_standalone test_intent_standalone.cpp)
 target_link_libraries(ps_test_intent_standalone PRIVATE ps_intent ps_foundation Qt6::Core)
-set_target_properties(ps_test_intent_standalone PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_intent_standalone PROPERTIES AUTOMOC ON)
 add_test(NAME ps_intent_standalone COMMAND ps_test_intent_standalone)
 
 # schema 契约独立验收：只链 ps_uischema + foundation + Qt Core（headless，不拉 Widgets）。
 add_executable(ps_test_uischema_standalone test_uischema_standalone.cpp)
 target_link_libraries(ps_test_uischema_standalone PRIVATE ps_uischema ps_foundation Qt6::Core)
-set_target_properties(ps_test_uischema_standalone PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_uischema_standalone PROPERTIES AUTOMOC ON)
 add_test(NAME ps_uischema_standalone COMMAND ps_test_uischema_standalone)
 
 # TransformParam -> ParamSpec 适配链路验收（headless，链 core 但不拉 GUI）。
 add_executable(ps_test_transform_adapter test_transform_adapter.cpp)
 target_link_libraries(ps_test_transform_adapter PRIVATE ps_context ps_uischema Qt6::Core)
-set_target_properties(ps_test_transform_adapter PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_transform_adapter PROPERTIES AUTOMOC ON)
 add_test(NAME ps_transform_adapter COMMAND ps_test_transform_adapter)
 
 # B8-a：Lua 脚本库 describe() 加载器验收（headless，链 script 模块 + core + foundation）。
@@ -322,7 +321,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_lu
 add_executable(ps_test_lua_script_library test_lua_script_library.cpp)
 target_link_libraries(ps_test_lua_script_library PRIVATE
     ps_contrib_scripting ps_context ps_uischema ps_foundation Qt6::Core)
-set_target_properties(ps_test_lua_script_library PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_lua_script_library PROPERTIES AUTOMOC ON)
 add_test(NAME ps_lua_script_library COMMAND ps_test_lua_script_library)
 
 # M2.1：LuaEngine REPL 求值 + 输出 sink 验收（headless）。
@@ -332,7 +331,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_lu
 add_executable(ps_test_lua_engine test_lua_engine.cpp)
 target_link_libraries(ps_test_lua_engine PRIVATE
     ps_contrib_scripting ps_context ps_foundation Qt6::Core)
-set_target_properties(ps_test_lua_engine PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_lua_engine PROPERTIES AUTOMOC ON)
 add_test(NAME ps_lua_engine COMMAND ps_test_lua_engine)
 
 # 有状态 Lua 过滤器引擎验收（headless，对齐 PJ4 FilterClass 契约）。
@@ -342,7 +341,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_fi
 add_executable(ps_test_filter_engine test_filter_engine.cpp)
 target_link_libraries(ps_test_filter_engine PRIVATE
     ps_contrib_scripting ps_context ps_foundation Qt6::Core)
-set_target_properties(ps_test_filter_engine PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_filter_engine PROPERTIES AUTOMOC ON)
 add_test(NAME ps_filter_engine COMMAND ps_test_filter_engine)
 
 # 内置过滤器库 golden 验收（12 个 bundled Luau 过滤器，对齐 PJ4 builtin_golden_test）。
@@ -352,7 +351,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_fi
 add_executable(ps_test_filter_catalogue test_filter_catalogue.cpp)
 target_link_libraries(ps_test_filter_catalogue PRIVATE
     ps_contrib_scripting ps_context ps_foundation Qt6::Core)
-set_target_properties(ps_test_filter_catalogue PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_filter_catalogue PROPERTIES AUTOMOC ON)
 add_test(NAME ps_filter_catalogue COMMAND ps_test_filter_catalogue)
 
 # Marker 规则引擎 golden 验收（对齐 PJ4 marker_engine_test.cpp 的 DSL 语义）。
@@ -362,7 +361,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_ma
 add_executable(ps_test_marker_engine test_marker_engine.cpp)
 target_link_libraries(ps_test_marker_engine PRIVATE
     ps_contrib_scripting ps_context ps_foundation Qt6::Core)
-set_target_properties(ps_test_marker_engine PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_marker_engine PROPERTIES AUTOMOC ON)
 add_test(NAME ps_marker_engine COMMAND ps_test_marker_engine)
 
 # M2.6 Python 子进程桥（headless）：eval/崩溃隔离/超时强杀/shm 基准/写回 v2。
@@ -377,7 +376,7 @@ target_link_libraries(ps_test_python PRIVATE
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # ps_app 已包含 App.cpp 且只编译一次；这里只链接，不再重复吃源码
     ps_app ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_python PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_python PROPERTIES AUTOMOC ON)
 add_test(NAME ps_python COMMAND ps_test_python)
 
 # M2.4 批量处理验收（headless，走真实执行路径）：
@@ -391,7 +390,7 @@ target_link_libraries(ps_test_batch PRIVATE
     ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_batch PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_batch PROPERTIES AUTOMOC ON)
 add_test(NAME ps_batch COMMAND ps_test_batch)
 
 # M2.8：RegistryNode/RegistryTree 机制验收（上树/摘树/kind 查找/信号/树隔离）
@@ -405,7 +404,7 @@ target_link_libraries(ps_test_registry_node PRIVATE
     ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_actions ps_contributions ps_views ps_app ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_registry_node PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_registry_node PROPERTIES AUTOMOC ON)
 add_test(NAME ps_actions ps_contributions ps_views_node COMMAND ps_test_registry_node)
 
 # 状态视图 golden 验收（对齐 PJ4 StateColors/StateSeriesAdapter/StateTransitionsView）。
@@ -415,7 +414,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_st
 add_executable(ps_test_state_view test_state_view.cpp)
 target_link_libraries(ps_test_state_view PRIVATE
     fastplot Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_state_view PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_state_view PROPERTIES AUTOMOC ON)
 add_test(NAME ps_state_view COMMAND ps_test_state_view)
 set_tests_properties(ps_state_view PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -425,7 +424,7 @@ endif()
 add_executable(ps_test_transform_field test_transform_field.cpp)
 target_link_libraries(ps_test_transform_field PRIVATE
     ps_widgets ps_context ps_uischema_widgets Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_transform_field PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_transform_field PROPERTIES AUTOMOC ON)
 add_test(NAME ps_transform_field COMMAND ps_test_transform_field)
 set_tests_properties(ps_transform_field PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -437,7 +436,7 @@ target_link_libraries(ps_test_protocol PRIVATE
     ps_protocol ps_toolbox_common ps_host ps_context ps_recording Qt6::Core)
 target_compile_definitions(ps_test_protocol PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_protocol PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_protocol PROPERTIES AUTOMOC ON)
 add_test(NAME ps_protocol COMMAND ps_test_protocol)
 # 含性能断言（设计 §9.7 第1条：单轮解析 ≤ 5ms）。该断言度量的是单轮最坏耗时，
 # 与并行调度强相关：-j4 下其他测试抢 CPU 时最坏轮次会被拉长到 5ms 以上而误红
@@ -453,7 +452,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_pr
 add_executable(ps_test_protocol_module test_protocol_module.cpp)
 target_link_libraries(ps_test_protocol_module PRIVATE
     ps_contrib_protocol ps_protocol ps_host ps_context ps_foundation Qt6::Core)
-set_target_properties(ps_test_protocol_module PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_protocol_module PROPERTIES AUTOMOC ON)
 add_test(NAME ps_protocol_module COMMAND ps_test_protocol_module)
 
 endif()
@@ -465,7 +464,7 @@ target_link_libraries(ps_test_architecture PRIVATE
     ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_architecture PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_architecture PROPERTIES AUTOMOC ON)
 # D18a 归属断言需要源码根（ctest 的 cwd 是 build 目录，__FILE__ 不可靠）。
 target_compile_definitions(ps_test_architecture PRIVATE PS_TEST_SRC_ROOT="${CMAKE_SOURCE_DIR}")
 add_test(NAME ps_architecture COMMAND ps_test_architecture)
@@ -481,7 +480,7 @@ target_link_libraries(ps_test_transform PRIVATE
     ps_contrib_dataset ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_analysis ps_contrib_report ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_transform PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_transform PROPERTIES AUTOMOC ON)
 add_test(NAME ps_transform COMMAND ps_test_transform)
 
 # === GUI 契约测试 ===
@@ -501,7 +500,7 @@ target_link_libraries(ps_ui_driver PRIVATE
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
-set_target_properties(ps_ui_driver PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_ui_driver PROPERTIES AUTOMOC ON)
 
 # === 工作台基线契约（Step 1）：不链任何业务模块/工具箱 ===
 # 装配清单里一个业务目标都不出现；工作台若偷偷依赖业务，本目标编译即失败。
@@ -522,7 +521,7 @@ target_link_libraries(ps_test_gui_data PRIVATE
     ps_contrib_dataset ps_contrib_dataset_gui ps_toolbox_common
     ps_app ps_assembly ps_host ps_context ps_command ps_actions ps_contributions ps_views
     Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_gui_data PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_gui_data PROPERTIES AUTOMOC ON)
 add_test(NAME ps_gui_data COMMAND ps_test_gui_data)
 set_tests_properties(ps_gui_data PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -548,7 +547,7 @@ target_link_libraries(ps_test_gui PRIVATE
 # 因为"数据集归属哪个源"只有走摄取管道才会产生——直接往仓库塞数据集测不到。
 target_compile_definitions(ps_test_gui PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_gui PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_gui PROPERTIES AUTOMOC ON)
 # offscreen 平台插件：无显示环境（CI）也能跑。
 add_test(NAME ps_gui COMMAND ps_test_gui)
 set_tests_properties(ps_gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -564,7 +563,7 @@ target_include_directories(ps_test_cmd_ext PRIVATE
 target_link_libraries(ps_test_cmd_ext PRIVATE
     ps_gui ps_gui_theme ps_widgets
     ps_app ps_assembly ps_host ps_context ps_command ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_cmd_ext PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_cmd_ext PROPERTIES AUTOMOC ON)
 # 测试要知道自己跑在哪种构建里：工作台模式下 workbench.action.openSettings 一类链路
 # 依赖业务模块（settings）提供的 handler，整段不适用。
 if(PS_WORKBENCH_ONLY)
@@ -585,7 +584,7 @@ target_link_libraries(ps_test_pipeline PRIVATE
     ps_recording
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_host ps_context ps_recording Qt6::Core)
-set_target_properties(ps_test_pipeline PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_pipeline PROPERTIES AUTOMOC ON)
 add_test(NAME ps_pipeline COMMAND ps_test_pipeline)
 
 # === fastplot 绘图库契约测试 ===
@@ -595,7 +594,7 @@ endif()
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（fastplot_test）
 add_executable(fastplot_test test_fastplot.cpp)
 target_link_libraries(fastplot_test PRIVATE fastplot Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(fastplot_test PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(fastplot_test PROPERTIES AUTOMOC ON)
 add_test(NAME fastplot COMMAND fastplot_test)
 set_tests_properties(fastplot PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -605,7 +604,7 @@ endif()
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（fastplot_api_test）
 add_executable(fastplot_api_test test_fastplot_api.cpp)
 target_link_libraries(fastplot_api_test PRIVATE fastplot Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(fastplot_api_test PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(fastplot_api_test PROPERTIES AUTOMOC ON)
 add_test(NAME fastplot_api COMMAND fastplot_api_test)
 set_tests_properties(fastplot_api PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -623,7 +622,7 @@ target_link_libraries(fastplot_dataset_test PRIVATE
     ps_recording
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(fastplot_dataset_test PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(fastplot_dataset_test PROPERTIES AUTOMOC ON)
 add_test(NAME fastplot_dataset COMMAND fastplot_dataset_test)
 set_tests_properties(fastplot_dataset PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -633,7 +632,7 @@ endif()
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（fastplot_instruments_test）
 add_executable(fastplot_instruments_test test_fastplot_instruments.cpp)
 target_link_libraries(fastplot_instruments_test PRIVATE fastplot Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(fastplot_instruments_test PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(fastplot_instruments_test PROPERTIES AUTOMOC ON)
 add_test(NAME fastplot_instruments COMMAND fastplot_instruments_test)
 set_tests_properties(fastplot_instruments PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -655,7 +654,7 @@ target_link_libraries(ps_test_instrument PRIVATE
     ps_recording
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_test_instrument PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_instrument PROPERTIES AUTOMOC ON)
 add_test(NAME ps_instrument COMMAND ps_test_instrument)
 set_tests_properties(ps_instrument PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -675,7 +674,7 @@ target_link_libraries(ps_test_plot_io PRIVATE
     ps_recording
     ps_app ps_host ps_context ps_recording Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_definitions(ps_test_plot_io PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_plot_io PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_plot_io PROPERTIES AUTOMOC ON)
 add_test(NAME ps_plot_io COMMAND ps_test_plot_io)
 set_tests_properties(ps_plot_io PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -699,7 +698,7 @@ target_link_libraries(ps_test_mcp_bridge PRIVATE
     ps_app ps_host ps_context ps_recording Qt6::Core)
 target_compile_definitions(ps_test_mcp_bridge PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_mcp_bridge PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_mcp_bridge PROPERTIES AUTOMOC ON)
 add_test(NAME ps_mcp_bridge COMMAND ps_test_mcp_bridge)
 
 endif()
@@ -716,7 +715,7 @@ target_link_libraries(ps_test_live_udp PRIVATE
 if(UNIX)
     target_link_libraries(ps_test_live_udp PRIVATE util)
 endif()
-set_target_properties(ps_test_live_udp PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_live_udp PROPERTIES AUTOMOC ON)
 add_test(NAME ps_test_live_udp COMMAND ps_test_live_udp)
 
 # 报告模板贡献独立验收（M2.3 2.3.1）：只链 ps_actions ps_contributions ps_views + Qt Core，headless。
@@ -724,7 +723,7 @@ add_test(NAME ps_test_live_udp COMMAND ps_test_live_udp)
 endif()
 add_executable(ps_test_report_template test_report_template.cpp)
 target_link_libraries(ps_test_report_template PRIVATE ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_test_report_template PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_report_template PROPERTIES AUTOMOC ON)
 add_test(NAME ps_report_template COMMAND ps_test_report_template)
 
 # MDF 4.x 解析器（T6.1）：SPI 直连验收，headless；fixture 用 ##DZ 压缩文件。
@@ -733,7 +732,7 @@ add_executable(ps_test_mdf_parser test_mdf_parser.cpp)
 target_link_libraries(ps_test_mdf_parser PRIVATE ps_parser_mdf ps_parser_rosbag2 Qt6::Core ${PS_TEST_ZLIB})
 target_compile_definitions(ps_test_mdf_parser PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_mdf_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_mdf_parser PROPERTIES AUTOMOC ON)
 add_test(NAME ps_mdf_parser COMMAND ps_test_mdf_parser)
 
 # ROS2 bag 解析器（T6.2）：SPI 直连验收，headless；fixture 由 make_rosbag2_demo.py 生成。
@@ -744,7 +743,7 @@ add_executable(ps_test_rosbag2_parser test_rosbag2_parser.cpp)
 target_link_libraries(ps_test_rosbag2_parser PRIVATE ps_parser_rosbag2 Qt6::Core ${PS_TEST_SQLITE})
 target_compile_definitions(ps_test_rosbag2_parser PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_rosbag2_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_rosbag2_parser PROPERTIES AUTOMOC ON)
 add_test(NAME ps_rosbag2_parser COMMAND ps_test_rosbag2_parser)
 
 # Vector BLF 解析器（T6.3）：SPI 直连验收，headless；fixture 为仓库内 demo_can.blf。
@@ -755,7 +754,7 @@ add_executable(ps_test_blf_parser test_blf_parser.cpp)
 target_link_libraries(ps_test_blf_parser PRIVATE ps_parser_blf Qt6::Core ${PS_TEST_ZLIB})
 target_compile_definitions(ps_test_blf_parser PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_blf_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_blf_parser PROPERTIES AUTOMOC ON)
 add_test(NAME ps_blf_parser COMMAND ps_test_blf_parser)
 
 # ArduPilot DataFlash（apbin）解析器（T6.3）：SPI 直连验收，headless；fixture 为 demo_apbin.bin。
@@ -766,7 +765,7 @@ add_executable(ps_test_apbin_parser test_apbin_parser.cpp)
 target_link_libraries(ps_test_apbin_parser PRIVATE ps_parser_apbin Qt6::Core)
 target_compile_definitions(ps_test_apbin_parser PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
-set_target_properties(ps_test_apbin_parser PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_apbin_parser PROPERTIES AUTOMOC ON)
 add_test(NAME ps_apbin_parser COMMAND ps_test_apbin_parser)
 
 # Arrow 导入导出通道（S6）：标准 nanoarrow IPC reader 消费 + 时间归一 + null 往返，headless。
@@ -774,25 +773,25 @@ add_test(NAME ps_apbin_parser COMMAND ps_test_apbin_parser)
 endif()
 add_executable(ps_test_arrow test_arrow.cpp)
 target_link_libraries(ps_test_arrow PRIVATE ps_arrow ps_dataset ps_nanoarrow Qt6::Core)
-set_target_properties(ps_test_arrow PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
+set_target_properties(ps_test_arrow PROPERTIES AUTOMOC ON)
 add_test(NAME ps_arrow COMMAND ps_test_arrow)
 
 # 状态栏登记处（验收 7）：headless，纯数据，不链 Widgets。
 add_executable(ps_test_status_hub test_status_hub.cpp)
 target_link_libraries(ps_test_status_hub PRIVATE ps_context Qt6::Core Qt6::Test)
-set_target_properties(ps_test_status_hub PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_test_status_hub PROPERTIES AUTOMOC ON)
 add_test(NAME ps_status_hub COMMAND ps_test_status_hub)
 
 # ps_instantiation 独立验收（IKXUTD A1b §1.1）：注册/类型安全取用/同 id 拒绝/倒序撤。
 add_executable(ps_test_instantiation test_instantiation.cpp)
 target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation ps_test_main Qt6::Core)
-set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
 # ps_workbench 契约验收（IKXUTD A1b §1.3）：接口可编译 + NullWindow 全 no-op + Subscription。
 add_executable(ps_test_workbench_contracts test_workbench_contracts.cpp)
 target_link_libraries(ps_test_workbench_contracts PRIVATE ps_workbench Qt6::Core)
-set_target_properties(ps_test_workbench_contracts PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+set_target_properties(ps_test_workbench_contracts PROPERTIES AUTOMOC OFF)
 add_test(NAME ps_workbench_contracts COMMAND ps_test_workbench_contracts)
 
 # —— GUI 类测试串行化（抖动治理）——

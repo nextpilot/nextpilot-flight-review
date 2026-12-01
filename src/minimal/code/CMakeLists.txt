@@ -9,7 +9,7 @@ if(PS_BUILD_MINIMAL)
     add_executable(plotscope-minimal electron-browser/workbench/gui_main.cpp)
 
     target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_gui ps_gui_theme ps_base_browser)
-    set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
     ps_guard_shell_links(plotscope-minimal)
@@ -34,7 +34,6 @@ if(PS_BUILD_MINIMAL_CLI)
     target_include_directories(plotscope-minimal-cli PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/node)
     target_link_libraries(plotscope-minimal-cli PRIVATE Qt6::Core)
     target_compile_definitions(plotscope-minimal-cli PRIVATE PS_VERSION="${PS_VERSION}")
-    set_target_properties(plotscope-minimal-cli PROPERTIES CXX_STANDARD 17)
 
     ps_deploy_windows_runtime(plotscope-minimal-cli)
     ps_deploy_windows_qt(plotscope-minimal-cli)

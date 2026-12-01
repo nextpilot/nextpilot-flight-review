@@ -7,4 +7,4 @@ add_library(ps_toolbox_robotics OBJECT
 )
 target_include_directories(ps_toolbox_robotics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_toolbox_robotics PUBLIC ps_context)
-set_target_properties(ps_toolbox_robotics PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_toolbox_robotics PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

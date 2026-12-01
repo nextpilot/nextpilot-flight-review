@@ -36,7 +36,7 @@ target_link_libraries(ps_gui_theme PUBLIC ps_base_browser)
 # ps_theme：纯 token 色表 / 取色函数在 libs/uischema（ThemeTokens），本库只留
 # 状态、QSS/palette 生成与图标/缩略图渲染。
 target_link_libraries(ps_gui_theme PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
-set_target_properties(ps_gui_theme PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_gui_theme PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 变换编辑器 + 在线调试对话框已迁至 libs/widget（ps_base_browser）：
 # 这些是被 data / plot / protocol 多模块直接复用的通用控件，物理归属与 target 名一并纠正。
@@ -164,7 +164,7 @@ target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log
                                     ps_workspace_service ps_environment_service ps_notification_service ps_dialogs_service ps_telemetry_service
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON CXX_STANDARD 17)
+set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON)
 
 # 工作台链接护栏（契约 §11 链接关 / 验收 6）：函数定义见 cmake/WorkbenchLinkGuard.cmake，
 # 罩 ps_gui 与最小工作台 plotscope-minimal。

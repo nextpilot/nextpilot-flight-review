@@ -18,4 +18,4 @@ add_library(ps_parser_rosbag2 OBJECT
 )
 target_include_directories(ps_parser_rosbag2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_parser_rosbag2 PUBLIC ps_context ${PS_ROSBAG2_SQLITE})
-set_target_properties(ps_parser_rosbag2 PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_parser_rosbag2 PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

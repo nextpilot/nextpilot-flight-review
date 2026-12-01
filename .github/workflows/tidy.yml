@@ -40,7 +40,15 @@ on:
       - 'tools/ci/check-clang-tidy.py'
       - '.github/scripts/resolve-base.sh'
       - '.github/workflows/tidy.yml'
+  # 手动触发可指定 diff 基准：只改构建配置（CMakeLists / 标准、工具链开关）时，
+  # 自动 paths 不会命中（那是有意的，避免纯配置 PR 烧一个约 20 分钟的 runner），
+  # 但这类改动恰恰需要复验 tidy 是否仍正常。base 留空则按 merge-base(origin/main, HEAD)。
   workflow_dispatch:
+    inputs:
+      base:
+        description: 'diff 基准（ref 或 sha）；留空按 merge-base(origin/main, HEAD)'
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
@@ -77,9 +85,14 @@ jobs:
         id: changed
         run: |
           set -euo pipefail
-          BASE="$(.github/scripts/resolve-base.sh \
-            "${{ github.event_name }}" "${{ github.base_ref }}" \
-            "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
+          BASE="${{ inputs.base }}"
+          if [ -z "$BASE" ]; then
+            BASE="$(.github/scripts/resolve-base.sh \
+              "${{ github.event_name }}" "${{ github.base_ref }}" \
+              "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
+          else
+            echo "base = $BASE（workflow_dispatch inputs.base 指定）"
+          fi
           echo "base = $BASE"
           # 必须写进 outputs：clang-tidy 增量门禁靠 base 算新增行，缺了这个通道值
           # 它就是空串，`git diff ""...HEAD` 直接非法 ref，每个 C++ PR 的 tidy 都会红。

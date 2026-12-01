@@ -18,4 +18,4 @@ add_library(ps_parser_mdf OBJECT
 )
 target_include_directories(ps_parser_mdf PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_parser_mdf PUBLIC ps_context ${PS_MDF_ZLIB})
-set_target_properties(ps_parser_mdf PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_parser_mdf PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

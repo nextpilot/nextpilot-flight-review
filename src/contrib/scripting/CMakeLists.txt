@@ -40,7 +40,7 @@ add_library(ps_contrib_scripting OBJECT
 )
 target_include_directories(ps_contrib_scripting PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_contrib_scripting PUBLIC ps_workbench_actions ps_context lua::lua Qt6::Core PRIVATE ps_minimal ${CMAKE_DL_LIBS})
-set_target_properties(ps_contrib_scripting PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_scripting PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # Python 桥模块内嵌 qrc：运行时解压到临时目录，PYTHONPATH 指过去（python -m 启动）。
 qt_add_resources(ps_contrib_scripting "ps_python_bridge"

@@ -15,4 +15,4 @@ target_include_directories(ps_base_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/actionbar
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/iconRegistry)
 target_link_libraries(ps_base_browser PUBLIC Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_base_browser PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_base_browser PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

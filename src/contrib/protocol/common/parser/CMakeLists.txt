@@ -16,4 +16,3 @@ add_library(ps_parser STATIC
 )
 target_include_directories(ps_parser PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_parser PUBLIC Qt6::Core ps_foundation ps_uischema ps_actions ps_contributions ps_views ps_intent)
-set_target_properties(ps_parser PROPERTIES CXX_STANDARD 17)

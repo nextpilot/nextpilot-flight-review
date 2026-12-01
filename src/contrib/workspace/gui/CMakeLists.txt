@@ -14,4 +14,4 @@ add_library(ps_contrib_workspace_gui OBJECT
     WorkspaceCommands.cpp
 )
 target_link_libraries(ps_contrib_workspace_gui PUBLIC ps_context ps_actions ps_contributions ps_views ps_instantiation Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_contrib_workspace_gui PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_workspace_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

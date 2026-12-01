@@ -14,7 +14,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 add_library(ps_contrib_dataset OBJECT DataModule.cpp DataModule.h)
 target_include_directories(ps_contrib_dataset PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_contrib_dataset PUBLIC ps_workbench_actions PRIVATE ps_minimal)
-set_target_properties(ps_contrib_dataset PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_dataset PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 表格查看模型（2.2.2）：纯 QtCore，懒加载分页。独立静态库——
 # ps_contrib_dataset_gui 链它出视图，headless 测试（ps_test_data_table）也只链它，
@@ -22,7 +22,7 @@ set_target_properties(ps_contrib_dataset PROPERTIES AUTOMOC ON CXX_STANDARD 17 P
 add_library(ps_data_tablemodel STATIC DataTableModel.cpp DataTableModel.h)
 target_include_directories(ps_data_tablemodel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_data_tablemodel PUBLIC ps_dataset Qt6::Core)
-set_target_properties(ps_data_tablemodel PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_data_tablemodel PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 呈现层（领域专属面板的 QWidget 实现）：单独一个产物，只被 GUI 链接。
 # 见 gui/CMakeLists.txt 的说明。

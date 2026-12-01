@@ -7,4 +7,4 @@ add_library(ps_instantiation STATIC
 )
 target_include_directories(ps_instantiation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_instantiation PUBLIC Qt6::Core)
-set_target_properties(ps_instantiation PROPERTIES CXX_STANDARD 17 AUTOMOC OFF)
+set_target_properties(ps_instantiation PROPERTIES AUTOMOC OFF)

@@ -8,4 +8,4 @@ add_library(ps_workbench_actions STATIC
 )
 target_include_directories(ps_workbench_actions PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_workbench_actions PUBLIC ps_workbench ps_actions ps_contributions ps_views Qt6::Core)
-set_target_properties(ps_workbench_actions PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_workbench_actions PROPERTIES AUTOMOC ON)

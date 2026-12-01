@@ -21,4 +21,4 @@ add_library(ps_toolbox_common OBJECT
 )
 target_include_directories(ps_toolbox_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_toolbox_common PUBLIC ps_context ps_protocol)
-set_target_properties(ps_toolbox_common PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_toolbox_common PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

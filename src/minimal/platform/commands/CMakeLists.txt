@@ -20,4 +20,4 @@ target_include_directories(ps_commands PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/includ
 # CommandService 实现 commands::ICommandService；平台层不认识 workbench。
 # QKeySequence（键位规范化）属 QtGui；不是 Widgets，headless 亦可链。
 target_link_libraries(ps_commands PUBLIC Qt6::Core Qt6::Gui ps_foundation)
-set_target_properties(ps_commands PROPERTIES CXX_STANDARD 17 AUTOMOC ON)
+set_target_properties(ps_commands PROPERTIES AUTOMOC ON)

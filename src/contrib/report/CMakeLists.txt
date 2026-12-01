@@ -6,4 +6,4 @@ add_library(ps_contrib_report OBJECT
     ReportModule.cpp ReportModule.h)
 target_include_directories(ps_contrib_report PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_contrib_report PUBLIC ps_workbench_actions Qt6::Core PRIVATE ps_minimal)
-set_target_properties(ps_contrib_report PROPERTIES AUTOMOC ON CXX_STANDARD 17 POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_contrib_report PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

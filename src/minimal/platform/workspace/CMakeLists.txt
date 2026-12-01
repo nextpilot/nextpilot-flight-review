@@ -6,4 +6,4 @@ add_library(ps_workspace_service STATIC
 )
 target_include_directories(ps_workspace_service PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_workspace_service PUBLIC Qt6::Core ps_foundation ps_instantiation)
-set_target_properties(ps_workspace_service PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+set_target_properties(ps_workspace_service PROPERTIES AUTOMOC ON)
