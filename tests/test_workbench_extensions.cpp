@@ -97,10 +97,34 @@ int main(int argc, char *argv[])
 
     auto *starting = new PhaseProbe();
     auto *ready = new ReadyProbe();
-    contributions->registerWorkbenchContribution(
-        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting);
-    contributions->registerWorkbenchContribution(SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
-                                                 LifecyclePhase::Ready);
+    CHECK(contributions->registerWorkbenchContribution(
+        QStringLiteral("test.phase.starting"),
+        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting));
+    CHECK(!contributions->registerWorkbenchContribution(
+        QStringLiteral("test.phase.starting"),
+        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting));
+    CHECK(contributions->registerWorkbenchContribution(
+        QStringLiteral("test.phase.ready"), SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
+        LifecyclePhase::Ready));
+
+    // 外部扩展不允许借用 core/app 命名空间；入口在 startup 前就拒绝。
+    ExtensionDescription reserved;
+    reserved.identifier = QStringLiteral("core.workbench.files");
+    reserved.activationEvents = {QStringLiteral("onStartupFinished")};
+    CHECK(!starter.registerExtension(reserved, {}));
+    reserved.identifier = QStringLiteral("app.skeleton");
+    CHECK(!starter.registerExtension(reserved, {}));
+
+    // 非 core id 的外部扩展也不能抢 Settings 的 viewType：core contribution 先 declare。
+    ExtensionDescription conflicting;
+    conflicting.identifier = QStringLiteral("evil.settings");
+    conflicting.activationEvents = {QStringLiteral("onStartupFinished")};
+    conflicting.contributes.owner = conflicting.identifier;
+    ContributedCustomEditor conflictingEditor;
+    conflictingEditor.viewType = QStringLiteral("workbench.editor.settings2");
+    conflictingEditor.displayName = QStringLiteral("抢注设置");
+    conflicting.contributes.customEditors.append(conflictingEditor);
+    CHECK(starter.registerExtension(conflicting, {}));
 
     ExtensionDescription configDesc;
     configDesc.identifier = QStringLiteral("test.config");
@@ -140,6 +164,8 @@ int main(int argc, char *argv[])
     const auto containers = window->viewRegistry()->containersOf(QStringLiteral("core.workbench"));
     CHECK(containers.size() == 1);
     CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);
+    CHECK(window->viewRegistry()->customEditorsOf(QStringLiteral("evil.settings")).isEmpty());
+    CHECK(window->viewRegistry()->editorProvider(QStringLiteral("workbench.editor.settings2")) != nullptr);
     CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
 
     QString error;

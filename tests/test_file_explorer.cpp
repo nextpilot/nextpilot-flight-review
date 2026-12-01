@@ -6,6 +6,7 @@
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "IEditorService.h"
+#include "MinimalBuiltins.h"
 #include "parts/editor/EditorPart.h"
 #include "workbench/common/editor/IEditorProvider.h"
 #include "workbench/common/views/ViewRegistry.h"
@@ -186,10 +187,10 @@ int main(int argc, char **argv)
     spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
         nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
 
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, dir.filePath(QStringLiteral("settings.json")));
-    // 对位 VSCode：files 走 workbench contribution 自注册（registerWorkbenchContribution /
-    // BlockStartup），而非扩展激活路径。组合根触发模块注册，不写工厂、不认识具体类型。
-    nextpilot::plotscope::workbench::files::registerFileExplorerContribution(*starter.contributions(), dir.path());
+    // 走真实 minimal 入口同款 registrar，而不是测试手工注册：删掉入口装配测试会红。
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(
+        spec, dir.filePath(QStringLiteral("settings.json")),
+        nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
     starter.startup();
 
     auto *workbench = starter.workbench();
