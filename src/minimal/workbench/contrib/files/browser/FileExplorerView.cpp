@@ -14,6 +14,7 @@
 #include <QMimeType>
 #include <QTreeView>
 #include <QVBoxLayout>
+#include <QScrollBar>
 
 namespace nextpilot::plotscope::workbench::files {
 
@@ -43,6 +44,18 @@ FileExplorerView::FileExplorerView(Workbench &workbench, QString rootPath, QWidg
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
     for (int column = 1; column < m_model->columnCount(); ++column)
         m_tree->hideColumn(column);
+
+    // 轨道用树的 Base 底色，不用 panel 灰：否则原 14px 轨道会被看成“dock 没占满”。
+    // 条宽收到 8px，handle 仍可拖动。
+    const QString scrollStyle = QStringLiteral(
+        "QScrollBar:vertical { background: palette(base); border: 0; margin: 0; width: 8px; }"
+        "QScrollBar:horizontal { background: palette(base); border: 0; margin: 0; height: 8px; }"
+        "QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }"
+        "QScrollBar::handle:vertical { background: palette(mid); border-radius: 3px; min-height: 24px; margin: 1px; }"
+        "QScrollBar::handle:horizontal { background: palette(mid); border-radius: 3px; min-width: 24px; margin: 1px; }"
+        "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }");
+    m_tree->verticalScrollBar()->setStyleSheet(scrollStyle);
+    m_tree->horizontalScrollBar()->setStyleSheet(scrollStyle);
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
