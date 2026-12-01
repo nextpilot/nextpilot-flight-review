@@ -1,6 +1,6 @@
 name: vendoring
 
-# vendored 第三方库（ads / lua / saribbon）：源码必须等于基线，任何差异都要登记在
+# vendored 第三方库（ads / doctest / lua / saribbon）：源码必须等于基线，任何差异都要登记在
 # 各自的 src/3rdparty/<lib>/VENDOR.md。本 workflow 只做本地哈希比对（离线、秒级），
 # 与 build-test.yml 的构建矩阵无关，故独立成文件并按路径触发。
 #
@@ -12,6 +12,7 @@ on:
     # 只在命中 vendored 路径时触发，日常提交不受影响。
     paths:
       - 'src/3rdparty/ads/**'
+      - 'src/3rdparty/doctest/**'
       - 'src/3rdparty/lua/**'
       - 'src/3rdparty/saribbon/**'
       - 'tools/ci/check-vendoring.py'
@@ -19,6 +20,7 @@ on:
   pull_request:
     paths:
       - 'src/3rdparty/ads/**'
+      - 'src/3rdparty/doctest/**'
       - 'src/3rdparty/lua/**'
       - 'src/3rdparty/saribbon/**'
       - 'tools/ci/check-vendoring.py'
@@ -36,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lib: [ads, lua, saribbon]
+        lib: [ads, doctest, lua, saribbon]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5

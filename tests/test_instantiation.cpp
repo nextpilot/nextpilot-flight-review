@@ -1,21 +1,13 @@
+// ps_instantiation 独立验收（IKXUTD A1b §1.1）：注册/类型安全取用/同 id 拒绝/倒序撤。
+//
+// 本目标为 doctest 最小试点：仅此文件使用 doctest，其余测试保持 CHECK/OK 基线。
+#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+#include "doctest/doctest.h"
+
 #include "InstantiationService.h"
 
 #include <QString>
 #include <QStringList>
-
-#include <iostream>
-
-namespace {
-int failures = 0;
-void check(bool ok, const char *what)
-{
-    if (!ok)
-    {
-        std::cerr << "FAIL: " << what << "\n";
-        ++failures;
-    }
-}
-} // namespace
 
 using nextpilot::plotscope::instantiation::InstantiationService;
 using nextpilot::plotscope::instantiation::ServiceCollection;
@@ -56,7 +48,7 @@ template <> struct ServiceTypeTag<FakeOwned>
 };
 } // namespace nextpilot::plotscope::instantiation
 
-int main()
+TEST_CASE("注册与类型安全取用")
 {
     InstantiationService s;
     FakeWorkspace ws;
@@ -65,92 +57,107 @@ int main()
     win.y = 6;
     int rogue = 9;
 
-    // 注册 + 类型安全取用。
     s.registerSingleton("vscode.workspace", &ws, "assembly", 1, ServiceTypeTag<FakeWorkspace>::value());
     s.registerSingleton("vscode.window", &win, "assembly", 1, ServiceTypeTag<FakeWindow>::value());
-    check(s.getService<FakeWorkspace>("vscode.workspace") == &ws, "typed get workspace");
-    check(s.getService<FakeWindow>("vscode.window") == &win, "typed get window");
-    check(s.getServiceUnchecked("vscode.workspace") == &ws, "unchecked get workspace");
-    check(s.ids().size() == 2, "ids count");
+    CHECK(s.getService<FakeWorkspace>("vscode.workspace") == &ws);
+    CHECK(s.getService<FakeWindow>("vscode.window") == &win);
+    CHECK(s.getServiceUnchecked("vscode.workspace") == &ws);
+    CHECK(s.ids().size() == 2);
+}
 
-    // typeTag 不符 → nullptr + 诊断（手填错误 tag 的条目）。
+TEST_CASE("类型标签不符、重复注册与非法输入")
+{
+    InstantiationService s;
+    FakeWorkspace ws;
+    ws.x = 5;
+    int rogue = 9;
+    s.registerSingleton("vscode.workspace", &ws, "assembly", 1, ServiceTypeTag<FakeWorkspace>::value());
+
     s.registerSingleton("bad", &rogue, "assembly", 1, QStringLiteral("wrong.tag"));
-    check(s.getService<FakeWorkspace>("bad") == nullptr, "typeTag mismatch -> nullptr");
-    check(!s.diagnostics().isEmpty(), "mismatch diagnostic recorded");
+    CHECK(s.getService<FakeWorkspace>("bad") == nullptr);
+    CHECK(!s.diagnostics().isEmpty());
 
-    // 同 id 二次注册 → 拒绝、不覆盖、诊断。
     const int before = s.diagnostics().size();
     FakeWorkspace ws2;
     s.registerSingleton("vscode.workspace", &ws2, "intruder", 9, ServiceTypeTag<FakeWorkspace>::value());
-    check(s.getService<FakeWorkspace>("vscode.workspace") == &ws, "duplicate did not overwrite");
-    check(s.diagnostics().size() == before + 1, "duplicate diagnostic recorded");
+    CHECK(s.getService<FakeWorkspace>("vscode.workspace") == &ws);
+    CHECK(s.diagnostics().size() == before + 1);
 
-    // 空 id / 空实例拒绝。
     const int before2 = s.diagnostics().size();
     s.registerSingleton(QString(), &rogue, "assembly", 1, "x");
     s.registerSingleton("nullinst", nullptr, "assembly", 1, "x");
-    check(s.diagnostics().size() == before2 + 2, "empty id and null instance rejected");
+    CHECK(s.diagnostics().size() == before2 + 2);
+}
 
-    // 按 owner 倒序撤（后注册的先撤）。
+TEST_CASE("按 owner 倒序撤销")
+{
     InstantiationService t;
     int a = 1, b = 2, c = 3;
     t.registerSingleton("a", &a, "owner1", 1, "x");
     t.registerSingleton("b", &b, "owner2", 1, "x");
     t.registerSingleton("c", &c, "owner1", 1, "x");
     t.unregisterOwner("owner1");
-    check(t.getServiceUnchecked("a") == nullptr && t.getServiceUnchecked("c") == nullptr, "owner1 removed");
-    check(t.getServiceUnchecked("b") == &b, "owner2 untouched");
-    check(t.removedLog().size() == 2, "removed log count");
-    check(t.removedLog().at(0) == QStringLiteral("c") && t.removedLog().at(1) == QStringLiteral("a"),
-          "dependency reverse order (c before a)");
+    CHECK(t.getServiceUnchecked("a") == nullptr);
+    CHECK(t.getServiceUnchecked("c") == nullptr);
+    CHECK(t.getServiceUnchecked("b") == &b);
+    CHECK(t.removedLog().size() == 2);
+    CHECK(t.removedLog().at(0) == QStringLiteral("c"));
+    CHECK(t.removedLog().at(1) == QStringLiteral("a"));
+}
 
-    // VSCode IInstantiationService：类型化 accessor、descriptor、child 覆盖与父回退。
+TEST_CASE("accessor 与 child 覆盖/父回退")
+{
+    InstantiationService s;
+    FakeWorkspace ws;
+    ws.x = 5;
+    FakeWindow win;
+    win.y = 6;
+    s.registerSingleton("vscode.workspace", &ws, "assembly", 1, ServiceTypeTag<FakeWorkspace>::value());
+    s.registerSingleton("vscode.window", &win, "assembly", 1, ServiceTypeTag<FakeWindow>::value());
+
     const ServiceIdentifier<FakeWorkspace> wsId("vscode.workspace");
     const ServiceIdentifier<FakeWindow> winId("vscode.window");
-    check(s.accessor().get(wsId) == &ws, "accessor get workspace");
-    check(s.invokeFunction([wsId](ServicesAccessor &a) { return a.get(wsId)->x; }) == 5,
-          "invokeFunction passes typed accessor");
+    CHECK(s.accessor().get(wsId) == &ws);
+    CHECK(s.invokeFunction([wsId](ServicesAccessor &a) { return a.get(wsId)->x; }) == 5);
 
     ServiceCollection childCollection;
     FakeWorkspace childWs;
     childWs.x = 11;
     childCollection.set(wsId, &childWs);
     auto child = s.createChild(childCollection);
-    check(child->accessor().get(wsId) == &childWs, "child overrides parent");
-    check(child->accessor().get(winId) == &win, "child falls back to parent");
+    CHECK(child->accessor().get(wsId) == &childWs);
+    CHECK(child->accessor().get(winId) == &win);
+}
 
-    // child 由 descriptor 造出的实例归 child 所有，child 析构时按真实类型释放。
+TEST_CASE("descriptor 所有权、延迟实例化与 createInstance")
+{
+    CHECK(FakeOwned::alive == 0);
+    InstantiationService s;
     const ServiceIdentifier<FakeOwned> ownedId("test.owned");
+
     {
         ServiceCollection ownedCollection;
         ownedCollection.set(ownedId, SyncDescriptor<FakeOwned>([]() { return new FakeOwned; }));
         auto ownedChild = s.createChild(ownedCollection);
-        check(FakeOwned::alive == 1, "child descriptor creates instance");
-        check(ownedChild->accessor().get(ownedId) != nullptr, "child descriptor accessible");
+        CHECK(FakeOwned::alive == 1);
+        CHECK(ownedChild->accessor().get(ownedId) != nullptr);
     }
-    check(FakeOwned::alive == 0, "child destroys descriptor instance");
+    CHECK(FakeOwned::alive == 0);
 
     {
         ServiceCollection lazyCollection;
         lazyCollection.set(ownedId, SyncDescriptor<FakeOwned>([]() { return new FakeOwned; }, true));
         auto lazyChild = s.createChild(lazyCollection);
-        check(FakeOwned::alive == 0, "delayed descriptor stays lazy");
-        check(lazyChild->accessor().get(ownedId) != nullptr, "delayed descriptor materializes on first get");
-        check(FakeOwned::alive == 1, "delayed descriptor created once");
+        CHECK(FakeOwned::alive == 0);
+        CHECK(lazyChild->accessor().get(ownedId) != nullptr);
+        CHECK(FakeOwned::alive == 1);
     }
-    check(FakeOwned::alive == 0, "lazy child destroys descriptor instance");
+    CHECK(FakeOwned::alive == 0);
 
     SyncDescriptor<FakeWorkspace> descriptor([]() { return new FakeWorkspace{7}; });
     FakeWorkspace *made = nullptr;
     made = s.createInstance(descriptor);
-    check(made != nullptr && made->x == 7, "createInstance from descriptor");
+    CHECK(made != nullptr);
+    CHECK(made->x == 7);
     delete made;
-
-    if (failures)
-    {
-        std::cerr << failures << " check(s) failed\n";
-        return 1;
-    }
-    std::cout << "ps_instantiation: all checks passed\n";
-    return 0;
 }

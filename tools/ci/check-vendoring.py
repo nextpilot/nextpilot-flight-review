@@ -24,7 +24,7 @@ from check_runtime import add_common_args, context
 STAGES = ("push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]
-LIBS_ALL = ["ads", "lua", "saribbon"]
+LIBS_ALL = ["ads", "doctest", "lua", "saribbon"]
 MANIFEST_NAME = "vendor.sha256"
 DOC_NAME = "VENDOR.md"
 META = {DOC_NAME, MANIFEST_NAME}
@@ -55,6 +55,11 @@ LIBS = {
         "ads",
         "src/3rdparty/ads",
         "https://codeload.github.com/githubuser0xFFFF/Qt-Advanced-Docking-System/tar.gz/%s",
+    ),
+    "doctest": Lib(
+        "doctest",
+        "src/3rdparty/doctest",
+        "https://codeload.github.com/doctest/doctest/tar.gz/v%s",
     ),
     "lua": Lib("lua", "src/3rdparty/lua", "https://www.lua.org/ftp/lua-%s.tar.gz"),
     "saribbon": Lib(

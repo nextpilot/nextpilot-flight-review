@@ -1,0 +1,8 @@
+# 由 tools/ci/check-vendoring.py --gen 生成，勿手改。
+# baseline 2.4.11
+# upstream <sha256> <path>  与基线逐字节一致
+# patch    <基线sha256> <本仓sha256> <path>  本地改写/补丁
+# local   <path>            上游没有的文件
+local VENDOR.md
+upstream 0fe0b331fa1513dcce8604ff1fa925f32d1cea17d8aeb1c2471fad40d291adc5 LICENSE.txt
+upstream 44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb doctest/doctest.h

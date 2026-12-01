@@ -216,3 +216,12 @@ xvfb-run -a -s '-screen 0 1600x1000x24' bash -c '
 - 测试目标加到 `tests/CMakeLists.txt`，按需要链接 `ps_gui`、`ps_host`、`ps_context` 等机制库（参照 `ps_test_gui` 的链接清单）；headless 测试故意不链领域 GUI 库，守住 CLI 纯净。
 - 涉及 Qt Widgets 的测试需要 `QApplication`，不要只建 `QCoreApplication`。
 - 格式测试尽量放最小夹具，不提交大日志。
+
+## 断言框架
+
+现有测试仍以各文件自定义的 `CHECK`/`OK` 为主，不随本试点批量迁移；CTest 入口与测试名保持不变。
+
+doctest 只做最小试点：`tests/test_instantiation.cpp` 使用 vendored 的
+`src/3rdparty/doctest/doctest/doctest.h`（v2.4.11，MIT，许可证副本见
+`licenses/MIT-doctest.txt`），`ps_instantiation` 仍由 CTest 以同名用例调度。头文件用
+测试文件相对路径包含，因此不在 `tests/CMakeLists.txt` 增加全局 include 目录。

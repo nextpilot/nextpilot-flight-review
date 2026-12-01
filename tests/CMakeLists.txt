@@ -1,5 +1,8 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Test)
 
+# doctest 单头文件：仅 ps_instantiation 试点目标使用。
+set(PS_DOCTEST_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/src/3rdparty/doctest)
+
 # === 工作台模式（PS_WORKBENCH_ONLY=ON）：只建 src/minimal 的测试 ===
 # contrib / toolbox 在裸壳阶段不参与编译与测试；下方历史用例大量引用业务模块与已退役概念，
 # 在工作台模式下会把 generation 直接打断（例如已删除的 ActionBar.cpp、ps_context）。
@@ -30,6 +33,7 @@ if(PS_WORKBENCH_ONLY)
 
     add_executable(ps_test_instantiation test_instantiation.cpp)
     target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation Qt6::Core)
+    target_include_directories(ps_test_instantiation PRIVATE ${PS_DOCTEST_INCLUDE_DIR})
     set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
     add_test(NAME ps_instantiation COMMAND ps_test_instantiation)
 
@@ -691,6 +695,7 @@ add_test(NAME ps_status_hub COMMAND ps_test_status_hub)
 # ps_instantiation 独立验收（IKXUTD A1b §1.1）：注册/类型安全取用/同 id 拒绝/倒序撤。
 add_executable(ps_test_instantiation test_instantiation.cpp)
 target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation Qt6::Core)
+target_include_directories(ps_test_instantiation PRIVATE ${PS_DOCTEST_INCLUDE_DIR})
 set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
 add_test(NAME ps_instantiation COMMAND ps_test_instantiation)
 
