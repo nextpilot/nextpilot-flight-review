@@ -22,6 +22,12 @@ constexpr int kEditorMinHeight = 300;
 
 EditorPart::EditorPart() : Part(QStringLiteral("workbench.editor")) {}
 
+EditorPart::~EditorPart()
+{
+    for (const QMetaObject::Connection &connection : m_connections)
+        QObject::disconnect(connection);
+}
+
 void EditorPart::attach(ads::CDockManager *dock)
 {
     if (dock)
@@ -96,8 +102,9 @@ void EditorPart::install()
 
     if (m_dock)
     {
-        QObject::connect(m_dock, &ads::CDockManager::focusedDockWidgetChanged, m_dock,
-                         [this](ads::CDockWidget *, ads::CDockWidget *now) { syncActiveGroup(now); });
+        m_connections.append(
+            QObject::connect(m_dock, &ads::CDockManager::focusedDockWidgetChanged, m_dock,
+                             [this](ads::CDockWidget *, ads::CDockWidget *now) { syncActiveGroup(now); }));
     }
     m_installed = true;
 }
@@ -116,7 +123,7 @@ void EditorPart::adoptGroup(ads::CDockAreaWidget *area, ads::CDockWidget *home, 
     if (area)
     {
         const int groupId = group.id;
-        QObject::connect(area, &ads::CDockAreaWidget::currentChanged, area, [this, groupId](int) {
+        m_connections.append(QObject::connect(area, &ads::CDockAreaWidget::currentChanged, area, [this, groupId](int) {
             for (int i = 0; i < m_groups.size(); ++i)
             {
                 if (m_groups[i].id == groupId)
@@ -125,7 +132,7 @@ void EditorPart::adoptGroup(ads::CDockAreaWidget *area, ads::CDockWidget *home, 
                     return;
                 }
             }
-        });
+        }));
     }
 }
 
@@ -254,7 +261,8 @@ bool EditorPart::splitGroup()
         return false;
 
     // 新组先用占位占住 area；内容到达后由 setContent 取走。
-    auto *dock = newDock(placeholderWidget(), QStringLiteral("主视图"), QIcon(), false);
+    // 占位页签可关闭：分出来又不开内容时，关掉它就把空组回收。
+    auto *dock = newDock(placeholderWidget(), QStringLiteral("主视图"), QIcon(), true);
     dock->setFeature(ads::CDockWidget::DockWidgetMovable, false);
     auto *newArea = m_dock->addDockWidget(ads::RightDockWidgetArea, dock, area);
     if (!newArea)
@@ -265,6 +273,7 @@ bool EditorPart::splitGroup()
     newArea->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, true);
     newArea->setAllowedAreas(ads::CenterDockWidgetArea);
     adoptGroup(newArea, dock, true);
+    watchTabClose(dock); // 空组占位页签关掉即回收
     m_activeGroup = int(m_groups.size()) - 1;
     return true;
 }

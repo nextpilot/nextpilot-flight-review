@@ -78,6 +78,11 @@ int main(int argc, char **argv)
     check(part.setActiveGroup(1) && part.closeCurrent(), "close split group tab");
     check(part.groupCount() == 1, "empty group recycled");
 
+    // 分出来又不开内容：占位页签可关闭，关掉它就把空组回收。
+    check(part.splitGroup() && part.groupCount() == 2, "split empty group");
+    check(part.closeCurrent(), "close empty group placeholder");
+    check(part.groupCount() == 1, "empty group recycled on close");
+
     // 打开落点跟随激活组：回到组 0 后不带组下标打开，内容应落在组 0。
     check(part.setActiveGroup(0), "active group back to 0");
     auto *later = new QWidget;

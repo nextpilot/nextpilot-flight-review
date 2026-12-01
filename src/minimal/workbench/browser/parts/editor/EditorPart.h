@@ -3,6 +3,7 @@
 #include "Part.h"
 
 #include <QIcon>
+#include <QMetaObject>
 #include <QList>
 #include <QPointer>
 #include <QString>
@@ -26,6 +27,7 @@ class EditorPart : public Part
 {
 public:
     EditorPart();
+    ~EditorPart() override;
 
     // 接管 ADS 管理器（借用，生命周期归 Layout）。
     void attach(ads::CDockManager *dock);
@@ -105,6 +107,9 @@ private:
     int m_groupSeq = 0;
     int m_activeGroup = 0;
     bool m_reaping = false; // removeEmptyGroups 重入保护（拆 area 会再触发信号）
+    // 连到已有 QObject 上的信号连接。Part 不是 QObject，析构时无法靠父子关系自动
+    // 断开，只能自己记下来显式 disconnect，免得回调打回已销毁的 this。
+    QList<QMetaObject::Connection> m_connections;
     QList<EditorGroup> m_groups;
 };
 
