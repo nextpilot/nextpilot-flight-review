@@ -20,7 +20,43 @@ set -u
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 [ -f "$ROOT/tools/ci/preflightcheck.sh" ] || exit 0
 
-if ! bash "$ROOT/tools/ci/preflightcheck.sh" --stage push --scope branch:origin/main; then
+REMOTE=${1:-origin}
+
+refs=$(cat)
+has_branch=0
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+    [ -z "${local_ref:-}" ] && continue
+    [ "$local_ref" = "(delete)" ] && continue
+    case "$local_sha" in
+        *[!0]*) ;;
+        *) continue ;;
+    esac
+    case "$remote_ref" in
+        refs/heads/*) has_branch=1 ;;
+    esac
+done <<EOF
+$refs
+EOF
+
+if [ "$has_branch" = "0" ]; then
+    echo "[pre-push] 不含分支推送，跳过门禁"
+    exit 0
+fi
+
+base=""
+for ref in refs/remotes/origin/main "refs/remotes/${REMOTE}/main" refs/heads/main; do
+    if git -C "$ROOT" rev-parse --verify --quiet "${ref}^{commit}" >/dev/null 2>&1; then
+        base="$ref"
+        break
+    fi
+done
+
+if [ -z "$base" ]; then
+    echo "[pre-push] 找不到可比对的基线（origin/main、${REMOTE}/main、main）"
+    exit 1
+fi
+
+if ! bash "$ROOT/tools/ci/preflightcheck.sh" --stage push --scope "branch:${base}"; then
     echo "[pre-push] 门禁失败：修完再推。确需绕过用 SKIP_PREFLIGHT=1 git push（不建议）。"
     exit 1
 fi

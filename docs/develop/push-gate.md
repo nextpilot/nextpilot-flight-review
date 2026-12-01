@@ -102,8 +102,8 @@ python3 tools/setup/setup.py install        # 环境 + 仓库存在 .githooks �
 python3 tools/setup/setup.py mount  # 只注册 hook（状态用 check 看，卸载工具链用 uninstall <组件|all>）
 ```
 
-- `pre-commit`：`--stage commit`，格式化暂存区（只修不拦），并对疑似整文件重排告警。
-- `pre-push`：`--stage push`，失败阻断。
+- `pre-commit`：`--stage commit`，格式化暂存区（只修不拦），并对疑似整文件重排告警；合并、变基、拣选、回滚进行中或暂存区为空时跳过自动格式化。
+- `pre-push`：`--stage push`，失败阻断。只校验分支 ref：纯删除分支、推 tag/notes 等不含 `refs/heads/*` 的推送直接跳过；比对基线按 `origin/main` → `<remote>/main` → 本地 `main` 解析，不假定远端名是 `origin`。
 - 非 Git 工作树跳过 hook 注册与检查；在 Git 工作树内 `.githooks` 缺失时 `check git-hook` 直接失败。
 - CMake configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
 - 绕过：`SKIP_PREFLIGHT=1 git push`、`git commit --no-verify`。不建议，CI 仍会拦。
