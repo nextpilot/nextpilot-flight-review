@@ -19,6 +19,7 @@ class QWidget;
 namespace ads {
 class CDockAreaWidget;
 class CDockManager;
+class CDockSplitter;
 class CDockWidget;
 }
 
@@ -131,6 +132,10 @@ public:
     }
 
 private:
+    // 根横向分割器（Sidebar | 编辑器 | AuxiliaryBar）：打开/关闭底部面板时
+    // 以它做尺寸护栏，避免 ADS 重算把左右栏宽度改掉。
+    ads::CDockSplitter *rootHorizontalSplitter() const;
+
     QList<Part *> m_parts;
     QHash<int, Dimension> m_regionSizes;
     Dimension m_size;

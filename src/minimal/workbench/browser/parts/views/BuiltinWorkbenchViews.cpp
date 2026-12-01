@@ -7,13 +7,6 @@ ContributesDoc builtinWorkbenchViewContributes()
     ContributesDoc doc;
     doc.owner = QStringLiteral("core.workbench");
 
-    ContributedViewContainer sidebar;
-    sidebar.id = QStringLiteral("workbench.sidebar");
-    sidebar.title = QStringLiteral("侧栏");
-    sidebar.area = QStringLiteral("sidebar");
-    sidebar.order = 0;
-    doc.viewContainers.append(sidebar);
-
     ContributedViewContainer panel;
     panel.id = QStringLiteral("workbench.panel");
     panel.title = QStringLiteral("面板");
@@ -30,7 +23,7 @@ ContributesDoc builtinWorkbenchViewContributes()
     doc.views.append(view);
 
     view.id = QStringLiteral("diagnostics");
-    view.name = QStringLiteral("诊断");
+    view.name = QStringLiteral("问题");
     view.icon = QStringLiteral("diagnostics");
     view.order = 3;
     doc.views.append(view);

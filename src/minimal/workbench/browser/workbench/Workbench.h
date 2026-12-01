@@ -227,7 +227,6 @@ private:
     // Workspace 里的工作台 UI 配置（Activity 顺序/显隐、侧栏显隐/宽度）。
     void applyWorkspaceUiConfig();
     void saveWorkspaceUiConfig();
-    void refreshActivityBadges();
     // 把包 token + 模块 onAttach 声明的语义色合并灌进主题（验收 8）。
     void refreshThemeTokens();
     void toggleSideBar();

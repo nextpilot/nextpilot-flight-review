@@ -33,9 +33,10 @@ ActivityBar::ActivityBar(QWidget *parent) : QWidget(parent)
     setObjectName(QStringLiteral("ps.activityBar"));
     setFixedWidth(48);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-    setStyleSheet(QStringLiteral("QToolButton{border:0;border-radius:3px;}"
-                                 "QToolButton:hover{background:palette(base);}"
-                                 "QToolButton:checked{background:palette(highlight);}"));
+    setStyleSheet(
+        QStringLiteral("QToolButton{border:0;border-left:2px solid transparent;border-radius:0;background:transparent;}"
+                       "QToolButton:hover{background:palette(midlight);}"
+                       "QToolButton:checked{background:palette(base);border-left:2px solid palette(highlight);}"));
 
     m_layout = new QVBoxLayout(this);
     m_layout->setContentsMargins(4, 6, 4, 6);
@@ -120,10 +121,8 @@ void ActivityBar::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
-    QColor background = palette().color(QPalette::Window);
-    background = background.lightness() > 128 ? background.darker(112) : background.lighter(112);
-    painter.fillRect(rect(), background);
-    painter.fillRect(QRect(width() - 2, 0, 2, height()), palette().color(QPalette::Mid));
+    painter.fillRect(rect(), palette().color(QPalette::Window));
+    painter.fillRect(QRect(width() - 1, 0, 1, height()), palette().color(QPalette::Mid));
 }
 
 void ActivityBar::setActivities(const QList<ActivitySpec> &activities)
@@ -152,7 +151,7 @@ void ActivityBar::setActivities(const QList<ActivitySpec> &activities)
     m_settings->setObjectName(QStringLiteral("activity.settings"));
     m_settings->setToolTip(QStringLiteral("设置"));
     m_settings->setIcon(activityIcon(QStringLiteral("settings")));
-    m_settings->setIconSize(QSize(18, 18));
+    m_settings->setIconSize(QSize(24, 24));
     m_settings->setFixedSize(40, 40);
     m_settings->setAutoRaise(true);
     connect(m_settings, &QToolButton::clicked, this, &ActivityBar::settingsRequested);

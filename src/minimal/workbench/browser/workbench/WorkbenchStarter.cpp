@@ -174,7 +174,7 @@ void WorkbenchStarter::startup()
         QStringLiteral("core.workbench.shell"), 1,
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
 
-    // 骨架自有 Ribbon 页/组、诊断入口与 output/diagnostics provider 随组合根安装；
+    // 骨架自有 Ribbon 页/组与 Problems/Output provider 随组合根安装；
     // shell 的视图声明已由 ExtensionService 在登记时统一挂载，这里不再重复 declare。
     if (!registerWorkbenchViews(&m_services))
         qWarning() << "[WorkbenchStarter] 工作台内置视图注册失败";

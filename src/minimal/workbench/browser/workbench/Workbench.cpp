@@ -333,12 +333,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         {
             // 请求成功即已置前；没有额外业务动作。
         }
-        if (spec.id == QStringLiteral("diagnostics"))
-        {
-            // A2b 笔2b 第②步：diagnostics 已迁 views 声明（owner core.workbench），
-            // 走 openView——落区由 viewsContainers[].area 决定，工作台不再指定。
-            m_viewsService->openView(QStringLiteral("diagnostics"));
-        }
+        // Activity 的 panelTypes 是数据驱动的落区声明：点 Activity 时按声明打开面板，
+        // 不在这里按 id 写业务分支（diagnostics 之前就是靠特判才亮）。
+        if (m_viewsService)
+            for (const QString &panelId : binding.panelTypes)
+                m_viewsService->openView(panelId);
     });
 
     // 报告导出的 viewAction "report.export" 由 report 模块呈现层注册（装配层
@@ -427,10 +426,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_layout->focusPanel(panel);
     }
 
-    // 3.0c) Activity badge：诊断 activity 汇总 warn/error 条数。
-    connect(this, &Workbench::messageAppended, this,
-            [this](const QString &, const QString &, const QString &, const QString &) { refreshActivityBadges(); });
-    refreshActivityBadges();
+    // 3.0c) Problems 不再挂 Activity Bar；warn/error 后续由状态栏承接。
 
     // 3.1) ribbon 动作 -> 意图：外工作台只把动作 id 交出去，不解释语义。
     //
@@ -599,6 +595,12 @@ void Workbench::showEvent(QShowEvent *event)
         // ribbing 重排之后窗口才有真实宽度：同一帧末把 dock 比例定下来
         // （左右收窄、中央拿大头），之后不再干预以保留用户拖动。
         QTimer::singleShot(300, this, [this]() {
+            // 侧栏宽度必须等 ADS 的水平 splitter 真正就位后再拉；启动早期
+            // setWidth 只能记区域尺寸，直接改 splitter 会因 sizes 为空而落空。
+            const QVariant sideWidth =
+                configuration().scopedValue(ConfigurationScope::Workspace, QStringLiteral("ui.sideBar.width"));
+            if (sideWidth.isValid())
+                m_parts.sidebar->setWidth(sideWidth.toInt());
             // 有上次保存的布局就尊重它：adsLayout 已恢复，比例在里面；此时再套
             // 默认 72:28 会把用户上次拖动的比例抹掉。只有首次运行才用默认比例。
             if (!hasSavedState())
@@ -685,15 +687,6 @@ void Workbench::refreshThemeTokens()
     // 工作台不持有跨画布的全局色表（原先那份进程级表已撤），避免多窗口/多产品串色。
 }
 
-void Workbench::refreshActivityBadges()
-{
-    int problems = 0;
-    for (const auto &message : log().all())
-        if (message.level == QStringLiteral("warn") || message.level == QStringLiteral("error"))
-            ++problems;
-    m_parts.activitybar->setBadge(QStringLiteral("diagnostics"), problems);
-}
-
 void Workbench::toggleSideBar()
 {
     const bool visible = m_parts.sidebar->toggle();
@@ -748,7 +741,7 @@ void Workbench::buildCommandLayer()
         {"view.toggleSideBar", "Ctrl+B", ""},
         {"view.toggleAuxZone", "Ctrl+Alt+B", ""},
         {"view.togglePanel", "Ctrl+J", ""},
-        {"editor.next", "Ctrl+Tab", "!editor.multiTab"},
+        {"editor.next", "Ctrl+Tab", "editor.multiTab"},
         {"editor.close", "Ctrl+W", "editor.closable"},
     };
     for (const DefaultBinding &binding : kDefaults)
@@ -792,6 +785,21 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     }
     if (op == QStringLiteral("view.togglePanel"))
     {
+        // 空壳首次 Ctrl+J：底部还没任何页签时，先把 Output/Problems 建出来再显示，
+        // 否则 toggleBottomPanel 找不到 dock，快捷键表现为“没反应”。
+        if (!m_layout->pageDock(QStringLiteral("workbench.panel.output")) &&
+            !m_layout->pageDock(QStringLiteral("diagnostics")))
+        {
+            m_viewsService->openView(QStringLiteral("workbench.panel.output"));
+            QWidget *problems = m_viewsService->openView(QStringLiteral("diagnostics"));
+            if (problems)
+            {
+                setDockPageVisible(QStringLiteral("diagnostics"), true);
+                m_layout->focusPanel(problems);
+            }
+            m_parts.statusbar->showMessage(QStringLiteral("底部面板已显示"));
+            return true;
+        }
         if (m_parts.panel->toggleBottomPanel())
             m_parts.statusbar->showMessage(m_parts.panel->bottomPanelVisible() ? QStringLiteral("底部面板已显示")
                                                                                : QStringLiteral("底部面板已隐藏"));
@@ -827,6 +835,22 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     if (op.startsWith(QStringLiteral("view.toggleDock.")))
     {
         const QString pageKey = op.mid(QStringLiteral("view.toggleDock.").size());
+        // Ribbon/命令面板点“输出/问题”：页签尚未创建时按 openView 现开，
+        // 不能只对已存在的 dock 做显隐（否则空壳里点问题只会提示“尚未创建”）。
+        if (!m_layout->pageDock(pageKey))
+        {
+            QWidget *panel = m_viewsService ? m_viewsService->openView(pageKey) : nullptr;
+            if (!panel)
+            {
+                m_parts.statusbar->showMessage(QStringLiteral("面板 %1 打开失败").arg(pageKey));
+                return true;
+            }
+            setDockPageVisible(pageKey, true);
+            m_layout->focusPanel(panel);
+            m_parts.statusbar->showMessage(
+                QStringLiteral("面板 %1: %2").arg(m_layout->pageTitle(pageKey), QStringLiteral("显示")));
+            return true;
+        }
         const bool nowVisible = !m_layout->isPageVisible(pageKey);
         if (setDockPageVisible(pageKey, nowVisible))
             m_parts.statusbar->showMessage(

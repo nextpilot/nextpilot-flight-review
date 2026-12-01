@@ -34,7 +34,7 @@ DiagnosticsPanel::DiagnosticsPanel(Workbench &workbench, nextpilot::plotscope::w
     m_table = new QTableWidget(this);
     m_table->setColumnCount(4);
     m_table->setHorizontalHeaderLabels(
-        {QStringLiteral("kind"), QStringLiteral("name"), QStringLiteral("count"), QStringLiteral("keys")});
+        {QStringLiteral("级别"), QStringLiteral("来源"), QStringLiteral("内容"), QStringLiteral("定位")});
     m_table->horizontalHeader()->setStretchLastSection(true);
     m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_table->verticalHeader()->setVisible(false);

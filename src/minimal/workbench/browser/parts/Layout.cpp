@@ -78,12 +78,12 @@ QJsonObject rectInWindow(QWidget *widget, QWidget *window)
     return out;
 }
 
-// 初始区域尺寸：与拆工作台前 Layout 的默认值一致（左栏 256，其余 0=由 ADS 决定）。
+// 初始区域尺寸：左栏 240（VSCode 默认侧栏宽度），其余 0=由 ADS 决定。
 Dimension defaultRegionSize(nextpilot::plotscope::workbench::ViewContainerLocation location)
 {
     switch (location)
     {
-        case nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar: return Dimension{256, 0};
+        case nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar: return Dimension{240, 0};
         default: return Dimension{0, 0};
     }
 }
@@ -310,11 +310,26 @@ bool Layout::removeDock(const QString &pageKey)
     return true;
 }
 
+ads::CDockSplitter *Layout::rootHorizontalSplitter() const
+{
+    for (const auto location : {nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar,
+                                nextpilot::plotscope::workbench::ViewContainerLocation::AuxiliaryBar})
+    {
+        if (ads::CDockWidget *dock = m_panels.value(location))
+            if (ads::CDockAreaWidget *area = dock->dockAreaWidget())
+                if (ads::CDockSplitter *splitter = area->parentSplitter())
+                    return splitter;
+    }
+    return nullptr;
+}
+
 bool Layout::setPageVisible(const QString &pageKey, bool visible)
 {
     ads::CDockWidget *dock = pageDock(pageKey);
     if (!dock)
         return false;
+    ads::CDockSplitter *rootHSplit = rootHorizontalSplitter();
+    const QList<int> rootHSizes = rootHSplit ? rootHSplit->sizes() : QList<int>();
     // 旧布局可能把面板留成浮动窗口；打开时先收回所属停靠区，再切显隐。
     if (visible && dock->isFloating())
     {
@@ -328,6 +343,9 @@ bool Layout::setPageVisible(const QString &pageKey, bool visible)
         }
     }
     dock->toggleView(visible);
+    // 开关底部面板不允许带动根横向分割器重排：左右栏宽度按操作前复位。
+    if (rootHSplit && rootHSplit->count() == rootHSizes.size())
+        rootHSplit->setSizes(rootHSizes);
     if (visible)
         activateDock(dock);
     return true;
@@ -414,6 +432,13 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
         m_editor->install();
 
     // 诊断并入底部面板组（ViewContainerLocation::Panel）：归一化在边界完成，进程内只传枚举。
+
+    // 新增底部/辅助区 dock 时先记住根横向分割器尺寸，挂完原样复位；
+    // 不允许 ADS 因新增面板把左栏 240 拉宽。
+    ads::CDockSplitter *rootHSplit = location == nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar
+                                         ? nullptr
+                                         : rootHorizontalSplitter();
+    const QList<int> rootHSizes = rootHSplit ? rootHSplit->sizes() : QList<int>();
 
     // 左栏不再是一个承载 section 栈的 dock：数据源、脚本文件等各自是独立
     // CDockWidget，才能像 VS Code 一样跨左/右/底拖动。
@@ -545,6 +570,8 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
     // 一旦 HideSingleWidgetTitleBar=true，面板就只剩内容区，用户既拖不动也浮不起来——
     // 那样 ADS 的停靠/浮动能力就失效了。只对中央区设这个 flag，侧边区一律保留标题栏。
     // 多面板合并成 tab 时标题栏自然出现，无需在此另设。
+    if (rootHSplit && rootHSplit->count() == rootHSizes.size())
+        rootHSplit->setSizes(rootHSizes);
 }
 
 void Layout::applyProportions(EditorPart *editor)
@@ -591,7 +618,7 @@ void Layout::applyProportions(EditorPart *editor)
         }
     }
 
-    // ---- 2) 横向：左侧 256 | 编辑器 | 右侧 300 ----
+    // ---- 2) 横向：左侧 240–520 | 编辑器 | 右侧 300 ----
     // 从侧栏 area 取 root 水平分割器：中央 area 的 parentSplitter 此时已是纵向，
     // 不能再用它算左右宽度（旧实现就是这么错的）。
     ads::CDockWidget *sideDock = m_panels.value(nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar);
@@ -617,14 +644,14 @@ void Layout::applyProportions(EditorPart *editor)
     if (ci < 0)
         return;
 
-    // 左侧 256px（VS Code 侧栏默认宽度）、右侧 300px；余下全部归中央。
+    // 左侧默认 240px、上限 520px；右侧 300px；余下全部归中央。
     QList<int> want = sizes;
     int sides = 0;
     for (int i = 0; i < sizes.size(); ++i)
     {
         if (i == ci)
             continue;
-        want[i] = (i < ci) ? qMin(sizes.at(i), 256) : qMin(sizes.at(i), 300);
+        want[i] = (i < ci) ? qMin(sizes.at(i), 520) : qMin(sizes.at(i), 300);
         sides += want[i];
     }
     want[ci] = qMax(480, total - sides);

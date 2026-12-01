@@ -27,7 +27,7 @@ public:
         setToolTip(label);
         setAccessibleName(label);
         setIcon(compositeIcon(icon));
-        setIconSize(QSize(20, 20));
+        setIconSize(QSize(24, 24));
         setFixedSize(40, 40);
         setToolButtonStyle(Qt::ToolButtonIconOnly);
         setCheckable(true);

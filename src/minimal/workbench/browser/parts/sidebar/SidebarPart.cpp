@@ -2,6 +2,7 @@
 
 // ADS（vendored）：用相对路径引入，避开与工作台目录同名文件的歧义。
 #include "../../../3rdparty/ads/src/DockAreaWidget.h"
+#include "../../../3rdparty/ads/src/DockSplitter.h"
 #include "../../../3rdparty/ads/src/DockWidget.h"
 
 #include "Layout.h"
@@ -57,13 +58,45 @@ int SidebarPart::width() const
     for (ads::CDockWidget *dock : docks())
         if (dock->dockAreaWidget())
             return dock->dockAreaWidget()->width();
-    return m_layout ? m_layout->regionSize(reg::ViewContainerLocation::Sidebar).width : 256;
+    return m_layout ? m_layout->regionSize(reg::ViewContainerLocation::Sidebar).width : 240;
 }
 
 void SidebarPart::setWidth(int width)
 {
+    // 侧栏宽度属于 dock 区域，不属于资源管理器内容：先把 dock 分栏拉到位，
+    // 视图内容再自然充满整个 dock，不能靠给内容设 maxWidth 留出一条灰边。
+    const int target = qBound(170, width, 240);
     if (m_layout)
-        m_layout->setRegionSize(reg::ViewContainerLocation::Sidebar, Dimension{qMax(170, width), 0});
+        m_layout->setRegionSize(reg::ViewContainerLocation::Sidebar, Dimension{target, 0});
+
+    for (ads::CDockWidget *dock : docks())
+    {
+        ads::CDockAreaWidget *area = dock->dockAreaWidget();
+        ads::CDockSplitter *splitter = area ? area->parentSplitter() : nullptr;
+        if (!splitter)
+            continue;
+        QList<int> sizes = splitter->sizes();
+        if (sizes.size() < 2)
+            continue;
+        const int index = splitter->indexOf(area);
+        if (index < 0)
+            continue;
+
+        int total = 0;
+        for (int size : sizes)
+            total += size;
+        const int widthLimit = qMax(170, total - 480);
+        const int sideWidth = qMin(target, widthLimit);
+        QList<int> wanted = sizes;
+        wanted[index] = sideWidth;
+        const int restOld = total - sizes.at(index);
+        const int restNew = total - sideWidth;
+        for (int i = 0; i < wanted.size(); ++i)
+            if (i != index)
+                wanted[i] = restOld > 0 ? int(qRound(double(sizes.at(i)) * restNew / restOld)) : restNew;
+        splitter->setSizes(wanted);
+        return;
+    }
 }
 
 QWidget *SidebarPart::sectionWidget(const QString &id) const
