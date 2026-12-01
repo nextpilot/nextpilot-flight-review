@@ -18,6 +18,13 @@
 #include "workbench/services/themes/browser/ThemeManager.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 
+// A0-M7h：五个 platform 服务面（VSCode 对位）。
+#include "workspace/IWorkspaceService.h"
+#include "environment/IEnvironmentService.h"
+#include "notification/INotificationService.h"
+#include "dialogs/IDialogService.h"
+#include "telemetry/ITelemetryService.h"
+
 namespace nextpilot::plotscope::workbench {
 
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
@@ -39,5 +46,18 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ThemeManager> k
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     nextpilot::plotscope::workbench::settings::MinimalConfigurationService>
     kConfigSpecServiceId{"settings.config.specs"};
+
+// A0-M7h：五个 platform 服务的类型化标识。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::workspace::IWorkspaceService>
+    kWorkspaceServiceId{"vscode.workspace"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::environment::IEnvironmentService>
+    kEnvironmentServiceId{"vscode.environment"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
+    nextpilot::plotscope::notification::INotificationService>
+    kNotificationServiceId{"vscode.notification"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::dialogs::IDialogService>
+    kDialogServiceId{"vscode.dialogs"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::telemetry::ITelemetryService>
+    kTelemetryServiceId{"vscode.telemetry"};
 
 } // namespace nextpilot::plotscope::workbench

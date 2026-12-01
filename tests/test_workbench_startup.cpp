@@ -63,6 +63,12 @@ int main(int argc, char *argv[])
     CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.view")).size() == 3);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kConfigurationServiceId) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId) != nullptr);
+    // A0-M7h：组合根必须把五个 platform 服务注册到容器，且类型化取用成功。
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kWorkspaceServiceId) != nullptr);
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId) != nullptr);
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kNotificationServiceId) != nullptr);
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kDialogServiceId) != nullptr);
+    CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::kTelemetryServiceId) != nullptr);
 
     QString commandError;
     const bool commandOk = window->invokeCommand(QStringLiteral("theme.toggle"), &commandError);

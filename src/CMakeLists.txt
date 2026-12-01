@@ -180,6 +180,15 @@ endif()
 add_subdirectory(minimal/platform/configuration)
 add_subdirectory(minimal/platform/log)
 
+# A0-M7h：VSCode platform 服务面补齐（workspace/environment/notification/dialogs/telemetry）。
+# 均为纯 Qt Core 的 platform 服务，headless 与 GUI 共用；dialogs/telemetry 默认实现
+# 不引入 QWidget（headless 安全），UI 呈现由上层注入。
+add_subdirectory(minimal/platform/workspace)
+add_subdirectory(minimal/platform/environment)
+add_subdirectory(minimal/platform/notification)
+add_subdirectory(minimal/platform/dialogs)
+add_subdirectory(minimal/platform/telemetry)
+
 # B7 core 已消亡：类型全部迁入 libs/*，消费者直接链对应库。
 if(NOT PS_WORKBENCH_ONLY)
   add_subdirectory(contrib/dataset/common/recording)
@@ -257,6 +266,7 @@ target_link_libraries(ps_minimal INTERFACE
     ps_gui ps_gui_theme ps_base_browser ps_workbench_actions
     ps_configuration ps_log ps_statusbar ps_commands ps_product ps_actions ps_contributions ps_views ps_workbench
     ps_instantiation ps_foundation
+    ps_workspace_service ps_environment_service ps_notification_service ps_dialogs_service ps_telemetry_service
     ads::ads SARibbonBar::SARibbonBar
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)

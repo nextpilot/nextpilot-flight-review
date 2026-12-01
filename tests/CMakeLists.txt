@@ -48,6 +48,16 @@ if(PS_WORKBENCH_ONLY)
     set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
     ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
+    # A0-M7h：五个 platform 服务面契约验收（workspace/environment/notification/dialogs/telemetry）。
+    # 自检式自带 main（同 test_workbench_startup），不链 doctest——clang-tidy 增量门禁在
+    # PS_BUILD_TESTS=OFF 下看不到 doctest include 路径，避免误报 file-not-found。
+    add_executable(ps_test_platform_services test_platform_services.cpp)
+    target_link_libraries(ps_test_platform_services PRIVATE
+        ps_instantiation ps_workspace_service ps_environment_service ps_notification_service
+        ps_dialogs_service ps_telemetry_service Qt6::Core)
+    set_target_properties(ps_test_platform_services PROPERTIES AUTOMOC OFF CXX_STANDARD 17)
+    add_test(NAME ps_platform_services COMMAND ps_test_platform_services)
+
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)
     target_link_libraries(ps_test_editor_part PRIVATE ps_gui ps_gui_theme Qt6::Widgets Qt6::Core)

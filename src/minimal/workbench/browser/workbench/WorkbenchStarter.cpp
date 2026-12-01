@@ -12,8 +12,16 @@
 #include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
+#include "workspace/WorkspaceService.h"
+#include "environment/EnvironmentService.h"
+#include "notification/NotificationService.h"
+#include "dialogs/HeadlessDialogService.h"
+#include "telemetry/NoopTelemetryService.h"
 
+#include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
+#include <QFileInfo>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -114,6 +122,40 @@ void WorkbenchStarter::startup()
                                  static_cast<nextpilot::plotscope::commands::ICommandService *>(&m_commandService),
                                  QStringLiteral("workbench"), 1,
                                  ServiceTypeTag<nextpilot::plotscope::commands::ICommandService>::value());
+
+    // A0-M7h：五个 VSCode platform 服务面。组合根持有实例，容器只存借用裸指针。
+    m_workspaceService = std::make_unique<workspace::WorkspaceService>();
+    if (!m_spec.workspaceFolder.isEmpty())
+        m_workspaceService->setWorkspaceFolders({m_spec.workspaceFolder});
+    m_services.registerSingleton(kWorkspaceServiceId.name(),
+                                 static_cast<workspace::IWorkspaceService *>(m_workspaceService.get()),
+                                 QStringLiteral("platform"), 1, ServiceTypeTag<workspace::IWorkspaceService>::value());
+
+    m_environmentService = std::make_unique<environment::EnvironmentService>(environment::EnvironmentService::Options{
+        QCoreApplication::applicationDirPath(),                                          // appRoot
+        m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath(), // userDataDir
+        qEnvironmentVariable("PS_EXTENSIONS_DIR"), // extensionsDir：入口 --extensions-dir 优先，此处给环境变量默认
+        m_spec.displayName.isEmpty() ? QStringLiteral("PlotScope") : m_spec.displayName,
+        m_spec.version.isEmpty() ? QStringLiteral("0.0.0") : m_spec.version,
+        false // isDevelopment
+    });
+    m_services.registerSingleton(
+        kEnvironmentServiceId.name(), static_cast<environment::IEnvironmentService *>(m_environmentService.get()),
+        QStringLiteral("platform"), 1, ServiceTypeTag<environment::IEnvironmentService>::value());
+
+    m_notificationService = std::make_unique<notification::NotificationService>();
+    m_services.registerSingleton(
+        kNotificationServiceId.name(), static_cast<notification::INotificationService *>(m_notificationService.get()),
+        QStringLiteral("platform"), 1, ServiceTypeTag<notification::INotificationService>::value());
+
+    m_dialogService = std::make_unique<dialogs::HeadlessDialogService>();
+    m_services.registerSingleton(kDialogServiceId.name(), static_cast<dialogs::IDialogService *>(m_dialogService.get()),
+                                 QStringLiteral("platform"), 1, ServiceTypeTag<dialogs::IDialogService>::value());
+
+    m_telemetryService = std::make_unique<telemetry::NoopTelemetryService>();
+    m_services.registerSingleton(kTelemetryServiceId.name(),
+                                 static_cast<telemetry::ITelemetryService *>(m_telemetryService.get()),
+                                 QStringLiteral("platform"), 1, ServiceTypeTag<telemetry::ITelemetryService>::value());
 
     auto shellDoc = shellContributes();
     shellDoc.owner = QStringLiteral("core.workbench.shell");

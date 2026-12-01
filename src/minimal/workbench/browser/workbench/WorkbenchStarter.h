@@ -26,6 +26,26 @@
 #include <memory>
 #include <vector>
 
+// A0-M7h：五个 platform 服务在 plotscope 层（workbench 的兄弟命名空间），
+// 前向声明必须在 workbench 之外，否则会误建成 workbench::workspace 等嵌套命名空间。
+namespace nextpilot::plotscope {
+namespace workspace {
+class WorkspaceService;
+}
+namespace environment {
+class EnvironmentService;
+}
+namespace notification {
+class NotificationService;
+}
+namespace dialogs {
+class HeadlessDialogService;
+}
+namespace telemetry {
+class NoopTelemetryService;
+}
+} // namespace nextpilot::plotscope
+
 namespace nextpilot::plotscope::workbench {
 
 namespace settings {
@@ -84,6 +104,13 @@ private:
     std::unique_ptr<ExtensionService> m_extensionService;
     // 配置声明面与扩展生命周期同批回收；SettingsContribution 只借用同一实例。
     std::shared_ptr<settings::MinimalConfigurationService> m_minimalConfiguration;
+
+    // A0-M7h：五个 platform 服务实例（组合根拥有，注册到容器的是借用裸指针）。
+    std::unique_ptr<workspace::WorkspaceService> m_workspaceService;
+    std::unique_ptr<environment::EnvironmentService> m_environmentService;
+    std::unique_ptr<notification::NotificationService> m_notificationService;
+    std::unique_ptr<dialogs::HeadlessDialogService> m_dialogService;
+    std::unique_ptr<telemetry::NoopTelemetryService> m_telemetryService;
 };
 
 } // namespace nextpilot::plotscope::workbench
