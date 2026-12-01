@@ -22,9 +22,9 @@ CliArgs parseCliArgs(const QStringList &arguments)
             args.verbose = true;
         else if (arg == QStringLiteral("--extensions-dir"))
         {
-            if (i + 1 >= arguments.size())
+            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
             {
-                args.error = QStringLiteral("--extensions-dir 缺少目录参数");
+                args.error = QStringLiteral("--extensions-dir 缺少有效的目录参数");
                 return args;
             }
             args.extensionsDir = arguments.at(++i);
