@@ -644,14 +644,22 @@ void Layout::applyProportions(EditorPart *editor)
     if (ci < 0)
         return;
 
-    // 左侧默认 240px、上限 360px；右侧 300px；余下全部归中央。
+    QWidget *sidebarChild = childOfSplitter(sideArea, hsp);
+    const int si = sidebarChild ? hsp->indexOf(sidebarChild) : -1;
+
+    // 首次运行（调用方已保证没有保存布局）：侧栏落在默认 240px，而不是 ADS 的
+    // 初始 sizeHint；上限 360px。右侧 300px；余下全部归中央。
     QList<int> want = sizes;
     int sides = 0;
+    const int sidebarDefault = defaultRegionSize(nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar).width;
     for (int i = 0; i < sizes.size(); ++i)
     {
         if (i == ci)
             continue;
-        want[i] = (i < ci) ? qMin(sizes.at(i), 360) : qMin(sizes.at(i), 300);
+        if (i < ci)
+            want[i] = (i == si) ? qBound(170, sidebarDefault, 360) : qMin(sizes.at(i), 360);
+        else
+            want[i] = qMin(sizes.at(i), 300);
         sides += want[i];
     }
     want[ci] = qMax(480, total - sides);

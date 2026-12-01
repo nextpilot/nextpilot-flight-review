@@ -76,6 +76,9 @@ void SidebarPart::setWidth(int width)
         ads::CDockSplitter *splitter = area ? area->parentSplitter() : nullptr;
         if (!splitter)
             continue;
+        // 拖拽时也守住 170–360：只靠 setWidth 的启动恢复挡不住 splitter 拖动。
+        area->setMinimumWidth(170);
+        area->setMaximumWidth(360);
         QList<int> sizes = splitter->sizes();
         if (sizes.size() < 2)
             continue;
