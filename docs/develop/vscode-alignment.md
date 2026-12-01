@@ -29,6 +29,13 @@
 | `MenuId` / `MenuRegistry` | 同名                                           | `vs/platform/actions/common/actions.ts`                                           | ✅                                                               |
 | `IAction`                 | `IAction`                                      | `vs/base/browser/ui/actionbar/actionbar.ts`                                       | ✅                                                               |
 | `IMenuItem`               | `IMenuItem`                                    | `vs/platform/actions/common/actions.ts`（`appendMenuItem`/`getMenuItems` 的条目） | ✅                                                               |
+| `LineNumbers`             | `LineNumbers`（view part）                     | `vs/editor/browser/viewParts/lineNumbers/lineNumbers.ts`                          | ✅                                                               |
+| `FindWidget`              | `FindWidget`                                   | `vs/editor/contrib/find/browser/findWidget.ts`                                    | ✅                                                               |
+| `FindController`          | `FindController`                               | `vs/editor/contrib/find/browser/findController.ts`                                | ✅                                                               |
+| `TokenTheme`              | `TokenTheme`                                   | `vs/editor/common/languages/supports/tokenization.ts`                             | ✅                                                               |
+| `revealLineInCenter()`    | `ICodeEditor.revealLineInCenter`               | `vs/editor/common/editorCommon.ts`                                                | ✅                                                               |
+| `AbstractTextEditor`      | `AbstractTextEditor`                           | `vs/workbench/browser/parts/editor/textEditor.ts`                                 | ✅（Qt 侧合并 EditorPane 与 CodeEditorWidget 两层）              |
+| `TextFileEditor`          | `TextFileEditor`                               | `vs/workbench/contrib/files/browser/editors/textFileEditor.ts`                    | ✅（继承 `AbstractTextEditor`）                                  |
 
 ## 2. 服务与契约
 

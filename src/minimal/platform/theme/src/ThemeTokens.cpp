@@ -24,6 +24,21 @@ const QString kStateOk = QStringLiteral("stateOk");       // 运行中
 const QString kStateIdle = QStringLiteral("stateIdle");   // 已停止
 const QString kStateError = QStringLiteral("stateError"); // 错误
 const QString kStateWarn = QStringLiteral("stateWarn");   // 警告/暂停
+// 编辑器色（VSCode ColorId 原名）：正文、行号、当前行、括号匹配。
+const QString kEditorForeground = QStringLiteral("editorForeground");
+const QString kEditorLineNumberFg = QStringLiteral("editorLineNumberForeground");
+const QString kEditorLineHighlightBg = QStringLiteral("editorLineHighlightBackground");
+const QString kEditorBracketMatchBg = QStringLiteral("editorBracketMatchBackground");
+const QString kEditorBracketMatchBorder = QStringLiteral("editorBracketMatchBorder");
+// token 类型色（VSCode TextMate scope 名）：语法高亮只认 scope，不认色值。
+const QString kTokenKeyword = QStringLiteral("keyword");
+const QString kTokenString = QStringLiteral("string");
+const QString kTokenComment = QStringLiteral("comment");
+const QString kTokenNumber = QStringLiteral("number");
+const QString kTokenPreprocessor = QStringLiteral("preprocessor");
+const QString kTokenHeading = QStringLiteral("heading");
+const QString kTokenEmphasis = QStringLiteral("emphasis");
+const QString kTokenSection = QStringLiteral("section");
 
 // 色表：全工程**唯一**允许出现色值的地方（本表即色源）。
 // 两套主题各一份，token 名一一对应。新增 token 必须同时填两套，
@@ -31,24 +46,68 @@ const QString kStateWarn = QStringLiteral("stateWarn");   // 警告/暂停
 const QHash<QString, QColor> &colorTable(ThemeTokens::Theme theme)
 {
     static const QHash<QString, QColor> light = {
-        {kWindow, QColor(QStringLiteral("#F5F6F8"))},      {kPanel, QColor(QStringLiteral("#FFFFFF"))},
-        {kBase, QColor(QStringLiteral("#FFFFFF"))},        {kText, QColor(QStringLiteral("#1F2329"))},
-        {kTextDim, QColor(QStringLiteral("#646A73"))},     {kTextMuted, QColor(QStringLiteral("#8F959E"))},
-        {kBorder, QColor(QStringLiteral("#DEE0E3"))},      {kAccent, QColor(QStringLiteral("#2E7BEF"))},
-        {kAccentText, QColor(QStringLiteral("#FFFFFF"))},  {kSelection, QColor(QStringLiteral("#D6E6FF"))},
-        {kSelectionTx, QColor(QStringLiteral("#1F2329"))}, {kGrid, QColor(QStringLiteral("#EDEEF0"))},
-        {kStateOk, QColor(QStringLiteral("#2EAF7D"))},     {kStateIdle, QColor(QStringLiteral("#6E7681"))},
-        {kStateError, QColor(QStringLiteral("#E5484D"))},  {kStateWarn, QColor(QStringLiteral("#D4A72C"))},
+        {kWindow, QColor(QStringLiteral("#F5F6F8"))},
+        {kPanel, QColor(QStringLiteral("#FFFFFF"))},
+        {kBase, QColor(QStringLiteral("#FFFFFF"))},
+        {kText, QColor(QStringLiteral("#1F2329"))},
+        {kTextDim, QColor(QStringLiteral("#646A73"))},
+        {kTextMuted, QColor(QStringLiteral("#8F959E"))},
+        {kBorder, QColor(QStringLiteral("#DEE0E3"))},
+        {kAccent, QColor(QStringLiteral("#2E7BEF"))},
+        {kAccentText, QColor(QStringLiteral("#FFFFFF"))},
+        {kSelection, QColor(QStringLiteral("#D6E6FF"))},
+        {kSelectionTx, QColor(QStringLiteral("#1F2329"))},
+        {kGrid, QColor(QStringLiteral("#EDEEF0"))},
+        {kStateOk, QColor(QStringLiteral("#2EAF7D"))},
+        {kStateIdle, QColor(QStringLiteral("#6E7681"))},
+        {kStateError, QColor(QStringLiteral("#E5484D"))},
+        {kStateWarn, QColor(QStringLiteral("#D4A72C"))},
+        // Light+ tokenColors
+        {kEditorForeground, QColor(QStringLiteral("#1F2329"))},
+        {kEditorLineNumberFg, QColor(QStringLiteral("#8F959E"))},
+        {kEditorLineHighlightBg, QColor(QStringLiteral("#F1F5FC"))},
+        {kEditorBracketMatchBg, QColor(QStringLiteral("#D6E6FF"))},
+        {kEditorBracketMatchBorder, QColor(QStringLiteral("#2E7BEF"))},
+        {kTokenKeyword, QColor(QStringLiteral("#0000FF"))},
+        {kTokenString, QColor(QStringLiteral("#A31515"))},
+        {kTokenComment, QColor(QStringLiteral("#008000"))},
+        {kTokenNumber, QColor(QStringLiteral("#098658"))},
+        {kTokenPreprocessor, QColor(QStringLiteral("#AF00DB"))},
+        {kTokenHeading, QColor(QStringLiteral("#800000"))},
+        {kTokenEmphasis, QColor(QStringLiteral("#1F2329"))},
+        {kTokenSection, QColor(QStringLiteral("#267F99"))},
     };
     static const QHash<QString, QColor> dark = {
-        {kWindow, QColor(QStringLiteral("#1E1F22"))},      {kPanel, QColor(QStringLiteral("#2B2D31"))},
-        {kBase, QColor(QStringLiteral("#25262A"))},        {kText, QColor(QStringLiteral("#E6E8EB"))},
-        {kTextDim, QColor(QStringLiteral("#A6A9B0"))},     {kTextMuted, QColor(QStringLiteral("#71757E"))},
-        {kBorder, QColor(QStringLiteral("#3E4148"))},      {kAccent, QColor(QStringLiteral("#4C9AFF"))},
-        {kAccentText, QColor(QStringLiteral("#101114"))},  {kSelection, QColor(QStringLiteral("#2F4E7E"))},
-        {kSelectionTx, QColor(QStringLiteral("#E6E8EB"))}, {kGrid, QColor(QStringLiteral("#34363C"))},
-        {kStateOk, QColor(QStringLiteral("#3FCF8E"))},     {kStateIdle, QColor(QStringLiteral("#71757E"))},
-        {kStateError, QColor(QStringLiteral("#FF6369"))},  {kStateWarn, QColor(QStringLiteral("#F5C451"))},
+        {kWindow, QColor(QStringLiteral("#1E1F22"))},
+        {kPanel, QColor(QStringLiteral("#2B2D31"))},
+        {kBase, QColor(QStringLiteral("#25262A"))},
+        {kText, QColor(QStringLiteral("#E6E8EB"))},
+        {kTextDim, QColor(QStringLiteral("#A6A9B0"))},
+        {kTextMuted, QColor(QStringLiteral("#71757E"))},
+        {kBorder, QColor(QStringLiteral("#3E4148"))},
+        {kAccent, QColor(QStringLiteral("#4C9AFF"))},
+        {kAccentText, QColor(QStringLiteral("#101114"))},
+        {kSelection, QColor(QStringLiteral("#2F4E7E"))},
+        {kSelectionTx, QColor(QStringLiteral("#E6E8EB"))},
+        {kGrid, QColor(QStringLiteral("#34363C"))},
+        {kStateOk, QColor(QStringLiteral("#3FCF8E"))},
+        {kStateIdle, QColor(QStringLiteral("#71757E"))},
+        {kStateError, QColor(QStringLiteral("#FF6369"))},
+        {kStateWarn, QColor(QStringLiteral("#F5C451"))},
+        // Dark+ tokenColors
+        {kEditorForeground, QColor(QStringLiteral("#E6E8EB"))},
+        {kEditorLineNumberFg, QColor(QStringLiteral("#71757E"))},
+        {kEditorLineHighlightBg, QColor(QStringLiteral("#2A2D33"))},
+        {kEditorBracketMatchBg, QColor(QStringLiteral("#2F4E7E"))},
+        {kEditorBracketMatchBorder, QColor(QStringLiteral("#4C9AFF"))},
+        {kTokenKeyword, QColor(QStringLiteral("#569CD6"))},
+        {kTokenString, QColor(QStringLiteral("#CE9178"))},
+        {kTokenComment, QColor(QStringLiteral("#6A9955"))},
+        {kTokenNumber, QColor(QStringLiteral("#B5CEA8"))},
+        {kTokenPreprocessor, QColor(QStringLiteral("#C586C0"))},
+        {kTokenHeading, QColor(QStringLiteral("#569CD6"))},
+        {kTokenEmphasis, QColor(QStringLiteral("#E6E8EB"))},
+        {kTokenSection, QColor(QStringLiteral("#4EC9B0"))},
     };
     return theme == ThemeTokens::Theme::Dark ? dark : light;
 }

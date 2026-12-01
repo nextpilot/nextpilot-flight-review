@@ -83,6 +83,25 @@ src/
 - 主题走 token 化配色（`ThemeManager`），未知 token 返回洋红 `#FF00FF`，便于暴露误用。
 - 产品身份唯一来源 `registry::ProductSpec`（id / 显示名 / 默认 Region 布局 / 模块清单），由装配层注入工作台；工作台内无产品常量、无产品分支。完整产品与空工作台 `ps_bare`（零模块第二产品，`PS_BUILD_BARE` 默认 ON）共用同一份 `ps_gui`。
 
+## 编辑器
+
+内置文本编辑器只做到「看得懂、改得动」这一档：不做 LSP、补全、符号表与代码折叠。
+
+- 分层按 VSCode：`AbstractTextEditor`（`vs/workbench/browser/parts/editor/textEditor.ts`）只管编辑视图与编辑器动作；`TextFileEditor`（`vs/workbench/contrib/files/browser/editors/textFileEditor.ts`）继承它，只补载入、保存与脏态。
+- 高亮只做 token 化：`SyntaxHighlighter` 按扩展名选规则集，颜色经 `TokenTheme`（`vs/editor/common/languages/supports/tokenization.ts`）映射到 `ThemeTokens` 的 token，代码里不写死色值。
+- 主题切换经 `IThemeService.onDidChangeTheme` 回推：编辑器订阅后调 `SyntaxHighlighter::refreshTheme()` 重刷，当前行与括号底色同时重取；不再在构造时取一次色。
+
+语法规则集清单（`SyntaxHighlighter::languageFor`）：
+
+| 规则集     | 扩展名                                              | 着色范围                             |
+| ---------- | --------------------------------------------------- | ------------------------------------ |
+| `cpp`      | c / cc / cpp / cxx / h / hh / hpp / hxx / inl / ipp | 注释、字符串、预处理行、关键字、数字 |
+| `json`     | json                                                | 键、字符串、数字、布尔与 null        |
+| `markdown` | md / markdown / mdx                                 | 标题、粗体、行内代码、引用、链接     |
+| `ini`      | ini / conf / cfg / toml / env / properties          | 注释、节、键                         |
+
+未列出的扩展名不装配高亮器，纯文本不加噪声。
+
 ## 构建入口
 
 顶层 `CMakeLists.txt` 是薄壳：`project(PlotScope)` + `enable_testing()` + `add_subdirectory(src)` + `add_subdirectory(tests)` + 分层守卫。`src/CMakeLists.txt` 是构建事实源。详见[编译与构建](building.md)。

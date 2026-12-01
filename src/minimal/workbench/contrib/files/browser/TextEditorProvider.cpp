@@ -1,5 +1,5 @@
 #include "TextEditorProvider.h"
-#include "TextEditorWidget.h"
+#include "TextFileEditor.h"
 
 #include <QMimeDatabase>
 #include <QMimeType>
@@ -22,6 +22,8 @@ bool TextEditorProvider::canOpen(const ResourceRef &ref) const
     return byFile.isValid() && byFile.inherits(QStringLiteral("text/plain"));
 }
 
+TextEditorProvider::TextEditorProvider(IThemeService *theme) : m_theme(theme) {}
+
 TextEditorProvider::~TextEditorProvider()
 {
     for (const auto &widget : m_widgets)
@@ -35,7 +37,7 @@ QWidget *TextEditorProvider::createEditor(const ResourceRef &ref, QWidget *paren
     if (existing != m_widgets.constEnd() && !existing.value().isNull())
         return existing.value();
 
-    auto *editor = new TextEditorWidget(ref, parent);
+    auto *editor = new TextFileEditor(ref, parent, m_theme);
     wireDirtyCallback(editor);
     m_widgets.insert(ref.uri, editor);
     editor->load();
@@ -66,7 +68,7 @@ void TextEditorProvider::setDirtyCallback(std::function<void(bool)> callback)
             wireDirtyCallback(widget);
 }
 
-void TextEditorProvider::wireDirtyCallback(TextEditorWidget *editor)
+void TextEditorProvider::wireDirtyCallback(TextFileEditor *editor)
 {
     // 页签回调必须是全部文本页的聚合脏态；单个页面保存后还有别的页面脏时不能报 clean。
     editor->setDirtyCallback([this](bool) {

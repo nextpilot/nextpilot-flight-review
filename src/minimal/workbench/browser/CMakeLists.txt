@@ -87,8 +87,19 @@ add_library(ps_gui OBJECT
     ../contrib/files/browser/FileExplorerView.h
     ../contrib/files/browser/TextEditorProvider.cpp
     ../contrib/files/browser/TextEditorProvider.h
-    ../contrib/files/browser/TextEditorWidget.cpp
-    ../contrib/files/browser/TextEditorWidget.h
+    ../contrib/files/browser/AbstractTextEditor.cpp
+    ../contrib/files/browser/AbstractTextEditor.h
+    ../contrib/files/browser/TextFileEditor.cpp
+    ../contrib/files/browser/TextFileEditor.h
+    # A0-M7i：编辑器最小可用增强（行号 / 语法高亮 / 查找替换）。
+    ../contrib/files/browser/LineNumbers.cpp
+    ../contrib/files/browser/LineNumbers.h
+    ../contrib/files/browser/SyntaxHighlighter.cpp
+    ../contrib/files/browser/SyntaxHighlighter.h
+    ../contrib/files/browser/FindWidget.cpp
+    ../contrib/files/browser/FindWidget.h
+    ../contrib/files/browser/FindController.cpp
+    ../contrib/files/browser/FindController.h
     parts/views/BuiltinWorkbenchViews.cpp
     workbench/WorkbenchStarter.cpp
     workbench/WorkbenchStarter.h

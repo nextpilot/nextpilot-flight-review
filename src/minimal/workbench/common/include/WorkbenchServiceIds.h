@@ -12,6 +12,7 @@
 #include "IViewsService.h"
 #include "IExtensionService.h"
 #include "IEditorService.h"
+#include "IThemeService.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "workbench/services/statusbar/browser/StatusbarService.h"
@@ -43,6 +44,8 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<MenuRegistry> k
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::statusbar::StatusbarService>
     kStatusbarSpecServiceId{"statusbar.specs"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ThemeManager> kThemeManagerServiceId{"themes.manager"};
+// 主题服务读回面（VSCode `vscode.theme`）：编辑器等 contrib 只依赖接口，不碰 ThemeManager 实现类。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IThemeService> kThemeServiceId{"vscode.theme"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     nextpilot::plotscope::workbench::settings::MinimalConfigurationService>
     kConfigSpecServiceId{"settings.config.specs"};

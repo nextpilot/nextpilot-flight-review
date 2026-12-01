@@ -5,6 +5,8 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 add_library(ps_theme STATIC
     src/ThemeTokens.cpp
     include/ThemeTokens.h
+    src/TokenTheme.cpp
+    include/TokenTheme.h
 )
 target_include_directories(ps_theme PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(ps_theme PUBLIC Qt6::Core Qt6::Gui ps_foundation)

@@ -9,6 +9,7 @@ class IDisposable;
 }
 namespace nextpilot::plotscope::workbench {
 class IEditorProvider;
+class IThemeService;
 class IWorkbenchContributionsRegistry;
 class ViewRegistry;
 }
@@ -45,6 +46,7 @@ public:
 private:
     QString m_workspaceFolder;
     nextpilot::plotscope::workbench::ViewRegistry *m_registry = nullptr;
+    nextpilot::plotscope::workbench::IThemeService *m_theme = nullptr;
     std::unique_ptr<nextpilot::plotscope::workbench::IEditorProvider> m_textProvider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_textRegistration;
 };

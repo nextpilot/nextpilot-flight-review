@@ -98,6 +98,15 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_minimal_workbench COMMAND ps_test_minimal_workbench)
     set_tests_properties(ps_minimal_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # A0-M7h：内置文本编辑器增强（行号 / 缩进 / 括号 / 查找替换 / 高亮选型）。
+    add_executable(ps_test_text_editor test_text_editor.cpp)
+    target_link_libraries(ps_test_text_editor PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+    set_target_properties(ps_test_text_editor PROPERTIES AUTOMOC ON CXX_STANDARD 17)
+    add_test(NAME ps_text_editor COMMAND ps_test_text_editor)
+    set_tests_properties(ps_text_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE

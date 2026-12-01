@@ -2,7 +2,7 @@
 #include "FileExplorerView.h"
 #include "ProductConfiguration.h"
 #include "TextEditorProvider.h"
-#include "TextEditorWidget.h"
+#include "TextFileEditor.h"
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "workbench/common/editor/IEditorProvider.h"
@@ -139,11 +139,11 @@ int main(int argc, char **argv)
     {
         nextpilot::plotscope::workbench::files::TextEditorProvider provider;
         QWidget host;
-        auto *first = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(
+        auto *first = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(
             provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{dirtyAPath, QStringLiteral("text/plain"),
                                                                                QStringLiteral("dirty-a.txt")},
                                   &host));
-        auto *second = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(
+        auto *second = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(
             provider.createEditor(nextpilot::plotscope::workbench::ResourceRef{dirtyBPath, QStringLiteral("text/plain"),
                                                                                QStringLiteral("dirty-b.txt")},
                                   &host));
@@ -240,14 +240,14 @@ int main(int argc, char **argv)
             text->selectAll();
             text->insertPlainText(QStringLiteral("hello saved\n"));
             CHECK(text->document()->isModified());
+            // 编辑器的快捷键不止一个（基类有查找/替换，子类有保存），按 Save 键位挑。
             QShortcut *saveShortcut = nullptr;
-            saveShortcut = text->findChild<QShortcut *>();
+            for (auto *shortcut : text->findChildren<QShortcut *>())
+                if (shortcut->key() == QKeySequence(QKeySequence::Save))
+                    saveShortcut = shortcut;
             CHECK(saveShortcut != nullptr);
             if (saveShortcut)
-            {
-                CHECK(saveShortcut->key() == QKeySequence(QKeySequence::Save));
                 saveShortcut->activated();
-            }
             QCoreApplication::processEvents();
 
             QFile saved(textPath);
@@ -257,9 +257,9 @@ int main(int argc, char **argv)
         }
 
         CHECK(view->openFile(largePath));
-        nextpilot::plotscope::workbench::files::TextEditorWidget *largeEditor = nullptr;
+        nextpilot::plotscope::workbench::files::TextFileEditor *largeEditor = nullptr;
         for (auto *widget : workbench->findChildren<QPlainTextEdit *>())
-            if (auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::TextEditorWidget *>(widget))
+            if (auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(widget))
                 if (editor->filePath() == largePath)
                     largeEditor = editor;
         CHECK(largeEditor != nullptr);

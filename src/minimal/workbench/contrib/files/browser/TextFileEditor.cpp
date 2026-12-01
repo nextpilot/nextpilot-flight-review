@@ -1,11 +1,10 @@
-#include "TextEditorWidget.h"
+#include "TextFileEditor.h"
 
 #include <QFile>
 #include <QFileInfo>
-#include <QFontDatabase>
 #include <QSaveFile>
 #include <QShortcut>
-#include <QSignalBlocker>
+#include <QTextDocument>
 
 namespace nextpilot::plotscope::workbench::files {
 
@@ -14,20 +13,20 @@ namespace {
 constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
 } // namespace
 
-TextEditorWidget::TextEditorWidget(const ResourceRef &ref, QWidget *parent) : QPlainTextEdit(parent), m_path(ref.uri)
+TextFileEditor::TextFileEditor(const ResourceRef &ref, QWidget *parent, IThemeService *theme)
+    : AbstractTextEditor(parent, theme), m_path(ref.uri)
 {
-    setObjectName(QStringLiteral("workbench.editor.text"));
-    setFrameShape(QFrame::NoFrame);
-    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     connect(this, &QPlainTextEdit::textChanged, this, [this]() { markDirtyFromEdit(); });
 
     auto *saveShortcut = new QShortcut(QKeySequence::Save, this);
     // 只在编辑器获得焦点时响应 Ctrl+S；默认 WindowShortcut 在无激活窗口的场景不触发。
     saveShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(saveShortcut, &QShortcut::activated, this, [this]() { save(); });
+
+    setLanguageFromPath(ref.uri);
 }
 
-bool TextEditorWidget::load()
+bool TextFileEditor::load()
 {
     const QFileInfo info(m_path);
     if (!info.isFile())
@@ -55,7 +54,7 @@ bool TextEditorWidget::load()
     return true;
 }
 
-void TextEditorWidget::showUnavailable(const QString &message)
+void TextFileEditor::showUnavailable(const QString &message)
 {
     m_loading = true;
     setPlainText(message);
@@ -65,7 +64,7 @@ void TextEditorWidget::showUnavailable(const QString &message)
     m_dirty = false;
 }
 
-bool TextEditorWidget::save()
+bool TextFileEditor::save()
 {
     if (m_path.isEmpty() || isReadOnly())
         return false;
@@ -82,9 +81,9 @@ bool TextEditorWidget::save()
     return true;
 }
 
-void TextEditorWidget::setDirtyCallback(std::function<void(bool)> callback) { m_dirtyCallback = std::move(callback); }
+void TextFileEditor::setDirtyCallback(std::function<void(bool)> callback) { m_dirtyCallback = std::move(callback); }
 
-void TextEditorWidget::markDirtyFromEdit()
+void TextFileEditor::markDirtyFromEdit()
 {
     if (m_loading || m_dirty)
         return;
@@ -93,5 +92,4 @@ void TextEditorWidget::markDirtyFromEdit()
     if (m_dirtyCallback)
         m_dirtyCallback(true);
 }
-
 } // namespace nextpilot::plotscope::workbench::files

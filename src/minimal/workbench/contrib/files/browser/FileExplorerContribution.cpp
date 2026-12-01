@@ -110,6 +110,7 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
     // 对位 VSCode ExplorerViewletViewsContribution：声明面（views/customEditors）与运行层
     // provider 由 contribution 自包含地挂进 views.registry。该表在组合根早期就绪，早于
     // build——因此 contribution 走 BlockStartup(Starting) 阶段即可，稳定早于默认面板 openView。
+    m_theme = services.accessor().get(kThemeServiceId);
     m_registry = services.accessor().get(kViewRegistryServiceId);
     if (!m_registry)
     {
@@ -135,7 +136,7 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
     if (!viewRegistered)
         qWarning() << "files: File Explorer view provider 注册失败";
 
-    m_textProvider = std::make_unique<TextEditorProvider>();
+    m_textProvider = std::make_unique<TextEditorProvider>(m_theme);
     m_textRegistration = m_registry->registerEditorProvider(textEditorViewType(), m_textProvider.get(), owner);
     if (!m_textRegistration)
         qWarning() << "files: 文本编辑器 provider 注册失败";
