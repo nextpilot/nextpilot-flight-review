@@ -500,7 +500,6 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
     else
     {
         content->setMinimumWidth(170);
-        content->setMaximumWidth(360);
     }
 
     // 同侧第二个及以后的面板并成标签页，不向下堆叠。
@@ -533,6 +532,12 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
     // （点一下 tab 才对齐），这里由绑定器统一收口，不依赖 ADS 默认行为。
     if (dockArea)
     {
+        if (location == nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar)
+        {
+            // 宽度上限挂在 dock area 上，内容才能填满 dock；不能靠内容 maxWidth 留边。
+            dockArea->setMinimumWidth(170);
+            dockArea->setMaximumWidth(360);
+        }
         // 视图只允许在左/右/底三槽之间移动，不能停进 Editor 区或顶部。
         dockArea->setAllowedAreas(ads::LeftDockWidgetArea | ads::RightDockWidgetArea | ads::BottomDockWidgetArea);
         // 页签切换后**强制 show 目标内容**：
