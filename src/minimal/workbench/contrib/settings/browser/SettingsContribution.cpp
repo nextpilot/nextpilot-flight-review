@@ -111,8 +111,8 @@ void SettingsContribution::initialize(InstantiationService &services)
 
     // 命令元数据在 Starting 就挂好（命令面板 build 时可见）；editor.readback 由 Workbench::build
     // 才注册，所以 handler 延迟到执行时再按服务名取，不在 initialize 里提前依赖。
-    if (!commands->registerCommand(QString::fromLatin1(kOpenSettingsCommand), [services =
-                                                                                   &services](const QVariantMap &args) {
+    m_commandRegistered = commands->registerCommand(
+        QString::fromLatin1(kOpenSettingsCommand), [services = &services](const QVariantMap &args) {
             auto *editors = services->accessor().get(kEditorServiceId);
             if (!editors)
                 return Result<QVariant>(nextpilot::plotscope::foundation::Error{QStringLiteral("NoEditorService"),
@@ -132,7 +132,8 @@ void SettingsContribution::initialize(InstantiationService &services)
                         QStringLiteral("FocusFailed"), QStringLiteral("设置分组聚焦失败")});
             }
             return Result<QVariant>(QVariant(true));
-        }))
+        });
+    if (!m_commandRegistered)
         qWarning() << "[SettingsContribution] 命令注册失败: workbench.action.openSettings";
 }
 
@@ -140,8 +141,9 @@ void SettingsContribution::dispose()
 {
     if (m_commands)
     {
-        if (!m_commands->unregisterCommand(QString::fromLatin1(kOpenSettingsCommand)))
+        if (m_commandRegistered && !m_commands->unregisterCommand(QString::fromLatin1(kOpenSettingsCommand)))
             qWarning() << "[SettingsContribution] 命令注销失败，可能仍留有旧 handler";
+        m_commandRegistered = false;
         // removeCommandMetadata(owner) 按 metadata.provider 过滤（不是按 command id）；
         // initialize 里 metadata.provider = core.settings，所以这里传 owner 是正确的。
         m_commands->removeCommandMetadata(QString::fromLatin1(kOwner));

@@ -134,6 +134,7 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
     // declare 失败（全局 id 冲突）即早退，避免 provider 已注册但声明缺失的不一致状态。
     if (!m_registry->declare(fileExplorerContributes(), owner))
     {
+        m_registry = nullptr;
         qWarning() << "files: 视图声明未登记（全局 id 冲突），File Explorer 不注册";
         return;
     }
@@ -145,12 +146,22 @@ void FileExplorerContribution::initialize(nextpilot::plotscope::instantiation::I
         },
         owner);
     if (!viewRegistered)
-        qWarning() << "files: File Explorer view provider 注册失败";
+    {
+        m_registry->undeclare(owner);
+        m_registry = nullptr;
+        qWarning() << "files: File Explorer view provider 注册失败，已回滚声明";
+        return;
+    }
 
     m_textProvider = std::make_unique<TextEditorProvider>(m_theme);
     m_textRegistration = m_registry->registerEditorProvider(textEditorViewType(), m_textProvider.get(), owner);
     if (!m_textRegistration)
-        qWarning() << "files: 文本编辑器 provider 注册失败";
+    {
+        m_textProvider.reset();
+        m_registry->undeclare(owner);
+        m_registry = nullptr;
+        qWarning() << "files: 文本编辑器 provider 注册失败，已回滚声明";
+    }
 }
 
 void FileExplorerContribution::dispose()

@@ -8,6 +8,7 @@
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
+#include "workbench/services/extensions/browser/ExtensionService.h"
 #include "workbench/common/include/IEditorService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
@@ -104,6 +105,13 @@ int main(int argc, char *argv[])
     CHECK(!contributions->registerWorkbenchContribution(
         QStringLiteral("test.phase.starting"),
         SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting));
+    CHECK(!contributions->registerWorkbenchContribution(
+        QString(), SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }),
+        LifecyclePhase::Starting));
+    const auto diagnostics = static_cast<WorkbenchContributionsRegistry *>(contributions)->diagnostics();
+    CHECK(diagnostics.join(QStringLiteral("\n"))
+              .contains(QStringLiteral("duplicate contribution id test.phase.starting")));
+    CHECK(diagnostics.join(QStringLiteral("\n")).contains(QStringLiteral("contribution id is empty")));
     CHECK(contributions->registerWorkbenchContribution(
         QStringLiteral("test.phase.ready"), SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
         LifecyclePhase::Ready));
@@ -161,6 +169,16 @@ int main(int argc, char *argv[])
     CHECK(window->extensionService() != nullptr);
     CHECK(window->extensionService()->isActivated(QStringLiteral("example.hello")));
     CHECK(window->extensionService()->isActivated(QStringLiteral("core.workbench.shell")));
+
+    // ExtensionService 是最后一道边界：即使绕过 WorkbenchStarter 直接登记，也不能用 core/app。
+    ExtensionService directService(*starter.services());
+    ExtensionDescription directReserved;
+    directReserved.identifier = QStringLiteral("core.direct");
+    directReserved.isBuiltin = false;
+    directReserved.activationEvents = {QStringLiteral("onStartupFinished")};
+    CHECK(!directService.registerExtension(directReserved, {}));
+    directReserved.identifier = QStringLiteral("app.direct");
+    CHECK(!directService.registerExtension(directReserved, {}));
     // 壳视图声明：panel 容器 + output/problems 两个视图；Ribbon 页/组来自壳扩展 contributes。
     const auto containers = window->viewRegistry()->containersOf(QStringLiteral("core.workbench"));
     CHECK(containers.size() == 1);

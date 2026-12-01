@@ -47,6 +47,7 @@ private:
     nextpilot::plotscope::commands::ICommandService *m_commands = nullptr;
     std::unique_ptr<nextpilot::plotscope::workbench::IEditorProvider> m_provider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_providerRegistration;
+    bool m_commandRegistered = false;
 };
 
 } // namespace nextpilot::plotscope::workbench::settings
