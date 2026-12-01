@@ -9,6 +9,8 @@
 #include "workbench/common/views/ViewRegistry.h"
 
 #include <QApplication>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QFileSystemModel>
 #include <QPlainTextEdit>
@@ -209,10 +211,17 @@ int main(int argc, char **argv)
     if (model)
     {
         CHECK(model->rootPath() == dir.path());
-        QCoreApplication::processEvents();
         const QModelIndex root = tree->rootIndex();
-        while (model->canFetchMore(root))
-            model->fetchMore(root);
+        // QFileSystemModel 异步填充目录：Windows CI 上转一次事件循环不够，
+        // rowCount 仍可能是 0。按 test_gui 的宽限期写法等到有子项，超时仍走原断言。
+        QElapsedTimer waiter;
+        waiter.start();
+        while (waiter.elapsed() < 2000 && model->rowCount(root) < 1)
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+            while (model->canFetchMore(root))
+                model->fetchMore(root);
+        }
         CHECK(model->rowCount(root) >= 1);
     }
 
