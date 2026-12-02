@@ -2,19 +2,19 @@
 
 这里只写开发步骤和当前约定。架构设计、方案取舍和历史记录放 [`../design/`](../design/README.md)，不在这里重复。
 
-| 要做什么                      | 先看                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 第一次上手                    | [`../../src/README.md`](../../src/README.md) → [架构](architecture.md) → [编译与构建](building.md)         |
-| 配环境、编译、运行            | [编译与构建](building.md)                                                                                  |
-| 配依赖镜像、ccache、PCH       | [构建加速](build-acceleration.md)                                                                          |
-| 跑测试、加测试                | [测试](testing.md)                                                                                         |
-| 提交、推送前自查              | [推送前门禁](push-gate.md)                                                                                 |
-| 新增 Contribution / Extension | [扩展注册与贡献机制](extension-registration.md)                                                            |
-| 加设置、状态、会话恢复        | [持久化与会话恢复](persistence.md)                                                                         |
-| 写 uischema 表单              | [uischema 语法](uischema-syntax.md)                                                                        |
-| 跑数据层基准、看回归          | [数据层性能基线](data-layer-benchmark.md)                                                                  |
-| 起新名字、查 VSCode 对位      | [VSCode 命名对位表](vscode-alignment.md)                                                                   |
-| 读协议语义                    | [`../../src/contrib/protocol/common/protocol/SPEC.md`](../../src/contrib/protocol/common/protocol/SPEC.md) |
+| 要做什么                      | 先看                                                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 第一次上手                    | [`../../src/README.md`](../../src/README.md) → [架构设计记录](../design/architecture.md) → [编译与构建](building.md) |
+| 配环境、编译、运行            | [编译与构建](building.md)                                                                                            |
+| 配依赖镜像、ccache、PCH       | [构建加速](build-acceleration.md)                                                                                    |
+| 跑测试、加测试                | [测试](testing.md)                                                                                                   |
+| 提交、推送前自查              | [推送前门禁](push-gate.md)                                                                                           |
+| 新增 Contribution / Extension | [扩展注册与贡献机制](extension-registration.md)                                                                      |
+| 加设置、状态、会话恢复        | [持久化与会话恢复](persistence.md)                                                                                   |
+| 写 uischema 表单              | [uischema 语法](uischema-syntax.md)                                                                                  |
+| 跑数据层基准、看回归          | [数据层性能基线](data-layer-benchmark.md)                                                                            |
+| 起新名字、查 VSCode 对位      | [VSCode 命名对位表](vscode-alignment.md)                                                                             |
+| 读协议语义                    | [`../../src/contrib/protocol/common/protocol/SPEC.md`](../../src/contrib/protocol/common/protocol/SPEC.md)           |
 
 ## 阅读顺序
 
@@ -22,11 +22,11 @@
 
 1. 根目录 [`AGENTS.md`](../../AGENTS.md) 的硬边界。
 2. [`../../src/README.md`](../../src/README.md) 看四个目录和三类接入。
-3. [架构](architecture.md) 看当前结构与启动链路。
+3. 架构设计记录 §0 看当前结构与启动链路。
 4. [编译与构建](building.md) 配环境并构建。
 5. [测试](testing.md) 跑一遍当前测试面。
 
-改分层、加目录前先读[架构设计记录 §11](../design/architecture.md#11-目录归属与层契约)。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
+改分层、加目录前先读架构设计记录 §11。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
 
 ## 文档纪律
 

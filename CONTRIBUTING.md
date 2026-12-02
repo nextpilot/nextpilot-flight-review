@@ -44,4 +44,4 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 - 面向用户的使用说明在 `docs/manual/`
 - 面向开发者的构建/打包/门禁在 `docs/develop/`
-- 架构与设计约束见 `docs/develop/architecture.md`、`docs/develop/vscode-alignment.md`
+- 架构与设计约束见 `docs/design/architecture.md`；VSCode 命名对位见 `docs/develop/vscode-alignment.md`

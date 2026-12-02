@@ -1,4 +1,4 @@
-# PlotScope — 架构设计记录
+# PlotScope — 架构
 
 > **本文同时承担机制设计、决策记录与目录归属的权威说明。** 目录放哪、能依赖谁以 §11 为准；人类阅读入口见 [`src/README.md`](../../src/README.md)。
 >
@@ -12,6 +12,61 @@
 > 边界由 configure 期守卫 `cmake/ArchitectureContractGuard.cmake`、`cmake/LayerContractGuard.cmake`、`cmake/ArchitectureGuard.cmake` 与 `cmake/WorkbenchLinkGuard.cmake` 强制。四类功能单元的前缀、层号、include 与登记规则只有一份机器真源 `tools/ci/architecture_contract.py`；规则只加严，不为绕过而加豁免。
 
 ---
+
+## 0. 现状速览
+
+本节先给当前可构建系统的结构、启动链路和基本约定；机制设计与决策见后文。
+
+### 目录
+
+```text
+src/
+├── minimal/           通用最小工作台，可独立发布
+│   ├── base/          通用基础设施
+│   ├── platform/      平台服务（commands/configuration/instantiation/workspace/…）
+│   ├── workbench/     Workbench、Parts、Layout、工作台服务与内置贡献
+│   └── code/          GUI 与 CLI 入口
+├── contrib/           Workbench Contribution；当前只编 scripting 与 examples/hello
+├── toolbox/           官方内置 Extension（legacy，当前不进构建）
+├── plugin/            第三方 Extension（规划，尚未建立）
+└── 3rdparty/          vendored 第三方源码
+```
+
+`src/minimal` 不认识 PlotScope 业务，不 include 业务头，可整目录复用于其他应用。业务只能通过 Contribution 或 Extension 接入。
+
+### 依赖
+
+`src/minimal` 内部只允许 `code → workbench → platform → base` 向下依赖。`src/contrib` 作为 L4 功能单元只直接链 `ps_minimal` 公开面，不链 `ps_gui`，包与包之间不互相 include 或链接。`src/toolbox` 与 `src/plugin` 按 Extension 契约接入，不反向依赖壳内部。
+
+分层编号、每个目录的归属和完整依赖矩阵不在这里展开。机器规则只有 `tools/ci/architecture_contract.py` 一份，configure 与 `tools/ci/check-architecture-contract.py` 都从它取数。
+
+### 启动与数据流
+
+```text
+gui_main
+  └─ WorkbenchStarter
+       ├─ 登记内置 Extension 与 Workbench Contribution
+       ├─ 扫描 --extensions-dir 的外部 Extension
+       └─ ExtensionService 激活并绑定 contributes
+  └─ Workbench
+       ├─ Layout（ADS）与 Parts
+       ├─ 命令面板与快速访问
+       └─ 设置编辑器
+```
+
+编辑器打开链路：视图或命令产生 `ResourceRef` → `EditorService` 按 `viewType` 找 `IEditorProvider` → provider 建编辑器并挂到 `EditorPart`。工作台不认业务文档类型。
+
+设置链路：owner 只声明 configuration 属性；`ConfigurationService` 合并默认值、用户值和 workspace 值并落盘；`SettingsEditorProvider` 只渲染和写回，不持有产品策略。
+
+功能单元分 Workbench Contribution、官方内置 Extension 和第三方 Extension 三类。登记面、清单和生命周期见[扩展注册与贡献机制](../develop/extension-registration.md)，这里不再重复。
+
+### 核心约定
+
+- **命令**：命令 id 稳定，声明走 `CommandRegistry` / `MenuRegistry`，不另立 provider。
+- **配置**：属性元数据扁平声明，user/workspace scope 由壳持久化，owner 不直接写文件。
+- **编辑器**：中央区按 `IEditorProvider` + `ResourceRef` 接入；内置文本编辑器只做查看、修改、保存，不做 LSP、补全、符号表。
+- **产品身份**：只来自 `ProductConfiguration`；壳内无产品常量、无产品分支。
+- **可见性**：`when` 表达式固定在 Shell / Panel / View 三层，另加 overlay。
 
 ## 1. 目标
 
