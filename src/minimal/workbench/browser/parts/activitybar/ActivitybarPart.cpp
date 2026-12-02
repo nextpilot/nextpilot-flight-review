@@ -28,14 +28,14 @@ void ActivitybarPart::attachWorkbench(Layout *layout, SidebarPart *sidebar, Titl
     m_ribbon = ribbon;
 }
 
-QList<nextpilot::plotscope::workbench::ActivitySpec> ActivitybarPart::activities() const
+QList<nextpilot::plotscope::workbench::ActivityItem> ActivitybarPart::activities() const
 {
-    QList<nextpilot::plotscope::workbench::ActivitySpec> out;
+    QList<nextpilot::plotscope::workbench::ActivityItem> out;
     if (!m_views)
         return out;
     for (const auto &c : m_views->containersIn(QStringLiteral("activitybar")))
     {
-        nextpilot::plotscope::workbench::ActivitySpec spec;
+        nextpilot::plotscope::workbench::ActivityItem spec;
         spec.id = c.id;
         spec.label = c.title;
         spec.icon = c.icon;
@@ -52,23 +52,23 @@ nextpilot::plotscope::workbench::ContributedViewContainer ActivitybarPart::activ
     return m_views ? m_views->containerForId(id) : nextpilot::plotscope::workbench::ContributedViewContainer{};
 }
 
-nextpilot::plotscope::workbench::ActivitySpec ActivitybarPart::activitySpec(const QString &id) const
+nextpilot::plotscope::workbench::ActivityItem ActivitybarPart::activitySpec(const QString &id) const
 {
     for (const auto &spec : activities())
         if (spec.id == id)
             return spec;
-    return nextpilot::plotscope::workbench::ActivitySpec{};
+    return nextpilot::plotscope::workbench::ActivityItem{};
 }
 
 void ActivitybarPart::rebuild()
 {
     if (!m_bar)
         return;
-    QList<nextpilot::plotscope::workbench::ActivitySpec> specs = activities();
+    QList<nextpilot::plotscope::workbench::ActivityItem> specs = activities();
     const QStringList &order = m_order;
     if (!order.isEmpty())
     {
-        QList<nextpilot::plotscope::workbench::ActivitySpec> ordered;
+        QList<nextpilot::plotscope::workbench::ActivityItem> ordered;
         QStringList orderedIds;
         for (const QString &id : order)
             for (const auto &spec : specs)
@@ -238,7 +238,7 @@ bool ActivitybarPart::pinView(ads::CDockWidget *dock, const QString &activityId)
     return true;
 }
 
-void ActivitybarPart::notifyActivated(const nextpilot::plotscope::workbench::ActivitySpec &spec) const
+void ActivitybarPart::notifyActivated(const nextpilot::plotscope::workbench::ActivityItem &spec) const
 {
     if (m_activatedHandler)
         m_activatedHandler(spec);

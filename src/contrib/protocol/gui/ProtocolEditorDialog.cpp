@@ -1,6 +1,6 @@
 #include "ProtocolEditorDialog.h"
 
-#include "ThemeManager.h"
+#include "ThemeService.h"
 #include "TransformEditorDialog.h"
 #include "AppContext.h"
 #include "Transform.h"
@@ -2950,7 +2950,7 @@ void ProtocolEditorDialog::previewFrame()
 
 void ProtocolEditorDialog::applyTheme()
 {
-    // 走全局 QSS/palette（ThemeManager 已设），不写死色值。
+    // 走全局 QSS/palette（ThemeService 已设），不写死色值。
     setStyleSheet(QString());
 }
 

@@ -694,7 +694,7 @@ ContributesDoc PlotModule::contributes() const
         c.themeTokens.append(t);
     }
     {
-        StatusSpec s;
+        StatusbarEntry s;
         s.id = QStringLiteral("plot.axes.cursor");
         s.side = StatusSide::Right;
         s.priority = 20;
@@ -734,21 +734,21 @@ ContributesDoc PlotModule::contributes() const
                                                                            QString(), QStringLiteral("绘图工作区")};
     c.viewContainers.append(plotActivity);
 
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.plot"), QStringLiteral("绘图"), 3});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.figure"), QStringLiteral("页面"),
-                                          QStringLiteral("ribbon.page.plot"), 0});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.layout"), QStringLiteral("布局"),
-                                          QStringLiteral("ribbon.page.plot"), 1});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.display"), QStringLiteral("显示"),
-                                          QStringLiteral("ribbon.page.plot"), 2});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.tool"), QStringLiteral("交互"),
-                                          QStringLiteral("ribbon.page.plot"), 3});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.action"), QStringLiteral("导出"),
-                                          QStringLiteral("ribbon.page.plot"), 4});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.type"), QStringLiteral("图表类型"),
-                                          QStringLiteral("ribbon.page.plot"), 5});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.plot.series"), QStringLiteral("曲线与轴"),
-                                          QStringLiteral("ribbon.page.plot"), 6});
+    c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.plot"), QStringLiteral("绘图"), 3});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.figure"), QStringLiteral("页面"),
+                                                QStringLiteral("ribbon.page.plot"), 0});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.layout"), QStringLiteral("布局"),
+                                                QStringLiteral("ribbon.page.plot"), 1});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.display"), QStringLiteral("显示"),
+                                                QStringLiteral("ribbon.page.plot"), 2});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.tool"), QStringLiteral("交互"),
+                                                QStringLiteral("ribbon.page.plot"), 3});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.action"), QStringLiteral("导出"),
+                                                QStringLiteral("ribbon.page.plot"), 4});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.type"), QStringLiteral("图表类型"),
+                                                QStringLiteral("ribbon.page.plot"), 5});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.plot.series"), QStringLiteral("曲线与轴"),
+                                                QStringLiteral("ribbon.page.plot"), 6});
 
     const QString fig = QStringLiteral("ribbon.group.plot.figure");
     const QString layout = QStringLiteral("ribbon.group.plot.layout");

@@ -29,7 +29,7 @@ class ActivityBar final : public QWidget
 public:
     explicit ActivityBar(QWidget *parent = nullptr);
 
-    void setActivities(const QList<nextpilot::plotscope::workbench::ActivitySpec> &activities);
+    void setActivities(const QList<nextpilot::plotscope::workbench::ActivityItem> &activities);
     void setActiveActivity(const QString &id);
     QString activeActivity() const { return m_activeId; }
     QStringList activityIds() const;

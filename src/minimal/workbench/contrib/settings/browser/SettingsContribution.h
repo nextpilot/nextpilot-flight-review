@@ -17,7 +17,7 @@ class IWorkbenchContributionsRegistry;
 class ViewRegistry;
 }
 namespace nextpilot::plotscope::workbench::settings {
-class MinimalConfigurationService;
+class ConfigurationService;
 }
 
 namespace nextpilot::plotscope::workbench::settings {
@@ -28,21 +28,21 @@ ContributesDoc settingsContributes();
 
 // 把 Settings 作为 workbench contribution 登记到 Starting 阶段；重复 id 返回 false。
 bool registerSettingsContribution(IWorkbenchContributionsRegistry &contributions,
-                                  std::shared_ptr<MinimalConfigurationService> configuration);
+                                  std::shared_ptr<ConfigurationService> configuration);
 
 // 工作台内置 Settings 贡献：声明、provider 与 openSettings 命令都由 initialize 自包含。
 // 对应 VSCode `workbench/contrib/settings/browser/settings.contribution.ts`。
 class SettingsContribution final : public nextpilot::plotscope::workbench::IWorkbenchContribution
 {
 public:
-    explicit SettingsContribution(std::shared_ptr<MinimalConfigurationService> configuration);
+    explicit SettingsContribution(std::shared_ptr<ConfigurationService> configuration);
     ~SettingsContribution() override;
 
     void initialize(nextpilot::plotscope::instantiation::InstantiationService &services) override;
     void dispose() override;
 
 private:
-    std::shared_ptr<MinimalConfigurationService> m_configuration;
+    std::shared_ptr<ConfigurationService> m_configuration;
     nextpilot::plotscope::workbench::ViewRegistry *m_registry = nullptr;
     nextpilot::plotscope::commands::ICommandService *m_commands = nullptr;
     std::unique_ptr<nextpilot::plotscope::workbench::IEditorProvider> m_provider;

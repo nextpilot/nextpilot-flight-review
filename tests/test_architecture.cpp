@@ -1237,7 +1237,7 @@ int main(int argc, char **argv)
                             QStringLiteral("/src/application/modules/protocol/gui/ProtocolInspectorDialog.cpp")));
         CHECK(!QFile::exists(srcRoot + QStringLiteral("/src/application/gui/shell/ProtocolEditorDialog.cpp")));
         CHECK(!QFile::exists(srcRoot + QStringLiteral("/src/application/gui/shell/ProtocolInspectorDialog.cpp")));
-        // ps_gui 的源文件清单不再含任何协议对话框（外壳不编译业务 UI）。
+        // ps_workbench_browser 的源文件清单不再含任何协议对话框（外壳不编译业务 UI）。
         QFile guiCmake(srcRoot + QStringLiteral("/src/application/gui/CMakeLists.txt"));
         CHECK(guiCmake.open(QIODevice::ReadOnly));
         const QString guiCmakeText = QString::fromUtf8(guiCmake.readAll());

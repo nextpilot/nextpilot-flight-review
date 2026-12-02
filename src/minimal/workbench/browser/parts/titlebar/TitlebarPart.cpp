@@ -55,7 +55,7 @@ void TitlebarPart::applyTheme(const nextpilot::plotscope::workbench::IThemeServi
     const QString accent = theme.color(QStringLiteral("accent")).name();
     const QString accentText = theme.color(QStringLiteral("accentText")).name();
     // SARibbon 专属覆盖：设给 SARibbonBar 自身（它自绘，全局 QSS 压不住）。
-    // 选择器归本部件，ThemeManager 只提供 token 实色。
+    // 选择器归本部件，ThemeService 只提供 token 实色。
     m_bar->setStyleSheet(QStringLiteral(R"(
 SARibbonBar { background: %1; }
 SARibbonCategory { background: %1; }
@@ -139,27 +139,27 @@ QStringList TitlebarPart::visibleRibbonPageLabels() const
     return out;
 }
 
-QList<nextpilot::plotscope::workbench::RibbonPageDecl> TitlebarPart::ribbonPages() const
+QList<nextpilot::plotscope::workbench::RibbonPageDescriptor> TitlebarPart::ribbonPages() const
 {
     if (!m_menus)
         return {};
-    QList<RibbonPageDecl> pages;
+    QList<RibbonPageDescriptor> pages;
     for (const MenuSpec &spec : m_menus->menus())
-        pages.append(RibbonPageDecl{spec.menuId, spec.title, spec.order});
-    std::sort(pages.begin(), pages.end(), [](const RibbonPageDecl &a, const RibbonPageDecl &b) {
+        pages.append(RibbonPageDescriptor{spec.menuId, spec.title, spec.order});
+    std::sort(pages.begin(), pages.end(), [](const RibbonPageDescriptor &a, const RibbonPageDescriptor &b) {
         return a.order == b.order ? a.id < b.id : a.order < b.order;
     });
     return pages;
 }
 
-QList<nextpilot::plotscope::workbench::RibbonGroupDecl> TitlebarPart::ribbonGroupsOf(const QString &pageId) const
+QList<nextpilot::plotscope::workbench::RibbonGroupDescriptor> TitlebarPart::ribbonGroupsOf(const QString &pageId) const
 {
     if (!m_menus)
         return {};
-    QList<RibbonGroupDecl> groups;
+    QList<RibbonGroupDescriptor> groups;
     for (const MenuGroupSpec &spec : m_menus->menuGroupsOf(pageId))
-        groups.append(RibbonGroupDecl{spec.group, spec.title, spec.menuId, spec.order});
-    std::sort(groups.begin(), groups.end(), [](const RibbonGroupDecl &a, const RibbonGroupDecl &b) {
+        groups.append(RibbonGroupDescriptor{spec.group, spec.title, spec.menuId, spec.order});
+    std::sort(groups.begin(), groups.end(), [](const RibbonGroupDescriptor &a, const RibbonGroupDescriptor &b) {
         return a.order == b.order ? a.id < b.id : a.order < b.order;
     });
     return groups;
@@ -192,7 +192,7 @@ void TitlebarPart::rebuild()
         category->deleteLater();
     }
 
-    // 三级映射：RibbonPageDecl → Category，RibbonGroupDecl → Panel，UiAction → QAction
+    // 三级映射：RibbonPageDescriptor → Category，RibbonGroupDescriptor → Panel，UiAction → QAction
     QVector<SARibbonCategory *> built;
     QStringList visiblePages;
     const auto whenVisible = [this](const QString &when) { return this->whenVisible(when); };

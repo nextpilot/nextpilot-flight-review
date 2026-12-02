@@ -31,8 +31,8 @@ target_include_directories(ps_views PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_views PUBLIC ps_contributions ps_actions ps_commands ps_foundation Qt6::Core)
 target_compile_features(ps_views PUBLIC cxx_std_17)
 
-add_library(ps_workbench INTERFACE)
-target_include_directories(ps_workbench INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(ps_workbench INTERFACE
+add_library(ps_workbench_common INTERFACE)
+target_include_directories(ps_workbench_common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(ps_workbench_common INTERFACE
     ps_instantiation ps_commands ps_actions ps_contributions ps_views ps_foundation ps_configuration ps_log ps_statusbar Qt6::Core)
-target_compile_features(ps_workbench INTERFACE cxx_std_17)
+target_compile_features(ps_workbench_common INTERFACE cxx_std_17)

@@ -9,7 +9,7 @@
 //   3) 渲染耗时是像素级，不是行级。
 
 // 装配层基准产物：可直接引用模块呈现层头文件（ps_module_plot_gui 等），
-// 与工作台 ps_gui 的"零模块链接"约束无关。目录定位见 src/LAYERS.md。
+// 与工作台 ps_workbench_browser 的"零模块链接"约束无关。目录定位见 src/LAYERS.md。
 #include "App.h"
 
 #include "MainWindow.h"

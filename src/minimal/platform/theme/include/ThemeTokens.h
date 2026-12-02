@@ -11,7 +11,7 @@ namespace nextpilot::plotscope::theme {
 // 定位（契约 D6 / c6）：本表与纯取色函数不持有状态、不碰 QWidget / QApplication，
 // 只依赖 QtGui 值类型（QColor；口径同 ps_commands 用 QKeySequence——Gui 级，
 // 不是 Widgets，headless 亦可链）。主题当前态、Settings 持久化、扩展包兜底色、
-// QSS / palette 生成与 theme.* 意图认领留在 gui 层 ThemeManager。
+// QSS / palette 生成与 theme.* 意图认领留在 gui 层 ThemeService。
 class ThemeTokens
 {
 public:

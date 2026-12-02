@@ -9,8 +9,8 @@ using nextpilot::plotscope::instantiation::InstantiationService;
 using nextpilot::plotscope::workbench::ContributesDoc;
 using nextpilot::plotscope::workbench::ExtensionDescription;
 using nextpilot::plotscope::workbench::IWorkbenchContribution;
-using nextpilot::plotscope::workbench::RibbonGroupDecl;
-using nextpilot::plotscope::workbench::RibbonPageDecl;
+using nextpilot::plotscope::workbench::RibbonGroupDescriptor;
+using nextpilot::plotscope::workbench::RibbonPageDescriptor;
 using nextpilot::plotscope::workbench::UiAction;
 
 ExtensionDescription ReportModule::description()
@@ -23,9 +23,9 @@ ExtensionDescription ReportModule::description()
     d.activationEvents = {QStringLiteral("onStartupFinished")};
     // A8b-M2：声明式数据（单一通道）。「报告」页 = "导出"组：一键导出 PDF。
     ContributesDoc c;
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.report"), QStringLiteral("报告"), 7});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.report.export"), QStringLiteral("导出"),
-                                          QStringLiteral("ribbon.page.report"), 0});
+    c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.report"), QStringLiteral("报告"), 7});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.report.export"), QStringLiteral("导出"),
+                                                QStringLiteral("ribbon.page.report"), 0});
     UiAction a;
     a.id = QStringLiteral("report.workbench.export");
     a.label = QStringLiteral("导出报告");

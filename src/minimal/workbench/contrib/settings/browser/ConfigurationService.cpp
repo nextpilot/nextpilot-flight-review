@@ -1,21 +1,21 @@
-#include "MinimalConfigurationService.h"
+#include "ConfigurationService.h"
 
 namespace nextpilot::plotscope::workbench::settings {
 
 namespace {
 using nextpilot::plotscope::configuration::ConfigurationScope;
 using nextpilot::plotscope::workbench::ConfigurationInspect;
-using nextpilot::plotscope::workbench::ConfigurationProperty;
-using nextpilot::plotscope::workbench::ConfigurationSpec;
+using nextpilot::plotscope::workbench::ConfigurationNode;
+using nextpilot::plotscope::workbench::ConfigurationPropertySchema;
 
-ConfigurationSpec builtinSpec()
+ConfigurationNode builtinSpec()
 {
-    ConfigurationSpec spec;
+    ConfigurationNode spec;
     spec.id = QStringLiteral("core.settings");
     spec.title = QStringLiteral("通用");
     spec.order = 0;
 
-    ConfigurationProperty theme;
+    ConfigurationPropertySchema theme;
     theme.key = QStringLiteral("app/theme");
     theme.type = QStringLiteral("string");
     theme.defaultValue = QStringLiteral("light");
@@ -24,7 +24,7 @@ ConfigurationSpec builtinSpec()
     theme.scope = QStringLiteral("application");
     spec.properties.append(theme);
 
-    ConfigurationProperty recovery;
+    ConfigurationPropertySchema recovery;
     recovery.key = QStringLiteral("app/startup.recovery");
     recovery.type = QStringLiteral("string");
     recovery.defaultValue = QStringLiteral("layout");
@@ -37,31 +37,30 @@ ConfigurationSpec builtinSpec()
 }
 } // namespace
 
-MinimalConfigurationService::MinimalConfigurationService(
-    nextpilot::plotscope::configuration::ConfigurationService &settings)
+ConfigurationService::ConfigurationService(nextpilot::plotscope::configuration::ConfigurationService &settings)
     : m_settings(settings), m_specs{builtinSpec()}
 {
 }
 
-QList<ConfigurationSpec> MinimalConfigurationService::configurations() const
+QList<ConfigurationNode> ConfigurationService::configurations() const
 {
-    QList<ConfigurationSpec> all = m_specs;
+    QList<ConfigurationNode> all = m_specs;
     for (const auto &specs : m_extensionSpecs)
         all.append(specs);
     return all;
 }
 
-void MinimalConfigurationService::declare(const QString &owner,
-                                          const QList<nextpilot::plotscope::workbench::ConfigurationSpec> &specs)
+void ConfigurationService::declare(const QString &owner,
+                                   const QList<nextpilot::plotscope::workbench::ConfigurationNode> &specs)
 {
     if (owner.isEmpty() || specs.isEmpty())
         return;
     m_extensionSpecs.insert(owner, specs);
 }
 
-void MinimalConfigurationService::undeclare(const QString &owner) { m_extensionSpecs.remove(owner); }
+void ConfigurationService::undeclare(const QString &owner) { m_extensionSpecs.remove(owner); }
 
-void MinimalConfigurationService::setUserValue(const QString &key, const QJsonValue &value)
+void ConfigurationService::setUserValue(const QString &key, const QJsonValue &value)
 {
     if (key.isEmpty())
         return;
@@ -71,7 +70,7 @@ void MinimalConfigurationService::setUserValue(const QString &key, const QJsonVa
         m_settings.setValue(key, value.toVariant());
 }
 
-void MinimalConfigurationService::setWorkspaceValue(const QString &key, const QJsonValue &value)
+void ConfigurationService::setWorkspaceValue(const QString &key, const QJsonValue &value)
 {
     if (key.isEmpty())
         return;
@@ -81,7 +80,7 @@ void MinimalConfigurationService::setWorkspaceValue(const QString &key, const QJ
         m_settings.setScopedValue(ConfigurationScope::Workspace, key, value.toVariant());
 }
 
-void MinimalConfigurationService::setDocumentValue(const QString &key, const QJsonValue &value)
+void ConfigurationService::setDocumentValue(const QString &key, const QJsonValue &value)
 {
     if (key.isEmpty())
         return;
@@ -104,7 +103,7 @@ QJsonValue layerValue(const nextpilot::plotscope::configuration::ConfigurationSe
 }
 } // namespace
 
-QJsonValue MinimalConfigurationService::effectiveValue(const QString &key) const
+QJsonValue ConfigurationService::effectiveValue(const QString &key) const
 {
     bool declared = false;
     QString scope = QStringLiteral("application");
@@ -134,7 +133,7 @@ QJsonValue MinimalConfigurationService::effectiveValue(const QString &key) const
     return defaultValue;
 }
 
-ConfigurationInspect MinimalConfigurationService::inspect(const QString &key) const
+ConfigurationInspect ConfigurationService::inspect(const QString &key) const
 {
     ConfigurationInspect ins;
     ins.key = key;
@@ -168,7 +167,7 @@ ConfigurationInspect MinimalConfigurationService::inspect(const QString &key) co
     return ins;
 }
 
-void MinimalConfigurationService::reset(const QString &key)
+void ConfigurationService::reset(const QString &key)
 {
     if (key.isEmpty())
         return;
@@ -177,8 +176,7 @@ void MinimalConfigurationService::reset(const QString &key)
     m_settings.removeScoped(ConfigurationScope::Resource, key);
 }
 
-QList<nextpilot::plotscope::workbench::IConfigurationService::Diagnostic>
-MinimalConfigurationService::diagnostics() const
+QList<nextpilot::plotscope::workbench::IConfigurationService::Diagnostic> ConfigurationService::diagnostics() const
 {
     return {};
 }

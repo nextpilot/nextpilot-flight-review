@@ -8,7 +8,7 @@
 #include "ProductConfiguration.h"
 #include "parts/statusbar/StatusbarPart.h"
 #include "commands/CommandsRegistry.h"
-#include "keybinding/KeybindingRegistry.h"
+#include "keybinding/KeybindingsRegistry.h"
 #include "storage/IStorageService.h"
 #include "workbench/common/contributions/IWorkbenchContribution.h"
 #include <QJsonObject>
@@ -83,7 +83,7 @@ namespace nextpilot::plotscope::workbench {
 using commands::CommandsRegistry;
 using commands::ContextKeyScope;
 using commands::KeybindingConflict;
-using commands::KeybindingRegistry;
+using commands::KeybindingsRegistry;
 
 class ActivitybarPart;
 class EditorPart;
@@ -92,7 +92,7 @@ class PanelPart;
 class TitlebarPart;
 class SidebarPart;
 class ViewPane;
-class ThemeManager;
+class ThemeService;
 
 // 主窗口：**只做骨架与装配，不含任何业务**。
 //
@@ -185,9 +185,9 @@ public:
     QString workspaceFolder() const { return m_spec.workspaceFolder; }
     // 状态栏写入面（`IStatusbarService` 工作台内实现）：工作台外不再直接摸 QStatusBar。
     StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
-    ThemeManager *themeManager() const { return m_theme; }
+    ThemeService *themeManager() const { return m_theme; }
     CommandsRegistry *commandRegistry() const { return m_commands; }
-    KeybindingRegistry *keybindingRegistry() const { return m_keybindings.get(); }
+    KeybindingsRegistry *keybindingRegistry() const { return m_keybindings.get(); }
     CommandPalette *commandPalette() const { return m_commandPalette; }
     // 诊断/测试：启动期面板引用校验未命中清单（空 = 全部命中工厂表）。
     // 两源（A2d 第②步：旧包声明面退场）：Activity panelTypes+centralPanel / 产品默认布局。
@@ -303,7 +303,7 @@ private:
     std::function<void(const QString &, const QString &, const QString &)> m_dispatch;
     // 借用组合根的**唯一**命令表（CommandService 持有同一张）；工作台不再自建第二张。
     CommandsRegistry *m_commands = nullptr;
-    std::unique_ptr<KeybindingRegistry> m_keybindings;
+    std::unique_ptr<KeybindingsRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号 /
     // "@" 符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
@@ -319,7 +319,7 @@ private:
     // workbench 侧，装配层不再各持一半）。窗口拥有，注册进服务容器后模块按名取用。
     ViewsService *m_views = nullptr;
     EditorService *m_editor = nullptr;
-    // 状态栏项控件（验收 7）：id → QLabel，按 StatusSpec.side/priority 排布。
+    // 状态栏项控件（验收 7）：id → QLabel，按 StatusbarEntry.side/priority 排布。
     // 启动期面板引用校验未命中清单（诊断/测试回读；空 = 全部命中工厂表）。
     QStringList m_panelReferenceIssues;
 
@@ -329,7 +329,7 @@ private:
     std::function<void()> m_workspaceDataRestorer;
     // 服务缺失只诊断一次，避免 closeEvent/析构各报一遍。
     mutable bool m_storageWarned = false;
-    ThemeManager *m_theme = nullptr;
+    ThemeService *m_theme = nullptr;
 
     // 壳内服务（原来由旧宿主上下文/独立 Workbench 服务袋持有，现归工作台组合根）。
     nextpilot::plotscope::configuration::ConfigurationService m_configuration;

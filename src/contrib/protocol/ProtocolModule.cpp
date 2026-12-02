@@ -52,11 +52,11 @@ void ProtocolModule::initialize(InstantiationService &services)
 ContributesDoc ProtocolModule::contributes() const
 {
     ContributesDoc c;
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.protocol"), QStringLiteral("协议"), 5});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.protocol.editor"), QStringLiteral("编辑器"),
-                                          QStringLiteral("ribbon.page.protocol"), 0});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.protocol.debug"), QStringLiteral("检查"),
-                                          QStringLiteral("ribbon.page.protocol"), 1});
+    c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.protocol"), QStringLiteral("协议"), 5});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.protocol.editor"),
+                                                QStringLiteral("编辑器"), QStringLiteral("ribbon.page.protocol"), 0});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.protocol.debug"), QStringLiteral("检查"),
+                                                QStringLiteral("ribbon.page.protocol"), 1});
 
     // 协议页"编辑器"组：新建 / 打开 / 校验 + 编辑器入口；外壳按 id 特判弹窗。
     auto add = [&c](const QString &id, const QString &label, const QString &area, const QString &icon, int order) {

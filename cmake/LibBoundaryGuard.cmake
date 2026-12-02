@@ -48,7 +48,7 @@ endfunction()
 function(_ps_lib_guard_targets)
   # 上层靶标：libs 一旦链接这些就构成依赖倒挂或成环。
   # （B7 core 消亡：移除 ps_core。ps_context 属 L1 libs 内部，同层互链合法，不拦截。）
-  set(_upper_rx "ps_host|ps_gui|plotscope|ps_module_|ps_toolbox_|ps_parser_|ps_recording")
+  set(_upper_rx "ps_host|ps_workbench_browser|plotscope|ps_module_|ps_toolbox_|ps_parser_|ps_recording")
 
   # 自动收集 libs 下所有 add_library(NAME ...) 的 target 名——新增库无需登记。
   file(GLOB_RECURSE _cmakes "${_PS_LIB_GUARD_ROOT}/libs/*/CMakeLists.txt")

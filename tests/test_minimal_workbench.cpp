@@ -9,7 +9,7 @@
 #include "ActivityBar.h"
 #include "workbench/common/include/IEditorService.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
-#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
+#include "workbench/contrib/settings/browser/ConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "workbench/contrib/quickaccess/browser/FuzzyScore.h"
 #include "workbench/contrib/files/browser/TextFileEditor.h"
@@ -151,7 +151,7 @@ int main(int argc, char *argv[])
         CHECK(editor->visibleSettingCount() > 0); // 组内无 category 也不能被过滤成空
 
         // 分层写入不再互相冒充：workspace/document 各自落层，application 作用域不参与合并。
-        settings::MinimalConfigurationService layered(window->configuration());
+        settings::ConfigurationService layered(window->configuration());
         layered.setWorkspaceValue(QStringLiteral("app/startup.recovery"), QStringLiteral("off"));
         layered.setDocumentValue(QStringLiteral("app/startup.recovery"), QStringLiteral("full"));
         const auto layeredInspect = layered.inspect(QStringLiteral("app/startup.recovery"));

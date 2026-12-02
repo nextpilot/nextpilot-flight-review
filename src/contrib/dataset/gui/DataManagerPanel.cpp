@@ -4,7 +4,7 @@
 
 #include "LiveConnectDialog.h"
 
-#include "ThemeManager.h"
+#include "ThemeService.h"
 #include "ChannelMime.h"
 
 #include "AppContext.h"
@@ -179,7 +179,7 @@ public:
         // 激活源左侧竖条走语义 token（验收 8）：未声明时回落历史橙 #f2b134，贴最左。
         if (active)
         {
-            const QColor activeInk = ThemeManager::resolvedColor(QStringLiteral("data.source"));
+            const QColor activeInk = ThemeService::resolvedColor(QStringLiteral("data.source"));
             p->fillRect(QRect(cardLeft, r.top(), 3, r.height()),
                         activeInk.isValid() && activeInk != QColor(QStringLiteral("#FF00FF"))
                             ? activeInk
@@ -1542,7 +1542,7 @@ void DataManagerPanel::showSourceMenu(int sourceId, const QPoint &globalPos)
 // 源列表「数据设置…」、源右键菜单三处都到这里。
 //
 // 本面板**不自己建对话框**：只发 preferences.open 意图，section="core.data" 是
-// ConfigurationSpec.id（分组稳定 id），由 openSettings 映射成设置编辑器的该组聚焦
+// ConfigurationNode.id（分组稳定 id），由 openSettings 映射成设置编辑器的该组聚焦
 // （按 id 精确匹配 spec，非本面板直接操作 UI）。
 // 这样：
 //   · 面板不 include 外壳头文件（模块视图不反向依赖 shell）；

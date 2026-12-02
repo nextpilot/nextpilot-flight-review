@@ -17,7 +17,7 @@ struct KeybindingConflict
 
 // 默认键位 + 用户覆盖。一个 sequence 可以是单键（Ctrl+B），
 // 也可以是两段 chord（Ctrl+K, Ctrl+P）。空覆盖串表示恢复默认。
-class KeybindingRegistry
+class KeybindingsRegistry
 {
 public:
     void setDefault(const QString &commandId, const QString &sequence, const QString &when = QString());

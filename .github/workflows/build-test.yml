@@ -137,9 +137,9 @@ jobs:
           PS_REQUIRE_PY_NUMPY: '1' 
         run: ctest --test-dir build -j"$(nproc)" --output-on-failure
 
-      - name: ps_gui 稳定性探针（非阻断）
+      - name: ps_workbench_browser 稳定性探针（非阻断）
         if: always()
-        # ps_gui 在 CI 上偶发 SegFault：Windows 第五轮、Linux Release 第七轮各一次，都崩在
+        # ps_workbench_browser 在 CI 上偶发 SegFault：Windows 第五轮、Linux Release 第七轮各一次，都崩在
         # dock 首帧焦点之后（1.5~1.8 s 就死）。本步串行重跑 5 次只为拿复现率，不参与判定：
         # 主跑的 ctest 已经对这轮给过一次结论，探针红了只写摘要。
         # 只统计复现率是没用的——崩了 8 轮也就两个数字。探针改成正向取证：
@@ -179,10 +179,10 @@ jobs:
               tail -40 "$out/run$i.log"
             fi
           done
-          echo "ps_gui 探针：8 次运行，崩溃 $crashes 次" >> "$GITHUB_STEP_SUMMARY"
+          echo "ps_workbench_browser 探针：8 次运行，崩溃 $crashes 次" >> "$GITHUB_STEP_SUMMARY"
           if [ "$crashes" -gt 0 ]; then
             {
-              echo '### ps_gui 探针复现崩溃，堆栈见本例日志'
+              echo '### ps_workbench_browser 探针复现崩溃，堆栈见本例日志'
               echo '```'
               tail -60 "$out"/run*.log 2>/dev/null | tail -60
               echo '```'

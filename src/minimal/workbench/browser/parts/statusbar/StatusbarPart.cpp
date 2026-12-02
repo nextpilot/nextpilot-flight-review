@@ -26,7 +26,7 @@ void StatusbarPart::watch(statusbar::StatusbarService *service)
     m_service = service;
     // 连接以状态栏为上下文：窗口销毁时随它断开，不留悬空 lambda。
     QObject::connect(service, &statusbar::StatusbarService::statusSpecDeclared, m_bar,
-                     [this](const workbench::StatusSpec &spec) { declareItem(spec); });
+                     [this](const workbench::StatusbarEntry &spec) { declareItem(spec); });
     QObject::connect(service, &statusbar::StatusbarService::statusSpecRemoved, m_bar,
                      [this](const QString &id) { removeItem(id); });
     QObject::connect(service, &statusbar::StatusbarService::statusChanged, m_bar,
@@ -37,12 +37,12 @@ void StatusbarPart::watch(statusbar::StatusbarService *service)
     QObject::connect(service, &statusbar::StatusbarService::statusFlashed, m_bar,
                      [this](const QString &text) { showMessage(text); });
     // 装配前模块可能已声明（取决于 activate 顺序），补建一次。
-    for (const workbench::StatusSpec &spec : service->specs())
+    for (const workbench::StatusbarEntry &spec : service->specs())
         declareItem(spec);
     relayout();
 }
 
-void StatusbarPart::declareItem(const workbench::StatusSpec &spec)
+void StatusbarPart::declareItem(const workbench::StatusbarEntry &spec)
 {
     if (m_labels.contains(spec.id) || !m_bar || !specVisible(spec))
         return;
@@ -55,7 +55,7 @@ void StatusbarPart::declareItem(const workbench::StatusSpec &spec)
     relayout();
 }
 
-bool StatusbarPart::specVisible(const workbench::StatusSpec &spec) const
+bool StatusbarPart::specVisible(const workbench::StatusbarEntry &spec) const
 {
     return spec.when.isEmpty() || !m_whenEvaluator || m_whenEvaluator(spec.when);
 }
@@ -64,7 +64,7 @@ void StatusbarPart::refreshVisibility()
 {
     if (!m_service || !m_bar)
         return;
-    for (const workbench::StatusSpec &spec : m_service->specs())
+    for (const workbench::StatusbarEntry &spec : m_service->specs())
     {
         if (specVisible(spec))
             declareItem(spec);
@@ -95,7 +95,7 @@ void StatusbarPart::relayout()
         m_bar->removeWidget(label);
     QList<QLabel *> left;
     QList<QLabel *> right;
-    for (const workbench::StatusSpec &spec : m_service->specs())
+    for (const workbench::StatusbarEntry &spec : m_service->specs())
     {
         if (!specVisible(spec))
             continue;
@@ -105,7 +105,7 @@ void StatusbarPart::relayout()
         (spec.side == workbench::StatusSide::Left ? left : right).append(label);
     }
     auto priorityOf = [this](const QLabel *label) {
-        for (const workbench::StatusSpec &s : m_service->specs())
+        for (const workbench::StatusbarEntry &s : m_service->specs())
             if (s.id == label->objectName().mid(QStringLiteral("status.item.").size()))
                 return s.priority;
         return 0;

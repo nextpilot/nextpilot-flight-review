@@ -4,7 +4,7 @@
 // 切换、变更事件与 token 取色；进程级静态状态不在这里。
 //
 // 主题 id 沿用 VSCode `IWorkbenchTheme.id` 的口径（`light` / `dark`），不把
-// `ThemeManager::Theme` 实现枚举泄漏到 common 接口。
+// `ThemeService::Theme` 实现枚举泄漏到 common 接口。
 
 #include <QColor>
 #include <QMetaObject>

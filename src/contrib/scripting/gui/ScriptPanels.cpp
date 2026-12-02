@@ -3,7 +3,7 @@
 #include "AppContext.h"
 #include "IIntentExecutor.h"
 #include "ViewActionService.h"
-#include "ThemeManager.h"
+#include "ThemeService.h"
 #include "base/common/Result.h"
 #include "ErrorCodes.h"
 
@@ -332,7 +332,7 @@ void ScriptCodeEditor::paintGutter(QPaintEvent *ev)
             if (m_breakpoints.contains(line))
             {
                 // 断点圆点走语义 token（验收 8）：未声明时回落历史红 #dc2626。
-                const QColor bp = workbench::ThemeManager::resolvedColor(QStringLiteral("script.breakpoint"));
+                const QColor bp = workbench::ThemeService::resolvedColor(QStringLiteral("script.breakpoint"));
                 p.setBrush(bp.isValid() && bp != QColor(QStringLiteral("#FF00FF")) ? bp : QColor(0xdc, 0x26, 0x26));
                 p.setPen(Qt::NoPen);
                 p.drawEllipse(3, top + 2, 8, 8);

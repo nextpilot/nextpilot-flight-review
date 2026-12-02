@@ -17,7 +17,7 @@ namespace nextpilot::plotscope::workbench {
 //   - 本类只按 schema 渲染控件、调 probe、渲染预览、收集 options——
 //     加一种格式只写它的 schema，对话框代码不动。
 //   - 这与老架构 DataSourceDialog 同源，但这里依赖 core 的纯数据接口，
-//     不碰任何老 C ABI / QWidget 回调；ThemeManager token 上色。
+//     不碰任何老 C ABI / QWidget 回调；ThemeService token 上色。
 //
 // 结果由 result() 给出：path / format / optionsJson（JSON 字符串）。
 // MainWindow 拿到后发 data.load 意图（与 CLI/脚本同一条路径）。

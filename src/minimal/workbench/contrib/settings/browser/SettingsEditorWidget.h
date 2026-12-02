@@ -52,7 +52,7 @@ public:
     void setSettingValue(const QString &key, const QJsonValue &value);
     // 显式刷新（服务在控件外被改后重建行与 JSON；行内 reset 按钮同样走它）。
     void refresh();
-    // 按 ConfigurationSpec.id 精确聚焦（对位 VSCode openSettings(query) 的 @category 定位）：
+    // 按 ConfigurationNode.id 精确聚焦（对位 VSCode openSettings(query) 的 @category 定位）：
     // 命中 spec.id → 只显示该组属性（记录其 category 过滤），清搜索框避免叠加过滤；
     // 无命中 → 退回全屏并出诊断，不静默吞参数。返回值 = 是否命中（供调用方/测试断言）。
     bool focusSection(const QString &section);
@@ -67,7 +67,7 @@ private:
     void rebuild();                    // 按目录选择 + 搜索 + Modified 过滤重建属性表
     void resetFiltersWithoutRebuild(); // 清搜索与目录且不触发中间态 rebuild
     void rebuildJson();                // 重建 JSON 视图文本
-    bool matchesFilter(const ConfigurationProperty &prop) const;
+    bool matchesFilter(const ConfigurationPropertySchema &prop) const;
     bool isModified(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 

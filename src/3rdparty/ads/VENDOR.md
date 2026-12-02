@@ -53,7 +53,7 @@ tools/ci/check-vendoring.py --lib ads --gen     # 联网取基线 tarball，重�
 2. 覆盖 `src/`、`cmake/modules/`、`README.md`、`.clang-format`、`.gitignore`、`LICENSE`、`gnu-lgpl-v2.1.md`。
 3. **不要覆盖 `CMakeLists.txt`**（本仓重写）。若上游 `src/` 新增文件（例如新的平台实现），同步更新其 `file(GLOB)` 与 Linux 源列表。
 4. 重放「本地补丁」表；已在上游合并的条目删除，并同步删掉清单里的 `patch` 行（跑 `--gen`）。
-5. 验证：`check-ads-vendoring.sh` 通过；构建通过；`sanitizer` 的 `asan-ubsan` 至少覆盖 `ps_gui` / `ps_instrument` / `ps_plot_io`；手动跑一次 dock 拖拽/浮动/关闭冒烟。
+5. 验证：`check-ads-vendoring.sh` 通过；构建通过；`sanitizer` 的 `asan-ubsan` 至少覆盖 `ps_workbench_browser` / `ps_instrument` / `ps_plot_io`；手动跑一次 dock 拖拽/浮动/关闭冒烟。
 6. 更新本文的基线提交与提交清单。
 
 ## 维护约定

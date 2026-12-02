@@ -571,15 +571,15 @@ ContributesDoc ScriptModule::contributes() const
         c.themeTokens.append(t);
     }
 
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.script"), QStringLiteral("脚本"), 4});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.file"), QStringLiteral("文件"),
-                                          QStringLiteral("ribbon.page.script"), 0});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.run"), QStringLiteral("运行"),
-                                          QStringLiteral("ribbon.page.script"), 1});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.batch"), QStringLiteral("批量"),
-                                          QStringLiteral("ribbon.page.script"), 2});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.script.console"), QStringLiteral("控制台"),
-                                          QStringLiteral("ribbon.page.script"), 3});
+    c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.script"), QStringLiteral("脚本"), 4});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.script.file"), QStringLiteral("文件"),
+                                                QStringLiteral("ribbon.page.script"), 0});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.script.run"), QStringLiteral("运行"),
+                                                QStringLiteral("ribbon.page.script"), 1});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.script.batch"), QStringLiteral("批量"),
+                                                QStringLiteral("ribbon.page.script"), 2});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.script.console"), QStringLiteral("控制台"),
+                                                QStringLiteral("ribbon.page.script"), 3});
 
     ContributedViewContainer scriptActivity;
     scriptActivity.id = QStringLiteral("script");

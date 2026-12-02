@@ -8,7 +8,7 @@
 #include "commands/CommandService.h"
 #include "commands/CommandsRegistry.h"
 #include "contextkey/ContextKeyService.h"
-#include "keybinding/KeybindingRegistry.h"
+#include "keybinding/KeybindingsRegistry.h"
 #include "contextkey/ContextKeyExpr.h"
 
 #include <QString>
@@ -203,7 +203,7 @@ static void testCache()
 
 static void testKeybindings()
 {
-    KeybindingRegistry bindings;
+    KeybindingsRegistry bindings;
     bindings.setDefault(QStringLiteral("file.save"), QStringLiteral("Ctrl+S"));
     bindings.setDefault(QStringLiteral("file.export"), QStringLiteral("Ctrl+S")); // 故意冲突
     bindings.setDefault(QStringLiteral("view.palette"), QStringLiteral("Ctrl+K, Ctrl+P"));
@@ -227,9 +227,9 @@ static void testKeybindings()
     CHECK(bindings.sequenceFor(QStringLiteral("file.save")) == QStringLiteral("Ctrl+Shift+S"));
     CHECK(bindings.conflicts().isEmpty());
 
-    CHECK(KeybindingRegistry::isChord(bindings.sequenceFor(QStringLiteral("view.palette"))));
-    CHECK(KeybindingRegistry::chordSteps(QStringLiteral("Ctrl+K, Ctrl+P")).size() == 2);
-    CHECK(KeybindingRegistry::normalize(QStringLiteral("ctrl+s")) == QStringLiteral("Ctrl+S"));
+    CHECK(KeybindingsRegistry::isChord(bindings.sequenceFor(QStringLiteral("view.palette"))));
+    CHECK(KeybindingsRegistry::chordSteps(QStringLiteral("Ctrl+K, Ctrl+P")).size() == 2);
+    CHECK(KeybindingsRegistry::normalize(QStringLiteral("ctrl+s")) == QStringLiteral("Ctrl+S"));
 
     // when 与键位同生命周期：有则随 default 存，清空键位时一并清掉。
     CHECK(bindings.whenFor(QStringLiteral("editor.next")) == QStringLiteral("!editor.multiTab"));

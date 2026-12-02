@@ -36,7 +36,7 @@ src/
 
 ### 依赖
 
-`src/minimal` 内部只允许 `code → workbench → platform → base` 向下依赖。`src/contrib` 作为 L4 功能单元只直接链 `ps_minimal` 公开面，不链 `ps_gui`，包与包之间不互相 include 或链接。`src/toolbox` 与 `src/plugin` 按 Extension 契约接入，不反向依赖壳内部。
+`src/minimal` 内部只允许 `code → workbench → platform → base` 向下依赖。`src/contrib` 作为 L4 功能单元只直接链 `ps_minimal` 公开面，不链 `ps_workbench_browser`，包与包之间不互相 include 或链接。`src/toolbox` 与 `src/plugin` 按 Extension 契约接入，不反向依赖壳内部。
 
 分层编号、每个目录的归属和完整依赖矩阵不在这里展开。机器规则只有 `tools/ci/architecture_contract.py` 一份，configure 与 `tools/ci/check-architecture-contract.py` 都从它取数。
 
@@ -622,14 +622,14 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 - **viewType 核源码定死** `workbench.editor.settings2`（VSCode `SettingsEditor2.ID`；
   以 VSCode 源码为准）。owner `core.settings`
   经 M3-a 的 `registerEditorProvider` 注册——无第二注册面，工作台内无 id 特判。
-- **`contributes.configuration`**：`ConfigurationSpec` + 扁平点号键 `ConfigurationProperty`
+- **`contributes.configuration`**：`ConfigurationNode` + 扁平点号键 `ConfigurationPropertySchema`
   （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。
 - **`IConfigurationService`**（`workbench/common`，对位
   vs/platform/configuration 的同名服务）：minimal 只带 `core.settings` 的「通用」组，
-  实现 `src/minimal/workbench/contrib/settings/browser/MinimalConfigurationService`，
+  实现 `src/minimal/workbench/contrib/settings/browser/ConfigurationService`，
   持久化直接走壳的 `ConfigurationService`；完整产品若接业务声明，由 contributions
-  提供 `ConfigurationSpec`，不再走 assembly 中间层。
+  提供 `ConfigurationNode`，不再走 assembly 中间层。
 - **Settings editor 归 minimal 壳**（`src/minimal/workbench/contrib/settings`）；
   **中央区只认 editor**（§3.0.12）：新入口一律 `IEditorService::openEditor`；
   内置命令 `workbench.action.openSettings` 的执行体即打开 settings 编辑器页签
@@ -666,17 +666,17 @@ Workbench Contribution 没有 `contributes` manifest，不走这条 binder：声
 | `commands` / `commandPalette`                             | `CommandService::addCommandMetadata()`                                    | 命令面板、菜单按 metadata 读 title/category/icon/when                                                                                                              | `removeCommandMetadata(owner)`                                                  |
 | `viewsContainers` / `views`                               | `ViewRegistry::declare(doc, owner)`；跨 owner 的容器/view id 冲突整份拒绝 | 扩展 `initialize` 注册 `registerViewProvider()`；`ViewsService::openView`/读回按 `views.when` 求值；已开 ViewPane 由 `closeViewsOfOwner(owner)` 撤 dock 与侧栏登记 | `ViewRegistry::undeclare(owner)`（声明 + provider）+ 已开视图关闭               |
 | `customEditors`                                           | 同上；`viewType` 跨 owner 唯一                                            | `registerEditorProvider()`，owner 必须等于声明者；`editorViewTypeFor()` 按 selector/priority 选                                                                    | 同上                                                                            |
-| `configuration`                                           | `MinimalConfigurationService::declare(owner, specs)`                      | Settings editor 读 `configurations()`；扁平点号键                                                                                                                  | `undeclare(owner)`                                                              |
+| `configuration`                                           | `ConfigurationService::declare(owner, specs)`                             | Settings editor 读 `configurations()`；扁平点号键                                                                                                                  | `undeclare(owner)`                                                              |
 | `menuItems`                                               | `MenuRegistry::appendMenuItem(place, item)`                               | Titlebar/ViewPane 按 place 读；`label/icon` 非空时覆盖 command title/icon，`when` 由命令层求值                                                                     | `removeMenuItemsByOwner(owner)` + `removeMenuMetadata(owner)`，发 `menuChanged` |
 | `statuses`                                                | `StatusbarService::registerSpec(spec)`                                    | `StatusbarPart` 建条目并读 `text()`；`when` 在条目创建/上下文刷新时求值                                                                                            | `unregisterSpecsByProvider(owner)`，发 `statusSpecRemoved`                      |
-| `themeTokens`                                             | `ThemeManager::registerExtensionTokens(owner, tokens)`                    | `IThemeService::color()` 的 fallback 表                                                                                                                            | `unregisterExtensionTokens(owner)`                                              |
-| `colors`                                                  | `ThemeManager::registerExtensionColors(owner, colors)`                    | `IThemeService::color()` 的 dark/light 表                                                                                                                          | `unregisterExtensionColors(owner)`                                              |
+| `themeTokens`                                             | `ThemeService::registerExtensionTokens(owner, tokens)`                    | `IThemeService::color()` 的 fallback 表                                                                                                                            | `unregisterExtensionTokens(owner)`                                              |
+| `colors`                                                  | `ThemeService::registerExtensionColors(owner, colors)`                    | `IThemeService::color()` 的 dark/light 表                                                                                                                          | `unregisterExtensionColors(owner)`                                              |
 | `ribbonPages` / `ribbonGroups` / `actions` / `activities` | 壳扩展 `core.workbench.shell` 的 `contributes`                            | `Workbench::rebuildRibbon()` / ActivityBar 装配                                                                                                                    | 随工作台壳生命周期，不按第三方扩展卸载                                          |
 
 口径补充：
 
 - `contributes.configuration` 是 VSCode 的单数键；`ContributesDoc.configurations` 是仓内聚合后的复数成员。
-- `themeTokens` 是单值兜底 token；`colors` 是 dark/light 双值。`ThemeManager::color()` 的顺序是
+- `themeTokens` 是单值兜底 token；`colors` 是 dark/light 双值。`ThemeService::color()` 的顺序是
   内置主题表 → `themeTokens` → `colors`，内置色永远优先。
 - `menuItems.label/icon` 非空时由 Titlebar/ViewPane 直接使用，空则回退 command 的 title/icon；
   `views.when` 在 `ViewsService::openView`/`viewsInContainer` 消费点求值，`statuses.when` 在
@@ -966,7 +966,7 @@ views->registerViewProvider("plot.workspace", createPlotWorkspacePanel);
 ```text
 toolbox/<域>/                  知识层：协议 + 描述（纯数据，CLI 也链接）
 toolbox/<域>/gui/              呈现层：QWidget 面板（只 GUI 链接）
-                                  依赖方向：呈现层 → core，不依赖 ps_gui
+                                  依赖方向：呈现层 → core，不依赖 ps_workbench_browser
 ```
 
 **模块侧的用法**（它不知道面板是领域还是通用、由谁提供）：
@@ -994,12 +994,12 @@ QWidget *p = ui.openView("automotive.canBrowser");
 ### 6.4 主题子系统：token 化配色，深浅双主题
 
 主题是**横向 GUI 基础设施**（深浅两套主题必须同时成立）。
-`ThemeManager` 设计为一条单向链：
+`ThemeService` 设计为一条单向链：
 
 ```text
 语义 token  →  双主题色表（唯一色值来源）  →  QSS + palette  →  各控件
      ↑                    ↑
-  视图只认 token      ThemeManager 认领 theme.* 意图
+  视图只认 token      ThemeService 认领 theme.* 意图
 ```
 
 **组成部分**（c6 起纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
@@ -1007,8 +1007,8 @@ QWidget *p = ui.openView("automotive.canBrowser");
 | 部件                                        | 职责                                                                                                              | 关键约束                                                                                                                |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `uischema::ThemeTokens`                     | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                         | 十六进制色值**只在色表出现一次**                                                                                        |
-| `ThemeManager`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `theme.set/toggle/get`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
-| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                  | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeManager 具体类型                                                            |
+| `ThemeService`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `theme.set/toggle/get`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
+| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                  | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
 | `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题               | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
 
 **三条设计判据**（都是踩过坑或守住红线的结果）：
@@ -1016,11 +1016,11 @@ QWidget *p = ui.openView("automotive.canBrowser");
 1. **三通道一起换肤，缺一不可**。只设 QSS 会漏掉自绘画布与 SARibbon 内部控件；
    必须 `Fusion style + 全局 palette + 全局 QSS` 三管齐下，再给 SARibbon 单独设
    token QSS（它自绘、全局 QSS 压不住）。实测反例：只设 QSS 时画布与 ribbon 保持浅色。
-2. **主题走意图，且是系统级**。`theme.set/toggle/get` 由 GUI 装配期创建的 ThemeManager
+2. **主题走意图，且是系统级**。`theme.set/toggle/get` 由 GUI 装配期创建的 ThemeService
    以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `commandId`，点击/脚本/回放
    同一条路径。headless 无此 handler，收到 `theme.*` 诚实报"无处理器"——主题是纯展示态，
    不该在无界面的 CLI 里造假实现。
-3. **生命周期归工作台**。ThemeManager 的 QObject parent 是 `MainWindow`（工作台内装配），与系统级
+3. **生命周期归工作台**。ThemeService 的 QObject parent 是 `MainWindow`（工作台内装配），与系统级
    handler 同生共死；`themeChanged` 信号驱动 ribbon 换肤，主题状态写入 `app/theme`（SettingsStore，
    跨工作区）。
 
@@ -1087,7 +1087,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 源卡片与三 chip 的样式用 Qt QSS 的 `palette(button)` / `palette(highlight)` /
 `palette(alternate-base)` 等关键字取色，深浅两套主题自动跟随、不写死十六进制色值。状态语义由卡片文字如实呈现（运行中/已加载/错误…）。
-`ThemeManager::activeTheme()` / `themeColor()` 静态入口仍供其它需要按 token 动态取色的
+`ThemeService::activeTheme()` / `themeColor()` 静态入口仍供其它需要按 token 动态取色的
 视图使用。
 
 #### 判据四：拖拽画图——画布只解码，取数仍走意图层
@@ -1152,7 +1152,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
   `SARibbonGallery`（单行模式 + IconOnly + 分组）。某个包卸载，图库项随动作一起消失。
 - **plot 类型 gallery**（`ribbon.group.home.plottype`）：12 种图型缩略图
   与"常用/曲线/地图3D/仪表"分组。缩略图绘制在 `application/gui/theme/PlotThumbnails`，
-  颜色走 `ThemeManager`（token 名 `panel`；未知 token 返回洋红 `#FF00FF`，误用即缩略图发紫）。
+  颜色走 `ThemeService`（token 名 `panel`；未知 token 返回洋红 `#FF00FF`，误用即缩略图发紫）。
   点击走 `plot.setType`：曲线/散点在 AxesView 内切（`Curve::setScatter`）；
   仪表/地图/3D 切到 `plot.instrument` 视图（`plot.instrument.setKind`）。
   数据绑定（把当前通道喂进仪表）属后续增量，gallery 切换本身已可用。
@@ -1224,12 +1224,12 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | L0  | 无状态基础契约                                                 | `ps_foundation`                                                                                                    |
 | L1  | 机制能力库                                                     | `ps_base_browser` · `ps_instantiation` · `ps_commands` · `ps_theme` · `ps_configuration` · `ps_log` · `ps_product` |
 | L2  | 空缺                                                           | 不重建“暂存层”                                                                                                     |
-| L3  | 工作台契约与服务                                               | `ps_workbench` · `ps_views` · `ps_contributions` · `ps_actions` · `ps_statusbar`                                   |
+| L3  | 工作台契约与服务                                               | `ps_workbench_common` · `ps_views` · `ps_contributions` · `ps_actions` · `ps_statusbar`                            |
 | L4  | Workbench Contribution / 官方内置 Extension / 第三方 Extension | `ps_contrib_*`；`toolbox` 与 `plugin` 按各自契约                                                                   |
-| L5  | 外壳                                                           | `ps_gui` · `ps_gui_theme`                                                                                          |
+| L5  | 外壳                                                           | `ps_workbench_browser` · `ps_theme_widgets`                                                                        |
 | L6  | 入口                                                           | `plotscope-minimal` · `plotscope` · `plotscope-minimal-cli`                                                        |
 
-依赖严格向下：L6 → L5 → L4 → L3 → L1 → L0。L4 只允许向上链 `ps_minimal` 这一个 API 门面，不链 `ps_gui` / `ps_gui_theme`；L4 包之间不互相 include、不互相链接。
+依赖严格向下：L6 → L5 → L4 → L3 → L1 → L0。L4 只允许向上链 `ps_minimal` 这一个 API 门面，不链 `ps_workbench_browser` / `ps_theme_widgets`；L4 包之间不互相 include、不互相链接。
 
 - `src/minimal` 是可独立发布、可复用于其他应用的通用工作台；不认识 PlotScope 业务，不 include 业务头文件，宿主不引入 Node / Electron。
 - `plotscope-minimal` 闭包只含 minimal 与外壳库，零 `ps_contrib_*`。
@@ -1249,9 +1249,9 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | `ps_instantiation`                                        | 服务注册与作用域                               | 只用 `ServiceIdentifier<T>`，不提供字符串 locator |
 | `ps_commands`                                             | 命令表、键位、`when` 求值                      | 命令 id 稳定；`when` 只走 `ContextKeyExpr`        |
 | `ps_theme` / `ps_configuration` / `ps_log` / `ps_product` | 主题 token、配置、日志、产品 spec              | 产品身份只在 `ProductConfiguration`               |
-| `ps_workbench` / `ps_views` / `ps_contributions`          | 工作台契约、视图注册、Contribution 生命周期    | 扩展只链 `ps_minimal` 公开面                      |
+| `ps_workbench_common` / `ps_views` / `ps_contributions`   | 工作台契约、视图注册、Contribution 生命周期    | 扩展只链 `ps_minimal` 公开面                      |
 | `ps_statusbar` / `ps_actions`                             | 状态栏与工作台动作                             | 壳内实现，不给业务直接持有                        |
-| `ps_gui` / `ps_gui_theme`                                 | Parts、Layout、Workbench、主题渲染             | 不链任何 `ps_contrib_*`；ADS/SARibbon 保持现状    |
+| `ps_workbench_browser` / `ps_theme_widgets`               | Parts、Layout、Workbench、主题渲染             | 不链任何 `ps_contrib_*`；ADS/SARibbon 保持现状    |
 
 ## 9. 统一意图管道
 
@@ -1325,15 +1325,15 @@ VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0
 | `src/minimal/platform/configuration/`                                                        | L1  | `ps_configuration`                                                                                                                                                                 | 配置服务（扁平 `scope/key`，无 default 层）                                                                                                      |
 | `src/minimal/platform/log/`                                                                  | L1  | `ps_log`                                                                                                                                                                           | 日志通道                                                                                                                                         |
 | `src/minimal/platform/product/common/`                                                       | L1  | `ps_product`                                                                                                                                                                       | 产品 spec（`ProductConfiguration`），窗口标题/关于页等身份来源                                                                                   |
-| `src/minimal/platform/{workspace,environment,notification,dialogs,telemetry}/`               | L3  | `ps_workspace_service` · `ps_environment_service` · `ps_notification_service` · `ps_dialogs_service` · `ps_telemetry_service`                                                      | platform 服务实现（默认 headless 实现，UI 由上层注入）                                                                                           |
-| `src/minimal/workbench/common/`                                                              | L3  | `ps_workbench` · `ps_views` · `ps_actions` · `ps_contributions`                                                                                                                    | 工作台契约：access 接口 + `vscode.*` 服务接口 + `IWorkbenchContribution`                                                                         |
+| `src/minimal/platform/{workspace,environment,notification,dialogs,telemetry}/`               | L3  | `ps_workspace` · `ps_environment` · `ps_notification` · `ps_dialogs` · `ps_telemetry`                                                                                              | platform 服务实现（默认 headless 实现，UI 由上层注入）                                                                                           |
+| `src/minimal/workbench/common/`                                                              | L3  | `ps_workbench_common` · `ps_views` · `ps_actions` · `ps_contributions`                                                                                                             | 工作台契约：access 接口 + `vscode.*` 服务接口 + `IWorkbenchContribution`                                                                         |
 | `src/minimal/workbench/common/include/`                                                      | L3  | 同上                                                                                                                                                                               | **唯一公开接口面**（只开抽象接口，见"强制机制"第 3 条）                                                                                          |
 | `src/minimal/workbench/common/contributions/`                                                | L3  | `ps_contributions`                                                                                                                                                                 | `Contribution` / `IWorkbenchContribution` / `LifecyclePhase` / `WorkbenchContributionsRegistry` / `ContributionParser`（`ContributesDoc`）       |
 | `src/minimal/workbench/browser/actions/`                                                     | L3  | `ps_workbench_actions`                                                                                                                                                             | 工作台动作注册面                                                                                                                                 |
 | `src/minimal/workbench/services/statusbar/browser/`                                          | L3  | `ps_statusbar`                                                                                                                                                                     | 状态栏服务                                                                                                                                       |
-| `src/minimal/workbench/services/{extensions,editor,themes}/`                                 | L3  | 编入 `ps_gui` / `ps_gui_theme`                                                                                                                                                     | 扩展服务（`ExtensionService` / `ExtensionScanner` / `NativeExtensionLoader` / `ExtensionDescription` / `ps_native_abi.h`）、编辑器服务、主题服务 |
-| `src/minimal/workbench/browser/`                                                             | L5  | `ps_gui` · `ps_gui_theme`                                                                                                                                                          | 外壳：Parts（titlebar / activitybar / sidebar / panel / editor / statusbar / views）、Layout、`Workbench`                                        |
-| `src/minimal/workbench/contrib/{files,settings,output,quickaccess,keybindings,diagnostics}/` | L5  | 编入 `ps_gui`                                                                                                                                                                      | 内置贡献（VSCode `workbench/contrib/*` 对位），随外壳库编译、不单独成 target                                                                     |
+| `src/minimal/workbench/services/{extensions,editor,themes}/`                                 | L3  | 编入 `ps_workbench_browser` / `ps_theme_widgets`                                                                                                                                   | 扩展服务（`ExtensionService` / `ExtensionScanner` / `NativeExtensionLoader` / `ExtensionDescription` / `ps_native_abi.h`）、编辑器服务、主题服务 |
+| `src/minimal/workbench/browser/`                                                             | L5  | `ps_workbench_browser` · `ps_theme_widgets`                                                                                                                                        | 外壳：Parts（titlebar / activitybar / sidebar / panel / editor / statusbar / views）、Layout、`Workbench`                                        |
+| `src/minimal/workbench/contrib/{files,settings,output,quickaccess,keybindings,diagnostics}/` | L5  | 编入 `ps_workbench_browser`                                                                                                                                                        | 内置贡献（VSCode `workbench/contrib/*` 对位），随外壳库编译、不单独成 target                                                                     |
 | `src/minimal/code/electron-browser/workbench/`                                               | L6  | `plotscope-minimal` · `plotscope`                                                                                                                                                  | GUI 入口 `gui_main.cpp`；`plotscope` 复用同一入口，额外链 `ps_contrib_scripting`                                                                 |
 | `src/minimal/code/node/`                                                                     | L6  | `plotscope-minimal-cli`                                                                                                                                                            | headless CLI 入口与参数解析                                                                                                                      |
 | `src/contrib/<包>/`                                                                          | L4  | `ps_contrib_dataset` · `ps_contrib_plot` · `ps_contrib_protocol` · `ps_contrib_analysis` · `ps_contrib_workspace` · `ps_contrib_report` · `ps_contrib_examples_hello` 及各 `*_gui` | Workbench Contribution 包；ON 时只编 `scripting` 与 `examples/hello`，其余 legacy 包跳过                                                         |
@@ -1382,7 +1382,7 @@ L4  功能单元层                      contrib/<包>（Workbench Contribution�
                                     toolbox/<领域>（官方内置 Extension，legacy）
                                     plugin/<id>（第三方 Extension，规划）
      ↑
-L5  外壳                            ps_gui / ps_gui_theme（Parts · Layout · Workbench · 内置贡献）
+L5  外壳                            ps_workbench_browser / ps_theme_widgets（Parts · Layout · Workbench · 内置贡献）
      ↑
 L6  入口                            plotscope-minimal（GUI）· plotscope（产品）· plotscope-minimal-cli（headless）
 ```
@@ -1446,7 +1446,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 可依赖   | L0、L1、Qt::Core（服务实现可带 Widgets 接口类型，但默认实现不得 new QWidget）                       |
 | 判定     | "协调谁来做、按什么顺序做"属于这里；"做什么业务"属于 L4                                             |
 
-`ps_workbench` 与 `ps_statusbar` 是**同一层内的互链**（INTERFACE 与 STATIC 相互引用），按 L3 统一处理，不构成倒挂。
+`ps_workbench_common` 与 `ps_statusbar` 是**同一层内的互链**（INTERFACE 与 STATIC 相互引用），按 L3 统一处理，不构成倒挂。
 
 #### L4 Workbench Contribution（`contrib/<包>`）
 
@@ -1458,7 +1458,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 声明     | 没有 `ExtensionDescription` / `activationEvents` / `contributes` 集中清单；`initialize()` 自己 `declare()` 并注册 provider |
 | 禁放什么 | 其他包的私有头与实现、外壳实现细节、扩展清单                                                                               |
 | 可依赖   | L0–L3、**`ps_minimal`（唯一允许依赖的 L5 target，API 门面）**、Qt                                                          |
-| 禁依赖   | 其他包（同层横向硬线）、`ps_gui`/`ps_gui_theme` 等外壳实现、L6 入口                                                        |
+| 禁依赖   | 其他包（同层横向硬线）、`ps_workbench_browser`/`ps_theme_widgets` 等外壳实现、L6 入口                                      |
 | 隔离     | 包间只经 L3 契约协作；不直接 include 对方头文件                                                                            |
 
 `examples/hello` 是例外：它是演示内置 Extension 的示例库，不是普通 Contribution 模板，也不随 `plotscope-minimal` 链接。
@@ -1483,7 +1483,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 
 **API 门面裁定**：L4 → `ps_minimal` 是唯一合法的向上链接，与 VSCode"扩展依赖 `vscode` API、不链 workbench 实现"同构。除 `ps_minimal` 外，L4 不得链接任何 L5 target；`LayerContractGuard` 里这一条是显式例外，不是放宽。
 
-#### L5 外壳（`ps_gui` / `ps_gui_theme`）
+#### L5 外壳（`ps_workbench_browser` / `ps_theme_widgets`）
 
 | 项       | 内容                                                                                                                                               |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1493,7 +1493,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 可依赖   | L0–L3、L1 机制库、Qt Widgets/Gui/Core、SARibbon、Qt-ADS                                                                                            |
 | 禁依赖   | L4 业务包（链接关，`WorkbenchLinkGuard` 硬拦）、L6 入口                                                                                            |
 
-`ps_gui_theme` 单独成库（不是并进 `ps_gui`）：主题是被依赖的服务，扩展的专属视图也要取色；并进外壳库会让视图被迫链接整个外壳。
+`ps_theme_widgets` 单独成库（不是并进 `ps_workbench_browser`）：主题是被依赖的服务，扩展的专属视图也要取色；并进外壳库会让视图被迫链接整个外壳。
 
 #### L6 入口（`minimal/code`）
 
@@ -1583,7 +1583,7 @@ L1 同层依赖按库定位单向（`uischema_widgets` → `uischema`、`ps_reco
 
 1. **契约加载** `cmake/ArchitectureContract.cmake`：configure 时调用上面的 Python 模块生成 `ps-architecture-contract.cmake`，任何失败直接 `FATAL_ERROR`。
 2. **四层守卫** `cmake/ArchitectureContractGuard.cmake`：minimal 不链业务包、不链 Node/Electron、不 include 业务头；contrib/toolbox/plugin 的 L4 target 只许直接链 `ps_minimal`；contrib 生产 target 不出现 Extension 清单/注册；toolbox 非 legacy 时必须 `registerBuiltinExtension`；plugin 必须 `registerExtension`；`ps_minimal` 必须显式导出 ADS + SARibbon。
-3. **链接面守卫** `cmake/WorkbenchLinkGuard.cmake`：`ps_gui` 与 `plotscope-minimal` 的直接链接面 + 传递闭包不许出现契约前缀定义的业务包。每次 configure 打印链接面项数与闭包结论，不再有"空表通过"。
+3. **链接面守卫** `cmake/WorkbenchLinkGuard.cmake`：`ps_workbench_browser` 与 `plotscope-minimal` 的直接链接面 + 传递闭包不许出现契约前缀定义的业务包。每次 configure 打印链接面项数与闭包结论，不再有"空表通过"。
 4. **层契约守卫** `cmake/LayerContractGuard.cmake`：按契约的 `LAYER_EXACT` / `LAYER_PATTERNS`（精确名 → L4 前缀 → L3 通配）判 target 层号，跨层倒挂与 L4 同层横向一律 `FATAL_ERROR`；判定边数低于下限直接 FATAL；未认领层号的 target 一律 FATAL，必须回契约真源认领。
 5. **架构守卫** `cmake/ArchitectureGuard.cmake`：消费契约里的 `INCLUDE_RULES`，查 `minimal/**` 零业务 include、`base/browser/ui` 零业务 include、`workbench/common/include` 只开接口、`contrib/**` 不许 include 外壳实现；另查业务对话框残留与退役概念。扫描文件数为 0 直接 FATAL。
 6. **Python 判定** `tools/ci/check-architecture-contract.py`：直接 import 唯一真源，做同一套静态判定，`develop` / `push` / `ci` 都跑；`check-minimal-boundary.py`、`check-workbench-guard.py` 保留为兼容入口，不再自带第二份规则。
@@ -1604,7 +1604,7 @@ L1 同层依赖按库定位单向（`uischema_widgets` → `uischema`、`ps_reco
 - **目录结构即领域结构**：
   `toolbox/common|autopilot|automotive|robotics|gnss/`（知识层，纯数据，
   CLI 也链接）+ `toolbox/<域>/gui/`（呈现层，QWidget 面板，只 GUI 链接，
-  依赖方向呈现层 → 装配期 provider 注册（`installXxxViewFactories`），绝不依赖 ps_gui）。
+  依赖方向呈现层 → 装配期 provider 注册（`installXxxViewFactories`），绝不依赖 ps_workbench_browser）。
 - **CLI 按领域分组展示**：`--list-parser` 按 通用→飞控→汽车→机器人→卫导→视频
   的顺序分节列出驱动；`driversByDomain(domain)` / `domainName(domain)` 是
   查询契约（test_architecture 断言覆盖领域归属与中文域名）。

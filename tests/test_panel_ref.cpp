@@ -4,7 +4,7 @@
 // centralEditor / 产品默认布局）引用的视图 id 必须在声明面（views / customEditors）
 // 命中；未命中必须产出 error 诊断，且诊断说清来源与可用类型从哪查。
 //
-// A0-M6b：ActivitySpec 去 panelTypes/centralEditor 后，活动入口的面板 id 由
+// A0-M6b：ActivityItem 去 panelTypes/centralEditor 后，活动入口的面板 id 由
 // 工作台从容器 binding 收集成 QStringList 传入；中央编辑器引用不再经本校验器，
 // 改由 owner 显式打开动作承担。本用例按新入参断言。
 //

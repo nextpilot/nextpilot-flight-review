@@ -61,26 +61,26 @@ if(PS_WORKBENCH_ONLY)
     # PS_BUILD_TESTS=OFF 下看不到 doctest include 路径，避免误报 file-not-found。
     add_executable(ps_test_platform_services test_platform_services.cpp)
     target_link_libraries(ps_test_platform_services PRIVATE
-        ps_instantiation ps_workspace_service ps_environment_service ps_notification_service
-        ps_dialogs_service ps_telemetry_service Qt6::Core)
+        ps_instantiation ps_workspace ps_environment ps_notification
+        ps_dialogs ps_telemetry Qt6::Core)
     set_target_properties(ps_test_platform_services PROPERTIES AUTOMOC OFF)
     add_test(NAME ps_platform_services COMMAND ps_test_platform_services)
     # A0-M7p：IStorageService 契约验收（运行态键值与 settings 分家；自检式同上）。
     add_executable(ps_test_storage_service test_storage_service.cpp)
-    target_link_libraries(ps_test_storage_service PRIVATE ps_storage_service ps_instantiation Qt6::Core)
+    target_link_libraries(ps_test_storage_service PRIVATE ps_storage ps_instantiation Qt6::Core)
     set_target_properties(ps_test_storage_service PROPERTIES AUTOMOC OFF)
-    add_test(NAME ps_storage_service COMMAND ps_test_storage_service)
+    add_test(NAME ps_storage COMMAND ps_test_storage_service)
 
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)
-    target_link_libraries(ps_test_editor_part PRIVATE ps_gui ps_gui_theme Qt6::Widgets Qt6::Core)
+    target_link_libraries(ps_test_editor_part PRIVATE ps_workbench_browser ps_theme_widgets Qt6::Widgets Qt6::Core)
     set_target_properties(ps_test_editor_part PROPERTIES AUTOMOC ON)
     add_test(NAME ps_editor_part COMMAND ps_test_editor_part)
     set_tests_properties(ps_editor_part PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # 主题服务：IThemeService 实例面 + 全局 QSS 不产第三方选择器。
     add_executable(ps_test_theme_service test_theme_service.cpp)
-    target_link_libraries(ps_test_theme_service PRIVATE ps_gui_theme ps_configuration Qt6::Widgets Qt6::Core)
+    target_link_libraries(ps_test_theme_service PRIVATE ps_theme_widgets ps_configuration Qt6::Widgets Qt6::Core)
     set_target_properties(ps_test_theme_service PROPERTIES AUTOMOC ON)
     add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
     set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -88,7 +88,7 @@ if(PS_WORKBENCH_ONLY)
     # WorkbenchStarter::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
     add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
     target_link_libraries(ps_test_workbench_startup PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON)
     add_test(NAME ps_workbench_startup COMMAND ps_test_workbench_startup)
     set_tests_properties(ps_workbench_startup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -96,7 +96,7 @@ if(PS_WORKBENCH_ONLY)
     # minimal 可扩展闭环：父服务容器 + 贡献阶段 + hello 扩展激活。
     add_executable(ps_test_workbench_extensions test_workbench_extensions.cpp)
     target_link_libraries(ps_test_workbench_extensions PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views
         ps_contrib_examples_hello Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_workbench_extensions PROPERTIES AUTOMOC ON)
     add_test(NAME ps_workbench_extensions COMMAND ps_test_workbench_extensions)
@@ -105,7 +105,7 @@ if(PS_WORKBENCH_ONLY)
     # minimal 工作台基线：壳服务、设置入口、真实 settings 落盘/恢复。
     add_executable(ps_test_minimal_workbench test_minimal_workbench.cpp)
     target_link_libraries(ps_test_minimal_workbench PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON)
     add_test(NAME ps_minimal_workbench COMMAND ps_test_minimal_workbench)
@@ -114,7 +114,7 @@ if(PS_WORKBENCH_ONLY)
     # A0-M7h：内置文本编辑器增强（行号 / 缩进 / 括号 / 查找替换 / 高亮选型）。
     add_executable(ps_test_text_editor test_text_editor.cpp)
     target_link_libraries(ps_test_text_editor PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_text_editor PROPERTIES AUTOMOC ON)
     add_test(NAME ps_text_editor COMMAND ps_test_text_editor)
@@ -124,7 +124,7 @@ if(PS_WORKBENCH_ONLY)
     # 用例由 ps_doctest_discover_tests 注册成 case 级 CTest，不为每条用例单独建可执行文件。
     add_executable(ps_test_editor_multiview test_editor_multiview.cpp)
     target_link_libraries(ps_test_editor_multiview PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
@@ -132,7 +132,7 @@ if(PS_WORKBENCH_ONLY)
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_settings_qtest PROPERTIES AUTOMOC ON)
     add_test(NAME ps_test_settings_qtest COMMAND ps_test_settings_qtest)
@@ -163,7 +163,7 @@ if(PS_WORKBENCH_ONLY)
 
     add_executable(ps_test_native_extensions test_native_extensions.cpp)
     target_link_libraries(ps_test_native_extensions PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Core)
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views Qt6::Core)
     target_compile_definitions(ps_test_native_extensions PRIVATE
         PS_FIXTURE_SAMPLE_LIB="$<TARGET_FILE:ps_fixture_native_sample>"
         PS_FIXTURE_NOSYM_LIB="$<TARGET_FILE:ps_fixture_native_nosym>"
@@ -185,7 +185,7 @@ if(PS_WORKBENCH_ONLY)
     # 内置 File Explorer：声明、QFileSystemModel 根、文本打开与无匹配诊断。
     add_executable(ps_test_file_explorer test_file_explorer.cpp)
     target_link_libraries(ps_test_file_explorer PRIVATE
-        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_theme_widgets ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON)
     add_test(NAME ps_file_explorer COMMAND ps_test_file_explorer)
@@ -198,7 +198,7 @@ if(PS_WORKBENCH_ONLY)
     set_tests_properties(ps_lua_engine_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(ps_file_explorer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # Windows：工作台测试里 ps_editor_part 链 ps_gui，需要 ads.dll 与 Qt DLL；
+    # Windows：工作台测试里 ps_editor_part 链 ps_workbench_browser，需要 ads.dll 与 Qt DLL；
     # 测试目录必须在 return 前也走一遍部署，否则 ctest 直接 0xc0000135。
     ps_deploy_windows_runtime_all()
 
@@ -308,7 +308,7 @@ add_test(NAME ps_view_registry COMMAND ps_test_view_registry)
 
 # A8b-M2 契约面：ISubscriptions/SubscriptionBag（补建 M1 e0 欠账接口）。
 add_executable(ps_test_subscriptions test_subscriptions.cpp)
-target_link_libraries(ps_test_subscriptions PRIVATE ps_workbench Qt6::Core)
+target_link_libraries(ps_test_subscriptions PRIVATE ps_workbench_common Qt6::Core)
 set_target_properties(ps_test_subscriptions PROPERTIES AUTOMOC ON)
 add_test(NAME ps_subscriptions COMMAND ps_test_subscriptions)
 
@@ -516,7 +516,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_ui_driv
 add_executable(ps_ui_driver ui_driver.cpp)
 target_include_directories(ps_ui_driver PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_ui_driver PRIVATE
-    ps_gui ps_gui_theme ps_widgets
+    ps_workbench_browser ps_theme_widgets ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
@@ -538,7 +538,7 @@ target_include_directories(ps_test_gui_data PRIVATE
 target_compile_definitions(ps_test_gui_data PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 target_link_libraries(ps_test_gui_data PRIVATE
-    ps_gui ps_gui_theme ps_widgets
+    ps_workbench_browser ps_theme_widgets ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_toolbox_common
     ps_app ps_assembly ps_host ps_context ps_command ps_actions ps_contributions ps_views
     Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -554,9 +554,9 @@ target_include_directories(ps_test_gui PRIVATE ${CMAKE_SOURCE_DIR}/src/product/c
 # 测试要验证"描述 + 实现共用一张工厂表"，就必须像真正的 GUI 一样链接它；
 # headless 测试（ps_test_architecture）故意不链，借此守住 CLI 的 headless 纯净。
 target_link_libraries(ps_test_gui PRIVATE
-    ps_gui
+    ps_workbench_browser
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
-    ps_gui_theme
+    ps_theme_widgets
     ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
@@ -570,8 +570,8 @@ target_compile_definitions(ps_test_gui PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 set_target_properties(ps_test_gui PROPERTIES AUTOMOC ON)
 # offscreen 平台插件：无显示环境（CI）也能跑。
-add_test(NAME ps_gui COMMAND ps_test_gui)
-set_tests_properties(ps_gui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_test(NAME ps_workbench_browser COMMAND ps_test_gui)
+set_tests_properties(ps_workbench_browser PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # A8b-M1 e2e cmd-ext：内置扩展一条命令 → 命令面板接线 → 执行成功 → 卸载撤回。
 # 不构造完整 MainWindow，走 gui_main 同款 binder 装配；不链业务模块（空工作台底座即可跑）。
@@ -582,7 +582,7 @@ target_include_directories(ps_test_cmd_ext PRIVATE
     ${CMAKE_SOURCE_DIR}/src/product/core
     ${CMAKE_SOURCE_DIR}/src/product/assembly/include)
 target_link_libraries(ps_test_cmd_ext PRIVATE
-    ps_gui ps_gui_theme ps_widgets
+    ps_workbench_browser ps_theme_widgets ps_widgets
     ps_app ps_assembly ps_host ps_context ps_command ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_cmd_ext PROPERTIES AUTOMOC ON)
 # 测试要知道自己跑在哪种构建里：工作台模式下 workbench.action.openSettings 一类链路
@@ -667,9 +667,9 @@ target_include_directories(ps_test_instrument PRIVATE ${CMAKE_SOURCE_DIR}/src/pr
 target_compile_definitions(ps_test_instrument PRIVATE
     PS_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 target_link_libraries(ps_test_instrument PRIVATE
-    ps_gui
+    ps_workbench_browser
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
-    ps_gui_theme
+    ps_theme_widgets
     ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_recording
@@ -686,9 +686,9 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_pl
 add_executable(ps_test_plot_io test_plot_io.cpp)
 target_include_directories(ps_test_plot_io PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_plot_io PRIVATE
-    ps_gui
+    ps_workbench_browser
     # 主题库：OBJECT 库之间不传播目标文件，必须显式链进可执行文件。
-    ps_gui_theme
+    ps_theme_widgets
     ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
@@ -727,7 +727,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_li
 add_executable(ps_test_live_udp test_live_udp.cpp)
 target_include_directories(ps_test_live_udp PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_live_udp PRIVATE
-    ps_gui ps_gui_theme ps_widgets
+    ps_workbench_browser ps_theme_widgets ps_widgets
     ps_contrib_dataset ps_contrib_dataset_gui ps_contrib_plot ps_contrib_plot_gui ps_contrib_scripting ps_contrib_scripting_gui ps_contrib_protocol ps_contrib_protocol_gui ps_contrib_analysis ps_contrib_report ps_contrib_report_gui ps_contrib_workspace
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     ps_toolbox_automotive_gui
@@ -809,21 +809,21 @@ target_link_libraries(ps_test_instantiation PRIVATE ps_instantiation ps_test_mai
 set_target_properties(ps_test_instantiation PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_instantiation TEST_PREFIX "instantiation.")
 
-# ps_workbench 契约验收（IKXUTD A1b §1.3）：接口可编译 + NullWindow 全 no-op + Subscription。
+# ps_workbench_common 契约验收（IKXUTD A1b §1.3）：接口可编译 + NullWindow 全 no-op + Subscription。
 add_executable(ps_test_workbench_contracts test_workbench_contracts.cpp)
-target_link_libraries(ps_test_workbench_contracts PRIVATE ps_workbench Qt6::Core)
+target_link_libraries(ps_test_workbench_contracts PRIVATE ps_workbench_common Qt6::Core)
 set_target_properties(ps_test_workbench_contracts PROPERTIES AUTOMOC OFF)
 add_test(NAME ps_workbench_contracts COMMAND ps_test_workbench_contracts)
 
 # —— GUI 类测试串行化（抖动治理）——
 # 这批用例各自要起完整 QApplication + MainWindow + dock 布局，在 offscreen 平台上还会
 # 共用平台插件与字体缓存的全局状态。CI 用 ctest -j$(nproc)，4 核上十几个这类进程一起
-# 起来会争 CPU/内存与这些共享资源：ps_gui 出现过「同一提交一次 SEGFAULT、重跑即过」的
+# 起来会争 CPU/内存与这些共享资源：ps_workbench_browser 出现过「同一提交一次 SEGFAULT、重跑即过」的
 # 抖动。RESOURCE_LOCK 只让持锁者之间互斥，纯逻辑测试照常并行，总时长几乎不变。
 set(_ps_gui_tests
     ps_state_view
     ps_transform_field
-    ps_gui
+    ps_workbench_browser
     ps_cmd_ext
     fastplot
     fastplot_api
@@ -839,7 +839,7 @@ foreach(_t IN LISTS _ps_gui_tests)
     endif()
 endforeach()
 if(_ps_gui_tests_existing)
-    set_tests_properties(${_ps_gui_tests_existing} PROPERTIES RESOURCE_LOCK ps_gui)
+    set_tests_properties(${_ps_gui_tests_existing} PROPERTIES RESOURCE_LOCK ps_workbench_browser)
 endif()
 
 # Windows：测试目录也要部署 ads.dll。application 的三个目录各自调用过

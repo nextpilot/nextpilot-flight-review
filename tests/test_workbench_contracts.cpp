@@ -40,7 +40,7 @@ int main()
 
     // IIngest 加载生命周期三事件（评论 52436915）：onDidStartLoad / onDidReportProgress /
     // onDidFinishLoad 都在接口上、返回 Subscription——确保 start→progress→finish 通道不退化。
-    // 只做编译期签名具名；真实顺序由 ps_gui 端到端断言覆盖。
+    // 只做编译期签名具名；真实顺序由 ps_workbench_browser 端到端断言覆盖。
     using IngestStartFn = Subscription (ds::IIngest::*)(std::function<void()>);
     using IngestProgressFn = Subscription (ds::IIngest::*)(std::function<void(int, const QString &)>);
     using IngestFinishFn = Subscription (ds::IIngest::*)(std::function<void(bool)>);

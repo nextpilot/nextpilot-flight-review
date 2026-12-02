@@ -165,10 +165,10 @@ int main(int argc, char *argv[])
     ExtensionDescription configDesc;
     configDesc.identifier = QStringLiteral("test.config");
     configDesc.activationEvents = {QStringLiteral("*")};
-    ConfigurationSpec configSpec;
+    ConfigurationNode configSpec;
     configSpec.id = QStringLiteral("test.config");
     configSpec.title = QStringLiteral("测试配置");
-    ConfigurationProperty configProp;
+    ConfigurationPropertySchema configProp;
     configProp.key = QStringLiteral("test.setting");
     configProp.type = QStringLiteral("string");
     configProp.defaultValue = QStringLiteral("on");
@@ -268,7 +268,7 @@ int main(int argc, char *argv[])
     menuItem.when = QStringLiteral("true");
     menuItem.order = 10;
     viewDesc.contributes.menuItems.append(menuItem);
-    StatusSpec statusSpec;
+    StatusbarEntry statusSpec;
     statusSpec.id = QStringLiteral("test.status");
     statusSpec.side = StatusSide::Right;
     statusSpec.text = QStringLiteral("就绪");
@@ -353,14 +353,14 @@ int main(int argc, char *argv[])
     unactivatedMenu.command = QStringLiteral("hello.say");
     unactivatedMenu.group = QStringLiteral("unactivated");
     unactivatedDesc.contributes.menuItems.append(unactivatedMenu);
-    StatusSpec unactivatedStatus;
+    StatusbarEntry unactivatedStatus;
     unactivatedStatus.id = QStringLiteral("test.unactivated.status");
     unactivatedStatus.text = QStringLiteral("未激活");
     unactivatedDesc.contributes.statuses.append(unactivatedStatus);
-    ConfigurationSpec unactivatedConfig;
+    ConfigurationNode unactivatedConfig;
     unactivatedConfig.id = QStringLiteral("test.unactivated.settings");
     unactivatedConfig.title = QStringLiteral("未激活配置");
-    ConfigurationProperty unactivatedProp;
+    ConfigurationPropertySchema unactivatedProp;
     unactivatedProp.key = QStringLiteral("test.unactivated.setting");
     unactivatedProp.type = QStringLiteral("string");
     unactivatedConfig.properties.append(unactivatedProp);
@@ -393,7 +393,7 @@ int main(int argc, char *argv[])
     whenView.container = whenContainer.id;
     whenView.when = QStringLiteral("false");
     whenDesc.contributes.views.append(whenView);
-    StatusSpec whenStatus;
+    StatusbarEntry whenStatus;
     whenStatus.id = QStringLiteral("test.when.status");
     whenStatus.text = QStringLiteral("不应显示");
     whenStatus.when = QStringLiteral("false");

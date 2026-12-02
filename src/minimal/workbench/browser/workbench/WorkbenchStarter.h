@@ -43,17 +43,17 @@ namespace notification {
 class NotificationService;
 }
 namespace dialogs {
-class HeadlessDialogService;
+class DialogService;
 }
 namespace telemetry {
-class NoopTelemetryService;
+class NullTelemetryService;
 }
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::workbench {
 
 namespace settings {
-class MinimalConfigurationService;
+class ConfigurationService;
 }
 
 class ExtensionService;
@@ -89,10 +89,7 @@ public:
     ViewRegistry *viewRegistry() { return &m_viewsRegistry; }
     Workbench *workbench() { return m_workbench.get(); }
     const nextpilot::plotscope::product::ProductConfiguration &productConfiguration() const { return m_spec; }
-    std::shared_ptr<settings::MinimalConfigurationService> minimalConfiguration() const
-    {
-        return m_minimalConfiguration;
-    }
+    std::shared_ptr<settings::ConfigurationService> minimalConfiguration() const { return m_minimalConfiguration; }
 
 private:
     struct PendingExtension
@@ -120,15 +117,15 @@ private:
     std::unique_ptr<Workbench> m_workbench;
     std::unique_ptr<ExtensionService> m_extensionService;
     // 配置声明面与扩展生命周期同批回收；SettingsContribution 只借用同一实例。
-    std::shared_ptr<settings::MinimalConfigurationService> m_minimalConfiguration;
+    std::shared_ptr<settings::ConfigurationService> m_minimalConfiguration;
 
     // A0-M7h/M7p：六个 platform 服务实例（组合根拥有，注册到容器的是借用裸指针）。
     std::unique_ptr<workspace::WorkspaceService> m_workspaceService;
     std::unique_ptr<environment::EnvironmentService> m_environmentService;
     std::unique_ptr<storage::StorageService> m_storageService;
     std::unique_ptr<notification::NotificationService> m_notificationService;
-    std::unique_ptr<dialogs::HeadlessDialogService> m_dialogService;
-    std::unique_ptr<telemetry::NoopTelemetryService> m_telemetryService;
+    std::unique_ptr<dialogs::DialogService> m_dialogService;
+    std::unique_ptr<telemetry::NullTelemetryService> m_telemetryService;
 };
 
 } // namespace nextpilot::plotscope::workbench

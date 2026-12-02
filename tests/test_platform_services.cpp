@@ -7,8 +7,8 @@
 #include "workspace/WorkspaceService.h"
 #include "environment/EnvironmentService.h"
 #include "notification/NotificationService.h"
-#include "dialogs/HeadlessDialogService.h"
-#include "telemetry/NoopTelemetryService.h"
+#include "dialogs/DialogService.h"
+#include "telemetry/NullTelemetryService.h"
 
 #include <QCoreApplication>
 #include <QList>
@@ -92,7 +92,7 @@ static void testNotification()
 static void testDialogs()
 {
     using namespace nextpilot::plotscope::dialogs;
-    HeadlessDialogService dlg;
+    DialogService dlg;
     // headless 契约：confirm 恒安全默认 false，show/info/warn/error 为 no-op（不崩即可）。
     CHECK(!dlg.confirm("sure?"));
     CHECK(!dlg.confirm("say yes", "title"));
@@ -106,7 +106,7 @@ static void testDialogs()
 static void testTelemetry()
 {
     using namespace nextpilot::plotscope::telemetry;
-    NoopTelemetryService tm;
+    NullTelemetryService tm;
     // noop 契约：level 恒 Off，publicLog 无副作用（不崩即可）；注入属性不应改变级别。
     CHECK(tm.telemetryLevel() == TelemetryLevel::Off);
     tm.publicLog("a", {{"k", "v"}}, {{"ms", 1.5}});
@@ -121,8 +121,8 @@ static void testAccessorIntegration()
     workspace::WorkspaceService ws;
     environment::EnvironmentService env(environment::EnvironmentService::Options{});
     notification::NotificationService ns;
-    dialogs::HeadlessDialogService dlg;
-    telemetry::NoopTelemetryService tm;
+    dialogs::DialogService dlg;
+    telemetry::NullTelemetryService tm;
 
     InstantiationService services;
     auto reg = [&](const QString &id, void *instance, const QString &tag) {

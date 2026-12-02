@@ -26,13 +26,13 @@ namespace nextpilot::plotscope::workbench {
 // 设计：
 //   · **token 化**：颜色以语义 token 表达（text / textDim / accent ...），
 //     十六进制色值只在 uischema 色表里出现一次；
-//     视图代码一律 ThemeManager::color(token) / styleSheet()，符合根 AGENTS §12.1。
-//   · **不认识第三方**：ThemeManager 只产出 token/色/QSS 并发 themeChanged；
+//     视图代码一律 ThemeService::color(token) / styleSheet()，符合根 AGENTS §12.1。
+//   · **不认识第三方**：ThemeService 只产出 token/色/QSS 并发 themeChanged；
 //     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（ARCHITECTURE §7：
 //     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
 //   · **走命令**：theme.set / theme.toggle / theme.get 由 Workbench 注册命令，
 //     与 CLI/脚本同一条命令路径；本类只提供纯操作。
-class ThemeManager final : public QObject, public IThemeService
+class ThemeService final : public QObject, public IThemeService
 {
     Q_OBJECT
 public:
@@ -43,9 +43,9 @@ public:
     };
     Q_ENUM(Theme)
 
-    explicit ThemeManager(nextpilot::plotscope::configuration::ConfigurationService &settings,
+    explicit ThemeService(nextpilot::plotscope::configuration::ConfigurationService &settings,
                           QObject *parent = nullptr);
-    ~ThemeManager() override;
+    ~ThemeService() override;
 
     // --- IThemeService ---
     QString currentTheme() const override;
@@ -108,7 +108,7 @@ public:
     static constexpr const char *kThemeKey = "app/theme";
 
 Q_SIGNALS:
-    void themeChanged(nextpilot::plotscope::workbench::ThemeManager::Theme theme);
+    void themeChanged(nextpilot::plotscope::workbench::ThemeService::Theme theme);
 
 private:
     void apply();         // 应用全局 QSS 到 QApplication

@@ -11,7 +11,7 @@
 
 namespace nextpilot::plotscope::workbench {
 
-KeybindingDialog::KeybindingDialog(CommandsRegistry &commands, KeybindingRegistry &bindings, QWidget *parent)
+KeybindingDialog::KeybindingDialog(CommandsRegistry &commands, KeybindingsRegistry &bindings, QWidget *parent)
     : QDialog(parent), m_commands(commands), m_bindings(bindings)
 {
     setObjectName(QStringLiteral("keybindingDialog"));
@@ -91,7 +91,7 @@ void KeybindingDialog::save()
     for (int i = 0; i < edits.size(); ++i)
     {
         const QString sequence = edits.at(i);
-        if (!sequence.isEmpty() && KeybindingRegistry::normalize(sequence).isEmpty())
+        if (!sequence.isEmpty() && KeybindingsRegistry::normalize(sequence).isEmpty())
         {
             m_conflicts->setText(QStringLiteral("键位无效：%1（%2）").arg(sequence, ids.at(i)));
             return;

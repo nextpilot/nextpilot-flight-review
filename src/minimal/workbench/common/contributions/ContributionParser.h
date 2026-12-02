@@ -22,17 +22,17 @@ namespace nextpilot::plotscope::workbench {
 
 // Ribbon 页签声明。对位 VSCode menusExtensionPoint.ts 的 place（menubar/<pageId>）
 // 与 actions.ts 的 MenuId；pageId 是本仓 Ribbon 布局常量，工作台不解析业务语义。
-struct RibbonPageDecl
+struct RibbonPageDescriptor
 {
     QString id;
     QString label;
     int order = 0;
-    QString provider; // 归属（mount 时 stamp；卸载按 provider 整批撤，沿用 UiAction/ActivitySpec 同名）
+    QString provider; // 归属（mount 时 stamp；卸载按 provider 整批撤，沿用 UiAction/ActivityItem 同名）
     QString when;     // 页级可见条件（VSCode contributes 原生键名；空 = 恒真，求值归命令层）
 };
 
-// Ribbon 分组声明。对位 actions.ts 的 IMenuItem.group（组 id）；pageId 指回 RibbonPageDecl.id。
-struct RibbonGroupDecl
+// Ribbon 分组声明。对位 actions.ts 的 IMenuItem.group（组 id）；pageId 指回 RibbonPageDescriptor.id。
+struct RibbonGroupDescriptor
 {
     QString id;
     QString label;
@@ -88,7 +88,7 @@ struct ContributedViewContainer
     QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 
     // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
-    // 容器留空。A0-M6b 前挂在 ActivitySpec 上，现由容器承载：ActivitySpec 只描述入口外观，
+    // 容器留空。A0-M6b 前挂在 ActivityItem 上，现由容器承载：ActivityItem 只描述入口外观，
     // 归属绑定归容器声明，工作台/装配期只消费不解析业务语义。
     QStringList panelTypes; // 属于本 activity 的面板类型 id
     QString centralEditor;  // 点击后打开的中央编辑器 viewType（空=不动中央）
@@ -150,7 +150,7 @@ struct ContributedCustomEditor
 // contributes.configuration[] —— 设置属性声明（设置 UI 归工作台 Settings editor）。
 // key 是全局扁平点号键（如 "plot.lineWidth"）；scope 缺省 window（VSCode ConfigurationScope
 // 六值域）；字段白名单 §4.1，禁 tab/section/horizontal 布局节点——排版归工作台（§5）。
-struct ConfigurationProperty
+struct ConfigurationPropertySchema
 {
     QString key;  // settings 存储键原文（点号键或 app/ 前缀键皆可；parser 内去重，
                   // 跨 owner 由 ExtensionRegistry mount 诊断）
@@ -172,13 +172,13 @@ struct ConfigurationProperty
 };
 
 // 一组设置（VSCode contributes.configuration 的一个条目）：设置目录按 (order, title) 排。
-struct ConfigurationSpec
+struct ConfigurationNode
 {
     QString id; // 稳定分组 id（如 core.data），供 openSettings(section) 精确聚焦；无 VSCode 对位
     QString title;
     QString iconId;
     int order = 0;
-    QList<ConfigurationProperty> properties; // 只留整条校验通过的属性
+    QList<ConfigurationPropertySchema> properties; // 只留整条校验通过的属性
 };
 
 // 一个 owner 解析后的 contributes 表（全文唯一名）。
@@ -198,18 +198,18 @@ struct ContributesDoc
     QList<ContributedCustomEditor> customEditors;
 
     // M3-b 新增（M3-a 恒为空，向后兼容）。
-    QList<ConfigurationSpec> configurations;
+    QList<ConfigurationNode> configurations;
 
     // 内置扩展（原模块）代码侧 UI 声明：ribbon 页/组/动作/活动/主题令牌/状态栏条目/动态提供器。
     // 对位 menusExtensionPoint.ts（menus 的 place/group）与 actions.ts（MenuId/MenuItem.group）。
-    // manifest 解析的 contributes.statusbar 条目也在解析后转成 StatusSpec 收进 statuses，
+    // manifest 解析的 contributes.statusbar 条目也在解析后转成 StatusbarEntry 收进 statuses，
     // 运行时只认这一份状态栏 spec（StatusbarService 注册与卸载都走它）。
-    QList<RibbonPageDecl> ribbonPages;
-    QList<RibbonGroupDecl> ribbonGroups;
+    QList<RibbonPageDescriptor> ribbonPages;
+    QList<RibbonGroupDescriptor> ribbonGroups;
     QList<UiAction> actions;
-    QList<ActivitySpec> activities;
+    QList<ActivityItem> activities;
     QList<ThemeTokenSpec> themeTokens;
-    QList<StatusSpec> statuses;
+    QList<StatusbarEntry> statuses;
 
     bool isEmpty() const
     {

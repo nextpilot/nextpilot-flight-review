@@ -10,14 +10,14 @@
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
 #include "environment/IEnvironmentService.h"
-#include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
+#include "workbench/contrib/settings/browser/ConfigurationService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workspace/WorkspaceService.h"
 #include "environment/EnvironmentService.h"
 #include "storage/StorageService.h"
 #include "notification/NotificationService.h"
-#include "dialogs/HeadlessDialogService.h"
-#include "telemetry/NoopTelemetryService.h"
+#include "dialogs/DialogService.h"
+#include "telemetry/NullTelemetryService.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -142,11 +142,11 @@ void WorkbenchStarter::startup()
                                  QStringLiteral("workbench"), 1,
                                  ServiceTypeTag<nextpilot::plotscope::statusbar::StatusbarService>::value());
     m_services.registerSingleton(kThemeManagerServiceId.name(), workbench->themeManager(), QStringLiteral("workbench"),
-                                 1, ServiceTypeTag<ThemeManager>::value());
-    m_minimalConfiguration = std::make_shared<settings::MinimalConfigurationService>(workbench->configuration());
+                                 1, ServiceTypeTag<ThemeService>::value());
+    m_minimalConfiguration = std::make_shared<settings::ConfigurationService>(workbench->configuration());
     m_services.registerSingleton(kConfigSpecServiceId.name(), m_minimalConfiguration.get(),
                                  QStringLiteral("core.settings"), 1,
-                                 ServiceTypeTag<settings::MinimalConfigurationService>::value());
+                                 ServiceTypeTag<settings::ConfigurationService>::value());
     m_services.registerSingleton(QStringLiteral("vscode.commands"),
                                  static_cast<nextpilot::plotscope::commands::ICommandService *>(&m_commandService),
                                  QStringLiteral("workbench"), 1,
@@ -164,11 +164,11 @@ void WorkbenchStarter::startup()
         kNotificationServiceId.name(), static_cast<notification::INotificationService *>(m_notificationService.get()),
         QStringLiteral("platform"), 1, ServiceTypeTag<notification::INotificationService>::value());
 
-    m_dialogService = std::make_unique<dialogs::HeadlessDialogService>();
+    m_dialogService = std::make_unique<dialogs::DialogService>();
     m_services.registerSingleton(kDialogServiceId.name(), static_cast<dialogs::IDialogService *>(m_dialogService.get()),
                                  QStringLiteral("platform"), 1, ServiceTypeTag<dialogs::IDialogService>::value());
 
-    m_telemetryService = std::make_unique<telemetry::NoopTelemetryService>();
+    m_telemetryService = std::make_unique<telemetry::NullTelemetryService>();
     m_services.registerSingleton(kTelemetryServiceId.name(),
                                  static_cast<telemetry::ITelemetryService *>(m_telemetryService.get()),
                                  QStringLiteral("platform"), 1, ServiceTypeTag<telemetry::ITelemetryService>::value());

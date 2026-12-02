@@ -13,7 +13,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 #     views/                 ViewPane / ViewContainerModel
 #     TitlebarPart             顶部 chrome（SARibbon 选型；VSCode TitlebarPart 对位）
 #   actions/                 WorkbenchActions
-#   ../services/themes/      ThemeManager（VSCode workbench/services/themes）
+#   ../services/themes/      ThemeService（VSCode workbench/services/themes）
 #
 # 约束：不设 DockManager / RibbonManager 这类零价值转发层；ADS 与 SARibbon 的能力
 # 由 Layout / 各 Part 直接使用。外壳不 include 任何业务视图头文件。
@@ -23,26 +23,26 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 # 自注册会**静默失效**（声明进不了 ViewRegistry，openView 拿不到东西）。
 # 主题：横向 GUI 基础设施（token 化配色 + 双主题 + QSS/palette）。
 #
-# 独立 OBJECT 库，而非并进 ps_gui：主题是**被依赖的服务**，不只外壳用——
-# 功能专属视图（如数据源面板的状态圆点）也要从它取色。若把它塞进 ps_gui，
+# 独立 OBJECT 库，而非并进 ps_workbench_browser：主题是**被依赖的服务**，不只外壳用——
+# 功能专属视图（如数据源面板的状态圆点）也要从它取色。若把它塞进 ps_workbench_browser，
 # 那些视图就得链接整个外壳库（且 OBJECT 库重复链接会撞符号）。
-# 拆出来后：谁需要谁链 ps_gui_theme，依赖关系是显式的。
-add_library(ps_gui_theme OBJECT
-    ../services/themes/browser/ThemeManager.cpp
-    ../services/themes/browser/ThemeManager.h
+# 拆出来后：谁需要谁链 ps_theme_widgets，依赖关系是显式的。
+add_library(ps_theme_widgets OBJECT
+    ../services/themes/browser/ThemeService.cpp
+    ../services/themes/browser/ThemeService.h
 )
-target_include_directories(ps_gui_theme PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser)
-target_link_libraries(ps_gui_theme PUBLIC ps_base_browser)
+target_include_directories(ps_theme_widgets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser)
+target_link_libraries(ps_theme_widgets PUBLIC ps_base_browser)
 # ps_theme：纯 token 色表 / 取色函数在 libs/uischema（ThemeTokens），本库只留
 # 状态、QSS/palette 生成与图标/缩略图渲染。
-target_link_libraries(ps_gui_theme PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
-set_target_properties(ps_gui_theme PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(ps_theme_widgets PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
+set_target_properties(ps_theme_widgets PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 变换编辑器 + 在线调试对话框已迁至 libs/widget（ps_base_browser）：
 # 这些是被 data / plot / protocol 多模块直接复用的通用控件，物理归属与 target 名一并纠正。
 # 外工作台只按能力回调使用，不编译任何控件源文件，也不 include 控件头。
 
-add_library(ps_gui OBJECT
+add_library(ps_workbench_browser OBJECT
     # --- 外壳层 ---
     # M4：VSCode Workbench 的 Part / Layout（6 个 Part + Layout）
     parts/Part.cpp
@@ -72,8 +72,8 @@ add_library(ps_gui OBJECT
     parts/views/ViewsService.cpp
     parts/views/ViewsService.h
     # --- 内置 Settings 贡献（VSCode workbench/contrib/settings 对位）---
-    ../contrib/settings/browser/MinimalConfigurationService.cpp
-    ../contrib/settings/browser/MinimalConfigurationService.h
+    ../contrib/settings/browser/ConfigurationService.cpp
+    ../contrib/settings/browser/ConfigurationService.h
     ../contrib/settings/browser/SettingsEditorWidget.cpp
     ../contrib/settings/browser/SettingsEditorWidget.h
     ../contrib/settings/browser/SettingsEditorProvider.cpp
@@ -142,7 +142,7 @@ add_library(ps_gui OBJECT
     # --- 资源 ---
     resources/icons.qrc
 )
-target_include_directories(ps_gui PUBLIC
+target_include_directories(ps_workbench_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/workbench
     ${CMAKE_CURRENT_SOURCE_DIR}/parts
@@ -159,25 +159,25 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/theme
     # 注册半（BuiltinViewProviders）需要 gui/views 各面板的导出头（复审必修 2：
-    # 工厂实现留在 parts/views，ps_gui 自己 include 自己的子目录，不沾装配层）。
+    # 工厂实现留在 parts/views，ps_workbench_browser 自己 include 自己的子目录，不沾装配层）。
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/output/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/diagnostics/browser)
-# c8（契约 §11 链接关 / 验收 6）：ps_gui 的链接依赖**只许**是 libs 层
-# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_gui_theme / ps_base_browser / 其余 libs/*）
+# c8（契约 §11 链接关 / 验收 6）：ps_workbench_browser 的链接依赖**只许**是 libs 层
+# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_theme_widgets / ps_base_browser / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
-target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_gui_theme ps_base_browser
-                                    ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
+target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_theme_widgets ps_base_browser
+                                    ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core)
-set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON)
+set_target_properties(ps_workbench_browser PROPERTIES AUTOMOC ON AUTORCC ON)
 
 # 工作台链接护栏（契约 §11 链接关 / 验收 6）：函数定义见 cmake/WorkbenchLinkGuard.cmake，
-# 罩 ps_gui 与最小工作台 plotscope-minimal。
+# 罩 ps_workbench_browser 与最小工作台 plotscope-minimal。
 include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
-ps_guard_shell_links(ps_gui)
+ps_guard_shell_links(ps_workbench_browser)
 
 # （c8b），工作台目录不再持有引用模块呈现层头文件的源码。
 

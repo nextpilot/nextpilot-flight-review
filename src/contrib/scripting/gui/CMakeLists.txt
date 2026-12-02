@@ -27,7 +27,7 @@ add_library(ps_contrib_scripting_gui OBJECT
     ProblemsPanel.h
 )
 target_include_directories(ps_contrib_scripting_gui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-# ps_gui_theme：gutter 断点圆点按语义 token 取色（验收 8），主题库归 L3 共享层。
-# 依赖方向仍是 呈现层 -> 共享 UI 基础设施，不依赖 ps_gui。
-target_link_libraries(ps_contrib_scripting_gui PUBLIC ps_context ps_actions ps_contributions ps_views ps_instantiation ps_gui_theme Qt6::Widgets Qt6::Gui Qt6::Core)
+# ps_theme_widgets：gutter 断点圆点按语义 token 取色（验收 8），主题库归 L3 共享层。
+# 依赖方向仍是 呈现层 -> 共享 UI 基础设施，不依赖 ps_workbench_browser。
+target_link_libraries(ps_contrib_scripting_gui PUBLIC ps_context ps_actions ps_contributions ps_views ps_instantiation ps_theme_widgets Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_contrib_scripting_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

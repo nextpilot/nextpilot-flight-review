@@ -1,6 +1,6 @@
 #include "MenuIcons.h"
 
-#include "ThemeManager.h"
+#include "ThemeService.h"
 
 #include <QHash>
 #include <QPainter>
@@ -19,7 +19,7 @@ constexpr qreal kScale = 2.0;
 QColor ink()
 {
     // 一律走 token：切主题后重画即可，不依赖位图资源。
-    return ThemeManager::themeColor(QStringLiteral("text"));
+    return ThemeService::themeColor(QStringLiteral("text"));
 }
 
 void drawBookmark(QPainter &p)
@@ -422,7 +422,7 @@ QIcon MenuIcons::icon(const QString &name)
     // 同一 theme 下结果稳定，缓存避免每次右键都重画十几张位图。
     // key 里带 theme，切主题后自动重画（否则深色主题会拿到浅色字形）。
     static QHash<QString, QIcon> cache;
-    const QString key = name + QLatin1Char('@') + QString::number(static_cast<int>(ThemeManager::activeTheme()));
+    const QString key = name + QLatin1Char('@') + QString::number(static_cast<int>(ThemeService::activeTheme()));
     auto it = cache.constFind(key);
     if (it != cache.constEnd())
         return it.value();

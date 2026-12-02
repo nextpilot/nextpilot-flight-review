@@ -2,7 +2,7 @@
 // 本文件是**产品入口**，对位 VSCode `src/vs/code/electron-main/main.ts`：只做产品身份、命令行、settings
 // 落盘目录、事件循环与冒烟判据。产品无关的启动编排归组合根 `WorkbenchStarter`（对位 `workbench.desktop.main.ts`），
 // 扩展诊断归 `ExtensionManagementCLI`（对位 `extensionManagementCLI.ts`）——换产品只换这份入口；工作台代码与完整
-// 产品共用同一份 ps_gui（不链接、不注册任何 ps_contrib_* 业务包），零产品分支。
+// 产品共用同一份 ps_workbench_browser（不链接、不注册任何 ps_contrib_* 业务包），零产品分支。
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"

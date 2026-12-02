@@ -1,6 +1,6 @@
 #include "SettingsContribution.h"
 
-#include "MinimalConfigurationService.h"
+#include "ConfigurationService.h"
 #include "SettingsEditorProvider.h"
 #include "SettingsEditorWidget.h"
 #include "base/common/Result.h"
@@ -44,7 +44,7 @@ ContributesDoc settingsContributes()
 }
 
 bool registerSettingsContribution(IWorkbenchContributionsRegistry &contributions,
-                                  std::shared_ptr<MinimalConfigurationService> configuration)
+                                  std::shared_ptr<ConfigurationService> configuration)
 {
     using nextpilot::plotscope::instantiation::SyncDescriptor;
 
@@ -55,7 +55,7 @@ bool registerSettingsContribution(IWorkbenchContributionsRegistry &contributions
         LifecyclePhase::Starting);
 }
 
-SettingsContribution::SettingsContribution(std::shared_ptr<MinimalConfigurationService> configuration)
+SettingsContribution::SettingsContribution(std::shared_ptr<ConfigurationService> configuration)
     : m_configuration(std::move(configuration))
 {
 }

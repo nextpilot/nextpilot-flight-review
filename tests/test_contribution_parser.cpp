@@ -194,7 +194,7 @@ int main(int argc, char **argv)
         CHECK(spec.title == QStringLiteral("绘图"));
         CHECK(spec.order == 10);
         CHECK(spec.properties.size() == 6);
-        const auto *lw = [&spec]() -> const ConfigurationProperty * {
+        const auto *lw = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.lineWidth"))
                     return &p;
@@ -205,7 +205,7 @@ int main(int argc, char **argv)
         CHECK(lw->hasMinimum && lw->minimum == 1.0);
         CHECK(lw->hasMaximum && lw->maximum == 10.0);
         CHECK(lw->category == QStringLiteral("曲线"));
-        const auto *cursor = [&spec]() -> const ConfigurationProperty * {
+        const auto *cursor = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.cursorMode"))
                     return &p;
@@ -215,21 +215,21 @@ int main(int argc, char **argv)
         CHECK(cursor->enumValues.size() == 3);
         CHECK(cursor->enumValues.at(0) == QLatin1String("cross"));
         CHECK(cursor->enumDescriptions.at(1) == QStringLiteral("整线"));
-        const auto *title = [&spec]() -> const ConfigurationProperty * {
+        const auto *title = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.title"))
                     return &p;
             return nullptr;
         }();
         CHECK(title != nullptr && title->pattern == QLatin1String("^[^\\n]*$"));
-        const auto *ws = [&spec]() -> const ConfigurationProperty * {
+        const auto *ws = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.workspace.only"))
                     return &p;
             return nullptr;
         }();
         CHECK(ws != nullptr && ws->scope == QLatin1String("resource"));
-        const auto *raw = [&spec]() -> const ConfigurationProperty * {
+        const auto *raw = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.trace.raw"))
                     return &p;
@@ -237,7 +237,7 @@ int main(int argc, char **argv)
         }();
         CHECK(raw != nullptr && raw->editPresentation == QLatin1String("multiline"));
         // scope 缺省 = window（VSCode ConfigurationScope）
-        const auto *fmt = [&spec]() -> const ConfigurationProperty * {
+        const auto *fmt = [&spec]() -> const ConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.trace.format"))
                     return &p;
@@ -297,7 +297,7 @@ int main(int argc, char **argv)
         // 后到节点因唯一属性被跳过而整节点拒（无合法属性），只剩先到节点。
         CHECK(r.doc.configurations.size() == 1);
         const auto *first = &r.doc.configurations.at(0);
-        const auto *kept = [&r]() -> const ConfigurationProperty * {
+        const auto *kept = [&r]() -> const ConfigurationPropertySchema * {
             for (const auto &s : r.doc.configurations)
                 for (const auto &p : s.properties)
                     if (p.key == QLatin1String("plot.dup"))

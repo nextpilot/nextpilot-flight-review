@@ -207,21 +207,21 @@ workbench::ContributesDoc shellContributes()
     doc.owner = QStringLiteral("app.skeleton");
     applyWorkbenchContributions(
         [&doc](const QString &id, const QString &label, int order) {
-            workbench::RibbonPageDecl pageDecl;
+            workbench::RibbonPageDescriptor pageDecl;
             pageDecl.id = id;
             pageDecl.label = label;
             pageDecl.order = order;
             doc.ribbonPages.append(pageDecl);
         },
         [&doc](const QString &id, const QString &label, const QString &parent, int order) {
-            workbench::RibbonGroupDecl groupDecl;
+            workbench::RibbonGroupDescriptor groupDecl;
             groupDecl.id = id;
             groupDecl.label = label;
             groupDecl.pageId = parent;
             groupDecl.order = order;
             doc.ribbonGroups.append(groupDecl);
         },
-        [&doc](const workbench::ActivitySpec &spec) {
+        [&doc](const workbench::ActivityItem &spec) {
             workbench::ContributedViewContainer container;
             container.id = spec.id;
             container.title = spec.label;

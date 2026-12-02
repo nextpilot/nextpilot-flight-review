@@ -1,6 +1,6 @@
 #include "PlotThumbnails.h"
 #include "IconRegistry.h"
-#include "ThemeManager.h"
+#include "ThemeService.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -14,11 +14,11 @@ using namespace nextpilot::plotscope::workbench;
 
 namespace {
 // 抄自老 PlottingRibbon::plotThumb：颜色经主题适配，深浅主题都可读。
-QColor ink(const QColor &c) { return ThemeManager::adaptColor(c, ThemeManager::activeTheme()); }
+QColor ink(const QColor &c) { return ThemeService::adaptColor(c, ThemeService::activeTheme()); }
 QColor panelBg()
 {
-    // token 用 "panel"（ThemeManager 对未知 token 返回洋红 #FF00FF，误用即缩略图发紫）。
-    return ThemeManager::themeColor(QStringLiteral("panel"));
+    // token 用 "panel"（ThemeService 对未知 token 返回洋红 #FF00FF，误用即缩略图发紫）。
+    return ThemeService::themeColor(QStringLiteral("panel"));
 }
 } // namespace
 

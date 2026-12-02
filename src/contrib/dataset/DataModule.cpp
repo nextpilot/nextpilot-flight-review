@@ -198,7 +198,7 @@ ContributesDoc DataModule::contributes() const
 
     // 状态栏项：数据源数量、加载进度、回放状态。文本由本模块经 updateStatus 推送。
     {
-        StatusSpec s;
+        StatusbarEntry s;
         s.id = QStringLiteral("data.source.count");
         s.side = StatusSide::Left;
         s.priority = 10;
@@ -207,7 +207,7 @@ ContributesDoc DataModule::contributes() const
         s.text = QStringLiteral("数据源: 0");
         c.statuses.append(s);
 
-        StatusSpec p;
+        StatusbarEntry p;
         p.id = QStringLiteral("data.loading.progress");
         p.side = StatusSide::Left;
         p.priority = 20;
@@ -216,7 +216,7 @@ ContributesDoc DataModule::contributes() const
         p.text = QStringLiteral("空闲");
         c.statuses.append(p);
 
-        StatusSpec play;
+        StatusbarEntry play;
         play.id = QStringLiteral("playback.state");
         play.side = StatusSide::Right;
         play.priority = 10;
@@ -226,13 +226,13 @@ ContributesDoc DataModule::contributes() const
         c.statuses.append(play);
     }
 
-    c.ribbonPages.append(RibbonPageDecl{QStringLiteral("ribbon.page.data"), QStringLiteral("数据"), 2});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.data.common"), QStringLiteral("常用"),
-                                          QStringLiteral("ribbon.page.data"), 0});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.data.record"), QStringLiteral("录制"),
-                                          QStringLiteral("ribbon.page.data"), 1});
-    c.ribbonGroups.append(RibbonGroupDecl{QStringLiteral("ribbon.group.data.sources"), QStringLiteral("来源"),
-                                          QStringLiteral("ribbon.page.data"), 2});
+    c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.data"), QStringLiteral("数据"), 2});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.data.common"), QStringLiteral("常用"),
+                                                QStringLiteral("ribbon.page.data"), 0});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.data.record"), QStringLiteral("录制"),
+                                                QStringLiteral("ribbon.page.data"), 1});
+    c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.data.sources"), QStringLiteral("来源"),
+                                                QStringLiteral("ribbon.page.data"), 2});
 
     // 来源画廊：条目由 initialize 缓存的格式驱动元数据派生，工作台不保留格式常量表。
     for (const UiAction &a : sourceGalleryActions(m_driverMetas))

@@ -1,5 +1,5 @@
 // A8b-M2 契约面单测：ISubscriptions/SubscriptionBag（补建 M1 e0 欠账接口）。
-// 只链 ps_workbench 依赖链 + Qt6::Core，验证订阅登记/计数/整批退订。
+// 只链 ps_workbench_common 依赖链 + Qt6::Core，验证订阅登记/计数/整批退订。
 
 #include "ISubscriptions.h"
 

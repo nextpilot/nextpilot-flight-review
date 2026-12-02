@@ -65,8 +65,8 @@
 | `menus`                       | `MenuRegistry`                                                |
 | `viewsContainers` / `views`   | `ViewsRegistry`（容器/view 声明）                             |
 | `statuses`                    | `IStatusbarService`                                           |
-| `colors` / `themeTokens`      | `ThemeManager`                                                |
-| `configurations`              | `MinimalConfigurationService`                                 |
+| `colors` / `themeTokens`      | `ThemeService`                                                |
+| `configurations`              | `ConfigurationService`                                        |
 | `customEditors`               | `EditorResolverService`（`registerEditor` / `resolveEditor`） |
 
 绑定前先校验 owner 与 id 唯一性；冲突项记诊断并拒绝。撤销时按 owner 整批撤回，不留下悬空命令、菜单或视图。

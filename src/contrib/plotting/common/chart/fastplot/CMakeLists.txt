@@ -5,7 +5,7 @@
 #   - 像素列聚合：按屏幕像素列取 min/max，不逐点描线（P2 起）
 #   - 图层缓存：网格/轴画进 QPixmap，视口变化才重画
 #
-# 只允许 GUI 侧（ps_gui / GUI 测试）链接；CLI（plotscope）不链。
+# 只允许 GUI 侧（ps_workbench_browser / GUI 测试）链接；CLI（plotscope）不链。
 
 add_library(fastplot STATIC
     src/Viewport.cpp

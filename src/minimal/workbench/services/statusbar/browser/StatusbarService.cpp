@@ -13,14 +13,14 @@ StatusBarItem::StatusBarItem(const QString &itemId, StatusbarService *service)
 
 StatusbarService::StatusbarService(QObject *parent) : QObject(parent) {}
 
-void StatusbarService::registerSpec(const workbench::StatusSpec &spec)
+void StatusbarService::registerSpec(const workbench::StatusbarEntry &spec)
 {
     if (spec.id.isEmpty())
         return;
     if (m_specs.contains(spec.id))
         return; // 先声明者优先
 
-    workbench::StatusSpec s = spec;
+    workbench::StatusbarEntry s = spec;
     if (s.provider.isEmpty())
         s.provider = QStringLiteral("module");
     m_specs.insert(s.id, s);
@@ -29,14 +29,14 @@ void StatusbarService::registerSpec(const workbench::StatusSpec &spec)
     Q_EMIT statusSpecDeclared(s);
 }
 
-QList<workbench::StatusSpec> StatusbarService::specs() const
+QList<workbench::StatusbarEntry> StatusbarService::specs() const
 {
-    QList<workbench::StatusSpec> all;
+    QList<workbench::StatusbarEntry> all;
     all.reserve(m_specs.size());
     for (auto it = m_specs.constBegin(); it != m_specs.constEnd(); ++it)
         all.append(it.value());
     // 同侧小 priority 靠前；同权重按 id 字典序，保证装配顺序不影响视觉。
-    std::sort(all.begin(), all.end(), [](const workbench::StatusSpec &a, const workbench::StatusSpec &b) {
+    std::sort(all.begin(), all.end(), [](const workbench::StatusbarEntry &a, const workbench::StatusbarEntry &b) {
         if (a.side != b.side)
             return static_cast<int>(a.side) < static_cast<int>(b.side);
         if (a.priority != b.priority)
@@ -46,16 +46,16 @@ QList<workbench::StatusSpec> StatusbarService::specs() const
     return all;
 }
 
-QList<workbench::StatusSpec> StatusbarService::specsOf(workbench::StatusSide side) const
+QList<workbench::StatusbarEntry> StatusbarService::specsOf(workbench::StatusSide side) const
 {
-    QList<workbench::StatusSpec> out;
-    for (const workbench::StatusSpec &s : specs())
+    QList<workbench::StatusbarEntry> out;
+    for (const workbench::StatusbarEntry &s : specs())
         if (s.side == side)
             out.append(s);
     return out;
 }
 
-const workbench::StatusSpec *StatusbarService::spec(const QString &id) const
+const workbench::StatusbarEntry *StatusbarService::spec(const QString &id) const
 {
     const auto it = m_specs.constFind(id);
     return it == m_specs.constEnd() ? nullptr : &it.value();
@@ -139,7 +139,7 @@ void StatusBarItem::show()
 {
     if (m_disposed || m_visible || !m_service)
         return;
-    workbench::StatusSpec spec;
+    workbench::StatusbarEntry spec;
     spec.id = id;
     spec.text = text;
     spec.tooltip = tooltip;

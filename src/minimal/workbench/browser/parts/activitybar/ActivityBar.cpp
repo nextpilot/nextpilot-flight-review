@@ -125,7 +125,7 @@ void ActivityBar::paintEvent(QPaintEvent *event)
     painter.fillRect(QRect(width() - 1, 0, 1, height()), palette().color(QPalette::Mid));
 }
 
-void ActivityBar::setActivities(const QList<ActivitySpec> &activities)
+void ActivityBar::setActivities(const QList<ActivityItem> &activities)
 {
     // 重建前记住徽标：模块重声明不该把未读数清零。
     QHash<QString, int> badges;
@@ -140,7 +140,7 @@ void ActivityBar::setActivities(const QList<ActivitySpec> &activities)
         m_settings = nullptr;
     }
 
-    for (const ActivitySpec &spec : activities)
+    for (const ActivityItem &spec : activities)
     {
         m_bar->addItem(spec.id, spec.label, spec.icon, QStringLiteral("activity.") + spec.id);
         m_bar->setBadge(spec.id, badges.value(spec.id, 0));

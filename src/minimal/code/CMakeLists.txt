@@ -1,14 +1,14 @@
 # 最小工作台 plotscope-minimal（契约 §19/§20，验收 6/18/19/20）。
 #
-# 链接面只许：ps_gui + libs 层 + Qt Widgets。任何业务 target（模块/扩展/解析）都不许
-# 出现——护栏 ps_guard_shell_links 与 ps_gui 共用同一道，configure 期硬拦。
+# 链接面只许：ps_workbench_browser + libs 层 + Qt Widgets。任何业务 target（模块/扩展/解析）都不许
+# 出现——护栏 ps_guard_shell_links 与 ps_workbench_browser 共用同一道，configure 期硬拦。
 
 option(PS_BUILD_MINIMAL "构建最小工作台 plotscope-minimal（零模块第二产品）" ON)
 
 if(PS_BUILD_MINIMAL)
     add_executable(plotscope-minimal electron-browser/workbench/gui_main.cpp)
 
-    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_gui ps_gui_theme ps_base_browser)
+    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_theme_widgets ps_base_browser)
     set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)

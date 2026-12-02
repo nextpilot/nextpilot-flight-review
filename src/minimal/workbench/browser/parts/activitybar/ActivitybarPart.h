@@ -15,7 +15,7 @@ class CDockWidget;
 }
 
 namespace nextpilot::plotscope::workbench {
-struct ActivitySpec;
+struct ActivityItem;
 }
 
 namespace nextpilot::plotscope::workbench {
@@ -36,7 +36,7 @@ class SidebarPart;
 class ActivitybarPart : public Part
 {
 public:
-    using ActivityActivatedHandler = std::function<void(const nextpilot::plotscope::workbench::ActivitySpec &)>;
+    using ActivityActivatedHandler = std::function<void(const nextpilot::plotscope::workbench::ActivityItem &)>;
 
     ActivitybarPart();
 
@@ -77,12 +77,12 @@ public:
     // 部件协作：停靠体系（Layout）、左栏成员（SidebarPart）、顶部页签（TitlebarPart）。
     void attachWorkbench(Layout *layout, SidebarPart *sidebar, TitlebarPart *ribbon);
 
-    // 声明读回：containersIn("activitybar") -> 入口最小面（ActivitySpec）。
-    QList<nextpilot::plotscope::workbench::ActivitySpec> activities() const;
-    nextpilot::plotscope::workbench::ActivitySpec activitySpec(const QString &id) const;
+    // 声明读回：containersIn("activitybar") -> 入口最小面（ActivityItem）。
+    QList<nextpilot::plotscope::workbench::ActivityItem> activities() const;
+    nextpilot::plotscope::workbench::ActivityItem activitySpec(const QString &id) const;
 
     // 容器归属绑定（VSCode IViewContainerDescriptor 的附加面）：Ribbon 页、面板栈、
-    // 中央编辑器引用不在 ActivitySpec 里，由本部件按容器 id 向注册表读回（不缓存）。
+    // 中央编辑器引用不在 ActivityItem 里，由本部件按容器 id 向注册表读回（不缓存）。
     nextpilot::plotscope::workbench::ContributedViewContainer activityBinding(const QString &id) const;
 
     // 重建 Activity Bar（声明/顺序变化后调用）：只同步视图显隐，不触发中央面板请求。
@@ -100,7 +100,7 @@ public:
 
     void setActivatedHandler(ActivityActivatedHandler handler) { m_activatedHandler = std::move(handler); }
     // Activity 点击后的声明回传（绑定器不认识具体面板类型，只把声明交回外壳）。
-    void notifyActivated(const nextpilot::plotscope::workbench::ActivitySpec &spec) const;
+    void notifyActivated(const nextpilot::plotscope::workbench::ActivityItem &spec) const;
 
 protected:
     QWidget *createContent(QWidget *parent) override;

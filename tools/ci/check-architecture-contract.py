@@ -105,7 +105,12 @@ def category_of(target: str, source_dir: Path, root: Path) -> str:
         return "toolbox"
     if rel.startswith("src/plugin"):
         return "plugin"
-    if rel.startswith("src/minimal") or target in {"ps_minimal", "ps_gui", "ps_gui_theme", "plotscope-minimal"}:
+    if rel.startswith("src/minimal") or target in {
+        "ps_minimal",
+        "ps_workbench_browser",
+        "ps_theme_widgets",
+        "plotscope-minimal",
+    }:
         return "minimal"
     return ""
 

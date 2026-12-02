@@ -13,10 +13,10 @@
 //   - 旧值迁移：历史 "config/<键>" 位置的值在装配时一次性补位到键原文（旧值保留）。
 //   - owner unmount：其属性从目录消失；旧命名空间里的残留值保留但不生效 + 诊断
 //     （不删用户数据）。
-//   - minimal 实现：workbench/contrib/settings/browser/MinimalConfigurationService；
+//   - minimal 实现：workbench/contrib/settings/browser/ConfigurationService；
 //     完整产品接业务声明时在同一接口上扩展，不再恢复 assembly 适配层。
 
-#include "workbench/common/contributions/ContributionParser.h" // ConfigurationSpec（纯数据）
+#include "workbench/common/contributions/ContributionParser.h" // ConfigurationNode（纯数据）
 
 #include <QJsonValue>
 #include <QList>
@@ -51,7 +51,7 @@ public:
     virtual ~IConfigurationService() = default;
 
     // 设置目录（声明面读回，跨 owner；目录排序 (order, title) 归工作台/渲染层）。
-    virtual QList<nextpilot::plotscope::workbench::ConfigurationSpec> configurations() const = 0;
+    virtual QList<nextpilot::plotscope::workbench::ConfigurationNode> configurations() const = 0;
 
     // 分层写入：value 为 Undefined 即清除该层覆盖。只落 ConfigurationService，别无出口；
     // 未声明键允许写入（残留值保留但不生效 + 诊断）。

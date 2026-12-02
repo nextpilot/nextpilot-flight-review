@@ -14,9 +14,9 @@
 // 工作台只 `IconRegistry::instance().icon(id)`，不 include 本文件。
 //
 // 这些绘制逻辑抄自老 PlottingRibbon::plotThumb 的 UI 体验（12 种图型一眼可辨），
-// 只依赖 Qt 的 QPainter 与 ThemeManager 配色，是纯展示工具。
+// 只依赖 Qt 的 QPainter 与 ThemeService 配色，是纯展示工具。
 //
-// 配色走 ThemeManager::adaptColor，深浅主题都可读。
+// 配色走 ThemeService::adaptColor，深浅主题都可读。
 namespace nextpilot::plotscope::workbench {
 
 class PlotThumbnails

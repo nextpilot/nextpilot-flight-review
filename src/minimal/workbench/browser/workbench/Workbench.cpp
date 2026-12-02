@@ -15,7 +15,7 @@
 #include "workbench/common/editor/ResourceRef.h"
 #include "commands/CommandsRegistry.h"
 #include "KeybindingDialog.h"
-#include "keybinding/KeybindingRegistry.h"
+#include "keybinding/KeybindingsRegistry.h"
 #include "contextkey/RawContextKey.h"
 #include "ActionBar.h"
 
@@ -37,7 +37,7 @@
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "IconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只查 base 的 IconRegistry
-#include "ThemeManager.h"
+#include "ThemeService.h"
 
 #include "Workbench.h"
 #include "commands/CommandService.h"
@@ -138,7 +138,7 @@ Workbench::Workbench(const product::ProductConfiguration &spec, const QString &s
 
     // 主题是系统级 GUI 能力，构造期就建出来：组合根要在扩展登记前拿到它，
     // 否则扩展的 themeTokens 贡献会因服务未就绪被跳过。QSS/ribbon 套用在 build()。
-    m_theme = new ThemeManager(m_configuration, this);
+    m_theme = new ThemeService(m_configuration, this);
 
     // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
     setWindowTitle(m_spec.displayName);
@@ -333,9 +333,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 状态栏：先接好信号，模块 onAttach（activate 内）声明状态项时即可排布（验收 7）。
     setupStatusBar();
 
-    m_parts.activitybar->setActivatedHandler([this](const ActivitySpec &spec) {
+    m_parts.activitybar->setActivatedHandler([this](const ActivityItem &spec) {
         // Activity 的侧栏切换由 ActivitybarPart 完成；这里只处理"要打开哪个中央面板"。
-        // 中央编辑器引用不在 ActivitySpec 里：按容器 id 从 ActivitybarPart 读回
+        // 中央编辑器引用不在 ActivityItem 里：按容器 id 从 ActivitybarPart 读回
         // ContributedViewContainer（装配期绑定），工作台只透传不解析 uri；
         // 同 ref 已开时 EditorService 簿记置前复用。
         const auto binding = m_parts.activitybar->activityBinding(spec.id);
@@ -361,14 +361,14 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.ribbon->createRibbon(ribbonBar());
 
     // 2.1) 主题管理（系统级 GUI 能力，生命周期归宿主）。
-    //    ThemeManager 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
+    //    ThemeService 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
     //    SARibbon/ADS 选择器归 TitlebarPart/Layout，它们订阅后各自套用——守
     //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
     if (services)
         services->registerSingleton(QStringLiteral("vscode.theme"), static_cast<IThemeService *>(m_theme),
                                     QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IThemeService>::value());
     refreshThemeTokens();
-    QObject::connect(m_theme, &ThemeManager::themeChanged, this, [this](ThemeManager::Theme) {
+    QObject::connect(m_theme, &ThemeService::themeChanged, this, [this](ThemeService::Theme) {
         m_parts.ribbon->applyTheme(*m_theme);
         m_layout->applyDockTheme(*m_theme);
         // 换肤后把语义色重推一遍：绘制路径读的是这份表，
@@ -378,7 +378,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_theme->applyCurrent(); // 把 settings 里的初始值落到全局 QSS 与 ribbon
     m_commandService->registerCommand(QStringLiteral("theme.set"), [this](const QVariantMap &args) {
         const QString name = args.value(QStringLiteral("theme"), QStringLiteral("light")).toString();
-        m_theme->setTheme(name == QStringLiteral("dark") ? ThemeManager::Theme::Dark : ThemeManager::Theme::Light);
+        m_theme->setTheme(name == QStringLiteral("dark") ? ThemeService::Theme::Dark : ThemeService::Theme::Light);
         return Result<QVariant>(m_theme->currentName());
     });
     m_commandService->registerCommand(QStringLiteral("theme.toggle"), [this](const QVariantMap &) {
@@ -637,7 +637,7 @@ void Workbench::refreshThemeTokens()
         m_theme->setExtensionTokens(m_themeTokensService->tokens());
 
     // 语义色的消费由**画布自己**完成（验收 8）：AxesView::applyPalette 里
-    // 从 ThemeManager 取已声明 token 的实色，注入本画布的 Axes；
+    // 从 ThemeService 取已声明 token 的实色，注入本画布的 Axes；
     // 主题切换会改 palette → PaletteChange → applyPalette，自动重推。
     // 工作台不持有跨画布的全局色表（原先那份进程级表已撤），避免多窗口/多产品串色。
 }
@@ -672,7 +672,7 @@ void Workbench::buildCommandLayer()
                 return false;
             return m_commands->whenExpr(when).evaluate(m_commands->contextKeyService().createOverlay(extra));
         });
-    m_keybindings = std::make_unique<KeybindingRegistry>();
+    m_keybindings = std::make_unique<KeybindingsRegistry>();
     QObject::connect(qApp, &QApplication::focusChanged, this,
                      [this](QWidget *, QWidget *) { updateEditorMultiTabContext(); });
 
@@ -973,7 +973,7 @@ void Workbench::registerShellCommands()
     const QStringList activities = m_parts.activitybar->activityIds();
     for (const QString &activityId : activities)
     {
-        const ActivitySpec spec = m_parts.activitybar->activitySpec(activityId);
+        const ActivityItem spec = m_parts.activitybar->activitySpec(activityId);
         const QString label = spec.id.isEmpty() ? activityId : spec.label;
         const QString id = QStringLiteral("activity.activate.%1").arg(activityId);
         if (m_commands->contains(id))
@@ -1124,7 +1124,7 @@ QList<CommandPalette::Item> Workbench::buildQuickItems() const
 
     for (const QString &activityId : m_parts.activitybar->activityIds())
     {
-        const ActivitySpec spec = m_parts.activitybar->activitySpec(activityId);
+        const ActivityItem spec = m_parts.activitybar->activitySpec(activityId);
         CommandPalette::Item item;
         item.id = QStringLiteral("quick.activity.%1").arg(activityId);
         item.title = spec.id.isEmpty() ? activityId : spec.label;
@@ -1429,7 +1429,7 @@ void Workbench::rebuildKeybindingActions()
         if (!m_commands->contains(id))
             continue;
         const QString sequence = m_keybindings->sequenceFor(id);
-        if (sequence.isEmpty() || KeybindingRegistry::isChord(sequence))
+        if (sequence.isEmpty() || KeybindingsRegistry::isChord(sequence))
             continue;
         // Ctrl+Tab / Ctrl+W 在脚本编辑器内有面板级快捷键，交给 eventFilter 分流。
         if (id == QStringLiteral("editor.next") || id == QStringLiteral("editor.close"))
@@ -1514,7 +1514,7 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
     if (!m_pendingChordCommand.isEmpty())
     {
         const QString id = m_pendingChordCommand;
-        const QStringList steps = KeybindingRegistry::chordSteps(m_keybindings->sequenceFor(id));
+        const QStringList steps = KeybindingsRegistry::chordSteps(m_keybindings->sequenceFor(id));
         m_pendingChordCommand.clear();
         ++m_chordToken;
         if (steps.size() == 2 && steps.at(1) == sequence)
@@ -1527,9 +1527,9 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
     const auto bindings = m_keybindings->bindings();
     for (auto it = bindings.constBegin(); it != bindings.constEnd(); ++it)
     {
-        if (!KeybindingRegistry::isChord(it.value()))
+        if (!KeybindingsRegistry::isChord(it.value()))
             continue;
-        const QStringList steps = KeybindingRegistry::chordSteps(it.value());
+        const QStringList steps = KeybindingsRegistry::chordSteps(it.value());
         if (steps.size() == 2 && steps.at(0) == sequence && m_commands->contains(it.key()))
         {
             m_pendingChordCommand = it.key();

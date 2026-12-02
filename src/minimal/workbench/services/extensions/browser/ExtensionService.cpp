@@ -92,7 +92,7 @@ void registerContributedColors(nextpilot::plotscope::instantiation::Instantiatio
     auto *themes = services.accessor().get(kThemeManagerServiceId);
     if (!themes)
     {
-        qWarning() << "[ExtensionService] ThemeManager 不可用，跳过颜色贡献:" << description.identifier;
+        qWarning() << "[ExtensionService] ThemeService 不可用，跳过颜色贡献:" << description.identifier;
         return;
     }
     if (!description.contributes.colors.isEmpty())
@@ -105,7 +105,7 @@ void registerContributedConfigurations(nextpilot::plotscope::instantiation::Inst
     auto *configurations = services.accessor().get(kConfigSpecServiceId);
     if (!configurations)
     {
-        qWarning() << "[ExtensionService] MinimalConfigurationService 不可用，跳过配置贡献:" << description.identifier;
+        qWarning() << "[ExtensionService] ConfigurationService 不可用，跳过配置贡献:" << description.identifier;
         return;
     }
     if (!description.contributes.configurations.isEmpty())
@@ -118,7 +118,7 @@ void registerContributedThemeTokens(nextpilot::plotscope::instantiation::Instant
     auto *themes = services.accessor().get(kThemeManagerServiceId);
     if (!themes)
     {
-        qWarning() << "[ExtensionService] ThemeManager 不可用，跳过主题令牌贡献:" << description.identifier;
+        qWarning() << "[ExtensionService] ThemeService 不可用，跳过主题令牌贡献:" << description.identifier;
         return;
     }
     if (!description.contributes.themeTokens.isEmpty())
@@ -134,11 +134,11 @@ void registerContributedStatuses(nextpilot::plotscope::instantiation::Instantiat
         qWarning() << "[ExtensionService] StatusbarService 不可用，跳过状态栏贡献:" << description.identifier;
         return;
     }
-    for (const StatusSpec &declared : description.contributes.statuses)
+    for (const StatusbarEntry &declared : description.contributes.statuses)
     {
         if (declared.id.isEmpty())
             continue;
-        StatusSpec spec = declared;
+        StatusbarEntry spec = declared;
         spec.provider = description.identifier;
         statusbar->registerSpec(spec);
     }

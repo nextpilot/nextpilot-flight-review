@@ -1,7 +1,7 @@
-// A0-M6d 回归：ThemeManager 实现 IThemeService，主题状态与取色走实例；
+// A0-M6d 回归：ThemeService 实现 IThemeService，主题状态与取色走实例；
 // 全局 QSS 不再生成 SARibbon/ADS 选择器。
 
-#include "ThemeManager.h"
+#include "ThemeService.h"
 #include "IThemeService.h"
 #include "configuration/ConfigurationService.h"
 
@@ -31,7 +31,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
 
     nextpilot::plotscope::configuration::ConfigurationService settings;
-    nextpilot::plotscope::workbench::ThemeManager theme(settings);
+    nextpilot::plotscope::workbench::ThemeService theme(settings);
 
     // 默认 light，id 是 string；接口取到的就是实例本身。
     check(theme.currentTheme() == QStringLiteral("light"), "default theme id is light");

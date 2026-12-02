@@ -16,7 +16,7 @@ namespace nextpilot::plotscope::statusbar {
 class StatusbarService;
 }
 namespace nextpilot::plotscope::workbench {
-struct StatusSpec;
+struct StatusbarEntry;
 }
 
 namespace nextpilot::plotscope::workbench {
@@ -55,10 +55,10 @@ protected:
     QWidget *createContent(QWidget *parent) override;
 
 private:
-    void declareItem(const nextpilot::plotscope::workbench::StatusSpec &spec);
+    void declareItem(const nextpilot::plotscope::workbench::StatusbarEntry &spec);
     void removeItem(const QString &id);
     void relayout();
-    bool specVisible(const nextpilot::plotscope::workbench::StatusSpec &spec) const;
+    bool specVisible(const nextpilot::plotscope::workbench::StatusbarEntry &spec) const;
 
     QStatusBar *m_bar = nullptr;                                            // 借用，QMainWindow 拥有
     nextpilot::plotscope::statusbar::StatusbarService *m_service = nullptr; // 借用，Workbench 拥有

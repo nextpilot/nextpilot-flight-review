@@ -4,7 +4,7 @@
 //
 // 只做事件采集接缝：publicLog(name, properties, measurements) + telemetryLevel 查询。
 // 官方用 TelemetryLevel 枚举（Off/Crash/Error/All）而非布尔 opted-in；本接口对齐该口径。
-// 默认实现不落盘、不联网（NoopTelemetryService）——上报通道另卡，且必须在开启遥测后才挂接。
+// 默认实现不落盘、不联网（NullTelemetryService）——上报通道另卡，且必须在开启遥测后才挂接。
 // 纯数据，无 QWidget，headless 可测。
 
 #include "ServiceIdentifier.h"

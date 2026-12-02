@@ -1,6 +1,6 @@
 # WorkbenchLinkGuard.cmake —— 工作台链接护栏（契约 §11 链接关 / 验收 6）。
 #
-# 工作台 target（ps_gui 与最小工作台 plotscope-minimal）的链接依赖**只许**是
+# 工作台 target（ps_workbench_browser 与最小工作台 plotscope-minimal）的链接依赖**只许**是
 # 骨架库（minimal/base|platform|workbench 下的 ps_*）与 Qt；不许出现任何业务扩展
 # 包、模块、工具箱、解析器库，也不含 fastplot / ps_protocol——绘图归
 # contrib/plotting、协议归 contrib/protocol。装配权上移到组合根（exe / 装配层）。
@@ -9,7 +9,7 @@
 # 已加载 PS_CONTRACT_BUSINESS_TARGET_PREFIXES），不再在本文件另抄一份。
 #
 # 护栏比纪律可靠：后来者把业务包塞回工作台链接面，configure 期即 FATAL_ERROR，
-# 编译还没开始就红。本函数同时罩 ps_gui 与 plotscope-minimal 两个工作台产物。
+# 编译还没开始就红。本函数同时罩 ps_workbench_browser 与 plotscope-minimal 两个工作台产物。
 function(_ps_is_business_target _name _out)
     set(_is FALSE)
     foreach(_prefix IN LISTS PS_CONTRACT_BUSINESS_TARGET_PREFIXES)

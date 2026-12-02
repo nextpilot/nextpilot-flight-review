@@ -36,26 +36,26 @@ struct ExtensionDescription
 };
 
 // 从已登记扩展描述聚合 Ribbon 页/组声明（纯数据；VSCode 口径：工作台只读 contributes）。
-inline QList<RibbonPageDecl> ribbonPagesOf(const QList<ExtensionDescription> &extensions)
+inline QList<RibbonPageDescriptor> ribbonPagesOf(const QList<ExtensionDescription> &extensions)
 {
-    QList<RibbonPageDecl> out;
+    QList<RibbonPageDescriptor> out;
     for (const ExtensionDescription &ext : extensions)
-        for (const RibbonPageDecl &page : ext.contributes.ribbonPages)
+        for (const RibbonPageDescriptor &page : ext.contributes.ribbonPages)
             out.append(page);
-    std::sort(out.begin(), out.end(), [](const RibbonPageDecl &a, const RibbonPageDecl &b) {
+    std::sort(out.begin(), out.end(), [](const RibbonPageDescriptor &a, const RibbonPageDescriptor &b) {
         return a.order == b.order ? a.id < b.id : a.order < b.order;
     });
     return out;
 }
 
-inline QList<RibbonGroupDecl> ribbonGroupsOf(const QList<ExtensionDescription> &extensions, const QString &pageId)
+inline QList<RibbonGroupDescriptor> ribbonGroupsOf(const QList<ExtensionDescription> &extensions, const QString &pageId)
 {
-    QList<RibbonGroupDecl> out;
+    QList<RibbonGroupDescriptor> out;
     for (const ExtensionDescription &ext : extensions)
-        for (const RibbonGroupDecl &group : ext.contributes.ribbonGroups)
+        for (const RibbonGroupDescriptor &group : ext.contributes.ribbonGroups)
             if (group.pageId == pageId)
                 out.append(group);
-    std::sort(out.begin(), out.end(), [](const RibbonGroupDecl &a, const RibbonGroupDecl &b) {
+    std::sort(out.begin(), out.end(), [](const RibbonGroupDescriptor &a, const RibbonGroupDescriptor &b) {
         return a.order == b.order ? a.id < b.id : a.order < b.order;
     });
     return out;

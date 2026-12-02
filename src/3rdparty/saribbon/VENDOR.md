@@ -39,4 +39,4 @@ tools/ci/check-vendoring.py --lib saribbon --gen     # 联网取基线 tarball�
 1. 改本节顶部的基线提交，跑 `--lib saribbon --gen` 重算清单。
 2. 覆盖 `src/`（含 `src/SARibbonBar/CMakeLists.txt` 的源文件列表），再裁掉 `src/SARibbonBar/3rdparty/`。
 3. 重放「本地补丁」表；已被上游合入的条目删除，并同步删掉清单里的 `patch` 行（跑 `--gen`）。
-4. 回归：`ps_gui`、`ps_architecture` 全绿。
+4. 回归：`ps_workbench_browser`、`ps_architecture` 全绿。

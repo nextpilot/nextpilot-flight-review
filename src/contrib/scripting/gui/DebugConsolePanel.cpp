@@ -4,7 +4,7 @@
 #include "ViewActionService.h"
 #include "LogService.h"
 #include "base/common/Result.h"
-#include "ThemeManager.h"
+#include "ThemeService.h"
 
 #include <QDateTime>
 #include <QFont>
@@ -87,7 +87,7 @@ void DebugConsolePanel::appendMessage(const QString &level, const QString &sourc
     if (level != QStringLiteral("debug"))
         return; // 普通输出归终端/输出，这里只收调试事件
     const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
-    const QString color = nextpilot::plotscope::workbench::ThemeManager::themeColor(QStringLiteral("textMuted")).name();
+    const QString color = nextpilot::plotscope::workbench::ThemeService::themeColor(QStringLiteral("textMuted")).name();
     m_view->appendHtml(
         QStringLiteral("<span style=\"color:%1\">[%2]</span> %3").arg(color, stamp, text.toHtmlEscaped()));
     if (!locator.isEmpty())

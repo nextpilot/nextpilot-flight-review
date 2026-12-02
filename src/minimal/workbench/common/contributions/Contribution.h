@@ -27,8 +27,8 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// === 六类贡献数据（UiAction / ActivitySpec / ViewTitleActionSpec / ItemContextSpec /
-//     ThemeTokenSpec / StatusSpec）：纯数据，解析器见 ContributionParser ===
+// === 六类贡献数据（UiAction / ActivityItem / ViewTitleActionSpec / ItemContextSpec /
+//     ThemeTokenSpec / StatusbarEntry）：纯数据，解析器见 ContributionParser ===
 
 // 一个 UI 入口：点一下发一个意图。真控件由外壳/模块按描述创建，本结构无指针。
 struct UiAction
@@ -122,7 +122,7 @@ enum class StatusSide
     Right
 };
 
-struct StatusSpec
+struct StatusbarEntry
 {
     QString id; // 稳定标识，如 "data.source.count"
     StatusSide side = StatusSide::Left;
@@ -141,7 +141,7 @@ struct StatusSpec
 // VSCode `IViewContainerDescriptor` 的 activity 入口最小面：只描述“入口长什么样”，
 // 不携带 Ribbon 页、面板栈或中央编辑器引用。这些归属绑定属于容器声明
 // （ContributedViewContainer）与 owner 的显式打开动作，由装配期/消费方解析。
-struct ActivitySpec
+struct ActivityItem
 {
     QString id;    // 稳定标识，如 "script"
     QString label; // 显示名，如 "脚本"

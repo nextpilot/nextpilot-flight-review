@@ -9,7 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 #   而 GUI 侧却能拿到领域专属的面板实现。
 #
 # 依赖方向：呈现层 -> core（面板工厂表在 core，纯数据）。
-#   不依赖 ps_gui —— 否则扩展就要依赖整个 GUI 层，依赖方向就反了。
+#   不依赖 ps_workbench_browser —— 否则扩展就要依赖整个 GUI 层，依赖方向就反了。
 #
 # OBJECT 库：保证装配 TU 一定参与链接（静态库中未被引用的目标文件会被
 # 链接器丢弃）。A2c：面板自注册已退场，装配统一在 AutomotiveViewFactories。

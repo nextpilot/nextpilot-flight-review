@@ -233,7 +233,7 @@ add_subdirectory(toolbox/gnss)
 endif()
 # 工具箱装配层（Toolbox/PluginScanner）已并入 host：装配是组合根能力，
 # 不属领域包。见 workbench/services/host/CMakeLists.txt。
-# 注：code/（组合根 + 两个入口面）必须晚于 workbench/browser（ps_gui*）与
+# 注：code/（组合根 + 两个入口面）必须晚于 workbench/browser（ps_workbench_browser*）与
 # workbench/services/assembly（ps_assembly、PS_PRODUCT_MODULES），入口才能链到它们。
 
 # === GUI 第三方组件（复用仓库已 vendored 的源码，不联网、不引新依赖）===
@@ -260,15 +260,15 @@ add_subdirectory(minimal/workbench/services/statusbar/browser)
 add_subdirectory(minimal/workbench/browser/actions)
 add_subdirectory(minimal/workbench/browser)
 
-# ps_minimal：裸壳的唯一导出面。第三方/业务模块只链它，不逐个记 ps_gui/ps_workbench/...
+# ps_minimal：裸壳的唯一导出面。第三方/业务模块只链它，不逐个记 ps_workbench_browser/ps_workbench_common/...
 # include 根导出到 src/，跨层 include 必须写 "minimal/platform/..."（见 ARCHITECTURE）。
 add_library(ps_minimal INTERFACE)
 target_include_directories(ps_minimal INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_minimal INTERFACE
-    ps_gui ps_gui_theme ps_base_browser ps_workbench_actions
-    ps_configuration ps_log ps_statusbar ps_commands ps_contextkey ps_keybinding ps_product ps_actions ps_contributions ps_views ps_workbench
+    ps_workbench_browser ps_theme_widgets ps_base_browser ps_workbench_actions
+    ps_configuration ps_log ps_statusbar ps_commands ps_contextkey ps_keybinding ps_product ps_actions ps_contributions ps_views ps_workbench_common
     ps_instantiation ps_foundation
-    ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
+    ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry
     ads::ads SARibbonBar::SARibbonBar
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)
@@ -288,7 +288,7 @@ add_subdirectory(minimal/code)
 # 不新增 main、不新增组合根；入口的产品身份仍是 minimal spec，产品差异只在链接面。
 if(TARGET ps_contrib_scripting)
     add_executable(plotscope ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/gui_main.cpp)
-    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_minimal ps_gui ps_gui_theme ps_base_browser)
+    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_minimal ps_workbench_browser ps_theme_widgets ps_base_browser)
     set_target_properties(plotscope PROPERTIES AUTOMOC ON)
     # 与 plotscope-minimal 同一套 Windows 部署：产品目标也要把 Qt/runtime 放到 exe 旁，
     # 否则 ctest 起产品目标会 0xc0000135（DLL not found）。
@@ -299,7 +299,7 @@ if(TARGET ps_contrib_scripting)
     add_test(NAME plotscope_smoke COMMAND plotscope --smoke)
     set_tests_properties(plotscope_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
-# 空工作台独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
+# 空工作台独立产物：只链 ps_workbench_browser + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
 # 装配层工具 / 基准产物（可链模块与工具箱）——工作台模式下业务模块不存在，bench 无从链接，
 # 同样不进构建；接入扩展时随最后一个模块一起回来。
 if(NOT PS_WORKBENCH_ONLY)
