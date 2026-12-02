@@ -115,6 +115,15 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_text_editor COMMAND ps_test_text_editor)
     set_tests_properties(ps_text_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # A9h：多视图遗留断言（防抖单次同步、无 createInput 不造副本）。doctest 一个 exe，
+    # 用例由 ps_doctest_discover_tests 注册成 case 级 CTest，不为每条用例单独建可执行文件。
+    add_executable(ps_test_editor_multiview test_editor_multiview.cpp)
+    target_link_libraries(ps_test_editor_multiview PRIVATE
+        ps_gui ps_gui_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+    set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
