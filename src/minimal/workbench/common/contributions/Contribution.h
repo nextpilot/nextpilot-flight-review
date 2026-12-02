@@ -1,17 +1,24 @@
 #pragma once
 
-// 贡献体系 = 纯数据（uORB 式组织：类型提前定义好，其余全是 <T>，挂进去就完事）。
+// 贡献数据契约：模块/扩展声明、工作台呈现用的纯数据结构。
 //
-// 机制只有一种：Registry<T>（见 Registry.h）。本文件没有任何虚函数、没有任何
-// 容器逻辑——只有六个数据 struct 和包的自我声明。身份（id / provider）
-// 是字段，不是虚函数；provider 由 ExtensionRegistry::mount() 在挂载时
-// 自动写入，包作者永远不用填。
+// 真实模型（按本仓实现核对）：
+//   - 扩展身份是 ExtensionDescription（workbench/services/extensions/common/
+//     ExtensionDescription.h）：`identifier` + `contributes` 字段；
+//   - `contributes` 由 ContributionParser 解析成 ContributesDoc（与 VSCode package.json
+//     的 contributes 同形），本文件只定义其中的纯数据 struct；
+//   - 挂载/撤销归 IExtensionService（activateByEvent / deactivateExtension），
+//     按 identifier 整批撤；minimal 构建内没有单独的包清单，也没有挂载中转层。
 //
-// 包作者要做的事只有两件：
-//   1. 填一份 Pack 清单（见 ExtensionRegistry.h，纯数据：六个列表 + 解析器）；
-//   2. toolbox.mount(std::move(pack)) 挂进去；卸载 unmount(packId) 原子撤销。
+// 本文件没有任何虚函数、没有任何容器逻辑——只有六个数据 struct。身份（id / provider）
+// 是字段，不是虚函数；provider 由登记方按扩展 identifier 写入，各结构的写入方见字段注释。
 //
-// 查询方只做一件事：按类型读表——registry.uiActions / panels / docs / ...
+// 扩展作者要做的事只有两件：
+//   1. 声明 contributes（ContributesDoc 的 JSON 形状，见 ContributionParser.h）；
+//   2. 经 IExtensionService / BuiltinExtensions 登记并激活；卸载走 deactivateExtension。
+//
+// 查询方读解析后的声明表（ViewRegistry / MenuRegistry / StatusbarService …）；
+// ribbon 页签目前仍经 IExtensionService 聚合。
 
 #include "workbench/common/views/ViewContainerLocation.h"
 
@@ -20,14 +27,18 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// === 六类贡献数据：提前定义好，仅此六种 + 解析器（行为式，见 libs/parser）===
+// === 六类贡献数据（UiAction / ActivitySpec / ViewTitleActionSpec / ItemContextSpec /
+//     ThemeTokenSpec / StatusSpec）：纯数据，解析器见 ContributionParser ===
 
 // 一个 UI 入口：点一下发一个意图。真控件由外壳/模块按描述创建，本结构无指针。
 struct UiAction
 {
     QString id;        // 稳定标识，如 "ap.plot.attitude"
     QString label;     // 显示文本，如 "姿态曲线"
-    QString slotId;    // 目标插槽 id（Ribbon 页/组等挂载点），如 "ribbon.group.plot.series"
+    // 挂载点 id：对位 VSCode `IMenuItem` 的 `group`（menus.place 内的分组）。
+    // 本仓 Ribbon 页/组（如 "ribbon.group.plot.series"）是该 group 的产品渲染形态，
+    // `ribbon.*` 常量属应用布局，不是 VSCode 通用约定。
+    QString slotId;
     QString commandId; // 点击后发射的意图 op（空=仅占位）；如 "plot.render"
     QString data;      // 附加数据（可选，如预置的 PlotSpec JSON）
     QString icon;      // 图标名（可选），如 "plot.refresh"；由外壳解析成 QIcon
@@ -50,8 +61,8 @@ struct UiAction
     // 切换型动作（网格/边框/图例/工具模式）：外壳建成可勾选的按钮。
     bool checkable = false;
 
-    // 归属（mount() 自动写入，包作者不填）。
-    QString provider; // 来自哪个包（pack id），按包原子装卸的依据
+    // 归属扩展 identifier，按扩展整批装卸的依据；minimal 构建内无写入方（UiAction 由 toolbox 旧包使用）。
+    QString provider;
 
     // 可见条件（空=恒真）：与命令层同一套白名单语法；registry 只存串，求值归外壳。
     // 放在结构末尾：既有包按位置初始化（id, label, area, commandId, data…），
@@ -74,7 +85,7 @@ struct ViewTitleActionSpec
     int order = 0;     // 标题栏内排序
     QString group;     // 分组（navigation / export …），工作台按组排布，不逐条硬编码
 
-    QString provider; // mount() 自动写入
+    QString provider; // 归属字段，当前无写入方
 };
 
 // 2) 视图条目右键（VS Code 的 `view/item/context`）：菜单项绑定到"条目"而非视图。
@@ -88,7 +99,7 @@ struct ItemContextSpec
     QString domain;    // 键空间归属域（data / plot / protocol …），跨层经 adapter 转（D19）
     int order = 0;
 
-    QString provider; // mount() 自动写入
+    QString provider; // 归属字段，当前无写入方；条目动作由声明方自行铺开
 };
 
 // 3) 主题语义色（VS Code 的 `colors`）：模块声明的语义色，工作台解析成实际画笔/调色板。
@@ -99,12 +110,12 @@ struct ThemeTokenSpec
     QString fallback;    // 主题未定义时的兜底色（#RRGGBB）
     QString description; // 说明（设置页/诊断里显示）
 
-    QString provider; // mount() 自动写入
+    QString provider; // 归属由 registerExtensionTokens 的 owner 参数携带，本字段不参与
 };
 
 // 状态栏项（VS Code 的 `statusbar`，D8 推模式）：模块声明一项，工作台按 side/priority 排布。
 // 文本由模块经 IStatusbarService::updateEntry(id,text) 推送，工作台不轮询业务数据。
-// provider 由声明方（模块 id / pack id）填写，仅用于诊断。
+// provider 由 ExtensionService 写入，缺省 module；状态栏按它成批撤。
 enum class StatusSide
 {
     Left,
@@ -120,7 +131,7 @@ struct StatusSpec
     QString icon;
     QString tooltip;
     QString commandId; // 点击触发的命令 id（空=不可点击）
-    QString provider;  // 声明方 id
+    QString provider;  // 所属扩展 identifier
 
     QString text; // 当前显示文本（updateStatus 更新，工作台只读）
 };
@@ -137,7 +148,7 @@ struct ActivitySpec
     QString icon;  // 图标名，如 "script"
     int order = 0; // Activity Bar 排序
 
-    QString provider; // mount() 自动写入
+    QString provider; // 装配时由 ActivitybarPart 从 owner 填入
 };
 
 } // namespace nextpilot::plotscope::workbench
