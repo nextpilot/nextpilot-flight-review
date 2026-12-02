@@ -1,14 +1,15 @@
-# PlotScope — 架构总纲
+# PlotScope — 架构设计记录
 
-> **本文是架构设计，不是实现说明。** 设计输入是需求；协议算法、画布绘制、ADS/SARibbon
-> 用法等实现细节以既有实现为准，但**类清单与分层不照抄**——那是演进产物，不是设计。
+> **本文是机制设计与决策记录，不是逐目录归属表。** 目录放哪、能依赖谁以 [`layers.md`](layers.md) 为准；人类阅读入口见 [`src/readme.md`](../../src/readme.md)。
 >
-> **机制收口现状**：机制库全部在 `libs/`（无独立 core 过渡层，编号 L2 空缺）；
-> `AppContext` 归 `libs/context` 且唯一实例在组合根 `App`、其余层构造注入；libs 无全局活实例/单例/服务定位器。
-> 物理布局：App 基底为 `src/application/`（shell/gui/host/modules），机制库 `libs/`、
-> Rust 数据平面 `src/contrib/data/common/dataset/kernel/`、领域扩展 `src/workbench/contrib/toolbox/`。
-> 边界已固化为 configure 期守卫 `cmake/LayerContractGuard.cmake` 与 `cmake/LibBoundaryGuard.cmake`
-> （违规编译不过，kernel/libs/toolbox 禁止 include `application/`）。
+> **现行实现基线**：VSCode `1.148.0`（tag `1.148.0`，commit `661626d0e72f97806550790a98fb87116c9db825`，2026-11-25）。
+> 宿主是 Qt/C++，不引入 Node / Electron，不实现 JS extension host。`src/minimal` 是可独立发布、可复用于其他应用的通用最小工作台，不认识 PlotScope 业务。
+> 工作台壳在 `src/minimal`；Workbench Contribution 在 `src/contrib`；官方内置 Extension 在 `src/toolbox`（legacy）；第三方 Extension 规划在 `src/plugin`。
+> ADS 承载 docking、SARibbon 承载顶部 ribbon，保持现有实现，不按 VSCode 的 grid/titlebar 替换。
+>
+> **文档状态**：§5 与 §8 描述现行机制；§3–§4、§6–§7 保留业务设计意图，当前构建尚未包含其中的模块，接回时按 `src/contrib` / `src/toolbox` 契约重写，不能把存档当现状。
+>
+> 边界由 configure 期守卫 `cmake/ArchitectureContractGuard.cmake`、`cmake/LayerContractGuard.cmake`、`cmake/ArchitectureGuard.cmake` 与 `cmake/WorkbenchLinkGuard.cmake` 强制。四类功能单元的前缀、层号、include 与登记规则只有一份机器真源 `tools/ci/architecture_contract.py`；规则只加严，不为绕过而加豁免。
 
 ---
 
@@ -505,42 +506,42 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 承载自注册的 target 必须是 **OBJECT 库**（静态库里未被引用的 TU 会被链接器丢弃，
 其静态初始化不执行，注册会静默失效）。
 
-## 5. 扩展：知识库（Toolbox = 工具箱）
+## 5. 功能单元：Contribution 与两类 Extension
 
-### 5.1 一个扩展聚合什么
+现行只有三类，不混用：
 
-以飞控包为例，它聚合**一个领域的所有知识**：
+| 类别                   | 物理位置                  | 登记面                                                                                          | 清单                                                                          | 构建 / 装载                                            |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Workbench Contribution | `src/contrib/<包>`        | `registerWorkbenchContribution(id, descriptor, phase)`；进程级 `registerWorkbenchContribution2` | 无 `ExtensionDescription` / `activationEvents` / `contributes`                | 随产品目标链接；`initialize()` 自己声明并注册 provider |
+| 官方内置 Extension     | `src/toolbox/<领域>`      | `registerBuiltinExtension(description, factory)`                                                | `ExtensionDescription` + `contributes` + `activationEvents`                   | 随宿主编译 / 链接，不做动态扫描                        |
+| 第三方 Extension       | `src/plugin/<id>`（规划） | `registerExtension(description, factory)` + 扫描 / 加载                                         | `package.json` 的 `ExtensionDescription` + `contributes` + `activationEvents` | 运行时扫描动态库；数据走 C ABI，UI 走 uischema         |
 
-| 贡献类型（kind） | 飞控包里的内容                       |
-| ---------------- | ------------------------------------ |
-| `format`         | ULog 文件的识别规则与后缀            |
-| `parser`         | ULog 协议解析器实现                  |
-| `view`           | 姿态曲线视图、航迹视图、电机转速视图 |
-| `analysis`       | 飞行品质指标、振动评估、能耗分析     |
-| `report`         | 飞行报告模板                         |
-| `ui`             | ribbon 入口、面板、画布工具          |
-| `script`         | 飞控脚本库（自动化示例）             |
-| `data`           | 样例数据资产                         |
-| `doc`            | ULog 协议文档、指标定义              |
+`src/minimal` 自带的壳功能也按这两类分：`core.workbench.shell` / `core.workbench` 是内置 Extension；`core.settings` / `core.workbench.files` 是普通 Contribution。
 
-**kind 是开放字符串**（不是封闭枚举）——因为知识清单会持续生长，
-封成枚举每加一类就要改 core 并全量重编译，违反开闭原则。
-加一类知识 = 新增一个 typed 接口 + 一个注册槽，**不改 core、不重编译宿主**。
+### 5.1 Workbench Contribution
 
-### 5.2 扩展是装载/卸载的原子单位
+Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例化的功能单元：
 
-装一个飞控包 = 一次性登记它的格式 + 解析器 + 视图 + 分析 + 报告 + UI；
-卸一个 = 一次性撤销全部。包之间天然隔离。
+- 没有扩展清单，也不走 `ExtensionService::bindContributedSurfaces()`。
+- 在 `initialize(InstantiationService&)` 里 `declare()` 声明面并注册 provider；`dispose()` 自己撤销。
+- id 是稳定身份，重复 id 拒绝登记并返回 false；诊断带 id，不靠 phase 定位。
+- `plotscope-minimal` 不链任何 `ps_contrib_*`；`plotscope` 复用同一入口，只在链接面加需要的 contribution。
 
-### 5.3 新增一个扩展不改任何既有代码
+### 5.2 官方内置 Extension
 
-包在自己的 TU 里静态自注册（`PS_REGISTER_PACK`），两条发现路径汇入同一张注册表：
+内置 Extension 随宿主编译 / 链接，用 `WorkbenchStarter::registerBuiltinExtension(description, factory)` 登记：
 
-```text
-内部扩展：PS_REGISTER_PARSER / PS_REGISTER_PACK  ─┐
-                                                    ├─▶ ParserService / ToolboxHub
-外部插件：目录扫描 → dlopen → ABI 校验 ────────────┘
-```
+- `ExtensionDescription` 带 `isBuiltin=true`、`activationEvents`、`contributes`；工厂返回 `IWorkbenchContribution`。
+- `ExtensionService` 激活时按 owner 把 `contributes` 挂到对应服务；`initialize()` 不重复挂声明。
+- 不做运行时扫描，不 dlopen 自己的包；`core.*` / `app.*` 前缀只给内置扩展。
+
+### 5.3 第三方 Extension
+
+第三方 Extension 用 `registerExtension(description, factory)` 登记，`isBuiltin=false`：
+
+- `--extensions-dir` / `PS_EXTENSIONS_DIR` 下的 `package.json` 由 `ExtensionScanner` 扫描校验。
+- `NativeExtensionLoader` 加载动态库并提供工厂；数据走 C ABI，贡献走 `IWorkbenchContribution`，UI 走 uischema。
+- 不改壳源码，不使用 `core.*` / `app.*` 扩展 id。
 
 ### 5.3a 编辑器与状态栏的声明面（A8b-M3-a）
 
@@ -583,12 +584,15 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 ### 5.3c contributes 契约：登记挂载、反激活撤销
 
-**扩展字段只有一条挂载路径**：`ExtensionService::registerExtension()` 在扩展登记时调用
+**Extension 的 `contributes` 只有一条挂载路径**：`ExtensionService::registerExtension()` 在扩展登记时调用
 `bindContributedSurfaces()`，按 owner 把 manifest 声明挂到对应服务；`activate` 只负责创建
 `IWorkbenchContribution` 和注册运行层 provider，不重复挂声明；`deactivateExtension()` 先
 `dispose()` 运行层，再按 owner 无条件撤全部声明。扩展反激活后再次激活时，若声明面已不在，
 重新执行同一条 binder。外部扩展禁止使用 `core.*` / `app.*` 扩展 id（保留给工作台内置），
 `WorkbenchStarter::registerBuiltinExtension()` 是内置专用入口。
+
+Workbench Contribution 没有 `contributes` manifest，不走这条 binder：声明面与 provider 都在
+`initialize()` 里自己完成，`dispose()` 自己撤销。
 
 内置功能分两类，不混用：
 
@@ -1130,7 +1134,7 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 - 三层作用域 `Shell / Panel / View`：求值从最内层 View 往外查，先命中者胜；**同名键
   内层覆盖外层**（View 盖 Panel、Panel 盖 Shell），清空内层逐级回退（D15）。
 - 同一 `when` 串启动期只解析一次，重复求值走编译缓存；上下文变化只重算结论。
-- 键名空间按域划分，模块只能写自己域内声明的键。细则见 `LAYERS.md`「when 可见条件
+- 键名空间按域划分，模块只能写自己域内声明的键。细则见 `layers.md`「when 可见条件
   与三层作用域」。
 
 ### 6.11 壳视觉常量
@@ -1158,82 +1162,41 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 
 ## 8. 分层与依赖
 
-```text
-装配根（exe / application/app · application/bare · application/tools）
-  创建 AppContext + 装配层（WorkbenchServices / ExtensionService）；链接模块 + 工作台；
-  持有产品 ProductConfiguration 实例
-  ↓                                        ↓（唯一允许链 L4 的一层）
-application/gui      ps_gui 工作台（仅 GUI 进程，链接关：零 ps_module_*/ps_toolbox_*/ps_parser_*）
-  shell/               外壳：MainWindow · ViewsService/EditorService · 对话框
-  parts/               工作台部件：Layout（ADS 唯一持有者）· Ribbon · Activitybar · Sidebar · Panel · Editor · Statusbar · ViewPane
-  views/               通用面板（属性 / 输出 / 问题 / 调试 / 诊断）
-  ↓
-application/host     运行时编排：模块生命周期 · 意图执行 · 扩展装配（Toolbox/PluginScanner）
-  ↓
-libs/                机制库：foundation（L0）+ dataset / registry / intent / parser /
-                     protocol / uischema / fastplot / context / workbench / recording（L1）
-  ↓
-kernel/              Rust：typed 表 · LOD · 缓存 · 算子（只经 include/ps_kernel.h）
+现行分层（逐目录权威见 [`layers.md`](layers.md)）：
 
-application/modules  模块（机制）：data / plot / script / protocol / analysis / settings / report / workspace
-toolbox/             扩展（领域知识）：common / autopilot / automotive / robotics / gnss
-  —— 只被装配根链接；模块之间互不链接，彼此只经 host 注册与意图协作。
-```
+| 层  | 内容                                                           | 关键 target                                                                                                        |
+| :-: | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| L0  | 无状态基础契约                                                 | `ps_foundation`                                                                                                    |
+| L1  | 机制能力库                                                     | `ps_base_browser` · `ps_instantiation` · `ps_commands` · `ps_theme` · `ps_configuration` · `ps_log` · `ps_product` |
+| L2  | 空缺                                                           | 不重建“暂存层”                                                                                                     |
+| L3  | 工作台契约与服务                                               | `ps_workbench` · `ps_views` · `ps_contributions` · `ps_actions` · `ps_statusbar`                                   |
+| L4  | Workbench Contribution / 官方内置 Extension / 第三方 Extension | `ps_contrib_*`；`toolbox` 与 `plugin` 按各自契约                                                                   |
+| L5  | 外壳                                                           | `ps_gui` · `ps_gui_theme`                                                                                          |
+| L6  | 入口                                                           | `plotscope-minimal` · `plotscope` · `plotscope-minimal-cli`                                                        |
 
-依赖严格向下。**libs 与 kernel 无 Qt Widgets、无第三方 GUI 库**——headless 纯净的保证，
-也是 CLI 与 GUI 行为一致的前提。
+依赖严格向下：L6 → L5 → L4 → L3 → L1 → L0。L4 只允许向上链 `ps_minimal` 这一个 API 门面，不链 `ps_gui` / `ps_gui_theme`；L4 包之间不互相 include、不互相链接。
 
-> **c8 链接关（契约 §11 / 验收 6）**：`ps_gui` 只依赖 libs 层 + Qt + fastplot，
-> 不链任何模块/工具箱/解析器；装配权在组合根，工作台只接收已装配好的 Pack + ToolboxHub。
-> configure 期护栏见 `cmake/WorkbenchLinkGuard.cmake`（同时罩 `ps_gui` 与空工作台
-> `ps_bare`）。
->
-> **产品身份唯一来源 `product::ProductConfiguration`**：产品 id、显示名、默认 Region 布局、
-> 模块清单由装配层填好注入工作台；工作台内无产品常量、无产品分支。完整产品与空工作台
-> （`ps_bare`，空模块清单第二产品）共用同一份 `ps_gui`——换一份 spec 起第二套
-> 产品，工作台代码零改动（验收 19/20）。
->
-> **文案归属（19a/19b）**：`ProductConfiguration` 只装身份文案——`displayName`（窗口标题、关于页主名）、
-> `version`、`reportTitle`、`aboutText`（关于页用途说明）。工作台拼装这些字段，不写死产品名或产品用途；
-> 第二份 spec 留空 `aboutText` 就不会带出第一份产品的用途描述。业务文案（Ribbon 页/组标题、
-> 命令标签、状态项文本）归各模块在 `onAttach` 声明，不进 `ProductConfiguration`，避免换产品时把业务词汇带走。
->
-> **协议 UI 归属（D18a，已落地）**：`ProtocolInspectorDialog`、`ProtocolEditorDialog`
-> 住在 `modules/protocol/gui/`，由 `ps_module_protocol_gui` 呈现层编译；`gui/shell/` 零协议对话框，
-> `ps_gui` 不编译任何业务对话框。外工作台只按动作 id 经 `DialogService`（libs/registry）触发，
-> 不 include、不构造业务对话框；未注册（空工作台/headless）时启动器为 no-op。模块呈现层在各自 TU
-> 用 `PS_REGISTER_DIALOG_LAUNCHER` 自注册，启动器签名带 `QWidget* parent`、`AppContext&`、
-> `IIntentExecutor&`，模块不持有外壳指针。这与其他声明式登记面同构，工作台与业务对话框双向解耦。
->
-> 上述分层是机制视角。各目录的**定位、放什么/禁放什么、可依赖/禁依赖**以 [`LAYERS.md`](LAYERS.md) 为准——新增代码先在那里判归属。跨层依赖由 `cmake/LayerContractGuard.cmake` 在 configure 期强制，物理 include 边界由 `cmake/LibBoundaryGuard.cmake` 强制。
+- `src/minimal` 是可独立发布、可复用于其他应用的通用工作台；不认识 PlotScope 业务，不 include 业务头文件，宿主不引入 Node / Electron。
+- `plotscope-minimal` 闭包只含 minimal 与外壳库，零 `ps_contrib_*`。
+- `plotscope` 复用同一份 `gui_main.cpp`，只在链接面加 `ps_contrib_scripting`。
+- 产品身份只来自 `ProductConfiguration`；壳内无产品常量、无产品分支。
 
-### 8.1 机制资产清单（uORB 式：先备齐，业务直接用）
+守卫：`cmake/ArchitectureContractGuard.cmake` 拦 minimal 的业务链接/include 与 L4 的三类登记面，`cmake/WorkbenchLinkGuard.cmake` 拦链接闭包里的业务前缀，`cmake/LayerContractGuard.cmake` 拦跨层倒挂与 L4 同层横向，`cmake/ArchitectureGuard.cmake` 拦 `minimal/**` 的业务 include 与退役概念。四份守卫的规则数据都来自 `tools/ci/architecture_contract.py`，不在 CMake 里另抄。规则只加严，不为绕过加豁免。
 
-**架构裁决**：libs 里的中间件是**预先准备好的机制资产**——业务 modules/toolbox
-依赖它们，就像 PX4 的 uORB 把所有消息集中在 uORB 定义好、节点直接用。
-**写代码前先查本清单；清单里没有的机制，先在清单登记、在对应 lib 实现，
-再开始用——禁止在业务代码里临时自造一套**（再出现一个手写 QHash 注册容器
-即违规）。
+### 8.1 机制资产清单
 
-| 中间件（libs/） | 预备好的机制                                                                                                                                                           | 业务何时直接用 / 禁止什么                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `foundation`    | `Result<T>`（统一错误传播）、`Events`（事件主题集中定义）                                                                                                              | 一切错误返回与跨层通知；禁止自造错误码体系、禁止字符串主题散落                                      |
-| `registry`      | `Registry<T,Key>`（唯一容器机制，保序）、`StaticRegistry`（启动期自注册）、`Contribution.h`（贡献契约：基类 + 6 类声明式贡献 + ToolPack）、`ToolboxHub`（包/贡献容器） | 任何"按 id 登记与查询"；运行态注册表一律委托泛型表；禁止手写 QHash 注册容器、禁止为声明式资产新建类 |
-| `intent`        | `Intent`（统一意图）、`IIntentExecutor`（统一执行契约）、`JobRecorder`（意图录制回放）                                                                                 | 一切功能入口与跨模块调用；禁止模块间直调、禁止旁路意图管道                                          |
-| `parser`        | `IMessageParser`（怎么读）、`IByteSource`（字节来源）、`ParserService`                                                                                                 | 新格式 = 新解析器贡献；禁止在 handler 里 if-else 认后缀                                             |
-| `protocol`      | psproto 文档模型、编译、编解码、Lua 脚本后端                                                                                                                           | 协议模板解析与校验一律走 ps_protocol；禁止复制解码规则                                              |
-| `dataset`       | `Dataset`（kernel 门面）、`DatasetHub`/`SourceHub`（运行态容器，委托泛型表）                                                                                           | 一切数据进出 kernel 的路径；禁止绕过门面直捅 Rust FFI                                               |
-| `context`       | `AppContext`（会话上下文）、`IngestPipeline`（入库）、`DerivedSeriesStore`、`ChannelTransformConfig`                                                                   | 派生/变换机制复用；禁止业务层私建派生账本                                                           |
-| `uischema`      | 变换契约（能力位 + 自描述）、Form/Property/Marker schema                                                                                                               | 新算子先登记能力位；禁止无自描述的算子                                                              |
-| `fastplot`      | 视口/刻度/轴/曲线/仪表等绘图部件                                                                                                                                       | 画布宿主经 LOD 取数后喂 fastplot；禁止在部件里认数据/主题                                           |
-| `recording`     | Recorder / RecordingFormat / RecordingBackend / Sink                                                                                                                   | 流录制能力登记与组合；禁止各处自写落盘循环                                                          |
-| `workbench`     | `IWorkbenchContribution` + 工作台服务接口（`IViewsService`/`IEditorService`/`IStatusbarService`/`IWindow`，纯接口面；静态描述见 registry 的 `ExtensionDescription`）   | 实现扩展只链本库（运行时在 assembly::ExtensionService）；契约头禁止写实现体、禁止持有运行态         |
+写代码前先查本清单；清单里没有的机制，先在 `layers.md` 登记、在对应库实现并配契约测试，再开始用。禁止在业务代码里临时自造注册表或状态容器。
 
-新增机制的流程（三步，缺一不可）：
-
-1. 本清单加一行（机制名 + 一句话能力 + 使用纪律）；
-2. 在对应 lib 实现并配契约测试；
-3. `LAYERS.md` 同步归属。
+| 机制                                                      | 能力                                           | 纪律                                              |
+| --------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
+| `ps_foundation`                                           | `Result<T>`、事件、公共常量                    | 统一错误返回与跨层通知；不自造错误码体系          |
+| `ps_base_browser`                                         | ActionBar / CompositeBar / Grid / IconRegistry | 通用控件，零业务                                  |
+| `ps_instantiation`                                        | 服务注册与作用域                               | 只用 `ServiceIdentifier<T>`，不提供字符串 locator |
+| `ps_commands`                                             | 命令表、键位、`when` 求值                      | 命令 id 稳定；`when` 只走 `ContextKeyExpr`        |
+| `ps_theme` / `ps_configuration` / `ps_log` / `ps_product` | 主题 token、配置、日志、产品 spec              | 产品身份只在 `ProductConfiguration`               |
+| `ps_workbench` / `ps_views` / `ps_contributions`          | 工作台契约、视图注册、Contribution 生命周期    | 扩展只链 `ps_minimal` 公开面                      |
+| `ps_statusbar` / `ps_actions`                             | 状态栏与工作台动作                             | 壳内实现，不给业务直接持有                        |
+| `ps_gui` / `ps_gui_theme`                                 | Parts、Layout、Workbench、主题渲染             | 不链任何 `ps_contrib_*`；ADS/SARibbon 保持现状    |
 
 ## 9. 统一意图管道
 

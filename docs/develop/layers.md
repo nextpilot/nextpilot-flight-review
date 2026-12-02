@@ -1,6 +1,8 @@
 # 层契约
 
-本文件是 `src/` 各目录定位与依赖的**唯一权威**。新增代码先在这里判归属，再动手；与任何文档冲突时以本文件为准。`cmake/LayerContractGuard.cmake` 与 `cmake/ArchitectureGuard.cmake` 按本文件执行判定——两者不一致时改守卫，不为绕开守卫而改判据。
+本文件是 `src/` 各目录定位与依赖的**人类可读权威**。新增代码先在这里判归属，再动手；与任何文档冲突时以本文件为准。**机器可执行的唯一真源**是 `tools/ci/architecture_contract.py`：CMake 守卫与 `tools/ci/` 检查器都从它取前缀、层号和规则，不各自维护副本。守卫与本文件不一致时，改守卫，不为绕开守卫而改判据。
+
+VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`，2026-11-25）。宿主是 Qt/C++，不引入 Node / Electron；ADS 承载 docking、SARibbon 承载顶部 ribbon，保持现有实现，不按 VSCode 的 grid/titlebar 替换。`src/minimal` 是可独立发布、可复用于其他应用的通用工作台，不认识 PlotScope 业务，也不 include 任何业务头文件。
 
 ## 物理布局（权威映射，新增代码先对表）
 
@@ -29,8 +31,10 @@
 | `src/minimal/workbench/contrib/{files,settings,output,quickaccess,keybindings,diagnostics}/` | L5  | 编入 `ps_gui`                                                                                                                                                                      | 内置贡献（VSCode `workbench/contrib/*` 对位），随外壳库编译、不单独成 target                                                                     |
 | `src/minimal/code/electron-browser/workbench/`                                               | L6  | `plotscope-minimal` · `plotscope`                                                                                                                                                  | GUI 入口 `gui_main.cpp`；`plotscope` 复用同一入口，额外链 `ps_contrib_scripting`                                                                 |
 | `src/minimal/code/node/`                                                                     | L6  | `plotscope-minimal-cli`                                                                                                                                                            | headless CLI 入口与参数解析                                                                                                                      |
-| `src/contrib/<包>/`                                                                          | L4  | `ps_contrib_dataset` · `ps_contrib_plot` · `ps_contrib_protocol` · `ps_contrib_analysis` · `ps_contrib_workspace` · `ps_contrib_report` · `ps_contrib_examples_hello` 及各 `*_gui` | 业务扩展包（`PS_WORKBENCH_ONLY=ON` 时不进构建）                                                                                                  |
+| `src/contrib/<包>/`                                                                          | L4  | `ps_contrib_dataset` · `ps_contrib_plot` · `ps_contrib_protocol` · `ps_contrib_analysis` · `ps_contrib_workspace` · `ps_contrib_report` · `ps_contrib_examples_hello` 及各 `*_gui` | Workbench Contribution 包；ON 时只编 `scripting` 与 `examples/hello`，其余 legacy 包跳过                                                         |
 | `src/contrib/scripting/`                                                                     | L4  | `ps_contrib_scripting`                                                                                                                                                             | 普通 Workbench Contribution：Lua 编辑器 + `LuaEngine`；工作台模式也编，只链产品目标，不进 minimal 闭包                                           |
+| `src/toolbox/<领域>/`                                                                        | L4  | 无现行 target                                                                                                                                                                      | 官方内置 Extension legacy 源码（`common` / `autopilot` / `automotive` / `robotics` / `gnss`）；当前不进构建，禁止新增代码                        |
+| `src/plugin/<id>/`                                                                           | L4  | 规划中                                                                                                                                                                             | 第三方 Extension；运行时扫描 / 加载，数据走 C ABI，UI 走 uischema；目录尚未建立                                                                  |
 | `src/contrib/common/{intent,registry,uischema}/`                                             | L1  | `ps_intent` · `ps_business_registry` · `ps_uischema` · `ps_uischema_widgets`                                                                                                       | 跨包共用的机制库（机制先行落在 contrib 公共区的过渡存放点，层号仍按 L1 判）                                                                      |
 | `src/contrib/<包>/common/<机制库>/`                                                          | L1  | `ps_dataset` · `ps_recording` · `ps_protocol` · `ps_parser` · `fastplot` · `ps_arrow`                                                                                              | 单包引擎（数据集 / 录制 / 协议 / 解析 / 绘图），物理寄居包内                                                                                     |
 | `src/contrib/dataset/common/dataset/kernel/`                                                 |  —  | Rust crate                                                                                                                                                                         | 数据平面（`ps-abi` / `ps-cache` / `ps-dag` / `ps-ndf` / `ps-ops`），只经 `ps_kernel.h` 一个 C ABI 头进入                                         |
@@ -41,15 +45,17 @@
 
 ## 术语定标（一律沿用 VSCode 原名，禁止自造同义词）
 
-| 术语                | 名称         | 内容                                                                                                                    | 载体                                                        |
-| ------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| **Extension**       | 扩展         | 一个可被装载的功能单元，分内置（编译进产品）与外部（运行期扫描加载）两种，二者没有本质区别，只差来源与通道              | `ExtensionDescription`                                      |
-| **Contribution**    | 贡献点       | 扩展在某个 `LifecyclePhase` 上做的事（注册命令/视图/编辑器/配置），由注册表按阶段实例化、按注册逆序 `dispose`           | `IWorkbenchContribution` + `WorkbenchContributionsRegistry` |
-| **ContributesDoc**  | 贡献清单     | 扩展声明面的纯数据表（`contributes.commands` / `views` / `customEditors` / `configuration` / `colors` …），只描述不执行 | `ContributionParser` 解析成 `ContributesDoc`                |
-| **ActivationEvent** | 激活事件     | 扩展何时被激活（`*` / `onStartupFinished` / `onCommand:<id>`），字符串精确匹配                                          | `ExtensionService::activateByEvent`                         |
-| **API 门面**        | `ps_minimal` | 空工作台对外的唯一导出面（INTERFACE 库），扩展只链它，不逐个链外壳实现                                                  | `src/CMakeLists.txt`                                        |
+| 术语                       | 名称               | 内容                                                                                                                   | 载体                                                             |
+| -------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Workbench Contribution** | 工作台贡献         | 随产品目标编译、由工作台按 `LifecyclePhase` 实例化的功能单元；没有扩展清单，声明面在 `initialize()` 里自己完成         | `IWorkbenchContribution` + `WorkbenchContributionsRegistry`      |
+| **Extension**              | 扩展               | 带 `ExtensionDescription`、`activationEvents`、`contributes` 的功能单元；分官方内置与第三方两种来源                    | `ExtensionDescription` + `ContributionParser`                    |
+| **Built-in Extension**     | 官方内置 Extension | 随宿主编译 / 链接，不做动态扫描；`registerBuiltinExtension(description, factory)` 登记                                 | `WorkbenchStarter::registerBuiltinExtension`                     |
+| **Third-party Extension**  | 第三方 Extension   | 运行时扫描 / 加载动态库；`registerExtension(description, factory)` 登记；数据走 C ABI，UI 走 uischema                  | `ExtensionScanner` / `NativeExtensionLoader` / `ps_native_abi.h` |
+| **ContributesDoc**         | 贡献清单           | 仅 Extension 使用的声明面纯数据（`commands` / `views` / `customEditors` / `configuration` / `colors` …），只描述不执行 | `ContributionParser` 解析成 `ContributesDoc`                     |
+| **ActivationEvent**        | 激活事件           | 仅 Extension 使用的激活条件（`*` / `onStartupFinished` / `onCommand:<id>`），字符串精确匹配                            | `ExtensionService::activateByEvent`                              |
+| **API 门面**               | `ps_minimal`       | 空工作台对外的唯一导出面（INTERFACE 库），扩展只链它，不逐个链外壳实现                                                 | `src/CMakeLists.txt`                                             |
 
-已退役、**不得作为现行架构概念出现在新增代码与新写文档中**的说法（描述退役历史、守卫拒绝回退的映射除外）：Module / Toolbox / Plugin、`Pack`、`mount()/unmount()`、"内部扩展 vs 外部扩展两层栈"。扩展只有 Extension 一种，内置与外部是同一种描述的不同来源。
+三类不混用：Workbench Contribution 不装成 Extension；内置 Extension 不靠动态扫描；第三方 Extension 不改壳源码。`Module`、`Pack`、`mount()/unmount()`、"同进程扩展"等旧说法不得出现在新增代码与新写文档中。
 
 ## 依赖方向（严格向下，禁止逆向）
 
@@ -67,7 +73,9 @@ L2  ——（空缺）                     原 core 过渡层已删除，编号�
 L3  工作台契约与服务                workbench/common 契约（workbench / views / actions / contributions）
                                     workbench_actions · statusbar · platform/*_service
      ↑
-L4  扩展包                          contrib/<包>（业务器官 + 专属视图，headless 与 gui 分 target）
+L4  功能单元层                      contrib/<包>（Workbench Contribution）
+                                    toolbox/<领域>（官方内置 Extension，legacy）
+                                    plugin/<id>（第三方 Extension，规划）
      ↑
 L5  外壳                            ps_gui / ps_gui_theme（Parts · Layout · Workbench · 内置贡献）
      ↑
@@ -137,16 +145,38 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 
 `ps_workbench` 与 `ps_statusbar` 是**同一层内的互链**（INTERFACE 与 STATIC 相互引用），按 L3 统一处理，不构成倒挂。
 
-### L4 `contrib/<包>`
+### L4 Workbench Contribution（`contrib/<包>`）
 
-| 项       | 内容                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| 定位     | 业务扩展包——一个功能一个目录，器官（意图/事件）+ 专属视图物理聚合                                    |
-| 放什么   | `ps_contrib_<x>`（headless，只链 Qt Core）+ `ps_contrib_<x>_gui`（Qt Widgets 部分），同目录两 target |
-| 禁放什么 | 其他包的私有头与实现、外壳实现细节                                                                   |
-| 可依赖   | L0–L3、**`ps_minimal`（唯一允许依赖的 L5 target，API 门面）**、Qt                                    |
-| 禁依赖   | 其他包（同层横向硬线）、`ps_gui`/`ps_gui_theme` 等外壳实现、L6 入口                                  |
-| 隔离     | 包间只经 L3 契约协作（视图/命令/配置声明走 `ContributesDoc`），不直接 include                        |
+| 项       | 内容                                                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 定位     | 普通工作台贡献——一个功能一个目录，随产品目标链接，由工作台按 `LifecyclePhase` 实例化                                       |
+| 放什么   | `ps_contrib_<x>`（headless，只链 Qt Core）+ 需要时 `ps_contrib_<x>_gui`（Qt Widgets 部分），同目录两 target                |
+| 登记     | `registerWorkbenchContribution(id, descriptor, phase)`；进程级用 `registerWorkbenchContribution2(id, descriptor, phase)`   |
+| 声明     | 没有 `ExtensionDescription` / `activationEvents` / `contributes` 集中清单；`initialize()` 自己 `declare()` 并注册 provider |
+| 禁放什么 | 其他包的私有头与实现、外壳实现细节、扩展清单                                                                               |
+| 可依赖   | L0–L3、**`ps_minimal`（唯一允许依赖的 L5 target，API 门面）**、Qt                                                          |
+| 禁依赖   | 其他包（同层横向硬线）、`ps_gui`/`ps_gui_theme` 等外壳实现、L6 入口                                                        |
+| 隔离     | 包间只经 L3 契约协作；不直接 include 对方头文件                                                                            |
+
+`examples/hello` 是例外：它是演示内置 Extension 的示例库，不是普通 Contribution 模板，也不随 `plotscope-minimal` 链接。
+
+### L4 官方内置 Extension（`toolbox/<领域>`）
+
+| 项       | 内容                                                                             |
+| -------- | -------------------------------------------------------------------------------- |
+| 定位     | 随宿主编译 / 链接的官方扩展，按业务领域组织                                      |
+| 登记     | `registerBuiltinExtension(description, factory)`                                 |
+| 清单     | `ExtensionDescription` + `activationEvents` + `contributes`；`isBuiltin=true`    |
+| 当前状态 | legacy 源码，`PS_WORKBENCH_ONLY=ON` 时不进构建；禁止新增代码，接回时按本契约改造 |
+
+### L4 第三方 Extension（`plugin/<id>`，规划）
+
+| 项      | 内容                                                                                           |
+| ------- | ---------------------------------------------------------------------------------------------- |
+| 定位    | 第三方扩展，运行时扫描 / 加载，不改壳源码                                                      |
+| 登记    | `registerExtension(description, factory)` + `ExtensionScanner` / `NativeExtensionLoader`       |
+| 清单    | `package.json` 的 `ExtensionDescription`、`activationEvents`、`contributes`；`isBuiltin=false` |
+| 数据/UI | 数据走 C ABI；贡献走 `IWorkbenchContribution`；UI 走 uischema                                  |
 
 **API 门面裁定**：L4 → `ps_minimal` 是唯一合法的向上链接，与 VSCode"扩展依赖 `vscode` API、不链 workbench 实现"同构。除 `ps_minimal` 外，L4 不得链接任何 L5 target；`LayerContractGuard` 里这一条是显式例外，不是放宽。
 
@@ -180,12 +210,17 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | `ps_contrib_<x>`     | headless 部分，只链 Qt Core | CLI 与 GUI 都装载                       |
 | `ps_contrib_<x>_gui` | Qt Widgets 部分             | 只被 GUI 侧链接，CLI 二进制里物理不存在 |
 
-**扩展永不直接碰 MainWindow**，两条通道：
+**任何功能单元都不直接碰 MainWindow**，按类别走各自通道：
 
-1. **声明式**：`contributes()` 返回 `ContributesDoc`（`commands` / `views` / `customEditors` / `configuration` / `colors` 等纯数据），装配期统一灌回注册表，零 Widgets 依赖。
-2. **注册式**：视图/编辑器在扩展的呈现层 TU 里注册 provider，与声明同 TU 完成；运行期 `IViewsService::openView(viewId)` / `IEditorService::openEditor(viewType, ref)` 按声明落区创建。
+1. **Workbench Contribution**：没有 manifest；`initialize()` 里 `declare()` 声明面并注册 provider，运行期 `IViewsService::openView(viewId)` / `IEditorService::openEditor(viewType, ref)` 按声明落区创建。
+2. **官方内置 Extension**：`contributes` 是纯数据，由 `ExtensionService` 按 owner 绑定；工厂返回 `IWorkbenchContribution`；随宿主编译 / 链接，不做动态扫描。
+3. **第三方 Extension**：`package.json` 声明，`ExtensionScanner` 扫描、`NativeExtensionLoader` 加载；数据走 C ABI，贡献走 `IWorkbenchContribution`，UI 走 uischema。
 
-**装载链**：`WorkbenchStarter` 调 `registerStandardBuiltinExtensions()` → `WorkbenchContributionsRegistry` 按 `LifecyclePhase` 实例化贡献（重复 id 拒绝，`disposeAll` 逆序）→ `ExtensionService::activateByEvent` 激活 → 服务创建视图/编辑器 → `Layout` 放置。
+**装载链**：
+
+- Contribution：进程级 `registerWorkbenchContribution2()` 登记 → `WorkbenchContributionsRegistry` 按 `LifecyclePhase` 实例化（重复 id 拒绝，`disposeAll` 逆序）。
+- 内置 Extension：`registerBuiltinExtension()` → `ExtensionService` 按 `activationEvents` 激活 → `bindContributedSurfaces()` 挂 `contributes`。
+- 第三方 Extension：`--extensions-dir` 扫描 → `registerExtension()` → 同上激活与绑定。
 
 **禁止**：
 
@@ -207,7 +242,10 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | `tests/`                                     | 测试 target   | 可依赖任意层做验证；不被任何生产 target 依赖                                   |
 | `tools/`                                     | 开发/CI 脚本  | 构建、打包、preflight 门禁                                                     |
 
-**遗留目录（不在任何层，禁止新增代码）**：`src/toolbox`（旧工具箱，70 个文件仍在版本库里）；其 `add_subdirectory` 只在 `PS_WORKBENCH_ONLY=OFF` 分支执行，而 OFF 当前被 `src/CMakeLists.txt` 的 `FATAL_ERROR` 直接拦住，所以这些代码不进任何构建、不进 ctest，也不是任何层的成员。清退单独立项，不在层归属讨论里处理。
+**遗留与规划**：
+
+- `src/toolbox` 是 L4 的官方内置 Extension 层，当前为 legacy：`PS_WORKBENCH_ONLY=ON` 时不进构建，`OFF` 在 configure 期 `FATAL_ERROR`。禁止新增代码，接回时按 `src/toolbox/AGENTS.md` 的契约逐个改造。
+- `src/plugin` 是 L4 的第三方 Extension 层，目录尚未建立；建立后按 `package.json` 扫描 + 动态库加载 + C ABI/uischema 契约接入。
 
 **命名撞车的裁定**：`ps_parser`（精确名）是 L1 的协议解析契约库（`contrib/protocol/common/parser`）；`ps_parser_blf` / `ps_parser_mdf` / `ps_parser_rosbag2`（`^ps_parser_` 前缀）是遗留工具箱里的格式解析器，属业务、不属 L1。层守卫按这个口径归类，链接守卫也把 `^ps_parser_` 留在业务黑名单里——**链接关严于层号判定**：一个 target 即使被认领进某层，只要它在业务前缀集合里，照样不许进工作台闭包。
 
@@ -228,17 +266,24 @@ L1 同层依赖按库定位单向（`uischema_widgets` → `uischema`、`ps_reco
 1. 纯值语义/契约、无状态？→ L0 `ps_foundation` 或对应 L1 契约库
 2. 换一个产品也还在的可复用机制？→ L1 对应库（在哪个包目录下不影响层号）
 3. 是工作台替扩展做的事（服务/契约/注册表）？→ L3
-4. 是某个业务功能的一部分（器官 + 专属视图）？→ L4 该包的 `ps_contrib_<x>` / `ps_contrib_<x>_gui`
-5. 是外壳装配、Part、内置贡献？→ L5
-6. 是创建实例、装配启动、进程入口？→ L6
+4. 是某个业务功能的一部分（Contribution + 专属视图）？→ L4 `contrib/<包>` 的 `ps_contrib_<x>` / `ps_contrib_<x>_gui`
+5. 是官方内置扩展？→ L4 `toolbox/<领域>`，按 `registerBuiltinExtension` 契约
+6. 是第三方扩展？→ L4 `plugin/<id>`，按扫描 / 动态库 / C ABI / uischema 契约
+7. 是外壳装配、Part、内置贡献？→ L5
+8. 是创建实例、装配启动、进程入口？→ L6
 
 判不清时按"依赖更低层能完成任务就放低层"处理。**禁止重建 core 或任何"暂存层"。**
 
 ## 强制机制
 
-1. **链接面守卫** `cmake/WorkbenchLinkGuard.cmake`：`ps_gui` 与 `plotscope-minimal` 的直接链接面 + 传递闭包都不许出现业务包（前缀 `ps_contrib_` / `ps_module_` / `ps_toolbox_` / `ps_parser_`）。每次 configure 打印链接面项数与闭包结论，不再有"空表通过"。
-2. **层契约守卫** `cmake/LayerContractGuard.cmake`：按 `_ps_layer_of` 判 target 层号，跨层倒挂与 L4 同层横向一律 `FATAL_ERROR`；判定边数为 0 直接 FATAL；未认领层号的 target 列进 STATUS 清单（新 target 必须在此处认领或补映射）。判定顺序为"精确名 → L4 业务前缀 → L3 通配"，避免 `ps_contrib_xxx_service` 被 service 通配抢归 L3。
-   守卫里另保留若干**已退役 target 名**（`ps_registry` / `ps_context` / `ps_host` / `ps_app` / `ps_widgets` / `ps_lua`）的层映射，只为拒绝回退，不在上表主列；新增代码不得再产生这些名字。
-3. **架构守卫** `cmake/ArchitectureGuard.cmake`：`minimal/**` 零业务 include、`base/browser/ui` 零业务 include、`workbench/common/include` 只开接口、`contrib/**` 不许 include 外壳实现；另查业务对话框残留与退役概念。扫描文件数为 0 直接 FATAL。
-4. **配套**：`cmake/LibBoundaryGuard.cmake` 查 libs 逃逸 include / 单例 / 上层依赖；正则不可靠的项（服务定位器取用、namespace 语义、业务逻辑渗透）靠 code review 与架构测试。
-5. 守卫规则**只许加严，不许为绕过加豁免**；确需跨界的，先改本契约再改守卫，并在 PR 里给出反证（临时构造违规 → configure 必须红 → 回滚恢复绿）。
+**唯一真源**：`tools/ci/architecture_contract.py`。目录、层号、业务 target 前缀、include 规则、Extension 登记 token 只在这里定义；改规则先改它，CMake 与 Python 检查器同时生效。
+
+1. **契约加载** `cmake/ArchitectureContract.cmake`：configure 时调用上面的 Python 模块生成 `ps-architecture-contract.cmake`，任何失败直接 `FATAL_ERROR`。
+2. **四层守卫** `cmake/ArchitectureContractGuard.cmake`：minimal 不链业务包、不链 Node/Electron、不 include 业务头；contrib/toolbox/plugin 的 L4 target 只许直接链 `ps_minimal`；contrib 生产 target 不出现 Extension 清单/注册；toolbox 非 legacy 时必须 `registerBuiltinExtension`；plugin 必须 `registerExtension`；`ps_minimal` 必须显式导出 ADS + SARibbon。
+3. **链接面守卫** `cmake/WorkbenchLinkGuard.cmake`：`ps_gui` 与 `plotscope-minimal` 的直接链接面 + 传递闭包不许出现契约前缀定义的业务包。每次 configure 打印链接面项数与闭包结论，不再有"空表通过"。
+4. **层契约守卫** `cmake/LayerContractGuard.cmake`：按契约的 `LAYER_EXACT` / `LAYER_PATTERNS`（精确名 → L4 前缀 → L3 通配）判 target 层号，跨层倒挂与 L4 同层横向一律 `FATAL_ERROR`；判定边数低于下限直接 FATAL；未认领层号的 target 一律 FATAL，必须回契约真源认领。
+5. **架构守卫** `cmake/ArchitectureGuard.cmake`：消费契约里的 `INCLUDE_RULES`，查 `minimal/**` 零业务 include、`base/browser/ui` 零业务 include、`workbench/common/include` 只开接口、`contrib/**` 不许 include 外壳实现；另查业务对话框残留与退役概念。扫描文件数为 0 直接 FATAL。
+6. **Python 判定** `tools/ci/check-architecture-contract.py`：直接 import 唯一真源，做同一套静态判定，`develop` / `push` / `ci` 都跑；`check-minimal-boundary.py`、`check-workbench-guard.py` 保留为兼容入口，不再自带第二份规则。
+7. **构建反证** `tools/ci/check-arch-guard.py`：真跑 configure + `plotscope-minimal` 独立构建，证明 CMake 守卫没有静默失效；规则表不在它里面。
+8. **配套**：`cmake/LibBoundaryGuard.cmake` 查 libs 逃逸 include / 单例 / 上层依赖；正则不可靠的项（服务定位器取用、namespace 语义、业务逻辑渗透）靠 code review 与架构测试。
+9. 守卫规则**只许加严，不许为绕过加豁免**；确需跨界的，先改唯一真源与文档，再改守卫，并在 PR 里给出反证（临时构造违规 → configure 必须红 → 回滚恢复绿）。

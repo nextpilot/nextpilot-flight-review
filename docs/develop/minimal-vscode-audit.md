@@ -45,7 +45,7 @@ RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true cmake -S . -B build-minimal -G Ni
   -DPS_WORKBENCH_ONLY=ON -DPS_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true cmake --build build-minimal -j8
 QT_QPA_PLATFORM=offscreen ./build-minimal/src/minimal/code/plotscope-minimal --smoke
-python3 tools/ci/check-minimal-boundary.py
+python3 tools/ci/check-architecture-contract.py
 ```
 
 结果以当前 main 的构建与测试为准：`plotscope-minimal --smoke` 输出

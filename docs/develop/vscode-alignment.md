@@ -2,7 +2,9 @@
 
 用途：设计文档、提交说明、代码注释里出现的**每个新名字**，都要能在这张表里指到出处；表里没有的，先补表再用。
 
-口径：照 VSCode 原类名、原路径，不翻译、不加复数、不换同义词。
+参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`，2026-11-25）。下文所有 VSCode 路径均以该 tag 为准，核对时用 `https://github.com/microsoft/vscode/blob/1.148.0/<path>`，不要拿 `main` 当参照。
+
+口径：照 VSCode 原类名、原路径，不翻译、不加复数、不换同义词。ADS 与 SARibbon 是既有的 docking / ribbon 实现，保持现状；对位表只对齐工作台机制与命名，不要求替换这两个控件库。
 
 已删除的非 VSCode 概念：`ShellBinder`（“绑定器”这一层）。现状是 ADS 停靠体系生命周期归 `Layout`（对位 `WorkbenchLayout` + `Grid`），各区域装配归各自的 `Part`（`RibbonPart` / `ActivitybarPart` / `SidebarPart` / `PanelPart` / `EditorPart` / `StatusbarPart`），`MainWindow` 只做 Workbench 组装。表里 `⚠️` 的行表示路径/命名尚未核对，引用前必须用源码或官方文档核一次，核完改成 `✅` 或删掉。
 

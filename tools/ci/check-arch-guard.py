@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""架构反证：configure 守卫、plotscope-minimal 独立构建、逐模块剔除。"""
+"""架构反证：configure 守卫、plotscope-minimal 独立构建、逐模块剔除。
+
+规则表不在这里：configure 守卫从 tools/ci/architecture_contract.py 读取唯一真源，
+本文件只负责真跑一遍 configure / build 来反证守卫没有静默失效。
+"""
 
 from __future__ import annotations
 

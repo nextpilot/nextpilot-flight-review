@@ -138,11 +138,14 @@ endif()
 
 # === 边界守卫（configure 期硬失败）===
 # 必须在所有 target 定义之后调用，才能检查其链接关系。
+# 契约数据由唯一真源 tools/ci/architecture_contract.py 生成；CMake 侧不另抄规则。
+include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContract.cmake")
+
 # 规则与豁免说明见 cmake/LibBoundaryGuard.cmake 顶部及 AGENTS.md §5。
 include("${CMAKE_SOURCE_DIR}/cmake/LibBoundaryGuard.cmake")
 ps_lib_guard_boundary()
 
-# 全层依赖方向守卫：层定义见 src/LAYERS.md，拦跨层倒挂与同层横向。
+# 全层依赖方向守卫：层定义来自架构契约，拦跨层倒挂与同层横向。
 include("${CMAKE_SOURCE_DIR}/cmake/LayerContractGuard.cmake")
 ps_layer_guard_contract()
 
@@ -150,6 +153,10 @@ ps_layer_guard_contract()
 # 专拦"纸面合规、源码偷编"（WorkbenchLinkGuard 只看 target 链接面，看不见 include）。
 include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureGuard.cmake")
 ps_arch_guard_contract()
+
+# 四层契约守卫：minimal / contrib / toolbox / plugin 的链接、登记与 include 面。
+include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContractGuard.cmake")
+ps_architecture_guard_contract()
 
 # === 格式化工具（开发机用）===
 # 只提供显式的 `format` target（变更行格式化），不挂进默认构建：

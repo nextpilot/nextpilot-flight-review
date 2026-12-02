@@ -19,38 +19,10 @@ function(_ps_arch_strip_comments _path _out)
 endfunction()
 
 function(_ps_arch_guard_includes)
-  # 规则表：目录 glob → 禁止的 include 正则 → 说明。目录按现结构（minimal/、contrib/）。
-  # 1) 空工作台 minimal/**：零业务 include（铁律1）
-  # 2) 通用控件库 base/browser/ui：零业务 include（可给第三方复用）
-  # 3) 工作台接口层 workbench/common/include：不得 include 业务/容器实现头（铁律2）
-  set(_rules
-    # 1) 空工作台（铁律1）：minimal/** 全树零业务 include。目录口径按 A0-M7n 的现结构，
-    #    历史 application/gui/shell|parts 规则已随目录迁走而失效。
-    "minimal/*|Dataset[.]h|空工作台禁止 include Dataset.h（业务数据）"
-    "minimal/*|DatasetRegistry[.]h|空工作台禁止 include DatasetRegistry.h（业务数据）"
-    "minimal/*|SourceRegistry[.]h|空工作台禁止 include SourceRegistry.h（业务数据）"
-    "minimal/*|IngestPipeline[.]h|空工作台禁止 include IngestPipeline.h（业务摄取）"
-    "minimal/*|Transform[.]h|空工作台禁止 include Transform.h（业务变换）"
-    "minimal/*|IMessageParser[.]h|空工作台禁止 include 解析器接口"
-    "minimal/*|Toolbox[.]h|空工作台禁止 include toolbox 头"
-    "minimal/*|ExtensionRegistry[.]h|空工作台禁止 include 扩展注册表头（贡献由装配期注入）"
-    # 2) 通用控件库 minimal/base/browser/ui：零业务 include（可给第三方复用）
-    #    A0-M7n 修正：这里必须带 minimal/ 前缀——它的物理落点也是 src/minimal/ 之下，
-    #    写成顶层 base/browser/ui/* 会匹配 0 个文件（规则静默失效，见评审阻断项）。
-    "minimal/base/browser/ui/*|Dataset[.]h|通用控件库禁止 include Dataset.h（走能力注入采样）"
-    "minimal/base/browser/ui/*|SourceRegistry[.]h|通用控件库禁止 include SourceRegistry.h"
-    "minimal/base/browser/ui/*|Transform[.]h|通用控件库禁止 include Transform.h"
-    "minimal/base/browser/ui/*|ExtensionRegistry[.]h|通用控件库禁止 include 扩展注册表"
-    # 3) 工作台接口层 minimal/workbench/common/include：只开接口，禁止把业务/容器实现拉回来
-    "minimal/workbench/common/include/*|DatasetRegistry[.]h|工作台接口层禁止 include 数据集仓库头"
-    "minimal/workbench/common/include/*|SourceRegistry[.]h|工作台接口层禁止 include 数据源仓库头"
-    "minimal/workbench/common/include/*|ExtensionRegistry[.]h|工作台接口层禁止 include 扩展注册表头"
-    "minimal/workbench/common/include/*|TransformHub[.]h|工作台接口层禁止 include 变换 hub 头"
-    "minimal/workbench/common/include/*|IngestPipeline[.]h|工作台接口层禁止 include 摄取管道头"
-    "minimal/workbench/common/include/*|Toolbox[.]h|工作台接口层禁止 include toolbox 头"
-    # 4) 业务扩展包同样的反向硬线：不许伸手到工作台实现（只许链 ps_minimal 公开面）
-    "contrib/*|SARibbonMainWindow[.]h|业务包禁止 include 工作台外壳实现（只许 ps_minimal 公开面）"
-  )
+  # 规则表来自唯一真源 tools/ci/architecture_contract.py 的 INCLUDE_RULES；
+  # 本文件只保留“怎么扫/怎么剥离注释/覆盖率怎么判”，不再抄一份 glob 与正则。
+  # 每条规则：目录 glob | 禁止的 include 正则 | 说明。
+  set(_rules "${PS_CONTRACT_INCLUDE_RULES}")
   set(_scanned_files "")
   foreach(_rule IN LISTS _rules)
     string(REPLACE "|" ";" _parts "${_rule}")
@@ -203,7 +175,7 @@ function(ps_arch_guard_contract)
   if(_ps_arch_includes_scan EQUAL 0 OR _ps_arch_folder_scan EQUAL 0)
     message(FATAL_ERROR
       "[架构守卫] 扫描覆盖为 0（include=${_ps_arch_includes_scan} 文件，归属=${_ps_arch_folder_scan} 文件）："
-      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 LAYERS.md。")
+      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 docs/develop/layers.md。")
   endif()
   message(STATUS
     "[架构守卫] 通过：include 规则 ${_ps_arch_includes_rules} 条全部有覆盖、扫描 ${_ps_arch_includes_scan} 个文件、归属扫描 ${_ps_arch_folder_scan} 个文件、退役概念无违规")
