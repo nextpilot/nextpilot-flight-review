@@ -6,10 +6,7 @@
 //   - registerSingleton(id, instance, owner, version, typeTag)：同 id 二次注册 →
 //     失败 + 诊断，绝不覆盖前者；只存裸指针，不拥有、不析构。
 //   - unregisterOwner(owner)：按 owner 整批撤；依赖倒序（后注册的先撤）。
-//   - getServiceUnchecked(id)：历史 locator，未命中返回 nullptr。
-//   - getService<T>(id)：历史 locator，typeTag 不符 → nullptr + 诊断。
-//     生产消费面（工作台/装配层）已改用类型化 `accessor()`；旧入口只保留给
-//     `src/contrib` 与测试兼容，不再作为公共取服务入口。
+//   - accessor()：唯一的取服务入口，按 ServiceIdentifier<T> 同时校验 id 与 typeTag。
 //   - ids()：当前已登记的全部 id（升序）。
 //
 // VSCode 对位面（A0-M6e）：
@@ -62,29 +59,6 @@ public:
 
     // 单条撤（装配层重配时用）。命中返回 true。
     bool unregister(const QString &id);
-
-    // 装配层专用：未命中返回 nullptr。不做 typeTag 校验。
-    void *getServiceUnchecked(const QString &id) const;
-
-    // 类型安全取用：未命中或 typeTag 不符返回 nullptr 并写诊断。
-    template <class T> T *getService(const QString &id) const
-    {
-        const Entry *e = findEntryForRead(id);
-        if (!e)
-        {
-            appendDiagnostic(QStringLiteral("getService: missing id '%1'").arg(id));
-            return nullptr;
-        }
-        const QString expected = ServiceTypeTag<T>::value();
-        if (e->typeTag != expected)
-        {
-            appendDiagnostic(QStringLiteral("getService: typeTag mismatch for '%1' (got '%2', "
-                                            "expected '%3')")
-                                 .arg(id, e->typeTag, expected));
-            return nullptr;
-        }
-        return static_cast<T *>(e->instance);
-    }
 
     ServicesAccessor accessor() const override;
     void *createInstanceRaw(const IDescriptor &descriptor) override;

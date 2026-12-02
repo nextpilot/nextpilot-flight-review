@@ -139,12 +139,6 @@ InstantiationService::Entry *InstantiationService::findEntryForRead(const QStrin
     return e;
 }
 
-void *InstantiationService::getServiceUnchecked(const QString &id) const
-{
-    const Entry *e = findEntryForRead(id);
-    return e ? e->instance : nullptr;
-}
-
 QStringList InstantiationService::ids() const
 {
     QStringList out = m_entries.keys();

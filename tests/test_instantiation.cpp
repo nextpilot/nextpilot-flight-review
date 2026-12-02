@@ -48,6 +48,9 @@ template <> struct ServiceTypeTag<FakeOwned>
 };
 } // namespace nextpilot::plotscope::instantiation
 
+constexpr ServiceIdentifier<FakeWorkspace> kWorkspaceId{"vscode.workspace"};
+constexpr ServiceIdentifier<FakeWindow> kWindowId{"vscode.window"};
+
 TEST_CASE("注册与类型安全取用")
 {
     InstantiationService s;
@@ -55,13 +58,11 @@ TEST_CASE("注册与类型安全取用")
     ws.x = 5;
     FakeWindow win;
     win.y = 6;
-    int rogue = 9;
 
     s.registerSingleton("vscode.workspace", &ws, "assembly", 1, ServiceTypeTag<FakeWorkspace>::value());
     s.registerSingleton("vscode.window", &win, "assembly", 1, ServiceTypeTag<FakeWindow>::value());
-    CHECK(s.getService<FakeWorkspace>("vscode.workspace") == &ws);
-    CHECK(s.getService<FakeWindow>("vscode.window") == &win);
-    CHECK(s.getServiceUnchecked("vscode.workspace") == &ws);
+    CHECK(s.accessor().get(kWorkspaceId) == &ws);
+    CHECK(s.accessor().get(kWindowId) == &win);
     CHECK(s.ids().size() == 2);
 }
 
@@ -74,13 +75,14 @@ TEST_CASE("类型标签不符、重复注册与非法输入")
     s.registerSingleton("vscode.workspace", &ws, "assembly", 1, ServiceTypeTag<FakeWorkspace>::value());
 
     s.registerSingleton("bad", &rogue, "assembly", 1, QStringLiteral("wrong.tag"));
-    CHECK(s.getService<FakeWorkspace>("bad") == nullptr);
+    const ServiceIdentifier<FakeWorkspace> badId{"bad"};
+    CHECK(s.accessor().get(badId) == nullptr);
     CHECK(!s.diagnostics().isEmpty());
 
     const int before = s.diagnostics().size();
     FakeWorkspace ws2;
     s.registerSingleton("vscode.workspace", &ws2, "intruder", 9, ServiceTypeTag<FakeWorkspace>::value());
-    CHECK(s.getService<FakeWorkspace>("vscode.workspace") == &ws);
+    CHECK(s.accessor().get(kWorkspaceId) == &ws);
     CHECK(s.diagnostics().size() == before + 1);
 
     const int before2 = s.diagnostics().size();
@@ -92,14 +94,18 @@ TEST_CASE("类型标签不符、重复注册与非法输入")
 TEST_CASE("按 owner 倒序撤销")
 {
     InstantiationService t;
-    int a = 1, b = 2, c = 3;
-    t.registerSingleton("a", &a, "owner1", 1, "x");
-    t.registerSingleton("b", &b, "owner2", 1, "x");
-    t.registerSingleton("c", &c, "owner1", 1, "x");
+    FakeWorkspace a, b, c;
+    const ServiceIdentifier<FakeWorkspace> aId{"a"};
+    const ServiceIdentifier<FakeWorkspace> bId{"b"};
+    const ServiceIdentifier<FakeWorkspace> cId{"c"};
+    const QString tag = ServiceTypeTag<FakeWorkspace>::value();
+    t.registerSingleton("a", &a, "owner1", 1, tag);
+    t.registerSingleton("b", &b, "owner2", 1, tag);
+    t.registerSingleton("c", &c, "owner1", 1, tag);
     t.unregisterOwner("owner1");
-    CHECK(t.getServiceUnchecked("a") == nullptr);
-    CHECK(t.getServiceUnchecked("c") == nullptr);
-    CHECK(t.getServiceUnchecked("b") == &b);
+    CHECK(t.accessor().get(aId) == nullptr);
+    CHECK(t.accessor().get(cId) == nullptr);
+    CHECK(t.accessor().get(bId) == &b);
     CHECK(t.removedLog().size() == 2);
     CHECK(t.removedLog().at(0) == QStringLiteral("c"));
     CHECK(t.removedLog().at(1) == QStringLiteral("a"));
