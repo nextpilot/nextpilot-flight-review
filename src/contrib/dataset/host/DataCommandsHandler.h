@@ -45,7 +45,7 @@
 //                      恢复 = 重放 data.load + data.derive，不存数据本体
 //
 // 不提供：protocol.inspect（领域面板，归 toolbox/<域>/gui/）、
-// layout.save/import（已有 plot.layout.*）、file.open（已被 data.load 统一）。
+// layout.save/restore（已有 plot.layout.*）、file.open（已被 data.load 统一）。
 class DataCommandsHandler final : public nextpilot::plotscope::intent::IIntentHandler
 {
 public:

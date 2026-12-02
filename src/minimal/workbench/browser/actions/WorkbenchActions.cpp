@@ -141,9 +141,11 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
         menus.appendMenuItem(workbench::MenuId::menubar(pageId), item);
     };
 
-    // 文件页 · 文件组：导入布局(1) / 设置(2)。打开文件等业务动作由业务扩展贡献。
-    add(QStringLiteral("file.importLayout"), QStringLiteral("导入布局"), QStringLiteral("ribbon.group.file.document"),
-        QStringLiteral("layout.import"), QStringLiteral("import"), QString(), 1, QStringLiteral("app.shell"), true);
+    // 文件页 · 文件组：恢复已保存布局(1) / 设置(2)。打开文件等业务动作由业务扩展贡献。
+    // "恢复"= 重放 storage 里上次落盘的布局（saveState/restoreState），不是从外部文件导入。
+    add(QStringLiteral("file.restoreLayout"), QStringLiteral("恢复已保存的布局"),
+        QStringLiteral("ribbon.group.file.document"), QStringLiteral("layout.restore"), QStringLiteral("history"),
+        QString(), 1, QStringLiteral("app.shell"), true);
     add(QStringLiteral("file.settings"), QStringLiteral("设置"), QStringLiteral("ribbon.group.file.document"),
         QStringLiteral("preferences.open"), QStringLiteral("settings"), QStringLiteral("Ctrl+,"), 2, owner, true);
 

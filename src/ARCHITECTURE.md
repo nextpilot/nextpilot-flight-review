@@ -1266,7 +1266,7 @@ ai.status / ai.tools.list / ai.tool.call   （MCP 桥消费）
 | `data.exportSnapshot`          | `data.export`（宿主）                                                                           | `Dataset::channel` 有界取数写 CSV                      |
 | `data.recent`                  | `data.recent`（宿主）+ `data.load` 成功自动记入                                                 | `SettingsStore` 持久化                                 |
 | `data.clearCache`              | `data.clearCache`（宿主）                                                                       | `.psc` 缓存路径约定                                    |
-| `layout.save/import`           | 已有 `plot.layout.save/load`                                                                    | —                                                      |
+| `layout.save/restore`          | 已有 `plot.layout.save/load`                                                                    | —                                                      |
 | `protocol.inspect`             | 领域面板 `toolbox/<域>/gui/`（非 data 意图）                                                    | —                                                      |
 
 `DataModule.onAttach` 只把这些能力声明成 ribbon"数据"组的 action（纯数据，

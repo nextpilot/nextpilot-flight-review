@@ -888,10 +888,11 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         m_parts.statusbar->showMessage(QStringLiteral("布局已保存"));
         return true;
     }
-    if (op == QStringLiteral("file.importLayout") || op == QStringLiteral("layout.import"))
+    // layout.import 是旧 action 的 op：键位已迁移，旧产品 spec 仍可能直接发它。
+    if (op == QStringLiteral("layout.restore") || op == QStringLiteral("layout.import"))
     {
         restoreState();
-        m_parts.statusbar->showMessage(QStringLiteral("布局已导入"));
+        m_parts.statusbar->showMessage(QStringLiteral("布局已恢复"));
         return true;
     }
     if (error)
@@ -1368,11 +1369,12 @@ void Workbench::applyKeybindingConfig()
     const QVariant raw = configuration().scopedValue(ConfigurationScope::Workspace, QStringLiteral("ui.keybindings"));
     QJsonObject object = QJsonDocument::fromJson(raw.toString().toUtf8()).object();
     QHash<QString, QString> overrides;
-    // 旧命令 id 迁移：file.saveLayout/file.importLayout 已统一为 layout.save/layout.import。
+    // 旧命令 id 迁移：file.saveLayout → layout.save；file.importLayout / layout.import → layout.restore。
     // 旧配置里的键位映射到新 id；新 id 同时存在时以新 id 为准。
     static const QHash<QString, QString> kLegacyCommandIds = {
         {QStringLiteral("file.saveLayout"), QStringLiteral("layout.save")},
-        {QStringLiteral("file.importLayout"), QStringLiteral("layout.import")},
+        {QStringLiteral("file.importLayout"), QStringLiteral("layout.restore")},
+        {QStringLiteral("layout.import"), QStringLiteral("layout.restore")},
     };
     for (auto it = object.constBegin(); it != object.constEnd(); ++it)
     {
