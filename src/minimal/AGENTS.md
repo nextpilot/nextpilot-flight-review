@@ -13,7 +13,7 @@
 #### 结构
 
 1. **分层**：目录层级与依赖方向按 `base` → `platform` → `workbench/common` → `workbench/browser` → `contrib`；依赖只向下，不新增层。
-2. **落位**：文件与目录落在基准同一路径、同一名字（如 `workbench/browser/parts/activitybar/`）；目录不合并、不改写，target 与产物名跟目录名一致（`ps_<module>`）。
+2. **落位**：目录与文件名与基准一致；文件内容按本仓需要可裁剪，但不得新增基准没有的内容，除非有特殊理由，并经 `docs/design/vscode-alignment.md` 例外表登记。
 
 #### 机制
 
