@@ -1,4 +1,4 @@
-#include "TokenTheme.h"
+#include "platform/theme/common/TokenTheme.h"
 
 namespace nextpilot::plotscope::theme {
 

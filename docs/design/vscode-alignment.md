@@ -179,3 +179,30 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 1. 新名字 = 表里加一行；加不出来就说明它不该被造。
 2. `⚠️` 行使用前必须核一次，核完改 `✅` 或删掉——不许“大概是这个路径”就写进文档或代码。
 3. 本表只覆盖本项目实际用到、需要写进设计与代码的名字，不追求覆盖全 VSCode。
+
+## 8. platform include 形状续作清单（IKZV6L 2/4）
+
+对位 VSCode `vs/platform/<area>/common/<file>`：`platform/<area>/common/<ClassName>.h` 与
+`<ClassName>.cpp` 同目录，删掉该库 `include/` 与 `src/` 容器；该库 include 根统一
+`${CMAKE_SOURCE_DIR}/src/minimal`，consumer 写 `#include "platform/<area>/common/<ClassName>.h"`。
+`vs` 前缀由 include 根承担，路径不重复写 `vs`。
+
+**本步已归位（3 库）**：`commands`、`configuration`、`theme`（`theme` 为平铺头，按 `common/`
+落位；`IThemeService`/`ThemeService` 的跨层归位留待 3/4，本步只搬 token 头位置）。
+
+**剩余待归位（9 库，登记不施工）**：
+
+| 库              | 当前形态                | 目标                                         |
+| --------------- | ----------------------- | -------------------------------------------- |
+| `contextkey`    | `include/contextkey/`   | `common/`，`src/minimal` 根 + 全路径 include |
+| `dialogs`       | `include/dialogs/`      | 同上                                         |
+| `environment`   | `include/environment/`  | 同上                                         |
+| `instantiation` | `include/`（平铺头）    | 同上，`common/` 落位                         |
+| `keybinding`    | `include/keybinding/`   | 同上                                         |
+| `notification`  | `include/notification/` | 同上                                         |
+| `storage`       | `include/storage/`      | 同上                                         |
+| `telemetry`     | `include/telemetry/`    | 同上                                         |
+| `workspace`     | `include/workspace/`    | 同上                                         |
+
+归位时同步：该库 CMakeLists 源路径、`target_include_directories` 根、全仓 consumer include
+字符串。守卫规则不在本步加——其余库仍用旧形态，现在加「禁止旧形态」会大面积误伤，待全部归位后统一加。

@@ -8,7 +8,7 @@
 
 #include <QHash>
 #include <QList>
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 
 namespace nextpilot::plotscope::workbench::settings {
 

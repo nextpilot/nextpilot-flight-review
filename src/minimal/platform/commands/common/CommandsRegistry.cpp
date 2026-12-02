@@ -1,4 +1,4 @@
-#include "commands/CommandsRegistry.h"
+#include "platform/commands/common/CommandsRegistry.h"
 
 #include <QDebug>
 

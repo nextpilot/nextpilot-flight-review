@@ -8,7 +8,7 @@
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/common/contributions/LifecyclePhase.h"
 #include "workbench/common/views/ViewRegistry.h"
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 
 #include <QDebug>
 

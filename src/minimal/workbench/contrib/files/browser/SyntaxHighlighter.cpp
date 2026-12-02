@@ -1,7 +1,7 @@
 #include "SyntaxHighlighter.h"
 
-#include "ThemeTokens.h"
-#include "TokenTheme.h"
+#include "platform/theme/common/ThemeTokens.h"
+#include "platform/theme/common/TokenTheme.h"
 #include "workbench/common/include/IThemeService.h"
 
 #include <QApplication>

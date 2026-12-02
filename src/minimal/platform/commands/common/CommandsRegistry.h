@@ -12,7 +12,7 @@
 // `registerCommand(id, handler)` 给可执行面；两者同一个 id 空间，缺 handler 即不可执行。
 // command 库保持纯契约：不认识业务意图层、不链 contrib、无 Widgets。
 
-#include "ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 #include "base/common/Result.h"
 
 #include <QHash>

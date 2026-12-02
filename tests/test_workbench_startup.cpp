@@ -11,7 +11,7 @@
 #include "IExtensionService.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 
 #include <QApplication>
 

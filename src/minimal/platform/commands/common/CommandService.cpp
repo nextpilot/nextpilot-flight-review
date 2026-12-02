@@ -1,5 +1,5 @@
 
-#include "commands/CommandService.h"
+#include "platform/commands/common/CommandService.h"
 
 namespace nextpilot::plotscope::commands {
 using nextpilot::plotscope::foundation::Result;

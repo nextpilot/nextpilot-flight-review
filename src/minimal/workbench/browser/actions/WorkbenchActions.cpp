@@ -1,6 +1,6 @@
 #include "WorkbenchActions.h"
 
-#include "commands/CommandsRegistry.h"
+#include "platform/commands/common/CommandsRegistry.h"
 
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"

@@ -3,7 +3,7 @@
 
 #include "ThemeService.h"
 #include "IThemeService.h"
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 
 #include <QApplication>
 #include <QColor>

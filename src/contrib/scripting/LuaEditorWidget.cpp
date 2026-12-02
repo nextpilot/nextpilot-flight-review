@@ -1,6 +1,6 @@
 #include "LuaEditorWidget.h"
 
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 
 #include <QFile>
 #include <QHBoxLayout>

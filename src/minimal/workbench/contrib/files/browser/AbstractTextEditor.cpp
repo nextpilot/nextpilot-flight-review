@@ -4,7 +4,7 @@
 #include "FindWidget.h"
 #include "LineNumbers.h"
 #include "SyntaxHighlighter.h"
-#include "ThemeTokens.h"
+#include "platform/theme/common/ThemeTokens.h"
 #include "workbench/common/include/IThemeService.h"
 
 #include <QApplication>

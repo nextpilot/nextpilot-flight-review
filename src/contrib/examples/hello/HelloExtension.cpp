@@ -1,7 +1,7 @@
 #include "HelloExtension.h"
 
 #include "base/common/Result.h"
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 #include "IStatusbarService.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 

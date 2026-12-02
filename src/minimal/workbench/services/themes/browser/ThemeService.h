@@ -1,6 +1,6 @@
 #pragma once
 
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 #include "IThemeService.h"
 #include "base/common/Result.h"
 #include "workbench/common/contributions/Contribution.h"

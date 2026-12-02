@@ -2,7 +2,7 @@
 
 #include "FindController.h"
 #include "AbstractTextEditor.h"
-#include "ThemeTokens.h"
+#include "platform/theme/common/ThemeTokens.h"
 
 #include <QApplication>
 

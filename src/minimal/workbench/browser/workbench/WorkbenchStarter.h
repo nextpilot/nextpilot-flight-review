@@ -16,8 +16,8 @@
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
-#include "commands/CommandsRegistry.h"
-#include "commands/CommandService.h"
+#include "platform/commands/common/CommandsRegistry.h"
+#include "platform/commands/common/CommandService.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "InstantiationService.h"
 

@@ -2,7 +2,7 @@
 
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
-#include "commands/CommandsRegistry.h"
+#include "platform/commands/common/CommandsRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/common/include/IExtensionService.h"
 #include "workbench/common/include/IThemeService.h"

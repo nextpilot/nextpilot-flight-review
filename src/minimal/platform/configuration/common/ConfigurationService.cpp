@@ -1,4 +1,4 @@
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 
 #include <QDir>
 #include <QFile>

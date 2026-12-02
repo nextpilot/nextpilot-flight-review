@@ -13,7 +13,7 @@
 #include "workbench/contrib/files/browser/TextEditorProvider.h"
 #include "workbench/contrib/files/browser/FileExplorerContribution.h"
 #include "workbench/common/editor/ResourceRef.h"
-#include "commands/CommandsRegistry.h"
+#include "platform/commands/common/CommandsRegistry.h"
 #include "KeybindingDialog.h"
 #include "keybinding/KeybindingsRegistry.h"
 #include "contextkey/RawContextKey.h"
@@ -40,7 +40,7 @@
 #include "ThemeService.h"
 
 #include "Workbench.h"
-#include "commands/CommandService.h"
+#include "platform/commands/common/CommandService.h"
 #include "IExtensionService.h"
 #include "InstantiationService.h"
 #include "platform/actions/common/MenuRegistry.h"

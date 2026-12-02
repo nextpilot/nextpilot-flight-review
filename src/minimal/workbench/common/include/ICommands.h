@@ -5,7 +5,7 @@
 // 模块的 IIntentHandler 经 asCommandHandler 桥成 Handler 注册进同一张表；
 // 执行链只有 CommandService::execute 一条（命令表 + 系统命令同一入口）。
 
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 
 namespace nextpilot::plotscope::workbench {
 

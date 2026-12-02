@@ -1,7 +1,7 @@
 // LuaEngine 在 Workbench Contribution 目标里的独立验收：commands 通道 + 沙箱白名单。
 #include "LuaEngine.h"
 #include "LuaEditorProvider.h"
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 
 #include <QApplication>
 #include <QTemporaryDir>

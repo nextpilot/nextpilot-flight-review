@@ -1,7 +1,7 @@
 #include "ThemeService.h"
-#include "ThemeTokens.h"
+#include "platform/theme/common/ThemeTokens.h"
 
-#include "configuration/ConfigurationService.h"
+#include "platform/configuration/common/ConfigurationService.h"
 
 #include <QApplication>
 #include <QDebug>

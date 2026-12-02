@@ -1,7 +1,7 @@
 #pragma once
 
 #include "base/common/Result.h"
-#include "commands/ICommandService.h"
+#include "platform/commands/common/ICommandService.h"
 
 #include <QJsonObject>
 #include <QSet>
