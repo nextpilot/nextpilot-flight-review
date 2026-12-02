@@ -68,6 +68,29 @@ struct ReadyProbe final : workbench::IWorkbenchContribution
     }
 };
 
+struct GlobalProbe final : workbench::IWorkbenchContribution
+{
+    int *initialized = nullptr;
+
+    explicit GlobalProbe(int *counter) : initialized(counter) {}
+
+    void initialize(instantiation::InstantiationService &) override
+    {
+        if (initialized)
+            ++(*initialized);
+    }
+};
+
+int g_globalProbeInitialized = 0;
+const bool g_globalProbeRegistered = []() {
+    using namespace nextpilot::plotscope;
+    workbench::registerWorkbenchContribution2(QStringLiteral("test.global.probe"),
+                                              instantiation::SyncDescriptor<workbench::IWorkbenchContribution>(
+                                                  []() { return new GlobalProbe(&g_globalProbeInitialized); }),
+                                              workbench::LifecyclePhase::Starting);
+    return true;
+}();
+
 struct DisposeProbe final : workbench::IWorkbenchContribution
 {
     int *disposed = nullptr;
@@ -157,6 +180,8 @@ int main(int argc, char *argv[])
                                     contrib::examples::HelloExtension::create));
     starter.startup();
     auto *window = starter.workbench();
+    // 进程级 registerWorkbenchContribution2 的清单在 starter 构造时复制进本地注册表。
+    CHECK(g_globalProbeInitialized == 1);
 
     CHECK(window->services() != nullptr);
     CHECK(window->viewRegistry() != nullptr);

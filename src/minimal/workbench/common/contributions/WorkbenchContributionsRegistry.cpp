@@ -5,6 +5,38 @@
 
 namespace nextpilot::plotscope::workbench {
 
+namespace {
+
+struct WorkbenchContribution2
+{
+    QString id;
+    nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> descriptor;
+    LifecyclePhase phase = LifecyclePhase::Starting;
+};
+
+std::vector<WorkbenchContribution2> &registeredWorkbenchContributions2()
+{
+    // 函数内静态：跨 TU 的静态登记在动态初始化阶段写入这里，避免初始化顺序问题。
+    static std::vector<WorkbenchContribution2> entries;
+    return entries;
+}
+
+} // namespace
+
+void registerWorkbenchContribution2(
+    const QString &id, const nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution> &descriptor,
+    LifecyclePhase phase)
+{
+    registeredWorkbenchContributions2().push_back(WorkbenchContribution2{id, descriptor, phase});
+}
+
+WorkbenchContributionsRegistry::WorkbenchContributionsRegistry()
+{
+    // 每个工作台实例拿同一份进程级清单；重复 id 仍由 registerWorkbenchContribution 拒绝。
+    for (const WorkbenchContribution2 &entry : registeredWorkbenchContributions2())
+        registerWorkbenchContribution(entry.id, entry.descriptor, entry.phase);
+}
+
 WorkbenchContributionsRegistry::~WorkbenchContributionsRegistry() { disposeAll(); }
 
 void WorkbenchContributionsRegistry::disposeAll()
