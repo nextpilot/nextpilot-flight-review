@@ -1,127 +1,83 @@
 # 架构概览
 
-本文是当前架构的精简速览：结构、核心抽象、数据流、扩展装配。设计取舍的完整论证见 [`src/ARCHITECTURE.md`](../../src/ARCHITECTURE.md)，目录定位与依赖规则见 [`src/LAYERS.md`](../../src/LAYERS.md)。
+本文是当前 `plotscope-minimal` 的架构速览。目录与依赖规则以 [`src/LAYERS.md`](../../src/LAYERS.md) 为准，构建边界见[工作台与扩展边界](workbench-first.md)，物理布局见[src 目录](src-layout.md)。
 
-## 分层结构
+## 分层
 
 ```text
-src/
-├── application/   App 基底（不可复用，绑死产品形态）
-│   ├── app/           组合根：App 装配（CLI / GUI / MCP 桥 / 诊断）
-│   ├── gui/           工作台：主窗、绑定器、通用面板、主题（链接关：零模块）
-│   ├── bare/          空工作台独立产物 ps_bare（零模块第二产品）
-│   ├── tools/         装配层工具 / 基准产物（可链模块与工具箱）
-│   ├── host/          宿主服务：意图处理、数据面、录制、装配
-│   └── modules/       功能模块：data / plot / script / protocol / analysis / settings / report
-├── libs/          机制库（可复用）
-│   ├── context/       AppContext 运行态 + SettingsStore
-│   ├── dataset/       数据集 / SourceHub
-│   ├── parser/        解析器 SPI（ps_parser_spi.h）
-│   ├── registry/      贡献注册（Pack/UiAction/Panel/Report…）
-│   ├── intent/        意图通道
-│   ├── uischema/      属性 schema 契约
-│   ├── recording/     录制：格式 × 后端
-│   ├── protocol/      通用帧协议解析
-│   └── fastplot/      2D 绘制内核（Qt 之上独立）
-├── toolbox/       工具箱领域包
-│   ├── common/        CSV、自定义协议
-│   ├── autopilot/     飞控（ulog / apbin）
-│   ├── automotive/    汽车（mdf / blf）
-│   ├── robotics/      机器人（rosbag2）
-│   └── gnss/          卫导
-└── 3rdparty/      第三方（ADS、SARibbon、Lua 5.4、mavlink 头）
+src/minimal/
+├── base/       不依赖平台的重用件：lifecycle、事件、Promise、URI、资源
+├── platform/   可注入服务：instantiation、commands、contextkey、configuration、files、editor、product
+├── workbench/  工作台：Workbench/WorkbenchStarter、Parts、Views、Editor、Extensions、contrib
+└── code/       产品入口：gui_main（GUI）与 cli_main（CLI）
 ```
 
-依赖规则由构建期守卫强制（`cmake/LayerContractGuard.cmake`、`cmake/LibBoundaryGuard.cmake`，违规直接构建失败）：
+依赖方向只有 `code → workbench → platform → base`，同层不反向依赖。`platform` 不 include `workbench`，`workbench` 不 include `code`。构建期由 `tools/ci/check-workbench-guard.py` 与 `cmake/LayerContractGuard.cmake` 检查。
 
-- **kernel / libs / toolbox 禁止 include `application/` 下的任何头文件**——机制不反向依赖基底。
-- libs 内禁止逃逸 include、禁止单例、禁止链接上层 target。
-- **工作台 `ps_gui` 链接关**：只链 libs 层 + Qt + fastplot，不链任何 `ps_module_*` / `ps_toolbox_*` / `ps_parser_*`；模块与工具箱只由装配根（exe）链接。护栏：`cmake/WorkbenchLinkGuard.cmake`。
-- 模块之间互不链接，只经 host 注册与意图协作。
+`src/contrib`、`src/toolbox` 是旧业务树，不参与当前 `PS_WORKBENCH_ONLY=ON` 构建。接回某个扩展时按[工作台与扩展边界](workbench-first.md)逐项改造，不恢复旧装配层。
 
 ## 核心抽象
 
-| 抽象           | 定义                                                                         | 关键约定                                                       |
-| -------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| **DataSource** | 来源 + 解析绑定 + 数据集的三段聚合                                           | 源 id 与数据集 id 是两套 id 空间                               |
-| **Parser**     | 纯转换：字节流 → Dataset，不持 UI 不持状态                                   | 两类：格式解析器（内置/插件）与协议解析器（schema 驱动），不混 |
-| **Dataset**    | 唯一数据形态（列式，Rust kernel 持有）                                       | 原始数据零污染——变换/衍生都产派生序列，不写回                  |
-| **Intent**     | `域.动作` 命名的意图通道（`data.load`、`plot.layout.*`、`toolbox.install`…） | UI 不直碰数据层，动作走意图                                    |
-| **Pack**       | 工具箱装载/卸载的原子单位，聚合七类贡献                                      | 领域知识只在 toolbox，宿主不侵入                               |
-| **AppContext** | 进程级运行态唯一持有者，其余层构造注入                                       | 无全局单例、无服务定位器                                       |
+| 抽象                               | 定义               | 关键约定                                                                             |
+| ---------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| `InstantiationService`             | 服务容器与作用域树 | 注册用 `ServiceIdentifier<T>`；取服务只走 `accessor().get(id)`，不提供字符串 locator |
+| `ServiceCollection`                | 子作用域服务集合   | child 覆盖父，撤销后回退；owner 倒序撤销                                             |
+| `ICommandService` / `MenuRegistry` | 命令执行与菜单声明 | 命令 id 稳定；菜单项带 `when` 与 `group`，不另立 provider                            |
+| `IContextKeyService`               | `when` 求值        | 作用域固定 Shell/Panel/View 三层加 overlay                                           |
+| `IConfigurationService`            | 配置读写与变更通知 | 属性元数据扁平声明；user/workspace scope，壳负责持久化                               |
+| `IEditorProvider` + `ResourceRef`  | 中央区编辑器接入   | 按 `viewType` 注册 provider；输入是 `ResourceRef`，不是裸路径                        |
+| `ExtensionDescription`             | 扩展清单           | id、版本、`contributes`；内置与外部扩展同一形状                                      |
+| `IExtensionService`                | 扩展激活与查询     | `WorkbenchStarter` 登记，激活后把 contributes 接入工作台                             |
 
-## 数据流
+## 启动与数据流
 
 ```text
-文件/实时源 → DataSource（前端） → Parser（扇出） → Dataset（Rust kernel）
-                                                  ↓
-        GUI View / Analysis / Report ← 意图通道 ← AppContext
+gui_main
+  └─ WorkbenchStarter
+       ├─ 注册内置扩展（core.workbench.shell、files、settings、output、diagnostics…）
+       ├─ 扫描 --extensions-dir 的外部扩展
+       └─ ExtensionService 激活
+            ├─ contributes.commands  → CommandRegistry
+            ├─ contributes.menus     → MenuRegistry
+            ├─ contributes.views     → ViewRegistry
+            ├─ contributes.editors   → EditorService / IEditorProvider
+            └─ contributes.configuration → ConfigurationService
+  └─ Workbench
+       ├─ Layout（ADS）与 Parts：Titlebar/Activitybar/Sidebar/Panel/Editor/Statusbar
+       ├─ 命令面板与快速访问
+       └─ 设置编辑器（Settings editor 页签）
 ```
 
-- **摄取**：单前端建源，多解析器扇出，落 Dataset；解析器在 toolbox 包内经 `PS_REGISTER_*` 自注册。
-- **消费**：View 通过 LOD 三元组（Rust 侧算好 min/max 金字塔）交给 fastplot 绘制。
-- **衍生**：变换/脚本产派生序列走 `AppContext::derivedSeriesReady` 只读叠加，不写回数据集。
-- **录制**：`libs/recording` 是「格式 × 后端」正交组合（MCAP/PSRAW1/CSV × 文件/UDP），两侧独立注册按 id 组合。
+编辑器打开链路：视图或命令产生 `ResourceRef` → `EditorService` 按 `viewType` 找 `IEditorProvider` → provider 建编辑器并挂到 `EditorPart`。工作台不知道业务文档类型。
+
+设置链路：owner 只声明 configuration 属性；壳的 `ConfigurationService` 合并默认值、用户值与 workspace 值并落盘；`SettingsEditorProvider` 只渲染和写回，不持产品策略。
+
+## 工作台边界
+
+- 壳只做工作台：区域、页签、命令、通知、设置宿主、编辑器宿主。
+- 内置能力放 `src/minimal/workbench/contrib`：`files`、`settings`、`quickaccess`、`keybindings`、`output`、`diagnostics`。
+- 业务模块不进壳。`check-workbench-guard.py` 禁止 `src/minimal` include 业务扩展头、出现业务模块 id 或业务 op 分派表。
+- `ProductConfiguration` 只描述产品身份与默认布局；`PanelReferenceValidator` 校验默认面板引用的 view id。
 
 ## 扩展装配
 
-三条通道，按形态选：
+内置扩展与外部扩展都走 `ExtensionDescription`：
 
-| 通道         | 载体                                                | 例子                               |
-| ------------ | --------------------------------------------------- | ---------------------------------- |
-| 工具箱数据包 | zip 包（manifest + packs/*.json），运行时安装/卸载  | PX4 调参包、预置分析入口           |
-| 内置领域包   | `src/toolbox/<域>/` 源码，`PS_REGISTER_PACK`        | ulog/apbin/mdf4/blf/rosbag2 解析器 |
-| 解析器插件   | `psplug_*.so`（dlopen，C ABI `ps_plugin_abi` 校验） | 第三方格式解析器                   |
+1. `WorkbenchStarter::registerBuiltinExtension` 登记内置清单。
+2. `WorkbenchStarter` 扫描 `--extensions-dir` 下的 `package.json`，生成外部清单。
+3. 依赖满足后 `ExtensionService` 激活；激活失败只影响该扩展。
+4. contributes 按类型接入 `CommandRegistry`、`MenuRegistry`、`ViewRegistry`、`EditorService`、`ConfigurationService`。
 
-新增领域 = toolbox 加一个域目录 + 枚举加一个值，宿主代码零改动；插件失败只隔离自身，不影响内置格式。
-
-## GUI 装配
-
-- 外壳不留绑定器：`Layout` 持停靠体系，各 `Part` 管自己的区域（Ribbon → `RibbonPart`、Activity → `ActivitybarPart`），不设 DockManager/RibbonManager 中转类。
-- UI 顺序是纯数据契约：所有槽/组/动作带 `order` 字段，与模块装载顺序解耦。
-- 视图声明 + provider 装配（views/editor，同 TU 同次完成），领域自带面板形态归领域包的 `gui/`。
-- 主题走 token 化配色（`ThemeManager`），未知 token 返回洋红 `#FF00FF`，便于暴露误用。
-- 产品身份唯一来源 `registry::ProductSpec`（id / 显示名 / 默认 Region 布局 / 模块清单），由装配层注入工作台；工作台内无产品常量、无产品分支。完整产品与空工作台 `ps_bare`（零模块第二产品，`PS_BUILD_BARE` 默认 ON）共用同一份 `ps_gui`。
+注册细节见[扩展注册与贡献机制](extension-registration.md)。
 
 ## 编辑器
 
-内置文本编辑器只做到「看得懂、改得动」这一档：不做 LSP、补全、符号表与代码折叠。
+内置文本编辑器只做查看、修改与保存：不做 LSP、补全、符号表与代码折叠。
 
-- 分层按 VSCode：`AbstractTextEditor`（`vs/workbench/browser/parts/editor/textEditor.ts`）只管编辑视图与编辑器动作；`TextFileEditor`（`vs/workbench/contrib/files/browser/editors/textFileEditor.ts`）继承它，只补载入、保存与脏态。
-- 高亮只做 token 化：`SyntaxHighlighter` 按扩展名选规则集，颜色经 `TokenTheme`（`vs/editor/common/languages/supports/tokenization.ts`）映射到 `ThemeTokens` 的 token，代码里不写死色值。
-- 主题切换经 `IThemeService.onDidChangeTheme` 回推：编辑器订阅后调 `SyntaxHighlighter::refreshTheme()` 重刷，当前行与括号底色同时重取；不再在构造时取一次色。
+- `AbstractTextEditor` 只管编辑视图与编辑器动作；`TextFileEditor` 继承它，补载入、保存与脏态。
+- 高亮按扩展名选规则集，颜色经 `TokenTheme` 映射到 `ThemeTokens`，代码不写死色值。
+- 主题切换经 `IThemeService.onDidChangeTheme` 推给编辑器，重刷当前行与括号底色。
 
-语法规则集清单（`SyntaxHighlighter::languageFor`）：
+## 命令面板
 
-| 规则集     | 扩展名                                              | 着色范围                             |
-| ---------- | --------------------------------------------------- | ------------------------------------ |
-| `cpp`      | c / cc / cpp / cxx / h / hh / hpp / hxx / inl / ipp | 注释、字符串、预处理行、关键字、数字 |
-| `json`     | json                                                | 键、字符串、数字、布尔与 null        |
-| `markdown` | md / markdown / mdx                                 | 标题、粗体、行内代码、引用、链接     |
-| `ini`      | ini / conf / cfg / toml / env / properties          | 注释、节、键                         |
-
-未列出的扩展名不装配高亮器，纯文本不加噪声。
-
-## 快速访问面板（Quick Access）
-
-命令面板 `CommandPalette` 对位 VSCode Quick Access 的两段结构，同一面板按输入首字符分派 provider（`QuickAccessProvider`，对位 `IQuickAccessProvider`），候选统一做模糊打分与排序：
-
-| 前缀 | provider | 数据源                                               | 动作                                         |
-| ---- | -------- | ---------------------------------------------------- | -------------------------------------------- |
-| `""` | default  | 打开的编辑器 / 面板 / Activity（`buildQuickItems`）  | 激活对应项                                   |
-| `>`  | commands | 命令注册表（`buildCommandItems`）                    | `executeCommand`                             |
-| `:`  | goto     | 解析 query 行号，单候选（`buildLineItems`）          | `AbstractTextEditor::revealLineInCenter`     |
-| `@`  | symbols  | 扫描活动文本编辑器文档的声明行（`buildSymbolItems`） | 同上，跳到声明所在行                         |
-| `%`  | files    | 遍历 workspaceFolder（`buildFileItems`，上限 500）   | 复用 file-explorer 的 `editorService` 打开链 |
-
-分段细节见[VSCode 命名对位表](vscode-alignment.md#命令面板的两段结构a0-m7j--ikzgrk)。
-
-排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足 / `disabledReason`）仍展示但统一置后、回车不执行。`scoreFuzzy`（连续命中 / 词边界 / camelCase / 首字符命中加分、gap 惩罚）对位 VSCode `fuzzyScore`。
-
-**`@` 的边界**：这里是**纯文本正则扫描**（类 / 结构 / 枚举 / 命名空间 / C-C++ 函数、Python `def`、JS `function/class` 声明行），不是符号表服务，也不做语义解析——与上文"编辑器不做符号表"不矛盾；它只是 Quick Access 的一个候选来源。要升级为真正的 Go to Symbol（跨文件、语义级）需另立卡，先有 `DocumentSymbolProvider` 数据源。
-
-## 构建入口
-
-顶层 `CMakeLists.txt` 是薄壳：`project(PlotScope)` + `enable_testing()` + `add_subdirectory(src)` + `add_subdirectory(tests)` + 分层守卫。`src/CMakeLists.txt` 是构建事实源。详见[编译与构建](building.md)。
-
-C++ 标准只在目录级声明一次：`src/CMakeLists.txt` 与 `tests/CMakeLists.txt` 各一处 `CMAKE_CXX_STANDARD` / `CMAKE_CXX_STANDARD_REQUIRED` / `CMAKE_CXX_EXTENSIONS`，target 上不再重复写 `CXX_STANDARD`。
+命令面板对位 VSCode Quick Access：同一面板按输入首字符分派 `QuickAccessProvider`，候选统一模糊打分与排序。前缀 provider 与命令来源都走 `MenuRegistry` / `CommandRegistry`，不另建业务通道。

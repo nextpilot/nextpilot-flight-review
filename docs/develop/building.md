@@ -226,37 +226,28 @@ cmake --preset default -DPS_USE_PCH=ON -DPS_PCH_TARGETS="SARibbonBar;fastplot" -
 
 ## 产物与运行
 
-| 产物            | 路径                                                  |
-| --------------- | ----------------------------------------------------- |
-| CLI（headless） | `build/src/application/app/plotscope`                 |
-| GUI             | `build/src/workbench/services/assembly/plotscope-gui` |
-| 测试            | `build/tests/ps_test_*`                               |
+| 产物            | 路径                                                   |
+| --------------- | ------------------------------------------------------ |
+| GUI（工作台）   | `build-minimal/src/minimal/code/plotscope-minimal`     |
+| CLI（headless） | `build-minimal/src/minimal/code/plotscope-minimal-cli` |
+| 测试            | `build-minimal/tests/ps_test_*`                        |
 
 ```bash
-./build/src/workbench/services/assembly/plotscope-gui
-./build/src/application/app/plotscope --info tests/fixture/demo_flight.csv
+./build-minimal/src/minimal/code/plotscope-minimal
+./build-minimal/src/minimal/code/plotscope-minimal-cli --help
 ```
 
 无显示器环境跑 GUI 冒烟：
 
 ```bash
-xvfb-run -a -s '-screen 0 1600x1000x24' \
-  env QT_QPA_PLATFORM=xcb ./build/src/workbench/services/assembly/plotscope-gui
+QT_QPA_PLATFORM=offscreen ./build-minimal/src/minimal/code/plotscope-minimal --smoke
 ```
 
 测试用 `assert` 驱动，Release 会定义 `NDEBUG`；`tests/CMakeLists.txt` 对 MSVC 统一加 `/UNDEBUG`，保证 Release 也是真断言。副作用不要写进 `assert`——Release 会把整段编译掉。
 
 ## 出发布包
 
-推 `v*` tag 或手动触发 `.github/workflows/pack-release.yml`，三平台各自出包；矩阵与体积说明见 [packaging.md](packaging.md)。本地出包需先构建 `plotscope-gui plotscope`：
-
-```bash
-tools/pack/pack-appimage.sh build dist                    # Linux AppImage
-tools/pack/pack-deb.sh      build dist                    # Linux deb
-tools/pack/pack-linux.sh    build dist                    # Linux 便携 tar.gz
-powershell -File tools\pack\pack-windows.ps1 -BuildDir build -OutDir dist
-tools/pack/pack-macos.sh    build dist                    # macOS
-```
+发布脚本仍按旧的 `plotscope-gui` / `plotscope` 命名，尚未切到 minimal 产物；当前缺口与切换清单见 [packaging.md](packaging.md)。在切换完成前，不要用 `tools/pack/*` 产出当前 minimal 发行包。
 
 ## 设置存储
 

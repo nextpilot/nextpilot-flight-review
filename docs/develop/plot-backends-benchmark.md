@@ -1,8 +1,6 @@
 # 绘图后端性能与功能对比
 
-> 本文是 `libs/fastplot` 自绘方案（Rust min/max LOD + 折线渲染）的选型依据。
-> 文中的"自绘 `PlottingCanvas`"是当时基准原型名，对应现在的 fastplot 绘图部件与
-> `AxesView` 画布宿主；结论未变——主画布自绘，不换通用绘图库。
+> 状态：选型依据归档。当前 minimal 工作台未接回绘图扩展，本文命令不可直接运行；结论保留作后续接回时的参考。
 
 ## 结论
 
@@ -259,10 +257,6 @@ toDocumentSpec 序列化），外加 pending binder / 重绑检查的固定开�
 ### 复现（基准命令）
 
 ```bash
-# fastplot 基准（Release 迷你构建）
-cmake -S src/libs/fastplot -B /tmp/fp -DCMAKE_BUILD_TYPE=Release   # 或按 bench/README 方式
-# 实际随仓入口：src/libs/fastplot/bench/fastplot_bench.cpp，构建后 ./fastplot-bench [曲线数] [点数]
-
-# 工作区打开基准
-plotscope-gui-bench tests/fixture/demo_flight.csv --workspace
+# 旧完整产品基准入口已随 src/product 删除；当前 minimal 不构建绘图基准。
+# 接回绘图扩展后，按当时的产品入口重建基准命令。
 ```

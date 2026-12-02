@@ -17,14 +17,14 @@
 | 原内容                                                                                               | VSCode 判定                             | 处理                                                                                                         |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `IActionProvider` + `ActionProviderDecl` + `ViewRegistry::registerActionProvider/actionProvidersFor` | 不存在                                  | 全删；`AnalysisModule` 的最近/收藏改为运行期 `MenuRegistry.removeMenuItems + appendMenuItem`，owner 整批撤销 |
-| `IContributionsInstaller`                                                                            | 不存在这种公共契约                      | 从 minimal 删除；assembly 的 `ContributionsInstaller` 降为内部具体类                                         |
+| `IContributionsInstaller`                                                                            | 不存在这种公共契约                      | minimal 不设此接口；贡献由 `ExtensionDescription` 自带，不另立安装器                                         |
 | `VsCodeTypes.h`                                                                                      | 名字不对，内容只有 `Result` 别名        | 删除；`ICommands.h` 直接 `using foundation::Result`                                                          |
 | `gui` namespace（30 个头）                                                                           | VSCode 是 `workbench`                   | 全部改 `nextpilot::plotscope::workbench`；`gui::` 引用清零                                                   |
 | `registry` namespace（actions/views/contributions 混装）                                             | VSCode 无这个业务 registry 命名         | 合并进 `nextpilot::plotscope::workbench`；`registry::` 引用清零                                              |
 | `parts/RibbonPart`                                                                                   | VSCode 是 `parts/titlebar/TitlebarPart` | 文件移到 `parts/titlebar/`，类改 `TitlebarPart`，Part id `workbench.titlebar`；SARibbon 只作内部 renderer    |
 | `IDisposable` 的 `registry` namespace                                                                | VSCode `base/common/lifecycle`          | 改 `base::IDisposable`                                                                                       |
 | `base/common/include/Events.h` 业务事件                                                              | 不属于 base                             | 移到 `contrib/dataset/Events.h`                                                                              |
-| `Contribution.h` 里 7 个 Pack 业务结构体                                                             | VSCode 无 Pack                          | 移到 `contrib/host/registry/PackContribution.h`                                                              |
+| `Contribution.h` 里的 Pack 业务结构体                                                                | VSCode 无 Pack                          | 不进 minimal 公共贡献模型；只保留 `ExtensionDescription` / `ContributionParser` 需要的声明                   |
 
 ## 三、仍保留的仓内差异（有意识选择）
 
@@ -42,21 +42,20 @@
 
 ```bash
 RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true cmake -S . -B build-minimal -G Ninja \
-  -DPS_WORKBENCH_ONLY=ON -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Debug
+  -DPS_WORKBENCH_ONLY=ON -DPS_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Debug
 RUSTUP_TOOLCHAIN=stable CARGO_NET_OFFLINE=true cmake --build build-minimal -j8
-QT_QPA_PLATFORM=offscreen ./build-minimal/src/product/minimal/plotscope-minimal --smoke
+QT_QPA_PLATFORM=offscreen ./build-minimal/src/minimal/code/plotscope-minimal --smoke
 python3 tools/ci/check-minimal-boundary.py
 ```
 
-本轮结果：构建 0 error，冒烟 `warnings=0 criticals=0`，边界守卫
-`contrib 不碰外壳，minimal 不认识 contrib`。
+结果以当前 main 的构建与测试为准：`plotscope-minimal --smoke` 输出
+`warnings=0 criticals=0 rc=0`，边界守卫与工作台守卫通过。
 
-## 五、剩余动作
+## 五、当前边界
 
-1. 把 `RibbonPageDecl` / `RibbonGroupDecl` 的读取彻底并到 `MenuRegistry`（当前仍由 `TitlebarPart`
-   聚合 `IExtensionService::getExtensions()` 的 contributes）。
-2. `src/product/assembly` 按 `src/product/core/App` 新组合根重写；`AppContext` / `SettingsStore` 不再出现。
-3. 完整产品接回主构建后再跑 `PS_WORKBENCH_ONLY=OFF`。
+- `src/product` 已删除，不存在第二产品根或 `PS_WORKBENCH_ONLY=OFF` 全量路径。
+- 当前构建产品只有 `plotscope-minimal` 与 `plotscope-minimal-cli`。
+- `src/contrib` 其余业务模块与 `src/toolbox` 保留源码，但默认不编译；接回时按 minimal 契约改造。
 
 ## 六、A0-M6a 收敛记录（2026-11-30）
 
@@ -106,42 +105,46 @@ python3 tools/ci/check-minimal-boundary.py
 
 - 新增 `ServiceIdentifier<T>`、`IInstantiationService`、`IDescriptor` / `SyncDescriptor<T>`、
   `ServiceCollection`、`ServicesAccessor`；`InstantiationService` 实现
-  `accessor()` / `createInstanceRaw()` / `createChild()`，并保留旧 locator 供 `src/contrib` 过渡。
+  `accessor()` / `createInstanceRaw()` / `createChild()`，取服务只走 typed accessor。
 - `SyncDescriptor::supportsDelayedInstantiation()` 已接入 `createChild`：延迟项只存 descriptor，
   首次 `accessor().get()` 才 `createRaw()`；非延迟项仍在 child 构造期 eager。
 - 所有权：`IDescriptor::destroyRaw` + `Entry::ownsInstance`；child 析构、`clear()`、
   `unregister()`、`unregisterOwner()` 统一走 `releaseOwned()`，descriptor 自有实例不再泄漏。
-- 生产迁移：`Workbench`、`WorkbenchViewContributions`、`BuiltinWorkbenchViews`、
-  `WorkbenchServices`、`ExtensionService` 已改 `accessor().get(...)`；
-  `src/contrib` / `src/toolbox` 的字符串 locator 仍在，转 `IKZ3MF` 收口。
+- 当前构建面：`Workbench`、`WorkbenchViewContributions`、`BuiltinWorkbenchViews`、
+  `WorkbenchServices`、`ExtensionService` 只走 `accessor().get(...)`；公共头不再暴露
+  `getService` / `getServiceUnchecked`。
 - 单测：`tests/test_instantiation.cpp` 覆盖 accessor、`invokeFunction`、父子覆盖/回退、
   eager/delayed descriptor 的创建时机与析构归零；`ps_test_instantiation` 全绿。
-- `src/product/assembly` 仍未接入任何 CMake 目标，且 `AppContext.h` / `SettingsStore.h`
-  已不在主线；三处 accessor 迁移的编译证据转 `IKZ285`。
+- `src/contrib` / `src/toolbox` 的旧 locator 留在未编译、依赖已删头文件的旧业务树里，不恢复旧装配层；
+  接回对应扩展时按当前 typed accessor 改造。
 
 ## 十一、A0-M6 P0 收口对照
 
-| P0 项                           | 覆盖 issue | 当前证据                                                                    | 状态                |
-| ------------------------------- | ---------- | --------------------------------------------------------------------------- | ------------------- |
-| P0-1 平台反向依赖 workbench     | M6a        | `ps_commands` 不链 `ps_workbench`；`platform/**` 已无 workbench include     | 完成                |
-| P0-2 菜单兼任命令元数据         | M6a        | `CommandMetadata` 归 `CommandsRegistry`，`MenuRegistry` 只存菜单项          | 完成                |
-| P0-3 命令 handler/元数据双表    | M6a        | `CommandsRegistry` 唯一 handler 表，`ICommandService` 统一读面              | 完成                |
-| P0-4 字符串服务 locator         | M6e        | minimal/assembly 已迁 `accessor()`；contrib/toolbox 仍用旧 locator          | **部分，转 IKZ3MF** |
-| P0-5 `IViewsService` 自包含     | M6b        | 不 include `ViewRegistry.h` / `ICommands.h`                                 | 完成                |
-| P0-6 `ActivitySpec` 描述字段    | M6b        | 只剩 `id/label/icon/order/provider`                                         | 完成                |
-| P0-7 快捷键按控件类名分流       | M6c        | 改 `editor.multiTab` / `editor.closable` context key                        | 完成                |
-| P0-8 启动按业务标题找面板       | M6c        | 改 `ProductPanelPlacement::raiseAfter` + `Layout::focusByViewId`            | 完成                |
-| P0-9 shell 命令清单在 Workbench | M6c        | 声明迁 `WorkbenchActions.cpp`；`Workbench` 只留 `runShellAction` 路由       | 完成                |
-| P0-10 面板引用诊断丢来源        | M6b        | `PanelReference::source` 保留容器级来源                                     | 完成                |
-| P0-11 主题/状态栏静态与徽标混层 | M6d        | 主题/token 状态归实例，静态入口只转发；QSS 归部件，徽标归 `ActivitybarPart` | 完成                |
+| P0 项                           | 覆盖 issue | 当前证据                                                                                                                   | 状态               |
+| ------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| P0-1 平台反向依赖 workbench     | M6a        | `ps_commands` 不链 `ps_workbench`；`platform/**` 已无 workbench include                                                    | 完成               |
+| P0-2 菜单兼任命令元数据         | M6a        | `CommandMetadata` 归 `CommandsRegistry`，`MenuRegistry` 只存菜单项                                                         | 完成               |
+| P0-3 命令 handler/元数据双表    | M6a        | `CommandsRegistry` 唯一 handler 表，`ICommandService` 统一读面                                                             | 完成               |
+| P0-4 字符串服务 locator         | M6e        | 当前构建面只走 typed accessor，公共头无 `getService` / `getServiceUnchecked`；旧业务树不构建，接回时按 typed accessor 改造 | 完成（当前构建面） |
+| P0-5 `IViewsService` 自包含     | M6b        | 不 include `ViewRegistry.h` / `ICommands.h`                                                                                | 完成               |
+| P0-6 `ActivitySpec` 描述字段    | M6b        | 只剩 `id/label/icon/order/provider`                                                                                        | 完成               |
+| P0-7 快捷键按控件类名分流       | M6c        | 改 `editor.multiTab` / `editor.closable` context key                                                                       | 完成               |
+| P0-8 启动按业务标题找面板       | M6c        | 改 `ProductPanelPlacement::raiseAfter` + `Layout::focusByViewId`                                                           | 完成               |
+| P0-9 shell 命令清单在 Workbench | M6c        | 声明迁 `WorkbenchActions.cpp`；`Workbench` 只留 `runShellAction` 路由                                                      | 完成               |
+| P0-10 面板引用诊断丢来源        | M6b        | `PanelReference::source` 保留容器级来源                                                                                    | 完成               |
+| P0-11 主题/状态栏静态与徽标混层 | M6d        | 主题/token 状态归实例，静态入口只转发；QSS 归部件，徽标归 `ActivitybarPart`                                                | 完成               |
 
-结论：P0 仅 P0-4 仍为部分完成；`IKYTOA` 保持 open，待 `IKZ3MF` / `IKZ285` 收口后再关。
+结论：P0 11 项在当前构建产品面全部完成。旧 `src/contrib` / `src/toolbox` 不参与构建，不以其残留 locator 阻塞 M6。
 
-## 七、A0-M7a 收敛记录（2026-12-01）
+## 十二、A0-M6 P1 去向
+
+M6 的 P1 主题不再单独拆卡。需要继续的跨项目复用与组合根模板由 `A0-M7m` / `A0-M7o` 跟踪；其余项按当前 main 已失效或由 M7 的功能收口覆盖。
+
+## 十三、A0-M7a 收敛记录（2026-12-01）
 
 - 壳贡献归位：`shellContributes()` 作为内置 `core.workbench.shell` 的 contributes，Ribbon 3 页/7 组、diagnostics Activity 不再散落在装配层。
 - 视图声明归位：`BuiltinWorkbenchViews` 进入 `src/minimal/workbench/browser/parts/views`，sidebar/panel 容器与 output/diagnostics 视图由组合根启动时声明。
 - Settings 归位：`SettingsEditorWidget`、`SettingsEditorProvider`、`SettingsContribution` 收到 `src/minimal/workbench/contrib/settings/browser`；`workbench.action.openSettings` 与 `preferences.open` 在 minimal 内闭环。
-- 配置实现：`MinimalConfigurationService` 只服务 minimal 的 `core.settings` 通用组，持久化直接走壳的 `ConfigurationService`；不再经 `SettingsStore` / assembly 适配器。
+- 配置实现：`MinimalConfigurationService` 只服务 minimal 的 `core.settings` 通用组，持久化直接走壳的 `ConfigurationService`。
 - 落盘：`plotscope-minimal` 使用 `QStandardPaths::AppConfigLocation/settings.json`，关窗写窗口/布局/UI 配置，重启恢复；`tests/test_minimal_workbench.cpp` 覆盖。
 - 清理：`ps_bare` / `PS_BUILD_BARE` 死条件、旧 `ps_test_gui_workbench` 目标从工作台构建移除；`--contributions` 输出 owner 并拦业务 owner。

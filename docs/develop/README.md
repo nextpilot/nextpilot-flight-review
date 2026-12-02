@@ -4,18 +4,20 @@
 
 用户使用说明见 [`../manual/`](../manual/README.md)；长期路线见 [`../roadmap/README.md`](../roadmap/README.md)，具体任务在 gitee issue 跟踪，不在仓库写 plan 文件。
 
-| 文档                                                           | 内容                                                                                                             |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [架构概览](architecture.md)                                    | 分层结构、核心抽象、数据流、扩展装配（精简版）                                                                   |
-| [扩展注册与贡献机制](extension-registration.md)                | 模块 = 内置扩展：ExtensionDescription、单一注册表、ExtensionService 激活、contributes 灌面、diag.registries 口径 |
-| [编译与构建](building.md)                                      | 依赖、Qt/Lua 固定、CMake 配置、构建、运行                                                                        |
-| [构建加速](build-acceleration.md)                              | 依赖镜像（nphelper/gitee）、ccache、测试目标裁剪、排查                                                           |
-| [推送前门禁](push-gate.md)                                     | 三档本地检查、与 CI job 的对应、重排/绕过禁令、合并前口径                                                        |
-| [测试](testing.md)                                             | 单元测试、GUI 冒烟、契约测试                                                                                     |
-| [协议规范](../../src/contrib/protocol/common/protocol/SPEC.md) | psproto v3 语义权威（速览见同目录 README）                                                                       |
-| [uischema 语法](uischema-syntax.md)                            | 属性/表单 schema 的字段语法与渲染约定                                                                            |
-| [持久化与会话恢复](persistence.md)                             | 三分法判据、状态 hub 契约、三份文件格式、恢复档位、与意图层分工                                                  |
-| [绘图后端对比](plot-backends-benchmark.md)                     | 自绘 vs QCustomPlot/Qwt 等后端的性能与功能结论（fastplot 选型依据）                                              |
+| 文档                                                           | 内容                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [架构概览](architecture.md)                                    | 分层结构、核心抽象、数据流、扩展装配（精简版）                      |
+| [工作台与扩展边界](workbench-first.md)                         | 当前 minimal 产品、构建边界、接回扩展的步骤                         |
+| [src 目录](src-layout.md)                                      | 当前 `base / platform / workbench / code` 物理布局与产物            |
+| [扩展注册与贡献机制](extension-registration.md)                | 内置/外部扩展、ExtensionService 激活、contributes 接入面            |
+| [编译与构建](building.md)                                      | 依赖、Qt/Lua 固定、CMake 配置、构建、运行                           |
+| [构建加速](build-acceleration.md)                              | 依赖镜像（nphelper/gitee）、ccache、测试目标裁剪、排查              |
+| [推送前门禁](push-gate.md)                                     | 三档本地检查、与 CI job 的对应、重排/绕过禁令、合并前口径           |
+| [测试](testing.md)                                             | 单元测试、GUI 冒烟、契约测试                                        |
+| [协议规范](../../src/contrib/protocol/common/protocol/SPEC.md) | psproto v3 语义权威（速览见同目录 README）                          |
+| [uischema 语法](uischema-syntax.md)                            | 属性/表单 schema 的字段语法与渲染约定                               |
+| [持久化与会话恢复](persistence.md)                             | 三分法判据、状态 hub 契约、三份文件格式、恢复档位、与意图层分工     |
+| [绘图后端对比](plot-backends-benchmark.md)                     | 自绘 vs QCustomPlot/Qwt 等后端的性能与功能结论（fastplot 选型依据） |
 
 ## 先看哪篇
 
