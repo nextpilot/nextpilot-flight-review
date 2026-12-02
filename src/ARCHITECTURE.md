@@ -639,6 +639,12 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 标准内置（shell/builtinViews/Settings/files）集中在 `BuiltinExtensions.cpp`；产品入口只给
 `ProductConfiguration`，defaultPanels 由入口按产品身份写入；新增内置功能只改对应清单。
 
+`src/contrib/scripting` 不是内置扩展，是普通 workbench contribution：在自己的 TU 里用
+`registerWorkbenchContribution2("core.scripting", ...)` 做进程级登记，`initialize()` 里声明
+`script.lua` customEditor 并注册 `IEditorProvider`。`plotscope-minimal` 不链它；`plotscope`
+产品目标复用同一份 `gui_main.cpp`，只在链接面多链 `ps_contrib_scripting`。入口不 include
+scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支。
+
 - 工作区根来自 `ProductConfiguration::workspaceFolder`；minimal 入口按 VSCode 的位置参数
   语义把 `plotscope-minimal <folder>` 写进去，缺省当前目录。
 - File Explorer 用 `QFileSystemModel` + `QTreeView`；双击文件时用 `QMimeDatabase` 构造

@@ -189,6 +189,13 @@ if(PS_WORKBENCH_ONLY)
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON)
     add_test(NAME ps_file_explorer COMMAND ps_test_file_explorer)
+
+    # scripting 作为普通 Workbench Contribution：LuaEngine commands 通道 + 沙箱白名单。
+    add_executable(ps_test_lua_engine_workbench test_lua_engine_workbench.cpp)
+    target_link_libraries(ps_test_lua_engine_workbench PRIVATE ps_contrib_scripting ps_commands Qt6::Core)
+    set_target_properties(ps_test_lua_engine_workbench PROPERTIES AUTOMOC ON)
+    add_test(NAME ps_lua_engine_workbench COMMAND ps_test_lua_engine_workbench)
+    set_tests_properties(ps_lua_engine_workbench PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     set_tests_properties(ps_file_explorer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # Windows：工作台测试里 ps_editor_part 链 ps_gui，需要 ads.dll 与 Qt DLL；

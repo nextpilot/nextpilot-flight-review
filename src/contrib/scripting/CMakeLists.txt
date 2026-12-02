@@ -1,55 +1,24 @@
-find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
-# Lua 走仓库内的 3rdparty/lua（源码编库，目标 lua::lua）：
-# 路径由主工程顶层的 PS_THIRDPARTY_DIR 统一给出，和平台、deps/ 布局都无关。
-if(NOT TARGET lua)
+if(NOT TARGET lua::lua)
     message(FATAL_ERROR "缺少 lua::lua 目标：主工程 CMakeLists.txt 需要先引入 3rdparty/lua")
 endif()
 
-# 把 12 个内置过滤器的 Luau 源内嵌进二进制（raw string），无运行时文件/Qt resource 依赖。
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/builtin_filters.luau" BUNDLED_FILTERS_LUA)
-configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/resources/BundledFilters.cpp.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/BundledFilters.cpp"
-    @ONLY
-)
-
-# OBJECT 库：保证自注册 TU 一定参与链接（见 data/CMakeLists.txt 的说明）。
+# 普通 Workbench Contribution：只保留 Lua 编辑器与 LuaEngine。
+# 旧 batch/python/filter/marker/transform 业务文件不参与本 target。
 add_library(ps_contrib_scripting OBJECT
-    ScriptModule.cpp
+    ScriptingContribution.cpp
+    ScriptingContribution.h
+    LuaEditorProvider.cpp
+    LuaEditorProvider.h
+    LuaEditorWidget.cpp
+    LuaEditorWidget.h
     LuaEngine.cpp
-    BatchRunner.cpp
-    PythonBridge.cpp
-    PythonHandler.cpp
-    FilterEngine.cpp
-    FilterCatalogue.cpp
-    MarkerEngine.cpp
-    TransformEvaluator.cpp
-    LuaScriptLibrary.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/BundledFilters.cpp
-    ScriptModule.h
     LuaEngine.h
-    BatchRunner.h
-    PythonBridge.h
-    PythonHandler.h
-    FilterEngine.h
-    FilterCatalogue.h
-    MarkerEngine.h
-    TransformEvaluator.h
-    LuaScriptLibrary.h
 )
-target_include_directories(ps_contrib_scripting PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_contrib_scripting PUBLIC ps_workbench_actions ps_context lua::lua Qt6::Core PRIVATE ps_minimal ${CMAKE_DL_LIBS})
+target_include_directories(ps_contrib_scripting PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src/contrib/common/intent/include
+)
+target_link_libraries(ps_contrib_scripting PUBLIC ps_minimal lua::lua Qt6::Widgets Qt6::Core)
 set_target_properties(ps_contrib_scripting PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
-
-# Python 桥模块内嵌 qrc：运行时解压到临时目录，PYTHONPATH 指过去（python -m 启动）。
-qt_add_resources(ps_contrib_scripting "ps_python_bridge"
-    PREFIX "/script"
-    BASE resources
-    FILES resources/nextpilot_bridge.py
-)
-
-# 呈现层（工作台停靠面板的 QWidget 实现）：单独一个产物，
-# 只被 GUI 与 GUI 测试链接——headless（CLI）不碰 Widgets。
-# 见 gui/CMakeLists.txt 的说明。
-add_subdirectory(gui)

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ScriptFacade.h"
 #include "Result.h"
+#include "commands/ICommandService.h"
 
 #include <QJsonObject>
 #include <QSet>
@@ -17,9 +17,8 @@ class QEventLoop;
 
 namespace nextpilot::plotscope::script {
 
-// Lua 引擎：封装 Lua VM，把 ScriptFacade 注入为全局对象 app（ps 为兼容别名）。
-// 脚本可经 app.call(op, params) 操作整个应用（意图 + view action 智能路由），
-// 类似 CLI；但拿不到 QWidget 或模块内部指针，仍保持 headless-safe。
+// Lua 引擎：封装 Lua VM，把命令服务注入为全局对象 app（ps 为兼容别名）。
+// 脚本经 app.call(op, params) 走 vscode.commands；不碰 QWidget 或模块内部指针。
 class LuaEngine
 {
 public:
@@ -35,7 +34,7 @@ public:
             m_sink(msg);
     }
 
-    explicit LuaEngine(nextpilot::plotscope::context::ScriptFacade &facade);
+    explicit LuaEngine(nextpilot::plotscope::commands::ICommandService &commands);
     ~LuaEngine();
 
     LuaEngine(const LuaEngine &) = delete;
@@ -50,6 +49,9 @@ public:
     // 指标出口——批量汇总表的数据源（2.4.1）。
     nextpilot::plotscope::foundation::Result<QVariant>
     runStringResult(const QByteArray &source, const QString &chunkName = QStringLiteral("=script"));
+
+    // VSCode commands.executeCommand 对位：脚本 app.call 的唯一执行通道。
+    nextpilot::plotscope::foundation::Result<QVariant> executeCommand(const QString &id, const QVariantMap &args);
 
     // 执行脚本文件。
     nextpilot::plotscope::foundation::Result<void> runFile(const QString &path);
@@ -101,6 +103,7 @@ public:
 
 private:
     lua_State *m_lua = nullptr;
+    nextpilot::plotscope::commands::ICommandService *m_commands = nullptr;
     OutputSink m_sink;
 
     // 调试器状态（runStringDebug 执行期有效）

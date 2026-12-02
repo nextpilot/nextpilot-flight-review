@@ -1,7 +1,4 @@
 #include "LuaEngine.h"
-#include "Intent.h"
-
-#include "ScriptFacade.h"
 
 extern "C" {
 #include <lua.h>
@@ -21,23 +18,28 @@ extern "C" {
 
 #include "ErrorCodes.h"
 using namespace nextpilot::plotscope::foundation;
-using namespace nextpilot::plotscope::dataset;
-using namespace nextpilot::plotscope::intent;
-using namespace nextpilot::plotscope::context;
 
 namespace nextpilot::plotscope::script {
 
-// 门面指针在 registry 中的 key。脚本拿不到它，只有 C 回调能取。
-static const char *kFacadeKey = "ps.script.facade";
 // 引擎指针在 registry 中的 key：print/app.log 输出经它路由到 sink（REPL）。
 static const char *kEngineKey = "ps.script.engine";
 
-static ScriptFacade *facadeOf(lua_State *L)
+// 沙箱白名单：base / string / table / math；io/os/package/debug/coroutine 不打开，
+// dofile/loadfile 置 nil。脚本拿不到文件系统、进程和环境。
+static void openSandboxLibs(lua_State *L)
 {
-    lua_getfield(L, LUA_REGISTRYINDEX, kFacadeKey);
-    auto *f = static_cast<ScriptFacade *>(lua_touserdata(L, -1));
+    luaL_requiref(L, "_G", luaopen_base, 1);
     lua_pop(L, 1);
-    return f;
+    luaL_requiref(L, "string", luaopen_string, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, "table", luaopen_table, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, "math", luaopen_math, 1);
+    lua_pop(L, 1);
+    lua_pushnil(L);
+    lua_setglobal(L, "dofile");
+    lua_pushnil(L);
+    lua_setglobal(L, "loadfile");
 }
 
 static LuaEngine *engineOf(lua_State *L)
@@ -205,9 +207,9 @@ static int l_print(lua_State *L)
 // app.call(op, params?) -> result（统一入口，意图 + view action 智能路由）
 static int l_app_call(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "应用门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     const QString op = QString::fromUtf8(luaL_checkstring(L, 1));
     QVariantMap params;
     if (lua_gettop(L) >= 2 && lua_istable(L, 2))
@@ -216,7 +218,7 @@ static int l_app_call(lua_State *L)
         if (pv.typeId() == QMetaType::QVariantMap)
             params = pv.toMap();
     }
-    Result<QVariant> r = f->callAny(op, params);
+    Result<QVariant> r = e->executeCommand(op, params);
     if (!r)
         return luaL_error(L, "app.call(%s) 失败[%s]: %s", qPrintable(op), qPrintable(r.error().code),
                           qPrintable(r.error().message));
@@ -227,56 +229,15 @@ static int l_app_call(lua_State *L)
 // app.view(id, params?) -> result（只走 view action 通道，语义更明确）
 static int l_app_view(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "应用门面不可用");
-    const QString id = QString::fromUtf8(luaL_checkstring(L, 1));
-    QVariantMap params;
-    if (lua_gettop(L) >= 2 && lua_istable(L, 2))
-    {
-        const QVariant pv = readVariant(L, 2);
-        if (pv.typeId() == QMetaType::QVariantMap)
-            params = pv.toMap();
-    }
-    Result<QVariant> r = f->callView(id, params);
-    if (!r)
-        return luaL_error(L, "app.view(%s) 失败[%s]: %s", qPrintable(id), qPrintable(r.error().code),
-                          qPrintable(r.error().message));
-    pushVariant(L, r.value());
-    return 1;
+    return luaL_error(L, "app.view 需要 GUI view action；当前脚本引擎只接 commands.executeCommand");
 }
 
-// ps.data.load(path, format?) -> dataset id
-static int l_data_load(lua_State *L)
-{
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
-    const char *path = luaL_checkstring(L, 1);
-    const char *fmt = luaL_optstring(L, 2, "csv");
-    std::optional<DatasetId> stableId;
-    if (lua_gettop(L) >= 3 && !lua_isnil(L, 3))
-        stableId = static_cast<DatasetId>(luaL_checkinteger(L, 3));
-    Result<DatasetId> r = f->loadDataset(QString::fromUtf8(path), QString::fromUtf8(fmt), stableId);
-    if (!r)
-        return luaL_error(L, "data.load 失败[%s]: %s", qPrintable(r.error().code), qPrintable(r.error().message));
-    lua_pushinteger(L, r.value());
-    return 1;
-}
+// ps.data.load / ps.plot.render 已归 toolbox 的数据/绘图层；scripting 只保留 commands 通道。
+static int l_data_load(lua_State *L) { return luaL_error(L, "data.load 由 toolbox 提供，scripting 不直连 Dataset"); }
 
-// ps.plot.render(dataset, channel?) -> PlotSpec table
 static int l_plot_render(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
-    const lua_Integer id = luaL_checkinteger(L, 1);
-    const char *channel = luaL_optstring(L, 2, "");
-    Result<QVariantMap> r = f->renderPlot(static_cast<DatasetId>(id), QString::fromUtf8(channel));
-    if (!r)
-        return luaL_error(L, "plot.render 失败[%s]: %s", qPrintable(r.error().code), qPrintable(r.error().message));
-    pushVariant(L, r.value());
-    return 1;
+    return luaL_error(L, "plot.render 由 toolbox 提供，scripting 不直连 Dataset");
 }
 
 // ===== py.*：全部经 script.py.* 意图路由到 ScriptModule
@@ -285,13 +246,13 @@ static int l_plot_render(lua_State *L)
 // py.eval(code) -> 值
 static int l_py_eval(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     const QString code = QString::fromUtf8(luaL_checkstring(L, 1));
     QVariantMap params;
     params.insert(QStringLiteral("code"), code);
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.eval"), params);
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.eval"), params);
     if (!r)
         return luaL_error(L, "py.eval 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -301,15 +262,15 @@ static int l_py_eval(lua_State *L)
 // py.exec(source, dataset?) -> {value, out, new, rows}（dataset 给定时注入 ds）
 static int l_py_exec(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     const QString source = QString::fromUtf8(luaL_checkstring(L, 1));
     QVariantMap params;
     params.insert(QStringLiteral("source"), source);
     if (lua_gettop(L) >= 2 && !lua_isnil(L, 2))
         params.insert(QStringLiteral("dataset"), lua_tointeger(L, 2));
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.exec"), params);
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.exec"), params);
     if (!r)
         return luaL_error(L, "py.exec 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -319,10 +280,10 @@ static int l_py_exec(lua_State *L)
 // py.status() -> {available, interpreter, running}
 static int l_py_status(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.status"), QVariantMap());
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.status"), QVariantMap());
     if (!r)
         return luaL_error(L, "py.status 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -332,15 +293,15 @@ static int l_py_status(lua_State *L)
 // py.push(dataset, column, name?) -> {rows, name}（单列推给 Python 全局）
 static int l_py_push(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     QVariantMap params;
     params.insert(QStringLiteral("dataset"), luaL_checkinteger(L, 1));
     params.insert(QStringLiteral("column"), QString::fromUtf8(luaL_checkstring(L, 2)));
     if (lua_gettop(L) >= 3 && !lua_isnil(L, 3))
         params.insert(QStringLiteral("name"), QString::fromUtf8(luaL_checkstring(L, 3)));
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.push"), params);
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.push"), params);
     if (!r)
         return luaL_error(L, "py.push 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -350,14 +311,14 @@ static int l_py_push(lua_State *L)
 // py.pull(name, wantValues?) -> {rows, mean, values?}（数组回传 Lua 表）
 static int l_py_pull(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     QVariantMap params;
     params.insert(QStringLiteral("name"), QString::fromUtf8(luaL_checkstring(L, 1)));
     if (lua_gettop(L) >= 2)
         params.insert(QStringLiteral("want_values"), lua_toboolean(L, 2) != 0);
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.pull"), params);
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.pull"), params);
     if (!r)
         return luaL_error(L, "py.pull 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -367,13 +328,13 @@ static int l_py_pull(lua_State *L)
 // py.writeback(dataset?, ...) -> {dataset=v2 id, rows}；列集经意图参数可选（v1 缺省全部写回列）
 static int l_py_writeback(lua_State *L)
 {
-    ScriptFacade *f = facadeOf(L);
-    if (!f)
-        return luaL_error(L, "脚本门面不可用");
+    LuaEngine *e = engineOf(L);
+    if (!e)
+        return luaL_error(L, "脚本引擎不可用");
     QVariantMap params;
     if (lua_gettop(L) >= 1 && !lua_isnil(L, 1))
         params.insert(QStringLiteral("dataset"), lua_tointeger(L, 1));
-    Result<QVariant> r = f->callAny(QStringLiteral("script.py.writeback"), params);
+    Result<QVariant> r = e->executeCommand(QStringLiteral("script.py.writeback"), params);
     if (!r)
         return luaL_error(L, "py.writeback 失败: %s", qPrintable(r.error().message));
     pushVariant(L, r.value());
@@ -631,17 +592,14 @@ Result<QVariant> LuaEngine::debugEvaluate(const QString &source)
 
 // ===== 常规执行 =====
 
-LuaEngine::LuaEngine(ScriptFacade &facade)
+LuaEngine::LuaEngine(nextpilot::plotscope::commands::ICommandService &commands) : m_commands(&commands)
 {
     m_lua = luaL_newstate();
     if (!m_lua)
         return;
-    luaL_openlibs(m_lua);
+    openSandboxLibs(m_lua);
 
-    // 门面存 registry，脚本脚本本身拿不到指针。
-    lua_pushlightuserdata(m_lua, &facade);
-    lua_setfield(m_lua, LUA_REGISTRYINDEX, kFacadeKey);
-    // 引擎指针同理：print/app.log 的 C 回调经它找到输出 sink。
+    // 引擎指针存 registry：print/app.call 的 C 回调经它找到输出 sink 与命令服务。
     lua_pushlightuserdata(m_lua, this);
     lua_setfield(m_lua, LUA_REGISTRYINDEX, kEngineKey);
 
@@ -656,6 +614,13 @@ LuaEngine::~LuaEngine()
 {
     if (m_lua)
         lua_close(m_lua);
+}
+
+Result<QVariant> LuaEngine::executeCommand(const QString &id, const QVariantMap &args)
+{
+    if (!m_commands)
+        return fail(err::Unsupported, QStringLiteral("命令服务不可用"));
+    return m_commands->executeCommand(id, args);
 }
 
 Result<void> LuaEngine::runString(const QByteArray &source, const QString &chunkName)
@@ -840,7 +805,7 @@ LuaTransform::LuaTransform(const QByteArray &source, const QJsonObject &params, 
         m_error = QStringLiteral("Lua 状态创建失败");
         return;
     }
-    luaL_openlibs(m_lua);
+    openSandboxLibs(m_lua);
 
     // 加载用户源码。约定 transform(x, ctx) 函数；未提供则把源码当表达式。
     // 先尝试原样加载（源码里定义 transform 函数）。

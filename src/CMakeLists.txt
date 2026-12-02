@@ -213,7 +213,6 @@ else()
 add_subdirectory(contrib/common)
 add_subdirectory(contrib/dataset)
 add_subdirectory(contrib/plotting)
-add_subdirectory(contrib/scripting)
 add_subdirectory(contrib/protocol)
 add_subdirectory(contrib/analysis)
 add_subdirectory(contrib/workspace)
@@ -275,8 +274,25 @@ target_compile_features(ps_minimal INTERFACE cxx_std_17)
 # 扩展示例：只依赖 ps_minimal 的公开面，不链任何业务模块；不产出独立产品二进制。
 add_subdirectory(contrib/examples/hello)
 
+# scripting 是普通 Workbench Contribution：随产品目标链接，不进 minimal 闭包。
+# 工作台模式也编它，便于单独验收 Lua 编辑器；不链接到 plotscope-minimal。
+add_subdirectory(contrib/scripting)
+
+
 # 最小发行体入口只依赖 minimal 自身：产品入口在 minimal/code（GUI/CLI 两个 target），顶层 code/ 已删除。
 add_subdirectory(minimal/code)
+
+# 产品目标：复用 minimal 的唯一入口 gui_main.cpp，只多链接 scripting contribution。
+# 不新增 main、不新增组合根；入口的产品身份仍是 minimal spec，产品差异只在链接面。
+if(TARGET ps_contrib_scripting)
+    add_executable(plotscope ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/gui_main.cpp)
+    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_minimal ps_gui ps_gui_theme ps_base_browser)
+    set_target_properties(plotscope PROPERTIES AUTOMOC ON)
+    add_test(NAME plotscope_contributions COMMAND plotscope --contributions)
+    set_tests_properties(plotscope_contributions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_test(NAME plotscope_smoke COMMAND plotscope --smoke)
+    set_tests_properties(plotscope_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
 # 空工作台独立产物：只链 ps_gui + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
 # 装配层工具 / 基准产物（可链模块与工具箱）——工作台模式下业务模块不存在，bench 无从链接，
 # 同样不进构建；接入扩展时随最后一个模块一起回来。
