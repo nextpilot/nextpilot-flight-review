@@ -165,6 +165,8 @@ endif()
 add_subdirectory(minimal/platform/contextkey)
 add_subdirectory(minimal/platform/keybinding)
 add_subdirectory(minimal/platform/commands)
+# 菜单标识与注册（MenuId / MenuRegistry）：源与构建定义同处 platform/actions/common。
+add_subdirectory(minimal/platform/actions)
 
 # schema 契约与渲染：ParamSpec metadata -> FormSchema -> QWidget。
 add_subdirectory(minimal/platform/theme)
