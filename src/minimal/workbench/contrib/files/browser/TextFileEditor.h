@@ -25,7 +25,7 @@ public:
     bool load();
     bool save();
     void setDirtyCallback(std::function<void(bool)> callback);
-    // 落盘后回调：provider 据此把共享模型与同资源的其它视图一起清脏。
+    // 落盘后回调：provider 据此把共享模型与同资源的其它视图一起清脏（保存的唯一通知口）。
     void setSavedCallback(std::function<void()> callback);
 
     // 由共享模型重置本视图（不动脏态归属，也不触发编辑回调）。

@@ -166,17 +166,20 @@ QWidget *TextEditorProvider::createView(const std::shared_ptr<nextpilot::plotsco
     else
         editor->applyUnavailable(input->unavailable());
     wireDirtyCallback(editor);
-    // 视图 Ctrl+S 落盘后：共享模型与同资源的其它视图一起清脏。
+    // 视图 Ctrl+S 落盘后：共享模型与同资源的其它视图一起清脏（保存的唯一通知口）。
     editor->setSavedCallback([this, editor]() {
-        if (TextFileInput *input = inputFor(editor->resourceRef()))
-        {
-            input->setText(editor->toPlainText());
-            input->setDirty(false);
-        }
+        TextFileInput *input = inputFor(editor->resourceRef());
+        if (input == nullptr)
+            return;
+        input->setText(editor->toPlainText());
+        input->setDirty(false);
+        // 刚编辑就保存时防抖可能还没到点，先补一次对齐，其它视图才会拿到落盘内容。
+        if (m_pendingKey == refKeyOf(editor->resourceRef()))
+            flushSync();
         for (const auto &widget : m_widgets.value(refKeyOf(editor->resourceRef())))
             if (!widget.isNull() && widget != editor)
                 widget->markSaved();
-        emitDirty();
+        // 脏态广播由 input->setDirty 一处发出，这里不再重复 emit。
     });
     editor->setModelDirty(input->isDirty());
     m_widgets[key].append(editor);
@@ -216,7 +219,7 @@ bool TextEditorProvider::save(const ResourceRef &ref)
     for (const auto &widget : m_widgets.value(refKeyOf(ref)))
         if (!widget.isNull())
             widget->markSaved();
-    emitDirty();
+    // 脏态广播由 input->save() 内的 setDirty 一处发出，这里不再重复 emit。
     return true;
 }
 

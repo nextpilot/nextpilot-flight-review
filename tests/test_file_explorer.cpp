@@ -199,7 +199,10 @@ int main(int argc, char **argv)
             second->setPlainText(QStringLiteral("b2\n"));
             CHECK(provider.isDirty());
 
+            // 保存只走一条通知链：单次保存只广播一次脏态。
+            const int beforeSave = dirtyEvents.size();
             CHECK(first->save());
+            CHECK(dirtyEvents.size() == beforeSave + 1);
             CHECK(provider.isDirty());
             CHECK(!dirtyEvents.isEmpty() && dirtyEvents.last());
             CHECK(second->save());

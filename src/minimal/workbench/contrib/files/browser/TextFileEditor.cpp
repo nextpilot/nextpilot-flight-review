@@ -75,8 +75,7 @@ bool TextFileEditor::save()
     if (!file.commit())
         return false;
     markSaved();
-    if (m_dirtyCallback)
-        m_dirtyCallback(false);
+    // 保存只走一条通知链：脏态广播与其它视图清脏统一由 provider 在 savedCallback 里做。
     if (m_savedCallback)
         m_savedCallback();
     return true;
