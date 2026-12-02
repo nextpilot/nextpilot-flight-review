@@ -12,9 +12,9 @@
 | 新增 Contribution / Extension | [扩展注册与贡献机制](extension-registration.md)                                                                      |
 | 加设置、状态、会话恢复        | [持久化与会话恢复](persistence.md)                                                                                   |
 | 写 uischema 表单              | [uischema 语法](uischema-syntax.md)                                                                                  |
-| 跑数据层基准、看回归          | [数据层性能基线](data-layer-benchmark.md)                                                                            |
-| 起新名字、查 VSCode 对位      | [VSCode 命名对位表](vscode-alignment.md)                                                                             |
 | 读协议语义                    | [`../../src/contrib/protocol/common/protocol/SPEC.md`](../../src/contrib/protocol/common/protocol/SPEC.md)           |
+
+性能基线、VSCode 命名对位和方案对比属于设计参考，见 [`../design/README.md`](../design/README.md)，不放开发步骤。
 
 ## 阅读顺序
 
