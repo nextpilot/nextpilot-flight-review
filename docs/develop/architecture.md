@@ -43,15 +43,7 @@ gui_main
 
 设置链路：owner 只声明 configuration 属性；`ConfigurationService` 合并默认值、用户值和 workspace 值并落盘；`SettingsEditorProvider` 只渲染和写回，不持有产品策略。
 
-## 三类功能单元
-
-| 类别                   | 登记                            | 清单                                                        | 位置                                         |
-| ---------------------- | ------------------------------- | ----------------------------------------------------------- | -------------------------------------------- |
-| Workbench Contribution | `registerWorkbenchContribution` | 无                                                          | `src/contrib/<包>`                           |
-| 官方内置 Extension     | `registerBuiltinExtension`      | `ExtensionDescription` + `contributes` + `activationEvents` | `src/toolbox/<领域>`、`src/minimal` 自带功能 |
-| 第三方 Extension       | `registerExtension`             | `package.json` + 动态库                                     | `src/plugin/<id>`，规划中                    |
-
-三类不混用。具体声明面、生命周期和 `contributes` 绑定表见[扩展注册与贡献机制](extension-registration.md)。
+功能单元分 Workbench Contribution、官方内置 Extension 和第三方 Extension 三类。登记面、清单和生命周期见[扩展注册与贡献机制](extension-registration.md)，这里不再重复。
 
 ## 核心约定
 
@@ -60,7 +52,3 @@ gui_main
 - **编辑器**：中央区按 `IEditorProvider` + `ResourceRef` 接入；内置文本编辑器只做查看、修改、保存，不做 LSP、补全、符号表。
 - **产品身份**：只来自 `ProductConfiguration`；壳内无产品常量、无产品分支。
 - **可见性**：`when` 表达式固定在 Shell / Panel / View 三层，另加 overlay。
-
-## 当前构建
-
-`PS_WORKBENCH_ONLY=ON` 是唯一支持的构建面：编 `src/minimal`、`src/contrib/scripting` 和 `src/contrib/examples/hello`，跳过其余业务包与 `src/toolbox`。`plotscope-minimal` 的链接闭包零 `ps_contrib_*`；`plotscope` 复用同一入口，只多链 `ps_contrib_scripting`。

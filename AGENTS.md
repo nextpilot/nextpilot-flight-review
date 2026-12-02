@@ -19,7 +19,7 @@
 仓库为**单一工程**：`src/` 即 PlotScope 本体；更早的历史在 legacy-v1/v2/v3 存档分支（冻结）。
 
 - 人类文档入口：`src/README.md`
-- 目录归属、依赖与机制设计：`docs/design/architecture-design.md`（唯一权威）
+- 目录归属、依赖与机制设计：架构设计记录 §11（唯一权威）
 - 构建：仓库顶层 `CMakeLists.txt`（project PlotScope）
 - 测试：根 `tests/`（`ctest`，fixture 在 `tests/fixture/`）
 - Rust 内核：`src/contrib/data/common/dataset/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
@@ -42,7 +42,7 @@
 ## 3. 文档边界
 
 - `src/README.md`：给人看的入口，目录、扩展类别、构建入口与阅读顺序。
-- `docs/design/architecture-design.md`：目录归属、依赖矩阵、机制设计与决策记录；§11 是逐目录唯一权威。
+- 架构设计记录：目录归属、依赖矩阵、机制设计与决策记录；§11 是逐目录唯一权威。
 - `docs/roadmap/`：长期规划与里程碑设计文档；**任务 plan 不写仓库文件**，一律建 gitee issue 跟踪。
 - `docs/manual/`：用户手册；`docs/develop/`：开发指南；给人看的文档去 AI 腔、只写事实。
 - 任何架构边界变化先改文档，再改代码；不能只改文档不改边界，也不能只改代码不改文档。
@@ -72,7 +72,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 - **阶段即模式**：`--stage develop` 本地手动，`commit` 对应 pre-commit，`push` 对应 pre-push，`ci` 对应 CI；不再有独立档位。
 - **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；本地手动跑默认 `scope=worktree`，可用 `--scope <rev>` 指定。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。
 - **启用 hook**：`python3 tools/setup/setup.py install` 在仓库存在 `.githooks` 时自动注册；`python3 tools/setup/setup.py mount` 只注册 hook，状态用 `check` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
-- 改动符合 `docs/design/architecture-design.md` 的目录、依赖与层级边界；新增 include 不跨越依赖矩阵；UI 遵守主题硬约束。
+- 改动符合架构设计记录 §11 的目录、依赖与层级边界；新增 include 不跨越依赖矩阵；UI 遵守主题硬约束。
 - 新模块/扩展有对应测试；改 UI 做 GUI 冒烟。
 - **三条硬禁令**：不整文件重排；不放宽门禁换绿（不改断言、删测试、加 `#ifdef` 绕守卫、调 `.clang-tidy` 白名单）；不用 `--no-verify`、不 force-push `main`。
 - **CI 绿 ≠ 可合**：主线合并前还要本地 `--stage ci`（含合并后状态）+ PR 最后一轮 CI 绿 + 四步门禁 + owner 点头。

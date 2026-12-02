@@ -63,7 +63,7 @@ function(ps_enable_pch target)
                 "         跑 python tools/setup/setup.py install 生成含 sloppiness 的 ccache.conf；\n"
                 "         或 export CCACHE_SLOPPINESS=pch_defines,time_macros 后重新 configure；\n"
                 "         或 -DPS_USE_CCACHE=OFF 只留 PCH。\n"
-                "       实测数据见 docs/develop/build-acceleration.md。")
+                "       实测数据见构建加速文档。")
         endif()
         message(STATUS "[pch] ${target} 已启用 PCH（ccache sloppiness 已放行 pch_defines）")
     else()

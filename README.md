@@ -101,7 +101,7 @@ src/
 - 从 main 切分支，PR 合入，rebase 不 squash。
 - 一个 issue 做一件事，对应一个 PR。
 - PR 触发 AI 评审，阻断项处理完再请求合并。
-- 动手前读 [AGENTS.md](AGENTS.md) 与 [`docs/design/architecture-design.md`](docs/design/architecture-design.md)。
+- 动手前读 [AGENTS.md](AGENTS.md) 与架构设计记录。
 
 ## 许可与致谢
 

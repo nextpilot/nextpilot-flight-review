@@ -195,19 +195,16 @@ ccache、PCH、Ninja 的默认值和取舍见[构建加速](build-acceleration.m
 
 改法三选一：`-D<VAR>=<VALUE>` 一次性、改 `CMakePresets.json` 长期、`cmake --preset <name> --fresh` 推倒重配。
 
-| 变量                | 默认                          | 说明                                                                   |
-| ------------------- | ----------------------------- | ---------------------------------------------------------------------- |
-| `CMAKE_BUILD_TYPE`  | `Release`                     | `Release` / `Debug` / `RelWithDebInfo`；Debug 才暴露断言与未初始化问题 |
-| `PS_BUILD_TESTS`    | `ON`                          | 关掉只编主程序                                                         |
-| `PS_USE_CCACHE`     | `ON`                          | 编译缓存                                                               |
-| `PS_REQUIRE_CCACHE` | Linux `ON`，Windows `OFF`     | 缓存不可用即失败                                                       |
-| `PS_USE_PCH`        | `OFF`                         | 预编译头                                                               |
-| `PS_DEPS_FETCH`     | `ON`                          | 缺 zlib / sqlite3 / nanoarrow 时构建期拉源码编静态库                   |
-| `PS_DEPS_ROOT`      | `~/.ps-deps`                  | 环境根（工具链 / bin / caches）；`-D` 优先，其次环境变量               |
-| `PS_LIBS_PREFIX`    | 空                            | 预编译 zlib / sqlite3 / zstd / lz4 前缀；只认 `-D`                     |
-| `CCACHE_DIR`        | `$PS_DEPS_ROOT/caches/ccache` | ccache 缓存目录；`-D` 优先，其次环境变量                               |
-| `PS_QT_DIR`         | 自动发现                      | Qt 前缀；指定后写入 `CMakeCache.txt`                                   |
-| `PS_DEPLOY_QT`      | `ON`                          | Windows：构建后 `windeployqt` 拷 DLL                                   |
+| 变量               | 默认                          | 说明                                                                   |
+| ------------------ | ----------------------------- | ---------------------------------------------------------------------- |
+| `CMAKE_BUILD_TYPE` | `Release`                     | `Release` / `Debug` / `RelWithDebInfo`；Debug 才暴露断言与未初始化问题 |
+| `PS_BUILD_TESTS`   | `ON`                          | 关掉只编主程序                                                         |
+| `PS_DEPS_FETCH`    | `ON`                          | 缺 zlib / sqlite3 / nanoarrow 时构建期拉源码编静态库                   |
+| `PS_DEPS_ROOT`     | `~/.ps-deps`                  | 环境根（工具链 / bin / caches）；`-D` 优先，其次环境变量               |
+| `PS_LIBS_PREFIX`   | 空                            | 预编译 zlib / sqlite3 / zstd / lz4 前缀；只认 `-D`                     |
+| `CCACHE_DIR`       | `$PS_DEPS_ROOT/caches/ccache` | ccache 缓存目录；`-D` 优先，其次环境变量                               |
+| `PS_QT_DIR`        | 自动发现                      | Qt 前缀；指定后写入 `CMakeCache.txt`                                   |
+| `PS_DEPLOY_QT`     | `ON`                          | Windows：构建后 `windeployqt` 拷 DLL                                   |
 
 取值优先级：命令行 `-D` > `CMakePresets.json` 的 `cacheVariables` > 代码里的默认值。preset 只是"一组默认 -D"，`cmake --preset fast -DPS_BUILD_TESTS=ON` 仍然编测试；要连 preset 一起丢掉用 `--fresh`。
 
