@@ -1,7 +1,7 @@
 # LayerContractGuard.cmake —— configure 期扫描全层依赖方向，违规直接报错。
 #
 # 契约真源是 tools/ci/architecture_contract.py（经 ArchitectureContract.cmake 加载）；
-# docs/design/architecture-design.md §11 是给人读的同一份规则的说明。本守卫只做静态可判定的两件事，
+# docs/design/architecture.md §11 是给人读的同一份规则的说明。本守卫只做静态可判定的两件事，
 # 宁可漏报不可误报：
 #   1. 层级倒挂：上层依赖下层是合法方向，下层依赖上层 FATAL
 #   2. 同层横向：module↔module、ext↔module、ext↔ext FATAL

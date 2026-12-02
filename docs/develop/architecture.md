@@ -1,6 +1,6 @@
 # 架构
 
-本文只说明当前可构建系统的结构和边界，不写设计史。新增功能的接入步骤见[扩展注册与贡献机制](extension-registration.md)；完整目录归属、依赖矩阵和设计决策见[架构设计记录](../design/architecture-design.md)。
+本文只说明当前可构建系统的结构和边界，不写设计史。新增功能的接入步骤见[扩展注册与贡献机制](extension-registration.md)；完整目录归属、依赖矩阵和设计决策见[架构设计记录](../design/architecture.md)。
 
 ## 目录
 

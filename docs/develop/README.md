@@ -26,7 +26,7 @@
 4. [编译与构建](building.md) 配环境并构建。
 5. [测试](testing.md) 跑一遍当前测试面。
 
-改分层、加目录前先读[架构设计记录 §11](../design/architecture-design.md#11-目录归属与层契约)。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
+改分层、加目录前先读[架构设计记录 §11](../design/architecture.md#11-目录归属与层契约)。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
 
 ## 文档纪律
 

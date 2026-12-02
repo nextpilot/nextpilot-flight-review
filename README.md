@@ -94,7 +94,7 @@ src/
 └── 3rdparty/      Qt-ADS · SARibbon · Lua 5.4 · MAVLink
 ```
 
-依赖方向自上而下；反向查表或发意图。目录归属、依赖矩阵与架构设计见 [`docs/design/architecture-design.md`](docs/design/architecture-design.md)。
+依赖方向自上而下；反向查表或发意图。目录归属、依赖矩阵与架构设计见 [`docs/design/architecture.md`](docs/design/architecture.md)。
 
 ## 贡献
 
