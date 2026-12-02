@@ -130,16 +130,10 @@ jobs:
         run: |
           chmod +x dist/*.AppImage
           # The runner has no FUSE; use extract-and-run, otherwise fusermount is missing.
-          # 完整产品 CLI 认 --help；工作台模式的最小入口认 --contributions。
-          CLI_ARG="--help"
-          QT_ENV=""
-          if [ "$PS_PACK_MODE" = minimal ]; then
-            CLI_ARG="--contributions"
-            # minimal 入口也构造 QApplication，runner 无 DISPLAY 时需 offscreen。
-            QT_ENV="QT_QPA_PLATFORM=offscreen"
-          fi
-          env -i HOME="$HOME" PATH=/usr/bin:/bin APPIMAGE_EXTRACT_AND_RUN=1 $QT_ENV \
-            dist/PlotScope-*.AppImage --cli "$CLI_ARG"
+          # 单入口后无参即起 GUI；--help 也在 QApplication 构造之后才解析，runner 无 DISPLAY
+          # 时平台插件加载失败会 abort。所以统一 offscreen，且不再传不存在的 --cli。
+          env -i HOME="$HOME" PATH=/usr/bin:/bin APPIMAGE_EXTRACT_AND_RUN=1 \
+            QT_QPA_PLATFORM=offscreen dist/PlotScope-*.AppImage --help
           echo "AppImage CLI smoke test passed (mode=$PS_PACK_MODE)"
 
       - name: Smoke test - AppImage GUI (offscreen)
@@ -158,14 +152,8 @@ jobs:
           # DEB: extract and run the real binary (FHS layout, RPATH=$ORIGIN/lib).
           mkdir -p /tmp/deb-root
           dpkg-deb -x dist/*.deb /tmp/deb-root
-          CLI_ARG="--help"
-          QT_ENV=""
-          if [ "$PS_PACK_MODE" = minimal ]; then
-            CLI_ARG="--contributions"
-            QT_ENV="QT_QPA_PLATFORM=offscreen"
-          fi
-          env -i HOME="$HOME" PATH=/usr/bin:/bin $QT_ENV \
-            /tmp/deb-root/usr/lib/plotscope/plotscope "$CLI_ARG"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen \
+            /tmp/deb-root/usr/lib/plotscope/plotscope --help
           echo "DEB CLI smoke test passed (mode=$PS_PACK_MODE)"
 
       - name: Smoke test - DEB GUI (offscreen)

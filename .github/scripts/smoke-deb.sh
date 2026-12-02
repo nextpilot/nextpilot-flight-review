@@ -29,23 +29,14 @@ apt-get install -y -qq /tmp/plotscope.deb >/dev/null
 if ldd /usr/lib/plotscope/plotscope | grep "not found"; then
     echo "smoke: GUI 有未解析的动态库" >&2; exit 1
 fi
-if [ "${PS_SMOKE_MODE:-full}" = minimal ]; then
-    # 工作台模式：CLI/GUI 都是 plotscope-minimal，用真实无头判据。
-    # --contributions 打印 "contributions: 0" 且 rc=0（零业务声明反证）。
-    # minimal 也构造 QApplication，必须 offscreen——否则容器里无 DISPLAY 会 abort。
-    QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --contributions > /tmp/cli.txt
-    grep -q "contributions:" /tmp/cli.txt || { echo "smoke: minimal --contributions 无输出" >&2; exit 1; }
-    # --smoke 建窗、跑一轮事件循环后干净退出（warnings/criticals=0）。
-    QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --smoke > /tmp/gui.txt 2>&1
-    grep -q "warnings=0 criticals=0" /tmp/gui.txt || { echo "smoke: minimal --smoke 不干净" >&2; exit 1; }
-else
-    # 2) CLI 无参打印用法并退 0
-    plotscope > /tmp/cli.txt
-    grep -q "用法\|Usage" /tmp/cli.txt || { echo "smoke: CLI 没有打印用法" >&2; exit 1; }
-    # 3) GUI 离屏启动到 --help：QApplication 构造成功才会解析参数
-    QT_QPA_PLATFORM=offscreen plotscope --help > /tmp/gui.txt
-    grep -q "Usage\|用法" /tmp/gui.txt || { echo "smoke: GUI --help 没有输出" >&2; exit 1; }
-fi
+# 2) 单入口判据：`plotscope` 无参会直接起 GUI，容器没有 DISPLAY 时 xcb 初始化失败即 abort
+#    （旧脚本按"CLI 无参打印用法"判，!301 收敛成单入口后这条判据失效）。因此 CLI 与 GUI
+#    都走 offscreen：--contributions 证明二进制能跑并打印声明；--smoke 建窗、跑一轮事件循环
+#    后干净退出（warnings/criticals=0）。
+QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --contributions > /tmp/cli.txt
+grep -q "contributions:" /tmp/cli.txt || { echo "smoke: --contributions 无输出" >&2; exit 1; }
+QT_QPA_PLATFORM=offscreen /usr/lib/plotscope/plotscope --smoke > /tmp/gui.txt 2>&1
+grep -q "warnings=0 criticals=0" /tmp/gui.txt || { echo "smoke: --smoke 不干净" >&2; exit 1; }
 # 4) 安装落点：许可文本与桌面文件必须就位
 test -f /usr/share/doc/plotscope/copyright
 test -f /usr/share/applications/plotscope.desktop

@@ -111,8 +111,9 @@ jobs:
         run: |
           chmod +x dist/*.AppImage
           # The runner has no FUSE; use extract-and-run, otherwise fusermount is missing.
+          # 单入口后 GUI 也要平台插件；--help 同样在 QApplication 之后解析，统一 offscreen。
           env -i HOME="$HOME" PATH=/usr/bin:/bin APPIMAGE_EXTRACT_AND_RUN=1 \
-            dist/PlotScope-*.AppImage --cli --help
+            QT_QPA_PLATFORM=offscreen dist/PlotScope-*.AppImage --help
           echo "AppImage CLI smoke test passed"
 
       - name: Smoke test - AppImage GUI (offscreen)
@@ -131,7 +132,8 @@ jobs:
           # DEB: extract and run the real binary (FHS layout, RPATH=$ORIGIN/lib).
           mkdir -p /tmp/deb-root
           dpkg-deb -x dist/*.deb /tmp/deb-root
-          env -i HOME="$HOME" PATH=/usr/bin:/bin /tmp/deb-root/usr/lib/plotscope/plotscope --help
+          env -i HOME="$HOME" PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen \
+            /tmp/deb-root/usr/lib/plotscope/plotscope --help
           echo "DEB CLI smoke test passed"
 
       - name: Smoke test - DEB GUI (offscreen)
