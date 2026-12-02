@@ -288,6 +288,10 @@ if(TARGET ps_contrib_scripting)
     add_executable(plotscope ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/gui_main.cpp)
     target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_minimal ps_gui ps_gui_theme ps_base_browser)
     set_target_properties(plotscope PROPERTIES AUTOMOC ON)
+    # 与 plotscope-minimal 同一套 Windows 部署：产品目标也要把 Qt/runtime 放到 exe 旁，
+    # 否则 ctest 起产品目标会 0xc0000135（DLL not found）。
+    ps_deploy_windows_runtime(plotscope)
+    ps_deploy_windows_qt(plotscope)
     add_test(NAME plotscope_contributions COMMAND plotscope --contributions)
     set_tests_properties(plotscope_contributions PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_test(NAME plotscope_smoke COMMAND plotscope --smoke)
