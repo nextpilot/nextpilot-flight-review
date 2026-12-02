@@ -6,7 +6,6 @@
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "IEditorService.h"
-#include "MinimalBuiltins.h"
 #include "parts/editor/EditorPart.h"
 #include "workbench/common/contributions/ContributionParser.h"
 #include "workbench/common/editor/IEditorInput.h"
@@ -262,10 +261,9 @@ int main(int argc, char **argv)
     spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
         nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
 
-    // 走真实 minimal 入口同款 registrar，而不是测试手工注册：删掉入口装配测试会红。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(
-        spec, dir.filePath(QStringLiteral("settings.json")), QString(),
-        nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
+    // 走真实 minimal 入口同款标准内置装配：删掉 files contribution 登记测试会红。
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, dir.filePath(QStringLiteral("settings.json")),
+                                                              QString());
     starter.startup();
 
     auto *workbench = starter.workbench();

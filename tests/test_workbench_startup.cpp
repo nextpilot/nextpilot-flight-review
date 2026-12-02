@@ -52,8 +52,8 @@ int main(int argc, char *argv[])
     CHECK(window->editorService() != nullptr);
     CHECK(window->viewRegistry()->provider(QStringLiteral("workbench.panel.output")) != nullptr);
     CHECK(window->viewRegistry()->editorProvider(QStringLiteral("workbench.editor.settings2")) != nullptr);
-    // 空壳不声明 Activity 入口：File Explorer 由 minimal 入口追加，Problems 只挂 panel。
-    CHECK(window->viewsService()->containersIn(QStringLiteral("activitybar")).isEmpty());
+    // files 是标准内置 contribution：Activity Bar 有且只有 File Explorer 一个入口。
+    CHECK(window->viewsService()->containersIn(QStringLiteral("activitybar")).size() == 1);
     // 壳视图声明：panel 一个容器、output/problems 两个视图。
     CHECK(window->viewRegistry()->containersOf(QStringLiteral("core.workbench")).size() == 1);
     CHECK(window->viewRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 2);

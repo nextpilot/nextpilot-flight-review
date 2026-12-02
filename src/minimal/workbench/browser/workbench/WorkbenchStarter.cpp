@@ -29,10 +29,8 @@ namespace nextpilot::plotscope::workbench {
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
 
 WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec,
-                                   const QString &settingsPath, const QString &extensionsDir,
-                                   BuiltinRegistrar builtinRegistrar)
-    : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir),
-      m_builtinRegistrar(std::move(builtinRegistrar)), m_commandService(m_commandsRegistry)
+                                   const QString &settingsPath, const QString &extensionsDir)
+    : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir), m_commandService(m_commandsRegistry)
 {
     // environment 无上层依赖，构造即装配：扩展扫描根在 startup 时由 ExtensionService 从
     // 容器取该服务（--extensions-dir / PS_EXTENSIONS_DIR 在这里注入，唯一权威）。
@@ -187,11 +185,9 @@ void WorkbenchStarter::startup()
         QStringLiteral("core.workbench.shell"), 1,
         ServiceTypeTag<nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry>::value());
 
-    // 内置装配只有两处清单：标准内置（shell/builtinViews/Settings）与产品内置（files）。
-    // 入口不再逐 feature 写注册；新增内置功能只改对应清单。
+    // 标准内置清单：shell / builtinViews / Settings / files，均由 contribution 自包含登记。
+    // 产品入口不再传 feature 级回调；新增内置功能只改对应 contribution。
     registerStandardBuiltinExtensions(*this);
-    if (m_builtinRegistrar)
-        m_builtinRegistrar(*this);
 
     // 骨架自有 Ribbon 页/组与 Problems/Output provider 随组合根安装；
     // shell 的视图声明已由 ExtensionService 在登记时统一挂载，这里不再重复 declare。

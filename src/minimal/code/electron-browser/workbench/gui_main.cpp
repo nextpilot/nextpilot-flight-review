@@ -6,8 +6,8 @@
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
-#include "MinimalBuiltins.h"
 #include "workbench/common/views/ViewRegistry.h"
+#include "workbench/contrib/files/browser/FileExplorerContribution.h"
 #include "workbench/services/extensions/browser/ExtensionManagementCLI.h"
 #include <QApplication>
 #include <QCommandLineParser>
@@ -56,8 +56,11 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
 
-    nextpilot::plotscope::product::ProductConfiguration spec =
-        nextpilot::plotscope::workbench::minimalProductConfiguration();
+    nextpilot::plotscope::product::ProductConfiguration spec;
+    spec.id = QStringLiteral("minimal");
+    spec.displayName = QStringLiteral("PlotScope Minimal");
+    spec.version = QStringLiteral("0.1.0");
+    spec.defaultPanels = {{nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true}};
     QApplication::setApplicationName(spec.id);
     QApplication::setApplicationVersion(spec.version);
 
@@ -109,9 +112,8 @@ int main(int argc, char *argv[])
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
 
-    // 入口只给产品身份、settings 路径、扩展根与内置登记回调；不建服务容器、不认识具体 contrib。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(
-        spec, settingsPath, extRoot, nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
+    // 入口只给产品身份、settings 路径、扩展根；不建服务容器、不认识具体 contrib。
+    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath, extRoot);
     starter.startup(); // 扩展服务的 initialize 由 startup 接手，入口不再自己扫扩展
     auto *window = starter.workbench();
 

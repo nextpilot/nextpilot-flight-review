@@ -629,15 +629,15 @@ PS_REGISTER_EXTENSION(SourceModule)   // 需提供 extensionDescription() / crea
 
 ### 5.3d minimal 内置 File Explorer 与推荐编辑器
 
-`core.workbench.files` 是 minimal 的内置 workbench contribution，不是扩展：由
-`MinimalBuiltins::registerMinimalBuiltinExtensions()` 登记，只随 minimal 入口装配，完整产品
-不继承这套文件能力。它声明 Activity Bar `workbench.view.explorer`、Sidebar 容器
+`core.workbench.files` 是标准内置 workbench contribution，不是扩展：由
+`BuiltinExtensions.cpp` 的 `registerStandardBuiltinExtensions()` 登记，随 minimal 组合根
+装配。它声明 Activity Bar `workbench.view.explorer`、Sidebar 容器
 `workbench.explorer`、视图 `workbench.explorer.fileView` 与文本编辑器
 `workbench.editor.text`；声明面与 provider 都在 `FileExplorerContribution::initialize()`
-自包含，入口不 include 具体 contrib 头、不写工厂、不写 viewId/defaultPanels。
+自包含，入口不 include 具体 contrib 头、不写工厂、不写 viewId。
 
-标准内置（shell/builtinViews/Settings）集中在 `BuiltinExtensions.cpp`，minimal 产品内置
-（files 与 defaultPanels）集中在 `MinimalBuiltins.cpp`；新增内置功能只改对应清单。
+标准内置（shell/builtinViews/Settings/files）集中在 `BuiltinExtensions.cpp`；产品入口只给
+`ProductConfiguration`，defaultPanels 由入口按产品身份写入；新增内置功能只改对应清单。
 
 - 工作区根来自 `ProductConfiguration::workspaceFolder`；minimal 入口按 VSCode 的位置参数
   语义把 `plotscope-minimal <folder>` 写进去，缺省当前目录。

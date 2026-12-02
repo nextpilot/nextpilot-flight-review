@@ -64,12 +64,8 @@ class Workbench;
 class WorkbenchStarter
 {
 public:
-    // 产品内置登记回调：startup 在标准内置之后、外部扩展之前调用；只拿组合根公开面。
-    using BuiltinRegistrar = std::function<void(WorkbenchStarter &)>;
-
     explicit WorkbenchStarter(const nextpilot::plotscope::product::ProductConfiguration &spec = {},
-                              const QString &settingsPath = QString(), const QString &extensionsDir = QString(),
-                              BuiltinRegistrar builtinRegistrar = {});
+                              const QString &settingsPath = QString(), const QString &extensionsDir = QString());
     ~WorkbenchStarter();
 
     WorkbenchStarter(const WorkbenchStarter &) = delete;
@@ -111,7 +107,6 @@ private:
     const nextpilot::plotscope::product::ProductConfiguration m_spec;
     const QString m_settingsPath;
     const QString m_extensionsDir;
-    const BuiltinRegistrar m_builtinRegistrar;
 
     nextpilot::plotscope::instantiation::InstantiationService m_services;
     nextpilot::plotscope::commands::CommandsRegistry m_commandsRegistry;

@@ -180,7 +180,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope-min
 1. **声明式**：`contributes()` 返回 `ContributesDoc`（`commands` / `views` / `customEditors` / `configuration` / `colors` 等纯数据），装配期统一灌回注册表，零 Widgets 依赖。
 2. **注册式**：视图/编辑器在扩展的呈现层 TU 里注册 provider，与声明同 TU 完成；运行期 `IViewsService::openView(viewId)` / `IEditorService::openEditor(viewType, ref)` 按声明落区创建。
 
-**装载链**：`WorkbenchStarter` 收注入的 `BuiltinRegistrar` → `WorkbenchContributionsRegistry` 按 `LifecyclePhase` 实例化贡献（重复 id 拒绝，`disposeAll` 逆序）→ `ExtensionService::activateByEvent` 激活 → 服务创建视图/编辑器 → `Layout` 放置。
+**装载链**：`WorkbenchStarter` 调 `registerStandardBuiltinExtensions()` → `WorkbenchContributionsRegistry` 按 `LifecyclePhase` 实例化贡献（重复 id 拒绝，`disposeAll` 逆序）→ `ExtensionService::activateByEvent` 激活 → 服务创建视图/编辑器 → `Layout` 放置。
 
 **禁止**：
 
