@@ -22,6 +22,8 @@ public:
     explicit ExtensionService(nextpilot::plotscope::instantiation::InstantiationService &services);
     ~ExtensionService() override;
 
+    // 对位 IExtensionService.initialize()：扫 extensionsDir 并登记候选扩展（声明式 + native）。
+    void initialize() override;
     // 登记一个内置扩展；identifier 重复返回 false。
     bool registerExtension(const ExtensionDescription &description, ExtensionFactory factory);
     // 彻底移除已登记扩展（区别于 deactivate：deactivate 保留登记以便再次激活）：

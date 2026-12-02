@@ -27,6 +27,10 @@ class IExtensionService
 public:
     virtual ~IExtensionService() = default;
 
+    // 对位 VSCode `IExtensionService.initialize()`：扫描扩展目录并登记候选扩展，
+    // 供 activateByEvent 使用。minimal 是同步实现（无 extension host 握手/端口协商）。
+    virtual void initialize() = 0;
+
     // 按 activationEvent 激活匹配的内置扩展；disabledIds 排除；失败隔离，
     // 返回被跳过的扩展及原因。扩展在 initialize 里自取服务，不需要额外 UI 上下文。
     virtual QHash<QString, QString> activateByEvent(const QString &activationEvent, const QStringList &disabledIds) = 0;

@@ -1,59 +1,37 @@
 // plotscope-minimal —— 最小工作台（一个没有插件的 VSCode 空壳）（契约 §19/§20：第二产品可复用的硬证据）。
-//
-// 与完整产品 plotscope-gui 的区别只在**装配**：这里不链接、不注册任何
-// ps_module_* / ps_toolbox_* / ps_parser_*，只把工作台骨架（ActivityBar /
-// PrimarySidebar / Editor / Panel / StatusBar）用一份空模块清单的
-// ProductConfiguration 起起来。工作台代码本身与完整产品共用同一份 ps_gui，零产品分支。
-//
-// 用法：
-//   plotscope-minimal [folder]   打开文件夹作为工作区；缺省当前目录
-//   plotscope-minimal            正常开窗（供人工查看空态）
-//   plotscope-minimal --smoke    建窗、跑一轮事件循环后退出；
-//                            warning/critical/fatal 计数，任一非零即非零退出。
-
+// 本文件是**产品入口**，对位 VSCode `src/vs/code/electron-main/main.ts`：只做产品身份、命令行、settings
+// 落盘目录、事件循环与冒烟判据。产品无关的启动编排归组合根 `WorkbenchStarter`（对位 `workbench.desktop.main.ts`），
+// 扩展诊断归 `ExtensionManagementCLI`（对位 `extensionManagementCLI.ts`）——换产品只换这份入口；工作台代码与完整
+// 产品共用同一份 ps_gui（不链接、不注册任何 ps_contrib_* 业务包），零产品分支。
 #include "Workbench.h"
 #include "WorkbenchStarter.h"
-#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
-#include "workbench/common/views/ViewRegistry.h"
 #include "MinimalBuiltins.h"
-#include "workbench/services/extensions/common/ExtensionDescription.h"
-#include "workbench/services/extensions/common/ExtensionScanner.h"
-#include "workbench/services/extensions/browser/NativeExtensionLoader.h"
-
+#include "workbench/common/views/ViewRegistry.h"
+#include "workbench/services/extensions/browser/ExtensionManagementCLI.h"
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTimer>
-
 #include <cstdio>
 #include <cstdlib>
-
 namespace {
-
-int g_warnings = 0;
-int g_criticals = 0;
-
-// 冒烟期消息探针：保留 stderr 输出，同时计数供退出码判定。
-// 重点盯：悬空 QObject::connect、迭代空 QHash、provider 空指针。
+int g_warnings = 0, g_criticals = 0;
+// 冒烟期消息探针：保留 stderr 输出并计数供退出码判定（重点盯悬空 connect、空 QHash 迭代、空指针）。
 void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QString &msg)
 {
     switch (type)
     {
         case QtWarningMsg:
-            // offscreen 平台插件自身的提示（非本产品代码）：如实打印但不计入判据，
-            // 否则无头环境下冒烟永远不可能"干净通过"。
+            // 平台/字体库自身提示（非本产品代码）：如实打印但不计判据（否则无头/macOS 字体回退永不可能干净通过），
+            // 保留 [plat]/[font] 两个 tag 以便 CI 日志区分被豁免的噪声来源。
             if (msg.contains(QStringLiteral("does not support propagateSizeHints")))
             {
                 std::fprintf(stderr, "[minimal-smoke][plat] %s\n", msg.toUtf8().constData());
                 break;
             }
-            // macOS 上 Qt 默认字体别名回退的性能提示（非本产品代码）：平台字体库
-            // 找不到 "Sans Serif" 别名时触发，只影响首次字体解析耗时，不影响渲染结果。
-            // 同样如实打印但不计入判据；其他字体缺失警告仍按失败处理。
             if (msg.contains(QStringLiteral("Populating font family aliases")) &&
                 msg.contains(QStringLiteral("missing font family \"Sans Serif\"")))
             {
@@ -74,94 +52,6 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
 
 } // namespace
 
-// A0-M7d：外部扩展登记。--extensions-dir 指向的目录是权威来源（优先于环境变量）。
-// 扫描/校验诊断逐条 qWarning；候选扩展转 ExtensionDescription 登记：
-//   - 纯声明扩展：无工厂，注册期挂 contributes，激活直接 active（IKZ621 无工厂路径）；
-//   - native 扩展：工厂闭包惰性加载（激活期 dlopen），默认 onStartupFinished。
-static void registerExternalExtensions(nextpilot::plotscope::workbench::WorkbenchStarter &starter)
-{
-    using namespace nextpilot::plotscope::workbench;
-    // 扩展扫描根从 environment 服务取——入口的 --extensions-dir/环境变量已在 WorkbenchStarter
-    // 构造时注入该服务（早于 startup，pending 扩展登记需要它），服务是唯一权威来源，
-    // 避免入口与服务各读一遍环境变量产生分歧。
-    auto *env = starter.services()->accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId);
-    const QString root = env ? env->extensionsDir() : QString();
-    const NativeScanReport report = scanNativeExtensions(root);
-    for (const ParseIssue &issue : report.issues)
-        qWarning().noquote() << "[extensions] issue:" << issue.keyPath << "-" << issue.message;
-    for (const NativeExtensionCandidate &cand : report.candidates)
-    {
-        ExtensionDescription desc;
-        desc.identifier = cand.identifier;
-        desc.name = cand.name;
-        desc.version = cand.version;
-        desc.isBuiltin = false;
-        desc.activationEvents = cand.activationEvents;
-        desc.contributes = cand.contributes;
-        if (cand.hasNative)
-        {
-            // native 扩展缺省激活事件时默认启动期加载，否则库永远不会被激活。
-            if (desc.activationEvents.isEmpty())
-                desc.activationEvents = {QStringLiteral("onStartupFinished")};
-            const QString libPath = cand.mainFilePath;
-            const QList<NativeProviderDecl> providers = cand.native.providers;
-            const QString id = cand.identifier;
-            starter.registerExtension(desc, [libPath, providers, id]() -> IWorkbenchContribution * {
-                const NativeLoadResult loaded = loadNativeProvider(libPath, providers);
-                if (!loaded.error.isEmpty())
-                {
-                    qWarning().noquote() << "[extensions]" << id << "native 加载失败:" << loaded.error;
-                    return nullptr; // 激活失败由 ExtensionService 记 skipped，不拖垮工作台
-                }
-                return new NativeProviderContribution(loaded.providers);
-            });
-        }
-        else
-        {
-            // 纯声明扩展与 native 一致：缺省激活事件默认 onStartupFinished，
-            // 否则 isActivated 永远为 false、状态语义不一致（IKZ621 评审阻断 C）。
-            if (desc.activationEvents.isEmpty())
-                desc.activationEvents = {QStringLiteral("onStartupFinished")};
-            starter.registerExtension(desc, {}); // 无工厂：纯声明扩展
-        }
-    }
-}
-
-// --list-extensions 判据输出：扫描/校验/加载结果逐行打印，供 CI 断言。恒退 0。
-static int listExtensions(const QString &root)
-{
-    using namespace nextpilot::plotscope::workbench;
-    const NativeScanReport report = scanNativeExtensions(root);
-    for (const QString &dir : report.scannedDirs)
-        std::printf("scanned %s\n", qPrintable(dir));
-    for (const ParseIssue &issue : report.issues)
-        std::printf("issue %s: %s\n", qPrintable(issue.keyPath), qPrintable(issue.message));
-    for (const NativeExtensionCandidate &cand : report.candidates)
-    {
-        if (!cand.hasNative)
-        {
-            std::printf("extension %s version=%s kind=declarative\n", qPrintable(cand.identifier),
-                        qPrintable(cand.version));
-            continue;
-        }
-        const NativeLoadResult loaded = loadNativeProvider(cand.mainFilePath, cand.native.providers);
-        if (loaded.error.isEmpty())
-        {
-            for (const NativeProvider &p : loaded.providers)
-                std::printf("extension %s version=%s kind=native provider=%s role-ok\n", qPrintable(cand.identifier),
-                            qPrintable(cand.version), qPrintable(p.providerId));
-        }
-        else
-        {
-            std::printf("extension %s version=%s kind=native load-error: %s\n", qPrintable(cand.identifier),
-                        qPrintable(cand.version), qPrintable(loaded.error));
-        }
-    }
-    std::printf("extensions: %d candidates: %d issues: %d\n", static_cast<int>(report.scannedDirs.size()),
-                static_cast<int>(report.candidates.size()), static_cast<int>(report.issues.size()));
-    return 0;
-}
-
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -173,22 +63,23 @@ int main(int argc, char *argv[])
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("%1（空工作台独立产物：零模块 / 零 toolbox / 零 parser）").arg(spec.displayName));
+        QStringLiteral("%1（空工作台独立产物：零模块 / 零工具箱 / 零解析器）").arg(spec.displayName));
     const QCommandLineOption smokeOpt(
         QStringLiteral("smoke"), QStringLiteral("建窗、跑一轮事件循环后退出；出现 warning/critical/fatal 即非零退出"));
-    parser.addOption(smokeOpt);
-    // 判据：--contributions 打印 views/customEditors 声明及 owner；壳/设置 owner 允许，
-    // 业务 owner（data/plot/script/automotive 等）出现即失败，防止 minimal 偷装业务。
     const QCommandLineOption contribOpt(QStringLiteral("contributions"),
                                         QStringLiteral("打印 views/customEditors 声明与 owner（业务 owner 必须为 0）"));
-    parser.addOption(contribOpt);
-    // A0-M7d：外部扩展目录（权威来源，优先于 PS_EXTENSIONS_DIR 环境变量）与判据输出。
+    // 外部扩展目录为权威来源，优先于 PS_EXTENSIONS_DIR 环境变量。
     const QCommandLineOption extDirOpt(QStringLiteral("extensions-dir"), QStringLiteral("扫描并登记外部扩展目录"),
                                        QStringLiteral("dir"));
-    parser.addOption(extDirOpt);
     const QCommandLineOption listExtOpt(QStringLiteral("list-extensions"),
                                         QStringLiteral("扫描 --extensions-dir 并打印扫描/校验/加载结果后退出"));
+    parser.addOption(smokeOpt);
+    parser.addOption(contribOpt);
+    parser.addOption(extDirOpt);
     parser.addOption(listExtOpt);
+    // 既有的 --help / --version 缺口：注册后由 QCommandLineParser 统一输出（含用法与全部选项）。
+    parser.addHelpOption();
+    parser.addVersionOption();
     parser.addPositionalArgument(QStringLiteral("folder"), QStringLiteral("工作区文件夹；缺省当前目录"),
                                  QStringLiteral("[folder]"));
     parser.process(app);
@@ -202,7 +93,7 @@ int main(int argc, char *argv[])
             std::fprintf(stderr, "--list-extensions 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
             return 2;
         }
-        return listExtensions(extRoot);
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::ls(extRoot);
     }
 
     const QStringList folders = parser.positionalArguments();
@@ -212,26 +103,21 @@ int main(int argc, char *argv[])
     if (smoke)
         qInstallMessageHandler(smokeMessageHandler);
 
-    // 组合根在 minimal 内部：入口只给产品身份，不建服务容器。
-    // settings 落盘到 AppConfigLocation；目录不存在时先建，损坏文件由配置服务安全回退。
+    // settings 落盘到 AppConfigLocation（目录名来自产品身份，故留在入口）；损坏文件由配置服务安全回退。
     const QString settingsDir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     if (!settingsDir.isEmpty())
         QDir().mkpath(settingsDir);
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
-    // extRoot 注入 environment 服务；内置 registrar 触发产品内置清单登记。
-    // 入口只给产品身份与登记回调，不认识具体 contrib，新增内置功能不再改这里。
+
+    // 入口只给产品身份、settings 路径、扩展根与内置登记回调；不建服务容器、不认识具体 contrib。
     nextpilot::plotscope::workbench::WorkbenchStarter starter(
         spec, settingsPath, extRoot, nextpilot::plotscope::workbench::registerMinimalBuiltinExtensions);
-
-    // environment 服务在构造时已装配（含权威 extensionsDir），此处经服务取根登记外部扩展。
-    registerExternalExtensions(starter);
-    starter.startup();
+    starter.startup(); // 扩展服务的 initialize 由 startup 接手，入口不再自己扫扩展
     auto *window = starter.workbench();
 
     if (parser.isSet(contribOpt))
     {
-        // core 命名空间是内置保留区（外部扩展已被拒绝）；app.skeleton 是壳布局 owner。
-        // 不再逐 feature 维护白名单，新增内置 owner 不需要改入口。
+        // core 命名空间是内置保留区（外部扩展已被拒绝），app.skeleton 是壳布局 owner；不逐 feature 维护白名单。
         auto isShellOwner = [](const QString &owner) {
             return owner == QStringLiteral("app.skeleton") || owner.startsWith(QStringLiteral("core."));
         };

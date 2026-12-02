@@ -117,6 +117,9 @@ add_library(ps_gui OBJECT
     ../services/extensions/common/ps_native_abi.h
     ../services/extensions/browser/NativeExtensionLoader.cpp
     ../services/extensions/browser/NativeExtensionLoader.h
+    # A0-M7o：--list-extensions 诊断输出（对位 ExtensionManagementCLI.ls()），不属产品入口。
+    ../services/extensions/browser/ExtensionManagementCLI.cpp
+    ../services/extensions/browser/ExtensionManagementCLI.h
     # 工作台内置视图声明/注册半：minimal 组合根启动时先声明容器与视图，再装 provider。
     parts/views/WorkbenchViewContributions.cpp
     parts/views/WorkbenchViewContributions.h

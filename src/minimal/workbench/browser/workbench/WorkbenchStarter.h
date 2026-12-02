@@ -8,7 +8,8 @@
 //   - 最后创建 `Workbench` 并驱动 build 与生命周期阶段。
 //
 // `Workbench` 只做工作台本体（部件/布局），不再自己建服务。产品入口只给
-// `ProductConfiguration` 和扩展清单，不持有服务容器。
+// `ProductConfiguration`、settings 路径、扩展扫描根与产品内置登记回调，不持有服务容器；
+// 外部扩展的扫描/登记归 `ExtensionService::initialize()`，由 startup 在正确时机调用。
 
 #include "ProductConfiguration.h"
 #include "workbench/common/contributions/IWorkbenchContribution.h"

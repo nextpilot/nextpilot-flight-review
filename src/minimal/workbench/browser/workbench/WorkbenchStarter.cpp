@@ -9,6 +9,7 @@
 #include "IStatusbarService.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
+#include "environment/IEnvironmentService.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workspace/WorkspaceService.h"
@@ -32,8 +33,8 @@ WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductC
     : m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir),
       m_builtinRegistrar(std::move(builtinRegistrar)), m_commandService(m_commandsRegistry)
 {
-    // environment 无上层依赖，构造即装配：入口可在 startup 前经服务取扩展扫描根
-    // （registerExternalExtensions 登记 pending 扩展发生在 startup 之前）。
+    // environment 无上层依赖，构造即装配：扩展扫描根在 startup 时由 ExtensionService 从
+    // 容器取该服务（--extensions-dir / PS_EXTENSIONS_DIR 在这里注入，唯一权威）。
     m_environmentService = std::make_unique<environment::EnvironmentService>(environment::EnvironmentService::Options{
         QCoreApplication::applicationDirPath(),
         m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath(),
@@ -198,6 +199,10 @@ void WorkbenchStarter::startup()
         if (!m_extensionService->registerExtension(pending.description, pending.factory))
             qWarning() << "[WorkbenchStarter] 扩展登记失败:" << pending.description.identifier;
     m_pendingExtensions.clear();
+
+    // 产品无关的第三步：启动扩展服务。扫描/登记归 ExtensionService（对位它的 initialize），
+    // 组合根只负责在正确时机调用它——入口换产品时不必记得自己扫扩展。
+    m_extensionService->initialize();
 
     registerWorkbenchActions(m_menuRegistry, m_commandsRegistry);
     workbench->build(&m_services, m_commandService, m_extensionService.get(), m_menuRegistry);

@@ -2,6 +2,9 @@
 
 #include "WorkbenchServiceIds.h"
 #include "commands/ICommandService.h"
+#include "environment/IEnvironmentService.h"
+#include "workbench/services/extensions/common/ExtensionScanner.h"
+#include "NativeExtensionLoader.h"
 
 #include <QDebug>
 
@@ -192,6 +195,61 @@ bool ExtensionService::registerExtension(const ExtensionDescription &description
     bindContributedSurfaces(description);
     m_boundSurfaces.insert(description.identifier);
     return true;
+}
+
+void ExtensionService::initialize()
+{
+    // 对位 VSCode `ExtensionService.initialize()`：扫描扩展目录并登记候选扩展，供 activateByEvent 使用。
+    // 扫描根只从容器取 environment 服务（--extensions-dir / PS_EXTENSIONS_DIR 已在组合根构造时注入），
+    // 不另读环境变量，避免第二份权威。
+    auto *env = m_services.accessor().get(nextpilot::plotscope::workbench::kEnvironmentServiceId);
+    // 服务缺失要留痕：它与"合法空根"是两回事（前者是装配顺序被改动的排查线索），不能混为一谈。
+    if (!env)
+        qWarning().noquote() << "[extensions] environment 服务不可用，扫描根按空目录处理（装配顺序需排查）";
+    const QString root = env ? env->extensionsDir() : QString();
+    // 空根不特判：scanNativeExtensions("") 返回空报告，路径与 A0-M7d 落地时一致。
+    const NativeScanReport report = scanNativeExtensions(root);
+    for (const ParseIssue &issue : report.issues)
+        qWarning().noquote() << "[extensions] issue:" << issue.keyPath << "-" << issue.message;
+
+    for (const NativeExtensionCandidate &cand : report.candidates)
+    {
+        ExtensionDescription description;
+        description.identifier = cand.identifier;
+        description.name = cand.name;
+        description.version = cand.version;
+        description.isBuiltin = false;
+        description.activationEvents = cand.activationEvents;
+        description.contributes = cand.contributes;
+        // IKZ621：纯声明扩展允许无工厂（注册期挂 contributes，激活时直接标 active）；
+        // native 扩展工厂惰性加载（激活期 dlopen）。两者都补缺省 onStartupFinished，
+        // 否则 isActivated 永远为假、状态语义不一致（IKZ621 评审阻断 C）。
+        if (description.activationEvents.isEmpty())
+            description.activationEvents = {QStringLiteral("onStartupFinished")};
+        if (!cand.hasNative)
+        {
+            registerExtension(description, {});
+            continue;
+        }
+        const QString libPath = cand.mainFilePath;
+        const QList<NativeProviderDecl> providers = cand.native.providers;
+        const QString id = cand.identifier;
+        registerExtension(description, [libPath, providers, id]() -> IWorkbenchContribution * {
+            const NativeLoadResult loaded = loadNativeProvider(libPath, providers);
+            if (!loaded.error.isEmpty())
+            {
+                qWarning().noquote() << "[extensions]" << id << "native 加载失败:" << loaded.error;
+                return nullptr; // 激活失败由 ExtensionService 记 skipped，不拖垮工作台
+            }
+            // 无错误但零 provider：manifest 声明与实际导出不符，宁可跳过也不注册空贡献。
+            if (loaded.providers.isEmpty())
+            {
+                qWarning().noquote() << "[extensions]" << id << "native 加载成功但零 provider";
+                return nullptr;
+            }
+            return new NativeProviderContribution(loaded.providers);
+        });
+    }
 }
 
 bool ExtensionService::unregisterExtension(const QString &extensionId)

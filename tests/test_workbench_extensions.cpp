@@ -9,12 +9,16 @@
 #include "workbench/common/views/ViewRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
+#include "workbench/services/extensions/common/ExtensionScanner.h"
 #include "workbench/common/include/IEditorService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorProvider.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "HelloExtension.h"
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QAction>
 #include <QLabel>
 #include <QPointer>
@@ -390,6 +394,33 @@ int main(int argc, char *argv[])
         CHECK(second.extensionService()->isActivated(probeDesc.identifier));
     }
     CHECK(disposed == 1);
+
+    // A0-M7o：ExtensionService::initialize() 扫描登记。空根等价（不特判），声明式扩展入表。
+    {
+        const auto emptyRoot = scanNativeExtensions(QString());
+        CHECK(emptyRoot.candidates.isEmpty());
+        CHECK(emptyRoot.issues.isEmpty());
+        CHECK(scanNativeExtensions(QStringLiteral("/nonexistent-ps-ext-root")).candidates.isEmpty());
+
+        QTemporaryDir extDir;
+        CHECK(extDir.isValid());
+        CHECK(QDir(extDir.path()).mkpath(QStringLiteral("acme.hello")));
+        QFile manifest(extDir.path() + QStringLiteral("/acme.hello/package.json"));
+        CHECK(manifest.open(QIODevice::WriteOnly));
+        manifest.write("{\"id\":\"acme.hello\",\"name\":\"Acme Hello\",\"version\":\"1.0.0\","
+                       "\"activationEvents\":[\"onStartupFinished\"],"
+                       "\"contributes\":{\"commands\":[{\"command\":\"acme.hello.cmd\","
+                       "\"title\":\"Acme: Hello\"}]}}");
+        manifest.close();
+
+        WorkbenchStarter scanned(spec, QString(), extDir.path());
+        scanned.startup();
+        bool found = false;
+        for (const auto &description : scanned.extensionService()->getExtensions())
+            if (description.identifier == QStringLiteral("acme.hello"))
+                found = true;
+        CHECK(found);
+    }
 
     fprintf(stdout, "[ok] 组合根、贡献阶段、hello 扩展均就位\n");
     return 0;
