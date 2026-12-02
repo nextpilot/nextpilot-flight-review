@@ -5,8 +5,8 @@
 # 源码偷编"的破口（如 LuaEditor 曾靠 ps_context 传递偷编 #include "Dataset.h"）。
 #
 # 违规一律 FATAL_ERROR——编译还没开始就红，不靠人工纪律。
-# 宁可漏报不可误报：先剥离注释再扫描；抽象接口头（IMessageParser.h 在 libs/parser）
-# 不算业务头，只有 toolbox/registry 容器头与具体业务头才拦。
+# 宁可漏报不可误报：先剥离注释再扫描；工作台接口层（minimal/workbench/common/include）
+# 只开抽象接口，只有具体业务头与容器实现头才拦。
 
 get_filename_component(_PS_ARCH_GUARD_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
@@ -19,42 +19,39 @@ function(_ps_arch_strip_comments _path _out)
 endfunction()
 
 function(_ps_arch_guard_includes)
-  # 规则表：目录 glob → 禁止的 include 正则 → 说明。
-  # 1) 空工作台：零业务 include（铁律1）
-  # 2) 通用控件库 libs/widget：零业务 include（可给第三方复用）
-  # 3) modules：不得 include toolbox/parser 容器头（铁律2）；IMessageParser.h 是抽象接口，合规
+  # 规则表：目录 glob → 禁止的 include 正则 → 说明。目录按现结构（minimal/、contrib/）。
+  # 1) 空工作台 minimal/**：零业务 include（铁律1）
+  # 2) 通用控件库 base/browser/ui：零业务 include（可给第三方复用）
+  # 3) 工作台接口层 workbench/common/include：不得 include 业务/容器实现头（铁律2）
   set(_rules
-    "application/gui/shell/*|ExtensionRegistry[.]h|空工作台禁止 include 扩展注册表头（贡献由装配期注入）"
-    "application/gui/shell/*|Dataset[.]h|空工作台禁止 include Dataset.h（业务数据）"
-    "application/gui/shell/*|DatasetRegistry[.]h|空工作台禁止 include DatasetRegistry.h（业务数据）"
-    "application/gui/shell/*|SourceRegistry[.]h|空工作台禁止 include SourceRegistry.h（业务数据）"
-    "application/gui/shell/*|IngestPipeline[.]h|空工作台禁止 include IngestPipeline.h（业务摄取）"
-    "application/gui/shell/*|Transform[.]h|空工作台禁止 include Transform.h（业务变换）"
-    "application/gui/shell/*|IMessageParser[.]h|空工作台禁止 include 解析器接口"
-    "application/gui/parts/*|ExtensionRegistry[.]h|Part 禁止 include 扩展注册表头（贡献由装配期注入）"
-    "application/gui/parts/*|Dataset[.]h|Part 禁止 include Dataset.h（业务数据）"
-    "application/gui/parts/*|DatasetRegistry[.]h|Part 禁止 include DatasetRegistry.h（业务数据）"
-    "application/gui/parts/*|SourceRegistry[.]h|Part 禁止 include SourceRegistry.h（业务数据）"
-    "application/gui/parts/*|IngestPipeline[.]h|Part 禁止 include IngestPipeline.h（业务摄取）"
-    "application/gui/parts/*|Transform[.]h|Part 禁止 include Transform.h（业务变换）"
-    "application/gui/parts/*|IMessageParser[.]h|Part 禁止 include 解析器接口"
-    "libs/widget/*|ExtensionRegistry[.]h|通用控件库禁止 include 扩展注册表"
-    "libs/widget/*|Dataset[.]h|通用控件库禁止 include Dataset.h（走能力注入采样）"
-    "libs/widget/*|DatasetRegistry[.]h|通用控件库禁止 include DatasetRegistry.h"
-    "libs/widget/*|SourceRegistry[.]h|通用控件库禁止 include SourceRegistry.h"
-    "libs/context/include/AppContext|DatasetRegistry[.]h|上下文工作台 AppContext 禁止 include 数据集仓库头（A0 八.2）"
-    "libs/context/include/AppContext|SourceRegistry[.]h|上下文工作台 AppContext 禁止 include 数据源仓库头（A0 八.2）"
-    "libs/context/include/AppContext|ExtensionRegistry[.]h|上下文工作台 AppContext 禁止 include 扩展注册表头（A0 八.2）"
-    "libs/context/include/AppContext|Transform[.]h|上下文工作台 AppContext 禁止 include 变换描述符头（A0 八.2）"
-    "libs/workbench/include/*|DatasetRegistry[.]h|工作台接口层禁止 include 数据集仓库头（A0 八.2）"
-    "libs/workbench/include/*|SourceRegistry[.]h|工作台接口层禁止 include 数据源仓库头（A0 八.2）"
-    "libs/workbench/include/*|ExtensionRegistry[.]h|工作台接口层禁止 include 扩展注册表头（A0 八.2）"
-    "libs/workbench/include/*|TransformHub[.]h|工作台接口层禁止 include 变换 hub 头（A0 八.2）"
-    "libs/workbench/include/*|IngestPipeline[.]h|工作台接口层禁止 include 摄取管道头（A0 八.2）"
-    "libs/workbench/include/*|Toolbox[.]h|工作台接口层禁止 include toolbox 头（A0 八.2）"
-    # 4) 上下文工作台 AppContext：对外只开接口，禁止把业务 registry 头拉回来（A0 §八.2）；5) 工作台接口层同上。IngestOrchestrator 是 context 写入路径，保留 registry 形参但只做前置声明，不再 include 业务头
-    "application/modules/*|ExtensionRegistry[.]h|modules 禁止 include 扩展注册表头（贡献由装配期注入）"
+    # 1) 空工作台（铁律1）：minimal/** 全树零业务 include。目录口径按 A0-M7n 的现结构，
+    #    历史 application/gui/shell|parts 规则已随目录迁走而失效。
+    "minimal/*|Dataset[.]h|空工作台禁止 include Dataset.h（业务数据）"
+    "minimal/*|DatasetRegistry[.]h|空工作台禁止 include DatasetRegistry.h（业务数据）"
+    "minimal/*|SourceRegistry[.]h|空工作台禁止 include SourceRegistry.h（业务数据）"
+    "minimal/*|IngestPipeline[.]h|空工作台禁止 include IngestPipeline.h（业务摄取）"
+    "minimal/*|Transform[.]h|空工作台禁止 include Transform.h（业务变换）"
+    "minimal/*|IMessageParser[.]h|空工作台禁止 include 解析器接口"
+    "minimal/*|Toolbox[.]h|空工作台禁止 include toolbox 头"
+    "minimal/*|ExtensionRegistry[.]h|空工作台禁止 include 扩展注册表头（贡献由装配期注入）"
+    # 2) 通用控件库 minimal/base/browser/ui：零业务 include（可给第三方复用）
+    #    A0-M7n 修正：这里必须带 minimal/ 前缀——它的物理落点也是 src/minimal/ 之下，
+    #    写成顶层 base/browser/ui/* 会匹配 0 个文件（规则静默失效，见评审阻断项）。
+    "minimal/base/browser/ui/*|Dataset[.]h|通用控件库禁止 include Dataset.h（走能力注入采样）"
+    "minimal/base/browser/ui/*|SourceRegistry[.]h|通用控件库禁止 include SourceRegistry.h"
+    "minimal/base/browser/ui/*|Transform[.]h|通用控件库禁止 include Transform.h"
+    "minimal/base/browser/ui/*|ExtensionRegistry[.]h|通用控件库禁止 include 扩展注册表"
+    # 3) 工作台接口层 minimal/workbench/common/include：只开接口，禁止把业务/容器实现拉回来
+    "minimal/workbench/common/include/*|DatasetRegistry[.]h|工作台接口层禁止 include 数据集仓库头"
+    "minimal/workbench/common/include/*|SourceRegistry[.]h|工作台接口层禁止 include 数据源仓库头"
+    "minimal/workbench/common/include/*|ExtensionRegistry[.]h|工作台接口层禁止 include 扩展注册表头"
+    "minimal/workbench/common/include/*|TransformHub[.]h|工作台接口层禁止 include 变换 hub 头"
+    "minimal/workbench/common/include/*|IngestPipeline[.]h|工作台接口层禁止 include 摄取管道头"
+    "minimal/workbench/common/include/*|Toolbox[.]h|工作台接口层禁止 include toolbox 头"
+    # 4) 业务扩展包同样的反向硬线：不许伸手到工作台实现（只许链 ps_minimal 公开面）
+    "contrib/*|SARibbonMainWindow[.]h|业务包禁止 include 工作台外壳实现（只许 ps_minimal 公开面）"
   )
+  set(_scanned_files "")
   foreach(_rule IN LISTS _rules)
     string(REPLACE "|" ";" _parts "${_rule}")
     list(GET _parts 0 _glob)
@@ -63,7 +60,17 @@ function(_ps_arch_guard_includes)
     file(GLOB_RECURSE _files
       "${_PS_ARCH_GUARD_ROOT}/src/${_glob}.cpp"
       "${_PS_ARCH_GUARD_ROOT}/src/${_glob}.h")
+    # 逐规则计覆盖：任何一条规则映射到 0 个文件，都说明 glob 与现目录脱节。
+    # 只看总数会被 `minimal/*` 一条规则掩盖，必须按规则判。
+    list(LENGTH _files _rule_files)
+    if(_rule_files EQUAL 0)
+      message(FATAL_ERROR
+        "[架构守卫/include] 规则覆盖为 0 个文件：src/${_glob}.[cpp|h]\n"
+        "  规则: ${_why}\n"
+        "  这条规则永远不会命中——目录改名/写错时守卫会静默失效。请按现目录修正 glob。")
+    endif()
     foreach(_f IN LISTS _files)
+      list(APPEND _scanned_files "${_f}")
       _ps_arch_strip_comments("${_f}" _scan)
       if(_scan MATCHES "#[ \t]*include[ \t]*[\"<][^\n\"<>]*${_rx}")
         message(FATAL_ERROR
@@ -72,26 +79,37 @@ function(_ps_arch_guard_includes)
       endif()
     endforeach()
   endforeach()
+  # 扫描文件数为 0 = 规则 glob 未覆盖任何文件（目录改名后规则静默失效），按失效处理。
+  if(_scanned_files)
+    list(REMOVE_DUPLICATES _scanned_files)
+  endif()
+  list(LENGTH _scanned_files _n)
+  list(LENGTH _rules _nrules)
+  set(_ps_arch_includes_scan ${_n} PARENT_SCOPE)
+  set(_ps_arch_includes_rules ${_nrules} PARENT_SCOPE)
 endfunction()
 
 function(_ps_arch_guard_folder_ownership)
-  # gui/shell 只允许工作台自己的文件；业务对话框/业务控件一律归模块或 libs/widget。
-  # 用文件名黑名单（这些类已迁出，残留即归属错位）。
+  # 空工作台只允许自己的工作台文件；业务对话框/业务控件一律归 contrib 的扩展包。
+  # 用文件名黑名单（这些类已迁出，残留即归属错位）。A0-M7n：glob 从已不存在的
+  # application/gui/shell/* 改到现 minimal/** 全树。
   set(_forbidden_names
     "ImportDialog" "ReportExporter" "LuaEditor" "ProtocolEditorDialog"
     "ProtocolInspectorDialog" "TransformEditorDialog" "TransformField"
     "FilterEditorDialog" "TransformScriptDialog")
   file(GLOB_RECURSE _shell_files
-    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/shell/*.cpp"
-    "${_PS_ARCH_GUARD_ROOT}/src/minimal/workbench/browser/shell/*.h")
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/*.cpp"
+    "${_PS_ARCH_GUARD_ROOT}/src/minimal/*.h")
   foreach(_f IN LISTS _shell_files)
     get_filename_component(_name "${_f}" NAME_WE)
     if(_name IN_LIST _forbidden_names)
       message(FATAL_ERROR
-        "[架构守卫/归属] ${_f}\n  业务对话框/控件不得留在 gui/shell（空工作台零业务）。"
-        "应归 modules/<name>/gui 或 libs/widget。")
+        "[架构守卫/归属] ${_f}\n  业务对话框/控件不得留在空工作台（minimal/** 零业务）。"
+        "应归 contrib/<扩展包>/gui 或骨架通用控件库。")
     endif()
   endforeach()
+  list(LENGTH _shell_files _n)
+  set(_ps_arch_folder_scan ${_n} PARENT_SCOPE)
 endfunction()
 
 # 判据 6（A2b 工作台层清债硬门）：
@@ -181,5 +199,12 @@ function(ps_arch_guard_contract)
   _ps_arch_guard_retired_concepts()
   # 清债落地后启用（判据6）：A2b 工作台层清债硬门，gui 残留清完并反证后接回。
   # _ps_arch_guard_a2b_residue()
-  message(STATUS "[架构守卫] 通过：include 黑名单 + 文件夹归属 + 退役概念无违规")
+  # 扫描覆盖为 0 说明规则 glob 又对不上目录（目录改名后守卫会静默通过），按失效处理。
+  if(_ps_arch_includes_scan EQUAL 0 OR _ps_arch_folder_scan EQUAL 0)
+    message(FATAL_ERROR
+      "[架构守卫] 扫描覆盖为 0（include=${_ps_arch_includes_scan} 文件，归属=${_ps_arch_folder_scan} 文件）："
+      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 LAYERS.md。")
+  endif()
+  message(STATUS
+    "[架构守卫] 通过：include 规则 ${_ps_arch_includes_rules} 条全部有覆盖、扫描 ${_ps_arch_includes_scan} 个文件、归属扫描 ${_ps_arch_folder_scan} 个文件、退役概念无违规")
 endfunction()
