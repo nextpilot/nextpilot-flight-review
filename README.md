@@ -81,7 +81,7 @@ plotscope --mcp-bridge        # MCP server，供 AI 代理驱动
 
 ## 文档
 
-[用户手册](docs/manual/README.md) · [快速上手](docs/manual/getting-started.md) · [数据格式](docs/manual/formats.md) · [绘图交互](docs/manual/plotting.md) · [变换与脚本](docs/manual/operations.md)
+[用户手册](docs/manual/README.md) · [快速上手](docs/manual/getting-started.md)
 
 ## 架构
 
