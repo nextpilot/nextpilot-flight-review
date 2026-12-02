@@ -19,12 +19,13 @@
 #include "workbench/services/themes/browser/ThemeManager.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 
-// A0-M7h：五个 platform 服务面（VSCode 对位）。
+// A0-M7h/M7p：六个 platform 服务面（VSCode 对位）。
 #include "workspace/IWorkspaceContextService.h"
 #include "environment/IEnvironmentService.h"
 #include "notification/INotificationService.h"
 #include "dialogs/IDialogService.h"
 #include "telemetry/ITelemetryService.h"
+#include "storage/IStorageService.h"
 
 namespace nextpilot::plotscope::workbench {
 
@@ -50,7 +51,7 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     nextpilot::plotscope::workbench::settings::MinimalConfigurationService>
     kConfigSpecServiceId{"settings.config.specs"};
 
-// A0-M7h：五个 platform 服务的类型化标识。
+// A0-M7h/M7p：六个 platform 服务的类型化标识。
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     nextpilot::plotscope::workspace::IWorkspaceContextService>
     kWorkspaceServiceId{"vscode.workspace"};
@@ -63,5 +64,8 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plot
     kDialogServiceId{"vscode.dialogs"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::telemetry::ITelemetryService>
     kTelemetryServiceId{"vscode.telemetry"};
+// A0-M7p：运行态键值存储（VSCode `IStorageService`）。settings 只放用户配置，UI 运行态走这里。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::storage::IStorageService>
+    kStorageServiceId{"vscode.storage"};
 
 } // namespace nextpilot::plotscope::workbench

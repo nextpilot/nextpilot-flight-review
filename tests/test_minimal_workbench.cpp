@@ -8,6 +8,7 @@
 #include "parts/Layout.h"
 #include "ActivityBar.h"
 #include "workbench/common/include/IEditorService.h"
+#include "workbench/common/include/WorkbenchServiceIds.h"
 #include "workbench/contrib/settings/browser/MinimalConfigurationService.h"
 #include "workbench/contrib/settings/browser/SettingsEditorWidget.h"
 #include "workbench/contrib/quickaccess/browser/FuzzyScore.h"
@@ -20,6 +21,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLineEdit>
+#include <QDir>
+#include <QFileInfo>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -80,11 +83,32 @@ int main(int argc, char *argv[])
         f.close();
     }
     const QString settingsPath = dir.filePath(QStringLiteral("settings.json"));
+    // 预置旧版 settings：窗口态混在 ws/window/state（字符串化的 JSON）。首次启动应迁移进
+    // storage 并按 removeScoped 删掉旧键——下面"settings 不含 ws/window/state"的断言覆盖该路径。
+    {
+        QFile legacy(settingsPath);
+        CHECK(legacy.open(QIODevice::WriteOnly));
+        legacy.write(R"({"ws/window/state":"{\"windowGeometry\":\"Z2VvbQ==\",\"layoutVersion\":4,\"ribbonPage\":0}"})");
+        legacy.close();
+    }
 
     {
         WorkbenchStarter starter(spec, settingsPath);
         starter.startup();
         auto *window = starter.workbench();
+        // 预置的旧 settings 已被迁移进 storage：两段各落正确作用域，geometry 不丢。
+        {
+            auto *state = window->services()->accessor().get(nextpilot::plotscope::workbench::kStorageServiceId);
+            CHECK(state != nullptr);
+            const QJsonObject migratedWindow = state->getObject(
+                QStringLiteral("workbench.windowState"), nextpilot::plotscope::storage::StorageScope::Application);
+            CHECK(migratedWindow.value(QStringLiteral("windowGeometry")).toString() == QStringLiteral("Z2VvbQ=="));
+            const QJsonObject migratedLayout = state->getObject(QStringLiteral("workbench.layout"),
+                                                                nextpilot::plotscope::storage::StorageScope::Workspace);
+            CHECK(migratedLayout.value(QStringLiteral("layoutVersion")).toInt() == 4);
+            CHECK(state->getNumber(QStringLiteral("workbench.ribbonPage"),
+                                   nextpilot::plotscope::storage::StorageScope::Application, -1.0) == 0);
+        }
         CHECK(window->viewsService() != nullptr);
         CHECK(window->editorService() != nullptr);
         CHECK(window->titlebarPart() != nullptr);
@@ -150,13 +174,28 @@ int main(int argc, char *argv[])
     CHECK(file.open(QIODevice::ReadOnly));
     const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
     CHECK(root.value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
-    // 窗口状态属于 Workspace 层：几何 / ADS 布局 / Ribbon 页签必须真实落盘。
-    CHECK(root.contains(QStringLiteral("ws/window/state")));
-    const QJsonObject windowState =
-        QJsonDocument::fromJson(root.value(QStringLiteral("ws/window/state")).toString().toUtf8()).object();
+    // 窗口运行态走 storage（VSCode IStorageService 形状）：settings 里不再有 window/state；
+    // 窗口态与 ribbon 页签落 application.json（Application），ADS 布局落 workspace.json（Workspace）。
+    CHECK(!root.contains(QStringLiteral("ws/window/state")));
+    // storage 的 userDataDir 与 settings.json 同目录，state/ 落在此处。
+    const QString stateDir = QDir(QFileInfo(settingsPath).absolutePath()).filePath(QStringLiteral("state"));
+    QFile applicationFile(QDir(stateDir).filePath(QStringLiteral("application.json")));
+    QFile workspaceFile(QDir(stateDir).filePath(QStringLiteral("workspace.json")));
+    CHECK(applicationFile.exists());
+    CHECK(workspaceFile.exists());
+    CHECK(applicationFile.open(QIODevice::ReadOnly));
+    CHECK(workspaceFile.open(QIODevice::ReadOnly));
+    const QJsonObject applicationRoot = QJsonDocument::fromJson(applicationFile.readAll()).object();
+    const QJsonObject workspaceRoot = QJsonDocument::fromJson(workspaceFile.readAll()).object();
+    const QJsonObject windowState = applicationRoot.value(QStringLiteral("workbench.windowState")).toObject();
+    const QJsonObject layoutState = workspaceRoot.value(QStringLiteral("workbench.layout")).toObject();
     CHECK(!windowState.value(QStringLiteral("windowGeometry")).toString().isEmpty());
-    CHECK(!windowState.value(QStringLiteral("adsLayout")).toString().isEmpty());
-    CHECK(windowState.contains(QStringLiteral("ribbonPage")));
+    CHECK(applicationRoot.value(QStringLiteral("workbench.ribbonPage")).isDouble());
+    CHECK(!layoutState.value(QStringLiteral("adsLayout")).toString().isEmpty());
+    CHECK(layoutState.contains(QStringLiteral("layoutVersion")));
+    // 读完即关：第二次 starter 的 flush 会重写同一文件（Windows 上 QSaveFile 同文件占用会失败）。
+    applicationFile.close();
+    workspaceFile.close();
 
     {
         WorkbenchStarter starter(spec, settingsPath);

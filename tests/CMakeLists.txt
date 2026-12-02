@@ -65,6 +65,11 @@ if(PS_WORKBENCH_ONLY)
         ps_dialogs_service ps_telemetry_service Qt6::Core)
     set_target_properties(ps_test_platform_services PROPERTIES AUTOMOC OFF)
     add_test(NAME ps_platform_services COMMAND ps_test_platform_services)
+    # A0-M7p：IStorageService 契约验收（运行态键值与 settings 分家；自检式同上）。
+    add_executable(ps_test_storage_service test_storage_service.cpp)
+    target_link_libraries(ps_test_storage_service PRIVATE ps_storage_service ps_instantiation Qt6::Core)
+    set_target_properties(ps_test_storage_service PROPERTIES AUTOMOC OFF)
+    add_test(NAME ps_storage_service COMMAND ps_test_storage_service)
 
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)

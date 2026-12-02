@@ -9,6 +9,7 @@
 #include "parts/statusbar/StatusbarPart.h"
 #include "commands/CommandsRegistry.h"
 #include "commands/KeybindingRegistry.h"
+#include "storage/IStorageService.h"
 #include "workbench/common/contributions/IWorkbenchContribution.h"
 #include <QJsonObject>
 #include <QHash>
@@ -207,8 +208,16 @@ private:
     // 页签显隐（视图页逐页开关；联动 Activity 归本层）。
     bool setDockPageVisible(const QString &pageKey, bool visible);
     // 声明式窗口状态快照（几何 + ADS 布局 + ribbon 页签）。
-    QJsonObject captureState();
-    bool applyState(const QJsonObject &state);
+    // 运行态分两处落盘（VSCode 同形状）：窗口几何 → Application，工作台布局 → Workspace。
+    QJsonObject captureWindowState();
+    QJsonObject captureWorkbenchLayout();
+    void applyWindowState(const QJsonObject &state);
+    void applyWorkbenchLayout(const QJsonObject &state);
+    int ribbonPage() const;
+    void warnStorageMissing() const;
+    // 旧版把两处混在 settings 的 window/state；首次启动搬到 storage 后清旧键，避免两个真相。
+    void migrateLegacyWindowState(nextpilot::plotscope::storage::IStorageService *storage);
+    nextpilot::plotscope::storage::IStorageService *storage() const;
     bool dispatchAction(const QString &actionId, const QString &commandId, const QString &data = QString());
     // 面板引用校验所需两源（产品默认布局 + 声明命中面服务）。
     void setPanelReferenceContext(const QList<product::ProductPanelPlacement> &placements,
@@ -231,14 +240,13 @@ private:
     // 把包 token + 模块 onAttach 声明的语义色合并灌进主题（验收 8）。
     void refreshThemeTokens();
     void toggleSideBar();
-    // 退出钩子：把当前现场（源清单 + 画布布局 + 各面板会话态）写成会话快照。
+    // 退出钩子：把窗口态与工作台布局落进运行态 storage（同一键只一条真相）。
     // 落盘失败只提示不阻断——退出路径不该因为磁盘问题卡住用户。
     void closeEvent(QCloseEvent *event) override;
 
-    // 会话快照的写与读。config 段（sources+plots）是恢复数据现场的唯一依据，
-    // session 段是各面板自述的运行态；两段各自降级，互不牵连。
-    void writeSessionSnapshot();
-    void restoreSessionSnapshot();
+    // 启动期数据现场恢复：只按 startup.recovery 档位决定是否真的读回数据；
+    // 窗口态/布局的恢复在 restoreState（storage）。会话快照文件已退役。
+    void restoreWorkspaceData();
 
     // 命令层：统一命令 + Palette + keybinding。
     void buildCommandLayer();
@@ -319,6 +327,8 @@ private:
     std::function<bool(const QString &)> m_dialogLauncher;
     // 启动恢复执行者（组合根注入；见 setWorkspaceDataRestorer）。
     std::function<void()> m_workspaceDataRestorer;
+    // 服务缺失只诊断一次，避免 closeEvent/析构各报一遍。
+    mutable bool m_storageWarned = false;
     ThemeManager *m_theme = nullptr;
 
     // 壳内服务（原来由旧宿主上下文/独立 Workbench 服务袋持有，现归工作台组合根）。

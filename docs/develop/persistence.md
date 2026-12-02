@@ -39,7 +39,7 @@ appCtx.states().registerEntry(std::move(entry));
 
 登记时机：构造期（控件/模块一建好就登记）。恢复时机：shell 显式触发（见下"时机分离"），不要塞进构造函数。
 
-## 三、三份文件
+## 三、四类落点
 
 ### `settings.json`（SettingsStore 键值）
 
@@ -68,28 +68,41 @@ appCtx.states().registerEntry(std::move(entry));
 - 条目级可选键 `originResolved`：相对 `.psw` 所在目录记录的来源路径。解析顺序是"`origin` 可用就直接用，否则按 `originResolved` 相对解析，多个候选时用 `contentSha256` 校验同名源"。
 - `version > 1` 拒绝打开并说明会丢失什么，不静默降级——静默降级会让用户以为布局完好，实际少了一半。
 
-### `session/last-session`（会话快照）
+### `state/application.json` 与 `state/workspace.json`（运行态键值存储）
 
-退出时写、启动时读，两段结构：
+对位 VSCode `IStorageService`：**没有**"单一会话快照文件"这种 hub。每个 owner 把自家运行态按
+作用域写进对应文件，退出时统一 `flush()`。
 
 ```jsonc
-{ "version": 1, "kind": "session", "savedAt": "ISO8601",
-  "config":  { "sources": [ /* ws/data/sources 原文 */ ], "plots": { /* plot.document */ } },
-  "session": { "canvas": {...}, "editor": {...}, "dataPanel": {...} } }
+// state/application.json —— StorageScope::Application（跨工作区；官方对应的 scope 是 PROFILE）
+{ "workbench.windowState": { "windowGeometry": "...", "windowState": "..." },
+  "workbench.ribbonPage": 1 }
+// state/workspace.json —— StorageScope::Workspace（工作区自己的视图布局）
+{ "workbench.layout": { "layoutVersion": 4, "adsLayout": "..." } }
 ```
 
-- `config` 段是恢复数据现场的唯一依据。
-- `session` 段是各面板自述的运行态，**未知字段一律忽略**：模块增删不该让恢复失效。
-- 写用 `QSaveFile`：先写临时文件再原子替换，崩溃不会留下半截快照。
+键名沿用官方 `LayoutStateModel.STORAGE_PREFIX`（`workbench.`）的命名习惯；scope 按官方语义分：
+跨工作区的窗口态与 UI 偏好走 Application，工作区视图布局走 Workspace（官方是 PROFILE / WORKSPACE，
+本仓无 profile 概念，用 Application 表达前者）。
+
+- 值一律 JSON：`get/getBoolean/getNumber/getObject` 按作用域读，`store/remove` 只改内存，
+  `flush()` 用 `QSaveFile` 原子替换落盘（崩溃不会留下半截文件）。
+- 文件缺失或损坏时按空存储启动，不阻断启动；下一次 flush 重写。
+- **`settings.json` 只放用户可编辑配置，UI 运行态不写进去**。旧版把窗口几何混在
+  `window/state` 的做法，首次启动时一次性迁移到 storage，随后把旧键从 settings 删掉——不留两个真相。
+- 当前是**单工作区落点**：Workspace 数据落一个 `workspace.json`；多工作区时再按工作区拆文件。
+- `userDataDir` 由 environment 给出（当前是 settings.json 所在目录）；装进只读目录时 flush 会失败
+  （日志告警、不阻断退出）。后续若改 `QStandardPaths`，storage 自动跟随。
+- **不支持 hot exit**：退出只 flush 已声明的运行态，未保存的编辑器内容不随会话恢复。
 
 ## 四、时机分离
 
-| 时机                   | 动作                                              |
-| ---------------------- | ------------------------------------------------- |
-| 构造期                 | `registerEntry`（只登记，不读不写）               |
-| 启动（shell 显式触发） | 读快照 → 回填 config → `states().restore(hubDoc)` |
-| 运行中                 | 各控件自己改内存状态，不主动落盘                  |
-| 退出（`closeEvent`）   | `states().collect()` → 原子写快照                 |
+| 时机                   | 动作                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| 构造期                 | `registerEntry`（只登记，不读不写）                                                        |
+| 启动（shell 显式触发） | 从 storage 读 `workbench.windowState` / `workbench.ribbonPage` / `workbench.layout` → 应用 |
+| 运行中                 | 各控件自己改内存状态，不主动落盘                                                           |
+| 退出（`closeEvent`）   | 各 owner `store()` → `storage->flush()` + `settings.flush()`                               |
 
 启动恢复分三档（声明键 `startup.recovery`，落盘 `app/startup.recovery`，默认 `layout`）：
 
@@ -104,7 +117,9 @@ appCtx.states().registerEntry(std::move(entry));
 ## 五、与意图层的分工
 
 - `settings.get` / `settings.set`：管**运行时单值**（用户改了立刻可读）。
-- `PersistentStateHub`：管**生命周期**（退出收集、启动回填）。
+  供给侧分两层：minimal 壳没有业务 owner，运行态直接落在 `IStorageService`（`window.state` 归
+  Application、`workbench.layout` 归 Workspace）；完整产品的业务面板仍由 `PersistentStateHub`
+  负责退出收集/启动回填——语义一致，落点不同。
 - **同一键禁止两头写**。已经进 hub 的条目不要再往 `settings.json` 写一份，否则出现两个真相来源，谁后写谁赢，问题极难复现。
 
 CLI 与 GUI 共用同一套持久化路径：`settings.json` 需要 `flush()` 才落盘，CLI 侧由 `SettingsFlushGuard` 在退出前统一 flush（`SettingsStore` 只改内存）。新增 CLI 入口时不要漏掉这一步。

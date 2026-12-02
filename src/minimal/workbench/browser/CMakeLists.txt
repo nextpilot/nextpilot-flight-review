@@ -171,7 +171,7 @@ target_include_directories(ps_gui PUBLIC
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
 target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_gui_theme ps_base_browser
-                                    ps_workspace_service ps_environment_service ps_notification_service ps_dialogs_service ps_telemetry_service
+                                    ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_gui PROPERTIES AUTOMOC ON AUTORCC ON)

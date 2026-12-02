@@ -14,6 +14,7 @@
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workspace/WorkspaceService.h"
 #include "environment/EnvironmentService.h"
+#include "storage/StorageService.h"
 #include "notification/NotificationService.h"
 #include "dialogs/HeadlessDialogService.h"
 #include "telemetry/NoopTelemetryService.h"
@@ -42,6 +43,12 @@ WorkbenchStarter::WorkbenchStarter(const nextpilot::plotscope::product::ProductC
     m_services.registerSingleton(
         kEnvironmentServiceId.name(), static_cast<environment::IEnvironmentService *>(m_environmentService.get()),
         QStringLiteral("platform"), 1, ServiceTypeTag<environment::IEnvironmentService>::value());
+    // 运行态键值存储（VSCode `IStorageService` 对位）：目录由 environment 注入，
+    // 服务自身不反查 platform 服务（L3 同层不做横向依赖）。
+    m_storageService = std::make_unique<storage::StorageService>(m_environmentService->userDataDir());
+    m_services.registerSingleton(kStorageServiceId.name(),
+                                 static_cast<storage::IStorageService *>(m_storageService.get()),
+                                 QStringLiteral("platform"), 1, ServiceTypeTag<storage::IStorageService>::value());
 }
 
 WorkbenchStarter::~WorkbenchStarter()

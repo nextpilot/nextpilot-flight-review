@@ -58,6 +58,7 @@
 
 #include <QApplication>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileDialog>
@@ -84,7 +85,6 @@
 #include <QSaveFile>
 #include <QShowEvent>
 #include <QTimer>
-#include <QStandardPaths>
 #include <QStatusBar>
 
 using namespace nextpilot::plotscope::foundation;
@@ -92,6 +92,7 @@ using namespace nextpilot::plotscope::workbench;
 using nextpilot::plotscope::commands::CommandMetadata;
 using namespace nextpilot::plotscope::product;
 using nextpilot::plotscope::configuration::ConfigurationScope;
+using nextpilot::plotscope::storage::StorageScope;
 
 // SARibbon 是**静态库**：它的 qrc 资源（主题配色 JSON、图标等）不会随
 // 链接自动初始化——静态库的目标文件若未被引用，链接器会直接丢弃，
@@ -502,82 +503,27 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
 
 void Workbench::closeEvent(QCloseEvent *event)
 {
-    writeSessionSnapshot();
+    // 关闭路径统一落盘运行态：storage flush + settings flush（对位官方 onWillShutdown 的
+    // 存储 flush 位置）。不再写 session 快照文件——VSCode 没有那种单一 hub 文件。
+    saveState();
     QMainWindow::closeEvent(event);
 }
 
-void Workbench::writeSessionSnapshot()
+void Workbench::restoreWorkspaceData()
 {
-    // 快照 = document 段（各 owner 的持久化状态，键名归它们）
-    //      + session 段（各面板自述的运行态，hub 按登记序收集）。
-    // 业务清单不在快照里：归 owner 模块自己的设置（settings），由该模块落盘与读回。
-    // 空工作台没有业务 owner，快照只写壳自己的窗口状态（见 saveState）。
-    QJsonObject root;
-    root.insert(QStringLiteral("version"), 1);
-    root.insert(QStringLiteral("kind"), QStringLiteral("session"));
-    root.insert(QStringLiteral("savedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-
-    QJsonObject config;
-    // document 段整份带上：键名归各 owner，工作台不认识其中任何一个。
-    config.insert(QStringLiteral("document"), QJsonObject{});
-    root.insert(QStringLiteral("config"), config);
-    root.insert(QStringLiteral("session"), QJsonObject{});
-
-    const QString dir =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("session"));
-    QDir().mkpath(dir);
-    // QSaveFile：写临时文件再原子替换，崩溃不会留下半截快照。
-    QSaveFile file(QDir(dir).filePath(QStringLiteral("last-session")));
-    if (!file.open(QIODevice::WriteOnly))
-    {
-        m_parts.statusbar->showMessage(QStringLiteral("会话快照写入失败: %1").arg(file.errorString()));
-        return;
-    }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    if (!file.commit())
-        m_parts.statusbar->showMessage(QStringLiteral("会话快照提交失败: %1").arg(file.errorString()));
-}
-
-void Workbench::restoreSessionSnapshot()
-{
-    const QString dir =
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("session"));
-    QFile file(QDir(dir).filePath(QStringLiteral("last-session")));
-    if (!file.exists() || !file.open(QIODevice::ReadOnly))
-        return;
-
-    QJsonParseError parseError{};
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
-    file.close();
-    if (!doc.isObject())
-    {
-        // 快照损坏：整份丢弃照常启动——恢复是锦上添花，不能挡在启动路径上。
-        m_parts.statusbar->showMessage(QStringLiteral("会话快照损坏，已跳过恢复"), 5000);
-        return;
-    }
-
-    // 档位（startup.recovery，落盘 app/startup.recovery，默认 layout）：
+    // startup.recovery 档位（落盘 app/startup.recovery，默认 layout）：
     //   off    什么都不恢复；
-    //   layout 只还原源条目与画布，不读数据——启动不被大文件拖住；
+    //   layout 只还原布局与条目，不读数据——启动不被大文件拖住；
     //   full   layout + 真正摄取（data.workspace.restore）。
-    // 流式源在任何档位都只保留条目：连接要用户显式放行。
+    // 条目/布局的恢复在 restoreState（storage）；这里只管"要不要真的把数据读回来"。
     const QString mode = configuration()
                              .scopedValue(nextpilot::plotscope::configuration::ConfigurationScope::Application,
                                           QStringLiteral("startup.recovery"), QStringLiteral("layout"))
                              .toString();
-    if (mode == QStringLiteral("off"))
+    if (mode != QStringLiteral("full") || !m_workspaceDataRestorer)
         return;
-
-    const QJsonObject root = doc.object();
-    const QJsonObject config = root.value(QStringLiteral("config")).toObject();
-
-    // full 档才真正摄取：源清单由 data 模块从 settings 读回，工作台只喊一声"恢复现场"，
-    // 具体恢复什么由组合根注入的执行者决定（工作台零业务 op 字面量）。
-    if (mode == QStringLiteral("full") && m_workspaceDataRestorer)
-        m_workspaceDataRestorer();
-
-    // 空工作台没有业务面板会话态可恢复；布局恢复见 restoreState。
-    Q_UNUSED(config);
+    // 流式源在任何档位都只保留条目：连流要用户显式放行，恢复里不自动连。
+    m_workspaceDataRestorer();
 }
 
 void Workbench::showEvent(QShowEvent *event)
@@ -630,12 +576,12 @@ void Workbench::showEvent(QShowEvent *event)
                 m_layout->focusByViewId(startupViewId);
         });
     }
-    // 首次显示后才恢复会话：此时各面板（含画布工作区）已创建，条目的 restore 才有落点。
+    // 首次显示后才恢复数据现场：此时各面板（含画布工作区）已创建，restore 才有落点。
     // 只跑一次——重新显示窗口不该二次恢复，把用户当前的操作覆盖回去。
     if (!m_sessionRestored)
     {
         m_sessionRestored = true;
-        restoreSessionSnapshot();
+        restoreWorkspaceData();
     }
 }
 
@@ -1597,12 +1543,28 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
     return SARibbonMainWindow::eventFilter(watched, event);
 }
 
+storage::IStorageService *Workbench::storage() const
+{
+    return m_services ? m_services->accessor().get(kStorageServiceId) : nullptr;
+}
+
 void Workbench::saveState()
 {
     if (!m_commandService)
         return;
-    // 窗口状态属于 Workspace 作用域：跨会话可恢复，但不属于某个具体工作区。
-    configuration().setJson(ConfigurationScope::Workspace, QStringLiteral("window/state"), captureState());
+    if (auto *state = storage())
+    {
+        // 键与作用域对位官方：跨工作区的窗口态/UI 状态 → Application（官方是 PROFILE，本仓无
+        // profile 概念，用 Application 表达同一语义）；工作区自己的视图布局 → Workspace。
+        state->store(QStringLiteral("workbench.windowState"), captureWindowState(), StorageScope::Application);
+        state->store(QStringLiteral("workbench.ribbonPage"), ribbonPage(), StorageScope::Application);
+        state->store(QStringLiteral("workbench.layout"), captureWorkbenchLayout(), StorageScope::Workspace);
+        state->flush(); // 退出路径统一落盘（官方 willSaveState/flush 的同一时机）。
+    }
+    else
+    {
+        warnStorageMissing();
+    }
     saveWorkspaceUiConfig();
     configuration().flush();
 }
@@ -1611,17 +1573,82 @@ void Workbench::restoreState()
 {
     if (!m_commandService)
         return;
-    const QJsonObject state = configuration().json(ConfigurationScope::Workspace, QStringLiteral("window/state"));
-    if (!state.isEmpty())
-        applyState(state);
+    if (auto *state = storage())
+    {
+        // 一次性迁移：旧版把两处混在 settings 的 window/state，搬到 storage 后删旧键。
+        migrateLegacyWindowState(state);
+        const QJsonObject window = state->getObject(QStringLiteral("workbench.windowState"), StorageScope::Application);
+        if (!window.isEmpty())
+            applyWindowState(window);
+        const QJsonObject layout = state->getObject(QStringLiteral("workbench.layout"), StorageScope::Workspace);
+        if (!layout.isEmpty())
+            applyWorkbenchLayout(layout);
+        // ribbon 页签：构造期页签栏尚未就位，只登记；首次 showEvent 再切。
+        const int page =
+            static_cast<int>(state->getNumber(QStringLiteral("workbench.ribbonPage"), StorageScope::Application, -1.0));
+        if (page >= 0 && m_parts.ribbon->bar())
+            m_parts.ribbon->setPendingPage(page);
+    }
+    else
+    {
+        warnStorageMissing();
+    }
     // 首次运行也要应用 Workspace UI 配置的默认/显式值。
     applyWorkspaceUiConfig();
 }
 
 bool Workbench::hasSavedState() const
 {
-    return m_commandService &&
-           !configuration().json(ConfigurationScope::Workspace, QStringLiteral("window/state")).isEmpty();
+    if (!m_commandService)
+        return false;
+    auto *state = storage();
+    if (!state)
+        return false;
+    return !state->getObject(QStringLiteral("workbench.windowState"), StorageScope::Application).isEmpty() ||
+           !state->getObject(QStringLiteral("workbench.layout"), StorageScope::Workspace).isEmpty() ||
+           state->getNumber(QStringLiteral("workbench.ribbonPage"), StorageScope::Application, -1.0) >= 0;
+}
+
+void Workbench::migrateLegacyWindowState(storage::IStorageService *storage)
+{
+    const QJsonObject legacy = configuration().json(ConfigurationScope::Workspace, QStringLiteral("window/state"));
+    if (legacy.isEmpty())
+        return;
+    const bool empty =
+        storage->getObject(QStringLiteral("workbench.windowState"), StorageScope::Application).isEmpty() &&
+        storage->getObject(QStringLiteral("workbench.layout"), StorageScope::Workspace).isEmpty();
+    if (empty)
+    {
+        // 拆到各自的键与作用域（窗口态/ribbon 页签 → Application，ADS 布局 → Workspace）。
+        QJsonObject window;
+        QJsonObject layout;
+        int ribbonPageValue = -1;
+        for (auto it = legacy.begin(); it != legacy.end(); ++it)
+        {
+            const QString key = it.key();
+            if (key == QStringLiteral("windowGeometry") || key == QStringLiteral("windowState"))
+                window.insert(key, it.value());
+            else if (key == QStringLiteral("layoutVersion") || key == QStringLiteral("adsLayout"))
+                layout.insert(key, it.value());
+            else if (key == QStringLiteral("ribbonPage"))
+                ribbonPageValue = it.value().toInt(-1);
+        }
+        storage->store(QStringLiteral("workbench.windowState"), window, StorageScope::Application);
+        if (ribbonPageValue >= 0)
+            storage->store(QStringLiteral("workbench.ribbonPage"), ribbonPageValue, StorageScope::Application);
+        storage->store(QStringLiteral("workbench.layout"), layout, StorageScope::Workspace);
+        storage->flush();
+    }
+    // 删键而不是写空对象：写 {} 会让 settings.json 留一条残键，"同一键禁止两头写"名不副实。
+    configuration().removeScoped(ConfigurationScope::Workspace, QStringLiteral("window/state"));
+}
+
+void Workbench::warnStorageMissing() const
+{
+    if (m_storageWarned)
+        return;
+    m_storageWarned = true;
+    qWarning().noquote() << "[workbench] storage 服务不可用，窗口状态不会落盘/恢复（装配顺序需排查）";
 }
 
 namespace {
@@ -1745,43 +1772,46 @@ bool Workbench::dispatchAction(const QString &actionId, const QString &commandId
     return true;
 }
 
-QJsonObject Workbench::captureState()
+QJsonObject Workbench::captureWindowState()
 {
-    // 声明式快照：只描述"结果长什么样"，不含任何操作序列。
+    // 窗口几何：只描述"结果长什么样"，不含任何操作序列。
     QJsonObject state;
-    state.insert(QStringLiteral("layoutVersion"), kDockLayoutVersion);
     state.insert(QStringLiteral("windowGeometry"), QString::fromLatin1(saveGeometry().toBase64()));
     state.insert(QStringLiteral("windowState"), QString::fromLatin1(QMainWindow::saveState().toBase64()));
-    state.insert(QStringLiteral("adsLayout"), QString::fromLatin1(m_layout->saveState().toBase64()));
-    // ribbon 当前页签：读控件真实下标，不读缓存字段——用户点页签时没有回写缓存。
-    state.insert(QStringLiteral("ribbonPage"),
-                 m_parts.ribbon->bar() ? m_parts.ribbon->bar()->currentIndex() : m_parts.ribbon->currentPage());
     return state;
 }
 
-bool Workbench::applyState(const QJsonObject &state)
+QJsonObject Workbench::captureWorkbenchLayout()
 {
-    if (state.isEmpty())
-        return false;
+    QJsonObject state;
+    state.insert(QStringLiteral("layoutVersion"), kDockLayoutVersion);
+    state.insert(QStringLiteral("adsLayout"), QString::fromLatin1(m_layout->saveState().toBase64()));
+    return state;
+}
 
+int Workbench::ribbonPage() const
+{
+    // 读控件真实下标，不读缓存字段——用户点页签时没有回写缓存。
+    return m_parts.ribbon->bar() ? m_parts.ribbon->bar()->currentIndex() : m_parts.ribbon->currentPage();
+}
+
+void Workbench::applyWindowState(const QJsonObject &state)
+{
     const QString geom = state.value(QStringLiteral("windowGeometry")).toString();
     if (!geom.isEmpty())
         restoreGeometry(QByteArray::fromBase64(geom.toLatin1()));
     const QString ws = state.value(QStringLiteral("windowState")).toString();
     if (!ws.isEmpty())
         QMainWindow::restoreState(QByteArray::fromBase64(ws.toLatin1()));
+}
 
+void Workbench::applyWorkbenchLayout(const QJsonObject &state)
+{
     // ADS 布局：缺失或版本不符时安全降级（保持当前默认布局）。
     const int layoutVersion = state.value(QStringLiteral("layoutVersion")).toInt(0);
     const QString ads = state.value(QStringLiteral("adsLayout")).toString();
     if (layoutVersion >= kDockLayoutVersion && !ads.isEmpty())
         m_layout->restoreState(QByteArray::fromBase64(ads.toLatin1()));
-
-    // ribbon 页签：构造期页签栏尚未就位，只登记；首次 showEvent 再切。
-    const int page = state.value(QStringLiteral("ribbonPage")).toInt(-1);
-    if (page >= 0 && m_parts.ribbon->bar())
-        m_parts.ribbon->setPendingPage(page);
-    return true;
 }
 
 void Workbench::appendMessage(const QString &level, const QString &source, const QString &text, const QString &locator)

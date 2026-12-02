@@ -185,6 +185,7 @@ add_subdirectory(minimal/platform/log)
 # 不引入 QWidget（headless 安全），UI 呈现由上层注入。
 add_subdirectory(minimal/platform/workspace)
 add_subdirectory(minimal/platform/environment)
+add_subdirectory(minimal/platform/storage)
 add_subdirectory(minimal/platform/notification)
 add_subdirectory(minimal/platform/dialogs)
 add_subdirectory(minimal/platform/telemetry)
@@ -266,7 +267,7 @@ target_link_libraries(ps_minimal INTERFACE
     ps_gui ps_gui_theme ps_base_browser ps_workbench_actions
     ps_configuration ps_log ps_statusbar ps_commands ps_product ps_actions ps_contributions ps_views ps_workbench
     ps_instantiation ps_foundation
-    ps_workspace_service ps_environment_service ps_notification_service ps_dialogs_service ps_telemetry_service
+    ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
     ads::ads SARibbonBar::SARibbonBar
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)
