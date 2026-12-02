@@ -111,7 +111,7 @@
 1. **前缀 provider 分派**（`QuickAccessProvider.h`）：同一面板按输入首字符分派数据源——`""` 默认（`buildQuickItems`，编辑器/面板/Activity）、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`）、`"@"` 符号（`buildSymbolItems`）、`"%"` 文件搜索（`buildFileItems`）。后三者里的跳转类动作调 `AbstractTextEditor::revealLineInCenter`，文件项复用 file-explorer 的 `editorService` 打开链。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
 2. **模糊打分 + 排序**（`FuzzyScore.h/.cpp`）：`scoreFuzzy(query, target)` 一维扫描，连续命中/词边界/camelCase/首字符命中加分、gap 惩罚，不匹配返回 -1；标题拼接串与命令 id 各打一次取高值。排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足/`disabledReason`）仍展示但统一置后、回车不执行。
 
-**`@` / `%` 的数据源边界**：两者走最小可用数据源，不依赖重量级服务——`@` 纯文本正则扫活动编辑器文档的声明行（非 LSP 符号表，见[架构概览](architecture.md#快速访问面板quick-access)）；`%` 遍历 `workspaceFolder`（上限 500 项）。升级为语义级符号跳转 / ripgrep 文件索引需各自先有 `DocumentSymbolProvider` / search service 数据源，单独开卡。
+**`@` / `%` 的数据源边界**：两者走最小可用数据源，不依赖重量级服务——`@` 纯文本正则扫活动编辑器文档的声明行（非 LSP 符号表）；`%` 遍历 `workspaceFolder`（上限 500 项）。升级为语义级符号跳转 / ripgrep 文件索引需各自先有 `DocumentSymbolProvider` / search service 数据源，单独开卡。
 
 ### 中央区多组（EditorGroup）
 

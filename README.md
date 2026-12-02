@@ -87,21 +87,21 @@ plotscope --mcp-bridge        # MCP server，供 AI 代理驱动
 
 ```text
 src/
-├── application/   组合根与外壳：shell · gui · host · modules
-├── libs/          机制库：dataset · registry · intent · …（全量清单见 docs/develop/architecture-design.md §11）
-├── kernel/        Rust 数据平面：列式存储 · LOD · 缓存 · 算子
-├── toolbox/       领域包：common · autopilot · automotive · robotics · gnss
+├── minimal/       通用最小工作台：base · platform · workbench · code
+├── contrib/       Workbench Contribution 与业务包
+├── toolbox/       官方内置 Extension（legacy）
+├── plugin/        第三方 Extension（规划）
 └── 3rdparty/      Qt-ADS · SARibbon · Lua 5.4 · MAVLink
 ```
 
-依赖方向自上而下；反向查表或发意图。目录归属、依赖矩阵与架构设计见 [`docs/develop/architecture-design.md`](docs/develop/architecture-design.md)。
+依赖方向自上而下；反向查表或发意图。目录归属、依赖矩阵与架构设计见 [`docs/design/architecture-design.md`](docs/design/architecture-design.md)。
 
 ## 贡献
 
 - 从 main 切分支，PR 合入，rebase 不 squash。
 - 一个 issue 做一件事，对应一个 PR。
 - PR 触发 AI 评审，阻断项处理完再请求合并。
-- 动手前读 [AGENTS.md](AGENTS.md) 与 [`docs/develop/architecture-design.md`](docs/develop/architecture-design.md)。
+- 动手前读 [AGENTS.md](AGENTS.md) 与 [`docs/design/architecture-design.md`](docs/design/architecture-design.md)。
 
 ## 许可与致谢
 

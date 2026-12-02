@@ -1,7 +1,7 @@
 # 画布 Overlay 脏标记分层契约
 
 > 依据：追平方案 #IKXD18（第1仗，!29 / !64）。本文是对"第1仗地基"的随码设计文档（Q-2），
-> 描述 `libs/fastplot` 画布的绘制分层、脏标记传播规则与性能不变量。
+> 描述 `src/contrib/plotting/common/chart/fastplot` 画布的绘制分层、脏标记传播规则与性能不变量。
 > **定位声明：这是我们的 QPainter 自研分层方案，不是 PJ4 GPU retained layer 的等价物**——
 > PJ4 的分层服务它自己的渲染后端；我们只对标其"游标移动不重算稳态内容"的体验，不移植其机制。
 
@@ -33,7 +33,7 @@
 
 ## revision 短路（契约层配套）
 
-与画布脏标记正交的另一处防重复开销：`PersistentStateEntry`（`libs/context`）支持可选
+与画布脏标记正交的另一处防重复开销：`PersistentStateEntry`（`src/contrib/dataset/common/context`）支持可选
 `revision` 回调——`collect()` 在版本未变时**复用上次序列化结果**（`m_serializeCache`），
 跳过昂贵的 serialize（如导出全部曲线样式）。约束：serialize 的输出必须只依赖 revision
 覆盖的内容。诊断计数 `lastCacheHits()`。

@@ -1,7 +1,7 @@
 # LayerContractGuard.cmake —— configure 期扫描全层依赖方向，违规直接报错。
 #
 # 契约真源是 tools/ci/architecture_contract.py（经 ArchitectureContract.cmake 加载）；
-# docs/develop/architecture-design.md §11 是给人读的同一份规则的说明。本守卫只做静态可判定的两件事，
+# docs/design/architecture-design.md §11 是给人读的同一份规则的说明。本守卫只做静态可判定的两件事，
 # 宁可漏报不可误报：
 #   1. 层级倒挂：上层依赖下层是合法方向，下层依赖上层 FATAL
 #   2. 同层横向：module↔module、ext↔module、ext↔ext FATAL
@@ -98,7 +98,7 @@ function(_ps_layer_guard_targets)
 
         # 规则 3（架构裁定）：业务扩展只许依赖骨架的公开 API 门面 ps_minimal。
         # 与 VSCode 同构——扩展依赖 vscode API，不链 workbench 实现；ps_minimal 是唯一
-        # 导出面（见 docs/develop/architecture-design.md §11「API 门面」）。允许向上链接的名单来自契约真源。
+        # 导出面（见 docs/design/architecture-design.md §11「API 门面」）。允许向上链接的名单来自契约真源。
         if(_from EQUAL 4 AND _l IN_LIST PS_CONTRACT_L4_ALLOWED_INTERNAL_LINKS)
           continue()
         endif()
@@ -123,12 +123,12 @@ function(_ps_layer_guard_targets)
     string(REPLACE ";" "\n" _msg "${_violations}")
     message(FATAL_ERROR
       "[层契约] 检测到跨层依赖违规：\n${_msg}\n"
-      "  层定义与允许方向见 docs/develop/architecture-design.md §11。依赖只能自上而下，同层禁止横向。")
+      "  层定义与允许方向见 docs/design/architecture-design.md §11。依赖只能自上而下，同层禁止横向。")
   endif()
 
   # 空表也要说话：判定边数为 0 说明映射没覆盖到任何 target，属于守卫失效而非"无违规"。
   if(_edges LESS PS_CONTRACT_LAYER_MIN_EDGES)
-    message(FATAL_ERROR "[层契约] 判定边数为 ${_edges}，低于契约下限：层映射未覆盖 target，守卫失效（见 docs/develop/architecture-design.md §11）")
+    message(FATAL_ERROR "[层契约] 判定边数为 ${_edges}，低于契约下限：层映射未覆盖 target，守卫失效（见 docs/design/architecture-design.md §11）")
   endif()
   if(_unmapped)
     list(REMOVE_DUPLICATES _unmapped)
@@ -144,7 +144,7 @@ function(_ps_layer_guard_targets)
       message(FATAL_ERROR
         "[层契约] 以下 target 未认领层号：${_unmapped_bad}\n"
         "  新增生产 target 必须先在 tools/ci/architecture_contract.py 的 LAYER_EXACT/LAYER_PATTERNS 认领层号；\n"
-        "  第三方 target 加进 UNMAPPED_OK。否则这些 target 的依赖边不参与倒挂/横向判定（docs/develop/architecture-design.md §11 是权威）。")
+        "  第三方 target 加进 UNMAPPED_OK。否则这些 target 的依赖边不参与倒挂/横向判定（docs/design/architecture-design.md §11 是权威）。")
     endif()
     message(STATUS "[层契约] 第三方 target（白名单，不参与判定）: ${_unmapped}")
   endif()

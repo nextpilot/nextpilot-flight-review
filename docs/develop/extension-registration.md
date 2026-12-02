@@ -77,3 +77,13 @@ Workbench Contribution 不使用这张表：它的声明面由 `initialize()` �
 
 - `src/contrib/examples/hello`：演示官方内置 Extension（`ExtensionDescription` + 工厂 + 命令/状态栏声明），不随 `plotscope-minimal` 链接。
 - `src/contrib/scripting`：演示普通 Workbench Contribution（无清单，`initialize()` 自己声明 customEditor 并注册 provider）。
+
+## 6. 接回一个 legacy 包
+
+一次只接一个，接完跑绿再下一个：
+
+1. 从 `src/CMakeLists.txt` 的跳过段移出该模块目录。
+2. 把 target 接进产品组合根或扩展清单。
+3. 去掉测试块外层的 `if(NOT PS_WORKBENCH_ONLY)`。
+4. 跑 `tools/ci/preflightcheck.py`、该包测试、工作台测试和 `plotscope-minimal --smoke`。
+5. 旧代码如果依赖已删除的 `src/product` 头，按 `src/contrib/AGENTS.md` / `src/toolbox/AGENTS.md` 改造，不恢复旧装配层。

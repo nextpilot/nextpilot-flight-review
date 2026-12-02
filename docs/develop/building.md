@@ -168,6 +168,10 @@ ctest --test-dir build -C Release --output-on-failure
 
 Qt 的 DLL 在 `<Qt>\bin`，构建期已经处理：`PS_DEPLOY_QT=ON`（默认）时用 `windeployqt` 把 DLL 与插件拷到可执行文件旁边，双击即可运行；VS 里按 F5 也带好了 `PATH`。不想拷贝 DLL 就 `-DPS_DEPLOY_QT=OFF`，此时运行前需自己把 `<Qt>\bin` 加进 `PATH`。
 
+## 构建面
+
+当前只支持 `PS_WORKBENCH_ONLY=ON`：编 `src/minimal`、`src/contrib/scripting` 和 `src/contrib/examples/hello`，其余业务包与 `src/toolbox` 保留源码但不进构建。`plotscope-minimal` 不链任何 `ps_contrib_*`，`plotscope` 只多链 `ps_contrib_scripting`。
+
 ## 格式化
 
 统一入口 `tools/ci/check-format.py`，覆盖 C/C++ 变更行、Markdown、Python：
@@ -185,22 +189,7 @@ C/C++ 只格式化变更行（整树重排会毁 git blame，默认不做；确�
 
 工具版本固定在 `requirements.txt`（`clang-format`、`ruff`、`mypy`、`shellcheck-py`），装法 `python3 tools/setup/setup.py install python`；prettier / markdownlint 由 `tools/ci/check-format.py` 用 `npx` 现取固定版本。本地与 CI 必须同版本，否则会出现"本地已格式化、CI 仍报 diff"。
 
-## 构建加速开关
-
-| 开关                            | 默认                       | 作用                                             |
-| ------------------------------- | -------------------------- | ------------------------------------------------ |
-| `PS_USE_CCACHE`                 | `ON`                       | 接入 ccache，命中即跳过编译                      |
-| `PS_REQUIRE_CCACHE`             | Linux `ON` / Windows `OFF` | 探不到 ccache 直接失败，验收机用                 |
-| `PS_BUILD_TESTS`                | `ON`                       | 是否构建测试目标（`--preset fast` 已设 OFF）     |
-| `PS_USE_PCH` + `PS_PCH_TARGETS` | `OFF` / 空                 | 预编译头，只建议 CI 冷构建；与 ccache 同开会被拦 |
-
-CI 冷构建示例：
-
-```bash
-cmake --preset default -DPS_USE_PCH=ON -DPS_PCH_TARGETS="SARibbonBar;fastplot" -DPS_USE_CCACHE=OFF
-```
-
-预热本机 ccache：`cmake --preset default && cmake --build --preset default`，Debug 用 `--preset debug`。要不要预热不影响正确性，只影响第一次构建耗时。
+ccache、PCH、Ninja 的默认值和取舍见[构建加速](build-acceleration.md)。
 
 ## 配置项
 
@@ -247,7 +236,7 @@ QT_QPA_PLATFORM=offscreen ./build-minimal/src/minimal/code/plotscope-minimal --s
 
 ## 出发布包
 
-发布脚本仍按旧的 `plotscope-gui` / `plotscope` 命名，尚未切到 minimal 产物；当前缺口与切换清单见 [packaging.md](packaging.md)。在切换完成前，不要用 `tools/pack/*` 产出当前 minimal 发行包。
+发布脚本仍按旧的 `plotscope-gui` / `plotscope` 命名，尚未切到 minimal 产物。切换完成前不要用 `tools/pack/*` 产出当前 minimal 发行包；本地验证只做构建、`--smoke` 和 `--help`。
 
 ## 设置存储
 

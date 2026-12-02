@@ -1,0 +1,8 @@
+# 设计记录
+
+这里放“为什么这样设计”，不放入门步骤。开发步骤见 [`../develop/`](../develop/README.md)。
+
+- [架构设计记录](architecture-design.md)：结构、机制、目录归属与决策记录；§11 是目录归属的人类权威。
+- [Plot 恢复模型](plot-restore-model.md)：存档语义、恢复链和晚到绑定。
+- [画布 Overlay 契约](plot-overlay-contract.md)：绘制分层、脏标记与性能不变量。
+- [绘图后端对比](plot-backends-benchmark.md)：自绘、QCustomPlot、Qwt 等方案的性能与功能结论。

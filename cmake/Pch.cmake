@@ -4,7 +4,7 @@
 # 交互可能是负收益），实验阶段需要按 target 逐个试，因此把「开在谁身上」
 # 交给 PS_PCH_TARGETS 列表控制，产品默认列表为空。
 #
-# === 与 ccache 的耦合（本文件最重要的约束，实测数据见 docs/develop/build-performance.md）===
+# === 与 ccache 的耦合（本文件最重要的约束，实测数据见 docs/develop/build-acceleration.md）===
 # 开 PCH 后编译命令行会带 -include <build>/cmake_pch.hxx。实测（SARibbonBar，
 # 45 个 TU，2 核 3G）：
 #   · 默认 sloppiness：ccache 报 Hits 0/0、Misses 0，全部调用判为 Uncacheable，
@@ -63,7 +63,7 @@ function(ps_enable_pch target)
                 "         跑 python tools/setup/setup.py install 生成含 sloppiness 的 ccache.conf；\n"
                 "         或 export CCACHE_SLOPPINESS=pch_defines,time_macros 后重新 configure；\n"
                 "         或 -DPS_USE_CCACHE=OFF 只留 PCH。\n"
-                "       实测数据见 docs/develop/build-performance.md。")
+                "       实测数据见 docs/develop/build-acceleration.md。")
         endif()
         message(STATUS "[pch] ${target} 已启用 PCH（ccache sloppiness 已放行 pch_defines）")
     else()
