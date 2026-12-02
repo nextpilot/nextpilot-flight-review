@@ -36,8 +36,8 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 
 ## 详细文档
 
-目录归属、依赖矩阵和层规则见 [docs/develop/layers.md](../docs/develop/layers.md)。
+目录归属、依赖矩阵和层规则见 [docs/develop/architecture-design.md](../docs/develop/architecture-design.md) 第 11 节。
 
-工作台机制、启动链路和设计决策见 [docs/develop/architecture.md](../docs/develop/architecture.md)，完整设计记录见 [docs/develop/architecture-design.md](../docs/develop/architecture-design.md)。
+工作台机制、启动链路和设计决策见 [docs/develop/architecture.md](../docs/develop/architecture.md)；完整的机制、目录归属与决策记录见 [docs/develop/architecture-design.md](../docs/develop/architecture-design.md)。
 
 物理目录树与 VSCode 对位见 [docs/develop/src-layout.md](../docs/develop/src-layout.md)。

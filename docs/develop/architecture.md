@@ -1,6 +1,6 @@
 # 架构概览
 
-本文是当前 `plotscope-minimal` 的架构速览。目录与依赖规则以 [`layers.md`](layers.md) 为准，扩展类别见 [src/readme.md](../../src/readme.md)，构建边界见[工作台与扩展边界](workbench-first.md)，物理布局见[src 目录](src-layout.md)。
+本文是当前 `plotscope-minimal` 的架构速览。目录与依赖规则以 [架构设计记录 §11](architecture-design.md#11-目录归属与层契约) 为准，扩展类别见 [src/readme.md](../../src/readme.md)，构建边界见[工作台与扩展边界](workbench-first.md)，物理布局见[src 目录](src-layout.md)。
 
 VSCode 参考基线固定为 `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`）。宿主是 Qt/C++，不引入 Node / Electron；ADS 与 SARibbon 保持现状。
 

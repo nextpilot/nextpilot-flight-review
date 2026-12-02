@@ -175,7 +175,7 @@ function(ps_arch_guard_contract)
   if(_ps_arch_includes_scan EQUAL 0 OR _ps_arch_folder_scan EQUAL 0)
     message(FATAL_ERROR
       "[架构守卫] 扫描覆盖为 0（include=${_ps_arch_includes_scan} 文件，归属=${_ps_arch_folder_scan} 文件）："
-      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 docs/develop/layers.md。")
+      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 docs/develop/architecture-design.md §11。")
   endif()
   message(STATUS
     "[架构守卫] 通过：include 规则 ${_ps_arch_includes_rules} 条全部有覆盖、扫描 ${_ps_arch_includes_scan} 个文件、归属扫描 ${_ps_arch_folder_scan} 个文件、退役概念无违规")
