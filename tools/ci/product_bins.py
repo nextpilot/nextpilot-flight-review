@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""产品二进制探测：当前工作台只产出 minimal。
+"""产品二进制探测：完整产品 plotscope 优先，工作台模式回退 plotscope-minimal。
 
 用法：
     tools/ci/product_bins.py detect --build-dir <dir>
@@ -36,12 +36,22 @@ def _existing(path: Path) -> str | None:
     return None
 
 
+_CANDIDATES = (
+    # (mode, 相对构建目录的路径, gui_name, cli_name)
+    # full 优先：与 pack-dryrun.yml 的 Detect product targets 判定顺序一致。
+    ("full", "src/plotscope", "plotscope", "plotscope"),
+    ("minimal", "src/minimal/code/plotscope-minimal", "plotscope-minimal", "plotscope-minimal"),
+)
+
+
 def detect(build_dir: Path) -> ProductBins:
     root = build_dir.expanduser().resolve()
-    minimal = _existing(root / "src/minimal/code/plotscope-minimal")
-    if minimal:
-        return ProductBins("minimal", minimal, minimal, headless_arg="--contributions")
-    raise FileNotFoundError(f"未找到产品二进制：{root}")
+    for mode, rel, gui_name, cli_name in _CANDIDATES:
+        exe = _existing(root / rel)
+        if exe:
+            return ProductBins(mode, exe, exe, gui_name=gui_name, cli_name=cli_name, headless_arg="--contributions")
+    tried = "、".join(rel for _, rel, _, _ in _CANDIDATES)
+    raise FileNotFoundError(f"未找到产品二进制：{root}（已查 {tried}）")
 
 
 def shell_exports(bins: ProductBins) -> str:
