@@ -133,9 +133,10 @@
 - 归属：输入类型由 provider 自持（`createView` 用 `dynamic_cast` 校验，类型不符返回空），服务层缓存键带 `viewType`，同一资源换 provider 不复用上一家的模型。
 - 服务层：`EditorService` 按「资源键 → 共享输入」「资源键 → 视图列表」两级索引；落点组已有该资源视图则置前，已在别的组且支持共享则用同一个输入再建一份视图，不支持共享维持旧行为；所有视图关闭后丢弃输入，下次打开重新读盘。
 - 内置文本编辑器：`TextFileInput` 持文本与脏态，`TextFileEditor` 只作视图；视图编辑后 provider 把内容对齐到其余视图（各视图仍持有自己的页面文档），保存走文件、保存后同资源所有视图一起清脏。
+- 壳侧行为：工作台只认 `IEditorProvider::createInput` / `createView` 这两个口——同一 ref 输入建一次、每多一组建一份视图；同一组重复打开聚焦已有页签；不实现 `createInput` 的 provider 退化为「一资源一视图」。视图是否还开着按「在不在某个组里」判定（页签关掉后控件可能只是隐藏），全部关掉即丢弃输入，再打开重新建模型。壳不认识仪表、画布、曲线这些业务概念。
 - 保存通知：视图 Ctrl+S 与 provider `save(ref)` 收敛到同一路径，保存只由 `savedCallback` 一个通道通知——更新共享模型、对齐落盘内容、同资源所有视图一起清脏，`dirtyCallback` 只负责报脏。
 - 同步细节：模型随每次内容变化即时更新，视图间对齐按 150ms 防抖；对齐只替换不同的中段，保留其余视图的选区（anchor/position）与撤销栈（对位 VSCode「多视图共享模型、各自视图态独立」）。
-- 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例语义另立 issue。
+- 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例**接入**另立卡——壳侧口子已就绪，缺的是业务 provider 实现 `createInput`/`createView`（画布文档状态要先从面板组件抽成模型）。
 
 ### 明确否决
 

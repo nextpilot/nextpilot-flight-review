@@ -18,6 +18,7 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileSystemModel>
+#include <QLabel>
 #include <QPlainTextEdit>
 #include <QShortcut>
 #include <QSignalSpy>
@@ -25,6 +26,7 @@
 #include <QTreeView>
 
 #include <cstdio>
+#include <memory>
 
 namespace {
 
@@ -61,6 +63,43 @@ class AcceptingProvider final : public nextpilot::plotscope::workbench::IEditorP
 public:
     bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &) const override { return true; }
     QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &, QWidget *) override { return nullptr; }
+};
+
+// 壳侧多实例契约用的桩 provider：不走任何业务，只数调用次数并给出可区分视图。
+// 输入/视图都按 IEditorInput 边界实现，用来钉住 EditorService 的「createInput 一次、
+// createView 每多一组一次」语义，业务 provider 是否接入不影响这条。
+class StubSharedInput final : public nextpilot::plotscope::workbench::IEditorInput
+{
+public:
+    explicit StubSharedInput(const nextpilot::plotscope::workbench::ResourceRef &ref) : m_ref(ref) {}
+    nextpilot::plotscope::workbench::ResourceRef resource() const override { return m_ref; }
+
+private:
+    nextpilot::plotscope::workbench::ResourceRef m_ref;
+};
+
+class SharedStubProvider final : public nextpilot::plotscope::workbench::IEditorProvider
+{
+public:
+    bool canOpen(const nextpilot::plotscope::workbench::ResourceRef &) const override { return true; }
+    QWidget *createEditor(const nextpilot::plotscope::workbench::ResourceRef &, QWidget *) override { return nullptr; }
+
+    std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput>
+    createInput(const nextpilot::plotscope::workbench::ResourceRef &ref) override
+    {
+        ++inputCalls;
+        return std::make_shared<StubSharedInput>(ref);
+    }
+    QWidget *createView(const std::shared_ptr<nextpilot::plotscope::workbench::IEditorInput> &input,
+                        const nextpilot::plotscope::workbench::ResourceRef &ref, QWidget *parent) override
+    {
+        Q_UNUSED(ref);
+        ++viewCalls;
+        return input ? new QLabel(QStringLiteral("stub view"), parent) : nullptr;
+    }
+
+    int inputCalls = 0;
+    int viewCalls = 0;
 };
 
 void writeFile(const QString &path, const QByteArray &content)
@@ -393,6 +432,61 @@ int main(int argc, char **argv)
             CHECK(closedFile.open(QIODevice::ReadOnly | QIODevice::Text));
             CHECK(QString::fromUtf8(closedFile.readAll()).contains(QStringLiteral("after close")));
         }
+    }
+
+    // 壳侧多实例契约：同一资源在两组各开一份时输入只建一次、视图各建一次；
+    // 关闭后视图销毁，再打开重新建输入（不沿用旧模型）。这里只用桩 provider，不涉及业务画布。
+    if (auto *part = workbench->editorPart())
+    {
+        using namespace nextpilot::plotscope::workbench;
+        ViewRegistry *registry = workbench->viewRegistry();
+        ContributesDoc stubDoc;
+        stubDoc.owner = QStringLiteral("test.shared.editor");
+        ContributedCustomEditor stub;
+        stub.viewType = QStringLiteral("test.shared.editor.stub");
+        stub.displayName = QStringLiteral("多实例桩");
+        stub.priority = 98;
+        stub.selector << ContributedEditorSelector{QStringLiteral("application/x-test-stub"), QString()};
+        stubDoc.customEditors << stub;
+        CHECK(registry->declare(stubDoc, stubDoc.owner));
+        // 测试进程内不回收：视图回调借用 provider，提前析构会悬空。
+        auto *stubProvider = new SharedStubProvider;
+        CHECK(registry->registerEditorProvider(stub.viewType, stubProvider, stubDoc.owner) != nullptr);
+
+        const ResourceRef stubRef{QStringLiteral("test://shared-doc"), QStringLiteral("application/x-test-stub"),
+                                  QStringLiteral("共享文档")};
+        CHECK(part->setActiveGroup(0));
+        QWidget *viewA = workbench->editorService()->openEditor(stub.viewType, stubRef);
+        CHECK(viewA != nullptr);
+        CHECK(stubProvider->inputCalls == 1);
+        CHECK(stubProvider->viewCalls == 1);
+
+        CHECK(part->splitGroup());
+        QWidget *viewB = workbench->editorService()->openEditor(stub.viewType, stubRef);
+        CHECK(viewB != nullptr);
+        CHECK(viewB != viewA);
+        // 第二份视图走 createView，不重复建输入。
+        CHECK(stubProvider->inputCalls == 1);
+        CHECK(stubProvider->viewCalls == 2);
+        CHECK(part->groupIndexOfContent(viewB) != part->groupIndexOfContent(viewA));
+
+        // 同一组再开一次：聚焦已有页签，不新造视图。
+        QWidget *again = workbench->editorService()->openEditor(stub.viewType, stubRef);
+        CHECK(again == viewB);
+        CHECK(stubProvider->viewCalls == 2);
+
+        // 两组都关掉（页签关掉后控件可能只是隐藏、未销毁），再打开要重新建输入——
+        // 壳按「还在不在组里」判断，不按控件是否销毁判断。
+        CHECK(part->setActiveGroup(part->groupIndexOfContent(viewA)));
+        CHECK(part->closeCurrent());
+        CHECK(part->setActiveGroup(part->groupIndexOfContent(viewB)));
+        CHECK(part->closeCurrent());
+        waitForSync();
+        CHECK(part->setActiveGroup(0));
+        QWidget *reopened = workbench->editorService()->openEditor(stub.viewType, stubRef);
+        CHECK(reopened != nullptr);
+        CHECK(stubProvider->inputCalls == 2);
+        CHECK(stubProvider->viewCalls == 3);
     }
 
     // 缓存键带 viewType：同一资源换一家 provider，不复用上一家的模型与视图。

@@ -103,12 +103,17 @@ void EditorService::pruneViews(const QString &refKey)
         return;
     QList<QPointer<QWidget>> &views = it.value();
     for (int i = views.size() - 1; i >= 0; --i)
-        if (views.at(i).isNull())
+        if (views.at(i).isNull() || !viewIsOpen(views.at(i).data()))
             views.removeAt(i);
     if (!views.isEmpty())
         return;
     m_viewsByRef.erase(it);
     m_inputByRef.remove(refKey);
+}
+
+bool EditorService::viewIsOpen(QWidget *view) const
+{
+    return m_editor != nullptr && m_editor->groupIndexOfContent(view) >= 0;
 }
 
 QString EditorService::titleFor(const ResourceRef &ref, const QString &viewType) const

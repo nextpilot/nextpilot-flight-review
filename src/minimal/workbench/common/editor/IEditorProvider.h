@@ -29,7 +29,9 @@ public:
 
     // ---- 模型 / 视图分离（对位 vscode `IEditorProvider.createEditorInput` / `createEditor`）----
     // 资源 → 共享输入（模型）：同一资源在多个组各开一页时共用一份。默认 nullptr = 不支持共享，
-    // 工作台退化为「一资源一视图」。
+    // 工作台退化为「一资源一视图」（再次打开聚焦已有页签）。
+    // 实现了本口的 provider：同一 ref 只在第一份视图时调一次；第二个组再开走 createView。
+    // 该资源的视图全部关掉后输入由工作台丢弃，再打开重新调本口（模型不常驻）。
     virtual std::shared_ptr<IEditorInput> createInput(const ResourceRef &ref)
     {
         Q_UNUSED(ref);

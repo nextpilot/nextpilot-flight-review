@@ -37,8 +37,11 @@ public:
     QWidget *openEditor(const QString &viewType, const nextpilot::plotscope::workbench::ResourceRef &ref) override;
 
 private:
-    // 清掉已销毁的视图；资源所有视图都关掉后一并丢弃共享输入，下次打开重新读盘。
+    // 清掉已经不在任何组的视图（销毁或被关掉都算）；资源所有视图都关掉后一并丢弃共享输入，
+    // 下次打开重新读盘/重建模型。
     void pruneViews(const QString &refKey);
+    // 视图是否还在某个组里开着。页签关掉后控件未必销毁（中央区可能只隐藏），只能现查。
+    bool viewIsOpen(QWidget *view) const;
 
     QString titleFor(const nextpilot::plotscope::workbench::ResourceRef &ref, const QString &viewType) const;
 
