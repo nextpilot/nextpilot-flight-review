@@ -43,6 +43,8 @@ LAYER_EXACT = {
     "ps_context": 1,
     "ps_instantiation": 1,
     "ps_commands": 1,
+    "ps_contextkey": 1,
+    "ps_keybinding": 1,
     "ps_theme": 1,
     "ps_log": 1,
     "ps_configuration": 1,

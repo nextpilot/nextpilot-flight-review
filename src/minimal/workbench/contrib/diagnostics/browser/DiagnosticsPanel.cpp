@@ -1,7 +1,7 @@
 #include "DiagnosticsPanel.h"
 
 #include "Workbench.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QPushButton>
 #include <QStringList>

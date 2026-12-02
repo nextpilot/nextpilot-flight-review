@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QJsonArray>
 #include <QJsonObject>

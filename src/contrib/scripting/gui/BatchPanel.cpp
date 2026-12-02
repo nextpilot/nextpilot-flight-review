@@ -4,7 +4,7 @@
 #include "ErrorCodes.h"
 #include "IIntentExecutor.h"
 #include "ViewActionService.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QFileDialog>
 #include <QFileInfo>

@@ -4,7 +4,7 @@
 #include "IIntentExecutor.h"
 #include "Intent.h"
 #include "PropertySchema.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QHeaderView>
 #include <QJsonObject>

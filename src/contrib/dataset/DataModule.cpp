@@ -14,7 +14,7 @@
 #include "ICommands.h"
 #include "IScriptCapabilities.h"
 #include "workbench/common/editor/ResourceRef.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "IMessageParser.h"
 

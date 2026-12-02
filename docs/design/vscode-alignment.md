@@ -6,6 +6,8 @@
 
 口径：照 VSCode 原类名、原路径，不翻译、不加复数、不换同义词。ADS 与 SARibbon 是既有的 docking / ribbon 实现，保持现状；对位表只对齐工作台机制与命名，不要求替换这两个控件库。
 
+对位基准：**VSCode `1.148.0`**（`microsoft/vscode` tag `1.148.0`）。表中「出处」的文件路径与行号以该 tag 为准；不以 `main` 分支为依据（main 会漂移，2026-12 复核时四个关键文件与 1.148.0 逐行一致，但基准仍取 tag）。
+
 已删除的非 VSCode 概念：`ShellBinder`（“绑定器”这一层）。现状是 ADS 停靠体系生命周期归 `Layout`（对位 `WorkbenchLayout` + `Grid`），各区域装配归各自的 `Part`（`RibbonPart` / `ActivitybarPart` / `SidebarPart` / `PanelPart` / `EditorPart` / `StatusbarPart`），`MainWindow` 只做 Workbench 组装。表里 `⚠️` 的行表示路径/命名尚未核对，引用前必须用源码或官方文档核一次，核完改成 `✅` 或删掉。
 
 ## 1. 结构类（workbench 布局与控件）
@@ -64,12 +66,25 @@
 | `ContextKeyService`（`platform/contextkey/include/contextkey/ContextKeyService.h`；`ContextKeyScope` = Shell/Panel/View 三层） | `ContextKeyService`（对位 `IContextKeyService` 实现类；本仓无独立接口）/ `ContextKeyScope`（`createScoped`、`getValue`） | `vs/platform/contextkey/common/contextkey.ts`                                                                                       | ✅（固定三层 + overlay，无 createScoped 动态树）                                                                     |
 | `RawContextKey`（`platform/contextkey/include/contextkey/RawContextKey.h`）                                                    | `RawContextKey<T>`（`key()` / `getValue()` / `setValue()` / `reset()`）                                                  | `vs/platform/contextkey/common/contextkey.ts`                                                                                       | ✅（服务以参数传入，仓内无全局单例）                                                                                 |
 
+## 2.1 base/common 形状
+
+`src/minimal/base/common/` 与 `vs/base/common/` 同形：头文件平铺在 `base/common/` 下，模块内部再分子目录（`lifecycle/IDisposable.h` ↔ `vs/base/common/lifecycle.ts` 的 `IDisposable`）。
+
+include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传递，`src/minimal` ↔ `vs`）：
+
+```cpp
+#include "base/common/Result.h"
+#include "base/common/lifecycle/IDisposable.h"
+```
+
+不要再加 `base/common/include/` 容器目录，也不要给 `base/common` 第二套 `-I`：同一字符串在两个根下会解析到不同文件，编译期可能静默选错（A0-M7u 已踩过一次）。
+
 ## 3. 无 VSCode 对位（仓内类型，注释里必须标注“无 VSCode 对位”）
 
 | 本项目                 | 说明                                                                                                                                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ResourceRef`          | 中央区输入句柄；VSCode 用 `URI` + `IEditorInput`，本仓以单个 ref 代替，属适配层。落点 `src/minimal/workbench/common/editor/ResourceRef.h`                                         |
-| `Subscription`         | 事件退订的仓内映射（`= QMetaObject::Connection`）；VSCode 订阅返回 `Disposable`。落点 `src/minimal/base/common/include/Subscription.h`                                            |
+| `Subscription`         | 事件退订的仓内映射（`= QMetaObject::Connection`）；VSCode 订阅返回 `Disposable`。落点 `src/minimal/base/common/Subscription.h`                                                    |
 | `ConfigurationSpec.id` | 配置分组稳定 id，供 `openSettings(section)` 精确聚焦；VSCode 的 `contributes.configuration` 只有 `title`。                                                                        |
 | `ContributionParser`   | 扩展清单 JSON → `ContributesDoc` 纯数据；VSCode 无同名类，对位扩展点清单解析一侧 `IExtensionPointManager`。落点 `src/minimal/workbench/common/contributions/ContributionParser.h` |
 | `IconRegistry`         | 工作台静态图标表，按 id 返回 `QIcon`；不造 `IIconService`。落点 `src/minimal/base/browser/ui/iconRegistry/IconRegistry.h`                                                         |

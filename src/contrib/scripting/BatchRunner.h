@@ -2,7 +2,7 @@
 
 #include "IIntentExecutor.h"
 #include "Intent.h" // IIntentHandler 定义在 Intent.h（与 Intent/IntentResult 同头）
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QPointer>
 #include <atomic>

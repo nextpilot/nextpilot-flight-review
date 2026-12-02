@@ -29,6 +29,10 @@ SOURCE_RE = re.compile(r"[A-Za-z0-9_.$+{}/\\-]+\.(?:cpp|cc|cxx|h|hpp|hxx|inl)")
 LINK_TOKEN_RE = re.compile(r"[A-Za-z0-9_:.+-]+")
 LINK_KEYWORDS = {"PUBLIC", "PRIVATE", "INTERFACE", "LINK_PRIVATE", "LINK_PUBLIC", "debug", "optimized", "general"}
 
+# 通过计数器：fail() 里赋值，main() 末尾读；模块级必须先初始化，
+# 否则「全部通过」这一路径会 NameError（CI 的 mypy 与运行期都会报）。
+FAIL = 0
+
 
 def fail(message: str) -> None:
     global FAIL

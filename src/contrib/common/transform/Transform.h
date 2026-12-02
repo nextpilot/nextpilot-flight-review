@@ -2,7 +2,7 @@
 
 #include "ParamSpec.h"
 #include "Registry.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QByteArray>
 #include <QJsonObject>

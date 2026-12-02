@@ -7,7 +7,7 @@
 #include "SourceRegistry.h"
 #include "Dataset.h"
 #include "IIntentExecutor.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ErrorCodes.h"
 #include "SettingsStore.h"
 #include "XlsxBook.h"

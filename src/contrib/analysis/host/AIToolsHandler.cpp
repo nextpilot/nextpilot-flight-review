@@ -3,7 +3,7 @@
 
 #include "AppContext.h"
 #include "Intent.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ErrorCodes.h"
 
 #include <QJsonDocument>

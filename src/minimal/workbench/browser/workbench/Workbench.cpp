@@ -51,7 +51,7 @@
 #include "IThemeService.h"
 #include "IThemeTokensService.h"
 #include "WorkbenchActions.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "workbench/common/contributions/Contribution.h"
 
 #include "SARibbonMainWindow.h"

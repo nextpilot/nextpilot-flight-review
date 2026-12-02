@@ -4,7 +4,7 @@
 #include "IIntentExecutor.h"
 #include "Intent.h" // IIntentHandler 定义在 Intent.h
 #include "PythonBridge.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QPointer>
 #include <QVariantMap>

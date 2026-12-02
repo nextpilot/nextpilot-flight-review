@@ -6,7 +6,7 @@
 //
 // 模块侧只依赖本接口，不接触 ViewActionService / Workbench。
 
-#include "Result.h"
+#include "base/common/Result.h"
 #include "FilterOps.h"
 #include "MarkerOps.h"
 #include "Transform.h"

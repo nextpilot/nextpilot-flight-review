@@ -14,7 +14,7 @@
 #include "ICommands.h"
 #include "CommandAdapter.h"
 #include "Intent.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ErrorCodes.h"
 #include "MenuId.h"
 #include "MenuRegistry.h"

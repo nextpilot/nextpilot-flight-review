@@ -3,7 +3,7 @@
 #include "AppContext.h"
 #include "ViewActionService.h"
 #include "LogService.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ThemeManager.h"
 
 #include <QDebug>

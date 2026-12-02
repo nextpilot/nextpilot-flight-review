@@ -4,7 +4,7 @@
 #include "AppContext.h"
 #include "IIntentExecutor.h"
 #include "Intent.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ErrorCodes.h"
 #include "DatasetRegistry.h"
 

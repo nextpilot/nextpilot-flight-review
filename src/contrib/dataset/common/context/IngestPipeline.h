@@ -2,7 +2,7 @@
 
 #include "DataSource.h"
 #include "DatasetRegistry.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ps_parser_spi.h"
 
 #include <QObject>

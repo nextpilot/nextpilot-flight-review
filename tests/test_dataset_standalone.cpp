@@ -6,7 +6,7 @@
 #include "Dataset.h"          // 来自 ps_dataset（不是 ps_core）
 #include "DatasetRegistry.h"
 #include "RegistryTree.h"
-#include "Result.h"           // 来自 ps_foundation
+#include "base/common/Result.h" // 来自 ps_foundation
 
 #include <QCoreApplication>
 #include <QString>

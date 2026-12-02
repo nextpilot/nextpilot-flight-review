@@ -3,7 +3,7 @@
 #include "LuaEngine.h"
 #include "ScriptFacade.h"
 #include "IIntentExecutor.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QCoreApplication>
 #include <QStringList>

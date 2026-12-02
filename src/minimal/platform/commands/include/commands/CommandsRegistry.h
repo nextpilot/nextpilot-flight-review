@@ -13,7 +13,7 @@
 // command 库保持纯契约：不认识业务意图层、不链 contrib、无 Widgets。
 
 #include "ICommandService.h"
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QHash>
 #include <QList>

@@ -6,7 +6,7 @@
 // 命令 = handler（`CommandsRegistry`）+ 展示元数据（同 id 空间）；元数据只描述
 // 标题/分类/图标/when/shortcut，供菜单、命令面板、快捷键编辑器读取。
 
-#include "Result.h"
+#include "base/common/Result.h"
 
 #include <QList>
 #include <QString>

@@ -4,7 +4,7 @@
 #include "IIntentExecutor.h"
 #include "ViewActionService.h"
 #include "ThemeManager.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "ErrorCodes.h"
 
 #include <QApplication>

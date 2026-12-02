@@ -2,7 +2,7 @@
 
 #include "configuration/ConfigurationService.h"
 #include "IThemeService.h"
-#include "Result.h"
+#include "base/common/Result.h"
 #include "workbench/common/contributions/Contribution.h"
 #include "workbench/common/contributions/ContributionParser.h"
 
