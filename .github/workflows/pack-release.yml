@@ -98,8 +98,8 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Build targets (plotscope-gui, plotscope)
-        run: cmake --build build --target plotscope-gui plotscope -j"$(nproc)"
+      - name: Build target (plotscope)
+        run: cmake --build build --target plotscope -j"$(nproc)"
 
       - name: Build AppImage
         run: bash tools/pack/pack-appimage.sh build dist "$QT_ROOT_DIR"
@@ -140,7 +140,7 @@ jobs:
           # so passing the CLI does not prove the GUI can start.
           set +e
           env -i HOME="$HOME" PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen \
-            timeout 10 /tmp/deb-root/usr/lib/plotscope/plotscope-gui
+            timeout 10 /tmp/deb-root/usr/lib/plotscope/plotscope
           GUI_RC=$?
           set -e
           [ "$GUI_RC" -eq 124 ] || { echo "::error::DEB GUI failed to start (exit code $GUI_RC)"; exit 1; }
@@ -249,9 +249,9 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=sccache `
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      - name: Build targets (plotscope-gui, plotscope)
+      - name: Build target (plotscope)
         shell: pwsh
-        run: cmake --build build --target plotscope-gui plotscope
+        run: cmake --build build --target plotscope
 
       - name: Build installer and portable archive
         shell: pwsh
@@ -289,7 +289,7 @@ jobs:
       - name: Smoke test - installed GUI (headless)
         shell: pwsh
         run: |
-          $gui = "$env:ProgramFiles\PlotScope\bin\plotscope-gui.exe"
+          $gui = "$env:ProgramFiles\PlotScope\bin\plotscope.exe"
           if (-not (Test-Path $gui)) { throw "Could not find $gui" }
           # 有 offscreen 插件就用它，免得测试依赖 runner 的桌面会话；
           # 没有就让 Qt 自己挑 windows 插件——这一步本身就是在验平台插件部署齐不齐。
@@ -308,7 +308,7 @@ jobs:
           if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
           Expand-Archive -Path $zip.FullName -DestinationPath $tmp
           $root = Join-Path $tmp "stage"
-          foreach ($f in @("bin\plotscope-gui.exe", "bin\plotscope.exe", "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses\LGPL-3.0-Qt.txt")) {
+          foreach ($f in @("bin\plotscope.exe", "LICENSE", "THIRD_PARTY_NOTICES.md", "licenses\LGPL-3.0-Qt.txt")) {
             if (-not (Test-Path (Join-Path $root $f))) { throw "Portable ZIP missing: $f" }
           }
           "Portable ZIP smoke test passed"
@@ -411,8 +411,8 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Build targets (plotscope-gui, plotscope)
-        run: cmake --build build --target plotscope-gui plotscope -j"$(sysctl -n hw.ncpu)"
+      - name: Build target (plotscope)
+        run: cmake --build build --target plotscope -j"$(sysctl -n hw.ncpu)"
 
       - name: Build .app bundle and DMG
         env:
@@ -443,7 +443,7 @@ jobs:
           for p in "$APP"/Contents/PlugIns/platforms/libqoffscreen.dylib "$APP"/Contents/Frameworks/*/PlugIns/platforms/libqoffscreen.dylib; do
             [ -f "$p" ] && export QT_QPA_PLATFORM=offscreen && break
           done
-          "$APP/Contents/MacOS/plotscope-gui" --help >/dev/null
+          "$APP/Contents/MacOS/plotscope" --help >/dev/null
           echo "DMG smoke test passed after mounting (CLI + GUI + license assets)"
 
       - name: Upload DMG artifact

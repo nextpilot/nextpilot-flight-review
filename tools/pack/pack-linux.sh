@@ -5,16 +5,19 @@
 #   默认：构建目录 = <repo>/build，输出目录 = <repo>/dist
 #
 # 产物：dist/plotscope-<ver>-linux-x86_64.tar.gz，解压后目录结构：
-#   plotscope-gui          # strip 后的 GUI 可执行文件
-#   plotscope             # strip 后的 headless CLI 可执行文件
+#   plotscope              # strip 后的产品可执行文件（对外唯一入口名）
 #   lib/                   # Qt / ADS / 自定义 .so（系统库不打包）
 #   plugins/platforms/     # Qt 平台插件（xcb / offscreen 等）
-#   qt.conf                # 让 Qt 从包内相对路径找插件（供 GUI 用）
-#   run.sh / run-cli.sh    # 兜底启动脚本（patchelf 不可用或 RPATH 失效时用）
+#   qt.conf                # 让 Qt 从包内相对路径找插件
+#   run.sh                 # 兜底启动脚本（patchelf 不可用或 RPATH 失效时用）
+#
+# 对外只暴露单一入口名 plotscope。历史包曾以 plotscope-gui / plotscope 双名入包，
+# 但工作台只产出一个二进制（plotscope-minimal），两名实为同一文件，已收敛为一名；
+# 将来若有独立 CLI，按 VSCode code / code-tunnel 模式单独开卡（见 IKZV58）。
 #
 # 策略：
-#   - 有 patchelf → 给两个二进制和库写 $ORIGIN 相对 RPATH，不设任何环境变量即可启动；
-#   - 无 patchelf → 退化到 run.sh（GUI）/ run-cli.sh（CLI）里 export LD_LIBRARY_PATH；
+#   - 有 patchelf → 给二进制和库写 $ORIGIN 相对 RPATH，不设任何环境变量即可启动；
+#   - 无 patchelf → 退化到 run.sh 里 export LD_LIBRARY_PATH；
 #   - 系统库（/lib、/usr/lib、/lib64）不打包，依赖目标机器自带 glibc/stdc++ 等基础库。
 set -uo pipefail
 
@@ -24,8 +27,8 @@ OUT_DIR="${2:-$ROOT/dist}"
 log() { printf '[pack-linux] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }
 
-# 当前工作台唯一产物是 plotscope-minimal：按 plotscope-gui / plotscope 两名入 stage，
-# 下游 AppRun/desktop/RPATH 逻辑不变。
+# 当前工作台唯一产物是 plotscope-minimal：对外以单一 plotscope 名入 stage，
+# 下游 AppRun/desktop/RPATH 逻辑按单一入口收敛。
 PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/product_bins.py" detect --build-dir "$BUILD_DIR")" \
   || die "未找到产品二进制（先构建 plotscope-minimal）"
 eval "$PRODUCT_ENV"
@@ -59,27 +62,21 @@ mkdir -p "$STAGE/licenses"
 cp "$ROOT"/licenses/*.txt "$STAGE/licenses/"
 log "许可文本：LICENSE + THIRD_PARTY_NOTICES.md + licenses/（$(ls "$STAGE/licenses" | wc -l) 份）"
 
-# ---- 1. strip 后的两个二进制 ----
-GUI_STAGE="$STAGE/plotscope-gui"
-CLI_STAGE="$STAGE/plotscope"
-cp "$GUI_BIN" "$GUI_STAGE"
-cp "$CLI_BIN" "$CLI_STAGE"
-strip "$GUI_STAGE" 2>/dev/null || log "警告：GUI strip 失败，包体偏大"
-strip "$CLI_STAGE" 2>/dev/null || log "警告：CLI strip 失败，包体偏大"
-log "二进制：GUI $(du -h "$GUI_STAGE" | cut -f1)  CLI $(du -h "$CLI_STAGE" | cut -f1)"
+# ---- 1. strip 后的唯一产品二进制 ----
+BIN_STAGE="$STAGE/plotscope"
+cp "$GUI_BIN" "$BIN_STAGE"
+strip "$BIN_STAGE" 2>/dev/null || log "警告：plotscope strip 失败，包体偏大"
+log "二进制：plotscope $(du -h "$BIN_STAGE" | cut -f1)"
 
-# ---- 2. 收集动态依赖（对两个二进制取并集）----
-# CLI 只依赖 Qt6::Core，是 GUI 依赖的子集；但对两个都跑 ldd 取并集更稳妥。
+# ---- 2. 收集动态依赖 ----
+# 单一产品二进制，只对它跑 ldd 收集依赖。
 QT_LIB=""
-for b in "$GUI_BIN" "$CLI_BIN"; do
-  while IFS= read -r line; do
-    case "$line" in
-      *libQt6Core.so*) p="${line#*=> }"; p="${p%% (*}"; p="$(echo "$p" | xargs)";
-        [ -f "$p" ] && QT_LIB="$(dirname "$p")" && break ;;
-    esac
-  done < <(LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" ldd "$b" 2>/dev/null)
-  [ -n "$QT_LIB" ] && break
-done
+while IFS= read -r line; do
+  case "$line" in
+    *libQt6Core.so*) p="${line#*=> }"; p="${p%% (*}"; p="$(echo "$p" | xargs)";
+      [ -f "$p" ] && QT_LIB="$(dirname "$p")" && break ;;
+  esac
+done < <(LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" ldd "$GUI_BIN" 2>/dev/null)
 # ldd 经 LD_LIBRARY_PATH 命中时会打印相对路径（deps/Qt/...），后面按 / 前缀判定
 # 「是否系统库」就全部落空。先钉成绝对路径，收集才可靠。
 [ -n "$QT_LIB" ] && QT_LIB="$(cd "$QT_LIB" && pwd)"
@@ -117,7 +114,6 @@ collect_deps_of() {
   done < <(LD_LIBRARY_PATH="${QT_LIB:-}" ldd "$1" 2>/dev/null | grep '=> ')
 }
 collect_deps_of "$GUI_BIN"
-collect_deps_of "$CLI_BIN"
 
 # ---- 3. Qt 平台插件 ----
 QT_ROOT=""
@@ -143,13 +139,12 @@ for p in "$STAGE"/plugins/platforms/*.so; do
 done
 
 LIB_COUNT="$(find "$STAGE/lib" -maxdepth 1 -type f | wc -l)"
-log "已打包依赖库：$LIB_COUNT 个（GUI+CLI+插件并集）"
+log "已打包依赖库：$LIB_COUNT 个（产品二进制+插件并集）"
 
 # ---- 4. RPATH（有 patchelf 时做到解压即用）----
 if [ "$HAS_PATCHELF" = 1 ]; then
-  # 两个二进制与库都指向包内 lib/；插件指向上一级 lib/
-  patchelf --set-rpath '$ORIGIN/lib' "$GUI_STAGE" 2>/dev/null || log "警告：GUI RPATH 设置失败"
-  patchelf --set-rpath '$ORIGIN/lib' "$CLI_STAGE" 2>/dev/null || log "警告：CLI RPATH 设置失败"
+  # 产品二进制与库都指向包内 lib/；插件指向上一级 lib/
+  patchelf --set-rpath '$ORIGIN/lib' "$BIN_STAGE" 2>/dev/null || log "警告：plotscope RPATH 设置失败"
   for f in "$STAGE"/lib/*.so*; do
     [ -f "$f" ] && patchelf --set-rpath '$ORIGIN' "$f" 2>/dev/null || true
   done
@@ -166,27 +161,20 @@ Plugins = plugins
 EOF
 log "已写入 qt.conf（Plugins=plugins）"
 
-# ---- 5. run.sh / run-cli.sh 兜底 ----
+# ---- 5. run.sh 兜底 ----
 cat > "$STAGE/run.sh" <<'EOF'
 #!/usr/bin/env bash
-# GUI 兜底启动：RPATH 已生效时非必需；失效时用它补齐路径。
+# 兜底启动：RPATH 已生效时非必需；失效时用它补齐路径。
 cd "$(dirname "$0")" || exit 1
 export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_PLUGIN_PATH="$PWD/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$PWD/plugins/platforms${QT_QPA_PLATFORM_PLUGIN_PATH:+:$QT_QPA_PLATFORM_PLUGIN_PATH}"
-exec ./plotscope-gui "$@"
-EOF
-cat > "$STAGE/run-cli.sh" <<'EOF'
-#!/usr/bin/env bash
-# headless CLI 兜底启动：RPATH 已生效时非必需；失效时用它补齐库路径。
-cd "$(dirname "$0")" || exit 1
-export LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec ./plotscope "$@"
 EOF
-chmod +x "$STAGE/run.sh" "$STAGE/run-cli.sh"
+chmod +x "$STAGE/run.sh"
 
 # ---- 6. 打 tar.gz ----
 mkdir -p "$OUT_DIR"
 tar -czf "$ARCHIVE" -C "$OUT_DIR" "$PKG"
 log "打包完成：${ARCHIVE}（$(du -h "$ARCHIVE" | cut -f1)）"
-log "解压即用：tar -xzf $(basename "$ARCHIVE") && cd $PKG && ./plotscope-gui  或  ./plotscope"
+log "解压即用：tar -xzf $(basename "$ARCHIVE") && cd $PKG && ./plotscope"

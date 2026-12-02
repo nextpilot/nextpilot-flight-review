@@ -99,14 +99,14 @@ jobs:
         run: |
           set -euo pipefail
           TARGETS="$(cmake --build build --target help 2>/dev/null || true)"
-          if grep -qE '^plotscope-gui:' <<<"$TARGETS" && grep -qE '^plotscope:' <<<"$TARGETS"; then
-            echo "PS_PACK_TARGETS=plotscope-gui plotscope" >> "$GITHUB_ENV"
+          if grep -qE '^plotscope:' <<<"$TARGETS"; then
+            echo "PS_PACK_TARGETS=plotscope" >> "$GITHUB_ENV"
             echo "PS_PACK_MODE=full" >> "$GITHUB_ENV"
           elif grep -qE '^plotscope-minimal:' <<<"$TARGETS"; then
             echo "PS_PACK_TARGETS=plotscope-minimal" >> "$GITHUB_ENV"
             echo "PS_PACK_MODE=minimal" >> "$GITHUB_ENV"
           else
-            echo "::error::构建目录里既无 plotscope-gui/plotscope 也无 plotscope-minimal target"; exit 1
+            echo "::error::构建目录里既无 plotscope 也无 plotscope-minimal target"; exit 1
           fi
 
       - name: Build targets
@@ -174,7 +174,7 @@ jobs:
           # so a passing CLI does not prove the GUI can start.
           set +e
           env -i HOME="$HOME" PATH=/usr/bin:/bin QT_QPA_PLATFORM=offscreen \
-            timeout 10 /tmp/deb-root/usr/lib/plotscope/plotscope-gui
+            timeout 10 /tmp/deb-root/usr/lib/plotscope/plotscope
           GUI_RC=$?
           set -e
           [ "$GUI_RC" -eq 124 ] || { echo "::error::DEB GUI failed to start (exit code $GUI_RC)"; exit 1; }

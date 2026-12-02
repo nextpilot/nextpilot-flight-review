@@ -26,7 +26,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq /tmp/plotscope.deb >/dev/null
 # 1) 依赖闭包：任何 "not found" 都是 Depends 或包内容漏了
-if ldd /usr/lib/plotscope/plotscope-gui | grep "not found"; then
+if ldd /usr/lib/plotscope/plotscope | grep "not found"; then
     echo "smoke: GUI 有未解析的动态库" >&2; exit 1
 fi
 if [ "${PS_SMOKE_MODE:-full}" = minimal ]; then
@@ -43,7 +43,7 @@ else
     plotscope > /tmp/cli.txt
     grep -q "用法\|Usage" /tmp/cli.txt || { echo "smoke: CLI 没有打印用法" >&2; exit 1; }
     # 3) GUI 离屏启动到 --help：QApplication 构造成功才会解析参数
-    QT_QPA_PLATFORM=offscreen plotscope-gui --help > /tmp/gui.txt
+    QT_QPA_PLATFORM=offscreen plotscope --help > /tmp/gui.txt
     grep -q "Usage\|用法" /tmp/gui.txt || { echo "smoke: GUI --help 没有输出" >&2; exit 1; }
 fi
 # 4) 安装落点：许可文本与桌面文件必须就位

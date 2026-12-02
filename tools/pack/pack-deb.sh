@@ -37,7 +37,6 @@ check_rpath() {
   esac
   die "$(basename "$1") 的 RPATH 不含 \$ORIGIN/lib（实际：${_rp:-空}）"
 }
-check_rpath "$STAGE/plotscope-gui"
 check_rpath "$STAGE/plotscope"
 
 PKG_NAME="$(basename "$STAGE")"
@@ -76,7 +75,6 @@ mkdir -p "$DEBROOT/DEBIAN" \
 cp "$STAGE/LICENSE" "$DEBROOT/usr/share/doc/plotscope/LICENSE"
 cp "$STAGE/THIRD_PARTY_NOTICES.md" "$DEBROOT/usr/share/doc/plotscope/"
 cp -a "$STAGE/licenses" "$DEBROOT/usr/share/doc/plotscope/licenses"
-cp "$STAGE/plotscope-gui" "$DEBROOT/usr/lib/plotscope/plotscope-gui"
 cp "$STAGE/plotscope"      "$DEBROOT/usr/lib/plotscope/plotscope"
 cp -a "$STAGE/lib"         "$DEBROOT/usr/lib/plotscope/lib"
 cp -a "$STAGE/plugins"     "$DEBROOT/usr/lib/plotscope/plugins"
@@ -86,16 +84,12 @@ else
   log "警告：stage 缺 qt.conf，GUI 可能找不到 plugins/platforms"
 fi
 
-# /usr/bin 里的 wrapper（RPATH/qt.conf 在真实二进制目录已生效，这里只做转发）
-cat > "$DEBROOT/usr/bin/plotscope-gui" <<'EOF'
-#!/bin/sh
-exec /usr/lib/plotscope/plotscope-gui "$@"
-EOF
+# /usr/bin 里唯一的 wrapper（对外唯一入口名 plotscope；RPATH/qt.conf 在真实二进制目录已生效，这里只做转发）
 cat > "$DEBROOT/usr/bin/plotscope" <<'EOF'
 #!/bin/sh
 exec /usr/lib/plotscope/plotscope "$@"
 EOF
-chmod +x "$DEBROOT/usr/bin/plotscope-gui" "$DEBROOT/usr/bin/plotscope"
+chmod +x "$DEBROOT/usr/bin/plotscope"
 
 # ---- 3. 桌面项 + 内联图标（不依赖仓库图标文件）----
 # 资源优先取 packaging/linux/（方案 ⑤），缺失时内联兜底
@@ -107,7 +101,7 @@ else
 Type=Application
 Name=PlotScope
 Comment=Advanced time-series data plotter
-Exec=plotscope-gui
+Exec=plotscope
 Icon=plotscope
 Categories=Science;Utility;
 Terminal=false
@@ -142,9 +136,8 @@ Installed-Size: ${INST_SIZE}
 Depends: ${DEPENDS}
 Maintainer: NextPilot <dev@nextpilot.org>
 Description: Advanced time-series data plotter for robotics
- PlotScope visualizes logged time-series data (CSV / MCAP) with an
- interactive GUI and a headless CLI for batch processing.
- This package installs both the GUI (plotscope-gui) and CLI (plotscope).
+ PlotScope visualizes logged time-series data (CSV / MCAP) through a
+ single application entry point named plotscope.
 EOF
 cat > "$DEBROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh

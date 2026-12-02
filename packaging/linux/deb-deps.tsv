@@ -4,6 +4,10 @@ libEGL.so.1	libegl1
 libGL.so.1	libgl1
 libGLX.so.0	libglx0
 libOpenGL.so.0	libopengl0
+libQt6Core.so.6	libqt6core6
+libQt6Gui.so.6	libqt6gui6
+libQt6Widgets.so.6	libqt6widgets6
+libQt6XcbQpa.so.6	libqt6xcbqpa6
 libX11-xcb.so.1	libx11-xcb1
 libX11.so.6	libx11-6
 libc.so.6	libc6

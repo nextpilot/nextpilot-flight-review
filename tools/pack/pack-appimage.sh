@@ -26,8 +26,8 @@ ARCH="${ARCH:-x86_64}"
 log() { printf '[appimage] %s\n' "$*"; }
 die() { log "错误：$*" >&2; exit 1; }
 
-# 当前工作台唯一产物是 plotscope-minimal：仍以 plotscope-gui / plotscope 两名入 AppDir，
-# AppRun 分流逻辑不变。
+# 当前工作台唯一产物是 plotscope-minimal：对外以单一 plotscope 名入 AppDir，
+# AppRun 直接指向该入口（历史双名分流已移除）。
 PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/product_bins.py" detect --build-dir "$BUILD_DIR")" \
   || die "未找到产品二进制（先构建 plotscope-minimal）"
 eval "$PRODUCT_ENV"
@@ -93,20 +93,16 @@ mkdir -p "$APPDIR"
 cp "$ROOT/packaging/linux/plotscope.png" "$APPDIR/plotscope.png"
 cp "$ROOT/packaging/linux/plotscope-512.png" "$APPDIR/plotscope-512.png" 2>/dev/null || true
 
-# linuxdeploy 按可执行文件 basename 落到 usr/bin。完整模式 basename 已是
-# plotscope-gui/plotscope；minimal 模式两者是同一文件（plotscope-minimal），
-# 需先按 GUI_NAME/CLI_NAME 复制到临时目录，保证 AppRun 引用的两个名字都在。
+# linuxdeploy 按可执行文件 basename 落到 usr/bin。对外唯一入口名是 plotscope，
+# 先按该名字复制到临时目录，保证 AppDir 内只出现 usr/bin/plotscope。
 BIN_STAGE="$(mktemp -d)"
 trap 'rm -rf "$BIN_STAGE"' EXIT
-cp "$GUI_BIN" "$BIN_STAGE/$GUI_NAME"
-cp "$CLI_BIN" "$BIN_STAGE/$CLI_NAME"
-APP_GUI="$BIN_STAGE/$GUI_NAME"
-APP_CLI="$BIN_STAGE/$CLI_NAME"
+APP_BIN="$BIN_STAGE/plotscope"
+cp "$GUI_BIN" "$APP_BIN"
 
-log "linuxdeploy 收集依赖（Qt 插件 + GUI/CLI 两个可执行文件）"
+log "linuxdeploy 收集依赖（Qt 插件 + 单一产品可执行文件）"
 "$LD" --appdir "$APPDIR" \
-  --executable "$APP_GUI" \
-  --executable "$APP_CLI" \
+  --executable "$APP_BIN" \
   --desktop-file "$ROOT/packaging/linux/plotscope.desktop" \
   --icon-file "$ROOT/packaging/linux/plotscope.png" \
   --plugin qt 2>&1 | sed 's/^/[linuxdeploy] /' || die "linuxdeploy 失败"
@@ -127,8 +123,8 @@ if [ -f "$QT_DIR/plugins/platforms/libqoffscreen.so" ]; then
   cp -f "$QT_DIR/plugins/platforms/libqoffscreen.so" "$APPDIR/usr/plugins/platforms/"
 fi
 
-# 覆写 AppRun：默认入口是 GUI；`--cli` 转给 headless CLI，方便服务器/CI 用同一个文件。
-# 注意 linuxdeploy 建的 AppRun 是软链（指向 usr/bin/plotscope-gui），必须先删，
+# 覆写 AppRun：对外唯一入口 plotscope，直接 exec（无 CLI 分流）。
+# 注意 linuxdeploy 建的 AppRun 是软链（指向 usr/bin/plotscope），必须先删，
 # 否则 cat 会穿透软链覆盖真正的二进制。
 rm -f "$APPDIR/AppRun"
 cat > "$APPDIR/AppRun" <<'APPRUN'
@@ -137,11 +133,7 @@ set -e
 HERE="$(dirname "$(readlink -f "$0")")"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$HERE/usr/plugins/platforms"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-if [ "${1:-}" = "--cli" ]; then
-  shift
-  exec "$HERE/usr/bin/plotscope" "$@"
-fi
-exec "$HERE/usr/bin/plotscope-gui" "$@"
+exec "$HERE/usr/bin/plotscope" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 

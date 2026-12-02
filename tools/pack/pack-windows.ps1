@@ -3,7 +3,7 @@
   Build the Windows release packages: NSIS installer (.exe) plus portable zip.
 
 .DESCRIPTION
-  1. Take plotscope-gui.exe and plotscope.exe from the build tree into a payload bin\ layout;
+  1. Take plotscope.exe from the build tree into a payload bin\ layout;
   2. Run windeployqt once for both exes to deploy Qt runtime and plugins;
   3. Copy the ADS ads.dll manually;
   4. Create the portable zip;
@@ -84,14 +84,13 @@ $Stage = Join-Path $OutDir "stage"
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "bin") | Out-Null
 
-Copy-Item $gui (Join-Path $Stage "bin\plotscope-gui.exe")
-Copy-Item $cli (Join-Path $Stage "bin\plotscope.exe")
+Copy-Item $gui (Join-Path $Stage "bin\plotscope.exe")
 
 # windeployqt covers both exes at once: the CLI only links Core, a subset of the GUI,
 # so scanning both finds every plugin without dragging in extras.
 $deployQt = Join-Path $QtDir "bin\windeployqt.exe"
 & $deployQt --release --no-translations --no-system-d3d-compiler --no-opengl-sw `
-    (Join-Path $Stage "bin\plotscope-gui.exe") (Join-Path $Stage "bin\plotscope.exe")
+    (Join-Path $Stage "bin\plotscope.exe")
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed (exit $LASTEXITCODE)" }
 
 # ADS ships as a DLL on Windows; windeployqt does not know about it, so copy it by hand.

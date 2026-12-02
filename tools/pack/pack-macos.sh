@@ -56,9 +56,8 @@ cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 cp "$ROOT/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
 cp -a "$ROOT/licenses" "$APP/Contents/Resources/licenses"
 
-cp "$GUI_BIN" "$APP/Contents/MacOS/plotscope-gui"
-cp "$CLI_BIN" "$APP/Contents/MacOS/plotscope"
-chmod +x "$APP/Contents/MacOS/plotscope-gui" "$APP/Contents/MacOS/plotscope"
+cp "$GUI_BIN" "$APP/Contents/MacOS/plotscope"
+chmod +x "$APP/Contents/MacOS/plotscope"
 
 # Info.plist（版本占位替换）
 sed "s/@VERSION@/${VERSION}/g" "$ROOT/packaging/macos/Info.plist" > "$APP/Contents/Info.plist"
