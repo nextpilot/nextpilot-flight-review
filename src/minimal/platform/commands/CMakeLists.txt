@@ -1,23 +1,19 @@
-# ps_commands：命令 / 键位 / when 求值（VSCode platform/commands）。
+# ps_commands：命令表与执行（VSCode platform/commands）。
+#
+# when 求值（contextkey）与键位（keybinding）已按 VSCode 模块边界拆到
+# ps_contextkey / ps_keybinding（审计 P2-13）；本库只消费 contextkey。
 #
 # 纯数据 + 纯函数，无 Widgets、无上层依赖，headless 与 GUI 共用同一套命令语义。
 # 权威清单只在这里；Ribbon 组、命令面板、上下文菜单、键位、视图标题栏都只是挂载点。
 add_library(ps_commands STATIC
     src/CommandsRegistry.cpp
-    src/ContextKeyService.cpp
-    src/ContextKeyExpr.cpp
-    src/KeybindingRegistry.cpp
     src/CommandService.cpp
     include/commands/CommandsRegistry.h
-    include/commands/ContextKeyService.h
-    include/commands/ContextKeyExpr.h
-    include/commands/RawContextKey.h
-    include/commands/KeybindingRegistry.h
     include/commands/CommandService.h
     include/commands/ICommandService.h
 )
 target_include_directories(ps_commands PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 # CommandService 实现 commands::ICommandService；平台层不认识 workbench。
 # QKeySequence（键位规范化）属 QtGui；不是 Widgets，headless 亦可链。
-target_link_libraries(ps_commands PUBLIC Qt6::Core Qt6::Gui ps_foundation)
+target_link_libraries(ps_commands PUBLIC Qt6::Core Qt6::Gui ps_foundation ps_contextkey)
 set_target_properties(ps_commands PROPERTIES AUTOMOC ON)

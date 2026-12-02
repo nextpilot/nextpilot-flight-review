@@ -35,6 +35,7 @@ function(_ps_layer_of _target _out)
          _target STREQUAL "fastplot" OR _target STREQUAL "ps_lua" OR
          _target STREQUAL "ps_context" OR
          _target STREQUAL "ps_instantiation" OR _target STREQUAL "ps_commands" OR
+         _target STREQUAL "ps_contextkey" OR _target STREQUAL "ps_keybinding" OR
          _target STREQUAL "ps_theme" OR _target STREQUAL "ps_log" OR
          _target STREQUAL "ps_configuration" OR _target STREQUAL "ps_product" OR
          _target STREQUAL "ps_base_browser" OR _target STREQUAL "ps_parser" OR

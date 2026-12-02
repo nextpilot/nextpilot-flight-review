@@ -25,8 +25,8 @@
 #include <functional>
 #include <utility>
 
-#include "commands/ContextKeyService.h"
-#include "commands/ContextKeyExpr.h"
+#include "contextkey/ContextKeyService.h"
+#include "contextkey/ContextKeyExpr.h"
 
 namespace nextpilot::plotscope::commands {
 

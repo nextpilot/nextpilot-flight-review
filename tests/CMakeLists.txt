@@ -41,7 +41,7 @@ if(PS_WORKBENCH_ONLY)
 
     # ps_commands：when 语法 / 编译缓存 / 上下文覆盖 / 键位冲突。
     add_executable(ps_test_command test_command.cpp)
-    target_link_libraries(ps_test_command PRIVATE ps_commands)
+    target_link_libraries(ps_test_command PRIVATE ps_commands ps_keybinding)
     set_target_properties(ps_test_command PROPERTIES AUTOMOC ON)
     add_test(NAME ps_command COMMAND ps_test_command)
 
@@ -263,7 +263,7 @@ add_test(NAME ps_data_table COMMAND ps_test_data_table)
 
 endif()
 add_executable(ps_test_command test_command.cpp)
-target_link_libraries(ps_test_command PRIVATE ps_commands)
+target_link_libraries(ps_test_command PRIVATE ps_commands ps_keybinding)
 set_target_properties(ps_test_command PROPERTIES AUTOMOC ON)
 add_test(NAME ps_command COMMAND ps_test_command)
 

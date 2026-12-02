@@ -8,7 +8,7 @@
 #include "ProductConfiguration.h"
 #include "parts/statusbar/StatusbarPart.h"
 #include "commands/CommandsRegistry.h"
-#include "commands/KeybindingRegistry.h"
+#include "keybinding/KeybindingRegistry.h"
 #include "storage/IStorageService.h"
 #include "workbench/common/contributions/IWorkbenchContribution.h"
 #include <QJsonObject>

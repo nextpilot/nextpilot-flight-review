@@ -7,9 +7,9 @@
 
 #include "commands/CommandService.h"
 #include "commands/CommandsRegistry.h"
-#include "commands/ContextKeyService.h"
-#include "commands/KeybindingRegistry.h"
-#include "commands/ContextKeyExpr.h"
+#include "contextkey/ContextKeyService.h"
+#include "keybinding/KeybindingRegistry.h"
+#include "contextkey/ContextKeyExpr.h"
 
 #include <QString>
 #include <QVariant>

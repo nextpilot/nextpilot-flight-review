@@ -6,7 +6,7 @@
 
 #include "platform/actions/common/MenuRegistry.h"
 #include "commands/CommandsRegistry.h"
-#include "commands/KeybindingRegistry.h"
+#include "keybinding/KeybindingRegistry.h"
 
 #include <functional>
 

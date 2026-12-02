@@ -162,6 +162,8 @@ endif()
 # 意图契约库：Intent/Job/执行器抽象，只依赖 foundation + Qt Core。
 
 # 命令/键位/when 求值：纯数据契约库，headless 与 GUI 共用（契约 D7/D15）。
+add_subdirectory(minimal/platform/contextkey)
+add_subdirectory(minimal/platform/keybinding)
 add_subdirectory(minimal/platform/commands)
 
 # schema 契约与渲染：ParamSpec metadata -> FormSchema -> QWidget。
@@ -264,7 +266,7 @@ add_library(ps_minimal INTERFACE)
 target_include_directories(ps_minimal INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_minimal INTERFACE
     ps_gui ps_gui_theme ps_base_browser ps_workbench_actions
-    ps_configuration ps_log ps_statusbar ps_commands ps_product ps_actions ps_contributions ps_views ps_workbench
+    ps_configuration ps_log ps_statusbar ps_commands ps_contextkey ps_keybinding ps_product ps_actions ps_contributions ps_views ps_workbench
     ps_instantiation ps_foundation
     ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
     ads::ads SARibbonBar::SARibbonBar

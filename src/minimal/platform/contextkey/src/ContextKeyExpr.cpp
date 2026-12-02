@@ -1,5 +1,5 @@
-#include "commands/ContextKeyExpr.h"
-#include "commands/ContextKeyService.h"
+#include "contextkey/ContextKeyExpr.h"
+#include "contextkey/ContextKeyService.h"
 
 #include <QRegularExpression>
 #include <QStringList>

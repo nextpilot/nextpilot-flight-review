@@ -163,12 +163,12 @@ target_include_directories(ps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/output/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/diagnostics/browser)
 # c8（契约 §11 链接关 / 验收 6）：ps_gui 的链接依赖**只许**是 libs 层
-# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_gui_theme / ps_base_browser / 其余 libs/*）
+# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_gui_theme / ps_base_browser / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
-target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_gui_theme ps_base_browser
+target_link_libraries(ps_gui PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_gui_theme ps_base_browser
                                     ps_workspace_service ps_environment_service ps_storage_service ps_notification_service ps_dialogs_service ps_telemetry_service
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core)
