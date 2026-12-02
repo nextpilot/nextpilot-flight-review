@@ -7,7 +7,7 @@
 namespace nextpilot::plotscope::fastplot {
 
 // 语义色接缝（验收 8）：库只认 id -> 实色 的纯数据映射，不认识主题 token 表。
-// 上层从 ThemeService 把模块声明的语义 token 解析成实色后推下来；绘制点按 id 取色，
+// 上层从 WorkbenchThemeService 把模块声明的语义 token 解析成实色后推下来；绘制点按 id 取色，
 // 取不到就用调用点的历史兜底色——于是"未注入 token"与"接管前"像素完全一致，
 // 接管 token 不会静默改变外观。
 //

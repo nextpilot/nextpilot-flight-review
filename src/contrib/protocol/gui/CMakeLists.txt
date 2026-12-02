@@ -21,5 +21,5 @@ target_include_directories(ps_contrib_protocol_gui PUBLIC ${CMAKE_CURRENT_SOURCE
 # 不依赖 ps_workbench_browser —— 模块呈现层不反向依赖整个外壳层（层契约守卫）。
 target_link_libraries(ps_contrib_protocol_gui PUBLIC
     ps_workbench_common ps_context ps_actions ps_contributions ps_views ps_parser ps_intent ps_protocol
-    ps_theme_widgets ps_widgets Qt6::Widgets Qt6::Gui Qt6::Core)
+    ps_workbench_theme ps_widgets Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_contrib_protocol_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

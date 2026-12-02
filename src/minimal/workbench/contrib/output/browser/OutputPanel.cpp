@@ -2,7 +2,7 @@
 
 #include "Workbench.h"
 #include "log/common/LogService.h"
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 
 #include <QDateTime>
 #include <QFont>
@@ -18,8 +18,8 @@ using nextpilot::plotscope::workbench::Workbench;
 
 namespace {
 
-// 级别 → 语义 token。颜色一律走 ThemeService（§12.1：视图不认色值）。
-QString levelColor(const ThemeService &theme, const QString &level)
+// 级别 → 语义 token。颜色一律走 WorkbenchThemeService（§12.1：视图不认色值）。
+QString levelColor(const WorkbenchThemeService &theme, const QString &level)
 {
     if (level == QStringLiteral("error"))
         return theme.color(QStringLiteral("stateError")).name();
@@ -30,7 +30,7 @@ QString levelColor(const ThemeService &theme, const QString &level)
     return theme.color(QStringLiteral("textDim")).name();
 }
 
-QString renderLine(const ThemeService &theme, const QString &level, const QString &source, const QString &text,
+QString renderLine(const WorkbenchThemeService &theme, const QString &level, const QString &source, const QString &text,
                    const QString &locator, qint64 ts)
 {
     const QString stamp = QDateTime::fromMSecsSinceEpoch(ts).toString(QStringLiteral("HH:mm:ss"));
@@ -91,7 +91,7 @@ OutputPanel::OutputPanel(Workbench &workbench, QWidget *parent) : QWidget(parent
 
 void OutputPanel::reloadFromLog()
 {
-    const ThemeService *theme = m_workbench.themeManager();
+    const WorkbenchThemeService *theme = m_workbench.themeManager();
     if (!theme)
         return;
     m_view->clear();
@@ -102,7 +102,7 @@ void OutputPanel::reloadFromLog()
 void OutputPanel::appendMessage(const QString &level, const QString &source, const QString &text,
                                 const QString &locator)
 {
-    const ThemeService *theme = m_workbench.themeManager();
+    const WorkbenchThemeService *theme = m_workbench.themeManager();
     if (!theme)
         return;
     m_view->appendHtml(renderLine(*theme, level, source, text, locator, QDateTime::currentMSecsSinceEpoch()));

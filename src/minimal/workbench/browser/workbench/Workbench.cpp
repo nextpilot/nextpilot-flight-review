@@ -37,7 +37,7 @@
 #include "platform/actions/common/MenuId.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "IconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只查 base 的 IconRegistry
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 
 #include "Workbench.h"
 #include "platform/commands/common/CommandService.h"
@@ -48,7 +48,7 @@
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/services/extensions/browser/ExtensionService.h"
-#include "IThemeService.h"
+#include "platform/theme/common/IThemeService.h"
 #include "IThemeTokensService.h"
 #include "WorkbenchActions.h"
 #include "base/common/Result.h"
@@ -138,7 +138,7 @@ Workbench::Workbench(const product::ProductConfiguration &spec, const QString &s
 
     // 主题是系统级 GUI 能力，构造期就建出来：组合根要在扩展登记前拿到它，
     // 否则扩展的 themeTokens 贡献会因服务未就绪被跳过。QSS/ribbon 套用在 build()。
-    m_theme = new ThemeService(m_configuration, this);
+    m_theme = new WorkbenchThemeService(m_configuration, this);
 
     // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
     setWindowTitle(m_spec.displayName);
@@ -361,14 +361,14 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.ribbon->createRibbon(ribbonBar());
 
     // 2.1) 主题管理（系统级 GUI 能力，生命周期归宿主）。
-    //    ThemeService 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
+    //    WorkbenchThemeService 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
     //    SARibbon/ADS 选择器归 TitlebarPart/Layout，它们订阅后各自套用——守
     //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
     if (services)
         services->registerSingleton(QStringLiteral("vscode.theme"), static_cast<IThemeService *>(m_theme),
                                     QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IThemeService>::value());
     refreshThemeTokens();
-    QObject::connect(m_theme, &ThemeService::themeChanged, this, [this](ThemeService::Theme) {
+    QObject::connect(m_theme, &WorkbenchThemeService::themeChanged, this, [this](WorkbenchThemeService::Theme) {
         m_parts.ribbon->applyTheme(*m_theme);
         m_layout->applyDockTheme(*m_theme);
         // 换肤后把语义色重推一遍：绘制路径读的是这份表，
@@ -378,7 +378,8 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_theme->applyCurrent(); // 把 settings 里的初始值落到全局 QSS 与 ribbon
     m_commandService->registerCommand(QStringLiteral("theme.set"), [this](const QVariantMap &args) {
         const QString name = args.value(QStringLiteral("theme"), QStringLiteral("light")).toString();
-        m_theme->setTheme(name == QStringLiteral("dark") ? ThemeService::Theme::Dark : ThemeService::Theme::Light);
+        m_theme->setTheme(name == QStringLiteral("dark") ? WorkbenchThemeService::Theme::Dark
+                                                         : WorkbenchThemeService::Theme::Light);
         return Result<QVariant>(m_theme->currentName());
     });
     m_commandService->registerCommand(QStringLiteral("theme.toggle"), [this](const QVariantMap &) {
@@ -637,7 +638,7 @@ void Workbench::refreshThemeTokens()
         m_theme->setExtensionTokens(m_themeTokensService->tokens());
 
     // 语义色的消费由**画布自己**完成（验收 8）：AxesView::applyPalette 里
-    // 从 ThemeService 取已声明 token 的实色，注入本画布的 Axes；
+    // 从 WorkbenchThemeService 取已声明 token 的实色，注入本画布的 Axes；
     // 主题切换会改 palette → PaletteChange → applyPalette，自动重推。
     // 工作台不持有跨画布的全局色表（原先那份进程级表已撤），避免多窗口/多产品串色。
 }

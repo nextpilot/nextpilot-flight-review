@@ -81,7 +81,7 @@ target_link_libraries(ps_contrib_plot_gui PUBLIC
     ps_instantiation
     fastplot
     ads::ads
-    ps_theme_widgets
+    ps_workbench_theme
     ps_widgets
     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_contrib_plot_gui PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

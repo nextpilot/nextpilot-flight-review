@@ -1,6 +1,6 @@
 #include "ProtocolInspectorDialog.h"
 
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 #include "AppContext.h"
 #include "IWorkspace.h"
 #include "DialogService.h"
@@ -119,9 +119,9 @@ ProtocolInspectorDialog::~ProtocolInspectorDialog() = default;
 
 void ProtocolInspectorDialog::applyTheme()
 {
-    const QString bg = workbench::ThemeService::themeColor(QStringLiteral("panel")).name();
-    const QString fg = workbench::ThemeService::themeColor(QStringLiteral("text")).name();
-    const QString dim = workbench::ThemeService::themeColor(QStringLiteral("textDim")).name();
+    const QString bg = workbench::WorkbenchThemeService::themeColor(QStringLiteral("panel")).name();
+    const QString fg = workbench::WorkbenchThemeService::themeColor(QStringLiteral("text")).name();
+    const QString dim = workbench::WorkbenchThemeService::themeColor(QStringLiteral("textDim")).name();
     setStyleSheet(QStringLiteral("QDialog{background:%1;color:%2;}"
                                  "QLabel{color:%3;}"
                                  "QGroupBox{color:%2;border:1px solid %3;border-radius:4px;margin-top:8px;}"

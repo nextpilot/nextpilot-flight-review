@@ -108,7 +108,7 @@ def category_of(target: str, source_dir: Path, root: Path) -> str:
     if rel.startswith("src/minimal") or target in {
         "ps_minimal",
         "ps_workbench_browser",
-        "ps_theme_widgets",
+        "ps_workbench_theme",
         "plotscope-minimal",
     }:
         return "minimal"

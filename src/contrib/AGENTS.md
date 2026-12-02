@@ -21,7 +21,7 @@ Contribution **没有** `ExtensionDescription`、`activationEvents`、`contribut
 ## 构建与链接
 
 - target 用 `ps_contrib_<包>`；GUI 部分需要时再拆 `ps_contrib_<包>_gui`，headless 部分不链 Qt Widgets。
-- 只链 `ps_minimal` 公开面与 Qt；不链 `ps_workbench_browser` / `ps_theme_widgets` 等外壳实现。
+- 只链 `ps_minimal` 公开面与 Qt；不链 `ps_workbench_browser` / `ps_workbench_theme` 等外壳实现。
 - `plotscope-minimal` 不链任何 `ps_contrib_*`；产品目标 `plotscope` 复用同一份 `gui_main.cpp`，只在链接面加需要的 contribution。
 - 不在 `src/minimal` 写 `scripting` / Lua 或其他业务分支；注册靠链接后的静态登记生效，入口不 include contrib 头、不写工厂。
 

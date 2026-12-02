@@ -2,7 +2,7 @@
 
 #include "platform/theme/common/ThemeTokens.h"
 #include "platform/theme/common/TokenTheme.h"
-#include "workbench/common/include/IThemeService.h"
+#include "platform/theme/common/IThemeService.h"
 
 #include <QApplication>
 #include <QFileInfo>

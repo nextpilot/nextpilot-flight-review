@@ -5,7 +5,7 @@
 #include "platform/commands/common/CommandsRegistry.h"
 #include "workbench/services/extensions/common/ExtensionDescription.h"
 #include "workbench/common/include/IExtensionService.h"
-#include "workbench/common/include/IThemeService.h"
+#include "platform/theme/common/IThemeService.h"
 
 #include "ActionBar.h"
 #include "IconRegistry.h"
@@ -55,7 +55,7 @@ void TitlebarPart::applyTheme(const nextpilot::plotscope::workbench::IThemeServi
     const QString accent = theme.color(QStringLiteral("accent")).name();
     const QString accentText = theme.color(QStringLiteral("accentText")).name();
     // SARibbon 专属覆盖：设给 SARibbonBar 自身（它自绘，全局 QSS 压不住）。
-    // 选择器归本部件，ThemeService 只提供 token 实色。
+    // 选择器归本部件，WorkbenchThemeService 只提供 token 实色。
     m_bar->setStyleSheet(QStringLiteral(R"(
 SARibbonBar { background: %1; }
 SARibbonCategory { background: %1; }

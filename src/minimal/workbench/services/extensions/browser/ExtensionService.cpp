@@ -92,7 +92,7 @@ void registerContributedColors(nextpilot::plotscope::instantiation::Instantiatio
     auto *themes = services.accessor().get(kThemeManagerServiceId);
     if (!themes)
     {
-        qWarning() << "[ExtensionService] ThemeService 不可用，跳过颜色贡献:" << description.identifier;
+        qWarning() << "[ExtensionService] WorkbenchThemeService 不可用，跳过颜色贡献:" << description.identifier;
         return;
     }
     if (!description.contributes.colors.isEmpty())
@@ -118,7 +118,7 @@ void registerContributedThemeTokens(nextpilot::plotscope::instantiation::Instant
     auto *themes = services.accessor().get(kThemeManagerServiceId);
     if (!themes)
     {
-        qWarning() << "[ExtensionService] ThemeService 不可用，跳过主题令牌贡献:" << description.identifier;
+        qWarning() << "[ExtensionService] WorkbenchThemeService 不可用，跳过主题令牌贡献:" << description.identifier;
         return;
     }
     if (!description.contributes.themeTokens.isEmpty())

@@ -12,11 +12,11 @@
 #include "IViewsService.h"
 #include "IExtensionService.h"
 #include "IEditorService.h"
-#include "IThemeService.h"
+#include "platform/theme/common/IThemeService.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "platform/actions/common/MenuRegistry.h"
 #include "workbench/services/statusbar/browser/StatusbarService.h"
-#include "workbench/services/themes/browser/ThemeService.h"
+#include "workbench/services/themes/browser/WorkbenchThemeService.h"
 #include "workbench/contrib/settings/browser/ConfigurationService.h"
 
 // A0-M7h/M7p：六个 platform 服务面（VSCode 对位）。
@@ -44,8 +44,9 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ViewRegistry> k
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<MenuRegistry> kMenuRegistryServiceId{"actions.menus"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::statusbar::StatusbarService>
     kStatusbarSpecServiceId{"statusbar.specs"};
-constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<ThemeService> kThemeManagerServiceId{"themes.manager"};
-// 主题服务读回面（VSCode `vscode.theme`）：编辑器等 contrib 只依赖接口，不碰 ThemeService 实现类。
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<WorkbenchThemeService> kThemeManagerServiceId{
+    "themes.manager"};
+// 主题服务读回面（VSCode `vscode.theme`）：编辑器等 contrib 只依赖接口，不碰 WorkbenchThemeService 实现类。
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IThemeService> kThemeServiceId{"vscode.theme"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     nextpilot::plotscope::workbench::settings::ConfigurationService>

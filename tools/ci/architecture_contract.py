@@ -70,7 +70,7 @@ LAYER_EXACT = {
     "ps_dialogs": 3,
     "ps_telemetry": 3,
     "ps_workbench_browser": 5,
-    "ps_theme_widgets": 3,
+    "ps_workbench_theme": 3,
     "ps_minimal": 5,
     "ps_data_tablemodel": 4,
 }

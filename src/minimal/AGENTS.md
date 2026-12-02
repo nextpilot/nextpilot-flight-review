@@ -59,7 +59,7 @@
 - `plotscope` 复用同一份 `gui_main.cpp`，产品差异只在链接面；不定义 `PS_PRODUCT_PLOTSCOPE`、不新增产品分支。
 - 中央区只认 editor：新入口统一 `IEditorService::openEditor`，输入是 `ResourceRef`；`viewsContainers.area` 不接受 `central`。
 - 设置只有单一 Settings editor（`workbench.editor.settings2`）；owner 只声明 `contributes.configuration`，壳负责渲染与持久化。
-- 公开面是 `ps_minimal`；扩展只链它，不逐个链 `ps_workbench_browser` / `ps_theme_widgets`。
+- 公开面是 `ps_minimal`；扩展只链它，不逐个链 `ps_workbench_browser` / `ps_workbench_theme`。
 
 ## 壳内功能怎么登记
 

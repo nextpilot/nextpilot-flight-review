@@ -8,7 +8,7 @@ option(PS_BUILD_MINIMAL "构建最小工作台 plotscope-minimal（零模块第�
 if(PS_BUILD_MINIMAL)
     add_executable(plotscope-minimal electron-browser/workbench/gui_main.cpp)
 
-    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_theme_widgets ps_base_browser)
+    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser)
     set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)

@@ -1,4 +1,4 @@
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 #include "platform/theme/common/ThemeTokens.h"
 
 #include "platform/configuration/common/ConfigurationService.h"
@@ -19,8 +19,8 @@ namespace nextpilot::plotscope::workbench {
 namespace {
 // 当前实例登记：只供绘制委托的静态兼容入口转发，主题/token 状态都在实例里。
 // 用列表而不是单指针，避免两个实例生命周期重叠时后建者析构把存活实例静默降级。
-QList<ThemeService *> s_instances;
-ThemeService *currentInstance() { return s_instances.isEmpty() ? nullptr : s_instances.constLast(); }
+QList<WorkbenchThemeService *> s_instances;
+WorkbenchThemeService *currentInstance() { return s_instances.isEmpty() ? nullptr : s_instances.constLast(); }
 } // namespace
 
 namespace {
@@ -107,63 +107,68 @@ QStatusBar { color: $(textDim); }
 QSplitter::handle { background: $(border); }
 )");
 
-QString themeName(ThemeService::Theme theme)
+QString themeName(WorkbenchThemeService::Theme theme)
 {
-    return theme == ThemeService::Theme::Dark ? QStringLiteral("dark") : QStringLiteral("light");
+    return theme == WorkbenchThemeService::Theme::Dark ? QStringLiteral("dark") : QStringLiteral("light");
 }
 
-theme::ThemeTokens::Theme toTokensTheme(ThemeService::Theme theme)
+theme::ThemeTokens::Theme toTokensTheme(WorkbenchThemeService::Theme theme)
 {
-    return theme == ThemeService::Theme::Dark ? theme::ThemeTokens::Theme::Dark : theme::ThemeTokens::Theme::Light;
+    return theme == WorkbenchThemeService::Theme::Dark ? theme::ThemeTokens::Theme::Dark
+                                                       : theme::ThemeTokens::Theme::Light;
 }
 
 } // namespace
 
-ThemeService::ThemeService(ConfigurationService &settings, QObject *parent) : QObject(parent), m_settings(settings)
+WorkbenchThemeService::WorkbenchThemeService(ConfigurationService &settings, QObject *parent)
+    : QObject(parent), m_settings(settings)
 {
     m_current = load();
     if (!s_instances.isEmpty())
-        qWarning() << "[ThemeService] multiple instances; static delegate follows the newest one";
+        qWarning() << "[WorkbenchThemeService] multiple instances; static delegate follows the newest one";
     s_instances.append(this);
 }
 
-ThemeService::~ThemeService() { s_instances.removeAll(this); }
+WorkbenchThemeService::~WorkbenchThemeService() { s_instances.removeAll(this); }
 
-QString ThemeService::currentTheme() const { return currentName(); }
+QString WorkbenchThemeService::currentTheme() const { return currentName(); }
 
-void ThemeService::setTheme(const QString &id)
+void WorkbenchThemeService::setTheme(const QString &id)
 {
     if (id == QStringLiteral("dark"))
         setTheme(Theme::Dark);
     else if (id == QStringLiteral("light"))
         setTheme(Theme::Light);
     else
-        qWarning() << "[ThemeService] unknown theme id" << id;
+        qWarning() << "[WorkbenchThemeService] unknown theme id" << id;
 }
 
-QMetaObject::Connection ThemeService::onDidChangeTheme(std::function<void(const QString &themeId)> listener)
+QMetaObject::Connection WorkbenchThemeService::onDidChangeTheme(std::function<void(const QString &themeId)> listener)
 {
-    return connect(this, &ThemeService::themeChanged, this,
+    return connect(this, &WorkbenchThemeService::themeChanged, this,
                    [listener = std::move(listener)](Theme theme) { listener(themeName(theme)); });
 }
 
-QString ThemeService::currentName() const { return themeName(m_current); }
+QString WorkbenchThemeService::currentName() const { return themeName(m_current); }
 
-ThemeService::Theme ThemeService::load() const
+WorkbenchThemeService::Theme WorkbenchThemeService::load() const
 {
     const QString name = m_settings.value(QString::fromLatin1(kThemeKey), QStringLiteral("light")).toString();
     return name == QStringLiteral("dark") ? Theme::Dark : Theme::Light;
 }
 
-void ThemeService::persist() const { m_settings.setValue(QString::fromLatin1(kThemeKey), themeName(m_current)); }
+void WorkbenchThemeService::persist() const
+{
+    m_settings.setValue(QString::fromLatin1(kThemeKey), themeName(m_current));
+}
 
-void ThemeService::applyCurrent()
+void WorkbenchThemeService::applyCurrent()
 {
     apply();
     emit themeChanged(m_current);
 }
 
-void ThemeService::setTheme(Theme theme)
+void WorkbenchThemeService::setTheme(Theme theme)
 {
     if (theme == m_current)
         return;
@@ -172,27 +177,27 @@ void ThemeService::setTheme(Theme theme)
     applyCurrent();
 }
 
-void ThemeService::toggle() { setTheme(m_current == Theme::Dark ? Theme::Light : Theme::Dark); }
+void WorkbenchThemeService::toggle() { setTheme(m_current == Theme::Dark ? Theme::Light : Theme::Dark); }
 
-ThemeService::Theme ThemeService::activeTheme()
+WorkbenchThemeService::Theme WorkbenchThemeService::activeTheme()
 {
-    ThemeService *instance = currentInstance();
+    WorkbenchThemeService *instance = currentInstance();
     return instance ? instance->current() : Theme::Light;
 }
 
-QColor ThemeService::themeColor(const QString &token)
+QColor WorkbenchThemeService::themeColor(const QString &token)
 {
-    ThemeService *instance = currentInstance();
+    WorkbenchThemeService *instance = currentInstance();
     return instance ? instance->color(token) : color(Theme::Light, token);
 }
 
-QColor ThemeService::resolvedColor(const QString &token)
+QColor WorkbenchThemeService::resolvedColor(const QString &token)
 {
-    ThemeService *instance = currentInstance();
+    WorkbenchThemeService *instance = currentInstance();
     return instance ? instance->color(token) : color(Theme::Light, token);
 }
 
-void ThemeService::setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
+void WorkbenchThemeService::setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
 {
     // 基础表来自 IThemeTokensService；owner 表由 contributes.themeTokens 挂载。
     // 两者分开存，主题刷新只替换基础表，不冲掉扩展声明。
@@ -200,7 +205,7 @@ void ThemeService::setExtensionTokens(const QList<nextpilot::plotscope::workbenc
     rebuildExtensionTokens();
 }
 
-void ThemeService::rebuildExtensionTokens()
+void WorkbenchThemeService::rebuildExtensionTokens()
 {
     m_extTokens.clear();
     const auto insert = [this](const nextpilot::plotscope::workbench::ThemeTokenSpec &spec) {
@@ -216,8 +221,8 @@ void ThemeService::rebuildExtensionTokens()
             insert(spec);
 }
 
-void ThemeService::registerExtensionTokens(const QString &owner,
-                                           const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
+void WorkbenchThemeService::registerExtensionTokens(
+    const QString &owner, const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
 {
     if (owner.isEmpty())
         return;
@@ -225,8 +230,8 @@ void ThemeService::registerExtensionTokens(const QString &owner,
     rebuildExtensionTokens();
 }
 
-void ThemeService::registerExtensionColors(const QString &owner,
-                                           const QList<nextpilot::plotscope::workbench::ContributedColor> &colors)
+void WorkbenchThemeService::registerExtensionColors(
+    const QString &owner, const QList<nextpilot::plotscope::workbench::ContributedColor> &colors)
 {
     if (owner.isEmpty())
         return;
@@ -234,7 +239,7 @@ void ThemeService::registerExtensionColors(const QString &owner,
     rebuildExtensionColors();
 }
 
-void ThemeService::rebuildExtensionColors()
+void WorkbenchThemeService::rebuildExtensionColors()
 {
     m_extColors.clear();
     for (const auto &declaredList : m_ownerExtColors)
@@ -247,21 +252,21 @@ void ThemeService::rebuildExtensionColors()
         }
 }
 
-void ThemeService::unregisterExtensionColors(const QString &owner)
+void WorkbenchThemeService::unregisterExtensionColors(const QString &owner)
 {
     if (m_ownerExtColors.remove(owner) == 0)
         return;
     rebuildExtensionColors();
 }
 
-void ThemeService::unregisterExtensionTokens(const QString &owner)
+void WorkbenchThemeService::unregisterExtensionTokens(const QString &owner)
 {
     if (m_ownerExtTokens.remove(owner) == 0)
         return;
     rebuildExtensionTokens();
 }
 
-QColor ThemeService::color(const QString &token) const
+QColor WorkbenchThemeService::color(const QString &token) const
 {
     const QColor base = color(m_current, token);
     // 内置色优先：table() 命中即返回；没命中才看包声明的兜底色。
@@ -276,22 +281,22 @@ QColor ThemeService::color(const QString &token) const
     return base;
 }
 
-QColor ThemeService::color(Theme theme, const QString &token)
+QColor WorkbenchThemeService::color(Theme theme, const QString &token)
 {
     return theme::ThemeTokens::color(toTokensTheme(theme), token);
 }
 
-QColor ThemeService::seriesColor(int index, Theme theme)
+QColor WorkbenchThemeService::seriesColor(int index, Theme theme)
 {
     return theme::ThemeTokens::seriesColor(index, toTokensTheme(theme));
 }
 
-QColor ThemeService::adaptColor(const QColor &c, Theme theme)
+QColor WorkbenchThemeService::adaptColor(const QColor &c, Theme theme)
 {
     return theme::ThemeTokens::adaptColor(c, toTokensTheme(theme));
 }
 
-QString ThemeService::mapStyleSheet(const QString &fragment) const
+QString WorkbenchThemeService::mapStyleSheet(const QString &fragment) const
 {
     QString out = fragment;
     // 遍历整套色表，把 $(token) 换成当前主题实色。
@@ -301,9 +306,9 @@ QString ThemeService::mapStyleSheet(const QString &fragment) const
     return out;
 }
 
-QString ThemeService::styleSheet() const { return mapStyleSheet(kGlobalQss); }
+QString WorkbenchThemeService::styleSheet() const { return mapStyleSheet(kGlobalQss); }
 
-QPalette ThemeService::palette() const
+QPalette WorkbenchThemeService::palette() const
 {
     // Fusion 风格完全服从 palette，故画布/SARibbon 等吃 palette 的控件靠它换肤。
     QPalette p;
@@ -329,7 +334,7 @@ QPalette ThemeService::palette() const
     return p;
 }
 
-void ThemeService::apply()
+void WorkbenchThemeService::apply()
 {
     auto *app = qobject_cast<QApplication *>(QCoreApplication::instance());
     if (!app)

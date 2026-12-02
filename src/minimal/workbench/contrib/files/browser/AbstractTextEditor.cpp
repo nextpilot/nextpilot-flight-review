@@ -5,7 +5,7 @@
 #include "LineNumbers.h"
 #include "SyntaxHighlighter.h"
 #include "platform/theme/common/ThemeTokens.h"
-#include "workbench/common/include/IThemeService.h"
+#include "platform/theme/common/IThemeService.h"
 
 #include <QApplication>
 #include <QFontDatabase>

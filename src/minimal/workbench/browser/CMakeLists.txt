@@ -13,7 +13,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 #     views/                 ViewPane / ViewContainerModel
 #     TitlebarPart             顶部 chrome（SARibbon 选型；VSCode TitlebarPart 对位）
 #   actions/                 WorkbenchActions
-#   ../services/themes/      ThemeService（VSCode workbench/services/themes）
+#   ../services/themes/      WorkbenchThemeService（VSCode workbench/services/themes）
 #
 # 约束：不设 DockManager / RibbonManager 这类零价值转发层；ADS 与 SARibbon 的能力
 # 由 Layout / 各 Part 直接使用。外壳不 include 任何业务视图头文件。
@@ -26,17 +26,17 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 # 独立 OBJECT 库，而非并进 ps_workbench_browser：主题是**被依赖的服务**，不只外壳用——
 # 功能专属视图（如数据源面板的状态圆点）也要从它取色。若把它塞进 ps_workbench_browser，
 # 那些视图就得链接整个外壳库（且 OBJECT 库重复链接会撞符号）。
-# 拆出来后：谁需要谁链 ps_theme_widgets，依赖关系是显式的。
-add_library(ps_theme_widgets OBJECT
-    ../services/themes/browser/ThemeService.cpp
-    ../services/themes/browser/ThemeService.h
+# 拆出来后：谁需要谁链 ps_workbench_theme，依赖关系是显式的。
+add_library(ps_workbench_theme OBJECT
+    ../services/themes/browser/WorkbenchThemeService.cpp
+    ../services/themes/browser/WorkbenchThemeService.h
 )
-target_include_directories(ps_theme_widgets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser)
-target_link_libraries(ps_theme_widgets PUBLIC ps_base_browser)
-# ps_theme：纯 token 色表 / 取色函数在 libs/uischema（ThemeTokens），本库只留
+target_include_directories(ps_workbench_theme PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser)
+target_link_libraries(ps_workbench_theme PUBLIC ps_base_browser)
+# ps_theme：纯 token 色表 / 取色函数在 platform/theme/common（ThemeTokens），本库只留
 # 状态、QSS/palette 生成与图标/缩略图渲染。
-target_link_libraries(ps_theme_widgets PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
-set_target_properties(ps_theme_widgets PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(ps_workbench_theme PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
+set_target_properties(ps_workbench_theme PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 
 # 变换编辑器 + 在线调试对话框已迁至 libs/widget（ps_base_browser）：
 # 这些是被 data / plot / protocol 多模块直接复用的通用控件，物理归属与 target 名一并纠正。
@@ -163,12 +163,12 @@ target_include_directories(ps_workbench_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/output/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/diagnostics/browser)
 # c8（契约 §11 链接关 / 验收 6）：ps_workbench_browser 的链接依赖**只许**是 libs 层
-# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_theme_widgets / ps_base_browser / 其余 libs/*）
+# （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_workbench_theme / ps_base_browser / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
-target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_theme_widgets ps_base_browser
+target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_workbench_theme ps_base_browser
                                     ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core)

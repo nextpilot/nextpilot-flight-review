@@ -68,7 +68,7 @@ public:
     // 装配入口：把宿主的 ribbon 控件按工作台口径配置好并建出内容（幂等）。
     void createRibbon(SARibbonBar *ribbon);
 
-    // 主题绑定：SARibbon 选择器归本部件，ThemeService 只提供 token 实色。
+    // 主题绑定：SARibbon 选择器归本部件，WorkbenchThemeService 只提供 token 实色。
     void applyTheme(const nextpilot::plotscope::workbench::IThemeService &theme);
 
     // 显式重建（装配完成点 / 菜单或贡献变化后由 Part 自触发）。

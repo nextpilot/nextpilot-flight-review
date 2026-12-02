@@ -4,7 +4,7 @@
 #include "ViewActionService.h"
 #include "LogService.h"
 #include "base/common/Result.h"
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 
 #include <QDebug>
 #include <QHBoxLayout>
@@ -130,7 +130,7 @@ void ProblemsPanel::appendMessage(const QString &level, const QString &source, c
     const int row = m_table->rowCount();
     m_table->insertRow(row);
     auto *levelItem = new QTableWidgetItem(level);
-    levelItem->setForeground(QBrush(nextpilot::plotscope::workbench::ThemeService::themeColor(
+    levelItem->setForeground(QBrush(nextpilot::plotscope::workbench::WorkbenchThemeService::themeColor(
         level == QStringLiteral("error") ? QStringLiteral("stateError") : QStringLiteral("stateWarn"))));
     m_table->setItem(row, 0, levelItem);
     m_table->setItem(row, 1, new QTableWidgetItem(source));

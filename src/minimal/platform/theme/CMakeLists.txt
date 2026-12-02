@@ -3,7 +3,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 # ps_theme：VSCode platform/theme/common 的纯 token 面（无 Widgets、无业务）。
 # 业务参数表单/属性面板已迁业务层 uischema。
 # 对位 VSCode vs/platform/theme/common：源与头同处 common/，无 include/ 容器。
-# IThemeService/ThemeService 的跨层归位留待 3/4，本步只搬 token 头位置。
+# IThemeService 读回面也在 common/（无 setTheme）；切换方法属 workbench 层 IWorkbenchThemeService。
 add_library(ps_theme STATIC
     common/ThemeTokens.cpp
     common/ThemeTokens.h

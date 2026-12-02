@@ -4,7 +4,7 @@
 //   test_gui_shell  —— 工作台基线（Ribbon 页/组、活动栏工作台级入口、菜单面、停靠宿主）
 //   test_gui_<m>    —— 各模块挂回后的模块段（Step 2 逐个恢复）
 //
-// 本文件刻意只链 ps_workbench_browser / ps_theme_widgets / ps_widgets / ps_app / ps_assembly 与 libs，
+// 本文件刻意只链 ps_workbench_browser / ps_workbench_theme / ps_widgets / ps_app / ps_assembly 与 libs，
 // 装配清单里一个业务目标都不出现：工作台若偷偷依赖业务，这里编译就挂。
 
 #include "App.h"

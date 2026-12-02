@@ -92,7 +92,7 @@ class PanelPart;
 class TitlebarPart;
 class SidebarPart;
 class ViewPane;
-class ThemeService;
+class WorkbenchThemeService;
 
 // 主窗口：**只做骨架与装配，不含任何业务**。
 //
@@ -185,7 +185,7 @@ public:
     QString workspaceFolder() const { return m_spec.workspaceFolder; }
     // 状态栏写入面（`IStatusbarService` 工作台内实现）：工作台外不再直接摸 QStatusBar。
     StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
-    ThemeService *themeManager() const { return m_theme; }
+    WorkbenchThemeService *themeManager() const { return m_theme; }
     CommandsRegistry *commandRegistry() const { return m_commands; }
     KeybindingsRegistry *keybindingRegistry() const { return m_keybindings.get(); }
     CommandPalette *commandPalette() const { return m_commandPalette; }
@@ -329,7 +329,7 @@ private:
     std::function<void()> m_workspaceDataRestorer;
     // 服务缺失只诊断一次，避免 closeEvent/析构各报一遍。
     mutable bool m_storageWarned = false;
-    ThemeService *m_theme = nullptr;
+    WorkbenchThemeService *m_theme = nullptr;
 
     // 壳内服务（原来由旧宿主上下文/独立 Workbench 服务袋持有，现归工作台组合根）。
     nextpilot::plotscope::configuration::ConfigurationService m_configuration;

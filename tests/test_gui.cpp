@@ -33,7 +33,7 @@
 #include "ScriptViewFactories.h"   // script 模块视图装配（A2c）：files/console/debug view + editor/batchSummary editor
 #include "AutomotiveViewFactories.h" // automotive 领域视图装配（A2c）：canBrowser view
 #include "PropertyPanel.h"           // A2c：PropertyPanel 归位 modules/plot/gui（PUBLIC include 随库可达）
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 #include "ExtensionRegistry.h"
 #include "Contribution.h"
 #include "DialogLauncherHub.h"
@@ -323,11 +323,11 @@ int main(int argc, char *argv[])
                                               QStringLiteral("plot.grid")};
         CHECK(tokenIds.size() == expectedTokens.size());
         CHECK(QSet<QString>(tokenIds.begin(), tokenIds.end()) == expectedTokens);
-        // 模块声明的 token 有合法兜底色，且能进主题（ThemeService 取到非洋红）。
+        // 模块声明的 token 有合法兜底色，且能进主题（WorkbenchThemeService 取到非洋红）。
         for (const auto &t : moduleTokens)
         {
             CHECK(QColor(t.fallback).isValid());
-            CHECK(ThemeService::themeColor(t.id).isValid());
+            CHECK(WorkbenchThemeService::themeColor(t.id).isValid());
         }
         OK("模块语义 token：plot/data/script 各贡献 1 个，兜底色合法且进主题");
     }
@@ -2492,7 +2492,7 @@ int main(int argc, char *argv[])
     // 反例锚点（根 AGENTS §12）：若颜色散落成十六进制字面量，切主题必残留旧色。
     // 这里验证颜色全部来自 token 表，且切换走与按钮/脚本相同的 theme.* 意图。
     {
-        using Theme = nextpilot::plotscope::gui::ThemeService;
+        using Theme = nextpilot::plotscope::gui::WorkbenchThemeService;
         Theme *tm = window.themeManager();
         CHECK(tm != nullptr);
         CHECK(tm->current() == Theme::Theme::Light); // 缺省浅色
@@ -2542,9 +2542,9 @@ int main(int argc, char *argv[])
         OK("主题管理：双主题 token 分色 + theme.set/toggle 意图切换 + 全局 QSS + themeChanged 联动");
     }
 
-    // --- 9b) 设置页切主题：经 configuration 服务写 theme（落盘 app/theme）后 ThemeService 跟随 ---
+    // --- 9b) 设置页切主题：经 configuration 服务写 theme（落盘 app/theme）后 WorkbenchThemeService 跟随 ---
     {
-        using Theme = nextpilot::plotscope::gui::ThemeService;
+        using Theme = nextpilot::plotscope::gui::WorkbenchThemeService;
         using IConfigurationService = nextpilot::plotscope::workbench::IConfigurationService;
         Theme *tm = window.themeManager();
         auto *cfgSvc =
@@ -2562,13 +2562,13 @@ int main(int argc, char *argv[])
             cfgSvc->setUserValue(QStringLiteral("theme"), QJsonValue(QStringLiteral("dark")));
             CHECK(tm->current() == Theme::Theme::Dark); // 必须经 themeChanged 路径生效
             CHECK(*cfgChanged == 1);
-            OK("设置页改主题：configuration 写 theme 后 ThemeService 跟随（走 themeChanged）");
+            OK("设置页改主题：configuration 写 theme 后 WorkbenchThemeService 跟随（走 themeChanged）");
             // 持久化必须独立成立：新建实例从存储读回，而不是只在内存里联动过。
             Theme fresh(application.context().settings());
             CHECK(fresh.current() == Theme::Theme::Dark);
             CHECK(application.context().settings().value(QStringLiteral("app/theme")).toString() ==
                   QStringLiteral("dark"));
-            OK("主题持久化：新建 ThemeService 从 app/theme 读回 dark（不是内存联动假绿）");
+            OK("主题持久化：新建 WorkbenchThemeService 从 app/theme 读回 dark（不是内存联动假绿）");
         }
     }
 
@@ -3785,7 +3785,7 @@ int main(int argc, char *argv[])
     }
     // --- c3b-2d 主题令牌：声明 → 实际可解析 ---
     {
-        using nextpilot::plotscope::gui::ThemeService;
+        using nextpilot::plotscope::gui::WorkbenchThemeService;
         using nextpilot::plotscope::registry::Pack;
         using nextpilot::plotscope::registry::ThemeTokenSpec;
         Pack pack;
@@ -3796,7 +3796,7 @@ int main(int argc, char *argv[])
         pack.themeTokens << token;
         auto &toolbox = plotscope_test::extensionHub(application.context());
         CHECK(toolbox.mount(std::move(pack)));
-        // 用窗口持有的实例：ThemeService 的静态 activeTheme 指向在册实例，
+        // 用窗口持有的实例：WorkbenchThemeService 的静态 activeTheme 指向在册实例，
         // 测试里另造一个再析构会留下悬空指针，后续绘制才崩（踩过）。
         auto *theme = window.themeManager();
         CHECK(theme != nullptr);
@@ -3804,7 +3804,7 @@ int main(int argc, char *argv[])
         // 包声明的兜底色能被解析出来；内置 token 不被包覆盖
         CHECK(theme->color(QStringLiteral("plot.testToken")) == QColor(QStringLiteral("#123456")));
         CHECK(theme->color(QStringLiteral("app.bg")) ==
-              ThemeService::color(ThemeService::Theme::Light, QStringLiteral("app.bg")));
+              WorkbenchThemeService::color(WorkbenchThemeService::Theme::Light, QStringLiteral("app.bg")));
         CHECK(toolbox.unmount(QStringLiteral("pack.c3b-page")));
         OK("主题令牌：包兜底色可解析且不覆盖内置色");
     }
@@ -4178,7 +4178,7 @@ int main(int argc, char *argv[])
     // --- 语义色消费面（验收 8）+ ViewState / Interaction 专项（验收 10）---
     //
     // 判据不是"token 有声明"，而是"画布拿到了实色"。接缝用值对象注入（每画布一份，
-    // 不走进程级全局表）：AxesView::applyPalette 从 ThemeService 取已声明 token 的
+    // 不走进程级全局表）：AxesView::applyPalette 从 WorkbenchThemeService 取已声明 token 的
     // 实色，注入本画布的 Axes；overlay 绘制时经 OverlayContext::semanticColor 读，
     // 未注入则回落各自的历史兜底色（接管 token 不改变外观）。
     {
@@ -4192,8 +4192,8 @@ int main(int argc, char *argv[])
         // 重新合并（模块 token 在内），再切回来，状态才对得上真实装配。
         CHECK(window.themeManager() != nullptr);
         const auto beforeTheme = window.themeManager()->current();
-        const auto otherTheme =
-            beforeTheme == ThemeService::Theme::Dark ? ThemeService::Theme::Light : ThemeService::Theme::Dark;
+        const auto otherTheme = beforeTheme == WorkbenchThemeService::Theme::Dark ? WorkbenchThemeService::Theme::Light
+                                                                                  : WorkbenchThemeService::Theme::Dark;
         window.themeManager()->setTheme(otherTheme);
         window.themeManager()->setTheme(beforeTheme);
 
@@ -4208,7 +4208,7 @@ int main(int argc, char *argv[])
               QColor(QStringLiteral("#123456")));
 
         // (2) 网格色跟随主题 token，但必须保留平台调色板兜底（不写死单值串另一个主题）。
-        const QColor gridToken = ThemeService::resolvedColor(QStringLiteral("plot.grid"));
+        const QColor gridToken = WorkbenchThemeService::resolvedColor(QStringLiteral("plot.grid"));
         CHECK(gridToken.isValid() && gridToken != QColor(QStringLiteral("#FF00FF")));
         CHECK(ax->axis(fp::AxisSide::Left).gridInk() == gridToken);
 

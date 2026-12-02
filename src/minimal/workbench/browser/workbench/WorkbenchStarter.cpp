@@ -142,7 +142,7 @@ void WorkbenchStarter::startup()
                                  QStringLiteral("workbench"), 1,
                                  ServiceTypeTag<nextpilot::plotscope::statusbar::StatusbarService>::value());
     m_services.registerSingleton(kThemeManagerServiceId.name(), workbench->themeManager(), QStringLiteral("workbench"),
-                                 1, ServiceTypeTag<ThemeService>::value());
+                                 1, ServiceTypeTag<WorkbenchThemeService>::value());
     m_minimalConfiguration = std::make_shared<settings::ConfigurationService>(workbench->configuration());
     m_services.registerSingleton(kConfigSpecServiceId.name(), m_minimalConfiguration.get(),
                                  QStringLiteral("core.settings"), 1,

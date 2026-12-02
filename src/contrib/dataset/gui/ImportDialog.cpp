@@ -1,5 +1,5 @@
 #include "ImportDialog.h"
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 
 #include "IMessageParser.h"
 #include "QtFieldRenderer.h"
@@ -81,11 +81,11 @@ ImportDialog::ImportDialog(const QList<nextpilot::plotscope::parser::IMessagePar
     resize(760, 620);
 
     // token 上色（跟随主题）。
-    const QString bg = ThemeService::themeColor(QStringLiteral("panel")).name();
-    const QString fg = ThemeService::themeColor(QStringLiteral("text")).name();
-    const QString dim = ThemeService::themeColor(QStringLiteral("textDim")).name();
-    const QString border = ThemeService::themeColor(QStringLiteral("border")).name();
-    const QString accent = ThemeService::themeColor(QStringLiteral("accent")).name();
+    const QString bg = WorkbenchThemeService::themeColor(QStringLiteral("panel")).name();
+    const QString fg = WorkbenchThemeService::themeColor(QStringLiteral("text")).name();
+    const QString dim = WorkbenchThemeService::themeColor(QStringLiteral("textDim")).name();
+    const QString border = WorkbenchThemeService::themeColor(QStringLiteral("border")).name();
+    const QString accent = WorkbenchThemeService::themeColor(QStringLiteral("accent")).name();
     setStyleSheet(
         QStringLiteral(
             "QDialog{background:%1;color:%2;}"

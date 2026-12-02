@@ -1226,10 +1226,10 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | L2  | 空缺                                                           | 不重建“暂存层”                                                                                                     |
 | L3  | 工作台契约与服务                                               | `ps_workbench_common` · `ps_views` · `ps_contributions` · `ps_actions` · `ps_statusbar`                            |
 | L4  | Workbench Contribution / 官方内置 Extension / 第三方 Extension | `ps_contrib_*`；`toolbox` 与 `plugin` 按各自契约                                                                   |
-| L5  | 外壳                                                           | `ps_workbench_browser` · `ps_theme_widgets`                                                                        |
+| L5  | 外壳                                                           | `ps_workbench_browser` · `ps_workbench_theme`                                                                      |
 | L6  | 入口                                                           | `plotscope-minimal` · `plotscope` · `plotscope-minimal-cli`                                                        |
 
-依赖严格向下：L6 → L5 → L4 → L3 → L1 → L0。L4 只允许向上链 `ps_minimal` 这一个 API 门面，不链 `ps_workbench_browser` / `ps_theme_widgets`；L4 包之间不互相 include、不互相链接。
+依赖严格向下：L6 → L5 → L4 → L3 → L1 → L0。L4 只允许向上链 `ps_minimal` 这一个 API 门面，不链 `ps_workbench_browser` / `ps_workbench_theme`；L4 包之间不互相 include、不互相链接。
 
 - `src/minimal` 是可独立发布、可复用于其他应用的通用工作台；不认识 PlotScope 业务，不 include 业务头文件，宿主不引入 Node / Electron。
 - `plotscope-minimal` 闭包只含 minimal 与外壳库，零 `ps_contrib_*`。
@@ -1251,7 +1251,7 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | `ps_theme` / `ps_configuration` / `ps_log` / `ps_product` | 主题 token、配置、日志、产品 spec              | 产品身份只在 `ProductConfiguration`               |
 | `ps_workbench_common` / `ps_views` / `ps_contributions`   | 工作台契约、视图注册、Contribution 生命周期    | 扩展只链 `ps_minimal` 公开面                      |
 | `ps_statusbar` / `ps_actions`                             | 状态栏与工作台动作                             | 壳内实现，不给业务直接持有                        |
-| `ps_workbench_browser` / `ps_theme_widgets`               | Parts、Layout、Workbench、主题渲染             | 不链任何 `ps_contrib_*`；ADS/SARibbon 保持现状    |
+| `ps_workbench_browser` / `ps_workbench_theme`             | Parts、Layout、Workbench、主题渲染             | 不链任何 `ps_contrib_*`；ADS/SARibbon 保持现状    |
 
 ## 9. 统一意图管道
 
@@ -1331,8 +1331,8 @@ VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0
 | `src/minimal/workbench/common/contributions/`                                                | L3  | `ps_contributions`                                                                                                                                                                 | `Contribution` / `IWorkbenchContribution` / `LifecyclePhase` / `WorkbenchContributionsRegistry` / `ContributionParser`（`ContributesDoc`）       |
 | `src/minimal/workbench/browser/actions/`                                                     | L3  | `ps_workbench_actions`                                                                                                                                                             | 工作台动作注册面                                                                                                                                 |
 | `src/minimal/workbench/services/statusbar/browser/`                                          | L3  | `ps_statusbar`                                                                                                                                                                     | 状态栏服务                                                                                                                                       |
-| `src/minimal/workbench/services/{extensions,editor,themes}/`                                 | L3  | 编入 `ps_workbench_browser` / `ps_theme_widgets`                                                                                                                                   | 扩展服务（`ExtensionService` / `ExtensionScanner` / `NativeExtensionLoader` / `ExtensionDescription` / `ps_native_abi.h`）、编辑器服务、主题服务 |
-| `src/minimal/workbench/browser/`                                                             | L5  | `ps_workbench_browser` · `ps_theme_widgets`                                                                                                                                        | 外壳：Parts（titlebar / activitybar / sidebar / panel / editor / statusbar / views）、Layout、`Workbench`                                        |
+| `src/minimal/workbench/services/{extensions,editor,themes}/`                                 | L3  | 编入 `ps_workbench_browser` / `ps_workbench_theme`                                                                                                                                 | 扩展服务（`ExtensionService` / `ExtensionScanner` / `NativeExtensionLoader` / `ExtensionDescription` / `ps_native_abi.h`）、编辑器服务、主题服务 |
+| `src/minimal/workbench/browser/`                                                             | L5  | `ps_workbench_browser` · `ps_workbench_theme`                                                                                                                                      | 外壳：Parts（titlebar / activitybar / sidebar / panel / editor / statusbar / views）、Layout、`Workbench`                                        |
 | `src/minimal/workbench/contrib/{files,settings,output,quickaccess,keybindings,diagnostics}/` | L5  | 编入 `ps_workbench_browser`                                                                                                                                                        | 内置贡献（VSCode `workbench/contrib/*` 对位），随外壳库编译、不单独成 target                                                                     |
 | `src/minimal/code/electron-browser/workbench/`                                               | L6  | `plotscope-minimal` · `plotscope`                                                                                                                                                  | GUI 入口 `gui_main.cpp`；`plotscope` 复用同一入口，额外链 `ps_contrib_scripting`                                                                 |
 | `src/minimal/code/node/`                                                                     | L6  | `plotscope-minimal-cli`                                                                                                                                                            | headless CLI 入口与参数解析                                                                                                                      |
@@ -1382,7 +1382,7 @@ L4  功能单元层                      contrib/<包>（Workbench Contribution�
                                     toolbox/<领域>（官方内置 Extension，legacy）
                                     plugin/<id>（第三方 Extension，规划）
      ↑
-L5  外壳                            ps_workbench_browser / ps_theme_widgets（Parts · Layout · Workbench · 内置贡献）
+L5  外壳                            ps_workbench_browser / ps_workbench_theme（Parts · Layout · Workbench · 内置贡献）
      ↑
 L6  入口                            plotscope-minimal（GUI）· plotscope（产品）· plotscope-minimal-cli（headless）
 ```
@@ -1458,7 +1458,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 声明     | 没有 `ExtensionDescription` / `activationEvents` / `contributes` 集中清单；`initialize()` 自己 `declare()` 并注册 provider |
 | 禁放什么 | 其他包的私有头与实现、外壳实现细节、扩展清单                                                                               |
 | 可依赖   | L0–L3、**`ps_minimal`（唯一允许依赖的 L5 target，API 门面）**、Qt                                                          |
-| 禁依赖   | 其他包（同层横向硬线）、`ps_workbench_browser`/`ps_theme_widgets` 等外壳实现、L6 入口                                      |
+| 禁依赖   | 其他包（同层横向硬线）、`ps_workbench_browser`/`ps_workbench_theme` 等外壳实现、L6 入口                                    |
 | 隔离     | 包间只经 L3 契约协作；不直接 include 对方头文件                                                                            |
 
 `examples/hello` 是例外：它是演示内置 Extension 的示例库，不是普通 Contribution 模板，也不随 `plotscope-minimal` 链接。
@@ -1483,7 +1483,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 
 **API 门面裁定**：L4 → `ps_minimal` 是唯一合法的向上链接，与 VSCode"扩展依赖 `vscode` API、不链 workbench 实现"同构。除 `ps_minimal` 外，L4 不得链接任何 L5 target；`LayerContractGuard` 里这一条是显式例外，不是放宽。
 
-#### L5 外壳（`ps_workbench_browser` / `ps_theme_widgets`）
+#### L5 外壳（`ps_workbench_browser` / `ps_workbench_theme`）
 
 | 项       | 内容                                                                                                                                               |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1493,7 +1493,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 可依赖   | L0–L3、L1 机制库、Qt Widgets/Gui/Core、SARibbon、Qt-ADS                                                                                            |
 | 禁依赖   | L4 业务包（链接关，`WorkbenchLinkGuard` 硬拦）、L6 入口                                                                                            |
 
-`ps_theme_widgets` 单独成库（不是并进 `ps_workbench_browser`）：主题是被依赖的服务，扩展的专属视图也要取色；并进外壳库会让视图被迫链接整个外壳。
+`ps_workbench_theme` 单独成库（不是并进 `ps_workbench_browser`）：主题是被依赖的服务，扩展的专属视图也要取色；并进外壳库会让视图被迫链接整个外壳。
 
 #### L6 入口（`minimal/code`）
 

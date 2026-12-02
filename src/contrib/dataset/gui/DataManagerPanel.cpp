@@ -4,7 +4,7 @@
 
 #include "LiveConnectDialog.h"
 
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 #include "ChannelMime.h"
 
 #include "AppContext.h"
@@ -179,7 +179,7 @@ public:
         // 激活源左侧竖条走语义 token（验收 8）：未声明时回落历史橙 #f2b134，贴最左。
         if (active)
         {
-            const QColor activeInk = ThemeService::resolvedColor(QStringLiteral("data.source"));
+            const QColor activeInk = WorkbenchThemeService::resolvedColor(QStringLiteral("data.source"));
             p->fillRect(QRect(cardLeft, r.top(), 3, r.height()),
                         activeInk.isValid() && activeInk != QColor(QStringLiteral("#FF00FF"))
                             ? activeInk

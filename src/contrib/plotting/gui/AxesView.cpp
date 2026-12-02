@@ -10,7 +10,7 @@
 #include <fastplot/Picker.h>
 #include <fastplot/Axes.h>
 #include <fastplot/SemanticColors.h>
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 #include <fastplot/Zoomer.h>
 
 #include <QContextMenuEvent>
@@ -40,7 +40,7 @@ using namespace nextpilot::plotscope::dataset;
 namespace nextpilot::plotscope::workbench {
 
 namespace {
-// ThemeService 对未登记 token 回哨兵色（洋红）：据此区分"主题真给了色"与"没这个 token"。
+// WorkbenchThemeService 对未登记 token 回哨兵色（洋红）：据此区分"主题真给了色"与"没这个 token"。
 const QColor kUnknownTokenColor(QStringLiteral("#FF00FF"));
 
 // 曲线色来自主题 token（数据语义色），不硬编码——深色主题下自动换成适配色。
@@ -833,7 +833,7 @@ void AxesView::resizeEvent(QResizeEvent *event)
 void AxesView::changeEvent(QEvent *event)
 {
     QWidget::changeEvent(event);
-    // 主题切换时 ThemeService 重设全局 palette，PaletteChange 传播到每个 widget。
+    // 主题切换时 WorkbenchThemeService 重设全局 palette，PaletteChange 传播到每个 widget。
     // fastplot 库内色值在构造时定死，这里按新 palette 重设一遍，画布随之换肤。
     if (event->type() == QEvent::PaletteChange)
         applyPalette();
@@ -853,7 +853,7 @@ void AxesView::applyPalette()
         axis.setLabelColor(pal.color(QPalette::WindowText));
         // 网格色走语义 token plot.grid：主题未登记时跟随平台调色板
         // （保持明暗主题自适应；单值写死会在另一套主题下串色）。
-        const QColor gridToken = workbench::ThemeService::resolvedColor(QStringLiteral("plot.grid"));
+        const QColor gridToken = workbench::WorkbenchThemeService::resolvedColor(QStringLiteral("plot.grid"));
         axis.setGridInk(gridToken.isValid() && gridToken != kUnknownTokenColor ? gridToken
                                                                                : pal.color(QPalette::Light));
     }
@@ -872,7 +872,7 @@ void AxesView::pushSemanticColors()
     // 游标色 / A-B 测量色：模块声明后才推；未声明时 fastplot overlay 用自身历史兜底色。
     for (const char *id : {"plot.cursor", "plot.abMeasure"})
     {
-        const QColor c = workbench::ThemeService::resolvedColor(QString::fromLatin1(id));
+        const QColor c = workbench::WorkbenchThemeService::resolvedColor(QString::fromLatin1(id));
         if (c.isValid() && c != kUnknownTokenColor)
             colors.set(QString::fromLatin1(id), c);
     }

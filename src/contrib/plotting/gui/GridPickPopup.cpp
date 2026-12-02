@@ -1,6 +1,6 @@
 #include "GridPickPopup.h"
 
-#include "ThemeService.h"
+#include "WorkbenchThemeService.h"
 
 #include <QApplication>
 #include <QEventLoop>
@@ -18,7 +18,7 @@
 namespace nextpilot::plotscope::workbench {
 
 namespace {
-QColor token(const char *name) { return ThemeService::themeColor(QString::fromLatin1(name)); }
+QColor token(const char *name) { return WorkbenchThemeService::themeColor(QString::fromLatin1(name)); }
 } // namespace
 
 GridPickGrid::GridPickGrid(QWidget *parent) : QWidget(parent)

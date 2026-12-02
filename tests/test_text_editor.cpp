@@ -3,7 +3,7 @@
 #include "workbench/common/editor/ResourceRef.h"
 #include "workbench/contrib/files/browser/FindController.h"
 #include "workbench/contrib/files/browser/SyntaxHighlighter.h"
-#include "workbench/common/include/IThemeService.h"
+#include "workbench/services/themes/common/IWorkbenchThemeService.h"
 #include "workbench/contrib/files/browser/TextFileEditor.h"
 
 #include <QApplication>
@@ -43,7 +43,7 @@ bool writeFile(const QString &path, const QString &content)
 namespace {
 
 // 假主题服务：只区分 light / dark 两套 keyword 色，用于验证 token 色随主题刷新。
-class FakeThemeService final : public nextpilot::plotscope::workbench::IThemeService
+class FakeThemeService final : public nextpilot::plotscope::workbench::IWorkbenchThemeService
 {
 public:
     QString currentTheme() const override { return m_id; }
