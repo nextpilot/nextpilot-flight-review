@@ -72,11 +72,14 @@ ctest --test-dir build --output-on-failure
 
 ## 使用
 
+PlotScope 只有一个入口 `plotscope`：直接启动是图形界面；带参数则不进交互界面，只跑那项检查再退出。
+
 ```bash
-plotscope-gui                 # 界面：导入日志，拖通道到画布
-plotscope --info demo.csv     # 文件解析摘要
-plotscope --script run.lua    # headless 脚本
-plotscope --mcp-bridge        # MCP server，供 AI 代理驱动
+plotscope                                  # 启动图形界面
+plotscope --smoke                          # 离屏自检，退出码 0 即通过
+plotscope --contributions                  # 打印已登记贡献点数量
+plotscope --extensions-dir DIR --list-extensions   # 列出外部扩展
+plotscope --help                           # 全部选项
 ```
 
 ## 文档

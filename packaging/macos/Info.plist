@@ -7,7 +7,7 @@
     <key>CFBundleDisplayName</key>
     <string>PlotScope</string>
     <key>CFBundleExecutable</key>
-    <string>plotscope-gui</string>
+    <string>plotscope</string>
     <key>CFBundleIdentifier</key>
     <string>io.nextpilot.plotscope</string>
     <key>CFBundleIconFile</key>

@@ -233,7 +233,7 @@ QT_QPA_PLATFORM=offscreen ./build-minimal/src/minimal/code/plotscope-minimal --s
 
 ## 出发布包
 
-发布脚本仍按旧的 `plotscope-gui` / `plotscope` 命名，尚未切到 minimal 产物。切换完成前不要用 `tools/pack/*` 产出当前 minimal 发行包；本地验证只做构建、`--smoke` 和 `--help`。
+发布脚本已切到单一入口 `plotscope`（`tools/pack/pack-linux.sh` / `pack-deb.sh` / `pack-appimage.sh` 与 macOS / Windows 打包脚本同名产出），包内不再有 `plotscope-gui`。本地验证跑 `--smoke`、`--help` 即可。
 
 ## 设置存储
 
