@@ -39,8 +39,8 @@ gui_main
        └─ ExtensionService 激活
             ├─ contributes.commands  → CommandRegistry
             ├─ contributes.menus     → MenuRegistry
-            ├─ contributes.views     → ViewRegistry
-            ├─ contributes.editors   → EditorService / IEditorProvider
+            ├─ contributes.views     → ViewsRegistry（声明）/ ViewProviderRegistry（工厂）
+            ├─ contributes.editors   → EditorResolverService / EditorService
             └─ contributes.configuration → ConfigurationService
   └─ Workbench
        ├─ Layout（ADS）与 Parts：Titlebar/Activitybar/Sidebar/Panel/Editor/Statusbar

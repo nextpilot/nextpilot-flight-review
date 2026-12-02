@@ -85,7 +85,7 @@ struct ContributedViewContainer
     QString area; // sidebar | bottom | auxiliary | activitybar | ribbon
     QString icon;
     int order = 0;
-    QString owner; // 声明者归属（parse 不填；ViewRegistry.declare 时写）
+    QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 
     // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
     // 容器留空。A0-M6b 前挂在 ActivitySpec 上，现由容器承载：ActivitySpec 只描述入口外观，
@@ -105,7 +105,7 @@ struct ContributedView
     QString icon;      // 对位 ViewDescriptor.iconPath；纯名字，不带 `:/`、不带扩展名
     QString when;
     int order = 0;
-    QString owner; // 声明者归属（parse 不填；ViewRegistry.declare 时写）
+    QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 };
 
 // contributes.colors[] —— 语义色 token（原 IUiContext 主题 token 声明迁此）。
@@ -144,7 +144,7 @@ struct ContributedCustomEditor
     QString displayName;
     QList<ContributedEditorSelector> selector;
     int priority = 0; // 多个编辑器都能打开时，大者优先
-    QString owner;    // 声明者归属（parse 不填；ViewRegistry.declare 时写）
+    QString owner;    // 声明者归属（parse 不填；EditorResolverService::declare 时写）
 };
 
 // contributes.configuration[] —— 设置属性声明（设置 UI 归工作台 Settings editor）。

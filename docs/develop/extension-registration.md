@@ -44,15 +44,15 @@
 
 `ContributesDoc` 在 `src/minimal/workbench/common/contributions/ContributionParser.h`。`ExtensionService` 激活时按字段绑定：
 
-| contributes                   | 目标                              |
-| ----------------------------- | --------------------------------- |
-| `commands` / `commandPalette` | `ICommandService` / 命令面板      |
-| `menus`                       | `MenuRegistry`                    |
-| `viewsContainers` / `views`   | `ViewRegistry`                    |
-| `statuses`                    | `IStatusbarService`               |
-| `colors` / `themeTokens`      | `ThemeManager`                    |
-| `configurations`              | `MinimalConfigurationService`     |
-| `customEditors`               | `ViewRegistry` 的 editor provider |
+| contributes                   | 目标                                                          |
+| ----------------------------- | ------------------------------------------------------------- |
+| `commands` / `commandPalette` | `ICommandService` / 命令面板                                  |
+| `menus`                       | `MenuRegistry`                                                |
+| `viewsContainers` / `views`   | `ViewsRegistry`（容器/view 声明）                             |
+| `statuses`                    | `IStatusbarService`                                           |
+| `colors` / `themeTokens`      | `ThemeManager`                                                |
+| `configurations`              | `MinimalConfigurationService`                                 |
+| `customEditors`               | `EditorResolverService`（`registerEditor` / `resolveEditor`） |
 
 绑定前先校验 owner 与 id 唯一性；冲突项记诊断并拒绝。撤销时按 owner 整批撤回，不留下悬空命令、菜单或视图。
 

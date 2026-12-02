@@ -22,6 +22,9 @@ target_compile_features(ps_contributions PUBLIC cxx_std_17)
 
 add_library(ps_views STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/views/ViewRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/views/ViewsRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/views/ViewProviderRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/views/EditorResolverService.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/views/ViewContainerLocation.cpp
 )
 target_include_directories(ps_views PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
