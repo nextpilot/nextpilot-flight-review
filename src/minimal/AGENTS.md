@@ -37,6 +37,8 @@
 4. **基准确无对应机制、且 Qt 形态无法照搬**：须登记到 `docs/design/vscode-alignment.md` 的例外表（文件、类名、基准为何没有、此处为何必须有、被否的替代方案），未登记即违规。
 5. **暂缓项**：`namespace` 到 C++ 命名空间的映射暂不处理，不影响其余要求。
 
+6. **C++ / Qt 语言差异**：只豁免**实现形式**（TS 泛型联合类型 → C++ 模板重载 + `void*`/`typeTag`、`IDisposable`/`DisposableStore` → RAII 析构、`Map` → `QHash`、`unique_ptr` 所有权）；**功能与结果必须一致**：同名入口接受的实参形态、参数语义、返回值、注册/取用/dispose 时序、重复登记行为、错误分支都要对得上（JS 无运行时重载，TS 的多签名只描述同一个实现体，按 `instanceof SyncDescriptor` 之类的运行时分支判定；C++ 模板重载是同一分支的等价表达）。可以用一个输入跑一遍基准语义来判定，结果不同就不是"形式差异"，是没对齐。
+
 豁免的共同边界：只豁免被点名的这一项，不扩散到同类机制，也不构成"先自创、以后再改"的许可。
 
 ## 参考基线
@@ -51,6 +53,13 @@
 - `platform/`：可注入服务（instantiation、commands、configuration、theme、log、product、workspace 等）。
 - `workbench/common`：工作台契约与服务接口；`workbench/browser`：Parts、Layout、Workbench；`workbench/contrib`：壳内置功能。
 - `code/`：唯一入口 `gui_main.cpp`（`plotscope-minimal` / `plotscope`）与 `cli_main.cpp`。
+
+## 对位取证（施工纪律）
+
+- 动任何类之前先读基准原文（`661626d0` 对应 `vs/...` 文件），把构造函数、成员、注册时序、所有权一句一句抄清楚，再落 C++；不凭印象。
+- 每处对位在注释里写基准 `vs/<path>:<line>`；提交信息写同一路径。指不出基准文件行号的改动，视为未取证，不得提交。
+- 基准行为与本仓现状冲突时（例如基准是进程级单例、仓里是 per-instance），以基准为准；冲突原因写进提交信息，不静默选边。
+- 同一类改多次仍红，停手回读基准整体机制（不是单点补丁），再动手。
 
 ## 硬线
 

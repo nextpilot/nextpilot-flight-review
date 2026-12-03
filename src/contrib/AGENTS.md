@@ -5,7 +5,7 @@
 ## 登记面
 
 - 实例级：`IWorkbenchContributionsRegistry::registerWorkbenchContribution(id, descriptor, phase)`。
-- 进程级：`registerWorkbenchContribution2(id, descriptor, phase)`；每个 `WorkbenchStarter` 复制同一份清单，重复 id 拒绝。
+- 进程级：`registerWorkbenchContribution2(id, descriptor, phase)`；每个 `Workbench` 组合根 复制同一份清单，重复 id 拒绝。
 - id 是稳定身份；诊断带 id，不靠 phase 定位。
 
 ## 没有 Extension 清单

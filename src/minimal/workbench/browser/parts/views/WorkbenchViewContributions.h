@@ -1,6 +1,6 @@
 #pragma once
 
-// 工作台内置视图的**声明半 + 注册半**：声明由 WorkbenchStarter 作为内置扩展
+// 工作台内置视图的**声明半 + 注册半**：声明由 Workbench 组合根作为内置扩展
 // `core.workbench` 登记，经 ExtensionService 统一 binder 挂进 views.registry；
 // 工厂实现留在各自模块目录，工作台不反向 include 装配层。
 

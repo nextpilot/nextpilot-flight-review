@@ -4,7 +4,7 @@
 
 ## 契约
 
-- 登记：`WorkbenchStarter::registerBuiltinExtension(description, factory)`；工厂返回 `IWorkbenchContribution`。
+- 登记：`ExtensionService::registerBuiltinExtension(description, factory)`；工厂返回 `IWorkbenchContribution`。
 - 描述：`ExtensionDescription`，带 `identifier`、`version`、`isBuiltin=true`、`dependencies`、`activationEvents`、`contributes`。
 - 声明：`contributes` 是纯数据（`commands`、`views`、`customEditors`、`configuration`、`colors` 等），由 `ExtensionService` 按 owner 绑定；不在 `initialize()` 里重复挂声明。
 - 装载：随宿主编译 / 链接，不做运行时目录扫描，不 dlopen 自己的包。

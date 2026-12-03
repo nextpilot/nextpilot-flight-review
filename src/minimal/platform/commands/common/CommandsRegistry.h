@@ -90,4 +90,7 @@ private:
     quint64 m_parseCount = 0;
 };
 
+// 对位 VSCode `export const CommandsRegistry`：模块级单例，不是服务。
+CommandsRegistry &commandsRegistry();
+
 } // namespace nextpilot::plotscope::commands

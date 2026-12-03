@@ -1,12 +1,11 @@
 // plotscope-minimal —— 最小工作台（一个没有插件的 VSCode 空壳）（契约 §19/§20：第二产品可复用的硬证据）。
 // 本文件是**产品入口**，对位 VSCode `src/vs/code/electron-main/main.ts`：只做产品身份、命令行、settings
-// 落盘目录、事件循环与冒烟判据。产品无关的启动编排归组合根 `WorkbenchStarter`（对位 `workbench.desktop.main.ts`），
-// 扩展诊断归 `ExtensionManagementCLI`（对位 `extensionManagementCLI.ts`）——换产品只换这份入口；工作台代码与完整
-// 产品共用同一份 ps_workbench_browser（不链接、不注册任何 ps_contrib_* 业务包），零产品分支。
+// 落盘目录、事件循环与冒烟判据。产品无关的启动编排归组合根 `Workbench::startup()`（对位
+// `vs/workbench/browser/workbench.ts` 的 startup），扩展诊断归 `ExtensionManagementCLI`
+// （对位 `extensionManagementCLI.ts`）——换产品只换这份入口；工作台代码与完整产品共用同一份
+// ps_workbench_browser（不链接、不注册任何 ps_contrib_* 业务包），零产品分支。
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
-#include "workbench/common/views/ViewRegistry.h"
 #include "workbench/contrib/files/browser/FileExplorerContribution.h"
 #include "workbench/services/extensions/browser/ExtensionManagementCLI.h"
 #include <QApplication>
@@ -113,43 +112,21 @@ int main(int argc, char *argv[])
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
 
     // 入口只给产品身份、settings 路径、扩展根；不建服务容器、不认识具体 contrib。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, settingsPath, extRoot);
-    starter.startup(); // 扩展服务的 initialize 由 startup 接手，入口不再自己扫扩展
-    auto *window = starter.workbench();
+    // 4/4：直接建 Workbench（组合根宿主）并 startup()；入口不再认识旧组合根。
+    nextpilot::plotscope::workbench::Workbench workbench(spec, settingsPath, extRoot);
+    workbench.startup(); // 扩展服务的 initialize 由 startup 接手，入口不再自己扫扩展
 
     if (parser.isSet(contribOpt))
     {
-        // core 命名空间是内置保留区（外部扩展已被拒绝），app.skeleton 是壳布局 owner；不逐 feature 维护白名单。
-        auto isShellOwner = [](const QString &owner) {
-            return owner == QStringLiteral("app.skeleton") || owner.startsWith(QStringLiteral("core."));
-        };
-        auto *views = starter.viewRegistry();
-        int count = 0;
-        int businessOwners = 0;
-        if (views)
-        {
-            for (const QString &owner : views->declaredOwners())
-            {
-                if (!isShellOwner(owner))
-                    ++businessOwners;
-                for (const auto &c : views->containersOf(owner))
-                    for (const auto &v : views->viewsIn(c.id))
-                    {
-                        std::printf("views %s owner=%s container=%s area=%s\n", qPrintable(v.id), qPrintable(owner),
-                                    qPrintable(c.id), qPrintable(c.area));
-                        ++count;
-                    }
-                for (const auto &ce : views->customEditorsOf(owner))
-                {
-                    std::printf("customEditors %s owner=%s priority=%d\n", qPrintable(ce.viewType), qPrintable(owner),
-                                ce.priority);
-                    ++count;
-                }
-            }
-        }
-        std::printf("contributions: %d businessOwners: %d\n", count, businessOwners);
-        return businessOwners == 0 ? 0 : 2;
+        // 声明清单由 Workbench 封装下发；入口不碰工作台契约头（4/4 验收）。
+        const auto dump = workbench.contributionDump();
+        for (const QString &line : dump.lines)
+            std::printf("%s\n", qPrintable(line));
+        std::printf("contributions: %d businessOwners: %d\n", dump.lines.size(), dump.businessOwners);
+        return dump.businessOwners == 0 ? 0 : 2;
     }
+
+    auto *window = &workbench;
 
     window->show();
 

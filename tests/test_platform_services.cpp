@@ -4,6 +4,8 @@
 // 采用自检式（自带 main + CHECK 宏），不依赖 doctest——与 test_workbench_startup 同口径，
 // 避免 clang-tidy 增量门禁在 PS_BUILD_TESTS=OFF 配置下找不到 doctest 头而误报。
 #include "InstantiationService.h"
+
+#include <memory>
 #include "workspace/WorkspaceService.h"
 #include "environment/EnvironmentService.h"
 #include "notification/NotificationService.h"
@@ -29,6 +31,7 @@
     } while (0)
 
 using nextpilot::plotscope::instantiation::InstantiationService;
+using nextpilot::plotscope::instantiation::ServiceCollection;
 using nextpilot::plotscope::instantiation::ServiceIdentifier;
 using nextpilot::plotscope::instantiation::ServiceTypeTag;
 
@@ -124,26 +127,21 @@ static void testAccessorIntegration()
     dialogs::DialogService dlg;
     telemetry::NullTelemetryService tm;
 
-    InstantiationService services;
-    auto reg = [&](const QString &id, void *instance, const QString &tag) {
-        services.registerSingleton(id, instance, "platform", 1, tag);
-    };
-    reg(QStringLiteral("vscode.workspace"), static_cast<workspace::IWorkspaceContextService *>(&ws),
-        ServiceTypeTag<workspace::IWorkspaceContextService>::value());
-    reg(QStringLiteral("vscode.environment"), static_cast<environment::IEnvironmentService *>(&env),
-        ServiceTypeTag<environment::IEnvironmentService>::value());
-    reg(QStringLiteral("vscode.notification"), static_cast<notification::INotificationService *>(&ns),
-        ServiceTypeTag<notification::INotificationService>::value());
-    reg(QStringLiteral("vscode.dialogs"), static_cast<dialogs::IDialogService *>(&dlg),
-        ServiceTypeTag<dialogs::IDialogService>::value());
-    reg(QStringLiteral("vscode.telemetry"), static_cast<telemetry::ITelemetryService *>(&tm),
-        ServiceTypeTag<telemetry::ITelemetryService>::value());
-
     ServiceIdentifier<workspace::IWorkspaceContextService> kWorkspace{"vscode.workspace"};
     ServiceIdentifier<environment::IEnvironmentService> kEnvironment{"vscode.environment"};
     ServiceIdentifier<notification::INotificationService> kNotification{"vscode.notification"};
     ServiceIdentifier<dialogs::IDialogService> kDialogs{"vscode.dialogs"};
     ServiceIdentifier<telemetry::ITelemetryService> kTelemetry{"vscode.telemetry"};
+
+    // 对位基准：注册只在集合上 `set(id, instance)`，容器构造只登记自身。
+    auto collection = std::make_shared<ServiceCollection>();
+    collection->set(kWorkspace, static_cast<workspace::IWorkspaceContextService *>(&ws));
+    collection->set(kEnvironment, static_cast<environment::IEnvironmentService *>(&env));
+    collection->set(kNotification, static_cast<notification::INotificationService *>(&ns));
+    collection->set(kDialogs, static_cast<dialogs::IDialogService *>(&dlg));
+    collection->set(kTelemetry, static_cast<telemetry::ITelemetryService *>(&tm));
+
+    InstantiationService services(collection);
 
     auto a = services.accessor();
     CHECK(a.get(kWorkspace) == static_cast<workspace::IWorkspaceContextService *>(&ws));

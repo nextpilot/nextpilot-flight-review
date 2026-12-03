@@ -1,8 +1,7 @@
-// WorkbenchStarter::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
+// Workbench::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
 // 只链 minimal 目标，不碰任何 product/contrib 业务。
 
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
 #include "InstantiationService.h"
@@ -39,9 +38,9 @@ int main(int argc, char *argv[])
     spec.workspaceFolder = QStringLiteral("/tmp/ps-workspace-root");
 
     const QString kExtensionsRoot = QStringLiteral("/tmp/ps-extensions-root");
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, QString(), kExtensionsRoot);
-    starter.startup();
-    auto *window = starter.workbench();
+    nextpilot::plotscope::workbench::Workbench workbench(spec, QString(), kExtensionsRoot);
+    workbench.startup();
+    auto *window = &workbench;
 
     CHECK(window->windowTitle() == spec.displayName);
     CHECK(window->commandRegistry() != nullptr);
@@ -84,6 +83,6 @@ int main(int argc, char *argv[])
         fprintf(stderr, "[FAIL] invokeCommand theme.toggle: %s\n", qPrintable(commandError));
     CHECK(commandOk);
 
-    fprintf(stdout, "[ok] WorkbenchStarter::startup 命令层与部件就位\n");
+    fprintf(stdout, "[ok] Workbench::startup 命令层与部件就位\n");
     return 0;
 }

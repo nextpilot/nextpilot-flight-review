@@ -39,11 +39,9 @@
 #include "IconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只查 base 的 IconRegistry
 #include "WorkbenchThemeService.h"
 
-#include "Workbench.h"
 #include "platform/commands/common/CommandService.h"
 #include "IExtensionService.h"
 #include "InstantiationService.h"
-#include "platform/actions/common/MenuRegistry.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
@@ -51,8 +49,19 @@
 #include "platform/theme/common/IThemeService.h"
 #include "IThemeTokensService.h"
 #include "WorkbenchActions.h"
+#include "BuiltinExtensions.h"
+#include "parts/views/WorkbenchViewContributions.h"
+#include "workbench/workbench.common.main.h"
+#include "platform/instantiation/common/extensions.h"
 #include "base/common/Result.h"
 #include "workbench/common/contributions/Contribution.h"
+#include "platform/environment/include/environment/EnvironmentService.h"
+#include "platform/workspace/include/workspace/WorkspaceService.h"
+#include "platform/storage/include/storage/StorageService.h"
+#include "platform/notification/include/notification/NotificationService.h"
+#include "platform/dialogs/include/dialogs/DialogService.h"
+#include "platform/telemetry/include/telemetry/NullTelemetryService.h"
+#include "workbench/contrib/settings/browser/ConfigurationService.h"
 
 #include "SARibbonMainWindow.h"
 
@@ -125,20 +134,15 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plot
 } // namespace
 
 Workbench::Workbench(const product::ProductConfiguration &spec, const QString &settingsPath,
-                     nextpilot::plotscope::workbench::IWorkbenchContributionsRegistry &contributions,
-                     nextpilot::plotscope::workbench::ViewRegistry &viewRegistry, QWidget *parent)
+                     const QString &extensionsDir, QWidget *parent)
     : SARibbonMainWindow(parent,
                          // UseRibbonFrame    = 无边框（framelesshelper 接管拖拽/缩放/贴边，
                          //                     并由 SARibbon 自绘窗口按钮）
                          // UseRibbonMenuBar = 用 ribbon 条取代系统菜单栏
                          SARibbonMainWindowStyleFlag::UseRibbonFrame | SARibbonMainWindowStyleFlag::UseRibbonMenuBar),
-      m_spec(spec), m_contributionRegistry(&contributions), m_viewRegistry(&viewRegistry), m_configuration(settingsPath)
+      m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir)
 {
     initSaribbonResources();
-
-    // 主题是系统级 GUI 能力，构造期就建出来：组合根要在扩展登记前拿到它，
-    // 否则扩展的 themeTokens 贡献会因服务未就绪被跳过。QSS/ribbon 套用在 build()。
-    m_theme = new WorkbenchThemeService(m_configuration, this);
 
     // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
     setWindowTitle(m_spec.displayName);
@@ -148,6 +152,9 @@ Workbench::Workbench(const product::ProductConfiguration &spec, const QString &s
     // 菜单槽（menuWidget）。QMainWindow 的 menuBar 与 menuWidget 是**同一个槽位**
     // —— 调 setMenuBar(nullptr) 会把 ribbon 一起清掉，所以这里不再另建 QMenuBar；
     // 真正的动作由模块/工具箱声明到 ribbon 分组里。
+
+    // 容器与壳服务在 startup() 建立（对位 `Workbench.startup()` → `initServices()`），
+    // 构造期只存产品身份与路径。贡献注册表是模块级单例，不在这里建。
 }
 
 Workbench::~Workbench()
@@ -157,6 +164,154 @@ Workbench::~Workbench()
     saveState();
     // 撤掉命令接缝：注入的 lambda 捕获 this 与 m_commands（都是窗口的成员）。
     setCommandHooks(nullptr, nullptr);
+    // 4/4：扩展/贡献的 dispose 可能访问 Workbench 服务，必须在宿主成员析构前完成。
+    // 成员析构顺序与声明相反（platform 服务最后析构），这里显式先收扩展与贡献。
+    workbenchContributionsRegistry().disposeAll();
+}
+
+nextpilot::plotscope::workbench::ExtensionService *Workbench::extensionImpl() const
+{
+    return dynamic_cast<nextpilot::plotscope::workbench::ExtensionService *>(m_extensionService);
+}
+
+void Workbench::startup()
+{
+    if (m_started)
+        return;
+    m_started = true;
+
+    // 0) 对位基准 startup() → initServices()：服务由全局 descriptor 表登记，
+    //    容器按 descriptor 建实例并负责 dispose（`new InstantiationService(serviceCollection, true)`）。
+    registerWorkbenchServices();
+
+    m_serviceCollection = std::make_shared<instantiation::ServiceCollection>();
+    instantiation::ServiceCollection &collection = *m_serviceCollection;
+    for (const auto &d : instantiation::getSingletonServiceDescriptors())
+        d.insert(collection);
+
+    // 入口级覆盖：环境/工作区带产品与路径参数（基准由 desktop 侧 set 进 collection）。
+    const QString settingsDir = m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath();
+    std::shared_ptr<const instantiation::IDescriptor> environmentDescriptor =
+        std::make_shared<instantiation::SyncDescriptor<environment::IEnvironmentService>>(
+            [this, settingsDir](const instantiation::ServicesAccessor &) {
+                return new environment::EnvironmentService(environment::EnvironmentService::Options{
+                    QCoreApplication::applicationDirPath(), settingsDir,
+                    m_extensionsDir.isEmpty() ? qEnvironmentVariable("PS_EXTENSIONS_DIR") : m_extensionsDir, false});
+            });
+    collection.set(kEnvironmentServiceId, environmentDescriptor);
+    std::shared_ptr<const instantiation::IDescriptor> workspaceDescriptor =
+        std::make_shared<instantiation::SyncDescriptor<workspace::IWorkspaceContextService>>(
+            [this](const instantiation::ServicesAccessor &) {
+                return new workspace::WorkspaceService(
+                    m_spec.workspaceFolder.isEmpty() ? QStringList{} : QStringList{m_spec.workspaceFolder});
+            });
+    collection.set(kWorkspaceServiceId, workspaceDescriptor);
+    // 现成实例在集合上 set（对位基准 `workbench.ts` 的 `serviceCollection.set(...)`）：
+    // 进程级单例（Registry.as / INSTANCE）只借指针，容器不拥有。
+    collection.set(kWorkbenchContributionsRegistryId,
+                   static_cast<IWorkbenchContributionsRegistry *>(&workbenchContributionsRegistry()));
+
+    m_rootServices = std::make_unique<instantiation::InstantiationService>(m_serviceCollection);
+
+    // 取用指针：实例归容器，Workbench 只借。
+    const auto accessor = m_rootServices->accessor();
+    m_services = m_rootServices.get();
+    m_configuration = accessor.get(kConfigurationServiceId);
+    m_statusbar = accessor.get(kStatusbarSpecServiceId);
+    m_log = accessor.get(kLogServiceId);
+    m_theme = accessor.get(kThemeManagerServiceId);
+    // 接口读回面（VSCode `vscode.theme`）：同一实例再登记一份，容器不拥有、不析构。
+    m_serviceCollection->set(kThemeServiceId, static_cast<IThemeService *>(m_theme));
+    m_environmentService = accessor.get(kEnvironmentServiceId);
+    m_storageService = accessor.get(kStorageServiceId);
+    m_workspaceService = accessor.get(kWorkspaceServiceId);
+    m_notificationService = accessor.get(kNotificationServiceId);
+    m_dialogService = accessor.get(kDialogServiceId);
+    m_telemetryService = accessor.get(kTelemetryServiceId);
+    // 命令服务先取：容器按创建逆序 dispose，扩展析构会反注册自己的命令
+    // （HelloExtension::dispose -> unregisterCommand），必须早于命令服务销毁。
+    m_commandService = dynamic_cast<commands::CommandService *>(accessor.get(kCommandServiceId));
+    m_extensionService = accessor.get(kExtensionServiceId);
+    m_menuRegistry = accessor.get(kMenuRegistryServiceId);
+    m_viewRegistry = accessor.get(kViewRegistryServiceId);
+    m_contributionRegistry = accessor.get(kWorkbenchContributionsRegistryId);
+    m_configurationSpecs = accessor.get(kConfigSpecServiceId);
+
+    // 1) 标准内置清单（shell/builtinViews/Settings/files）+ 骨架视图声明。
+    //    内置入口直接登记，声明 core.* owner 占位。
+    registerStandardBuiltinExtensions(*this);
+    if (!registerWorkbenchViews(m_rootServices.get()))
+        qWarning() << "[Workbench] 工作台内置视图注册失败";
+
+    // 2) 贡献阶段顺序：core 的 Starting contribution 先 declare 占位（防抢注）。
+    m_contributionRegistry->instantiate(*m_rootServices, LifecyclePhase::Starting);
+    // 3) core 占位完成后，才把 startup 前缓冲的外部扩展登记进表（防抢注关键）。
+    for (const PendingExtension &pending : m_pendingExtensions)
+        if (!extensionImpl()->registerExtension(pending.description, pending.factory))
+            qWarning() << "[Workbench] 扩展登记失败:" << pending.description.identifier;
+    m_pendingExtensions.clear();
+    // 4) 启动扩展服务：扫描/登记归 ExtensionService（对位它的 initialize）。
+    m_extensionService->initialize();
+    registerWorkbenchActions(*m_menuRegistry, commands::commandsRegistry());
+
+    // 5) build（renderWorkbench）：骨架 + 部件 + 命令层。
+    build(m_rootServices.get(), *m_commandService, m_extensionService, *m_menuRegistry);
+
+    // 6) 其余生命周期阶段。
+    m_contributionRegistry->instantiate(*m_rootServices, LifecyclePhase::Ready);
+    m_contributionRegistry->instantiate(*m_rootServices, LifecyclePhase::Restored);
+    m_contributionRegistry->instantiate(*m_rootServices, LifecyclePhase::Eventually);
+}
+
+bool Workbench::registerExtension(const ExtensionDescription &description,
+                                  std::function<IWorkbenchContribution *()> factory)
+{
+    ExtensionDescription external = description;
+    external.isBuiltin = false;
+    return queueOrRegister(std::move(external), std::move(factory), false);
+}
+
+bool Workbench::registerBuiltinExtension(const ExtensionDescription &description,
+                                         std::function<IWorkbenchContribution *()> factory)
+{
+    ExtensionDescription builtin = description;
+    builtin.isBuiltin = true;
+    return queueOrRegister(std::move(builtin), std::move(factory), true);
+}
+
+bool Workbench::queueOrRegister(ExtensionDescription description, std::function<IWorkbenchContribution *()> factory,
+                                bool builtin)
+{
+    // 外部扩展的命名空间边界：core/app 是工作台内置保留区，外部借用会抢 view/owner/命令。
+    if (!builtin && (description.identifier.startsWith(QStringLiteral("core.")) ||
+                     description.identifier.startsWith(QStringLiteral("app."))))
+    {
+        qWarning() << "[Workbench] reserved extension id rejected:" << description.identifier;
+        return false;
+    }
+    if (description.identifier.isEmpty())
+    {
+        qWarning() << "[Workbench] invalid extension registration:" << description.identifier;
+        return false;
+    }
+
+    // 内置清单在 startup 内、容器服务已齐，直接入表；外部扩展在 startup 前缓冲，
+    // 待 core Starting 占位完成后由 startup 统一登记（防抢注）。
+    if (builtin || m_started)
+        return extensionImpl()->registerExtension(description, std::move(factory));
+
+    for (const PendingExtension &pending : m_pendingExtensions)
+        if (pending.description.identifier == description.identifier)
+        {
+            qWarning() << "[Workbench] duplicate extension id:" << description.identifier;
+            return false;
+        }
+
+    PendingExtension pending;
+    pending.description = std::move(description);
+    pending.factory = std::move(factory);
+    m_pendingExtensions.push_back(std::move(pending));
+    return true;
 }
 
 // 视图页开关动作：按 IViewsService 的声明动态注册，工作台内不出现任何业务 viewId 字面量。
@@ -315,17 +470,12 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_editorService = m_editor;
             // Activity 声明读回面要在 rebuild 之前就位（containersIn("activitybar")）。
             m_parts.activitybar->setViewsService(m_views);
-            services->registerSingleton(QStringLiteral("views.readback"), static_cast<IViewsService *>(m_views),
-                                        QStringLiteral("core.workbench.shell"), 1,
-                                        ServiceTypeTag<IViewsService>::value());
-            services->registerSingleton(QStringLiteral("editor.readback"), static_cast<IEditorService *>(m_editor),
-                                        QStringLiteral("core.workbench.shell"), 1,
-                                        ServiceTypeTag<IEditorService>::value());
+            // 读回面登记：对位基准 `serviceCollection.set(id, instance)`。
+            m_serviceCollection->set(kViewsReadbackId, static_cast<IViewsService *>(m_views));
+            m_serviceCollection->set(kEditorServiceId, static_cast<IEditorService *>(m_editor));
             // startup() 已按 IStatusbarService 注册过时不再重复注册；同 id 重复会被容器拒绝。
             if (!services->accessor().get(nextpilot::plotscope::workbench::kStatusbarServiceId))
-                services->registerSingleton(
-                    QStringLiteral("vscode.statusbar"), static_cast<IStatusbarService *>(&m_statusbar),
-                    QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IStatusbarService>::value());
+                m_serviceCollection->set(kStatusbarServiceId, static_cast<IStatusbarService *>(m_statusbar));
             // 声明读回面在激活前就位：rebuild / declareViewToggleCommands 依赖它。
             setPanelReferenceContext(m_spec.defaultPanels, m_viewsService, m_editorService);
         }
@@ -365,8 +515,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     //    SARibbon/ADS 选择器归 TitlebarPart/Layout，它们订阅后各自套用——守
     //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
     if (services)
-        services->registerSingleton(QStringLiteral("vscode.theme"), static_cast<IThemeService *>(m_theme),
-                                    QStringLiteral("core.workbench.shell"), 1, ServiceTypeTag<IThemeService>::value());
+        m_serviceCollection->set(kThemeServiceId, static_cast<IThemeService *>(m_theme));
     refreshThemeTokens();
     QObject::connect(m_theme, &WorkbenchThemeService::themeChanged, this, [this](WorkbenchThemeService::Theme) {
         m_parts.ribbon->applyTheme(*m_theme);
@@ -1819,7 +1968,7 @@ void Workbench::applyWorkbenchLayout(const QJsonObject &state)
 
 void Workbench::appendMessage(const QString &level, const QString &source, const QString &text, const QString &locator)
 {
-    m_log.append(level, source, text, locator);
+    m_log->append(level, source, text, locator);
     Q_EMIT messageAppended(level, source, text, locator);
 }
 
@@ -1846,6 +1995,32 @@ bool Workbench::evaluateWhen(const QString &when, const QHash<QString, QVariant>
     if (when.isEmpty())
         return true;
     return m_evalWhen ? m_evalWhen(when, extra) : false;
+}
+
+Workbench::ContributionDump Workbench::contributionDump() const
+{
+    ContributionDump out;
+    auto isShellOwner = [](const QString &owner) {
+        return owner == QStringLiteral("app.skeleton") || owner.startsWith(QStringLiteral("core."));
+    };
+    if (!m_viewRegistry)
+        return out;
+    for (const QString &owner : m_viewRegistry->declaredOwners())
+    {
+        if (!isShellOwner(owner))
+            ++out.businessOwners;
+        for (const auto &c : m_viewRegistry->containersOf(owner))
+            for (const auto &v : m_viewRegistry->viewsIn(c.id))
+            {
+                out.lines << QStringLiteral("views %1 owner=%2 container=%3 area=%4").arg(v.id, owner, c.id, c.area);
+            }
+        for (const auto &ce : m_viewRegistry->customEditorsOf(owner))
+        {
+            out.lines << QStringLiteral("customEditors %1 owner=%2 priority=%3")
+                             .arg(ce.viewType, owner, QString::number(ce.priority));
+        }
+    }
+    return out;
 }
 
 } // namespace nextpilot::plotscope::workbench

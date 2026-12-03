@@ -4,7 +4,6 @@
 #include "TextEditorProvider.h"
 #include "TextFileEditor.h"
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "IEditorService.h"
 #include "parts/editor/EditorPart.h"
 #include "workbench/common/contributions/ContributionParser.h"
@@ -262,11 +261,10 @@ int main(int argc, char **argv)
         nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
 
     // 走真实 minimal 入口同款标准内置装配：删掉 files contribution 登记测试会红。
-    nextpilot::plotscope::workbench::WorkbenchStarter starter(spec, dir.filePath(QStringLiteral("settings.json")),
-                                                              QString());
-    starter.startup();
+    nextpilot::plotscope::workbench::Workbench wb(spec, dir.filePath(QStringLiteral("settings.json")), QString());
+    wb.startup();
 
-    auto *workbench = starter.workbench();
+    auto *workbench = &wb;
     CHECK(workbench != nullptr);
     CHECK(workbench->workspaceFolder() == dir.path());
     CHECK(

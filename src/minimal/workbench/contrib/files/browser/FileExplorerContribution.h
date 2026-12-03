@@ -20,7 +20,6 @@ namespace nextpilot::plotscope::workbench::files {
 // contribution，经 `registerWorkbenchContribution` 在 BlockStartup（Starting）阶段装配。
 // 组合根只需调用本函数，不认识 FileExplorerContribution 具体类型、不写工厂。
 // 重复登记（同 contribution id）返回 false，便于组合根诊断。
-bool registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder);
 
 // 内置文件资源管理器视图 id（对位 VSCode `workbench.explorer.fileView`）。
 QString fileExplorerViewId();

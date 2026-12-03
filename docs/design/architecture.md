@@ -44,7 +44,7 @@ src/
 
 ```text
 gui_main
-  └─ WorkbenchStarter
+  └─ Workbench::startup()
        ├─ 登记内置 Extension 与 Workbench Contribution
        ├─ 扫描 --extensions-dir 的外部 Extension
        └─ ExtensionService 激活并绑定 contributes
@@ -584,7 +584,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 
 ### 5.2 官方内置 Extension
 
-内置 Extension 随宿主编译 / 链接，用 `WorkbenchStarter::registerBuiltinExtension(description, factory)` 登记：
+内置 Extension 随宿主编译 / 链接，用 `ExtensionService::registerBuiltinExtension(description, factory)` 登记：
 
 - `ExtensionDescription` 带 `isBuiltin=true`、`activationEvents`、`contributes`；工厂返回 `IWorkbenchContribution`。
 - `ExtensionService` 激活时按 owner 把 `contributes` 挂到对应服务；`initialize()` 不重复挂声明。
@@ -644,7 +644,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 `IWorkbenchContribution` 和注册运行层 provider，不重复挂声明；`deactivateExtension()` 先
 `dispose()` 运行层，再按 owner 无条件撤全部声明。扩展反激活后再次激活时，若声明面已不在，
 重新执行同一条 binder。外部扩展禁止使用 `core.*` / `app.*` 扩展 id（保留给工作台内置），
-`WorkbenchStarter::registerBuiltinExtension()` 是内置专用入口。
+`ExtensionService::registerBuiltinExtension()` 是内置专用入口。
 
 Workbench Contribution 没有 `contributes` manifest，不走这条 binder：声明面与 provider 都在
 `initialize()` 里自己完成，`dispose()` 自己撤销。
@@ -1354,7 +1354,7 @@ VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0
 | -------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | **Workbench Contribution** | 工作台贡献         | 随产品目标编译、由工作台按 `LifecyclePhase` 实例化的功能单元；没有扩展清单，声明面在 `initialize()` 里自己完成         | `IWorkbenchContribution` + `WorkbenchContributionsRegistry`      |
 | **Extension**              | 扩展               | 带 `ExtensionDescription`、`activationEvents`、`contributes` 的功能单元；分官方内置与第三方两种来源                    | `ExtensionDescription` + `ContributionParser`                    |
-| **Built-in Extension**     | 官方内置 Extension | 随宿主编译 / 链接，不做动态扫描；`registerBuiltinExtension(description, factory)` 登记                                 | `WorkbenchStarter::registerBuiltinExtension`                     |
+| **Built-in Extension**     | 官方内置 Extension | 随宿主编译 / 链接，不做动态扫描；`registerBuiltinExtension(description, factory)` 登记                                 | `ExtensionService::registerBuiltinExtension`                     |
 | **Third-party Extension**  | 第三方 Extension   | 运行时扫描 / 加载动态库；`registerExtension(description, factory)` 登记；数据走 C ABI，UI 走 uischema                  | `ExtensionScanner` / `NativeExtensionLoader` / `ps_native_abi.h` |
 | **ContributesDoc**         | 贡献清单           | 仅 Extension 使用的声明面纯数据（`commands` / `views` / `customEditors` / `configuration` / `colors` …），只描述不执行 | `ContributionParser` 解析成 `ContributesDoc`                     |
 | **ActivationEvent**        | 激活事件           | 仅 Extension 使用的激活条件（`*` / `onStartupFinished` / `onCommand:<id>`），字符串精确匹配                            | `ExtensionService::activateByEvent`                              |

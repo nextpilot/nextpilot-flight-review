@@ -39,7 +39,7 @@ class SettingsEditorWidget : public QWidget
 {
     Q_OBJECT
 public:
-    explicit SettingsEditorWidget(std::shared_ptr<IConfigurationService> svc, QWidget *parent = nullptr);
+    explicit SettingsEditorWidget(IConfigurationService &svc, QWidget *parent = nullptr);
     void setResourceRef(const ResourceRef &ref) { m_ref = ref; }
 
     // ---- 测试驱动面 ----
@@ -71,7 +71,7 @@ private:
     bool isModified(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 
-    std::shared_ptr<IConfigurationService> m_svc;
+    IConfigurationService *m_svc = nullptr;
     QHash<QString, QString> m_ownerTitleByKey;
     QHash<QString, bool> m_modifiedByKey;
     bool m_rebuilding = false;

@@ -85,7 +85,7 @@ if(PS_WORKBENCH_ONLY)
     add_test(NAME ps_theme_service COMMAND ps_test_theme_service)
     set_tests_properties(ps_theme_service PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # WorkbenchStarter::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
+    # Workbench::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
     add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
     target_link_libraries(ps_test_workbench_startup PRIVATE
         ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)

@@ -1,184 +1,122 @@
 #include "InstantiationService.h"
 
-#include <QVector>
-#include <algorithm>
-
 namespace nextpilot::plotscope::instantiation {
 
-InstantiationService::InstantiationService(InstantiationService *parent) : m_parent(parent) {}
+InstantiationService::InstantiationService(std::shared_ptr<ServiceCollection> services, bool strict,
+                                           InstantiationService *parent)
+    : m_services(services ? std::move(services) : std::make_shared<ServiceCollection>()), m_strict(strict),
+      m_parent(parent)
+{
+    // 基准构造的全部动作：把自己登记进集合。
+    m_services->set(kInstantiationServiceId, static_cast<IInstantiationService *>(this));
+}
 
 InstantiationService::~InstantiationService()
 {
-    for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
-        releaseOwned(it.value());
+    if (m_parent)
+        m_parent->m_children.removeOne(this);
+    dispose();
 }
 
-void InstantiationService::registerSingleton(const QString &id, void *instance, const QString &owner, int version,
-                                             const QString &typeTag)
+void InstantiationService::dispose()
 {
-    if (id.isEmpty())
-    {
-        appendDiagnostic(QStringLiteral("registerSingleton: empty id (owner=%1)").arg(owner));
+    if (m_disposed)
         return;
-    }
-    if (instance == nullptr)
+    m_disposed = true;
+    // 基准先 dispose children，再释放本容器造的实例。
+    for (InstantiationService *child : m_children)
+        child->dispose();
+    m_children.clear();
+    // 逆创建序释放：QHash 的迭代序不稳定，而服务析构会在 dispose 里反注册自己
+    // （如 ExtensionService 析构时摘掉扩展命令）。后建的服务可能依赖先建的服务，
+    // 必须先销毁才能保证析构期访问的依赖仍存活。
+    for (int i = m_createdOrder.size() - 1; i >= 0; --i)
     {
-        appendDiagnostic(QStringLiteral("registerSingleton: null instance (id=%1 owner=%2)").arg(id, owner));
-        return;
+        auto it = m_created.find(m_createdOrder.at(i));
+        if (it != m_created.end())
+        {
+            if (it.value().second && it.value().first)
+                it.value().second->destroyRaw(it.value().first);
+            m_created.erase(it);
+        }
     }
-    if (m_entries.contains(id))
-    {
-        const Entry &old = m_entries.value(id);
-        appendDiagnostic(QStringLiteral("registerSingleton: duplicate id '%1' (old owner=%2, "
-                                        "new owner=%3) -> rejected, kept old")
-                             .arg(id, old.owner, owner));
-        return;
-    }
-    Entry e;
-    e.instance = instance;
-    e.owner = owner;
-    e.version = version;
-    e.typeTag = typeTag;
-    e.seq = ++m_seq;
-    m_entries.insert(id, e);
+    m_createdOrder.clear();
+    m_created.clear();
 }
 
-void InstantiationService::unregisterOwner(const QString &owner)
+void *InstantiationService::getOrCreateServiceInstance(const QString &id, const QString &typeTag) const
 {
-    QVector<QPair<int, QString>> ordered;
-    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it)
-        if (it.value().owner == owner)
-            ordered.append(qMakePair(it.value().seq, it.key()));
-
-    std::sort(ordered.begin(), ordered.end(),
-              [](const QPair<int, QString> &a, const QPair<int, QString> &b) { return a.first > b.first; });
-
-    for (const auto &kv : ordered)
+    // 基准 `_getServiceInstanceOrDescriptor`：先查本集合，未命中回父容器。
+    auto it = m_services->m_entries.find(id);
+    if (it == m_services->m_entries.end())
     {
-        auto it = m_entries.find(kv.second);
-        if (it == m_entries.end())
-            continue;
-        releaseOwned(it.value());
-        m_entries.erase(it);
-        m_removedLog.append(kv.second);
+        if (m_parent)
+            return m_parent->getOrCreateServiceInstance(id, typeTag);
+        appendDiagnostic(m_strict ? QStringLiteral("accessor: service not registered '%1' (strict)").arg(id)
+                                  : QStringLiteral("accessor: service not registered '%1'").arg(id));
+        return nullptr;
     }
-}
 
-bool InstantiationService::unregister(const QString &id)
-{
-    auto it = m_entries.find(id);
-    if (it == m_entries.end())
-        return false;
-    releaseOwned(it.value());
-    m_entries.erase(it);
-    return true;
+    ServiceCollection::Entry &e = it.value();
+    if (!typeTag.isEmpty() && !e.typeTag.isEmpty() && e.typeTag != typeTag)
+    {
+        appendDiagnostic(QStringLiteral("accessor: type tag mismatch '%1'").arg(id));
+        return nullptr;
+    }
+    if (e.instance)
+        return e.instance;
+    if (!e.descriptor)
+    {
+        appendDiagnostic(QStringLiteral("accessor: entry has neither instance nor descriptor '%1'").arg(id));
+        return nullptr;
+    }
+    if (m_activeInstantiations.contains(id))
+    {
+        appendDiagnostic(QStringLiteral("accessor: recursive instantiation of '%1'").arg(id));
+        return nullptr;
+    }
+
+    m_activeInstantiations.insert(id);
+    void *created = e.descriptor->createRaw(accessor());
+    m_activeInstantiations.remove(id);
+    if (!created)
+    {
+        appendDiagnostic(QStringLiteral("accessor: descriptor produced null (id=%1)").arg(id));
+        return nullptr;
+    }
+    e.instance = created;
+    m_created.insert(id, {created, e.descriptor});
+    m_createdOrder.append(id);
+    return created;
 }
 
 ServicesAccessor InstantiationService::accessor() const
 {
-    return ServicesAccessor([this](const QString &id, const QString &typeTag) -> void * {
-        const Entry *e = findEntryForRead(id);
-        if (!e)
-        {
-            appendDiagnostic(QStringLiteral("accessor: missing id '%1'").arg(id));
-            return nullptr;
-        }
-        if (e->typeTag != typeTag)
-        {
-            appendDiagnostic(QStringLiteral("accessor: typeTag mismatch for '%1' (got '%2', expected '%3')")
-                                 .arg(id, e->typeTag, typeTag));
-            return nullptr;
-        }
-        return e->instance;
-    });
+    return ServicesAccessor(
+        [this](const QString &id, const QString &typeTag) { return getOrCreateServiceInstance(id, typeTag); });
 }
 
-void *InstantiationService::createInstanceRaw(const IDescriptor &descriptor) { return descriptor.createRaw(); }
+void *InstantiationService::createInstanceRaw(const IDescriptor &descriptor)
+{
+    return createInstanceRaw(descriptor, accessor());
+}
+
+void *InstantiationService::createInstanceRaw(const IDescriptor &descriptor, const ServicesAccessor &acc)
+{
+    return descriptor.createRaw(acc);
+}
 
 std::unique_ptr<IInstantiationService> InstantiationService::createChild(const ServiceCollection &services)
 {
-    auto child = std::make_unique<InstantiationService>(this);
-    for (auto it = services.entries().cbegin(); it != services.entries().cend(); ++it)
-    {
-        Entry e;
-        e.owner = QStringLiteral("child");
-        e.version = 1;
-        e.typeTag = it.value().typeTag;
-        e.seq = ++child->m_seq;
-        e.descriptor = it.value().descriptor;
-        if (e.descriptor && !e.descriptor->supportsDelayedInstantiation())
-        {
-            e.instance = e.descriptor->createRaw();
-            e.ownsInstance = e.instance != nullptr;
-        }
-        else if (!e.descriptor)
-        {
-            e.instance = it.value().instance;
-        }
-        if (e.instance == nullptr)
-            child->appendDiagnostic(QStringLiteral("createChild: descriptor produced null (id=%1)").arg(it.key()));
-        child->m_entries.insert(it.key(), e);
-    }
+    // 基准 `createChild(services, store?)`：子容器拿调用方给的集合，父容器只做回退。
+    auto owned = std::make_shared<ServiceCollection>(services);
+    auto child = std::make_unique<InstantiationService>(owned, m_strict, this);
+    m_children.append(child.get());
     return child;
-}
-
-InstantiationService::Entry *InstantiationService::findEntryForRead(const QString &id) const
-{
-    auto it = m_entries.find(id);
-    if (it == m_entries.end())
-        return m_parent ? m_parent->findEntryForRead(id) : nullptr;
-
-    Entry *e = &it.value();
-    if (!e->instance && e->descriptor)
-    {
-        e->instance = e->descriptor->createRaw();
-        e->ownsInstance = e->instance != nullptr;
-        if (!e->instance)
-            appendDiagnostic(QStringLiteral("accessor: delayed descriptor produced null (id=%1)").arg(id));
-    }
-    return e;
-}
-
-QStringList InstantiationService::ids() const
-{
-    QStringList out = m_entries.keys();
-    if (m_parent)
-        out.append(m_parent->ids());
-    out.removeDuplicates();
-    out.sort();
-    return out;
-}
-
-QStringList InstantiationService::idsByOwner(const QString &owner) const
-{
-    QStringList out;
-    for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it)
-        if (it.value().owner == owner)
-            out.append(it.key());
-    out.sort();
-    return out;
 }
 
 QStringList InstantiationService::diagnostics() const { return m_diagnostics; }
 
-void InstantiationService::releaseOwned(Entry &entry) const
-{
-    if (entry.ownsInstance && entry.descriptor && entry.instance)
-        entry.descriptor->destroyRaw(entry.instance);
-    entry.ownsInstance = false;
-    entry.instance = nullptr;
-}
-
 void InstantiationService::appendDiagnostic(const QString &msg) const { m_diagnostics.append(msg); }
-
-void InstantiationService::clear()
-{
-    for (auto it = m_entries.begin(); it != m_entries.end(); ++it)
-        releaseOwned(it.value());
-    m_entries.clear();
-    m_diagnostics.clear();
-    m_removedLog.clear();
-    m_seq = 0;
-}
 
 } // namespace nextpilot::plotscope::instantiation

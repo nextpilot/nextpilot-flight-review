@@ -75,4 +75,8 @@ private:
     EditorResolverService m_editorResolver;
 };
 
+// 对位 VSCode `export const ViewRegistry`：模块级单例，不是服务。
+// 对位基准 `ViewsRegistry` 的进程级登记面（`Registry.as`）。
+ViewRegistry &viewRegistry();
+
 } // namespace nextpilot::plotscope::workbench

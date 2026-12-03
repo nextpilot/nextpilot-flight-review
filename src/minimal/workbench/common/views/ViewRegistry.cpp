@@ -74,4 +74,10 @@ QList<ContributedCustomEditor> ViewRegistry::customEditorsOf(const QString &owne
 
 QString ViewRegistry::editorOwner(const QString &viewType) const { return m_editorResolver.editorOwner(viewType); }
 
+ViewRegistry &viewRegistry()
+{
+    static ViewRegistry instance;
+    return instance;
+}
+
 } // namespace nextpilot::plotscope::workbench

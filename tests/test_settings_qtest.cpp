@@ -2,7 +2,6 @@
 #include "ActivityBar.h"
 #include "ProductConfiguration.h"
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "parts/Layout.h"
 #include "parts/activitybar/ActivitybarPart.h"
 #include "parts/editor/EditorPart.h"
@@ -40,9 +39,9 @@ void SettingsEntryQTest::gearClickOpensSettings()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
-    WorkbenchStarter starter(testProduct(), dir.filePath(QStringLiteral("settings.json")));
-    starter.startup();
-    auto *window = starter.workbench();
+    Workbench workbench(testProduct(), dir.filePath(QStringLiteral("settings.json")));
+    workbench.startup();
+    auto *window = &workbench;
     QVERIFY(window != nullptr);
     QVERIFY(window->layout() != nullptr);
     window->layout()->dockHost(window, window->editorPart());
@@ -63,9 +62,9 @@ void SettingsEntryQTest::commandPaletteKeyboardOpensSettings()
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
 
-    WorkbenchStarter starter(testProduct(), dir.filePath(QStringLiteral("settings.json")));
-    starter.startup();
-    auto *window = starter.workbench();
+    Workbench workbench(testProduct(), dir.filePath(QStringLiteral("settings.json")));
+    workbench.startup();
+    auto *window = &workbench;
     QVERIFY(window != nullptr);
     QVERIFY(window->layout() != nullptr);
     window->layout()->dockHost(window, window->editorPart());

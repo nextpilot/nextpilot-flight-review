@@ -24,7 +24,7 @@
 
 `src/toolbox` 的内置扩展走这一条，`src/minimal` 自带的 `core.workbench.shell` / `core.workbench` 也走这一条：
 
-- `WorkbenchStarter::registerBuiltinExtension(description, factory)` 登记；工厂返回 `IWorkbenchContribution`。
+- `ExtensionService::registerBuiltinExtension(description, factory)` 登记；工厂返回 `IWorkbenchContribution`。
 - `ExtensionDescription` 字段：
 
 | 字段               | 含义                                               |
@@ -47,7 +47,7 @@
 外部扩展目录由 `--extensions-dir` 或 `PS_EXTENSIONS_DIR` 指定：
 
 1. `ExtensionScanner` 读 `package.json`，校验 id、版本、`activationEvents`、`contributes`。
-2. 合法项经 `WorkbenchStarter::registerExtension` 登记为 `isBuiltin=false`。
+2. 合法项经 `ExtensionService::registerExtension` 登记为 `isBuiltin=false`。
 3. native 扩展由 `NativeExtensionLoader` 加载动态库并提供工厂。
 4. 激活按 `activationEvents` 与依赖拓扑执行；数据走 C ABI，贡献走 `IWorkbenchContribution`，UI 走 uischema。
 

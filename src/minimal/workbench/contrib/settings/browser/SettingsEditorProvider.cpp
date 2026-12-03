@@ -12,7 +12,7 @@ bool SettingsEditorProvider::canOpen(const nextpilot::plotscope::workbench::Reso
 
 QWidget *SettingsEditorProvider::createEditor(const nextpilot::plotscope::workbench::ResourceRef &ref, QWidget *parent)
 {
-    auto *page = new SettingsEditorWidget(m_svc, parent);
+    auto *page = new SettingsEditorWidget(*m_svc, parent);
     page->setResourceRef(ref);
     return page;
 }

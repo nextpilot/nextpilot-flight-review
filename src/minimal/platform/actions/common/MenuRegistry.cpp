@@ -149,4 +149,10 @@ QMetaObject::Connection MenuRegistry::onDidChangeMenu(const QString &menuId, std
     });
 }
 
+MenuRegistry &menuRegistry()
+{
+    static MenuRegistry instance;
+    return instance;
+}
+
 } // namespace nextpilot::plotscope::workbench

@@ -1,6 +1,5 @@
-// minimal 可扩展闭环验收：组合根自建容器、贡献阶段顺序、内置扩展激活。
+// minimal 可扩展闭环验收：Workbench 组合根自建容器、贡献阶段顺序、内置扩展激活。
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "parts/views/ViewPane.h"
 #include "workbench/common/include/WorkbenchServiceIds.h"
 #include "ProductConfiguration.h"
@@ -45,14 +44,23 @@ using namespace nextpilot::plotscope;
 struct PhaseProbe final : workbench::IWorkbenchContribution
 {
     int starts = 0;
-    int readies = 0;
     bool sawViewsAtStart = false;
+    // 对位基准 contribution 由 registry 按 ctor 每次实例化：探针把观测结果外传，
+    // 不依赖"factory 反复返回同一指针"这种基准不存在的语义。
+    int *startsOut = nullptr;
+    bool *sawViewsOut = nullptr;
+
+    PhaseProbe() = default;
+    PhaseProbe(int *startsOut, bool *sawViewsOut) : startsOut(startsOut), sawViewsOut(sawViewsOut) {}
 
     void initialize(instantiation::InstantiationService &services) override
     {
-        if (services.accessor().get(nextpilot::plotscope::workbench::kViewsReadbackId))
-            sawViewsAtStart = true;
+        sawViewsAtStart = services.accessor().get(nextpilot::plotscope::workbench::kViewsReadbackId) != nullptr;
         ++starts;
+        if (startsOut)
+            ++(*startsOut);
+        if (sawViewsOut)
+            *sawViewsOut = sawViewsAtStart;
     }
 };
 
@@ -60,11 +68,21 @@ struct ReadyProbe final : workbench::IWorkbenchContribution
 {
     int ready = 0;
     bool sawViews = false;
+    // 与 PhaseProbe 同理：registry 按 ctor 每轮实例化，观测值外传而非复用同一指针。
+    int *readyOut = nullptr;
+    bool *sawViewsOut = nullptr;
+
+    ReadyProbe() = default;
+    ReadyProbe(int *readyOut, bool *sawViewsOut) : readyOut(readyOut), sawViewsOut(sawViewsOut) {}
 
     void initialize(instantiation::InstantiationService &services) override
     {
         sawViews = services.accessor().get(nextpilot::plotscope::workbench::kViewsReadbackId) != nullptr;
         ++ready;
+        if (readyOut)
+            ++(*readyOut);
+        if (sawViewsOut)
+            *sawViewsOut = sawViews;
     }
 };
 
@@ -120,36 +138,42 @@ int main(int argc, char *argv[])
     spec.id = QStringLiteral("extensions-test");
     spec.displayName = QStringLiteral("Extensions Test");
 
-    WorkbenchStarter starter(spec, QString());
-    auto *contributions = starter.contributions();
+    Workbench workbench(spec, QString());
+    auto *contributions = workbench.contributions();
     CHECK(contributions != nullptr);
 
-    auto *starting = new PhaseProbe();
-    auto *ready = new ReadyProbe();
+    int startingStarts = 0;
+    bool startingSawViews = false;
+    int readyCount = 0;
+    bool readySawViews = false;
     CHECK(contributions->registerWorkbenchContribution(
         QStringLiteral("test.phase.starting"),
-        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting));
+        SyncDescriptor<IWorkbenchContribution>([&] { return new PhaseProbe(&startingStarts, &startingSawViews); }),
+        LifecyclePhase::Starting));
     CHECK(!contributions->registerWorkbenchContribution(
         QStringLiteral("test.phase.starting"),
-        SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }), LifecyclePhase::Starting));
-    CHECK(!contributions->registerWorkbenchContribution(
-        QString(), SyncDescriptor<IWorkbenchContribution>([starting]() { return starting; }),
+        SyncDescriptor<IWorkbenchContribution>([&] { return new PhaseProbe(&startingStarts, &startingSawViews); }),
         LifecyclePhase::Starting));
+    CHECK(!contributions->registerWorkbenchContribution(QString(), SyncDescriptor<IWorkbenchContribution>([&] {
+                                                            return new PhaseProbe(&startingStarts, &startingSawViews);
+                                                        }),
+                                                        LifecyclePhase::Starting));
     const auto diagnostics = static_cast<WorkbenchContributionsRegistry *>(contributions)->diagnostics();
     CHECK(diagnostics.join(QStringLiteral("\n"))
               .contains(QStringLiteral("duplicate contribution id test.phase.starting")));
     CHECK(diagnostics.join(QStringLiteral("\n")).contains(QStringLiteral("contribution id is empty")));
     CHECK(contributions->registerWorkbenchContribution(
-        QStringLiteral("test.phase.ready"), SyncDescriptor<IWorkbenchContribution>([ready]() { return ready; }),
+        QStringLiteral("test.phase.ready"),
+        SyncDescriptor<IWorkbenchContribution>([&] { return new ReadyProbe(&readyCount, &readySawViews); }),
         LifecyclePhase::Ready));
 
     // 外部扩展不允许借用 core/app 命名空间；入口在 startup 前就拒绝。
     ExtensionDescription reserved;
     reserved.identifier = QStringLiteral("core.workbench.files");
     reserved.activationEvents = {QStringLiteral("onStartupFinished")};
-    CHECK(!starter.registerExtension(reserved, {}));
+    CHECK(!workbench.registerExtension(reserved, {}));
     reserved.identifier = QStringLiteral("app.skeleton");
-    CHECK(!starter.registerExtension(reserved, {}));
+    CHECK(!workbench.registerExtension(reserved, {}));
 
     // 非 core id 的外部扩展也不能抢 Settings 的 viewType：core contribution 先 declare。
     ExtensionDescription conflicting;
@@ -160,7 +184,7 @@ int main(int argc, char *argv[])
     conflictingEditor.viewType = settings::SettingsEditorProvider::viewType();
     conflictingEditor.displayName = QStringLiteral("抢注设置");
     conflicting.contributes.customEditors.append(conflictingEditor);
-    CHECK(starter.registerExtension(conflicting, {}));
+    CHECK(workbench.registerExtension(conflicting, {}));
 
     ExtensionDescription configDesc;
     configDesc.identifier = QStringLiteral("test.config");
@@ -174,13 +198,13 @@ int main(int argc, char *argv[])
     configProp.defaultValue = QStringLiteral("on");
     configSpec.properties.append(configProp);
     configDesc.contributes.configurations.append(configSpec);
-    CHECK(starter.registerExtension(configDesc, [] { return new PhaseProbe(); }));
+    CHECK(workbench.registerExtension(configDesc, [] { return new PhaseProbe(); }));
 
-    CHECK(starter.registerExtension(contrib::examples::HelloExtension::description(),
-                                    contrib::examples::HelloExtension::create));
-    starter.startup();
-    auto *window = starter.workbench();
-    // 进程级 registerWorkbenchContribution2 的清单在 starter 构造时复制进本地注册表。
+    CHECK(workbench.registerExtension(contrib::examples::HelloExtension::description(),
+                                      contrib::examples::HelloExtension::create));
+    workbench.startup();
+    auto *window = &workbench;
+    // 进程级 registerWorkbenchContribution2 的清单在 Workbench 构造时复制进本地注册表。
     CHECK(g_globalProbeInitialized == 1);
 
     CHECK(window->services() != nullptr);
@@ -191,16 +215,16 @@ int main(int argc, char *argv[])
         QStringLiteral("test.view"),
         [](Workbench &, ICommands &, QWidget *parent) { return new QLabel(QStringLiteral("test"), parent); },
         QStringLiteral("test.views")));
-    CHECK(starting->starts == 1);
-    CHECK(!starting->sawViewsAtStart);
-    CHECK(ready->ready == 1);
-    CHECK(ready->sawViews);
+    CHECK(startingStarts == 1);
+    CHECK(!startingSawViews);
+    CHECK(readyCount == 1);
+    CHECK(readySawViews);
     CHECK(window->extensionService() != nullptr);
     CHECK(window->extensionService()->isActivated(QStringLiteral("example.hello")));
     CHECK(window->extensionService()->isActivated(QStringLiteral("core.workbench.shell")));
 
-    // ExtensionService 是最后一道边界：即使绕过 WorkbenchStarter 直接登记，也不能用 core/app。
-    ExtensionService directService(*starter.services());
+    // ExtensionService 是最后一道边界：即使绕过 Workbench 直接登记，也不能用 core/app。
+    ExtensionService directService(*workbench.services());
     ExtensionDescription directReserved;
     directReserved.identifier = QStringLiteral("core.direct");
     directReserved.isBuiltin = false;
@@ -282,7 +306,7 @@ int main(int argc, char *argv[])
     colorSpec.dark = QStringLiteral("#654321");
     colorSpec.light = QStringLiteral("#abcdef");
     viewDesc.contributes.colors.append(colorSpec);
-    CHECK(starter.registerExtension(viewDesc, [] { return new PhaseProbe(); }));
+    CHECK(workbench.registerExtension(viewDesc, [] { return new PhaseProbe(); }));
     auto menuRegistry = window->services()->accessor().get(kMenuRegistryServiceId);
     CHECK(menuRegistry != nullptr);
     const auto menuItems = menuRegistry->getMenuItems(QStringLiteral("view/title"));
@@ -365,7 +389,7 @@ int main(int argc, char *argv[])
     unactivatedProp.type = QStringLiteral("string");
     unactivatedConfig.properties.append(unactivatedProp);
     unactivatedDesc.contributes.configurations.append(unactivatedConfig);
-    CHECK(starter.registerExtension(unactivatedDesc, [] { return new PhaseProbe(); }));
+    CHECK(workbench.registerExtension(unactivatedDesc, [] { return new PhaseProbe(); }));
     CHECK(!window->extensionService()->isActivated(unactivatedDesc.identifier));
     CHECK(window->viewRegistry()->viewsIn(unactivatedContainer.id).size() == 1);
     CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == 1);
@@ -398,7 +422,7 @@ int main(int argc, char *argv[])
     whenStatus.text = QStringLiteral("不应显示");
     whenStatus.when = QStringLiteral("false");
     whenDesc.contributes.statuses.append(whenStatus);
-    CHECK(starter.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
+    CHECK(workbench.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
     CHECK(window->viewRegistry()->viewsIn(whenContainer.id).size() == 1);
     CHECK(window->viewsService()->viewsInContainer(whenContainer.id).isEmpty());
     CHECK(window->statusBar()->findChild<QLabel *>(QStringLiteral("status.item.test.when.status")) == nullptr);
@@ -406,17 +430,17 @@ int main(int argc, char *argv[])
     CHECK(window->viewRegistry()->viewsIn(whenContainer.id).isEmpty());
     CHECK(window->statusbarService().specs().isEmpty());
     // 彻底移除后可复用同一 id；deactivateExtension 不具备这个能力。
-    CHECK(starter.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
+    CHECK(workbench.registerExtension(whenDesc, [] { return new PhaseProbe(); }));
     CHECK(window->extensionService()->unregisterExtension(QStringLiteral("test.when")));
 
     int disposed = 0;
     {
-        WorkbenchStarter second(spec, QString());
+        Workbench secondWb(spec, QString());
         ExtensionDescription probeDesc = contrib::examples::HelloExtension::description();
         probeDesc.identifier = QStringLiteral("test.dispose");
-        CHECK(second.registerExtension(probeDesc, [&disposed]() { return new DisposeProbe(&disposed); }));
-        second.startup();
-        CHECK(second.extensionService()->isActivated(probeDesc.identifier));
+        CHECK(secondWb.registerExtension(probeDesc, [&disposed]() { return new DisposeProbe(&disposed); }));
+        secondWb.startup();
+        CHECK(secondWb.extensionService()->isActivated(probeDesc.identifier));
     }
     CHECK(disposed == 1);
 
@@ -438,10 +462,10 @@ int main(int argc, char *argv[])
                        "\"title\":\"Acme: Hello\"}]}}");
         manifest.close();
 
-        WorkbenchStarter scanned(spec, QString(), extDir.path());
-        scanned.startup();
+        Workbench scannedWb(spec, QString(), extDir.path());
+        scannedWb.startup();
         bool found = false;
-        for (const auto &description : scanned.extensionService()->getExtensions())
+        for (const auto &description : scannedWb.extensionService()->getExtensions())
             if (description.identifier == QStringLiteral("acme.hello"))
                 found = true;
         CHECK(found);

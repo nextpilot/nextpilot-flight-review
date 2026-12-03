@@ -6,6 +6,7 @@
 #include "platform/commands/common/ICommandService.h"
 #include "WorkbenchServiceIds.h"
 #include "workbench/common/contributions/IWorkbenchContributionsRegistry.h"
+#include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/common/contributions/LifecyclePhase.h"
 #include "workbench/common/views/ViewRegistry.h"
 #include "InstantiationService.h"
@@ -86,19 +87,27 @@ ContributesDoc fileExplorerContributes()
     return doc;
 }
 
-bool registerFileExplorerContribution(IWorkbenchContributionsRegistry &contributions, const QString &workspaceFolder)
-{
-    using nextpilot::plotscope::instantiation::SyncDescriptor;
+namespace {
 
-    // 对位 VSCode `registerWorkbenchContribution2(id, ctor, WorkbenchPhase.BlockStartup)`：
-    // files 是内置 workbench contribution，不是扩展。声明面与 provider 由 initialize 自包含，
-    // 组合根只调用本函数，不认识具体类型、不写工厂。descriptor 只用于延迟创建，不进服务容器。
-    return contributions.registerWorkbenchContribution(
-        fileExplorerOwner(), SyncDescriptor<IWorkbenchContribution>([folder = workspaceFolder]() {
-            return new FileExplorerContribution(folder);
-        }),
-        LifecyclePhase::Starting);
-}
+// 对位基准模块顶层的 `registerWorkbenchContribution2('workbench.contrib.fileExplorer', FileExplorerContribution, BlockStartup)`：
+// 进程级注册一次；workspaceFolder 从容器里的 workspace 服务取，不在这里塞外部参数。
+struct FileExplorerContributionRegistration
+{
+    FileExplorerContributionRegistration()
+    {
+        registerWorkbenchContribution2(fileExplorerOwner(),
+                                       nextpilot::plotscope::instantiation::SyncDescriptor<IWorkbenchContribution>(
+                                           [](const nextpilot::plotscope::instantiation::ServicesAccessor &a) {
+                                               const auto *workspace = a.get(kWorkspaceServiceId);
+                                               return new FileExplorerContribution(
+                                                   workspace ? workspace->workspaceFolders().value(0) : QString());
+                                           }),
+                                       LifecyclePhase::Starting);
+    }
+};
+const FileExplorerContributionRegistration g_fileExplorerContributionRegistration;
+
+} // namespace
 
 FileExplorerContribution::FileExplorerContribution(QString workspaceFolder)
     : m_workspaceFolder(std::move(workspaceFolder))

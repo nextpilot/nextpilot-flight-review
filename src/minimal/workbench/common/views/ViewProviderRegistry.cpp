@@ -6,8 +6,9 @@ bool ViewProviderRegistry::add(const QString &viewId, ViewFactory factory, const
 {
     if (viewId.isEmpty() || !factory)
         return false;
+    // 先到者为准：工作台可多次启动，同一 provider 重复注册不改工厂，按成功处理。
     if (m_providers.contains(viewId))
-        return false; // 先到者为准
+        return true;
     m_providers.insert(viewId, ProviderEntry{std::move(factory), owner});
     return true;
 }

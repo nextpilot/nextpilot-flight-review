@@ -67,6 +67,8 @@ add_library(ps_workbench_browser OBJECT
     parts/views/ViewContainerModel.h
     workbench/Workbench.cpp
     workbench/Workbench.h
+    ../workbench.common.main.cpp
+    ../workbench.common.main.h
     parts/activitybar/ActivityBar.cpp
     parts/activitybar/ActivityBar.h
     parts/views/ViewsService.cpp
@@ -101,8 +103,6 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/files/browser/FindController.cpp
     ../contrib/files/browser/FindController.h
     parts/views/BuiltinWorkbenchViews.cpp
-    workbench/WorkbenchStarter.cpp
-    workbench/WorkbenchStarter.h
     workbench/BuiltinExtensions.cpp
     workbench/BuiltinExtensions.h
     ../services/editor/browser/EditorService.cpp

@@ -1,93 +1,73 @@
 #pragma once
 
-// 服务实例化与发现（对标 VSCode platform/instantiation）。
+// 对位 VSCode `src/vs/platform/instantiation/common/instantiationService.ts`：
+//   - 持有 `ServiceCollection`（基准 `readonly _services`），构造只
+//     `set(IInstantiationService, this)`，一个实例都不提前建。
+//   - 取用走 `_getServiceInstanceOrDescriptor`：先查本集合，未命中回父容器。
+//   - 命中 descriptor 且尚未实例化时，经 `createRaw(accessor())` 建实例并写回集合，
+//     `_activeInstantiations` 防依赖成环。
+//   - `dispose()` 释放本容器造出的实例（外部灌入的实例不析构）。
 //
-// 语义（IKXUTD A1b 施工卡 §1.1，冻结，不得发挥）：
-//   - registerSingleton(id, instance, owner, version, typeTag)：同 id 二次注册 →
-//     失败 + 诊断，绝不覆盖前者；只存裸指针，不拥有、不析构。
-//   - unregisterOwner(owner)：按 owner 整批撤；依赖倒序（后注册的先撤）。
-//   - accessor()：唯一的取服务入口，按 ServiceIdentifier<T> 同时校验 id 与 typeTag。
-//   - ids()：当前已登记的全部 id（升序）。
-//
-// VSCode 对位面（A0-M6e）：
-//   - `createInstance(descriptor)`：按 `SyncDescriptor` 造新实例，调用方持有。
-//   - `createChild(collection)`：子作用域先查子项、未命中再查父项。
-//   - `invokeFunction(fn)`：只交类型化 `ServicesAccessor`，不向调用方暴露字符串 locator。
-//
-// 纯 Qt Core，无 QObject、无上层依赖，headless 与 GUI 共用。instance 的生命周期
-// 由注册方（装配层）拥有，本服务只持有指针——避免了跨 DLL 的析构所有权问题。
+// 本仓形式差异（登记在 docs/design/vscode-alignment.md 例外表）：
+//   - `accessor()` / `createInstanceRaw`：C++ 无 TS 的 `get()` 全局代理，取用面必须显式。
+//   - `diagnostics()`：注册/取用失败的诊断记录，基准无对应，排障用。
+//   - 服务标识在集合内以 `id.name()` 为键并保留 `typeTag` 校验，取代 `Map<ServiceIdentifier, any>`。
 
 #include "IInstantiationService.h"
 
-#include <QMap>
+#include <QHash>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
 #include <memory>
-#include <typeinfo>
+#include <utility>
 
 namespace nextpilot::plotscope::instantiation {
 
 class InstantiationService final : public IInstantiationService
 {
 public:
-    struct Entry
-    {
-        void *instance = nullptr;
-        QString owner;
-        int version = 0;
-        QString typeTag;
-        int seq = 0; // 注册序号，用于 unregisterOwner 倒序撤
-        std::shared_ptr<const IDescriptor> descriptor;
-        bool ownsInstance = false; // child 由 descriptor 造出的实例由本容器释放
-    };
-
-    InstantiationService() = default;
-    explicit InstantiationService(InstantiationService *parent);
-    // 释放 child 由 descriptor 造出的实例；registerSingleton 的外部实例不析构。
+    // 对位基准 `constructor(serviceCollection = new ServiceCollection(), strict = false, parent?)`。
+    explicit InstantiationService(std::shared_ptr<ServiceCollection> services = nullptr, bool strict = false,
+                                  InstantiationService *parent = nullptr);
+    // 对位基准 `dispose()`：释放本容器经 descriptor 造出的实例。
     ~InstantiationService() override;
     InstantiationService(const InstantiationService &) = delete;
     InstantiationService &operator=(const InstantiationService &) = delete;
 
-    // 同 id 重复注册返回 false，并把诊断追加到 diagnostics()。不覆盖原条目。
-    void registerSingleton(const QString &id, void *instance, const QString &owner, int version,
-                           const QString &typeTag);
-
-    // 按 owner 整批撤；依赖倒序（注册序号大的先撤）。每次撤的 id 记入 removedLog()。
-    void unregisterOwner(const QString &owner);
-
-    // 单条撤（装配层重配时用）。命中返回 true。
-    bool unregister(const QString &id);
-
     ServicesAccessor accessor() const override;
     void *createInstanceRaw(const IDescriptor &descriptor) override;
+    // 基准 `createInstance(descriptor)`：工厂拿宿主 accessor 取依赖。
+    void *createInstanceRaw(const IDescriptor &descriptor, const ServicesAccessor &accessor);
     std::unique_ptr<IInstantiationService> createChild(const ServiceCollection &services) override;
 
-    // 当前作用域与父作用域可见的全部 id（去重升序）。
-    QStringList ids() const;
-    QStringList idsByOwner(const QString &owner) const;
+    void dispose() override;
 
-    // 注册失败 / 取用失败的诊断记录（含重复 id 拒绝、typeTag 不符）。
+    // 注册失败 / 取用失败的诊断记录（含 typeTag 不符、递归建实例）。
     QStringList diagnostics() const;
-    // 按撤序记录的 id（供诊断/测试验证"依赖倒序"）。
-    QStringList removedLog() const { return m_removedLog; }
-
-    int size() const { return m_entries.size(); }
-    bool isEmpty() const { return m_entries.isEmpty(); }
-    void clear();
 
 private:
-    // 查找可见条目；命中 delayed descriptor 且尚未实例化时按需 createRaw。
-    Entry *findEntryForRead(const QString &id) const;
-    void releaseOwned(Entry &entry) const;
+    // 对位基准 `_getOrCreateServiceInstance` + `_safeCreateAndCacheServiceInstance`。
+    void *getOrCreateServiceInstance(const QString &id, const QString &typeTag) const;
+
     void appendDiagnostic(const QString &msg) const; // 可变成员，const 可取用
 
-    mutable QMap<QString, Entry> m_entries;
-    int m_seq = 0;
+    std::shared_ptr<ServiceCollection> m_services;
+    bool m_strict = false;
     InstantiationService *m_parent = nullptr;
+    // 本容器造出的实例：id → (实例, 用来造它的 descriptor)，dispose 时按真实类型释放。
+    mutable QHash<QString, std::pair<void *, std::shared_ptr<const IDescriptor>>> m_created;
+    // 基准 `_servicesToMaybeDispose` 是 Set（迭代序）；C++ 服务析构带反注册副作用，
+    // 故另记创建序，dispose 时逆序释放：后建先销毁，避免析构期访问已释放的依赖服务。
+    mutable QStringList m_createdOrder;
     mutable QStringList m_diagnostics;
-    QStringList m_removedLog;
+    // 对位基准 `_activeInstantiations`：同一 id 递归取用时直接拒绝，防依赖成环。
+    mutable QSet<QString> m_activeInstantiations;
+    bool m_disposed = false;
+    // 对位基准 `_children`：dispose 级联子容器；child 析构时自己摘除。
+    QVector<InstantiationService *> m_children;
 };
 
 } // namespace nextpilot::plotscope::instantiation

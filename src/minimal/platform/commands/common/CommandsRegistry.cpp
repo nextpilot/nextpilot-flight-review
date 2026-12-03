@@ -110,4 +110,10 @@ ContextKeyExpr CommandsRegistry::whenExpr(const QString &source, QString *error)
     return compileCached(source, error);
 }
 
+CommandsRegistry &commandsRegistry()
+{
+    static CommandsRegistry instance;
+    return instance;
+}
+
 } // namespace nextpilot::plotscope::commands

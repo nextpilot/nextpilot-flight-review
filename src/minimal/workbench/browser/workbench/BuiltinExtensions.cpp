@@ -1,8 +1,12 @@
 #include "BuiltinExtensions.h"
 
+#include "workbench/common/include/WorkbenchServiceIds.h"
+
+#include "Workbench.h"
 #include "WorkbenchActions.h"
-#include "WorkbenchStarter.h"
 #include "WorkbenchViewContributions.h"
+#include "workbench/services/extensions/common/ExtensionDescription.h"
+#include "workbench/common/contributions/WorkbenchContributionsRegistry.h"
 #include "workbench/contrib/files/browser/FileExplorerContribution.h"
 #include "workbench/contrib/settings/browser/SettingsContribution.h"
 
@@ -10,9 +14,10 @@
 
 namespace nextpilot::plotscope::workbench {
 
-void registerStandardBuiltinExtensions(WorkbenchStarter &starter)
+void registerStandardBuiltinExtensions(Workbench &workbench)
 {
     // VSCode `workbench.web.main.ts` 的集中 import 对位：标准内置只在这一处登记。
+    // 4/4：内置登记门面由 Workbench 组合根持有，经它登记（core.* owner 占位）。
     ExtensionDescription shellDescription;
     ContributesDoc shellDoc = shellContributes();
     shellDoc.owner = QStringLiteral("core.workbench.shell");
@@ -20,7 +25,7 @@ void registerStandardBuiltinExtensions(WorkbenchStarter &starter)
     shellDescription.name = QStringLiteral("Workbench Shell");
     shellDescription.activationEvents = {QStringLiteral("onStartupFinished")};
     shellDescription.contributes = shellDoc;
-    if (!starter.registerBuiltinExtension(shellDescription, {}))
+    if (!workbench.registerBuiltinExtension(shellDescription, {}))
         qWarning() << "[BuiltinExtensions] 壳扩展登记失败";
 
     ExtensionDescription builtinViewsDescription;
@@ -28,17 +33,11 @@ void registerStandardBuiltinExtensions(WorkbenchStarter &starter)
     builtinViewsDescription.name = QStringLiteral("Workbench Builtin Views");
     builtinViewsDescription.activationEvents = {QStringLiteral("onStartupFinished")};
     builtinViewsDescription.contributes = builtinWorkbenchViewContributes();
-    if (!starter.registerBuiltinExtension(builtinViewsDescription, {}))
+    if (!workbench.registerBuiltinExtension(builtinViewsDescription, {}))
         qWarning() << "[BuiltinExtensions] 内置视图扩展登记失败";
 
-    // Settings 不再是声明型扩展：声明、provider、命令由 contribution initialize 自包含。
-    if (!settings::registerSettingsContribution(*starter.contributions(), starter.minimalConfiguration()))
-        qWarning() << "[BuiltinExtensions] Settings contribution 登记失败";
-
-    // files 是标准内置 workbench contribution：声明、provider 由 initialize 自包含。
-    if (!files::registerFileExplorerContribution(*starter.contributions(),
-                                                 starter.productConfiguration().workspaceFolder))
-        qWarning() << "[BuiltinExtensions] File Explorer contribution 登记失败";
+    // Settings / files 的贡献在各自文件的模块顶层 `registerWorkbenchContribution2` 已登记
+    // （对位基准），组合根不重复登记。
 }
 
 } // namespace nextpilot::plotscope::workbench

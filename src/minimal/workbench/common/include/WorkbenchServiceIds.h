@@ -5,7 +5,8 @@
 //
 // 标识值只用于容器键与诊断；取用同时校验 ServiceTypeTag<T>。
 
-#include "ServiceIdentifier.h"
+#include "platform/instantiation/include/ServiceIdentifier.h"
+#include "platform/log/common/LogService.h"
 #include "platform/configuration/common/ConfigurationService.h"
 #include "platform/commands/common/ICommandService.h"
 #include "IStatusbarService.h"
@@ -34,6 +35,8 @@ constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<
     kConfigurationServiceId{"vscode.configuration"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::commands::ICommandService>
     kCommandServiceId{"vscode.commands"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<nextpilot::plotscope::log::LogService> kLogServiceId{
+    "vscode.log"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IStatusbarService> kStatusbarServiceId{
     "vscode.statusbar"};
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IExtensionService> kExtensionServiceId{

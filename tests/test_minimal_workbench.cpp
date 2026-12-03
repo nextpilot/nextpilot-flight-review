@@ -1,6 +1,5 @@
 // minimal 工作台基线：零业务扩展下壳服务、设置入口与真实 settings 落盘/恢复。
 #include "Workbench.h"
-#include "WorkbenchStarter.h"
 #include "ProductConfiguration.h"
 #include "parts/activitybar/ActivitybarPart.h"
 #include "parts/editor/EditorPart.h"
@@ -93,9 +92,9 @@ int main(int argc, char *argv[])
     }
 
     {
-        WorkbenchStarter starter(spec, settingsPath);
-        starter.startup();
-        auto *window = starter.workbench();
+        Workbench workbench(spec, settingsPath);
+        workbench.startup();
+        auto *window = &workbench;
         // 预置的旧 settings 已被迁移进 storage：两段各落正确作用域，geometry 不丢。
         {
             auto *state = window->services()->accessor().get(nextpilot::plotscope::workbench::kStorageServiceId);
@@ -198,9 +197,9 @@ int main(int argc, char *argv[])
     workspaceFile.close();
 
     {
-        WorkbenchStarter starter(spec, settingsPath);
-        starter.startup();
-        auto *window = starter.workbench();
+        Workbench workbench(spec, settingsPath);
+        workbench.startup();
+        auto *window = &workbench;
         CHECK(window->configuration().value(QStringLiteral("app/theme")).toString() == QStringLiteral("dark"));
 
         // 命令面板：Ctrl+Shift+P 预填 ">" 进入命令 provider（A0-M7j 目标二）。

@@ -36,8 +36,8 @@ QString rowTitle(const QString &key, bool modified) { return modified ? QStringL
 
 // ================= SettingsEditorWidget =================
 
-SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<wb::IConfigurationService> svc, QWidget *parent)
-    : QWidget(parent), m_svc(std::move(svc))
+SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
+    : QWidget(parent), m_svc(&svc)
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 8);
