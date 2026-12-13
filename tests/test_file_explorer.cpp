@@ -223,9 +223,10 @@ TEST_CASE("test file explorer")
         // 关联写的是用户层设置键，键名与基准一致。
         const QJsonObject associations = settings.value(QStringLiteral("workbench.editorAssociations")).toJsonObject();
         CHECK(associations.value(QStringLiteral("*.txt")).toString() == option.viewType);
-        // “default” 退回内置。
+        // “default” 退回默认编辑器本体（id==default）；本合成场景未注册默认编辑器，
+        // 纯一比一下按基准返回 NONE（空），不再回落 Builtin 档。
         CHECK(resolver.setEditorAssociation(QStringLiteral("*.txt"), QStringLiteral("default")));
-        CHECK(resolver.resolveEditor(text) == builtin.viewType);
+        CHECK(resolver.resolveEditor(text).isEmpty());
     }
 
     // provider 选型（Scintilla 是唯一 file 编辑器）：只按 scheme 接本地文件，不看是否存在；

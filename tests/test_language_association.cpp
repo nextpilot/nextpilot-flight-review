@@ -450,3 +450,112 @@ TEST_CASE("editorResolver.defaultAssociationMigration")
     // 迁移不写回用户配置：原值仍是旧 id。
     CHECK(resolver.editorAssociationFor(ref) == QStringLiteral("default")); // 读回已归一
 }
+
+// ---------- w52：canSupportResource + conflictingDefault（一比一 VSCode 1.148.0）----------
+namespace {
+// 带 canSupportResource 的声明 + provider 注册（对位 registerEditor(editorInfo, options, factory)）。
+void declareWithSupport(workbench::EditorResolverService &resolver, const QString &viewType, const QString &glob,
+                        workbench::EditorPriority priority, StubProvider &provider,
+                        std::function<bool(const workbench::IResourceEditorInput &)> canSupport,
+                        const QString &owner = QStringLiteral("test.ext"))
+{
+    workbench::IWebviewEditor e;
+    e.viewType = viewType;
+    e.displayName = viewType;
+    e.owner = owner;
+    e.priority = priority;
+    workbench::ContributedEditorSelector sel;
+    sel.filenamePattern = glob;
+    e.selector.append(sel);
+    e.canSupportResource = std::move(canSupport);
+    workbench::IExtensionContributions doc;
+    doc.owner = owner;
+    doc.customEditors.append(e);
+    REQUIRE(resolver.validate(doc, owner));
+    resolver.declare(doc, owner);
+    REQUIRE(resolver.registerEditor(viewType, &provider, owner) != nullptr);
+}
+} // namespace
+
+TEST_CASE("editorResolver.canSupportResourceFiltersCandidates")
+{
+    // 基准 findMatchingEditors:676 / getDefaultEditorSelection:777,786 / findEditor:806：
+    // canSupportResource 返回 false 的编辑器不得进入候选、默认裁决与显式强开。
+    workbench::EditorResolverService resolver;
+    StubProvider good, bad;
+    declareWithSupport(
+        resolver, QStringLiteral("editor.good"), QStringLiteral("*.py"), workbench::EditorPriority::Default, good,
+        [](const workbench::IResourceEditorInput &r) { return r.resource.endsWith(QStringLiteral(".py")); });
+    declareWithSupport(resolver, QStringLiteral("editor.bad"), QStringLiteral("*"), workbench::EditorPriority::Default,
+                       bad, [](const workbench::IResourceEditorInput &) { return false; });
+
+    const workbench::IResourceEditorInput py = makeRef(QStringLiteral("/work/a.py"));
+    const workbench::IResourceEditorInput txt = makeRef(QStringLiteral("/work/a.txt"));
+
+    // 默认裁决：.py 只有 good 放行 → 选 good；.txt good 不放行、bad 也不放行 → 空。
+    CHECK(resolver.resolveEditor(py) == QStringLiteral("editor.good"));
+    CHECK(resolver.resolveEditor(txt).isEmpty());
+    // 候选列表：.py 只见 good（bad 被 canSupportResource 过滤）。
+    const auto picks = resolver.getEditors(py);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks.at(0).viewType == QStringLiteral("editor.good"));
+    // 显式强开 bad：canSupportResource 不放行 → 拒绝（基准 findEditor:806）。
+    CHECK(resolver.resolveEditor(py, QStringLiteral("editor.bad")).isEmpty());
+}
+
+TEST_CASE("editorResolver.conflictingDefaultRequiresMultipleCandidates")
+{
+    // 基准 :787-789：无用户关联 + 可用默认候选 >1 → conflictingDefault=true。
+    {
+        workbench::EditorResolverService resolver;
+        StubProvider a, b;
+        declareAndRegister(resolver, QStringLiteral("editor.a"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, a);
+        declareAndRegister(resolver, QStringLiteral("editor.b"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, b);
+        CHECK(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
+    }
+    {
+        // canSupportResource 把候选收敛到 1 个 → 不冲突。
+        workbench::EditorResolverService resolver;
+        StubProvider good, bad;
+        declareWithSupport(resolver, QStringLiteral("editor.good"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, good,
+                           [](const workbench::IResourceEditorInput &) { return true; });
+        declareWithSupport(resolver, QStringLiteral("editor.bad"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, bad,
+                           [](const workbench::IResourceEditorInput &) { return false; });
+        CHECK_FALSE(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
+    }
+    {
+        // 用户已设关联 → 不冲突（基准 :787 associationsFromSetting.length === 0）。
+        configuration::ConfigurationService settings;
+        workbench::settings::ConfigurationService configuration(settings);
+        workbench::EditorResolverService resolver;
+        resolver.setConfigurationService(&configuration);
+        StubProvider a, b;
+        declareAndRegister(resolver, QStringLiteral("editor.a"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, a);
+        declareAndRegister(resolver, QStringLiteral("editor.b"), QStringLiteral("*.py"),
+                           workbench::EditorPriority::Default, b);
+        settings.setValue(QStringLiteral("workbench.editorAssociations"),
+                          QVariantMap{{QStringLiteral("*.py"), QStringLiteral("editor.a")}});
+        CHECK_FALSE(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
+    }
+}
+
+TEST_CASE("editorResolver.noBuiltinFallbackForDefault")
+{
+    // 纯一比一：association=="default" 但无 id=default 编辑器 → 返回空，不再回落 Builtin。
+    configuration::ConfigurationService settings;
+    workbench::settings::ConfigurationService configuration(settings);
+    workbench::EditorResolverService resolver;
+    resolver.setConfigurationService(&configuration);
+    StubProvider builtin;
+    declareAndRegister(resolver, QStringLiteral("editor.builtin"), QStringLiteral("*.py"),
+                       workbench::EditorPriority::Builtin, builtin);
+    settings.setValue(QStringLiteral("workbench.editorAssociations"),
+                      QVariantMap{{QStringLiteral("*.py"), QStringLiteral("default")}});
+    const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.py"));
+    CHECK(resolver.resolveEditor(ref).isEmpty());
+}

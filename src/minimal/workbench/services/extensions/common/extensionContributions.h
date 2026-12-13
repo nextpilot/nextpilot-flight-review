@@ -18,6 +18,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 // === contributes 契约数据结构（对位 VSCode platform/extensions/common/extensions.ts 的
 // IExtensionContributions / ICommand / IMenu / IView / IViewContainer / IColor / IWebviewEditor）===
 namespace nextpilot::plotscope::workbench {
@@ -217,6 +219,12 @@ struct IWebviewEditor
     QList<ContributedEditorSelector> selector;
     EditorPriority priority = EditorPriority::Default; // 对位 contributes.customEditors.priority
     QString owner;                                     // 声明者归属（parse 不填；declare 时写）
+
+    // 对位基准 RegisteredEditorOptions.canSupportResource（common/editorResolverService.ts:178）：
+    // 声明该编辑器是否能打开给定资源；空表示"全部支持"（基准省略即 assume everything）。
+    // 裁决阶段用它过滤候选（findMatchingEditors:676 / getDefaultEditorSelection:777,786 /
+    // findEditor:806），与 provider 创建阶段的 canOpen 是两个不同环节。
+    std::function<bool(const IResourceEditorInput &)> canSupportResource;
 };
 
 // IConfigurationPropertySchema / IConfigurationNode 已按 1:1 归位到基准

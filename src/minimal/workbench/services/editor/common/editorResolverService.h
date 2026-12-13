@@ -73,6 +73,11 @@ public:
     // 供 `Reopen Editor With...` 的候选列表。只回声明了 selector 且 provider 在位的条目。
     virtual QList<IWebviewEditor> getEditors(const IResourceEditorInput &ref) const = 0;
 
+    // 对位基准 `EditorMatches.conflictingDefault`（common/editorResolverService.ts:276，
+    // 判定 browser:787-789）：无用户关联、且 canSupportResource 放行后默认候选多于一个时 true。
+    // EditorService 打开资源后据此弹冲突提示（对位 doHandleConflictingDefaults:960-996）。
+    virtual bool hasConflictingDefault(const IResourceEditorInput &ref) const = 0;
+
     // 对位 `setEditorAssociation({ editorId, filePattern })`：把某个 glob 关联到编辑器
     // （editorId 传 "default" 表示退回内置）。写入用户层 `workbench.editorAssociations`。
     virtual bool setEditorAssociation(const QString &filePattern, const QString &editorId) = 0;

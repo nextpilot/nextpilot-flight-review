@@ -38,6 +38,7 @@ public:
     QString resolveEditor(const IResourceEditorInput &ref) const override;
     QString resolveEditor(const IResourceEditorInput &ref, const QString &forceViewType) const override;
     QList<IWebviewEditor> getEditors(const IResourceEditorInput &ref) const override;
+    bool hasConflictingDefault(const IResourceEditorInput &ref) const override;
     bool setEditorAssociation(const QString &filePattern, const QString &editorId) override;
     QString editorAssociationFor(const IResourceEditorInput &ref) const override;
 
@@ -57,6 +58,11 @@ private:
     static QString schemeOf(const IResourceEditorInput &ref);
     // 基准 globMatchesResource 的四类排除 scheme。
     static bool isGlobExcludedScheme(const QString &scheme);
+    // 声明的 canSupportResource 是否放行该资源（空=全支持）。对位基准
+    // findMatchingEditors:676 / getDefaultEditorSelection:777,786 / findEditor:806。
+    static bool canSupport(const IWebviewEditor &editor, const IResourceEditorInput &ref);
+    // 该声明是否命中资源且 provider 在位且 canSupportResource 放行（裁决阶段的统一入口）。
+    bool isCandidate(const IWebviewEditor &editor, const IResourceEditorInput &ref) const;
     // 默认裁决（无用户关联时）：对位基准 getDefaultEditorSelection（browser:753-796）。
     QString resolveWithoutAssociation(const IResourceEditorInput &ref) const;
     // 默认编辑器本体（id==default）：对位基准 resolveEditor:190 的兜底 getEditor(DEFAULT_EDITOR_ASSOCIATION.id)。

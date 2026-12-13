@@ -96,14 +96,12 @@ QString OpenWithEditorPicker::configureDefaultFor(IEditorResolverService *resolv
         return QString();
     // 对位基准 persistDefaultAssociation（:73-81）+ 命令层 associationId（内置写 "default"）。
     // 默认编辑器归位后 viewType 即 DEFAULT_EDITOR_ASSOCIATION.id，选中它时写入的 id 天然是 "default"。
+    // 纯一比一：只有 id==default 本体写 "default"，无 Builtin 档兼容。
     QString id = viewType;
     if (resolver->providerFor(viewType) != nullptr)
     {
         for (const auto &e : resolver->getEditors(ref))
-            // 内置默认编辑器（id==default）或 Builtin 档编辑器配置默认时，关联 id 都写 "default"
-            // （对位基准：default 关联代表内置默认，二者在写入侧等价）。
-            if (e.viewType == viewType &&
-                (e.viewType == QLatin1String(DEFAULT_EDITOR_ASSOCIATION.id) || e.priority == EditorPriority::Builtin))
+            if (e.viewType == viewType && e.viewType == QLatin1String(DEFAULT_EDITOR_ASSOCIATION.id))
             {
                 id = QString::fromLatin1(DEFAULT_EDITOR_ASSOCIATION.id);
                 break;

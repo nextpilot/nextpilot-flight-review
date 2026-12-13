@@ -4,7 +4,11 @@
 #include "workbench/browser/layout.h"
 #include "workbench/services/history/common/historyService.h"
 #include "workbench/services/themes/browser/workbenchThemeService.h"
+#include "platform/notification/common/notification.h"
+#include "platform/storage/common/storage.h"
 
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QMainWindow>
 
 namespace nextpilot::plotscope::workbench {
@@ -21,8 +25,10 @@ void trackOpened(const QString &viewType, const IResourceEditorInput &ref, QWidg
 }
 } // namespace
 
-EditorService::EditorService(IEditorResolverService &resolver, Layout *layout, EditorPart *editor, QMainWindow *window)
-    : m_resolver(resolver), m_layout(layout), m_editor(editor), m_window(window)
+EditorService::EditorService(IEditorResolverService &resolver, Layout *layout, EditorPart *editor, QMainWindow *window,
+                             notification::INotificationService *notifier, storage::IStorageService *storage)
+    : m_resolver(resolver), m_layout(layout), m_editor(editor), m_window(window), m_notifier(notifier),
+      m_storage(storage)
 {
 }
 
@@ -47,6 +53,9 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     CustomTextEditorProvider *provider = m_resolver.providerFor(viewType);
     if (provider == nullptr || !provider->canOpen(ref))
         return nullptr;
+
+    // 对位基准 resolveEditor:223-227：打开时若该资源存在冲突的默认编辑器，弹提示（只一次）。
+    handleConflictingDefault(ref, viewType);
 
     // 键带 viewType：输入归 provider，同一资源换 provider 不复用上一家的模型。
     const QString refKey = viewType + QLatin1Char('\n') + ref.resource + QLatin1Char('\n') + ref.mime;
@@ -110,6 +119,56 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     views.append(widget);
     trackOpened(viewType, ref, widget);
     return widget;
+}
+
+void EditorService::handleConflictingDefault(const IResourceEditorInput &ref, const QString &viewType)
+{
+    // 对位基准 doHandleConflictingDefaults（editorResolverService.ts:960-996）：
+    // 无冲突、无通知/存储服务、或用户已就当前编辑器做过选择 → 静默。
+    if (m_notifier == nullptr || m_storage == nullptr || viewType.isEmpty() || !m_resolver.hasConflictingDefault(ref))
+        return;
+
+    using namespace nextpilot::plotscope;
+    const QString storageKey = QStringLiteral("editorOverrideService.conflictingDefaults"); // 基准 :87
+    const int dot = ref.resource.lastIndexOf(QLatin1Char('.'));
+    const int slash = qMax(ref.resource.lastIndexOf(QLatin1Char('/')), ref.resource.lastIndexOf(QLatin1Char('\\')));
+    const QString globKey = QStringLiteral("*") + (dot > slash ? ref.resource.mid(dot) : QString()); // 基准 :967
+    QJsonObject stored = m_storage->getObject(storageKey, storage::StorageScope::Profile);
+    const auto keyIt = stored.constFind(globKey);
+    if (keyIt != stored.constEnd() && keyIt->isArray())
+    {
+        const QJsonArray chosen = keyIt->toArray();
+        for (const QJsonValue &v : chosen)
+            if (v.toString() == viewType)
+                return; // 已选过，不再问（基准 :976-978）
+    }
+
+    // 把当前全部候选写入存储表示"已就位选择过"；基准 writeCurrentEditorsToStorage（:969-973）。
+    // 值捕获 stored/globKey/storageKey/ref：prompt 与 onDidClose 是延迟回调，函数返回后
+    // 局部引用已析构，按引用捕获会悬挂（这是本仓同步承载基准异步 prompt 的关键差异）。
+    // 用局部 QJsonObject 拷贝再改，保持 lambda 的 operator() 为 const，才能装进 std::function。
+    const auto writeCurrent = [this, stored, globKey, storageKey, ref]() {
+        QJsonArray ids;
+        for (const auto &e : m_resolver.getEditors(ref))
+            ids.append(e.viewType);
+        QJsonObject next = stored;
+        next.insert(globKey, ids);
+        m_storage->store(storageKey, QJsonValue(next), storage::StorageScope::Profile);
+    };
+
+    notification::INotificationChoice configure;
+    configure.label = QStringLiteral("Configure Default");
+    configure.run = writeCurrent; // 承载差异：本仓无 _workbench.editor.configureDefaultEditor 命令，见对齐文档
+    notification::INotificationChoice keep;
+    keep.label = QStringLiteral("Keep %1").arg(viewType);
+    keep.run = writeCurrent; // 基准 :987-989
+
+    auto handle = m_notifier->prompt(notification::Severity::Warning,
+                                     QStringLiteral("There are multiple default editors available for the resource."),
+                                     {configure, keep});
+    // 基准 :991-995：关闭通知（点 X）也视为保留当前默认，写存储后不再问。
+    if (handle)
+        handle->onDidClose(writeCurrent);
 }
 
 QList<OpenedEditor> EditorService::openedEditors() const

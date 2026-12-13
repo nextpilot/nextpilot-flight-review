@@ -198,6 +198,19 @@ bool EditorResolverService::isGlobExcludedScheme(const QString &scheme)
            scheme.compare(QLatin1String("workspacetrust"), Qt::CaseInsensitive) == 0;
 }
 
+bool EditorResolverService::canSupport(const IWebviewEditor &editor, const IResourceEditorInput &ref)
+{
+    // 对位基准：options.canSupportResource 省略即 assume everything（common:176-178）。
+    return !editor.canSupportResource || editor.canSupportResource(ref);
+}
+
+bool EditorResolverService::isCandidate(const IWebviewEditor &editor, const IResourceEditorInput &ref) const
+{
+    // 裁决阶段候选的统一入口：provider 在位 + selector 命中 + canSupportResource 放行。
+    // 对位基准 findMatchingEditors:676-678（canSupportResource 过滤）与 canSupportResource 在三处的复用。
+    return providerFor(editor.viewType) != nullptr && selectorMatches(editor, ref) && canSupport(editor, ref);
+}
+
 bool EditorResolverService::selectorMatches(const IWebviewEditor &editor, const IResourceEditorInput &ref)
 {
     const QString scheme = schemeOf(ref);
@@ -280,7 +293,8 @@ QString EditorResolverService::resolveWithoutAssociation(const IResourceEditorIn
     QList<Hit> hits;
     for (const auto &e : m_editors)
     {
-        if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
+        // 候选须 provider 在位 + selector 命中 + canSupportResource 放行（基准 :676-678）。
+        if (!isCandidate(e, ref))
             continue;
         // 默认编辑器本体不参与默认裁决竞争（基准 :756 滤 DEFAULT_EDITOR_ASSOCIATION.id）。
         if (e.viewType == QLatin1String(kDefaultEditorId))
@@ -330,20 +344,13 @@ QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref) co
 
 QString EditorResolverService::defaultEditorFor(const IResourceEditorInput &ref) const
 {
-    // 首选默认编辑器本体（id==default，对位基准 getEditor(DEFAULT_EDITOR_ASSOCIATION.id)）。
-    const IWebviewEditor *builtinFallback = nullptr;
+    // 对位基准 getEditor(resource, DEFAULT_EDITOR_ASSOCIATION.id) → findEditor:798-808：
+    // 只取 id==default 的编辑器本体，且须 canSupportResource 放行（基准 :806）。
+    // 基准里默认编辑器恒注册，找不到即返回 undefined（ResolvedStatus.NONE），不做 Builtin 降级。
     for (const auto &e : m_editors)
-    {
-        if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
-            continue;
-        if (e.viewType == QLatin1String(kDefaultEditorId))
+        if (e.viewType == QLatin1String(kDefaultEditorId) && isCandidate(e, ref))
             return e.viewType;
-        // 基准里默认编辑器恒注册，故此降级分支基准不可达；本仓裸壳/合成场景可能没有默认编辑器，
-        // 保留旧的 Builtin 兜底语义，避免"退回默认"变成打不开。
-        if (e.priority == EditorPriority::Builtin && builtinFallback == nullptr)
-            builtinFallback = &e;
-    }
-    return builtinFallback != nullptr ? builtinFallback->viewType : QString();
+    return QString();
 }
 
 QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref, const QString &forceViewType) const
@@ -354,8 +361,9 @@ QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref, co
     // （对位 explicit 编辑器"仅显式强开/关联命中才生效"的语义）。
     if (providerFor(forceViewType) == nullptr)
         return QString();
+    // 对位基准 findEditor:806：显式 id 也须 canSupportResource 放行。
     for (const auto &e : m_editors)
-        if (e.viewType == forceViewType && selectorMatches(e, ref))
+        if (e.viewType == forceViewType && selectorMatches(e, ref) && canSupport(e, ref))
             return forceViewType;
     return QString();
 }
@@ -371,7 +379,8 @@ QList<IWebviewEditor> EditorResolverService::getEditors(const IResourceEditorInp
     bool hasExclusive = false;
     for (const auto &e : m_editors)
     {
-        if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
+        // 候选须 canSupportResource 放行（基准 getEditors → getEditorMatches → findMatchingEditors:676）。
+        if (!isCandidate(e, ref))
             continue;
         if (e.priority == EditorPriority::Exclusive)
             hasExclusive = true;
@@ -398,6 +407,31 @@ QList<IWebviewEditor> EditorResolverService::getEditors(const IResourceEditorInp
         return ra > rb;
     });
     return hits;
+}
+
+bool EditorResolverService::hasConflictingDefault(const IResourceEditorInput &ref) const
+{
+    // 对位基准 getDefaultEditorSelection:780-789：
+    // - 用户已有关联（associationsFromSetting 非空）→ 不冲突；
+    // - possibleEditors 已滤掉 default 本体（:756）、exclusive 与 canSupportResource 不放行（:782-786）；
+    // - 剩余多于一个 → conflictingDefault = true。
+    if (!editorAssociationFor(ref).isEmpty())
+        return false;
+    const int builtinRank = editorPriorityToRank(EditorPriority::Builtin);
+    int possible = 0;
+    for (const auto &e : m_editors)
+    {
+        if (!isCandidate(e, ref))
+            continue;
+        if (e.viewType == QLatin1String(kDefaultEditorId))
+            continue;
+        if (e.priority == EditorPriority::Exclusive)
+            continue;
+        if (editorPriorityToRank(e.priority) < builtinRank)
+            continue;
+        ++possible;
+    }
+    return possible > 1;
 }
 
 QList<IWebviewEditor> EditorResolverService::customEditorsOf(const QString &owner) const

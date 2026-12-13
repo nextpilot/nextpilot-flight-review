@@ -228,18 +228,21 @@ TEST_CASE("openWithPicker.configureWritesAssociation: 齿轮动作后写入 *.cs
 
     const auto result = picker.pick(csvRef(), {});
     CHECK(result.configuredDefault);
-    CHECK(f.resolver.editorAssociationFor(csvRef()) == QStringLiteral("default")); // 内置编辑器写 "default"
+    // 纯一比一：只有 id==default 本体写 "default"；齿轮选中的是 Builtin 档 workbench.editor.text，
+    // 它的 id 不是 default，故写入自身 viewType（基准里内置文本编辑器 id 本就是 default，无此档）。
+    CHECK(f.resolver.editorAssociationFor(csvRef()) == QStringLiteral("workbench.editor.text"));
 }
 
-TEST_CASE("openWithPicker.configureBuiltinWritesDefault: 内置编辑器写 default")
+TEST_CASE("openWithPicker.configureBuiltinWritesOwnViewType: 非默认 id 写自身 viewType")
 {
     (void)app();
     Fixture f;
-    // configureDefaultFor 直接指定 builtin viewType，应写 "default"。
+    // 纯一比一：configureDefaultFor 直接指定非 default 的 viewType 时写入自身 id，
+    // 不再因 Builtin 档而改写成 "default"（基准里只有 id==default 本体代表默认编辑器）。
     const QString pattern =
         OpenWithEditorPicker::configureDefaultFor(&f.resolver, csvRef(), QStringLiteral("workbench.editor.text"));
     CHECK(pattern == QStringLiteral("*.csv"));
-    CHECK(f.resolver.editorAssociationFor(csvRef()) == QStringLiteral("default"));
+    CHECK(f.resolver.editorAssociationFor(csvRef()) == QStringLiteral("workbench.editor.text"));
 }
 
 TEST_CASE("openWithPicker.cancelReturnsEmpty: Esc/隐藏返回空 viewType")

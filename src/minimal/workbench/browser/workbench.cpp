@@ -881,7 +881,8 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
                     return true;
                 return commands::contextKeyService().whenExpr(when).evaluate(commands::contextKeyService());
             });
-            m_editor = new EditorService(*resolver, m_layout.get(), m_parts.editor.get(), this);
+            m_editor = new EditorService(*resolver, m_layout.get(), m_parts.editor.get(), this, m_notificationService,
+                                         m_storageService);
             m_viewsService = m_views;
             m_editorService = m_editor;
             // Activity 声明读回面要在 rebuild 之前就位（containersIn("activitybar")）。
