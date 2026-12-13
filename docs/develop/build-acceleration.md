@@ -282,6 +282,34 @@ ccache --print-stats | grep -E "direct_cache_hit|preprocessed_cache_hit|cache_mi
 换源或调优先级只改对应 Tool 类的数组顺序，脚本无需改。
 pip 用户在 `pip.conf` 显式配过 index 时脚本不覆盖；apt 仅对 Ubuntu 生成临时源。
 
+### 增量构建目录过期：随机段错误 / LNK2019
+
+切分支、`git rebase`、`git reset --hard` 之后复用同一个 build 目录，ninja 偶尔不会把
+「头文件里结构体布局变了」传导到所有使用它的 TU。结果是二进制里混了一批按旧布局编出来的
+目标文件：轻微时链接报未定义符号，严重时运行期随机段错误（读坏 `QString` / `std::function`
+只字段即崩）。
+
+实测过一次（`cc6fc053` 给 `IWebviewEditor` 加 `canSupportResource` 字段之后）：
+
+| 现象                                                                            | 干净重建后 |
+| ------------------------------------------------------------------------------- | ---------- |
+| `openWithPicker.candidates` / `openDoesNotPersist` 两条用例 SegFault 1.2s       | 5/5 全过   |
+| `ps_test_editor_multiview` 链接失败：`LNK2019` 找不到 4 参 `EditorService` 构造 | 链接通过   |
+
+崩溃点落在 `EditorResolverService::declare` 里的一句结构体拷贝上，看着像空指针，实际是
+`doc.customEditors` 的元素按新布局解释、而 `declare` 所在的静态库成员还是旧布局。
+
+处置：**删掉 build 目录重建**，不要沿着崩溃栈去改代码。
+
+```bash
+rm -rf build            # Windows: 直接删或改名
+cmake --preset default && cmake --build --preset default
+```
+
+有 ccache 时这一步通常只有十几秒（见上文实测），比逐条排查"疑似空指针"快得多。
+判断依据：**同一份 main 上 CI 全绿、只有本机某个旧 build 目录崩**，且删目录重建即消失，
+就是这个问题，不是代码回归。别用改断言、删用例、`#ifdef` 的方式绕过去。
+
 ## 排查
 
 | 现象                                                         | 原因与处理                                                                                       |
@@ -293,3 +321,4 @@ pip 用户在 `pip.conf` 显式配过 index 时脚本不覆盖；apt 仅对 Ubun
 | `rcc: error while loading shared libraries: libQt6Core.so.6` | 跑构建时 `LD_LIBRARY_PATH` 没包含 Qt 的 lib 目录，与依赖镜像无关                                 |
 | `Could not find the Qt platform plugin "offscreen"`          | 同上，需额外设 `QT_QPA_PLATFORM_PLUGIN_PATH` 指向 Qt 的 `plugins/platforms`                      |
 | 哈希校验失败                                                 | 填的哈希与实际下载源不匹配。清空 `PS_DEPS_NANOARROW_SHA256` 或填入对应源的哈希                   |
+| 只有本机旧 build 目录崩 / 链接报未定义符号                   | 增量目录里混了旧布局的目标文件，删 build 目录重建（见「增量构建目录过期」）。别当代码回归查      |
