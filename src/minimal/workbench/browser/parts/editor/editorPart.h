@@ -152,10 +152,12 @@ private:
     // 在编辑器页签条右侧挂"拆分/更多"按钮（对位 VSCode editor group 的
     // editor actions：组级控件，不随当前 tab 变化）。ADS 只渲染当前激活 tab
     // 所属 dock 的 titleBarActions，故每个编辑器 dock 都要挂一份（幂等）。
-    // 在该 dock 上挂 ＋ 新建（owner 要求的自建增强，非基准对位）/ 拆分 / 更多三个标题栏动作（幂等）。
+    // 在该 dock 上挂拆分/更多标题栏动作（对位基准；走 setTitleBarActions，落在最右侧操作区）。
     void installEditorTitleActions(ads::CDockWidget *dock);
-    // 组 area 绑定后触发标题栏动作装配（＋/拆分/更多同走 setTitleBarActions 渲染）。
+    // 在页签右边插 ＋ 新建按钮（owner 要求的自建增强，非基准对位；幂等），并触发拆分/更多装配。
     void installNewTabButton(ads::CDockAreaWidget *area);
+    // 事件循环处理完 ADS 布局重建后，对所有有效组 area 幂等补插 ＋（对位 base 布局刷新时机）。
+    void ensureNewTabButtonsNow();
     // 在该组页签条上接右键 → editor/title/context（幂等）。
     void installTabContextMenu(ads::CDockAreaWidget *area);
     void watchTabClose(ads::CDockWidget *dock);

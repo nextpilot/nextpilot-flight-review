@@ -8,6 +8,7 @@
 
 #include <DockAreaWidget.h>
 #include <DockAreaTitleBar.h>
+#include <DockAreaTabBar.h>
 #include <DockManager.h>
 #include <DockWidget.h>
 
@@ -276,11 +277,20 @@ TEST_CASE("test dock placement guards")
     check(editorTab->features().testFlag(ads::CDockWidget::DockWidgetDeleteOnClose), "editor tab deleted on close");
 
     // 编辑器标签栏右侧：owner 要求的 ＋ 新建按钮（自建增强）+ 对位基准的拆分/更多两项。
+    // ＋ 由事件循环末尾补插（ADS 布局重建后），先跑一轮事件循环再断言。
+    QCoreApplication::processEvents();
     ads::CDockAreaWidget *editorArea = part.activeGroupArea();
     QToolButton *newTabButton =
         editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.newTabButton"))
                    : nullptr;
     check(newTabButton != nullptr, "editor tab bar shows the new-editor (+) button");
+    // ＋ 必须紧跟页签右边，而不是跟拆分/更多一起待在最右侧操作区。
+    if (editorArea && newTabButton)
+    {
+        ads::CDockAreaTitleBar *tb = editorArea->titleBar();
+        check(tb->indexOf(newTabButton) == tb->indexOf(tb->tabBar()) + 1,
+              "new-editor (+) button sits immediately right of the tab bar");
+    }
     int newEditorRequests = 0;
     part.setNewEditorHandler([&newEditorRequests]() { ++newEditorRequests; });
     if (newTabButton)
@@ -290,6 +300,9 @@ TEST_CASE("test dock placement guards")
         editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.splitButton"))
                    : nullptr;
     check(splitButton != nullptr, "editor tab bar shows the split-editor button");
+    if (editorArea && newTabButton && splitButton)
+        check(editorArea->titleBar()->indexOf(newTabButton) < editorArea->titleBar()->indexOf(splitButton),
+              "new-editor (+) button is left of the fixed right-side actions");
     QToolButton *moreButton =
         editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.moreButton")) : nullptr;
     check(moreButton != nullptr, "editor tab bar shows the more-actions button");

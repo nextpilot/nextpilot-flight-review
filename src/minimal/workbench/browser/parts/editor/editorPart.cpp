@@ -204,9 +204,10 @@ void EditorPart::bindGroupArea(EditorGroupView &group, ads::CDockAreaWidget *are
 
 void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
 {
-    // 编辑器标签栏右侧 controls（从左到右）：新建（＋）→ 拆分编辑器 → 更多操作（...）。
-    // 其中 ＋ 是 owner 明确要求的自建增强（方便新建）；VSCode 1.148 默认无此按钮，
-    // 其新建入口在标签页列表末尾。拆分/更多对位基准 editor title 右侧的 editor actions。
+    // 编辑器标签栏右侧固定操作区（从左到右）：拆分编辑器 → 更多操作（...）。
+    // 对位基准 editor title 右侧的 editor actions。新建（＋）不在此列——它是 owner
+    // 明确要求的自建增强，紧跟在页签右边（由 installNewTabButton 插到 tabBar 之后），
+    // 而非固定在最右侧操作区。VSCode 1.148 默认也无此按钮，新建入口在标签页列表末尾。
     // 基准里这组控件挂在 editor tabs 容器（EditorTabsControl.editorActionsToolbar）
     // 上，是编辑器组级控件，不随当前 tab 变化。ADS 没有组级动作入口，只有
     // CDockWidget::setTitleBarActions()，且只渲染当前激活 tab 所属 dock 的动作
@@ -227,13 +228,6 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
         return action;
     };
 
-    // 新建（＋）：owner 要求的自建增强，点击开一份新文档（组合根执行 newUntitledEditor）。
-    // 与拆分/更多同走 titleBarActions 渲染，ADS 才会把它画在页签栏固定操作区（"... "之前）。
-    auto *newTab = makeAction(QStringLiteral("ps.editor.newTabButton"), QString(),
-                              QIcon(QStringLiteral(":/icons/plus.svg")), QStringLiteral("新建编辑器"), [this]() {
-                                  if (m_newEditorHandler)
-                                      m_newEditorHandler();
-                              });
     // 拆分（Split Editor）：对位 VSCode codicon splitHorizontal（竖向分屏方框）。
     auto *split = makeAction(QStringLiteral("ps.editor.splitButton"), QString(),
                              QIcon(QStringLiteral(":/icons/editorSplit.svg")), QStringLiteral("拆分编辑器"), [this]() {
@@ -253,13 +247,50 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                                 const QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, dock->y() + 24));
                                 m_contextMenuHandler(pos, -1);
                             });
-    dock->setTitleBarActions(QList<QAction *>{newTab, split, more});
+    dock->setTitleBarActions(QList<QAction *>{split, more});
+}
+
+void EditorPart::ensureNewTabButtonsNow()
+{
+    // 页签右边的「＋」新建编辑器按钮：owner 明确要求的自建增强（方便新建）。
+    // VSCode 1.148 默认无此按钮（新建入口在标签页列表末尾），故不属对位项，按自建
+    // 增强如实登记，不伪装成基准行为。点击交给组合根注入的 handler（newUntitledEditor）。
+    for (auto &group : m_groups)
+    {
+        ads::CDockAreaWidget *area = group.area.data();
+        ads::CDockAreaTitleBar *titleBar = area ? area->titleBar() : nullptr;
+        ads::CDockAreaTabBar *tabBar = titleBar ? titleBar->tabBar() : nullptr;
+        if (!tabBar || titleBar->findChild<QToolButton *>(QStringLiteral("ps.editor.newTabButton")))
+            continue;
+        auto *button = new QToolButton(titleBar);
+        button->setObjectName(QStringLiteral("ps.editor.newTabButton"));
+        button->setAutoRaise(true);
+        button->setIcon(QIcon(QStringLiteral(":/icons/plus.svg")));
+        button->setToolTip(QStringLiteral("新建编辑器"));
+        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        // 紧跟页签右边：ADS 布局末段是 [Spacer][TabBar]，插到 indexOf(tabBar)+1 即落在
+        // 页签列表之后；拆分/更多走 titleBarActions，渲染在最右侧操作区，不受影响。
+        titleBar->insertWidget(titleBar->indexOf(tabBar) + 1, button);
+        m_connections.append(QObject::connect(button, &QToolButton::clicked, button, [this]() {
+            if (m_newEditorHandler)
+                m_newEditorHandler();
+        }));
+    }
 }
 
 void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
 {
-    // ＋ 与拆分/更多一起挂在 titleBarActions 上（见 installEditorTitleActions）：
-    // ADS 只在 currentDockWidget 存在时渲染这些动作，故组 area 绑定后统一触发装配。
+    // ADS 在事件循环里处理 addDockWidget/setDockAreaFlag 时会重建 titleBar 的 layout，
+    // 同步插入的按钮会被清掉。故排到事件循环末尾，从 m_groups 取当前有效 area 补插。
+    QTimer::singleShot(0, m_dock, [this]() { ensureNewTabButtonsNow(); });
+    // titleBar 重建后新页签加入时补插（用 property 保证每个 tabBar 只接一次）。
+    ads::CDockAreaTabBar *tabBar = area ? (area->titleBar() ? area->titleBar()->tabBar() : nullptr) : nullptr;
+    if (tabBar && !tabBar->property("ps.editor.newTabWatch").toBool())
+    {
+        tabBar->setProperty("ps.editor.newTabWatch", true);
+        m_connections.append(
+            QObject::connect(tabBar, &ads::CDockAreaTabBar::tabOpened, tabBar, [this]() { ensureNewTabButtonsNow(); }));
+    }
     installEditorTitleActions(area ? area->currentDockWidget() : nullptr);
 }
 
@@ -422,6 +453,10 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
             m_editorDock = dock;
             m_content = content;
         }
+        // ADS 在空 area 被摘走后会新建一条 area/titleBar：原绑在其上的 ＋ 与右键
+        // 一并销毁。新 area 不经过 bindGroupArea，故在此补装（二者幂等）。
+        installNewTabButton(rebuilt);
+        installTabContextMenu(rebuilt);
         watchTabClose(dock);
         syncModelOpen(index, dock, input);
         return dock;
@@ -454,6 +489,9 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         group.empty = false;
         if (index == 0)
             m_content = content;
+        // 占位换本体时 titleBar 可能被 ADS 刷新，补装 ＋（幂等）。
+        if (auto *area = dock->dockAreaWidget())
+            installNewTabButton(area);
         // 组内首个内容同样要监听关闭：分裂组的唯一页签关掉后，整组要回收。
         watchTabClose(dock);
         syncModelOpen(index, dock, input);
@@ -462,7 +500,10 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
 
     ads::CDockWidget *dock = newDock(content, title, icon, true);
     if (auto *area = group.area.data())
+    {
         m_dock->addDockWidgetTabToArea(dock, area);
+        installNewTabButton(area); // 新页签加入后补装 ＋（幂等）
+    }
     watchTabClose(dock);
     syncModelOpen(index, dock, input);
     return dock;
