@@ -4,6 +4,7 @@
 #include <QWidget>
 
 class QFileSystemModel;
+class QIdentityProxyModel;
 class QTreeView;
 
 namespace nextpilot::plotscope::workbench {
@@ -34,6 +35,7 @@ private:
     nextpilot::plotscope::workbench::Workbench &m_workbench;
     QString m_rootPath;
     QFileSystemModel *m_model = nullptr;
+    QIdentityProxyModel *m_iconProxy = nullptr; // DecorationRole → Seti 文件图标（对齐 VSCode 文件树）
     QTreeView *m_tree = nullptr;
 };
 

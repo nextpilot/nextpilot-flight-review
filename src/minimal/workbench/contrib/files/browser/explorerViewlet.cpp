@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QHeaderView>
+#include <QIdentityProxyModel>
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QPainter>
@@ -72,6 +73,34 @@ protected:
     }
 };
 
+// 文件树 Seti 图标（对位 VSCode getIconClasses → fileIconTheme 的 DecorationRole）：
+// QFileSystemModel 的原生 DecorationRole 走系统主题图标，不认 Seti；用 identity 代理只覆盖
+// 第 0 列的 DecorationRole，从 WorkbenchThemeService::fileIconFor 取 Seti 彩色图标（纯路径口径，
+// 与基准无 languageService 时一致）。目录不套文件图标，保留 QFileSystemModel 的目录图标。
+// 主题切换：fileIconFor 按 activeTheme 选 light/dark 资源，themeChanged 时发 dataChanged 让树重绘。
+class FileIconProxyModel final : public QIdentityProxyModel
+{
+public:
+    explicit FileIconProxyModel(QObject *parent = nullptr) : QIdentityProxyModel(parent) {}
+
+    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
+    {
+        if (role == Qt::DecorationRole && index.isValid() && index.column() == 0)
+        {
+            const auto *fs = qobject_cast<const QFileSystemModel *>(sourceModel());
+            if (fs && !fs->isDir(index))
+                return WorkbenchThemeService::fileIconFor(fs->filePath(index));
+        }
+        return QIdentityProxyModel::data(index, role);
+    }
+
+    void refreshIcons()
+    {
+        if (rowCount() > 0)
+            Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), {Qt::DecorationRole});
+    }
+};
+
 } // namespace
 
 ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QString rootPath, QWidget *parent)
@@ -95,10 +124,14 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     m_model->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot);
     m_model->setRootPath(m_rootPath);
 
+    // Seti 文件图标代理：树显示 proxy 的装饰角色（彩色文件图标），数据/结构仍来自 m_model。
+    m_iconProxy = new FileIconProxyModel(this);
+    m_iconProxy->setSourceModel(m_model);
+
     m_tree = new ExplorerTreeView(this);
     m_tree->setObjectName(QStringLiteral("fileExplorer.tree"));
-    m_tree->setModel(m_model);
-    m_tree->setRootIndex(m_model->index(m_rootPath));
+    m_tree->setModel(m_iconProxy);
+    m_tree->setRootIndex(m_iconProxy->mapFromSource(m_model->index(m_rootPath)));
     m_tree->setHeaderHidden(true);
     m_tree->setSortingEnabled(true);
     m_tree->sortByColumn(0, Qt::AscendingOrder);
@@ -127,17 +160,25 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(m_tree);
 
-    connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex &index) {
+    connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex &proxyIndex) {
+        // 树显示的是 Seti 图标代理，业务 index 需映射回 QFileSystemModel。
+        const QModelIndex index = m_iconProxy->mapToSource(proxyIndex);
         if (!index.isValid() || m_model->isDir(index))
             return;
         openFile(m_model->filePath(index));
     });
+
+    // 换肤时 Seti 图标在 light/dark 资源间切换（对位基准文件图标主题跟随 color theme）。
+    if (auto *theme = m_workbench.themeManager())
+        connect(theme, &WorkbenchThemeService::themeChanged, this,
+                [this]() { static_cast<FileIconProxyModel *>(m_iconProxy)->refreshIcons(); });
 }
 
 void ExplorerViewPaneContainer::onCustomContextMenu(const QPoint &pos)
 {
     // 对位基准 fileActions.contribution.ts：文件树右键按 explorer/context（不透明 MenuId）渲染。
-    const QModelIndex index = m_tree->indexAt(pos);
+    const QModelIndex proxyIndex = m_tree->indexAt(pos);
+    const QModelIndex index = m_iconProxy->mapToSource(proxyIndex);
     const QString path = index.isValid() ? m_model->filePath(index) : QString();
     auto &ctx = commands::contextKeyService();
     // 绑定上下文键（对位基准 files.ts:44-55 的 Explorer*Context，逐字照抄键名）。
