@@ -269,12 +269,17 @@ TEST_CASE("test minimal workbench")
                 hasReadableTitle = true;
         CHECK(hasReadableTitle);
 
-        // G3 搜索过滤语法（对位 VSCode parseQuery）：@id: 按 key 子串。
+        // G3 搜索过滤语法（对位 VSCode parseQuery / matchesAnyId）：@id: 精确匹配 key，
+        // 或以 '*' 结尾做前缀通配（W53 组1 从旧的子串语义改为基准语义）。
         editor->clearFilters(); // 先清掉 focusSection 留下的聚焦过滤
         const int totalBefore = editor->visibleSettingCount();
-        editor->setSearch(QStringLiteral("@id:theme"));
+        editor->setSearch(QStringLiteral("@id:app/theme")); // 精确命中
         CHECK(editor->visibleSettingCount() == 1);
         CHECK(editor->resultCountText().startsWith(QStringLiteral("1 ")));
+        editor->setSearch(QStringLiteral("@id:theme")); // 子串不再命中（基准要求精确/通配）
+        CHECK(editor->visibleSettingCount() == 0);
+        editor->setSearch(QStringLiteral("@id:app/*")); // 前缀通配命中 app/theme
+        CHECK(editor->visibleSettingCount() >= 1);
         // G1 无结果提示 + 清除过滤器：搜不到时零行，清除后恢复。
         editor->setSearch(QStringLiteral("绝对不存在的键xyz"));
         CHECK(editor->visibleSettingCount() == 0);

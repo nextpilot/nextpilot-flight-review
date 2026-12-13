@@ -267,6 +267,29 @@ IExtensionContributions settingsContributes()
         doc.configurations.append(node);
     }
 
+    // workbench.settings.settingsSearchTocBehavior（对位基准 preferencesContribution.ts:124）：
+    // 搜索时 TOC 行为 hide/filter，默认 hide。由 SettingsEditorWidget::rebuild 读取。
+    {
+        IConfigurationNode node;
+        node.id = QStringLiteral("settings.search");
+        node.title = QStringLiteral("设置搜索");
+        node.order = 1;
+
+        IConfigurationPropertySchema tocBehavior;
+        tocBehavior.key = QStringLiteral("workbench.settings.settingsSearchTocBehavior");
+        tocBehavior.type = QStringLiteral("string");
+        tocBehavior.defaultValue = QStringLiteral("hide");
+        tocBehavior.scope = QStringLiteral("window");
+        tocBehavior.enumValues = {QStringLiteral("hide"), QStringLiteral("filter")};
+        tocBehavior.enumDescriptions = {QStringLiteral("搜索时隐藏目录。"),
+                                        QStringLiteral("搜索时只保留含命中设置的目录分类。")};
+        tocBehavior.description =
+            QStringLiteral("控制搜索时设置页目录的显示行为。在设置页内修改后，下次修改搜索词时生效。");
+        node.properties.append(tocBehavior);
+
+        doc.configurations.append(node);
+    }
+
     return doc;
 }
 

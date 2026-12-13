@@ -39,6 +39,7 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "workbench/common/editor/editorInput.h"
+#include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
 
 #include <QHash>
 #include <QJsonValue>
@@ -93,6 +94,15 @@ public:
     void clearFilters();
     // 当前是否处于「无结果」态（可见行 0 且属性集非空），供测试断言空态提示。
     bool hasNoResults() const;
+    // W53 测试探针：搜索时 TOC 是否可见（对位 settingsSearchTocBehavior hide/filter）。
+    bool isTocVisibleForTest() const;
+    // W53 测试探针：某键控件的校验态（invalid + 错误文案）。对位 renderValidations。
+    struct ValidationStateForTest
+    {
+        bool invalid = false;
+        QString message;
+    };
+    ValidationStateForTest validationStateForTest(const QString &key) const;
     // 顶栏 User/工作区分段 tab 当前选中的写入层（对位 VSCode settingsTarget）。
     // User=写 user 层；Workspace=写 workspace 层。控件改动经此层写入。
     void setSettingsTarget(ConfigurationTarget target);
@@ -100,20 +110,20 @@ public:
 
 private:
     // 搜索查询解析结果，对位 VSCode settingsTreeModels.ts 的 IParsedQuery。
-    struct ParsedQuery
-    {
-        bool modified = false; // @modified
-        QString idFilter;      // @id:xxx（按 key 子串）
-        QString tagFilter;     // @tag:xxx（按 category 子串）
-        QString text;          // 去掉前缀后的自由文本
-    };
+    // 解析逻辑抽到纯逻辑层 settingsSearchQuery.h（可 headless 单测）；此处用别名承接。
+    using ParsedQuery = ParsedSettingsQuery;
     static ParsedQuery parseSearchQuery(const QString &raw);
     void buildToc();                   // 构建分层目录树（全部 → 配置组 → category）
     void rebuild();                    // 按目录选择 + 搜索 + Modified 过滤重建属性表
     void resetFiltersWithoutRebuild(); // 清搜索与目录且不触发中间态 rebuild
     void rebuildJson();                // 重建 JSON 视图文本
     bool matchesFilter(const IConfigurationPropertySchema &prop, const ParsedQuery &query) const;
+    // 对位 VSCode renderValidations：为 string/number 控件接校验，非法时红框 + 行内错误文案。
+    // 返回承载控件与错误标签的容器（错误标签初始隐藏）。
+    QWidget *wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row);
     bool isModified(const QString &key) const;
+    // H：该键是否在任一写入层被显式设置（对位基准 inspect 的 user/workspace/document 层 set 标记）。
+    bool isExplicitlySet(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 
     IConfigurationService *m_svc = nullptr;
@@ -124,6 +134,8 @@ private:
     QLineEdit *m_search = nullptr;
     QLabel *m_countLabel = nullptr; // 结果计数徽章（N Settings Found，空时隐藏）
     bool m_modifiedOnly = false;    // filter 下拉里的 Modified 开关（对位 @modified）
+    bool m_searchActive = false;    // 本次 rebuild 是否有搜索查询（对位 hideTocForSearch：搜索时 TOC/focus 不参与交集）
+    QString m_tocBehavior;          // workbench.settings.settingsSearchTocBehavior：hide(默认)/filter
     QTreeWidget *m_toc = nullptr;   // 分层目录树（全部 → 配置组 → category）
     QScrollArea *m_scroll = nullptr;
     QPlainTextEdit *m_jsonView = nullptr;

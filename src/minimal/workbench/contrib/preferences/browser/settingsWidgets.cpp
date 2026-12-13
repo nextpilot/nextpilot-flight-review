@@ -6,6 +6,7 @@
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
 #include "platform/configuration/common/configurationRegistry.h" // parseScope / storageLayerFor
+#include "platform/configuration/common/preferencesValidation.h" // PreferenceValidator（A 校验）
 
 #include <QApplication>
 #include <QCheckBox>
@@ -95,36 +96,9 @@ bool hasOverrideElsewhere(IConfigurationService *svc, const QString &key, Config
 
 SettingsEditorWidget::ParsedQuery SettingsEditorWidget::parseSearchQuery(const QString &raw)
 {
-    // 对位 VSCode settingsTreeModels.ts::parseQuery：识别 @modified / @id: / @tag: 前缀，
-    // 其余作为自由文本。前缀可按空格分隔任意组合；支持引号包裹带空格值。
-    ParsedQuery out;
-    QString rest;
-    const int n = raw.size();
-    for (int i = 0; i < n;)
-    {
-        while (i < n && raw.at(i).isSpace())
-            ++i;
-        if (i >= n)
-            break;
-        const int start = i;
-        while (i < n && !raw.at(i).isSpace())
-            ++i;
-        const QString token = raw.mid(start, i - start);
-        if (token == QStringLiteral("@modified"))
-            out.modified = true;
-        else if (token.startsWith(QStringLiteral("@id:")))
-            out.idFilter = token.mid(4);
-        else if (token.startsWith(QStringLiteral("@tag:")))
-            out.tagFilter = token.mid(5);
-        else
-        {
-            if (!rest.isEmpty())
-                rest += QLatin1Char(' ');
-            rest += token;
-        }
-    }
-    out.text = rest;
-    return out;
+    // 委托纯逻辑层（settingsSearchQuery.h）：逐字对位 VSCode parseQuery 五前缀正则 +
+    // 引号包裹 + 逗号分隔 + @modified。UI 与逻辑共用同一实现，逻辑层可 headless 单测。
+    return parseSettingsQuery(raw);
 }
 
 SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
@@ -352,6 +326,30 @@ void SettingsEditorWidget::clearFilters()
 
 bool SettingsEditorWidget::hasNoResults() const { return m_totalSettingCount > 0 && visibleSettingCount() == 0; }
 
+bool SettingsEditorWidget::isTocVisibleForTest() const { return m_toc && !m_toc->isHidden(); }
+
+SettingsEditorWidget::ValidationStateForTest SettingsEditorWidget::validationStateForTest(const QString &key) const
+{
+    ValidationStateForTest out;
+    for (const Row &r : m_rows)
+    {
+        if (r.key != key || !r.widget)
+            continue;
+        // 错误标签是 validationError objectName；invalid 标志在输入控件 property("invalid")。
+        if (auto *err = r.widget->findChild<QLabel *>(QStringLiteral("settings.validationError")))
+            out.message = err->text();
+        const auto edits = r.widget->findChildren<QWidget *>();
+        for (QWidget *w : edits)
+            if (w->property("invalid").toBool())
+            {
+                out.invalid = true;
+                break;
+            }
+        break;
+    }
+    return out;
+}
+
 int SettingsEditorWidget::visibleSettingCount() const
 {
     int n = 0;
@@ -482,6 +480,12 @@ bool SettingsEditorWidget::isModified(const QString &key) const
     return ins.user.set || ins.workspace.set || ins.document.set;
 }
 
+bool SettingsEditorWidget::isExplicitlySet(const QString &key) const
+{
+    // 与 isModified 同一语义（任一层显式设值）；H 用它决定控件填生效值还是默认值占位。
+    return isModified(key);
+}
+
 QString SettingsEditorWidget::firstSetLayer(const QString &key) const
 {
     const auto ins = m_svc->inspect(key);
@@ -498,38 +502,173 @@ QString SettingsEditorWidget::firstSetLayer(const QString &key) const
     return QStringLiteral("默认");
 }
 
+namespace {
+
+// 对位 settingsTreeModels.ts matchesAnyId：精确命中或以 '.' 通配结尾的前缀命中。
+// 基准是精确匹配（非子串），本仓逐字对位。
+bool idFilterMatches(const QStringList &filters, const QString &key)
+{
+    if (filters.isEmpty())
+        return true;
+    if (filters.contains(key))
+        return true;
+    for (const QString &filter : filters)
+        if (filter.endsWith(QLatin1Char('*')) && key.startsWith(filter.chopped(1)))
+            return true;
+    return false;
+}
+
+// 自由文本按整词子串匹配（对位 settingMatches 的 escapeRegExp + '*'→'.*'，本仓用 contains 承载）。
+bool anyContains(const QStringList &fields, const QString &needle)
+{
+    for (const QString &f : fields)
+        if (f.contains(needle, Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
+} // namespace
+
+QWidget *SettingsEditorWidget::wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row)
+{
+    // 对位 VSCode settingsTree.ts renderValidations：仅 string/number 需要值校验（bool/enum
+    // 由控件自身约束）。用容器把控件与行内错误标签竖排；错误标签初始隐藏。
+    const bool needValidation = prop.type == QLatin1String("string") || prop.type == QLatin1String("number");
+    if (!needValidation)
+        return ctl;
+
+    auto *host = new QWidget(row);
+    auto *lay = new QVBoxLayout(host);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(2);
+    lay->addWidget(ctl);
+
+    auto *errLabel = new QLabel(host);
+    errLabel->setObjectName(QStringLiteral("settings.validationError"));
+    errLabel->setStyleSheet(QStringLiteral("color: #f14c4c; font-size: 11px;"));
+    errLabel->setWordWrap(true);
+    errLabel->setVisible(false);
+    lay->addWidget(errLabel);
+
+    const nextpilot::plotscope::configuration::PreferenceValidator validator(prop);
+    // 对位 invalid-input 语义：property("invalid") 驱动红框 QSS。
+    ctl->setStyleSheet(QStringLiteral("[invalid=\"true\"]{border:1px solid #f14c4c;}"));
+    auto apply = [ctl, errLabel, validator](const QJsonValue &value) {
+        const QString err = validator.validate(value);
+        ctl->setProperty("invalid", err.isEmpty() ? false : true);
+        ctl->style()->unpolish(ctl);
+        ctl->style()->polish(ctl);
+        errLabel->setText(err);
+        errLabel->setVisible(!err.isEmpty());
+    };
+
+    if (auto *edit = qobject_cast<QLineEdit *>(ctl))
+    {
+        connect(edit, &QLineEdit::textEdited, this, [apply](const QString &v) { apply(QJsonValue(v)); });
+        // 代码写入的初值（可能越界/不合 pattern）也要显示错误，而非静默。
+        apply(QJsonValue(edit->text()));
+    }
+    else if (auto *spin = qobject_cast<QDoubleSpinBox *>(ctl))
+    {
+        // QDoubleSpinBox 的 min/max 会钳制用户输入：此处校验的是当前生效值，
+        // 覆盖"代码写入超范围值"路径（基准要求显示错误、不静默钳制）。
+        apply(QJsonValue(spin->value()));
+    }
+    return host;
+}
+
 bool SettingsEditorWidget::matchesFilter(const IConfigurationPropertySchema &prop, const ParsedQuery &query) const
 {
-    // 目录过滤（分层树）：选中节点在 UserRole 带其覆盖的 key 集合；空集合 = 「全部」不过滤。
-    if (QTreeWidgetItem *sel = m_toc->currentItem())
+    // 对位 VSCode：搜索生效时 TOC/分组选择不再与搜索叠加取交集（settingsEditor2.ts:2263
+    // hideTocForSearch 语义）。无搜索时才按目录树 / focus 节点过滤。
+    if (!m_searchActive)
     {
-        const QStringList keys = sel->data(0, Qt::UserRole).toStringList();
-        if (!keys.isEmpty() && !keys.contains(prop.key))
+        if (QTreeWidgetItem *sel = m_toc->currentItem())
+        {
+            const QStringList keys = sel->data(0, Qt::UserRole).toStringList();
+            if (!keys.isEmpty() && !keys.contains(prop.key))
+                return false;
+        }
+        if (!m_focusKeys.isEmpty())
+        {
+            if (!m_focusKeys.contains(prop.key))
+                return false;
+        }
+        else if (!m_focusCategory.isEmpty() && prop.category != m_focusCategory)
             return false;
     }
-    // 分组聚焦：有 key 集合时按精确 key（组内无 category 也成立）；否则按 category。
-    if (!m_focusKeys.isEmpty())
+
+    // @id: 精确 / 通配（对位 matchesAnyId）。
+    if (!idFilterMatches(query.idFilters, prop.key))
+        return false;
+
+    // @tag: → category（本仓无独立 tags 声明面，category 即 tag 位，issue §④-B）。
+    // 逐 tag 独立匹配：任一 tag 命中即可（对位基准 .some）。
+    if (!query.tags.isEmpty())
     {
-        if (!m_focusKeys.contains(prop.key))
+        bool hit = false;
+        for (const QString &tag : query.tags)
+            if (prop.category.contains(tag, Qt::CaseInsensitive))
+            {
+                hit = true;
+                break;
+            }
+        if (!hit)
             return false;
     }
-    else if (!m_focusCategory.isEmpty() && prop.category != m_focusCategory)
+
+    // @ext: → owner 扩展 id（无扩展 id 时按 owner 名，issue §④-B）；本仓 owner title 承载。
+    if (!query.extensionFilters.isEmpty())
+    {
+        const QString owner = m_ownerTitleByKey.value(prop.key);
+        bool hit = false;
+        for (const QString &ext : query.extensionFilters)
+            if (!owner.isEmpty() && owner.contains(ext, Qt::CaseInsensitive))
+            {
+                hit = true;
+                break;
+            }
+        if (!hit)
+            return false;
+    }
+
+    // @feature: → key 前缀 feature.（本仓无 feature 声明面，issue §④-B）；无命中即空集。
+    if (!query.featureFilters.isEmpty())
+    {
+        bool hit = false;
+        for (const QString &feat : query.featureFilters)
+            if (prop.key.startsWith(QStringLiteral("feature.") + feat, Qt::CaseInsensitive))
+            {
+                hit = true;
+                break;
+            }
+        if (!hit)
+            return false;
+    }
+
+    // @lang: → languageId。设置项非文件，本仓以 key 中的语言 id 子串承载（如 editor.*.python），
+    // 无对应语言设置即空集——如实按 key 匹配，不静默忽略前缀。
+    if (!query.languageFilter.isEmpty() && !prop.key.contains(query.languageFilter, Qt::CaseInsensitive))
         return false;
-    // 搜索语法（对位 VSCode parseQuery）：@id: 按 key 子串、@tag: 按 category 子串、
-    // @modified 只看改过的项；其余自由文本仍按 key + description 子串匹配。
-    if (!query.idFilter.isEmpty() && !prop.key.contains(query.idFilter, Qt::CaseInsensitive))
-        return false;
-    if (!query.tagFilter.isEmpty() && !prop.category.contains(query.tagFilter, Qt::CaseInsensitive))
-        return false;
+
+    // @modified 只看改过的项。
     if (query.modified && !m_modifiedByKey.value(prop.key, false))
         return false;
-    if (!query.text.isEmpty())
+
+    // 自由文本：扩展匹配面（D）—— key / category / description / markdownDescription /
+    // enumValues / enumDescriptions / owner title；布尔语义 true/false + on/off。
+    if (!query.query.isEmpty())
     {
-        const QString hay =
-            (prop.key + QLatin1Char(' ') + prop.description + QLatin1Char(' ') + prop.markdownDescription).toLower();
-        if (!hay.contains(query.text.toLower()))
+        QStringList hay = {prop.key, prop.category, prop.description, prop.markdownDescription};
+        hay.append(prop.enumValues);
+        hay.append(prop.enumDescriptions);
+        hay.append(m_ownerTitleByKey.value(prop.key));
+        if (prop.type == QLatin1String("boolean"))
+            hay.append({QStringLiteral("true"), QStringLiteral("false"), QStringLiteral("on"), QStringLiteral("off")});
+        if (!anyContains(hay, query.query))
             return false;
     }
+
     // Modified 过滤（filter 下拉的 Modified 项，与 @modified 语法叠加取交集）。
     if (m_modifiedOnly && !m_modifiedByKey.value(prop.key, false))
         return false;
@@ -565,6 +704,16 @@ void SettingsEditorWidget::rebuild()
     };
     const auto configs = m_svc->configurations();
     const ParsedQuery query = parseSearchQuery(m_search->text()); // 一次解析，逐行复用
+    // 搜索是否生效（自由文本或任一前缀）：对位 settingsEditor2.ts hideTocForSearch。
+    const bool hasSearch = !query.query.isEmpty() || !query.idFilters.isEmpty() || !query.tags.isEmpty() ||
+                           !query.extensionFilters.isEmpty() || !query.featureFilters.isEmpty() ||
+                           !query.languageFilter.isEmpty() || query.modified;
+    m_searchActive = hasSearch;
+    // 读 TOC 行为配置（对位 SEARCH_TOC_BEHAVIOR_KEY，默认 hide）。
+    const QJsonValue tocCfg = m_svc->getValue(QStringLiteral("workbench.settings.settingsSearchTocBehavior"));
+    m_tocBehavior = tocCfg.isString() ? tocCfg.toString() : QStringLiteral("hide");
+    // hide：搜索时隐藏 TOC；filter：保留 TOC（节点裁剪由 buildToc 的搜索态承载）。
+    m_toc->setVisible(!(hasSearch && m_tocBehavior == QLatin1String("hide")));
     m_ownerTitleByKey.clear();
     m_modifiedByKey.clear();
     QList<Entry> entries;
@@ -701,12 +850,20 @@ void SettingsEditorWidget::rebuild()
             else // string（含缺省类型）→ 输入框
             {
                 auto *edit = new QLineEdit(row);
-                edit->setText(cur.toString());
+                edit->setObjectName(QStringLiteral("settings.rowEdit"));
+                // H 默认值表达：未显式设置时把 defaultValue 作为占位灰显，text 留空；
+                // 用户一旦输入才成为显式值（对位 settingsTree.ts defaultValue 渲染）。
+                const bool explicitlySet = isExplicitlySet(prop.key);
+                if (!explicitlySet && !prop.defaultValue.isUndefined() && !prop.defaultValue.isNull())
+                    edit->setPlaceholderText(prop.defaultValue.toString());
+                else
+                    edit->setText(cur.toString());
                 connect(edit, &QLineEdit::textChanged, this,
                         [this, key = prop.key](const QString &v) { setSettingValue(key, QJsonValue(v)); });
                 ctl = edit;
             }
-            lay->addWidget(ctl, 1);
+            // A 值校验：string/number 包一层（控件 + 行内错误文案），对位 renderValidations。
+            lay->addWidget(wrapWithValidation(prop, ctl, row), 1);
 
             // 层级提示（来源层，轻提示；VSCode 在行尾用 modified 标记承载，本仓保留来源层文字）。
             auto *src = new QLabel(firstSetLayer(prop.key), row);

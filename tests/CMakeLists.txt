@@ -179,6 +179,16 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
 
+    # W53 组1-A/B：设置页校验器与搜索解析纯逻辑验收（headless，公共区）。
+    add_executable(ps_test_settings_validation test_settings_validation.cpp)
+    target_link_libraries(ps_test_settings_validation PRIVATE ps_test_main ps_configuration Qt6::Core)
+    add_test(NAME ps_test_settings_validation COMMAND ps_test_settings_validation)
+
+    add_executable(ps_test_settings_search test_settings_search.cpp)
+    # header-only 解析层经 ps_configuration 的 PUBLIC include 根（src/minimal）可见。
+    target_link_libraries(ps_test_settings_search PRIVATE ps_test_main ps_configuration Qt6::Core)
+    add_test(NAME ps_test_settings_search COMMAND ps_test_settings_search)
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
