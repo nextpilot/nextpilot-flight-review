@@ -6,6 +6,8 @@
 // extHostCustomEditors.ts:189 registerCustomEditorProvider 的 provider 形）三个契约
 // 在基准同属 editorInput 主题，按 1:1 归并到同一文件；语义/签名与基准对位。
 
+#include "base/common/lifecycle.h"
+
 #include <QString>
 #include <functional>
 #include <memory>
@@ -83,7 +85,16 @@ public:
     // 模型脏态；工作台按它渲染页签脏角标。对位基准 editorInput.ts:63 isDirty()。
     virtual bool isDirty() const { return false; }
     // 模型内容变化时回调工作台。对位基准 editorInput.ts:72 onDidChangeDirty（C++ 以回调承载 Event）。
+    // 保留单回调口供 provider/工作副本等单一订阅者使用；工作台页签经 onDidChangeDirty 多播订阅，
+    // 二者在同一次 setDirty 里一起触发（对位基准一个 Event 多个 listener）。
     virtual void setDirtyCallback(std::function<void(bool)> callback) { (void)callback; }
+    // 对位基准 editorInput.ts:72 onDidChangeDirty: Event<boolean>：多订阅者各拿一个 disposable，
+    // dispose 撤销自己的订阅（组模型/页签脏角标各订一份，互不覆盖）。
+    virtual std::unique_ptr<base::IDisposable> onDidChangeDirty(std::function<void(bool)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
 
     // ---- capabilities（对位基准 editorInput.ts:117 capabilities / :129 isReadonly）----
     virtual EditorInputCapabilities capabilities() const { return EditorInputCapabilities::None; }

@@ -71,6 +71,18 @@ public:
     workbench::IResourceEditorInput resource() const override { return m_ref; }
     bool isDirty() const override { return m_dirty; }
     void setDirtyCallback(std::function<void(bool)> callback) override { m_dirtyCallback = std::move(callback); }
+    // 对位基准 EditorInput.onDidChangeDirty: Event<boolean>：组模型/页签角标各订一份，
+    // 返回 disposable 供订户撤销。Listener 用 shared_ptr + alive 标志（对位组模型 Listener 口径）：
+    // dispose 只置 alive=false，不立即从列表删除，避免 setDirty 遍历中途删除元素。
+    std::unique_ptr<base::IDisposable> onDidChangeDirty(std::function<void(bool)> listener) override
+    {
+        auto token = std::make_shared<DirtyListener>(DirtyListener{std::move(listener), true});
+        m_dirtyListeners.push_back(token);
+        return base::toDisposable([weak = std::weak_ptr<DirtyListener>(token)]() {
+            if (auto strong = weak.lock())
+                strong->alive = false;
+        });
+    }
     // 对位基准 EditorInput.capabilities / isReadonly：加载失败（unavailable）时为只读。
     workbench::EditorInputCapabilities capabilities() const override
     {
@@ -157,6 +169,12 @@ public:
         m_dirty = dirty;
         if (m_dirtyCallback)
             m_dirtyCallback(dirty);
+        // 对位基准 onDidChangeDirty 广播：所有订阅者（组模型 notifyEditorDirty → 页签角标）
+        // 在同一次翻转里收到。拷贝快照，回调里可能 dispose 某个订阅。
+        auto snapshot = m_dirtyListeners;
+        for (const auto &listener : snapshot)
+            if (listener && listener->alive && listener->fn)
+                listener->fn(dirty);
     }
     bool load()
     {
@@ -204,7 +222,14 @@ private:
     QByteArray m_text;
     bool m_dirty = false;
     bool m_unavailable = false;
+    // 对位基准 EditorInput.onDidChangeDirty 的多个 listener；与单回调 m_dirtyCallback 并存。
+    struct DirtyListener
+    {
+        std::function<void(bool)> fn;
+        bool alive = true;
+    };
     std::function<void(bool)> m_dirtyCallback;
+    std::vector<std::shared_ptr<DirtyListener>> m_dirtyListeners;
     QList<std::function<void()>> m_saveListeners;
     std::function<void(const QByteArray &)> m_applyBackupToViews;
     std::unique_ptr<base::IDisposable> m_registration;

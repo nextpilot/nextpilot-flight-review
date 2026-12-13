@@ -33,6 +33,16 @@ const QString kCentralTabObjectPrefix = QStringLiteral("ps.dock.central.tab.");
 // 故首组占位不再是隐藏标签栏的 watermark，而是一个可见的"欢迎"tab。
 const QString kPlaceholderText = QStringLiteral("欢迎");
 const QString kWelcomeHint = QStringLiteral("选择 Ribbon 上的命令，或从命令面板开始");
+// F9 页签脏角标：ADS tab 无独立 dirty 槽（第三方底座），在标题文本尾部追加可见圆点，
+// 对位 VSCode multiEditorTabsControl 给 dirty tab 加圆点的语义。原值存 dock property，
+// titles()/currentTitle() 读回时剥离，避免污染 contextKey / 快速访问标题。
+const QString kDirtyMark = QStringLiteral(" ●");
+const char kDirtyBaseTitleProp[] = "ps.editor.dirtyBaseTitle";
+// 读回标题时剥掉脏标记，保持 contextKey / 快速访问拿到干净文件名。
+QString cleanTabTitle(const QString &title)
+{
+    return title.endsWith(kDirtyMark) ? title.chopped(kDirtyMark.size()) : title;
+}
 constexpr int kEditorMinWidth = 320;
 constexpr int kEditorMinHeight = 300;
 } // namespace
@@ -464,6 +474,30 @@ void EditorPart::syncModelOpen(int groupIndex, ads::CDockWidget *dock, const wor
     options.active = true;
     group.model->openEditor(input, options);
     m_inputByDockName.insert(dock->objectName(), input);
+
+    // F9 页签脏角标：对位基准 EditorGroupView.registerEditorListeners —— 订阅 input 的
+    // onDidChangeDirty，每次翻转 (1) 转发进组模型（fire EditorDirty，供其他模型监听），
+    // (2) 在 ADS tab 标题后追加/去掉可见圆点。原始标题存档在 dock property，
+    // titles()/currentTitle() 读回时剥离圆点，不污染 contextKey/快速访问。
+    // 订阅按 dock objectName 存档，dock 关闭时统一 dispose。
+    QPointer<ads::CDockWidget> guardedDock(dock);
+    const QString dockName = dock->objectName();
+    const int modelGroup = groupIndex;
+    // 用当前干净标题作 base（布局恢复/页签复用时 property 可能残留旧值）。
+    dock->setProperty(kDirtyBaseTitleProp, cleanTabTitle(dock->windowTitle()));
+    auto subscription = input->onDidChangeDirty([this, guardedDock, dockName, modelGroup](bool dirty) {
+        if (!guardedDock)
+            return;
+        const QString base = guardedDock->property(kDirtyBaseTitleProp).toString();
+        guardedDock->setWindowTitle(dirty ? base + kDirtyMark : base);
+        // 转发进该 input 所属组的模型（不是当前激活组：input 可能在后台组变脏）。
+        if (modelGroup >= 0 && modelGroup < m_groups.size())
+            if (auto *model = m_groups[size_t(modelGroup)].model.get())
+                if (auto tracked = m_inputByDockName.value(dockName))
+                    model->notifyEditorDirty(tracked);
+    });
+    if (subscription)
+        m_dirtySubscriptions.insert(dockName, std::shared_ptr<base::IDisposable>(std::move(subscription)));
 }
 
 workbench::EditorGroupModel *EditorPart::groupModel(int index) const
@@ -584,6 +618,9 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
             return;
         // 对位基准 closeEditor：页签关闭时从组的模型移除对应输入。
         const QString dockName = dock->objectName();
+        // 撤销脏角标订阅（对位 registerEditorListeners 的 disposable.dispose），
+        // 避免 input 后续被工作副本服务回调时写回已销毁的 dock。
+        m_dirtySubscriptions.remove(dockName);
         if (auto input = m_inputByDockName.take(dockName))
             if (workbench::EditorGroupModel *model = m_groups[size_t(index)].model.get())
                 model->closeEditor(input, workbench::EditorCloseContext::Unknown, false);
@@ -868,7 +905,7 @@ QStringList EditorPart::titles() const
         return out;
     for (ads::CDockWidget *dock : group.area->dockWidgets())
         if (dock)
-            out.append(dock->windowTitle());
+            out.append(cleanTabTitle(dock->windowTitle()));
     return out;
 }
 
@@ -903,7 +940,7 @@ QString EditorPart::currentTitle() const
     if (!group.area)
         return QString();
     ads::CDockWidget *current = group.area->currentDockWidget();
-    return current ? current->windowTitle() : QString();
+    return current ? cleanTabTitle(current->windowTitle()) : QString();
 }
 
 bool EditorPart::hasClosableTab() const

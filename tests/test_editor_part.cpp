@@ -27,7 +27,7 @@
 
 namespace {
 
-// 测试用输入：资源身份 = resource。
+// 测试用输入：资源身份 = resource。dirty 翻转广播给所有 onDidChangeDirty 订户。
 class TestInput final : public nextpilot::plotscope::workbench::EditorInput
 {
 public:
@@ -36,9 +36,40 @@ public:
     {
         return {m_resource, QStringLiteral("text/plain"), m_resource};
     }
+    bool isDirty() const override { return m_dirty; }
+    void setDirtyCallback(std::function<void(bool)> callback) override { m_callback = std::move(callback); }
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable>
+    onDidChangeDirty(std::function<void(bool)> listener) override
+    {
+        auto token = std::make_shared<Listener>(Listener{std::move(listener), true});
+        m_listeners.push_back(token);
+        return nextpilot::plotscope::base::toDisposable([weak = std::weak_ptr<Listener>(token)]() {
+            if (auto strong = weak.lock())
+                strong->alive = false;
+        });
+    }
+    void setDirty(bool dirty)
+    {
+        if (m_dirty == dirty)
+            return;
+        m_dirty = dirty;
+        if (m_callback)
+            m_callback(dirty);
+        for (const auto &l : m_listeners)
+            if (l && l->alive && l->fn)
+                l->fn(dirty);
+    }
 
 private:
+    struct Listener
+    {
+        std::function<void(bool)> fn;
+        bool alive = true;
+    };
     QString m_resource;
+    bool m_dirty = false;
+    std::function<void(bool)> m_callback;
+    std::vector<std::shared_ptr<Listener>> m_listeners;
 };
 
 } // namespace
@@ -154,6 +185,24 @@ TEST_CASE("test editor part")
         part2.setContent(new QWidget, QStringLiteral("模型B"), QIcon(), -1, inputB);
         check(model0->count() == 2, "model records opened input B");
         check(model0->activeEditor() == inputB, "input B becomes active in model");
+
+        // F9 页签脏角标（对位 VSCode multiEditorTabsControl 的 dirty dot）：
+        // input 变脏 → 页签标题追加圆点；titles()/currentTitle() 语义接口仍返回干净标题。
+        int dirtyEvents = 0;
+        auto modelSub = model0->onDidModelChange([&dirtyEvents](const auto &e) {
+            if (e.kind == nextpilot::plotscope::workbench::GroupModelChangeKind::EditorDirty)
+                ++dirtyEvents;
+        });
+        auto *dockB = part2.dockForContent(part2.widgets().last());
+        check(dockB && dockB->windowTitle() == QStringLiteral("模型B"), "dock B clean title before dirty");
+        inputB->setDirty(true);
+        check(dockB->windowTitle() == QStringLiteral("模型B") + QStringLiteral(" ●"), "dirty shows tab dot");
+        check(part2.titles().contains(QStringLiteral("模型B")), "titles() strips dot");
+        check(part2.currentTitle() == QStringLiteral("模型B"), "currentTitle() strips dot");
+        check(dirtyEvents == 1, "dirty forwarded to group model (EditorDirty event)");
+        inputB->setDirty(false);
+        check(dockB->windowTitle() == QStringLiteral("模型B"), "clean removes tab dot");
+        check(dirtyEvents == 2, "clean also fires EditorDirty event");
 
         // 关闭 A 所在页签 → 模型同步移除。
         part2.activateIndex(0);

@@ -184,6 +184,10 @@ private:
     QList<EditorGroupView> m_groups;
     // dock 的 objectName（唯一 seq）→ 该页签对应的 EditorInput，供关闭时从 model 移除。
     QHash<QString, workbench::EditorInputPtr> m_inputByDockName;
+    // 页签脏角标：每个 input 的 onDidChangeDirty 订阅句柄，按 dock objectName 索引，
+    // 供该页签关闭时 dispose（对位基准 registerEditorListeners 返回的 IDisposable）。
+    // shared_ptr 而非 unique_ptr：QHash detach 要求 value 可拷贝。
+    QHash<QString, std::shared_ptr<base::IDisposable>> m_dirtySubscriptions;
     // ＋ 按钮点击后的落点（组合根注入：执行 workbench.action.newUntitledEditor）。
     std::function<void()> m_newEditorHandler;
     // "拆分编辑器"按钮点击后的落点（组合根注入：执行 workbench.action.splitEditor）。
