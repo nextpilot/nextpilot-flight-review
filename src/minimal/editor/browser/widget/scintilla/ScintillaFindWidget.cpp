@@ -51,6 +51,15 @@ ScintillaFindWidget::ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget 
     m_wholeWord = new QCheckBox(QStringLiteral("全词"), this);
     m_wholeWord->setFocusPolicy(Qt::NoFocus);
     findRow->addWidget(m_wholeWord);
+    // 对位 VSCode findOptionsWidget.ts:84 RegexToggle 与 findController.ts 的 find-in-selection。
+    m_regex = new QCheckBox(QStringLiteral("正则"), this);
+    m_regex->setFocusPolicy(Qt::NoFocus);
+    m_regex->setToolTip(QStringLiteral("使用正则表达式查找（. * [ ] \\d 等）"));
+    findRow->addWidget(m_regex);
+    m_inSelection = new QCheckBox(QStringLiteral("所选"), this);
+    m_inSelection->setFocusPolicy(Qt::NoFocus);
+    m_inSelection->setToolTip(QStringLiteral("仅在当前选中内容中查找"));
+    findRow->addWidget(m_inSelection);
     m_status = new QLabel(this);
     m_status->setMinimumWidth(96);
     m_status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -82,6 +91,27 @@ ScintillaFindWidget::ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget 
     connect(m_find, &QLineEdit::returnPressed, this, [this]() { find(false); });
     connect(m_caseSensitive, &QCheckBox::toggled, this, [this]() { find(false); });
     connect(m_wholeWord, &QCheckBox::toggled, this, [this]() { find(false); });
+    connect(m_regex, &QCheckBox::toggled, this, [this]() { find(false); });
+    // 勾选"所选"时冻结当前选区（find 会移动选区，必须现捕现存）；取消时释放。
+    connect(m_inSelection, &QCheckBox::toggled, this, [this](bool checked) {
+        if (!checked)
+        {
+            // setChecked(false) 的重入也走这里：只清理一次，不重复 find。
+            m_lockedScope = {-1, -1};
+            find(false);
+            return;
+        }
+        const int start = static_cast<int>(m_editor->send(SCI_GETSELECTIONSTART));
+        const int end = static_cast<int>(m_editor->send(SCI_GETSELECTIONEND));
+        if (end <= start)
+        {
+            // 无选区则不允许勾选；setChecked(false) 递归回本分支的 !checked 路径收尾。
+            m_inSelection->setChecked(false);
+            return;
+        }
+        m_lockedScope = {start, end};
+        find(false);
+    });
     connect(m_previous, &QToolButton::clicked, this, [this]() { find(true); });
     connect(m_next, &QToolButton::clicked, this, [this]() { find(false); });
     connect(m_close, &QToolButton::clicked, this, [this]() {
@@ -98,7 +128,9 @@ ScintillaFindWidget::ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget 
             find(false);
     });
     connect(m_replaceAll, &QToolButton::clicked, this, [this]() {
-        const int replaced = m_editor->replaceAll(m_find->text(), m_replace->text(), searchFlags());
+        const auto scope = searchScope();
+        const int replaced =
+            m_editor->replaceAll(m_find->text(), m_replace->text(), searchFlags(), scope.first, scope.second);
         setStatus(replaced > 0 ? QStringLiteral("已替换 %1 处").arg(replaced) : QStringLiteral("无匹配"),
                   replaced == 0);
     });
@@ -142,7 +174,14 @@ int ScintillaFindWidget::searchFlags() const
         flags |= SCFIND_MATCHCASE;
     if (m_wholeWord->isChecked())
         flags |= SCFIND_WHOLEWORD;
+    if (m_regex->isChecked())
+        flags |= SCFIND_REGEXP;
     return flags;
+}
+
+QPair<int, int> ScintillaFindWidget::searchScope() const
+{
+    return m_inSelection->isChecked() ? m_lockedScope : QPair<int, int>(-1, -1);
 }
 
 void ScintillaFindWidget::find(bool backwards)
@@ -153,12 +192,13 @@ void ScintillaFindWidget::find(bool backwards)
         setStatus(QString(), false);
         return;
     }
-    if (!m_editor->find(query, backwards, searchFlags()))
+    const auto scope = searchScope();
+    if (!m_editor->find(query, backwards, searchFlags(), scope.first, scope.second))
     {
         setStatus(QStringLiteral("无匹配"), true);
         return;
     }
-    const int total = m_editor->matchesCount(query, searchFlags());
+    const int total = m_editor->matchesCount(query, searchFlags(), scope.first, scope.second);
     setStatus(total > 0 ? QStringLiteral("共 %1 处").arg(total) : QString(), false);
 }
 

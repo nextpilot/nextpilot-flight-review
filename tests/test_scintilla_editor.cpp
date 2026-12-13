@@ -539,6 +539,41 @@ TEST_CASE("test scintilla editor")
         // 大小写敏感：SCFIND_MATCHCASE 下 "GLOBAL" 不匹配 "global"。
         CHECK(editor.matchesCount(QStringLiteral("GLOBAL"), SCFIND_MATCHCASE) == 0);
         CHECK(editor.matchesCount(QStringLiteral("GLOBAL"), 0) == 2);
+        // F6 正则开关（对位 VSCode findInput RegexToggle / isRegex）：此时文档已是
+        // "global a = 1\nglobal b = 2\n"，SCFIND_REGEXP 下 "g.obal" 通配命中两个 "global"；
+        // 非正则模式按字面量 "g.obal" 不命中。
+        CHECK(editor.matchesCount(QStringLiteral("g.obal"), 0) == 0);
+        CHECK(editor.matchesCount(QStringLiteral("g.obal"), SCFIND_REGEXP) == 2);
+        CHECK(editor.find(QStringLiteral("g.obal"), false, SCFIND_REGEXP));
+        CHECK(editor.selectedText() == QStringLiteral("global"));
+    }
+
+    // F6 "在选中内容中查找"（对位 VSCode FindState.searchScope）：find/matchesCount/
+    // replaceAll 的 scope 参数把搜索限定在 [start,end) 字节区间，回绕不越界。
+    {
+        QTemporaryDir scopeDir;
+        CHECK(scopeDir.isValid());
+        const QString scopePath = scopeDir.path() + QStringLiteral("/scope.lua");
+        {
+            QFile f(scopePath);
+            CHECK(f.open(QIODevice::WriteOnly));
+            CHECK(f.write("local a = 1\nlocal b = 2\n") > 0);
+        }
+        workbench::IResourceEditorInput ref{scopePath, QStringLiteral("text/plain"), QStringLiteral("scope.lua")};
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+        const int firstLineEnd = 12; // "local a = 1\n" 长度
+        CHECK(editor.matchesCount(QStringLiteral("local"), 0) == 2);
+        // 仅第一行区间：1 处；仅第二行区间：1 处。
+        CHECK(editor.matchesCount(QStringLiteral("local"), 0, 0, firstLineEnd) == 1);
+        CHECK(editor.matchesCount(QStringLiteral("local"), 0, firstLineEnd, 24) == 1);
+        // find 命中落在 scope 内；下一行同词在 scope 外时回绕仍回到 scope 内命中。
+        CHECK(editor.find(QStringLiteral("local"), false, 0, firstLineEnd, 24));
+        CHECK(editor.send(SCI_GETANCHOR) == 12);
+        CHECK(editor.find(QStringLiteral("local"), false, 0, firstLineEnd, 24));
+        CHECK(editor.send(SCI_GETANCHOR) == 12); // 回绕到 scope 内同一处
+        // scope 模式 replaceAll 只替换区间内匹配，区间外保持原样。
+        CHECK(editor.replaceAll(QStringLiteral("local"), QStringLiteral("XY"), 0, 0, firstLineEnd) == 1);
+        CHECK(editor.content() == QByteArray("XY a = 1\nlocal b = 2\n"));
     }
 
     // Ctrl+F / Ctrl+H 对位 VSCode 两条独立命令（findModel.ts FIND_IDS）：

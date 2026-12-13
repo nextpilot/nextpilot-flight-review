@@ -154,12 +154,15 @@ public:
     void refreshBreakpoints();
     void refreshDebugLine();
 
-    // 查找/替换（对位 VSCode FindController）：flags 为 SCFIND_* 组合（大小写/全词）。
+    // 查找/替换（对位 VSCode FindController）：flags 为 SCFIND_* 组合（大小写/全词/正则）。
     // find 命中后选中并返回 true；循环查找（到底从头续查）。
-    bool find(const QString &query, bool previous, int flags);
+    // scopeStart/scopeEnd 对位基准 FindState.searchScope（"在选中内容中查找"）：
+    // 有效时把搜索限定在 [scopeStart, scopeEnd) 字节区间，回绕也只在该区间内；
+    // 默认 -1/-1 表示全文搜索。
+    bool find(const QString &query, bool previous, int flags, int scopeStart = -1, int scopeEnd = -1);
     bool replaceSelection(const QString &replacement);
-    int replaceAll(const QString &query, const QString &replacement, int flags);
-    int matchesCount(const QString &query, int flags) const;
+    int replaceAll(const QString &query, const QString &replacement, int flags, int scopeStart = -1, int scopeEnd = -1);
+    int matchesCount(const QString &query, int flags, int scopeStart = -1, int scopeEnd = -1) const;
     QString selectedText() const;
     // 显示查找浮层（初始查询取当前选区），withReplace 展开替换行。
     void revealFind(bool withReplace);

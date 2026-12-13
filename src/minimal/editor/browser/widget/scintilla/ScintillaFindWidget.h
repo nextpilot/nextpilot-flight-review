@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPair>
 #include <QWidget>
 
 class QCheckBox;
@@ -31,6 +32,9 @@ private:
     void find(bool backwards);
     void setStatus(const QString &text, bool warn);
     int searchFlags() const;
+    // 对位基准 FindState.searchScope：勾选"在选中内容中查找"时读取当前选区区间，
+    // 未勾选返回 {-1,-1}（全文）。与 find/replaceAll/matchesCount 的 scope 参数同构。
+    QPair<int, int> searchScope() const;
 
     ScintillaEditorWidget *m_editor;
     QLineEdit *m_find = nullptr;
@@ -38,6 +42,10 @@ private:
     QLabel *m_status = nullptr;
     QCheckBox *m_caseSensitive = nullptr;
     QCheckBox *m_wholeWord = nullptr;
+    QCheckBox *m_regex = nullptr;
+    QCheckBox *m_inSelection = nullptr;
+    // 勾选"所选"时冻结的选区字节区间；find 会移动选区，故不能每次现读。
+    QPair<int, int> m_lockedScope = {-1, -1};
     QToolButton *m_previous = nullptr;
     QToolButton *m_next = nullptr;
     QToolButton *m_close = nullptr;

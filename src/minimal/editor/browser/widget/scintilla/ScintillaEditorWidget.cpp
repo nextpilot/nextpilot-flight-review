@@ -1377,29 +1377,35 @@ QString ScintillaEditorWidget::selectedText() const
     return QString::fromUtf8(buffer);
 }
 
-bool ScintillaEditorWidget::find(const QString &query, bool previous, int flags)
+bool ScintillaEditorWidget::find(const QString &query, bool previous, int flags, int scopeStart, int scopeEnd)
 {
     if (query.isEmpty())
         return false;
     const QByteArray needle = query.toUtf8();
     const sptr_t docLen = send(SCI_GETLENGTH);
+    // scopeStart/scopeEnd 对位基准 FindState.searchScope："在选中内容中查找"时把
+    // 搜索区间收缩到该范围，回绕也只在该范围内（不越过选区边界）。无效则全文。
+    const bool scoped = scopeStart >= 0 && scopeEnd > scopeStart;
+    const Sci_PositionCR lo = scoped ? static_cast<Sci_PositionCR>(scopeStart) : 0;
+    const Sci_PositionCR hi = scoped ? qMin(static_cast<Sci_PositionCR>(scopeEnd), static_cast<Sci_PositionCR>(docLen))
+                                     : static_cast<Sci_PositionCR>(docLen);
     const Scintilla::Position anchor = send(SCI_GETANCHOR);
     const Scintilla::Position caret = send(SCI_GETCURRENTPOS);
     // 对位 VSCode FindController 的 next/previous：向前从 caret、向后从 anchor 继续。
     // Scintilla Document::FindText 以 cpMin<=cpMax 判方向（Editor.cxx:4290 转发），
-    // 故 previous 用 cpMin=start, cpMax=0 触发真正的反向搜索；先前版本只换起点仍向前，
-    // 使"上一个"名存实亡。回绕时 previous 从文末反向、next 从文首正向。
-    const Scintilla::Position start = previous ? anchor : caret;
+    // 故 previous 用 cpMin=start, cpMax=lo 触发真正的反向搜索；先前版本只换起点仍向前，
+    // 使"上一个"名存实亡。回绕时 previous 从区间末端反向、next 从区间首端正向。
+    const Sci_PositionCR start = qBound(lo, static_cast<Sci_PositionCR>(previous ? anchor : caret), hi);
     Sci_TextToFind ttf{};
-    ttf.chrg.cpMin = static_cast<Sci_PositionCR>(start);
-    ttf.chrg.cpMax = static_cast<Sci_PositionCR>(previous ? 0 : docLen);
+    ttf.chrg.cpMin = start;
+    ttf.chrg.cpMax = static_cast<Sci_PositionCR>(previous ? lo : hi);
     ttf.lpstrText = needle.constData();
     const sptr_t pos = send(SCI_FINDTEXT, static_cast<uptr_t>(flags), reinterpret_cast<sptr_t>(&ttf));
     if (pos < 0)
     {
-        // 查找到边界后回绕（对位 VSCode wrapAround：previous 从文末、next 从文首）。
-        ttf.chrg.cpMin = static_cast<Sci_PositionCR>(previous ? docLen : 0);
-        ttf.chrg.cpMax = static_cast<Sci_PositionCR>(previous ? 0 : docLen);
+        // 查找到边界后回绕（对位 VSCode wrapAround：previous 从区间末端、next 从区间首端）。
+        ttf.chrg.cpMin = static_cast<Sci_PositionCR>(previous ? hi : lo);
+        ttf.chrg.cpMax = static_cast<Sci_PositionCR>(previous ? lo : hi);
         if (send(SCI_FINDTEXT, static_cast<uptr_t>(flags), reinterpret_cast<sptr_t>(&ttf)) < 0)
             return false;
     }
@@ -1422,28 +1428,40 @@ bool ScintillaEditorWidget::replaceSelection(const QString &replacement)
     return true;
 }
 
-int ScintillaEditorWidget::replaceAll(const QString &query, const QString &replacement, int flags)
+int ScintillaEditorWidget::replaceAll(const QString &query, const QString &replacement, int flags, int scopeStart,
+                                      int scopeEnd)
 {
     if (query.isEmpty())
         return 0;
     const QByteArray needle = query.toUtf8();
     const QByteArray repl = replacement.toUtf8();
+    const bool scoped = scopeStart >= 0 && scopeEnd > scopeStart;
+    const Sci_PositionCR lo = scoped ? static_cast<Sci_PositionCR>(scopeStart) : 0;
     // Scintilla 无 SCI_REPLACEALL 消息：逐个 SCI_FINDTEXT + 局部 REPLACETARGET，
     // 从替换后位置继续，避免空替换死循环（对位 VSCode replaceAll 全量替换）。
+    // 全文模式每次重读 docLen（保留原行为）；scope 模式按累计长度差顺延区间末端，
+    // 使"在选中内容中查找"的替换始终作用于原选区翻译后的位置。
     int count = 0;
-    Sci_PositionCR from = 0;
+    Sci_PositionCR from = lo;
+    Sci_PositionCR accumulatedDelta = 0;
     while (true)
     {
-        const sptr_t docLen = send(SCI_GETLENGTH);
+        const Sci_PositionCR docLen = static_cast<Sci_PositionCR>(send(SCI_GETLENGTH));
+        const Sci_PositionCR end = scoped ? static_cast<Sci_PositionCR>(scopeEnd) + accumulatedDelta : docLen;
+        if (from > end)
+            break;
         Sci_TextToFind ttf{};
         ttf.chrg.cpMin = from;
-        ttf.chrg.cpMax = static_cast<Sci_PositionCR>(docLen);
+        ttf.chrg.cpMax = end;
         ttf.lpstrText = needle.constData();
         if (send(SCI_FINDTEXT, static_cast<uptr_t>(flags), reinterpret_cast<sptr_t>(&ttf)) < 0)
             break;
         send(SCI_SETTARGETRANGE, static_cast<uptr_t>(ttf.chrgText.cpMin), static_cast<sptr_t>(ttf.chrgText.cpMax));
         sends(SCI_REPLACETARGET, static_cast<uptr_t>(repl.size()), repl.constData());
         ++count;
+        const Sci_PositionCR delta =
+            static_cast<Sci_PositionCR>(repl.size()) - (ttf.chrgText.cpMax - ttf.chrgText.cpMin);
+        accumulatedDelta += delta;
         from = ttf.chrgText.cpMin + static_cast<Sci_PositionCR>(repl.size());
         if (repl.isEmpty() && from <= ttf.chrgText.cpMin)
             from = ttf.chrgText.cpMax + 1;
@@ -1467,20 +1485,23 @@ ScintillaFindWidget *ScintillaEditorWidget::findWidget(bool create)
 
 void ScintillaEditorWidget::revealFind(bool withReplace) { findWidget(true)->reveal(withReplace); }
 
-int ScintillaEditorWidget::matchesCount(const QString &query, int flags) const
+int ScintillaEditorWidget::matchesCount(const QString &query, int flags, int scopeStart, int scopeEnd) const
 {
     if (query.isEmpty())
         return 0;
     const QByteArray needle = query.toUtf8();
-    const sptr_t docLen = send(SCI_GETLENGTH);
+    const bool scoped = scopeStart >= 0 && scopeEnd > scopeStart;
+    const Sci_PositionCR lo = scoped ? static_cast<Sci_PositionCR>(scopeStart) : 0;
+    const Sci_PositionCR hi =
+        scoped ? static_cast<Sci_PositionCR>(scopeEnd) : static_cast<Sci_PositionCR>(send(SCI_GETLENGTH));
     int count = 0;
-    Sci_PositionCR from = 0;
+    Sci_PositionCR from = lo;
     Sci_TextToFind ttf{};
     ttf.lpstrText = needle.constData();
-    while (from <= docLen)
+    while (from <= hi)
     {
         ttf.chrg.cpMin = from;
-        ttf.chrg.cpMax = static_cast<Sci_PositionCR>(docLen);
+        ttf.chrg.cpMax = hi;
         if (send(SCI_FINDTEXT, static_cast<uptr_t>(flags), reinterpret_cast<sptr_t>(&ttf)) < 0)
             break;
         ++count;
