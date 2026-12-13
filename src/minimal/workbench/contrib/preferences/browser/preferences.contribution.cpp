@@ -14,6 +14,7 @@
 #include "platform/actions/common/actions.h"
 
 #include <QDebug>
+#include <memory>
 
 namespace nextpilot::plotscope::workbench::settings {
 
@@ -280,7 +281,7 @@ struct SettingsContributionRegistration
         registerWorkbenchContribution2(
             QString::fromLatin1(kOwner),
             [](const nextpilot::plotscope::instantiation::ServicesAccessor &a) {
-                return new PreferencesActionsContribution(a);
+                return std::make_unique<PreferencesActionsContribution>(a).release();
             },
             WorkbenchPhase::BlockStartup);
     }

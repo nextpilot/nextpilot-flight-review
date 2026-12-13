@@ -15,6 +15,7 @@
 #include "workbench/services/statusbar/browser/statusbar.h"
 
 #include <QString>
+#include <memory>
 
 namespace nextpilot::plotscope::plot {
 
@@ -180,7 +181,9 @@ struct PlotPageContributionRegistrar
         using namespace nextpilot::plotscope;
         workbench::registerWorkbenchContribution2(
             QStringLiteral("core.plot"),
-            [](const instantiation::ServicesAccessor &a) { return new plot::PlotEditorContribution(a); },
+            [](const instantiation::ServicesAccessor &a) {
+                return std::make_unique<plot::PlotEditorContribution>(a).release();
+            },
             workbench::WorkbenchPhase::BlockStartup);
     }
 };

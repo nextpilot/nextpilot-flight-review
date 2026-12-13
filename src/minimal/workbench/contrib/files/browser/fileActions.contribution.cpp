@@ -35,6 +35,7 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QDebug>
+#include <memory>
 
 namespace nextpilot::plotscope::workbench::files {
 namespace ci = nextpilot::plotscope::commands;
@@ -529,7 +530,7 @@ struct FileActionsRegistration
     {
         registerWorkbenchContribution2(
             QStringLiteral("core.workbench.files.actions"),
-            [](const inst::ServicesAccessor &a) { return new FileActionsContribution(a); },
+            [](const inst::ServicesAccessor &a) { return std::make_unique<FileActionsContribution>(a).release(); },
             WorkbenchPhase::AfterRestored);
     }
 };

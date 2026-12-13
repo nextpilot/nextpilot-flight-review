@@ -6,6 +6,7 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
 
 #include <QDebug>
+#include <memory>
 
 namespace nextpilot::plotscope::protocol {
 
@@ -53,7 +54,9 @@ const bool g_protocolPageContributionRegistered = []() {
     using namespace nextpilot::plotscope;
     workbench::registerWorkbenchContribution2(
         QStringLiteral("core.protocol"),
-        [](const instantiation::ServicesAccessor &a) { return new protocol::ProtocolEditorContribution(a); },
+        [](const instantiation::ServicesAccessor &a) {
+            return std::make_unique<protocol::ProtocolEditorContribution>(a).release();
+        },
         workbench::WorkbenchPhase::BlockStartup);
     return true;
 }();

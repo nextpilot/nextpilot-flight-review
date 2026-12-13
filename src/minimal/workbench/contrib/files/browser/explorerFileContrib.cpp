@@ -12,6 +12,7 @@
 
 #include <QDebug>
 #include <QWidget>
+#include <memory>
 
 namespace nextpilot::plotscope::workbench::files {
 
@@ -84,7 +85,7 @@ struct FileExplorerContributionRegistration
         registerWorkbenchContribution2(
             fileExplorerOwner(),
             [](const nextpilot::plotscope::instantiation::ServicesAccessor &a) {
-                return new ExplorerViewletViewsContribution(a);
+                return std::make_unique<ExplorerViewletViewsContribution>(a).release();
             },
             WorkbenchPhase::BlockStartup);
     }
