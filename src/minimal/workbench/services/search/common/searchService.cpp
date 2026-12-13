@@ -8,6 +8,8 @@
 #include <QSet>
 #include <QTextStream>
 
+#include <algorithm>
+
 namespace nextpilot::plotscope::workbench {
 
 namespace {
@@ -78,14 +80,24 @@ bool matchesAnyGlob(const QString &path, const QString &expression)
 // 对位基准 folderQueries → 本地文件枚举，供 fileSearch / textSearch 共用。
 QStringList collectFiles(const ISearchQuery &query, int limit)
 {
-    QStringList files;
-    int scanned = 0;
+    // 收集全部候选后再按「路径深度升序 → 字典序」排序取前 limit，而不是在遍历中途按
+    // limit 截断：QDirIterator 的深度优先顺序会让 build-* 等子目录先塞满配额，导致工作区
+    // 根目录的 CMakeLists.txt/README.md 等浅层文件进不了候选——实机对比 A7：Ctrl+P 搜
+    // "CMakeLists" 只见 build 下的 CMakeCache.txt/cmake_install.cmake，根目录 CMakeLists.txt 缺失。
+    // 浅层优先对位 VSCode 快速打开的直觉（根文件比深层构建产物更可能是目标），且不改搜索排除规则。
+    struct Candidate
+    {
+        QString path;
+        QString relative;
+        int depth = 0;
+    };
+    QList<Candidate> candidates;
     for (const QString &root : query.folderQueries)
     {
         if (root.isEmpty() || !QDir(root).exists())
             continue;
         QDirIterator it(root, QDirIterator::Subdirectories);
-        while (it.hasNext() && scanned < limit)
+        while (it.hasNext())
         {
             const QString path = it.next();
             const QFileInfo info(path);
@@ -104,12 +116,22 @@ QStringList collectFiles(const ISearchQuery &query, int limit)
                 continue;
             if (!query.excludePattern.isEmpty() && matchesAnyGlob(relative, query.excludePattern))
                 continue;
-            ++scanned;
-            files.append(path);
+            Candidate c;
+            c.path = path;
+            c.relative = relative;
+            c.depth = relative.count(QLatin1Char('/'));
+            candidates.append(c);
         }
-        if (scanned >= limit)
-            break;
     }
+    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) {
+        if (a.depth != b.depth)
+            return a.depth < b.depth;
+        return a.relative < b.relative;
+    });
+    QStringList files;
+    files.reserve(qMin(candidates.size(), limit));
+    for (int i = 0; i < candidates.size() && i < limit; ++i)
+        files.append(candidates.at(i).path);
     return files;
 }
 
