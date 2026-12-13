@@ -5,6 +5,7 @@
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
+#include "workbench/contrib/preferences/browser/settingsCommands.h"
 #include "base/common/errors.h"
 #include "workbench/common/contributions.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"
@@ -14,6 +15,10 @@
 #include "platform/actions/common/actions.h"
 
 #include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <memory>
 
 namespace nextpilot::plotscope::workbench::settings {
@@ -25,6 +30,28 @@ namespace {
 
 constexpr const char *kOwner = "core.settings";
 constexpr const char *kOpenSettingsCommand = "workbench.action.openSettings";
+
+// 对位基准 openRawDefaultSettings：生成"所有声明键的 defaultValue"快照 JSON（真实数据，
+// 来自 settingsContributes() 的 schema，非写死），写到临时文件供 file: 编辑器打开。
+// 返回空串表示失败（如内存模式无临时目录）。
+QString writeRawDefaultSettingsSnapshot(const instantiation::ServicesAccessor &accessor)
+{
+    Q_UNUSED(accessor);
+    QJsonObject snapshot;
+    const IExtensionContributions doc = settingsContributes();
+    for (const auto &node : doc.configurations)
+        for (const auto &prop : node.properties)
+            if (!prop.defaultValue.isUndefined())
+                snapshot.insert(prop.key, prop.defaultValue);
+
+    const QString path = QDir::tempPath() + QStringLiteral("/plotscope-default-settings.json");
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return {};
+    f.write(QJsonDocument(snapshot).toJson(QJsonDocument::Indented));
+    f.close();
+    return path;
+}
 
 } // namespace
 
@@ -363,46 +390,105 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
 
     // 显示元数据由 registerWorkbenchActions 在 build 前统一声明；这里只注册 handler。
 
-    // 对位基准 openSettings 是 Action2 f1：显式贡献到 MenuId.CommandPalette，
-    // 命令面板按贡献点收集（不再全量遍历命令注册表）。
-    (void)menuRegistry().appendMenuItem(MenuId::commandPalette(),
-                                        RibbonMenuItem(QString::fromLatin1(kOpenSettingsCommand), QString(), QString(),
-                                                       QVariant(), 0, QString::fromLatin1(kOwner)));
+    // 对位基准设置命令族：openSettings/openSettings2/openSettingsJson/openApplicationSettingsJson/
+    // openGlobalSettings/openWorkspaceSettings/openWorkspaceSettingsFile/openRawDefaultSettings 全部
+    // 显式贡献到 MenuId.CommandPalette（基准 preferences.contribution.ts:260-406）。
+    // 豁免（§③）：remote/folder/accessibility/natural-language/sync 本产品无承载，不注册。
+    const QStringList settingCommands = {
+        SettingsCommands::openSettings(),
+        SettingsCommands::openSettings2(),
+        SettingsCommands::openSettingsJson(),
+        SettingsCommands::openApplicationSettingsJson(),
+        SettingsCommands::openGlobalSettings(),
+        SettingsCommands::openWorkspaceSettings(),
+        SettingsCommands::openWorkspaceSettingsFile(),
+        SettingsCommands::openRawDefaultSettings(),
+    };
+    for (const QString &cmd : settingCommands)
+        (void)menuRegistry().appendMenuItem(
+            MenuId::commandPalette(),
+            RibbonMenuItem(cmd, QString(), QString(), QVariant(), 0, QString::fromLatin1(kOwner)));
 
     // 命令元数据在 Starting 就挂好（命令面板 build 时可见）；editorService 由 Workbench::build
     // 才注册。对位 VSCode `ICommandHandler`：handler 首参是 ServicesAccessor，执行时现取服务，
     // 不捕获构造期的 InstantiationService 引用（消除悬空）。
-    m_commandRegistration = nextpilot::plotscope::commands::commandsRegistry().registerCommand(
-        QString::fromLatin1(kOpenSettingsCommand),
-        [](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) {
+    auto makeHandler = [](const QString &cmd) {
+        return [cmd](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) -> QVariant {
             auto *editors = accessor.get(Extensions::EditorService);
             if (!editors)
                 throw std::runtime_error("IEditorService unavailable");
+
+            // 基准 raw default：打开只读默认值快照。本仓以 schema 的 defaultValue 生成临时 JSON 文件，
+            // 走 file: 编辑器打开（真实数据，非写死的假快照）。
+            if (settingsCommandIsRawDefault(cmd))
+            {
+                const QString path = writeRawDefaultSettingsSnapshot(accessor);
+                if (path.isEmpty())
+                    throw std::runtime_error("raw default settings snapshot failed");
+                IResourceEditorInput ref{path, QStringLiteral("application/json"), QStringLiteral("默认设置 (JSON)")};
+                const QString vt = editors->editorViewTypeFor(ref);
+                if (vt.isEmpty() || !editors->openEditor(vt, ref))
+                    throw std::runtime_error("raw default settings editor could not open");
+                return QVariant(true);
+            }
+
+            // 基准 jsonEditor:true：打开真正的 settings.json（可编辑、可保存）。
+            // 形态差异如实登记：本仓配置为单一落盘文件（键带 app/ ws/ 分层前缀），user/application/
+            // workspace 三 target 共用该文件——故 openSettingsJson/openApplicationSettingsJson/
+            // openWorkspaceSettingsFile 打开同一真实文件；不伪造多份不存在的 settings.json。
+            if (settingsCommandOpensJson(cmd))
+            {
+                auto *cfgSvc = accessor.get(Extensions::ConfigurationService);
+                if (!cfgSvc || cfgSvc->filePath().isEmpty())
+                    throw std::runtime_error("settings.json path unavailable (in-memory configuration)");
+                const QString path = cfgSvc->filePath();
+                IResourceEditorInput ref{path, QStringLiteral("application/json"), QStringLiteral("settings.json")};
+                const QString vt = editors->editorViewTypeFor(ref);
+                if (vt.isEmpty() || !editors->openEditor(vt, ref))
+                    throw std::runtime_error("settings.json editor could not open");
+                // 保存后 reload 由 ScintillaEditorProvider 在 editor 层接线（见 provider.cpp）：
+                // 打开的路径等于配置 filePath 时注入 savedCallback → reload → 设置页 refresh。
+                return QVariant(true);
+            }
+
+            // UI 命令（openSettings/openSettings2/openGlobalSettings/openWorkspaceSettings）：
+            // 打开设置页并按命令设定写入层（对位 openUserSettings/openWorkspaceSettings 的 target）。
             IResourceEditorInput ref{QStringLiteral("settings:"), QStringLiteral("application/json"),
                                      QStringLiteral("设置")};
             QWidget *page = editors->openEditor(SettingsEditor2::viewType(), ref);
             if (!page)
                 throw std::runtime_error("settings editor could not open");
+            auto *settingsWidget = qobject_cast<SettingsEditorWidget *>(page);
+            if (!settingsWidget)
+                throw std::runtime_error("settings editor widget mismatch");
+            settingsWidget->setSettingsTarget(settingsCommandTarget(cmd));
 
             const QString section = args.value(QStringLiteral("section")).toString();
-            if (!section.isEmpty())
-            {
-                auto *settings = qobject_cast<SettingsEditorWidget *>(page);
-                if (!settings || !settings->focusSection(section))
-                    throw std::runtime_error("settings section focus failed");
-            }
+            if (!section.isEmpty() && !settingsWidget->focusSection(section))
+                throw std::runtime_error("settings section focus failed");
             return QVariant(true);
-        });
-    if (!m_commandRegistration)
-        qWarning() << "[PreferencesActionsContribution] 命令注册失败: workbench.action.openSettings";
+        }; // 内层 AccessorCommandHandler
+    }; // makeHandler
+
+    for (const QString &cmd : settingCommands)
+    {
+        auto reg = nextpilot::plotscope::commands::commandsRegistry().registerCommand(cmd, makeHandler(cmd));
+        if (!reg)
+            qWarning() << "[PreferencesActionsContribution] 命令注册失败:" << cmd;
+        else
+            m_commandRegistrations.push_back(std::move(reg));
+    }
 }
 
 void PreferencesActionsContribution::dispose()
 {
     // registerCommand 返回 disposable：dispose 即撤销本次注册（基准 1:1 撤销机制）。
-    if (m_commandRegistration)
-        m_commandRegistration->dispose();
-    m_commandRegistration.reset();
+    for (auto &reg : m_commandRegistrations)
+    {
+        if (reg)
+            reg->dispose();
+    }
+    m_commandRegistrations.clear();
 
     // 显式 dispose() 从 registry 撤销借用引用，再 reset + 销毁 provider，避免裸指针悬空。
     if (m_providerRegistration)

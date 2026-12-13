@@ -6,6 +6,7 @@
 #include "platform/instantiation/common/instantiation.h"
 
 #include <memory>
+#include <vector>
 
 namespace nextpilot::plotscope::base {
 class IDisposable;
@@ -50,7 +51,9 @@ private:
     nextpilot::plotscope::workbench::EditorResolverService *m_editorResolver = nullptr;
     std::unique_ptr<nextpilot::plotscope::workbench::CustomTextEditorProvider> m_provider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_providerRegistration;
-    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_commandRegistration;
+    // 对位基准设置命令族（openSettings / openSettingsJson / openGlobalSettings / ...）：
+    // 每个 registerCommand 返回独立 disposable，统一持有以便 dispose 全撤销。
+    std::vector<std::unique_ptr<nextpilot::plotscope::base::IDisposable>> m_commandRegistrations;
 };
 
 } // namespace nextpilot::plotscope::workbench::settings

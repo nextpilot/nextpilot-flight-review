@@ -189,6 +189,11 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_search PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_search COMMAND ps_test_settings_search)
 
+    # W53 组2-I：设置命令族纯逻辑验收（header-only）。
+    add_executable(ps_test_settings_commands test_settings_commands.cpp)
+    target_link_libraries(ps_test_settings_commands PRIVATE ps_test_main ps_configuration Qt6::Core)
+    add_test(NAME ps_test_settings_commands COMMAND ps_test_settings_commands)
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE

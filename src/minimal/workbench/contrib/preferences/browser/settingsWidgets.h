@@ -65,6 +65,7 @@ class SettingsEditorWidget : public QWidget
     Q_OBJECT
 public:
     explicit SettingsEditorWidget(IConfigurationService &svc, QWidget *parent = nullptr);
+    ~SettingsEditorWidget() override;
     void setResource(const IResourceEditorInput &ref) { m_ref = ref; }
 
     // ---- 测试驱动面 ----
@@ -127,6 +128,8 @@ private:
     QString firstSetLayer(const QString &key) const;
 
     IConfigurationService *m_svc = nullptr;
+    // W53-E：订阅配置全量重载（settings.json 外部编辑保存后 reload），刷新生效值。
+    std::unique_ptr<base::IDisposable> m_configChangeSub;
     QHash<QString, QString> m_ownerTitleByKey;
     QHash<QString, bool> m_modifiedByKey;
     bool m_rebuilding = false;

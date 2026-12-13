@@ -9,6 +9,7 @@
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
 #include <QApplication>
+#include <QLabel>
 #include <QLineEdit>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -24,8 +25,9 @@ class SettingsEntryQTest : public QObject
 private slots:
     void gearClickOpensSettings();
     void commandPaletteKeyboardOpensSettings();
-    void tocBehaviorOnSearch();     // W53-C：搜索时 TOC hide（默认）/ filter（配置）
-    void defaultValuePlaceholder(); // W53-H：未显式设置时默认值占位，显式后生效值
+    void tocBehaviorOnSearch();             // W53-C：搜索时 TOC hide（默认）/ filter（配置）
+    void defaultValuePlaceholder();         // W53-H：未显式设置时默认值占位，显式后生效值
+    void settingsJsonReloadRefreshesPage(); // W53-E：配置 reload 后设置页生效值同步
 };
 
 static product::IProductConfiguration testProduct()
@@ -34,6 +36,25 @@ static product::IProductConfiguration testProduct()
     spec.id = QStringLiteral("qtest-settings");
     spec.displayName = QStringLiteral("QTest Settings");
     return spec;
+}
+
+// 按设置 key 精确定位对应行的输入框。ConfigurationRegistry 是进程级单例，
+// 前面创建真实 Workbench 的用例会注册内置 schema 且不撤销，导致 findChild 盲取
+// 第一个 settings.rowEdit 命中无关行；用 key 标签反查父行再取控件可稳定定位。
+static QLineEdit *rowEditForKey(QWidget *host, const QString &key)
+{
+    const auto labels = host->findChildren<QLabel *>();
+    for (QLabel *label : labels)
+    {
+        if (label->text() != key)
+            continue;
+        // idLabel 挂在 titleBox 下，rowEdit 是 titleBox 的兄弟；从 label 向上
+        // 逐级找祖先容器，第一个含 rowEdit 的即为该设置行。
+        for (QWidget *w = label->parentWidget(); w; w = w->parentWidget())
+            if (auto *edit = w->findChild<QLineEdit *>(QStringLiteral("settings.rowEdit")))
+                return edit;
+    }
+    return nullptr;
 }
 
 void SettingsEntryQTest::gearClickOpensSettings()
@@ -136,7 +157,7 @@ void SettingsEntryQTest::defaultValuePlaceholder()
     QScopedPointer<settings::SettingsEditorWidget> widget(makeWidgetWithSchema(settings, configuration, nullptr));
 
     // 未显式设置：控件 text 为空，占位为默认值（H：默认值表达，不把 effective 当显式值）。
-    QLineEdit *edit = widget->findChild<QLineEdit *>(QStringLiteral("settings.rowEdit"));
+    QLineEdit *edit = rowEditForKey(widget.data(), QStringLiteral("test.color"));
     QVERIFY(edit != nullptr);
     QCOMPARE(edit->text(), QString());
     QCOMPARE(edit->placeholderText(), QStringLiteral("#ffffff"));
@@ -145,9 +166,55 @@ void SettingsEntryQTest::defaultValuePlaceholder()
     // 显式设置后：生效值进入控件，层级提示变为 user。
     widget->setSettingValue(QStringLiteral("test.color"), QJsonValue(QStringLiteral("#123456")));
     widget->refresh();
-    edit = widget->findChild<QLineEdit *>(QStringLiteral("settings.rowEdit"));
+    edit = rowEditForKey(widget.data(), QStringLiteral("test.color"));
     QVERIFY(edit != nullptr);
     QCOMPARE(edit->text(), QStringLiteral("#123456"));
+    // 测试隔离：ConfigurationRegistry 是全局单例，declare 的 schema 会跨用例累积；
+    // 本用例声明的 test.color 必须在退出前注销，否则污染后续用例的 findChild。
+    configuration.undeclare(QStringLiteral("w53.test"));
+}
+
+void SettingsEntryQTest::settingsJsonReloadRefreshesPage()
+{
+    // W53-E：settings.json 被外部编辑保存后 reloadConfiguration → reloaded 事件 →
+    // SettingsEditorWidget 订阅并 refresh，生效值同步（editAndSaveReloadsPage）。
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("settings.json"));
+    configuration::ConfigurationService settings(path);
+    settings::ConfigurationService configuration(settings);
+
+    // 一个无 pattern 的纯 string 键，便于直接比较生效值。
+    IConfigurationPropertySchema str;
+    str.key = QStringLiteral("test.value");
+    str.type = QStringLiteral("string");
+    str.defaultValue = QStringLiteral("default");
+    IConfigurationNode node;
+    node.id = QStringLiteral("test.group.reload");
+    node.properties.append(str);
+    // 独立 owner + node.id，避免与 defaultValuePlaceholder 的 test.color 键/id 冲突。
+    configuration.declare(QStringLiteral("w53.reload"), {node});
+
+    settings::SettingsEditorWidget widget(configuration);
+    QLineEdit *edit = rowEditForKey(&widget, QStringLiteral("test.value"));
+    QVERIFY(edit != nullptr);
+    QCOMPARE(edit->text(), QString()); // 未显式设置：默认值占位
+
+    // 外部写盘（模拟用户在 settings.json 里加了 test.value），再 reload。
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        const QByteArray json = "{\"test.value\":\"from-json\"}";
+        f.write(json);
+    }
+    configuration.reloadConfiguration();
+    // reload 触发 reloaded → widget 订阅 refresh；deleteLater 旧行需事件循环回收。
+    QApplication::processEvents();
+    edit = rowEditForKey(&widget, QStringLiteral("test.value"));
+    QVERIFY(edit != nullptr);
+    QCOMPARE(edit->text(), QStringLiteral("from-json"));
+    QCOMPARE(widget.layerHintOf(QStringLiteral("test.value")), QStringLiteral("user"));
+    configuration.undeclare(QStringLiteral("w53.reload"));
 }
 
 int main(int argc, char *argv[])

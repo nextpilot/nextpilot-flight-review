@@ -130,6 +130,7 @@ void ConfigurationService::load()
 {
     m_values.clear();
     loadFromDisk();
+    Q_EMIT reloaded();
 }
 
 void ConfigurationService::loadFromDisk()
@@ -352,7 +353,18 @@ ConfigurationService::onDidChangeConfiguration(std::function<void(const Configur
                              event.change.keys = {key};
                              listener(event);
                          });
-    return base::toDisposable([conn]() mutable { QObject::disconnect(conn); });
+    // 对位基准全量重载变更：settings.json 被外部编辑并 reload 后，广播一个 keys 为空
+    // 的全局变更事件（对位 IConfigurationChangeEvent 的全量形态），令设置页刷新生效值。
+    QMetaObject::Connection reloadConn = QObject::connect(
+        &m_settings, &nextpilot::plotscope::configuration::ConfigurationService::reloaded, &m_settings, [listener]() {
+            ConfigurationChangeEvent event;
+            event.source = ConfigurationTarget::User;
+            listener(event);
+        });
+    return base::toDisposable([conn, reloadConn]() mutable {
+        QObject::disconnect(conn);
+        QObject::disconnect(reloadConn);
+    });
 }
 
 namespace {

@@ -229,7 +229,12 @@ SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidg
 
     rebuild();
     rebuildJson();
+
+    // W53-E：订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
+    m_configChangeSub = m_svc->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) { refresh(); });
 }
+
+SettingsEditorWidget::~SettingsEditorWidget() = default;
 
 void SettingsEditorWidget::buildToc()
 {

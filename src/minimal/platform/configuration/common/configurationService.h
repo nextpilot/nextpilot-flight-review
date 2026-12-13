@@ -56,6 +56,9 @@ Q_SIGNALS:
     // 任一键变化（scope 为该键所属作用域；跨作用域时取首个匹配）。
     void changed(int scope, const QString &key);
     void flushed();
+    // 对位基准 onDidChangeConfiguration 的全量重载路径：外部改 settings.json 后
+    // reloadConfiguration 从磁盘重读并广播，令设置页等订阅者刷新生效值。
+    void reloaded();
 
 private:
     void loadFromDisk();

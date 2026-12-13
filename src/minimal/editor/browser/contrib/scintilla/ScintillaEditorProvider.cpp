@@ -7,6 +7,7 @@
 #include "platform/files/common/files.h"
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
+#include "platform/configuration/common/configuration.h" // IConfigurationService.reloadConfiguration（settings.json 保存后刷新）
 #include "workbench/services/workingCopy/common/workingCopyService.h"
 #include "base/common/lifecycle.h"
 
@@ -330,9 +331,15 @@ QWidget *ScintillaEditorProvider::createView(const std::shared_ptr<workbench::Ed
     // 裸捕获会在关闭页签后 saveAll/save 时回调悬垂指针 → QPointer 守卫使其自动失效。
     // （dirtyCallback 存在 widget 自身内、随 widget 一起销毁，无此问题，无需守卫。）
     QPointer<ScintillaEditorWidget> guarded(editor);
-    input->addSaveListener([guarded]() {
+    // W53-E：保存 settings.json 后 reload 配置 → 触发 onDidChangeConfiguration(reloaded) →
+    // 设置页 refresh 生效值。判断 basename（本仓配置为单一 settings.json，键带分层前缀）。
+    const bool isSettingsFile = QFileInfo(ref.resource).fileName() == QStringLiteral("settings.json");
+    workbench::IConfigurationService *cfg = m_configuration; // 值捕获，避免 provider 析构后 this 悬垂
+    input->addSaveListener([guarded, isSettingsFile, cfg]() {
         if (guarded)
             guarded->markSaved();
+        if (isSettingsFile && cfg)
+            cfg->reloadConfiguration();
     });
     m_widgets[key].append(editor);
     return editor;
