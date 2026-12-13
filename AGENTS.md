@@ -90,10 +90,10 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 - **Gitee 是主仓库**：`https://gitee.com/nextpilot/nextpilot-advance-plotscope.git`（本地 `origin`）。**Issue 与 PR 全在 Gitee**（如 PR !323），不要去 GitHub 找 PR。
 - **GitHub 是镜像仓**：`https://github.com/ComerLater/nextpilot-advance-plotscope`（注意 `ComerLater`）。Gitee 自动单向推代码到 GitHub，**CI 只在 GitHub 侧跑**。本地无 GitHub remote；查 CI 用网页抓取 `https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/<name>.yml`（`name`：`tidy`/`build-test`/`lint`/`vendoring`/`pack-dryrun`/`sanitizers`/`workbench-only`）。
 - **GitHub API / token**：本机 `gh` 未登录；github-connector 的 token 走 `~/.codebuddy/skills/github-connector/scripts/get_token.sh github`（gateway `github.agent-gateway.auth-proxy.local`）。若返回 `Connector "github" is not authorized`，需用户先在 CodeBuddy 设置里授权该 connector，未授权时用 WebFetch 读 Actions 网页。
-- **Gitee token**（用户 `latercomer`）：`/root/.codebuddy/artifact/2f8a7d30-9c21-4f0b-1d7a-69810fde0000/gitee_token.txt`（`/tmp/gitee_token.txt` 是失效的 `oauth2` 旧 token，勿用）。系统 credential helper 对 gitee.com 返回不了凭证，推送须把 token 拼进 URL：
+- **Gitee token**（用户 `latercomer`）：令牌运行时向用户索取，禁止写入仓库任何文件，也不在文档里记具体落盘路径。系统 credential helper 对 gitee.com 返回不了凭证，推送须把 token 拼进 URL：
 
   ```bash
-  T1=$(cat /root/.codebuddy/artifact/2f8a7d30-9c21-4f0b-1d7a-69810fde0000/gitee_token.txt)
+  T1=<运行时向用户索取的 Gitee token>
   export RUSTUP_HOME=/root/.ps-deps/toolchain/rust/rustup
   export PATH="/root/.ps-deps/bin:$PATH"   # 必须：否则 pre-push 门禁缺 prettier 直接 FAIL
   GIT_TERMINAL_PROMPT=0 git push "https://latercomer:${T1}@gitee.com/nextpilot/nextpilot-advance-plotscope.git" <local>:refs/heads/<remote>
