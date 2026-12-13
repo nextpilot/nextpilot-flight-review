@@ -109,6 +109,14 @@ public:
     bool activateIndex(int index);
     QString currentTitle() const;
     bool closeCurrent();
+    // 批量关闭（对位基准 editorCommands.ts 的 Close Others / Close to the Right /
+    // Close All / Close Saved，作用于激活组）。返回实际关闭的页签数。
+    // 组内首个不可关闭的占位/主体页签一律跳过；Close Saved 仅关非脏页签，
+    // 脏判断走 m_inputByDockName → EditorInput::isDirty（对位基准 isDirty）。
+    int closeOtherTabs();
+    int closeTabsToRight();
+    int closeAllTabs();
+    int closeSavedTabs();
     // 激活组内首个内容（画布）是主体，不参与关闭。
     bool hasClosableTab() const;
     // 焦点是否落在某个中央页签内容里的内层页签栏（页签数 > 1）。
@@ -161,6 +169,9 @@ private:
     // 在该组页签条上接右键 → editor/title/context（幂等）。
     void installTabContextMenu(ads::CDockAreaWidget *area);
     void watchTabClose(ads::CDockWidget *dock);
+    // 批量关闭的公共实现：对激活组页签按谓词筛选，逐个走 closeDockWidget()
+    // （与 closeCurrent 同一路径，触发 watchTabClose 从组模型移除 input）。
+    int closeTabsWhere(const std::function<bool(int, ads::CDockWidget *)> &accept);
     // 首组被关空后补回"欢迎"占位页签，保证中央区永远不消失（对位 VSCode 的 Welcome 兜底）。
     void restoreWelcomePlaceholder(int groupId);
     // 把 input 同步进组的 EditorGroupModel（对位基准 openEditor），并记录 dock→input 映射。

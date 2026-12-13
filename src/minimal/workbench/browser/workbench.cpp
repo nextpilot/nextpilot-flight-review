@@ -683,6 +683,16 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_parts.editor->activateIndex(tabIndex);
         auto &ctx = commands::contextKeyService();
         ctx.set(commands::ContextKeyScope::View, QStringLiteral("activeEditorAvailableEditorIds"), true);
+        // 页签右键菜单项的 precondition 上下文（对位基准 contextkeys.ts）：
+        // editorGroupEditorsCount = 激活组编辑器数（组模型 count，不含不可关闭占位），
+        // activeEditorLastInGroup = 当前页签是否组内最后一个。供 Close Others /
+        // Close to the Right 的 when 求值，避免把不适用的项显示成死键。
+        workbench::EditorGroupModel *model = m_parts.editor->activeGroupModel();
+        ctx.set(commands::ContextKeyScope::View, QStringLiteral("editorGroupEditorsCount"), model ? model->count() : 0);
+        const int tabCount = m_parts.editor->widgets().size();
+        const int current = m_parts.editor->currentIndex();
+        ctx.set(commands::ContextKeyScope::View, QStringLiteral("activeEditorLastInGroup"),
+                current >= 0 && current >= tabCount - 1);
         struct EditorTabDelegate final : IContextMenuMenuDelegate
         {
             QPoint screenPos;
@@ -1659,6 +1669,26 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         }
         if (!m_parts.editor->closeCurrent())
             m_parts.statusbar->showMessage(QStringLiteral("当前页签不可关闭"));
+        return true;
+    }
+    // 批量关闭（对位基准 editorCommands.ts:55-62）：由页签右键 EditorTitleContext 消费。
+    // 返回实际关闭数，0 表示没有可关页签——给一条反馈，避免点了像死键。
+    if (op == QStringLiteral("workbench.action.closeOtherEditors") ||
+        op == QStringLiteral("workbench.action.closeEditorsToTheRight") ||
+        op == QStringLiteral("workbench.action.closeUnmodifiedEditors") ||
+        op == QStringLiteral("workbench.action.closeEditorsInGroup"))
+    {
+        int closed = 0;
+        if (op == QStringLiteral("workbench.action.closeOtherEditors"))
+            closed = m_parts.editor->closeOtherTabs();
+        else if (op == QStringLiteral("workbench.action.closeEditorsToTheRight"))
+            closed = m_parts.editor->closeTabsToRight();
+        else if (op == QStringLiteral("workbench.action.closeUnmodifiedEditors"))
+            closed = m_parts.editor->closeSavedTabs();
+        else
+            closed = m_parts.editor->closeAllTabs();
+        if (closed == 0)
+            m_parts.statusbar->showMessage(QStringLiteral("没有可关闭的编辑器"));
         return true;
     }
     // 对位基准 editorActions.ts:1467/1502/1539/1694 的编辑器导航命令。

@@ -179,6 +179,17 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("导航"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.closeActiveEditor"), QStringLiteral("关闭当前编辑器"),
                  QStringLiteral("视图"), QStringLiteral("Ctrl+W"), QStringLiteral("editor.closable"));
+    // 批量关闭（对位基准 editorCommands.ts:55-62 的四个命令 id）：由页签右键
+    // EditorTitleContext 菜单消费。本仓只关激活组，与基准 closeEditorsInGroup 同义；
+    // closeUnmodifiedEditors 仅关非脏页签。菜单项的 when/precondition 见 fileActions.contribution。
+    declareShell(QStringLiteral("workbench.action.closeOtherEditors"), QStringLiteral("关闭其他编辑器"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.closeEditorsToTheRight"), QStringLiteral("关闭右侧编辑器"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.closeUnmodifiedEditors"), QStringLiteral("关闭已保存的编辑器"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.closeEditorsInGroup"), QStringLiteral("关闭组内所有编辑器"),
+                 QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.splitEditor"), QStringLiteral("拆分编辑器组"), QStringLiteral("视图"),
                  QStringLiteral("Ctrl+\\"), QString());
     // 对位 VSCode layoutActions.ts CustomizeLayoutAction（标题栏布局图标点击）。

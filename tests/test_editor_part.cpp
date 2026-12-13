@@ -410,3 +410,68 @@ TEST_CASE("test dock placement guards")
         moreButton2->click();
     check(receivedTabIndex == -1, "more-actions button passes -1 (no tab activation), not the group index");
 }
+
+TEST_CASE("editor batch close: Close Others / to the Right / All / Saved (U3)")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QMainWindow window;
+    ads::CDockManager dock(&window);
+    nextpilot::plotscope::workbench::EditorPart part;
+    part.attach(&dock);
+    part.install();
+    QCoreApplication::processEvents();
+
+    // 首内容替换"欢迎"占位；再开三个页签，组内共 4 个可关闭页签。
+    auto i0 = std::make_shared<TestInput>(QStringLiteral("a.txt"));
+    auto i1 = std::make_shared<TestInput>(QStringLiteral("b.txt"));
+    auto i2 = std::make_shared<TestInput>(QStringLiteral("c.txt"));
+    auto i3 = std::make_shared<TestInput>(QStringLiteral("d.txt"));
+    check(part.setContent(new QWidget, QStringLiteral("a"), QIcon(), -1, i0) != nullptr, "tab a");
+    check(part.setContent(new QWidget, QStringLiteral("b"), QIcon(), -1, i1) != nullptr, "tab b");
+    check(part.setContent(new QWidget, QStringLiteral("c"), QIcon(), -1, i2) != nullptr, "tab c");
+    check(part.setContent(new QWidget, QStringLiteral("d"), QIcon(), -1, i3) != nullptr, "tab d");
+    QCoreApplication::processEvents();
+    check(part.widgets().size() == 4, "four closable tabs");
+
+    // Close to the Right：激活第 1 个（index 1），应关掉它右边两个（c/d），剩 a/b。
+    check(part.activateIndex(1), "activate index 1");
+    check(part.closeTabsToRight() == 2, "close two tabs to the right");
+    QCoreApplication::processEvents();
+    check(part.widgets().size() == 2, "two tabs remain after close-to-right");
+
+    // Close Others：激活 index 1（b），关掉其它（a），只剩 b。
+    check(part.activateIndex(1), "activate index 1 again");
+    check(part.closeOtherTabs() == 1, "close the one other tab");
+    QCoreApplication::processEvents();
+    check(part.widgets().size() == 1, "one tab remains after close-others");
+
+    // 再开三个页签测 Close Saved：b/c/d，其中 c 置脏，应只关 b/d（非脏），c 留下。
+    auto j1 = std::make_shared<TestInput>(QStringLiteral("e.txt"));
+    auto j2 = std::make_shared<TestInput>(QStringLiteral("f.txt"));
+    part.setContent(new QWidget, QStringLiteral("c2"), QIcon(), -1, i2); // 复用已关的 c input? 新建保证独立
+    part.setContent(new QWidget, QStringLiteral("e"), QIcon(), -1, j1);
+    part.setContent(new QWidget, QStringLiteral("f"), QIcon(), -1, j2);
+    QCoreApplication::processEvents();
+    const int before = part.widgets().size();
+    // 把 i2 标脏：脏判断走 m_inputByDockName → isDirty。i2 曾随 c 页签关闭从映射移除，
+    // 故这里新开一个明确持有脏 input 的页签，确保映射存在。
+    auto dirty = std::make_shared<TestInput>(QStringLiteral("g-dirty.txt"));
+    dirty->setDirty(true);
+    part.setContent(new QWidget, QStringLiteral("g-dirty"), QIcon(), -1, dirty);
+    QCoreApplication::processEvents();
+    const int closed = part.closeSavedTabs();
+    check(closed > 0, "close-saved closes non-dirty tabs");
+    QCoreApplication::processEvents();
+    check(part.widgets().size() == before + 1 - closed, "only the dirty tab survives close-saved");
+    // 脏页签仍是当前唯一页签（其它都关了）。
+    check(part.widgets().size() == 1, "dirty tab is the only survivor");
+
+    // Close All：把唯一脏页签也关掉，组回到欢迎占位（widgets 空）。
+    check(part.closeAllTabs() == 1, "close-all closes the dirty tab too (Close All ignores dirty)");
+    QCoreApplication::processEvents();
+    check(part.widgets().isEmpty(), "all tabs closed");
+}

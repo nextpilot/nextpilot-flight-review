@@ -1057,6 +1057,57 @@ bool EditorPart::closeCurrent()
     return true;
 }
 
+// 批量关闭的公共实现：对激活组的页签按谓词筛选，逐个走 dock->closeDockWidget()
+// （与 closeCurrent 同一路径，触发 watchTabClose 从 EditorGroupModel 移除 input）。
+// 不可关闭的占位/主体页签与脏页签由谓词排除。返回实际关闭数。
+int EditorPart::closeTabsWhere(const std::function<bool(int, ads::CDockWidget *)> &accept)
+{
+    if (m_activeGroup < 0 || m_activeGroup >= m_groups.size())
+        return 0;
+    const EditorGroupView &group = m_groups[m_activeGroup];
+    if (!group.area)
+        return 0;
+    const QList<ads::CDockWidget *> docks = group.area->dockWidgets();
+    int closed = 0;
+    for (int i = 0; i < docks.size(); ++i)
+    {
+        ads::CDockWidget *dock = docks.at(i);
+        if (!dock || !dock->features().testFlag(ads::CDockWidget::DockWidgetClosable))
+            continue;
+        if (!accept(i, dock))
+            continue;
+        dock->closeDockWidget();
+        ++closed;
+    }
+    return closed;
+}
+
+int EditorPart::closeOtherTabs()
+{
+    const int current = currentIndex();
+    return closeTabsWhere([current](int i, ads::CDockWidget *) { return i != current; });
+}
+
+int EditorPart::closeTabsToRight()
+{
+    const int current = currentIndex();
+    return closeTabsWhere([current](int i, ads::CDockWidget *) { return i > current; });
+}
+
+int EditorPart::closeAllTabs()
+{
+    return closeTabsWhere([](int, ads::CDockWidget *) { return true; });
+}
+
+int EditorPart::closeSavedTabs()
+{
+    return closeTabsWhere([this](int, ads::CDockWidget *dock) {
+        const workbench::EditorInputPtr input = m_inputByDockName.value(dock->objectName());
+        // 无 input 映射（存量仅摆 UI 的页签）视为已保存，可关；有 input 时按 isDirty 判定。
+        return !input || !input->isDirty();
+    });
+}
+
 QWidget *EditorPart::createContent(QWidget *parent)
 {
     Q_UNUSED(parent);

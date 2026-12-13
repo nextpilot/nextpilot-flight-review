@@ -205,9 +205,22 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     // editor/title/context：Save / Save As 基准项可见（对位 fileActions.contribution.ts:182-183）。
     ci::ContextKeyService editorCtx;
     editorCtx.set(ci::ContextKeyScope::View, QStringLiteral("activeEditorAvailableEditorIds"), true);
+    // 页签右键的 when 键：给足编辑器数与"非末页"，让 Close Others / Close to the Right 都显示。
+    editorCtx.set(ci::ContextKeyScope::View, QStringLiteral("editorGroupEditorsCount"), 3);
+    editorCtx.set(ci::ContextKeyScope::View, QStringLiteral("activeEditorLastInGroup"), false);
     const auto editorItems = svc.getMenuActions(MenuId::editorTitleContext(), &editorCtx);
-    REQUIRE(editorItems.size() >= 3);
-    CHECK(editorItems.first().command == QStringLiteral("workbench.action.files.save"));
+    // 对位 editor.contribution.ts:421-430：关闭类 5 项 + Reopen + 本仓的 Save/SaveAs。
+    REQUIRE(editorItems.size() >= 8);
+    QStringList editorIds;
+    for (const auto &a : editorItems)
+        editorIds << a.command;
+    CHECK(editorIds.contains(QStringLiteral("workbench.action.closeActiveEditor")));      // Close
+    CHECK(editorIds.contains(QStringLiteral("workbench.action.closeOtherEditors")));      // Close Others
+    CHECK(editorIds.contains(QStringLiteral("workbench.action.closeEditorsToTheRight"))); // Close to the Right
+    CHECK(editorIds.contains(QStringLiteral("workbench.action.closeUnmodifiedEditors"))); // Close Saved
+    CHECK(editorIds.contains(QStringLiteral("workbench.action.closeEditorsInGroup")));    // Close All
+    // 组序：1_close < 1_open < 2_save，Close 排在最前。
+    CHECK(editorItems.first().command == QStringLiteral("workbench.action.closeActiveEditor"));
 
     // menuPlaces：editor/title/context 的 Reopen Editor With...（对位 editor.contribution.ts:426）
     // group 1_open / order 10 / when activeEditorAvailableEditorIds。

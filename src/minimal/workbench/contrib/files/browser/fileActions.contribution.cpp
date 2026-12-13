@@ -392,9 +392,11 @@ void FileActionsContribution::registerMenus()
     add(kDelete, QStringLiteral("永久删除"), QStringLiteral("7_modification"), 20,
         QStringLiteral("!explorerResourceIsRoot && explorerResourceMoveableToTrash == false"));
 
-    // editor/title/context（对位 fileActions.contribution.ts:182-185 appendEditorTitleContextMenuItem）：
-    // Save / Save As / Copy Path / Copy Relative Path。命令已由 workbench.contribution 与本文件注册，
-    // 这里只补菜单项；editor 页签右键通道已在 workbench.cpp 接好（menuId=EditorTitleContext）。
+    // editor/title/context（页签右键，对位 editor.contribution.ts:421-435 的
+    // Editor Title Context Menu 段）：Close / Close Others / Close to the Right /
+    // Close Saved / Close All / Reopen With。命令由 workbench.contribution 声明、
+    // workbench.cpp 按 id 路由到 EditorPart 的批量关闭实现（U3）；页签右键通道在
+    // workbench.cpp 接好（menuId=EditorTitleContext），并注入下列 when 键。
     const QString emid = MenuId::editorTitleContext();
     auto addEditor = [this, emid](const QString &command, const QString &title, const QString &group, int order,
                                   const QString &when) {
@@ -402,10 +404,25 @@ void FileActionsContribution::registerMenus()
         item.label = title;
         reg(m_menus->appendMenuItem(emid, item));
     };
-    addEditor(QStringLiteral("workbench.action.files.save"), QStringLiteral("保存"), QStringLiteral("1_close_save"), 10,
+    // 关闭类（对位 editor.contribution.ts:421-425）：group 1_close，order 10..50。
+    // Close Others 的 precondition 是组内编辑器数 != 1；Close to the Right 要求当前
+    // 不是最后一个。两者按基准用 when 过滤，不满足时不显示，避免死键。
+    addEditor(QStringLiteral("workbench.action.closeActiveEditor"), QStringLiteral("关闭"), QStringLiteral("1_close"),
+              10, QString());
+    addEditor(QStringLiteral("workbench.action.closeOtherEditors"), QStringLiteral("关闭其他"),
+              QStringLiteral("1_close"), 20, QStringLiteral("editorGroupEditorsCount != 1"));
+    addEditor(QStringLiteral("workbench.action.closeEditorsToTheRight"), QStringLiteral("关闭右侧编辑器"),
+              QStringLiteral("1_close"), 30, QStringLiteral("activeEditorLastInGroup != true"));
+    addEditor(QStringLiteral("workbench.action.closeUnmodifiedEditors"), QStringLiteral("关闭已保存的编辑器"),
+              QStringLiteral("1_close"), 40, QString());
+    addEditor(QStringLiteral("workbench.action.closeEditorsInGroup"), QStringLiteral("全部关闭"),
+              QStringLiteral("1_close"), 50, QString());
+    // Save / Save As：本仓把文件保存入口也放进页签右键（对位 fileActions.contribution.ts:182-185
+    // appendEditorTitleContextMenuItem 的文件项，基准里这组由 files contribution 贡献）。
+    addEditor(QStringLiteral("workbench.action.files.save"), QStringLiteral("保存"), QStringLiteral("2_save"), 10,
               QString());
-    addEditor(QStringLiteral("workbench.action.files.saveAs"), QStringLiteral("另存为..."),
-              QStringLiteral("1_close_save"), 20, QString());
+    addEditor(QStringLiteral("workbench.action.files.saveAs"), QStringLiteral("另存为..."), QStringLiteral("2_save"),
+              20, QString());
     // Reopen Editor With...（对位 editor.contribution.ts:426）
     // group 1_open / order 10 / when activeEditorAvailableEditorIds。
     addEditor(QStringLiteral("workbench.action.reopenWithEditor"), QStringLiteral("重新打开编辑器方式..."),
