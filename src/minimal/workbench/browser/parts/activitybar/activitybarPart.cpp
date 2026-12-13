@@ -330,7 +330,7 @@ void ActivitybarPart::syncViews(const QString &activityId)
     }
 }
 
-bool ActivitybarPart::activate(const QString &activityId)
+bool ActivitybarPart::activate(const QString &activityId, RibbonSync sync)
 {
     const auto spec = activitySpec(activityId);
     if (spec.id.isEmpty())
@@ -353,7 +353,7 @@ bool ActivitybarPart::activate(const QString &activityId)
     if (m_bar)
         m_bar->setActiveActivity(activityId);
     syncViews(activityId);
-    if (!binding.ribbonPage.isEmpty() && m_ribbon)
+    if (sync == RibbonSync::Yes && !binding.ribbonPage.isEmpty() && m_ribbon)
         m_ribbon->setRibbonPage(binding.ribbonPage);
     notifyActivated(spec);
     return true;

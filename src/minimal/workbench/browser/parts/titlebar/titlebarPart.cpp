@@ -450,6 +450,8 @@ void BrowserTitlebarPart::rebuild()
         return;
     }
 
+    m_areaToRestoreAfterRebuild = currentRibbonPageArea();
+
     // 清空旧页签（重建是幂等的）。
     //
     // 注意：SARibbon 的 removeCategory() 只把 category 从 stacked widget 里
@@ -782,9 +784,17 @@ void BrowserTitlebarPart::rebuild()
     bar()->updateGeometry();
 
     // 当前页必须指向新建的 category：移出旧页后 stacked widget 的当前页
-    // 可能还停在已被移除的孤儿上，新页就显示不出来。
+    // 可能还停在已被移除的孤儿上，新页就显示不出来。先恢复重建前所在页，
+    // 该页这次没建出来才落回第 0 页。
     if (!built.isEmpty())
-        bar()->setCurrentIndex(0);
+    {
+        if (m_areaToRestoreAfterRebuild.isEmpty() || !setRibbonPage(m_areaToRestoreAfterRebuild))
+        {
+            bar()->setCurrentIndex(0);
+            setCurrentPage(0);
+        }
+    }
+    m_areaToRestoreAfterRebuild.clear();
 
     // 记下本次实际建出来的页集合：applyWhenVisibility 靠它判断"要不要重建"。
     setLastVisiblePages(visiblePages);

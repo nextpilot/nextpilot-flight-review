@@ -1820,7 +1820,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     if (op.startsWith(QStringLiteral("activity.activate.")))
     {
         const QString activityId = op.mid(QStringLiteral("activity.activate.").size());
-        m_parts.activitybar->activate(activityId);
+        m_parts.activitybar->activate(activityId, nextpilot::plotscope::workbench::ActivitybarPart::RibbonSync::Yes);
         return true;
     }
     // 面板页开关：view.toggleDock.<pageKey>（工作台自己生成的 id 命名空间）。
@@ -2424,7 +2424,10 @@ QList<CommandPalette::Item> Workbench::buildQuickItems() const
         item.title = spec.id.isEmpty() ? activityId : spec.label;
         item.category = QStringLiteral("Activity");
         item.keywords = activityId;
-        item.action = [this, activityId]() { m_parts.activitybar->activate(activityId); };
+        item.action = [this, activityId]() {
+            m_parts.activitybar->activate(activityId,
+                                          nextpilot::plotscope::workbench::ActivitybarPart::RibbonSync::Yes);
+        };
         items.append(item);
     }
     return items;
@@ -3239,8 +3242,9 @@ void Workbench::ensureActivityShell()
     row->addWidget(m_layout->dock(), 1);
     setCentralWidget(shellFrame);
 
-    QObject::connect(activityBar, &ActivityBarCompositeBar::activityActivated, activityBar,
-                     [this](const QString &id) { m_parts.activitybar->activate(id); });
+    QObject::connect(activityBar, &ActivityBarCompositeBar::activityActivated, activityBar, [this](const QString &id) {
+        m_parts.activitybar->activate(id, nextpilot::plotscope::workbench::ActivitybarPart::RibbonSync::Yes);
+    });
     QObject::connect(activityBar, &ActivityBarCompositeBar::settingsRequested, activityBar, [this]() {
         (void)m_commandService->executeCommand(QStringLiteral("workbench.action.openSettings"), {});
     });
@@ -3267,7 +3271,7 @@ bool Workbench::setDockPageVisible(const QString &pageKey, bool visible)
     {
         const QString activity = m_parts.activitybar->activityForPanel(pageKey);
         if (!activity.isEmpty() && activity != m_parts.activitybar->activeActivity())
-            m_parts.activitybar->activate(activity);
+            m_parts.activitybar->activate(activity, nextpilot::plotscope::workbench::ActivitybarPart::RibbonSync::No);
     }
     return m_layout->setPageVisible(pageKey, visible);
 }

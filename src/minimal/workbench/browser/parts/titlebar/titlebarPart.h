@@ -143,6 +143,8 @@ private:
     QPointer<SARibbonBar> m_bar;
     int m_currentPage = 0;
     int m_pendingPage = -1;
+    // 重建期间暂存的当前页 id；只在 rebuild() 内有效，不进持久化快照。
+    QString m_areaToRestoreAfterRebuild;
     QStringList m_lastVisiblePages;
     std::function<bool(const QString &)> m_whenEval;
     // 借用

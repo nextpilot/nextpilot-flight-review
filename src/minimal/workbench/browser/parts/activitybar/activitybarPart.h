@@ -143,8 +143,14 @@ public:
 
     // 重建 Activity Bar（声明/顺序变化后调用）：只同步视图显隐，不触发中央面板请求。
     void rebuild();
-    // 激活某个 Activity：切选中态、同步视图显隐、切 ribbon 页、回传声明。
-    bool activate(const QString &activityId);
+    // 激活是否同步切到该 Activity 声明的 ribbon 页。
+    enum class RibbonSync
+    {
+        Yes,
+        No
+    };
+    // 激活某个 Activity：切选中态、同步视图显隐、按 sync 决定是否切 ribbon 页、回传声明。
+    bool activate(const QString &activityId, RibbonSync sync = RibbonSync::Yes);
     // 视图页归属的 Activity（用户 pin 优先，其次声明 panelTypes，兜底当前选中）。
     QString activityForPanel(const QString &pageKey) const;
     // 把该 Activity 的视图在当前所在位置聚焦/显隐。

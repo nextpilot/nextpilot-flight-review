@@ -130,6 +130,13 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_workbench_startup TEST_PREFIX "workbench_startup." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # Ribbon 当前页保持：重建/命令执行后页签不被打回第 0 页。
+    add_executable(ps_test_ribbon_page test_ribbon_page.cpp)
+    target_link_libraries(ps_test_ribbon_page PRIVATE ps_test_main
+        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_ribbon_page PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_ribbon_page TEST_PREFIX "ribbon." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 
     # minimal 可扩展闭环：父服务容器 + 贡献阶段 + hello 扩展激活。
     add_executable(ps_test_workbench_extensions test_workbench_extensions.cpp)
