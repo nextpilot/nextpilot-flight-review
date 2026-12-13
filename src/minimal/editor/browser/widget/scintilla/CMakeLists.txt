@@ -11,10 +11,14 @@ set(_scintilla_contrib_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../contrib/scintilla)
 add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaEditorWidget.cpp
     ${_scintilla_widget_dir}/ScintillaEditorWidget.h
+    ${_scintilla_widget_dir}/BreadcrumbsWidget.cpp
+    ${_scintilla_widget_dir}/BreadcrumbsWidget.h
     ${_scintilla_widget_dir}/ScintillaFindWidget.cpp
     ${_scintilla_widget_dir}/ScintillaFindWidget.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
     ${_scintilla_widget_dir}/ScintillaMinimap.h
+    ${_scintilla_widget_dir}/StickyScrollWidget.cpp
+    ${_scintilla_widget_dir}/StickyScrollWidget.h
     ${_scintilla_widget_dir}/ScintillaLexerFactory.cpp
     ${_scintilla_widget_dir}/ScintillaLexerFactory.h
     ${_scintilla_widget_dir}/ScintillaTextModel.cpp

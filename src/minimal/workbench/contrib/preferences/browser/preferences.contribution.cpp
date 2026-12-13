@@ -144,6 +144,89 @@ IExtensionContributions settingsContributes()
         maxColumn.description = QStringLiteral("限制小地图每行渲染的列数（默认 120）。");
         node.properties.append(maxColumn);
 
+        // 对位基准 editorOptions.ts:4027-4042 的 EditorRenderLineNumbersOption：
+        // off/on/relative/interval，默认 on。ScintillaEditorWidget 经 IConfigurationService 读取。
+        IConfigurationPropertySchema lineNumbers;
+        lineNumbers.key = QStringLiteral("editor.lineNumbers");
+        lineNumbers.type = QStringLiteral("string");
+        lineNumbers.defaultValue = QStringLiteral("on");
+        lineNumbers.scope = QStringLiteral("window");
+        lineNumbers.enumValues = {QStringLiteral("off"), QStringLiteral("on"), QStringLiteral("relative"),
+                                  QStringLiteral("interval")};
+        lineNumbers.description =
+            QStringLiteral("控制行号的显示方式：off 隐藏、on 绝对、relative 相对光标、interval 每隔 10 行。");
+        node.properties.append(lineNumbers);
+
+        // 对位基准 editorOptions.ts:4916-4934 的 BracketPairColorization。
+        IConfigurationPropertySchema bracketColor;
+        bracketColor.key = QStringLiteral("editor.bracketPairColorization.enabled");
+        bracketColor.type = QStringLiteral("boolean");
+        bracketColor.defaultValue = true;
+        bracketColor.scope = QStringLiteral("window");
+        bracketColor.description = QStringLiteral("控制是否按嵌套层级为成对的括号着色。");
+        node.properties.append(bracketColor);
+
+        IConfigurationPropertySchema bracketIndependent;
+        bracketIndependent.key = QStringLiteral("editor.bracketPairColorization.independentColorPoolPerBracketType");
+        bracketIndependent.type = QStringLiteral("boolean");
+        bracketIndependent.defaultValue = false;
+        bracketIndependent.scope = QStringLiteral("window");
+        bracketIndependent.description = QStringLiteral("控制是否为每种括号类型使用独立的颜色池。");
+        node.properties.append(bracketIndependent);
+
+        // 对位基准 editorOptions.ts:3265-3334 的 IEditorStickyScrollOptions。
+        IConfigurationPropertySchema stickyEnabled;
+        stickyEnabled.key = QStringLiteral("editor.stickyScroll.enabled");
+        stickyEnabled.type = QStringLiteral("boolean");
+        stickyEnabled.defaultValue = true;
+        stickyEnabled.scope = QStringLiteral("window");
+        stickyEnabled.description = QStringLiteral("控制是否在编辑器顶部固定显示当前折叠作用域。");
+        node.properties.append(stickyEnabled);
+
+        IConfigurationPropertySchema stickyMax;
+        stickyMax.key = QStringLiteral("editor.stickyScroll.maxLineCount");
+        stickyMax.type = QStringLiteral("number");
+        stickyMax.defaultValue = 5;
+        stickyMax.scope = QStringLiteral("window");
+        stickyMax.description = QStringLiteral("限制顶部固定的折叠作用域行数（1-20）。");
+        node.properties.append(stickyMax);
+
+        // 对位基准 breadcrumbs.ts:160-238 的 IBreadcrumbsConfig。
+        IConfigurationPropertySchema breadcrumbsEnabled;
+        breadcrumbsEnabled.key = QStringLiteral("breadcrumbs.enabled");
+        breadcrumbsEnabled.type = QStringLiteral("boolean");
+        breadcrumbsEnabled.defaultValue = true;
+        breadcrumbsEnabled.scope = QStringLiteral("window");
+        breadcrumbsEnabled.description = QStringLiteral("控制是否在编辑器顶部显示文件/符号面包屑。");
+        node.properties.append(breadcrumbsEnabled);
+
+        IConfigurationPropertySchema breadcrumbSort;
+        breadcrumbSort.key = QStringLiteral("breadcrumbs.symbolSortOrder");
+        breadcrumbSort.type = QStringLiteral("string");
+        breadcrumbSort.defaultValue = QStringLiteral("position");
+        breadcrumbSort.scope = QStringLiteral("window");
+        breadcrumbSort.enumValues = {QStringLiteral("position"), QStringLiteral("name"), QStringLiteral("type")};
+        breadcrumbSort.description = QStringLiteral("控制面包屑符号段的排序方式。");
+        node.properties.append(breadcrumbSort);
+
+        IConfigurationPropertySchema breadcrumbFilePath;
+        breadcrumbFilePath.key = QStringLiteral("breadcrumbs.filePath");
+        breadcrumbFilePath.type = QStringLiteral("string");
+        breadcrumbFilePath.defaultValue = QStringLiteral("on");
+        breadcrumbFilePath.scope = QStringLiteral("window");
+        breadcrumbFilePath.enumValues = {QStringLiteral("on"), QStringLiteral("off"), QStringLiteral("last")};
+        breadcrumbFilePath.description = QStringLiteral("控制面包屑是否显示文件路径段。");
+        node.properties.append(breadcrumbFilePath);
+
+        IConfigurationPropertySchema breadcrumbSymbolPath;
+        breadcrumbSymbolPath.key = QStringLiteral("breadcrumbs.symbolPath");
+        breadcrumbSymbolPath.type = QStringLiteral("string");
+        breadcrumbSymbolPath.defaultValue = QStringLiteral("on");
+        breadcrumbSymbolPath.scope = QStringLiteral("window");
+        breadcrumbSymbolPath.enumValues = {QStringLiteral("on"), QStringLiteral("off"), QStringLiteral("last")};
+        breadcrumbSymbolPath.description = QStringLiteral("控制面包屑是否显示符号路径段。");
+        node.properties.append(breadcrumbSymbolPath);
+
         doc.configurations.append(node);
     }
 

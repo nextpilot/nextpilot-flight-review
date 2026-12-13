@@ -5,6 +5,11 @@
 #include "base/common/lifecycle.h"
 
 #include "ScintillaEditBase.h"
+#include "breadcrumbModel.h"
+#include "bracketColorization.h"
+#include "editor/common/outlineModel.h"
+#include "lineNumberFormat.h"
+#include "stickyScrollModel.h"
 
 #include <QElapsedTimer>
 #include <QList>
@@ -32,9 +37,11 @@ class IFileService;
 
 namespace nextpilot::plotscope::scintillaeditor {
 
+class BreadcrumbsWidget;
 class ScintillaFindWidget;
 class ScintillaMinimap;
 class ScintillaTextModel;
+class StickyScrollWidget;
 class ScintillaViewModel;
 
 // 基于 ScintillaEditBase（本身即 QAbstractScrollArea）的文本编辑器控件：行号、折叠、
@@ -111,6 +118,35 @@ public:
     void setMinimapEnabled(bool enabled);
     bool isMinimapEnabled() const;
 
+    // 行号显示模式（对位 VSCode editor.lineNumbers：off/on/relative/interval）。
+    // 配置服务缺失时保持 On；配置驱动与测试都经此入口，切模式后同步 margin 类型与文本。
+    void setLineNumberMode(LineNumberMode mode);
+    LineNumberMode lineNumberMode() const { return m_lineNumberMode; }
+    // 光标/行数变化后重绘行号文本（relative/interval 模式需要逐行刷新）。
+    void refreshLineNumbers();
+
+    // 括号对彩色化（对位 VSCode editor.bracketPairColorization.*）：
+    // 配置驱动与测试共用入口，切开关后清理/重算 indicator 着色。
+    void setBracketColorization(bool enabled, bool independentPool);
+    bool isBracketColorizationEnabled() const { return m_bracketColorizationEnabled; }
+    bool isBracketIndependentPool() const { return m_bracketIndependentPool; }
+    // 内容变化后重算括号嵌套着色。
+    void refreshBracketColorization();
+
+    // sticky scroll（对位 VSCode editor.stickyScroll.*）：配置驱动与测试共用入口。
+    void setStickyScroll(bool enabled, int maxLineCount);
+    bool isStickyScrollEnabled() const { return m_stickyEnabled; }
+    int stickyScrollMaxLineCount() const { return m_stickyMaxLines; }
+    // 视口滚动/内容变化后重算 sticky 作用域行。
+    void refreshStickyScroll();
+
+    // 面包屑（对位 VSCode breadcrumbs.enabled / breadcrumbs.symbolSortOrder）：配置驱动与测试共用入口。
+    void setBreadcrumbs(bool enabled, const QString &symbolSortOrder);
+    bool isBreadcrumbsEnabled() const { return m_breadcrumbsEnabled; }
+    QString breadcrumbSortOrder() const { return m_breadcrumbSortOrder; }
+    // 光标/内容变化后重算符号路径。
+    void refreshBreadcrumbs();
+
     // ---- ICodeEditor（对位 VSCode editorBrowser.ts ICodeEditor 的调试所需子集）----
     bool hasModel() const override;
     QString modelUri() const override;
@@ -182,6 +218,16 @@ private:
     void syncMinimap();
     // 读 editor.minimap.* 配置并应用（对位 VSCode IEditorMinimapOptions）。
     void applyMinimapConfig();
+    // 读 editor.lineNumbers 配置并应用（对位 VSCode EditorRenderLineNumbersOption）。
+    void applyLineNumbersConfig();
+    // 读 editor.bracketPairColorization.* 配置并应用（对位 VSCode IEditorBracketPairColorizationOptions）。
+    void applyBracketColorizationConfig();
+    // 初始化括号着色 indicator 样式与 6 色池（对位 editorBracketHighlightingForeground1..6）。
+    void setupBracketIndicators();
+    // 读 editor.stickyScroll.* 配置并应用（对位 VSCode IEditorStickyScrollOptions）。
+    void applyStickyScrollConfig();
+    // 读 breadcrumbs.* 配置并应用（对位 VSCode IBreadcrumbsConfig）。
+    void applyBreadcrumbsConfig();
 
     void applyTheme();
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
@@ -231,6 +277,23 @@ private:
     bool m_minimapRenderCharacters = true;
     bool m_minimapSliderMouseOver = true;
     int m_minimapMaxColumn = 120;
+    // 行号显示模式（对位 VSCode editor.lineNumbers，默认 on）。relative/interval 用 margin text 自绘。
+    LineNumberMode m_lineNumberMode = LineNumberMode::On;
+    // 括号对彩色化（对位 VSCode editor.bracketPairColorization.*）：默认开、共享色池。
+    bool m_bracketColorizationEnabled = true;
+    bool m_bracketIndependentPool = false;
+    // sticky scroll（对位 VSCode editor.stickyScroll.*）：默认开，最多 5 行。
+    bool m_stickyEnabled = true;
+    int m_stickyMaxLines = 5;
+    QPointer<StickyScrollWidget> m_stickyScroll;
+    // 面包屑（对位 VSCode breadcrumbs.*）：默认开、按位置排序。
+    bool m_breadcrumbsEnabled = true;
+    QString m_breadcrumbSortOrder = QStringLiteral("position");
+    QString m_breadcrumbFilePath = QStringLiteral("on");
+    QString m_breadcrumbSymbolPath = QStringLiteral("on");
+    QPointer<BreadcrumbsWidget> m_breadcrumbs;
+    // 符号模型服务（对位 IOutlineModelService）：@ 与面包屑共用的符号源，缓存键为 uri。
+    ::nextpilot::plotscope::editor::OutlineModelService m_outlineService;
     // 配置服务（对位 VSCode IConfigurationService）：读 editor.minimap.* 设置。
     nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_configSubscription;

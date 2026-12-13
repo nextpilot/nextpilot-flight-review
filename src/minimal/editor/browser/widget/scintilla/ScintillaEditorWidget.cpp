@@ -1,10 +1,12 @@
 #include "ScintillaEditorWidget.h"
 
+#include "BreadcrumbsWidget.h"
 #include "ScintillaFindWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
 #include "ScintillaTextModel.h"
 #include "ScintillaViewModel.h"
+#include "StickyScrollWidget.h"
 #include "editor/common/languageService.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
@@ -567,6 +569,10 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     connect(this, &ScintillaEditBase::updateUi, this, [this]() {
         onUpdateUi();
         updateCursorStatus();
+        // relative/interval 行号随光标移动重算（对位基准 onDidChangeCursorPosition 触发行号重绘）。
+        refreshLineNumbers();
+        // 面包屑符号路径随光标行变化（对位基准 onDidChangeCursorPosition → breadcrumbs 更新）。
+        refreshBreadcrumbs();
     });
 
     // minimap（对位 VSCode editor/minimap）：文档编辑/滚动时刷新缩略图与视口框。
@@ -593,10 +599,20 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                     m_contentChangedCallback();
                 if (m_minimap)
                     m_minimap->scheduleRefresh();
+                // 增删行会改变 totalLines，interval 的末行/relative 的行号都需重算。
+                refreshLineNumbers();
+                // 括号嵌套随编辑变化重算着色（对位基准 model 变更触发 decoration 刷新）。
+                refreshBracketColorization();
+                // 折叠层级随编辑变化 → sticky 作用域链重算。
+                refreshStickyScroll();
+                // 符号结构随编辑变化 → 面包屑路径重算。
+                refreshBreadcrumbs();
             });
     connect(this, &ScintillaEditBase::verticalScrolled, this, [this]() {
         if (m_minimap)
             m_minimap->scheduleRefresh();
+        // sticky scroll 随视口滚动重算作用域链（对位基准 onDidScrollChange）。
+        refreshStickyScroll();
     });
     // 首屏就位：applyTheme 已设好各 style 前景色，minimap 首次绘制能取到正确配色。
     syncMinimap();
@@ -610,11 +626,28 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
 
     // minimap 配置接线（对位 VSCode editor.minimap.*）：读取设置并订阅运行期变更。
     applyMinimapConfig();
+    // 行号配置接线（对位 VSCode editor.lineNumbers）：默认 on 走原生 margin，
+    // relative/interval 切 margin text 并在光标/内容变化时刷新。
+    applyLineNumbersConfig();
+    // 括号对彩色化接线（对位 VSCode editor.bracketPairColorization.*）。
+    applyBracketColorizationConfig();
+    // sticky scroll 接线（对位 VSCode editor.stickyScroll.*）。
+    applyStickyScrollConfig();
+    // 面包屑接线（对位 VSCode breadcrumbs.*）。
+    applyBreadcrumbsConfig();
     if (m_configuration)
         m_configSubscription =
             m_configuration->onDidChangeConfiguration([this](const workbench::ConfigurationChangeEvent &event) {
                 if (event.affectsConfiguration(QStringLiteral("editor.minimap")))
                     applyMinimapConfig();
+                if (event.affectsConfiguration(QStringLiteral("editor.lineNumbers")))
+                    applyLineNumbersConfig();
+                if (event.affectsConfiguration(QStringLiteral("editor.bracketPairColorization")))
+                    applyBracketColorizationConfig();
+                if (event.affectsConfiguration(QStringLiteral("editor.stickyScroll")))
+                    applyStickyScrollConfig();
+                if (event.affectsConfiguration(QStringLiteral("breadcrumbs")))
+                    applyBreadcrumbsConfig();
             });
 }
 
@@ -1497,6 +1530,264 @@ void ScintillaEditorWidget::setMinimapEnabled(bool enabled)
 
 bool ScintillaEditorWidget::isMinimapEnabled() const { return m_minimapEnabled; }
 
+void ScintillaEditorWidget::applyLineNumbersConfig()
+{
+    LineNumberMode mode = LineNumberMode::On;
+    if (m_configuration)
+    {
+        const QString value =
+            m_configuration->getValue(QStringLiteral("editor.lineNumbers")).toString(QStringLiteral("on"));
+        mode = lineNumberModeFromString(value);
+    }
+    setLineNumberMode(mode);
+}
+
+void ScintillaEditorWidget::setLineNumberMode(LineNumberMode mode)
+{
+    m_lineNumberMode = mode;
+    // 对位基准 lineNumbers.ts：off 整列不显示；on 走 Scintilla 原生绝对行号；
+    // relative/interval 需逐行定制文本，切到 SC_MARGIN_TEXT 由 refreshLineNumbers 写入。
+    if (mode == LineNumberMode::Off)
+    {
+        send(SCI_SETMARGINWIDTHN, 0, 0);
+        return;
+    }
+    send(SCI_SETMARGINWIDTHN, 0, 42);
+    if (mode == LineNumberMode::On)
+        send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+    else
+        send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_TEXT);
+    refreshLineNumbers();
+}
+
+void ScintillaEditorWidget::refreshLineNumbers()
+{
+    if (m_lineNumberMode != LineNumberMode::Relative && m_lineNumberMode != LineNumberMode::Interval)
+        return;
+    const int current = currentLine();
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    for (int i = 0; i < lineCount; ++i)
+    {
+        const QString text = formatLineNumber(m_lineNumberMode, i + 1, current, lineCount);
+        const QByteArray utf8 = text.toUtf8();
+        send(SCI_MARGINSETTEXT, static_cast<uptr_t>(i), reinterpret_cast<sptr_t>(utf8.constData()));
+    }
+}
+
+void ScintillaEditorWidget::setupBracketIndicators()
+{
+    // 对位 VSCode editorBracketHighlightingForeground1..6（暗色主题默认调色板顺序）。
+    // indicator 0..5 承载 6 色池，6 承载失配括号错误色（editorError.foreground）。
+    static const QColor kPool[] = {
+        QColor(QStringLiteral("#F44747")), QColor(QStringLiteral("#519ABA")), QColor(QStringLiteral("#B5BD68")),
+        QColor(QStringLiteral("#C586C0")), QColor(QStringLiteral("#8AB3B5")), QColor(QStringLiteral("#DE935F")),
+    };
+    for (int i = 0; i < kBracketColorPoolSize; ++i)
+    {
+        send(SCI_INDICSETSTYLE, i, INDIC_TEXTFORE);
+        send(SCI_INDICSETFORE, i, static_cast<uptr_t>(colorToScintilla(kPool[i])));
+    }
+    send(SCI_INDICSETSTYLE, kBracketColorPoolSize, INDIC_TEXTFORE);
+    send(SCI_INDICSETFORE, kBracketColorPoolSize,
+         static_cast<uptr_t>(colorToScintilla(QColor(QStringLiteral("#F44747")))));
+}
+
+void ScintillaEditorWidget::applyBracketColorizationConfig()
+{
+    bool enabled = true;
+    bool independent = false;
+    if (m_configuration)
+    {
+        const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.bracketPairColorization.enabled"));
+        if (ev.isBool())
+            enabled = ev.toBool();
+        const QJsonValue iv = m_configuration->getValue(
+            QStringLiteral("editor.bracketPairColorization.independentColorPoolPerBracketType"));
+        if (iv.isBool())
+            independent = iv.toBool();
+    }
+    setBracketColorization(enabled, independent);
+}
+
+void ScintillaEditorWidget::setBracketColorization(bool enabled, bool independentPool)
+{
+    m_bracketColorizationEnabled = enabled;
+    m_bracketIndependentPool = independentPool;
+    if (enabled)
+        setupBracketIndicators();
+    refreshBracketColorization();
+}
+
+void ScintillaEditorWidget::refreshBracketColorization()
+{
+    // 先清全文 6 色池 + 错误色 indicator，再按当前文本重算（关闭时也走清理）。
+    constexpr int kIndicatorCount = kBracketColorPoolSize + 1;
+    const sptr_t docLen = send(SCI_GETLENGTH);
+    for (int i = 0; i < kIndicatorCount; ++i)
+    {
+        send(SCI_SETINDICATORCURRENT, i);
+        send(SCI_INDICATORCLEARRANGE, 0, docLen);
+    }
+    if (!m_bracketColorizationEnabled)
+        return;
+
+    const QByteArray text = modelValue();
+    const QVector<BracketSpan> spans = computeBracketSpans(text, m_bracketIndependentPool);
+    for (const BracketSpan &span : spans)
+    {
+        const int indicator = span.unmatched ? kBracketColorPoolSize : (span.level % kBracketColorPoolSize);
+        send(SCI_SETINDICATORCURRENT, indicator);
+        send(SCI_INDICATORFILLRANGE, span.position, 1);
+    }
+}
+
+void ScintillaEditorWidget::applyStickyScrollConfig()
+{
+    bool enabled = true;
+    int maxLines = 5;
+    if (m_configuration)
+    {
+        const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.stickyScroll.enabled"));
+        if (ev.isBool())
+            enabled = ev.toBool();
+        const QJsonValue mv = m_configuration->getValue(QStringLiteral("editor.stickyScroll.maxLineCount"));
+        if (mv.isDouble() && mv.toInt() > 0)
+            maxLines = mv.toInt();
+    }
+    setStickyScroll(enabled, maxLines);
+}
+
+void ScintillaEditorWidget::setStickyScroll(bool enabled, int maxLineCount)
+{
+    m_stickyEnabled = enabled;
+    m_stickyMaxLines = qMax(1, maxLineCount);
+    if (!enabled)
+    {
+        if (m_stickyScroll)
+            m_stickyScroll->setLines({}, {}, {});
+        return;
+    }
+    refreshStickyScroll();
+}
+
+void ScintillaEditorWidget::refreshStickyScroll()
+{
+    if (!m_stickyEnabled)
+        return;
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    if (lineCount <= 0)
+        return;
+    // 读逐行折叠层级（对位基准 foldingProviderModel 的输入）。
+    QVector<int> foldLevels;
+    foldLevels.reserve(lineCount);
+    for (int i = 0; i < lineCount; ++i)
+        foldLevels.append(static_cast<int>(send(SCI_GETFOLDLEVEL, static_cast<uptr_t>(i))));
+    const int firstVisible = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    const QVector<int> sticky = computeStickyFoldLines(foldLevels, firstVisible, m_stickyMaxLines);
+
+    if (sticky.isEmpty())
+    {
+        if (m_stickyScroll)
+            m_stickyScroll->setLines({}, {}, {});
+        return;
+    }
+    if (!m_stickyScroll)
+        m_stickyScroll = new StickyScrollWidget(this);
+    // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
+    const int stickyTop = (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? 24 : 0;
+    m_stickyScroll->setGeometry(0, stickyTop, width(), 20);
+    QList<int> lines;
+    QStringList texts;
+    for (int line : sticky)
+    {
+        lines.append(line + 1); // 0 基 → 1 基展示
+        const sptr_t len = send(SCI_GETLINE, static_cast<uptr_t>(line), 0);
+        QByteArray buf(static_cast<int>(len), Qt::Uninitialized);
+        if (len > 0)
+            send(SCI_GETLINE, static_cast<uptr_t>(line), reinterpret_cast<sptr_t>(buf.data()));
+        texts.append(QString::fromUtf8(buf.trimmed()));
+    }
+    m_stickyScroll->setLines(lines, texts, [this](int oneBasedLine) { revealLine(oneBasedLine); });
+}
+
+void ScintillaEditorWidget::applyBreadcrumbsConfig()
+{
+    bool enabled = true;
+    QString order = QStringLiteral("position");
+    if (m_configuration)
+    {
+        const QJsonValue ev = m_configuration->getValue(QStringLiteral("breadcrumbs.enabled"));
+        if (ev.isBool())
+            enabled = ev.toBool();
+        const QString ov = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolSortOrder")).toString();
+        if (ov == QLatin1String("name") || ov == QLatin1String("type") || ov == QLatin1String("position"))
+            order = ov;
+        const QString fp = m_configuration->getValue(QStringLiteral("breadcrumbs.filePath")).toString();
+        if (fp == QLatin1String("on") || fp == QLatin1String("off") || fp == QLatin1String("last"))
+            m_breadcrumbFilePath = fp;
+        const QString sp = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolPath")).toString();
+        if (sp == QLatin1String("on") || sp == QLatin1String("off") || sp == QLatin1String("last"))
+            m_breadcrumbSymbolPath = sp;
+    }
+    setBreadcrumbs(enabled, order);
+}
+
+void ScintillaEditorWidget::setBreadcrumbs(bool enabled, const QString &symbolSortOrder)
+{
+    m_breadcrumbsEnabled = enabled;
+    m_breadcrumbSortOrder = symbolSortOrder;
+    if (!enabled)
+    {
+        if (m_breadcrumbs)
+            m_breadcrumbs->setPath(QString(), {}, {});
+        return;
+    }
+    refreshBreadcrumbs();
+}
+
+void ScintillaEditorWidget::refreshBreadcrumbs()
+{
+    if (!m_breadcrumbsEnabled)
+        return;
+    const QByteArray source = modelValue();
+    ::nextpilot::plotscope::editor::OutlineTarget target;
+    target.uri = modelUri();
+    target.languageId = m_languageId;
+    target.source = source;
+    ::nextpilot::plotscope::editor::OutlineModel *model = m_outlineService.getOrCreate(target);
+    QList<BreadcrumbSymbol> path;
+    if (model)
+    {
+        path = findBreadcrumbPath(model->roots(), currentLine());
+        // 对位 breadcrumbs.symbolSortOrder：name 按名称排序（position 为默认树序，type 按 kind）。
+        if (m_breadcrumbSortOrder == QLatin1String("name"))
+        {
+            std::stable_sort(path.begin(), path.end(),
+                             [](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) { return a.name < b.name; });
+        }
+        else if (m_breadcrumbSortOrder == QLatin1String("type"))
+        {
+            std::stable_sort(path.begin(), path.end(), [](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
+                return static_cast<int>(a.kind) < static_cast<int>(b.kind);
+            });
+        }
+    }
+    if (!m_breadcrumbs)
+    {
+        m_breadcrumbs = new BreadcrumbsWidget(this);
+        m_breadcrumbs->setGeometry(0, 0, width(), 24);
+    }
+    // 对位 breadcrumbs.filePath / symbolPath：off 隐藏该段，last 只保留末段。
+    const QString fileName =
+        m_breadcrumbFilePath == QLatin1String("off") ? QString() : QFileInfo(m_ref.resource).fileName();
+    QList<BreadcrumbSymbol> shown = path;
+    if (m_breadcrumbSymbolPath == QLatin1String("off"))
+        shown.clear();
+    else if (m_breadcrumbSymbolPath == QLatin1String("last") && !shown.isEmpty())
+        shown = QList<BreadcrumbSymbol>{shown.last()};
+    m_breadcrumbs->setPath(fileName, shown, [this](int line) { revealLine(line); });
+}
+
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
 {
     ScintillaEditBase::resizeEvent(event);
@@ -1506,6 +1797,15 @@ void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
     {
         const int w = qMin(560, width() - 24);
         m_findWidget->setGeometry(width() - w - 12, 8, w, m_findWidget->sizeHint().height());
+    }
+    // 面包屑横向铺满编辑器可视宽度（顶部）。
+    if (m_breadcrumbs)
+        m_breadcrumbs->setGeometry(0, 0, width(), m_breadcrumbs->height());
+    // sticky scroll 位于面包屑下方，横向铺满。
+    if (m_stickyScroll)
+    {
+        const int stickyTop = (m_breadcrumbs && m_breadcrumbs->isVisible()) ? 24 : 0;
+        m_stickyScroll->setGeometry(0, stickyTop, width(), m_stickyScroll->height());
     }
 }
 

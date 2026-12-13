@@ -1035,3 +1035,266 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
     // provider 析构 → input 析构 → IDisposable.dispose() → 登记撤销，服务不持有悬垂指针。
     CHECK(!wcService.has(id));
 }
+
+// F8：editor.lineNumbers 四模式（对位 VSCode lineNumbers.ts:111-142）。
+TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    // 纯逻辑层：四模式行号文本。
+    CHECK(formatLineNumber(LineNumberMode::Off, 3, 1, 5) == QString());
+    CHECK(formatLineNumber(LineNumberMode::On, 3, 1, 5) == QStringLiteral("3"));
+    // relative：当前行显示绝对行号，其余显示与光标的距离。
+    CHECK(formatLineNumber(LineNumberMode::Relative, 3, 3, 5) == QStringLiteral("3"));
+    CHECK(formatLineNumber(LineNumberMode::Relative, 1, 3, 5) == QStringLiteral("2"));
+    CHECK(formatLineNumber(LineNumberMode::Relative, 5, 3, 5) == QStringLiteral("2"));
+    // interval：当前行、10 倍数行、末行显示；其余空。
+    CHECK(formatLineNumber(LineNumberMode::Interval, 10, 3, 12) == QStringLiteral("10"));
+    CHECK(formatLineNumber(LineNumberMode::Interval, 12, 3, 12) == QStringLiteral("12"));
+    CHECK(formatLineNumber(LineNumberMode::Interval, 3, 3, 12) == QStringLiteral("3"));
+    CHECK(formatLineNumber(LineNumberMode::Interval, 4, 3, 12) == QString());
+    // 字符串解析：未知回落 on。
+    CHECK(lineNumberModeFromString(QStringLiteral("off")) == LineNumberMode::Off);
+    CHECK(lineNumberModeFromString(QStringLiteral("relative")) == LineNumberMode::Relative);
+    CHECK(lineNumberModeFromString(QStringLiteral("interval")) == LineNumberMode::Interval);
+    CHECK(lineNumberModeFromString(QStringLiteral("bogus")) == LineNumberMode::On);
+
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/lines.lua");
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("a\nb\nc\nd\ne\n");
+    }
+    workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("lines.lua")};
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    CHECK(editor.send(SCI_GETLINECOUNT) == 6);
+    // 默认 on：原生绝对行号 margin。
+    CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
+    CHECK(editor.lineNumberMode() == LineNumberMode::On);
+    // off：margin 宽度归零。
+    editor.setLineNumberMode(LineNumberMode::Off);
+    CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 0);
+    CHECK(editor.lineNumberMode() == LineNumberMode::Off);
+    // relative：切 SC_MARGIN_TEXT 并写入逐行文本（当前行 1 → 绝对号 "1"，第 2 行 → "1"）。
+    editor.setLineNumberMode(LineNumberMode::Relative);
+    CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_TEXT);
+    CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 42);
+    char buf[32] = {0};
+    editor.send(SCI_MARGINGETTEXT, 0, reinterpret_cast<sptr_t>(buf));
+    CHECK(QString::fromUtf8(buf) == QStringLiteral("1"));
+    editor.send(SCI_MARGINGETTEXT, 1, reinterpret_cast<sptr_t>(buf));
+    CHECK(QString::fromUtf8(buf) == QStringLiteral("1"));
+    // interval：切回文本 margin，10 倍数与末行显示。
+    editor.setLineNumberMode(LineNumberMode::Interval);
+    CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_TEXT);
+    // on：恢复原生绝对行号。
+    editor.setLineNumberMode(LineNumberMode::On);
+    CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
+    CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 42);
+}
+
+// F5：括号对彩色化（对位 VSCode colorizedBracketPairsDecorationProvider）。
+TEST_CASE("scintilla editor: bracket pair colorization")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    // 逻辑层：共享色池按嵌套栈深度计 level。
+    {
+        const QByteArray text("([{}])");
+        const QVector<BracketSpan> spans = computeBracketSpans(text, false);
+        REQUIRE(spans.size() == 6);
+        CHECK(spans[0].level == 0); // (
+        CHECK(spans[1].level == 1); // [
+        CHECK(spans[2].level == 2); // {
+        CHECK(spans[3].level == 2); // }
+        CHECK(spans[4].level == 1); // ]
+        CHECK(spans[5].level == 0); // )
+        for (const BracketSpan &s : spans)
+            CHECK(!s.unmatched);
+    }
+    // 独立池：每类括号单独计层级 → ([{}]) 四类各首次出现，level 全 0。
+    {
+        const QByteArray text("([{}])");
+        const QVector<BracketSpan> spans = computeBracketSpans(text, true);
+        REQUIRE(spans.size() == 6);
+        for (const BracketSpan &s : spans)
+            CHECK(s.level == 0);
+    }
+    // 独立池：同类嵌套仍递增 → (()) 的两层 () 分别 0/1。
+    {
+        const QByteArray text("(())");
+        const QVector<BracketSpan> spans = computeBracketSpans(text, true);
+        REQUIRE(spans.size() == 4);
+        CHECK(spans[0].level == 0);
+        CHECK(spans[1].level == 1);
+        CHECK(spans[2].level == 1);
+        CHECK(spans[3].level == 0);
+    }
+    // 失配闭括号标 unmatched。
+    {
+        const QVector<BracketSpan> spans = computeBracketSpans(QByteArray("a)b"), false);
+        REQUIRE(spans.size() == 1);
+        CHECK(spans[0].unmatched);
+        CHECK(spans[0].position == 1);
+    }
+    // 非括号字符不产跨度。
+    CHECK(computeBracketSpans(QByteArray("abc < > 123"), false).isEmpty());
+
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/brackets.lua");
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("((x))\n");
+    }
+    workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("brackets.lua")};
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    // 默认开启、共享池。
+    CHECK(editor.isBracketColorizationEnabled());
+    CHECK(!editor.isBracketIndependentPool());
+    // ((x))：pos0/1 左括号(level0/1)、pos3/4 右括号(level1/0)，pos2=x，pos5=换行。
+    // INDIC_TEXTFORE 下 indicator value = 前景色（>0），清除态为 0。
+    CHECK(editor.send(SCI_INDICATORVALUEAT, 0, 0) > 0);  // 外层左括号 level0
+    CHECK(editor.send(SCI_INDICATORVALUEAT, 1, 1) > 0);  // 内层左括号 level1
+    CHECK(editor.send(SCI_INDICATORVALUEAT, 1, 3) > 0);  // 内层右括号 level1
+    CHECK(editor.send(SCI_INDICATORVALUEAT, 0, 4) > 0);  // 外层右括号 level0
+    CHECK(editor.send(SCI_INDICATORVALUEAT, 0, 2) == 0); // x 不着色
+    // 关闭着色：清掉所有 indicator（value 归 0）。
+    editor.setBracketColorization(false, false);
+    CHECK(!editor.isBracketColorizationEnabled());
+    for (int i = 0; i <= kBracketColorPoolSize; ++i)
+        CHECK(editor.send(SCI_INDICATORVALUEAT, i, 0) == 0);
+    // 重开 + 独立池。
+    editor.setBracketColorization(true, true);
+    CHECK(editor.isBracketColorizationEnabled());
+    CHECK(editor.isBracketIndependentPool());
+}
+
+// F4：sticky scroll（对位 VSCode stickyScrollProvider.ts foldingProviderModel）。
+TEST_CASE("scintilla editor: sticky scroll fold chain")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    constexpr int HDR = 0x2000; // SC_FOLDLEVELHEADERFLAG
+    const int L1 = 0x401 << 16; // 层级 1（base=0x400）
+    const int L2 = 0x402 << 16;
+    const int L3 = 0x403 << 16;
+    // 行0=header L1, 行1=内容 L2, 行2=header L2, 行3/4=内容 L3。
+    const QVector<int> levels = {L1 | HDR, L2, L2 | HDR, L3, L3};
+    CHECK(foldLevelOf(L2 | HDR) == 0x402);
+    CHECK(isFoldHeader(L2 | HDR));
+    CHECK(!isFoldHeader(L2));
+    // 首行=3（最内层内容）→ 链为 [行0, 行2]（从外到内）。
+    const QVector<int> chain = computeStickyFoldLines(levels, 3, 5);
+    REQUIRE(chain.size() == 2);
+    CHECK(chain[0] == 0);
+    CHECK(chain[1] == 2);
+    // maxCount=1 → 只留最内层作用域（从当前向外计数，对位基准 maxLineCount 截断）。
+    const QVector<int> one = computeStickyFoldLines(levels, 3, 1);
+    REQUIRE(one.size() == 1);
+    CHECK(one[0] == 2);
+    // 首行不在折叠块内（行0自身是 header，向上无更低层）→ 空。
+    CHECK(computeStickyFoldLines(levels, 0, 5).isEmpty());
+    // 无折叠结构 → 空。
+    CHECK(computeStickyFoldLines({L1, L1, L1}, 1, 5).isEmpty());
+
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/sticky.lua");
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("function f()\n  if x then\n    y = 1\n  end\nend\n");
+    }
+    workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("sticky.lua")};
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    CHECK(editor.isStickyScrollEnabled());
+    CHECK(editor.stickyScrollMaxLineCount() == 5);
+    // Lexilla 折叠计算后强制着色；sticky 逻辑层由 refresh 驱动，关闭不应崩溃。
+    editor.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
+    editor.setStickyScroll(false, 5);
+    CHECK(!editor.isStickyScrollEnabled());
+    editor.setStickyScroll(true, 3);
+    CHECK(editor.isStickyScrollEnabled());
+    CHECK(editor.stickyScrollMaxLineCount() == 3);
+    editor.refreshStickyScroll();
+}
+
+// F3：面包屑 breadcrumbs（对位 VSCode breadcrumbsModel.ts 符号路径）。
+TEST_CASE("scintilla editor: breadcrumb symbol path")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    using ::nextpilot::plotscope::editor::DocumentSymbol;
+    using ::nextpilot::plotscope::editor::Range;
+    using ::nextpilot::plotscope::editor::SymbolKind;
+    // 构造符号树：function foo (range 1-10) 内含 if (range 3-8) 内含 local x (range 4-6)。
+    DocumentSymbol x;
+    x.name = QStringLiteral("x");
+    x.kind = SymbolKind::Variable;
+    x.range = Range{4, 1, 6, 1};
+    x.selectionRange = Range{4, 1, 4, 2};
+    DocumentSymbol ifs;
+    ifs.name = QStringLiteral("if");
+    ifs.kind = SymbolKind::Class;
+    ifs.range = Range{3, 1, 8, 1};
+    ifs.selectionRange = Range{3, 1, 3, 3};
+    ifs.children.append(x);
+    DocumentSymbol foo;
+    foo.name = QStringLiteral("foo");
+    foo.kind = SymbolKind::Function;
+    foo.range = Range{1, 1, 10, 1};
+    foo.selectionRange = Range{1, 1, 1, 4};
+    foo.children.append(ifs);
+    const QList<DocumentSymbol> roots{foo};
+
+    // 光标在行 5 → 路径 foo › if › x（从外到内）。
+    const QList<BreadcrumbSymbol> path = findBreadcrumbPath(roots, 5);
+    REQUIRE(path.size() == 3);
+    CHECK(path[0].name == QStringLiteral("foo"));
+    CHECK(path[1].name == QStringLiteral("if"));
+    CHECK(path[2].name == QStringLiteral("x"));
+    CHECK(path[2].line == 4);
+    // 光标在行 9 → 只在 foo 内（if 到行 8 结束）。
+    const QList<BreadcrumbSymbol> outer = findBreadcrumbPath(roots, 9);
+    REQUIRE(outer.size() == 1);
+    CHECK(outer[0].name == QStringLiteral("foo"));
+    // 光标在行 20 → 无覆盖。
+    CHECK(findBreadcrumbPath(roots, 20).isEmpty());
+
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString pathFile = dir.path() + QStringLiteral("/crumb.lua");
+    {
+        QFile f(pathFile);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("local function foo()\n  return 1\nend\n");
+    }
+    workbench::IResourceEditorInput ref{pathFile, QStringLiteral("text/plain"), QStringLiteral("crumb.lua")};
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    CHECK(editor.isBreadcrumbsEnabled());
+    CHECK(editor.breadcrumbSortOrder() == QStringLiteral("position"));
+    editor.setBreadcrumbs(false, QStringLiteral("position"));
+    CHECK(!editor.isBreadcrumbsEnabled());
+    editor.setBreadcrumbs(true, QStringLiteral("name"));
+    CHECK(editor.isBreadcrumbsEnabled());
+    CHECK(editor.breadcrumbSortOrder() == QStringLiteral("name"));
+    editor.refreshBreadcrumbs();
+}
