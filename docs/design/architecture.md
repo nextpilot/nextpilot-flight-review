@@ -674,8 +674,16 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 **设置是一种编辑器**（照 VSCode，不是"设置页"）：
 
 - **viewType 核源码定死** `workbench.editor.settings2`（VSCode `SettingsEditor2.ID`；
-  以 VSCode 源码为准）。owner `core.settings`
-  经 `registerEditorProvider` 注册——无第二注册面，工作台内无 id 特判。
+  以 VSCode 源码为准）。owner `core.settings`。**W53-G 后设置页走 EditorPane 注册面**：
+  `SettingsEditor2` 实现 `IEditorPane`，经 `EditorPaneRegistry::registerEditorPane` 注册，
+  不再出现在 `CustomTextEditorProvider`（`registerEditorProvider`）表；`editorService.openEditor`
+  先查 EditorPane 面再回退 customEditor 面（对位基准把 EditorPane 与 customEditor 分开，
+  md 预览等仍走 customEditor，两套契约并存各自迁移另立项）。这是工作台内对设置页的
+  唯一身份特判点（按 viewType 命中 EditorPane 面），其余编辑器无 id 特判。
+- **配置外部变更监听**：`SettingsEditorWidget` 构造时订阅 `onDidChangeConfiguration`
+  （`changed` + 配置服务 reload 广播的全量变更），`settings.json` 由 `ScintillaEditorProvider`
+  保存监听器识别 basename 后触发 `reloadConfiguration()`，设置页随变更 `refresh()`——
+  不再只有主动 `refresh()` 一条路径（对位基准配置服务变更事件驱动设置页刷新）。
 - **`contributes.configuration`**：`IConfigurationNode` + 扁平点号键 `IConfigurationPropertySchema`（归位 `platform/configuration/common/configurationRegistry.h`）
   （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。

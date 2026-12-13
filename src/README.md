@@ -34,6 +34,26 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 - `src/toolbox` 是官方内置 Extension，必须有扩展描述和贡献清单，随宿主编译。
 - `src/plugin` 是第三方扩展，只走运行时扫描、C ABI 和 uischema。
 
+### 设置（preferences）贡献文件
+
+`workbench.editor.settings2` 设置编辑器按下述文件落位（对位 VSCode 1.148.0，见
+[W53 对位表](../docs/design/vscode-alignment.md)）；W53 按 A–I 九项 1:1 对齐后清单：
+
+- `minimal/workbench/contrib/preferences/browser/`：
+  `preferences.contribution.{h,cpp}`（命令族 + EditorPane 注册）、
+  `settingsEditor2.{h,cpp}`（EditorPane 身份 + viewState）、
+  `settingsWidgets.{h,cpp}`（校验/搜索/TOC/虚拟化渲染/默认值）、
+  `settingsCommands.h`（命令族纯逻辑）、
+  `settingsSearchQuery.h`（检索语法 tokenizer）、
+  `settingsTreeModel.h`（虚拟化数据账本）。
+- `minimal/platform/configuration/common/preferencesValidation.{h,cpp}`：值校验器
+  （string pattern / number 区间 / enum / 类型，对位基准 createValidator）。
+- `minimal/workbench/browser/editor.{h,cpp}`：`IEditorPaneRegistry` / `EditorPaneDescriptor`
+  契约——设置页经此注册面打开，`CustomTextEditorProvider` 面保留其他编辑器（两套并存）。
+- 测试：`tests/test_settings_validation.cpp`、`test_settings_search.cpp`、
+  `test_settings_tree_model.cpp`、`test_editor_pane_registry.cpp` 及 `test_settings_qtest.cpp`。
+  本仓无独立的 `SettingsEditorInput` 子类，复用通用 `IResourceEditorInput`。
+
 ## 详细文档
 
 开发步骤、架构说明和设计记录入口见 [docs/develop/README.md](../docs/develop/README.md)。
