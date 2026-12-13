@@ -44,7 +44,7 @@
 
 ### 可豁免（仅限以下，不得扩大解释）
 
-1. **第三方基座**：ADS（Qt Advanced Docking System，承载 docking）、SARibbon（承载顶部 ribbon）。豁免其类名与内部实现，不豁免其接入方式。
+1. **第三方基座**：ADS（Qt Advanced Docking System，承载 docking）、SARibbon（承载顶部 ribbon）、Scintilla（承载文本编辑器，对位基准 Monaco / CodeMirror 编辑器内核）。豁免其类名与内部实现，不豁免其接入方式。
 2. **Qt / QtWidgets**：平台插件、渲染、事件循环。豁免其 API 形态，不豁免在 VSCode 契约之上再包一层自造抽象。
 3. **无 Node / Electron**：不实现 JS extension host 与 Node RPC，扩展加载走原生动态库或进程内 Contribution；扩展清单与贡献点结构仍按基准（`contributes` 的键与语义不变）。
 4. **基准确无对应机制、且 Qt 形态无法照搬**：这是唯一需人工举证的豁免类，理由必须是"客观无法绝对 1:1"——写清基准为何没有对位物、Qt/C++ 为何做不到、此处为何不可缺、被否的 1:1 替代方案，登记到 `docs/design/vscode-alignment.md` 例外表并附 owner 对"确实无法 1:1"的核实结论。不得以"已获同意"代替举证；只要存在 1:1 实现路径，即便有人同意也不得豁免。未经登记或理由不是"无法 1:1"，按违规处理。
@@ -58,7 +58,7 @@
 
 - 架构、原理、机制与命名以 `microsoft/vscode` tag `1.148.0` 为准；路径引用写 `vs/...` 原路径，不拿 `main` 当参照。
 - **不引入 Node 和 Electron**：宿主是 Qt/C++ 进程，扩展加载走原生动态库或进程内 Contribution，不实现 JS extension host / Node RPC。
-- ADS 承载 docking，SARibbon 承载顶部 ribbon，明确引入并保持现有实现；不按 VSCode 的 grid/titlebar 替换，不把 ADS/SARibbon 的类名当 VSCode 对位。
+- ADS 承载 docking，SARibbon 承载顶部 ribbon，Scintilla 承载文本编辑器（对位 VSCode 的 Monaco / CodeMirror 编辑器内核），明确引入并保持现有实现；不按 VSCode 的 grid/titlebar 替换，不把 ADS/SARibbon/Scintilla 的类名当 VSCode 对位。
 
 ## 目录
 
