@@ -28,10 +28,10 @@ TEST_CASE("test theme service")
     nextpilot::plotscope::configuration::ConfigurationService settings;
     nextpilot::plotscope::workbench::WorkbenchThemeService theme(settings);
 
-    // 默认 light，id 是 string；接口取到的就是实例本身。
-    check(theme.currentTheme() == QStringLiteral("light"), "default theme id is light");
+    // 默认 dark（对位 VSCode Dark Modern 深色首屏，A4）；id 是 string；接口取到的就是实例本身。
+    check(theme.currentTheme() == QStringLiteral("dark"), "default theme id is dark");
     nextpilot::plotscope::workbench::IThemeService *service = &theme;
-    check(service->currentTheme() == QStringLiteral("light"), "IThemeService currentTheme");
+    check(service->currentTheme() == QStringLiteral("dark"), "IThemeService currentTheme");
 
     int changes = 0;
     QString lastId;

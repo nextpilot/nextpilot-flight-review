@@ -13,6 +13,7 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "platform/configuration/common/configurationService.h"
 
+#include <QAbstractProxyModel>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -344,11 +345,19 @@ TEST_CASE("test file explorer")
 
     auto *tree = workbench->findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
     CHECK(tree != nullptr);
-    QFileSystemModel *model = nullptr;
-    if (tree)
-        model = qobject_cast<QFileSystemModel *>(tree->model());
+    // A3 起 tree 挂 FileIconProxyModel（QIdentityProxyModel），底层才是 QFileSystemModel：
+    // rootPath 取 sourceModel，rowCount/fetchMore 走 view 的 proxy index（rootIndex 已是 proxy index）。
+    QAbstractItemModel *viewModel = tree ? tree->model() : nullptr;
+    QFileSystemModel *model = qobject_cast<QFileSystemModel *>(viewModel);
+    if (!model && viewModel)
+    {
+        auto *proxy = qobject_cast<QAbstractProxyModel *>(viewModel);
+        if (proxy)
+            model = qobject_cast<QFileSystemModel *>(proxy->sourceModel());
+    }
     CHECK(model != nullptr);
-    if (model)
+    CHECK(viewModel != nullptr);
+    if (model && viewModel)
     {
         CHECK(model->rootPath() == dir.path());
         const QModelIndex root = tree->rootIndex();
@@ -356,13 +365,13 @@ TEST_CASE("test file explorer")
         // rowCount 仍可能是 0。按 test_gui 的宽限期写法等到有子项，超时仍走原断言。
         QElapsedTimer waiter;
         waiter.start();
-        while (waiter.elapsed() < 2000 && model->rowCount(root) < 1)
+        while (waiter.elapsed() < 2000 && viewModel->rowCount(root) < 1)
         {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-            while (model->canFetchMore(root))
-                model->fetchMore(root);
+            while (viewModel->canFetchMore(root))
+                viewModel->fetchMore(root);
         }
-        CHECK(model->rowCount(root) >= 1);
+        CHECK(viewModel->rowCount(root) >= 1);
     }
 
     auto *view = workbench->findChild<nextpilot::plotscope::workbench::files::ExplorerViewPaneContainer *>(
