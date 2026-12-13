@@ -39,9 +39,10 @@ TEST_CASE("test theme service")
         ++changes;
         lastId = id;
     });
-    theme.setTheme(QStringLiteral("dark"));
-    check(theme.currentTheme() == QStringLiteral("dark"), "setTheme dark");
-    check(changes == 1 && lastId == QStringLiteral("dark"), "onDidChangeTheme id");
+    // 默认已是 dark（A4），切到 light 才能产生一次真实变更事件。
+    theme.setTheme(QStringLiteral("light"));
+    check(theme.currentTheme() == QStringLiteral("light"), "setTheme light");
+    check(changes == 1 && lastId == QStringLiteral("light"), "onDidChangeTheme id");
 
     // ColorId 对位基准 colors/*.ts（registerColor 注册，IColorTheme.getColor 解析）。
     for (const char *token : {"editor.background", "dropdown.background", "tree.indentGuidesStroke", "focusBorder",
