@@ -189,7 +189,8 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 
 快速访问面板 `CommandPalette` 拆成两段，对位 VSCode Quick Access 的 provider + 打分模型：
 
-1. **前缀 provider 分派**（`platform/quickinput/common/quickAccess.h` 的 `IQuickAccessProvider`）：同一面板按输入首字符分派数据源——`""` 默认（`buildQuickItems`，编辑器/面板/Activity）、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`）、`"@"` 符号（`buildSymbolItems`）、`"%"` 文件搜索（`buildFileItems`）。后三者里的跳转类动作调 `ICodeEditor::revealPosition(line, column)`（老 `AbstractTextEditor::revealLineInCenter` 随手写编辑器退役已删），文件项复用 file-explorer 的 `editorService` 打开链。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
+1. **前缀 provider 分派**（`platform/quickinput/common/quickAccess.h` 的 `IQuickAccessProvider`）：同一面板按输入首字符分派数据源——`""` 默认、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`）、`"@"` 符号（`buildSymbolItems`）、`"%"` 文件搜索（`buildFileItems`，保留为兼容别名）。后三者里的跳转类动作调 `ICodeEditor::revealPosition(line, column)`（老 `AbstractTextEditor::revealLineInCenter` 随手写编辑器退役已删），文件项复用 file-explorer 的 `editorService` 打开链。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
+   - **Ctrl+P = Go to File（1:1 修正）**：基准 `workbench.action.quickOpen` 的 title 是 "Go to File..."，空前缀就是按文件名搜工作区文件。原实现空前缀只返回编辑器/面板/Activity 快速切换项（`buildQuickItems`），输入文件名零候选、文件搜索被挤到自造 `%` 前缀，与基准相反。修正后空前缀 default provider 合并 `buildQuickItems()` + `buildFileItems(query)`，统一交 `scoreFuzzy` 排序：空输入见打开的编辑器/面板，输入文件名即命中工作区文件；`%` 前缀保留为兼容别名不删既有能力，命令 title 改"转到文件"。实机证据见 `screenshots/vscode-vs-plotscope/02 vs 04/05`。
 2. **模糊打分 + 排序**（`base/common/fuzzyScorer.h/.cpp`）：`scoreFuzzy(target, query, queryLower, allowNonContiguousMatches)` 一维扫描，连续命中/词边界/camelCase/首字符命中加分、gap 惩罚，不匹配返回 -1（签名与参数顺序对位基准 `fuzzyScorer.ts:25`）。输出参数 `QList<int> *outPositions`，命中时填升序匹配位置，对位基准 `FuzzyScore=[score, positions]`（`fuzzyScorer.ts:16,155`），默认 nullptr 兼容只消费分数的调用。标题拼接串与命令 id 各打一次取高值。排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足/`disabledReason`）仍展示但统一置后、回车不执行。
 
 **`@` / `%` 的数据源边界**：`@` 的唯一数据源是 `IOutlineModelService.getOrCreate(target)`，经 `DocumentSymbolProvider`（C/C++、Python、JS/TS 内置，注册在语言层）取符号；壳不解析语言语法，早期"纯文本正则扫活动编辑器文档"的实现已删除。`%` 遍历 `workspaceFolder`（上限 500 项）。升级为 LSP 语义符号 / ripgrep 文件索引需各自先有 LSP client / search service，单独开卡。
@@ -447,3 +448,28 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 **审核误报澄清**：曾有审核记录"`getBackups()` 丢 meta"——核对基准 `workingCopyBackup.ts:57` 返回 `readonly IWorkingCopyIdentifier[]`（不含 meta，meta 由 `resolve` 的 `IResolvedWorkingCopyBackup.meta` 承载），本仓返回类型本就对位，无需修改。
 
 测试：`test_working_copy_backup.cpp`（11 例）、`test_history_search.cpp`（8 例）全绿
+
+## 16. 实机 UI/功能对比差异与修复（2026-12）
+
+用官方预编译 VSCode `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`，与源码基线逐字一致）和本仓 `plotscope-minimal` 在同一 Xvfb/同一工作目录逐项截图对比，证据见 `screenshots/vscode-vs-plotscope/`。按铁律如实分三类，不包装成豁免。
+
+### A 类｜违反 1:1，已修
+
+| 项            | 基准                                                             | 原偏差                                                                                         | 修正                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1 Ctrl+P     | `workbench.action.quickOpen`="Go to File..."，空前缀即按名搜文件 | 空前缀只返回编辑器/面板/Activity 快速切换，文件名零候选，文件搜索挤到自造 `%`                  | 空前缀 default provider 合并 `buildQuickItems()`+`buildFileItems(query)` 统一 scoreFuzzy；`%` 保留兼容别名；命令 title 改"转到文件"（见 §6 命令面板两段结构）                         |
+| A2 右键菜单   | `.monaco-menu` 实底圆角+hover 高亮                               | `ContextViewWidget` 是 Popup/Frameless 但不绘背景、按钮 autoRaise 扁平，文字透到正文           | 开 `WA_OpaquePaintEvent`/autoFillBackground，背景取主题 `QPalette::Window`，paintEvent 填充+1px 边框，hover 用 `palette(highlight)`（platform 层只读 palette，不跨层依赖 theme 服务） |
+| A3 文件树图标 | `getIconClasses`→Seti 文件图标主题                               | 侧边栏用原生 `QFileSystemModel`，DecorationRole 走系统图标，`fileIconFor` 只接了中央 dock 页签 | 加 `FileIconProxyModel`（QIdentityProxyModel）覆盖第 0 列 DecorationRole 走 `fileIconFor`；index 消费点 mapToSource；themeChanged 时切 light/dark 图标                                |
+| A4 默认主题   | 默认 Dark Modern（深色首屏）                                     | `load()` 无配置默认 light                                                                      | 无配置默认 dark，已有配置仍尊重用户选择                                                                                                                                               |
+| A5 查找浮层   | `.find-widget` 右上角圆角浮层+正则 `.*`                          | 底部横贯白底系统控件、无正则开关                                                               | 定位改右上角固定宽度（resize 同步重定位），补 `SCFIND_REGEXP` 正则开关，工具按钮 hover 跟随 palette                                                                                   |
+
+### B 类｜简化版裁剪，如实登记（不实现，不标 ✅）
+
+- **SCM/状态栏 git 分支**：基准 `status.scm.*`（LEFT/priority 10000）由 SCM contribution + git 服务提供；本仓无 SCM 服务，不造假分支名（"假对齐"比缺口更有害）。
+- **状态栏错误/警告计数**：基准 `status.problems`（LEFT/priority 50，`$(error) N $(warning) N`，command `workbench.actions.view.toggleProblems`）由 markers contribution 提供；本仓缺 toggleProblems 命令、error/warning codicon 资源、多 codicon 渲染（当前 statusbar 只取首个 `$(id)`），属需配套新增的契约，不在本次 UI 修复范围。
+- Copilot/Chat、扩展市场、Accounts/Settings Sync、Outline/Timeline、欢迎页引导项。
+
+### C 类｜承载差异（Qt vs Electron，语义对位，不强求）
+
+- SARibbon 顶部栏（既有控件豁免）、自绘 minimap、语法高亮语言覆盖有限、页签/行号底色样式、状态栏右侧条目顺序。
+- A7 文件搜索排序：实测 `scoreFuzzy("CMakeLists...", "CMakeLists")=103`、`CMakeCache.txt=-1`，精确名排序本身正确；截图里 Cache 在前是输入未稳定所致，不改生产逻辑。
