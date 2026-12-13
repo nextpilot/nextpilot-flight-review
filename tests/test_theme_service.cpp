@@ -28,10 +28,11 @@ TEST_CASE("test theme service")
     nextpilot::plotscope::configuration::ConfigurationService settings;
     nextpilot::plotscope::workbench::WorkbenchThemeService theme(settings);
 
-    // 默认 dark（对位 VSCode Dark Modern 深色首屏，A4）；id 是 string；接口取到的就是实例本身。
-    check(theme.currentTheme() == QStringLiteral("dark"), "default theme id is dark");
+    // 默认 light（产品决策：绘图为主，浅色底利于辨识；偏离 VSCode Dark Modern，见 §16 A4）；
+    // id 是 string；接口取到的就是实例本身。
+    check(theme.currentTheme() == QStringLiteral("light"), "default theme id is light");
     nextpilot::plotscope::workbench::IThemeService *service = &theme;
-    check(service->currentTheme() == QStringLiteral("dark"), "IThemeService currentTheme");
+    check(service->currentTheme() == QStringLiteral("light"), "IThemeService currentTheme");
 
     int changes = 0;
     QString lastId;
@@ -39,10 +40,10 @@ TEST_CASE("test theme service")
         ++changes;
         lastId = id;
     });
-    // 默认已是 dark（A4），切到 light 才能产生一次真实变更事件。
-    theme.setTheme(QStringLiteral("light"));
-    check(theme.currentTheme() == QStringLiteral("light"), "setTheme light");
-    check(changes == 1 && lastId == QStringLiteral("light"), "onDidChangeTheme id");
+    // 默认已是 light，切到 dark 才能产生一次真实变更事件。
+    theme.setTheme(QStringLiteral("dark"));
+    check(theme.currentTheme() == QStringLiteral("dark"), "setTheme dark");
+    check(changes == 1 && lastId == QStringLiteral("dark"), "onDidChangeTheme id");
 
     // ColorId 对位基准 colors/*.ts（registerColor 注册，IColorTheme.getColor 解析）。
     for (const char *token : {"editor.background", "dropdown.background", "tree.indentGuidesStroke", "focusBorder",
