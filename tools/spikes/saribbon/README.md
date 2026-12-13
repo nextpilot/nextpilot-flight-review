@@ -21,8 +21,8 @@ cmake -S /tmp/saribbon -B /tmp/saribbon/build -DCMAKE_BUILD_TYPE=Release \
   -DSARIBBON_BUILD_EXAMPLES=OFF -DSARIBBON_BUILD_STATIC_LIBS=ON
 cmake --build /tmp/saribbon/build -j4 && cmake --install /tmp/saribbon/build --prefix /tmp/saribbon-prefix
 
-(cd src/platform/dataset/kernel && cargo build --release -p ps-abi)
-cmake -S tool/spikes/saribbon -B build/sari-spike -DCMAKE_BUILD_TYPE=Release \
+(cd src/contrib/dataload/common/dataset/kernel && cargo build --release -p ps-abi)
+cmake -S tools/spikes/saribbon -B build/sari-spike -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/tmp/saribbon-prefix
 cmake --build build/sari-spike -j4
 xvfb-run -a -s "-screen 0 1600x1000x24" ./build/sari-spike/ps_sari_spike test/fixture/demo_flight.csv          # 展开
