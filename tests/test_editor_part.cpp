@@ -209,6 +209,14 @@ TEST_CASE("test editor part")
         check(part2.closeCurrent(), "close input A tab");
         check(model0->count() == 1, "model removes closed input A");
         check(!model0->contains(inputA), "model no longer contains input A");
+
+        // 边界：打开前就已脏的 input（崩溃恢复回填）在订阅建立后要立即补角标。
+        auto preDirty = std::make_shared<TestInput>(QStringLiteral("model-pre-dirty"));
+        preDirty->setDirty(true);
+        auto *dockPre = part2.setContent(new QWidget, QStringLiteral("恢复"), QIcon(), -1, preDirty);
+        check(dockPre && dockPre->windowTitle() == QStringLiteral("恢复") + QStringLiteral(" ●"),
+              "pre-dirty input shows dot on open (restore path)");
+        check(part2.currentTitle() == QStringLiteral("恢复"), "pre-dirty currentTitle still clean");
     }
 
     std::fprintf(stdout, "editor_part: ALL PASS\n");

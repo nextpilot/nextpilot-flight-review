@@ -498,6 +498,10 @@ void EditorPart::syncModelOpen(int groupIndex, ads::CDockWidget *dock, const wor
     });
     if (subscription)
         m_dirtySubscriptions.insert(dockName, std::shared_ptr<base::IDisposable>(std::move(subscription)));
+    // 边界：崩溃恢复回填的 input 在订阅建立前就已 dirty，收不到翻转事件；
+    // 订阅后立即读一次当前脏态补齐角标（对位基准 registerEditorListeners 先读一次 isDirty）。
+    if (input->isDirty())
+        dock->setWindowTitle(cleanTabTitle(dock->windowTitle()) + kDirtyMark);
 }
 
 workbench::EditorGroupModel *EditorPart::groupModel(int index) const
