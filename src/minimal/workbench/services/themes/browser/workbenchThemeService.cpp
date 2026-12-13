@@ -172,8 +172,10 @@ QString WorkbenchThemeService::currentName() const { return themeName(m_current)
 
 WorkbenchThemeService::Theme WorkbenchThemeService::load() const
 {
-    const QString name = m_settings.value(QString::fromLatin1(kThemeKey), QStringLiteral("light")).toString();
-    return name == QStringLiteral("dark") ? theme::ColorScheme::DARK : theme::ColorScheme::LIGHT;
+    // 对位 VSCode 1.148.0 默认主题 Dark Modern（深色首屏）：无用户配置时默认 dark。
+    // 已有配置仍按用户选择读取，不覆盖（基准首次启动深色、之后尊重 user settings）。
+    const QString name = m_settings.value(QString::fromLatin1(kThemeKey), QStringLiteral("dark")).toString();
+    return name == QStringLiteral("light") ? theme::ColorScheme::LIGHT : theme::ColorScheme::DARK;
 }
 
 void WorkbenchThemeService::persist() const
