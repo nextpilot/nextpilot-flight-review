@@ -23,6 +23,9 @@ namespace nextpilot::plotscope::workbench {
 class IEditorService;
 
 // 对位基准 history.ts:19 GoFilter（导航来源过滤）。
+// 能力缺失如实标注：本仓导航栈只按 GoScope 分栈，尚未按 GoFilter（None/Edits/Navigation）
+// 记录并过滤导航来源；goForward/goBack/goPrevious/goLast 的 filter 形参当前未参与筛选。
+// 按铁律记为未实现，不虚标为已对齐；后续按来源分栈需单独实现。
 enum class GoFilter
 {
     None = 0,

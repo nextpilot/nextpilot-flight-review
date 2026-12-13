@@ -312,3 +312,32 @@ TEST_CASE("history: GoScope 分栈导航（EditorGroup 只跨本组 / Default �
     svc.setScopeKeyProvider({});
     svc.clear();
 }
+
+TEST_CASE("history: goPrevious 在最近两导航点间 toggle（对位 historyService.ts:1944）")
+{
+    auto &svc = HistoryService::instance();
+    svc.clear();
+    FakeEditorService editor;
+    svc.setEditorService(&editor);
+
+    // 入栈 /a /b /c，游标停在 /c。
+    svc.notifyOpened("v", ref("/a"));
+    svc.notifyOpened("v", ref("/b"));
+    svc.notifyOpened("v", ref("/c"));
+
+    // 先 goBack 到 /b，建立 previousIndex=/c。
+    REQUIRE(svc.goBack());
+    CHECK(editor.opened.last().ref.resource == QStringLiteral("/b"));
+
+    // navigateLast 命令的执行体是 goPrevious：应 toggle 回 /c，而非 goLast 跳栈尾。
+    REQUIRE(svc.goPrevious());
+    CHECK(editor.opened.last().ref.resource == QStringLiteral("/c"));
+
+    // 再次 goPrevious：toggle 回 /b（回归点——若误调 goLast 会再次跳到 /c）。
+    REQUIRE(svc.goPrevious());
+    CHECK(editor.opened.last().ref.resource == QStringLiteral("/b"));
+
+    // 单例不拥有 IEditorService 裸指针：测试结束前断开，避免悬空影响后续测试。
+    svc.setEditorService(nullptr);
+    svc.clear();
+}

@@ -1639,7 +1639,9 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     }
     if (op == QStringLiteral("workbench.action.navigateLast"))
     {
-        HistoryService::instance().goLast();
+        // 对位基准 NavigatePreviousAction（editorActions.ts:1537-1550）：id 沿用 navigateLast，
+        // 执行体是 goPrevious(GoFilter.NONE)，在最近两个导航点间 toggle，不是 goLast。
+        HistoryService::instance().goPrevious(GoFilter::None);
         return true;
     }
     if (op == QStringLiteral("workbench.action.reopenClosedEditor"))

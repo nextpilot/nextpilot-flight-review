@@ -674,9 +674,9 @@ QList<int> ScintillaEditorWidget::selectedLines() const
 
 void ScintillaEditorWidget::setEncoding(const QString &encoding)
 {
-    // 对位 textModel.setEncoding：本仓文档以 UTF-8 内存承载，编码标识如实记录并可显示；
-    // 真正按编码重解/重存文件超出 minimal 范围（Scintilla 内部固定 UTF-8，见 SCI_SETCODEPAGE）。
-    // 状态如实切换后刷新状态栏，保证点击编码项有可见反馈。
+    // 能力缺失（未实现）：基准 textModel.setEncoding 设定保存编码，由 textFileService 落盘时按该编码重解/重存。
+    // 本仓 Scintilla 内存固定 UTF-8（SCI_SETCODEPAGE），未接入编码转换；此处仅记录标识并刷新状态栏显示，
+    // 点击不产生真实重解/重存。按铁律如实标注为未实现，不包装为"裁剪"或对位对齐。
     if (encoding.isEmpty() || encoding == m_encoding)
         return;
     m_encoding = encoding;

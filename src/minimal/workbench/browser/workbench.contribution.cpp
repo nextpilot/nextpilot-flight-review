@@ -158,7 +158,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("Alt+Left"), QStringLiteral("editorIsOpen"));
     declareShell(QStringLiteral("workbench.action.navigateForward"), QStringLiteral("前进"), QStringLiteral("导航"),
                  QStringLiteral("Alt+Right"), QStringLiteral("editorIsOpen"));
-    declareShell(QStringLiteral("workbench.action.navigateLast"), QStringLiteral("跳到最后"), QStringLiteral("导航"),
+    // 对位基准 NavigatePreviousAction（editorActions.ts:1537）：id 沿用 navigateLast，title 为 Go Previous。
+    declareShell(QStringLiteral("workbench.action.navigateLast"), QStringLiteral("转到上一个"), QStringLiteral("导航"),
                  QString(), QStringLiteral("editorIsOpen"));
     declareShell(QStringLiteral("workbench.action.reopenClosedEditor"), QStringLiteral("重新打开关闭的编辑器"),
                  QStringLiteral("导航"), QString(), QString());
