@@ -472,4 +472,4 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 ### C 类｜承载差异（Qt vs Electron，语义对位，不强求）
 
 - SARibbon 顶部栏（既有控件豁免）、自绘 minimap、语法高亮语言覆盖有限、页签/行号底色样式、状态栏右侧条目顺序。
-- A7 文件搜索排序：实测 `scoreFuzzy("CMakeLists...", "CMakeLists")=103`、`CMakeCache.txt=-1`，精确名排序本身正确；截图里 Cache 在前是输入未稳定所致，不改生产逻辑。
+- A7 文件搜索排序（已修）：`scoreFuzzy` 对精确名打分本身正确（CMakeLists.txt=103/145，CMakeCache.txt=-1），但 `SearchService::collectFiles` 在遍历中按 `maxResults=500` 截断，QDirIterator 深度优先让 build-* 子目录先塞满配额，根目录 `CMakeLists.txt` 根本进不了候选。改为收集全部后按「路径深度升序→字典序」排序再取 limit，浅层文件优先入候选，精确名自然排首位（实机 `Ctrl+P` 输 CMakeLists，首项现为 `文件: CMakeLists.txt`）。
