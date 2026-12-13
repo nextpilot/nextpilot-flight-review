@@ -111,7 +111,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     };
     declareShell(QStringLiteral("workbench.action.showCommands"), QStringLiteral("命令面板"), QStringLiteral("视图"),
                  QStringLiteral("Ctrl+Shift+P"), QString());
-    declareShell(QStringLiteral("workbench.action.quickOpen"), QStringLiteral("快速切换"), QStringLiteral("导航"),
+    // 对位基准 workbench.action.quickOpen 的 title "Go to File..."（Ctrl+P 即按文件名搜工作区文件）。
+    declareShell(QStringLiteral("workbench.action.quickOpen"), QStringLiteral("转到文件"), QStringLiteral("导航"),
                  QStringLiteral("Ctrl+P"), QString());
     // 通知中心开合：bell 的 command 按可见性在两者间切换（对位基准
     // vs/workbench/browser/parts/notifications/notificationsStatus.ts:90 与

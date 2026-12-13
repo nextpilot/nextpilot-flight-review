@@ -1312,9 +1312,17 @@ void Workbench::buildCommandLayer()
     });
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：三个模式共用同一面板。
     // provide 回调实时取数，避免行数/命令列表变化后候选过期。
-    m_defaultProvider =
-        std::make_unique<LambdaQuickAccessProvider>(QString(), QStringLiteral("快速切换编辑器、面板或 Activity…"),
-                                                    [this](const QString &) { return buildQuickItems(); });
+    // 对位 VSCode Ctrl+P（workbench.action.quickOpen = "Go to File..."）：空前缀 default provider
+    // 必须能按文件名搜到工作区文件。原实现只返回编辑器/面板/Activity 快速切换项，输入文件名零候选，
+    // 文件搜索被挤到自造的 "%" 前缀——与基准语义相反。这里把文件候选并入 default provider，
+    // 与快速切换项一起交给面板统一 scoreFuzzy 打分排序：空输入仍见打开的编辑器/面板（近似基准最近文件），
+    // 输入文件名即命中工作区文件（Go to File）。"%" 前缀保留为兼容别名，不删既有能力。
+    m_defaultProvider = std::make_unique<LambdaQuickAccessProvider>(
+        QString(), QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"), [this](const QString &query) {
+            QList<CommandPalette::Item> items = buildQuickItems();
+            items.append(buildFileItems(query));
+            return items;
+        });
     m_commandsProvider =
         std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(">"), QStringLiteral("输入命令名或关键字…"),
                                                     [this](const QString &) { return buildCommandItems(); });
