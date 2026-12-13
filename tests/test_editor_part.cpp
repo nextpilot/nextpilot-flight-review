@@ -323,4 +323,14 @@ TEST_CASE("test dock placement guards")
     if (splitButton2)
         splitButton2->click();
     check(splitRequests == 1, "split-editor button on second tab invokes the handler");
+
+    // U1 回归：标签栏右侧"..."只弹当前组的动作菜单，不得改变当前激活页签。
+    // 组合根 handler 用 tabIndex 表示"右键点中的页签，需先激活"；"..."作用于已激活
+    // 页签，须传 -1。此前误传 m_activeGroup（组索引），被当成页签索引激活，切走当前页签。
+    int receivedTabIndex = 999;
+    part.setContextMenuHandler([&receivedTabIndex](const QPoint &, int tabIndex) { receivedTabIndex = tabIndex; });
+    QCoreApplication::processEvents();
+    if (moreButton2)
+        moreButton2->click();
+    check(receivedTabIndex == -1, "more-actions button passes -1 (no tab activation), not the group index");
 }

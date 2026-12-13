@@ -230,9 +230,12 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                             QIcon(QStringLiteral(":/icons/ellipsis.svg")), QStringLiteral("更多操作"), [this, dock]() {
                                 if (!m_contextMenuHandler)
                                     return;
-                                const int tab = m_groups.isEmpty() ? -1 : m_activeGroup;
+                                // 对位 VSCode editor/title "..."：只弹动作菜单，不改变当前激活页签。
+                                // 组合根 handler 的 tabIndex 参数语义是"右键点中的页签，需先激活"；
+                                // "..." 作用于当前已激活页签，无需激活，传 -1 跳过 activateIndex。
+                                // 此前误传 m_activeGroup（组索引），被当成页签索引激活，切走当前页签（U1）。
                                 const QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, dock->y() + 24));
-                                m_contextMenuHandler(pos, tab);
+                                m_contextMenuHandler(pos, -1);
                             });
     dock->setTitleBarActions(QList<QAction *>{split, more});
 }

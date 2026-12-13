@@ -27,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QHash>
 #include <QKeyEvent>
 #include <QTimer>
 #include <QTemporaryDir>
@@ -102,10 +103,12 @@ public:
     void focusNextEntry() override {}
     void focusPreviousEntry() override {}
     bool isEntryFocused() const override { return false; }
+    QHash<QString, QString> m_entries;
     void updateEntry(const QString &id, const QString &text) override
     {
         m_lastId = id;
         m_lastText = text;
+        m_entries.insert(id, text);
         ++m_updateCount;
     }
     void flash(const QString &text) override
@@ -636,6 +639,14 @@ TEST_CASE("test scintilla editor")
         editor.send(SCI_GOTOPOS, 18);
         QApplication::processEvents();
         CHECK(sb.m_lastText == QStringLiteral("Ln 2, Col 7"));
+
+        // F10/P2 回归：文件信息项 status.editor.info 必须随内容变化实时推送。
+        // 此前 notifyStatusChanged 更新了 selection/indent/encoding/eol/mode 五项，
+        // 唯独漏掉 info，实机确认该项空白。构造期 editorStatus 只赋值一次也不刷新。
+        CHECK(sb.m_entries.contains(QStringLiteral("status.editor.info")));
+        // "local x = 1\nlocal y = 2\n" → 末尾换行后 Scintilla/VSCode 均计为 3 行。
+        CHECK(sb.m_entries.value(QStringLiteral("status.editor.info")).contains(QStringLiteral("3 lines")));
+        CHECK(sb.m_entries.value(QStringLiteral("status.editor.info")).contains(QStringLiteral("characters")));
     }
 
     // 文件外部变更提示（对位 VSCode TextFileEditor.onDidFilesChange）：

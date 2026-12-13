@@ -1375,6 +1375,18 @@ void Workbench::buildCommandLayer()
         // when 对位两条 action 的 precondition：focus || editorIsOpen（findController.ts:569/1007）。
         {"actions.find", "Ctrl+F", "editorTextFocus || editorIsOpen"},
         {"editor.action.startFindReplaceAction", "Ctrl+H", "editorTextFocus || editorIsOpen"},
+        // 对位基准 fileCommands.ts / gotoLineQuickAccess.ts / gotoSymbolQuickAccess.ts / editorStatus.ts
+        // 的默认键位。这些命令此前只在 declareShell 写了展示元数据（metadata.shortcut），
+        // 未进 KeybindingsRegistry，导致窗口内无持有者——Ctrl+S 等键盘操作静默失效，
+        // 只能经命令面板/菜单触发。此处补齐注册使键盘派发生效（B1）。
+        // when 取空：基准 save/saveAll 不挂 editorTextFocus（焦点在侧栏/画布时照样保存活动编辑器），
+        // gotoLine/gotoSymbol 与语言模式本仓无 notebook 前置，保持一致。
+        {"workbench.action.files.save", "Ctrl+S", ""},
+        {"workbench.action.files.saveAs", "Ctrl+Shift+S", ""},
+        {"workbench.action.files.saveAll", "Ctrl+K, Ctrl+S", ""},
+        {"workbench.action.gotoLine", "Ctrl+G", ""},
+        {"workbench.action.gotoSymbol", "Ctrl+Shift+O", ""},
+        {"workbench.action.editor.changeLanguageMode", "Ctrl+K, Ctrl+M", ""},
     };
     for (const DefaultBinding &binding : kDefaults)
         (void)m_keybindings->registerKeybindingRule(

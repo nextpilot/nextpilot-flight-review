@@ -58,11 +58,17 @@ TEST_CASE("keyboard shortcut has exactly one global dispatcher")
     workbench.startup();
 
     // 三条键位覆盖不同 ribbon 页上的按钮：视图页（左栏/底部面板）与开始页（命令面板）。
+    // 末四条为 B1 回归：保存/另存为/转到行/转到符号此前只在 declareShell 写了展示元数据，
+    // 未进 KeybindingsRegistry，窗口内无全局派发持有者，键盘静默失效。
     const QStringList sequences = {
         QStringLiteral("Ctrl+B"),       // 视图页 · 显示/隐藏左栏
         QStringLiteral("Ctrl+J"),       // 视图页 · 显示/隐藏底部面板
         QStringLiteral("Ctrl+Shift+P"), // 开始页 · 命令面板
         QStringLiteral("Ctrl+,"),       // 首选项 · 打开设置（逗号是键名，不是和弦分隔符）
+        QStringLiteral("Ctrl+S"),       // B1 · 保存（files.save）
+        QStringLiteral("Ctrl+Shift+S"), // B1 · 另存为（files.saveAs）
+        QStringLiteral("Ctrl+G"),       // B1 · 转到行（gotoLine）
+        QStringLiteral("Ctrl+Shift+O"), // B1 · 转到符号（gotoSymbol）
     };
 
     for (const QString &sequence : sequences)
