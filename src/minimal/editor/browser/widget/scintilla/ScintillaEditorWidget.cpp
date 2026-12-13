@@ -1341,6 +1341,12 @@ void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
 {
     ScintillaEditBase::resizeEvent(event);
     syncMinimap();
+    // 对位 VSCode .find-widget 固定在编辑器右上角：窗口缩放时同步重定位，避免浮层错位。
+    if (m_findWidget && m_findWidget->isVisible())
+    {
+        const int w = qMin(560, width() - 24);
+        m_findWidget->setGeometry(width() - w - 12, 8, w, m_findWidget->sizeHint().height());
+    }
 }
 
 void ScintillaEditorWidget::showEditorContextMenu(const QPoint &screenPos)
@@ -1476,9 +1482,9 @@ ScintillaFindWidget *ScintillaEditorWidget::findWidget(bool create)
     if (!m_findWidget)
     {
         m_findWidget = new ScintillaFindWidget(this, this);
-        // 浮在右下角，不占正文布局（对位 VSCode FindWidget）。
-        m_findWidget->setGeometry(0, height() - m_findWidget->sizeHint().height(), width(),
-                                  m_findWidget->sizeHint().height());
+        // 对位 VSCode .find-widget：右上角固定宽度浮层，不占正文布局。
+        const int w = qMin(560, width() - 24);
+        m_findWidget->setGeometry(width() - w - 12, 8, w, m_findWidget->sizeHint().height());
     }
     return m_findWidget;
 }
