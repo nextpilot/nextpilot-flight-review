@@ -275,8 +275,17 @@ TEST_CASE("test dock placement guards")
     check(editorTab->features().testFlag(ads::CDockWidget::DockWidgetFloatable), "editor tab floatable");
     check(editorTab->features().testFlag(ads::CDockWidget::DockWidgetDeleteOnClose), "editor tab deleted on close");
 
-    // 编辑器标签栏右侧对齐 VSCode：只有"拆分编辑器"+"更多操作(...)"两项，没有新建（＋）。
+    // 编辑器标签栏右侧：owner 要求的 ＋ 新建按钮（自建增强）+ 对位基准的拆分/更多两项。
     ads::CDockAreaWidget *editorArea = part.activeGroupArea();
+    QToolButton *newTabButton =
+        editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.newTabButton"))
+                   : nullptr;
+    check(newTabButton != nullptr, "editor tab bar shows the new-editor (+) button");
+    int newEditorRequests = 0;
+    part.setNewEditorHandler([&newEditorRequests]() { ++newEditorRequests; });
+    if (newTabButton)
+        newTabButton->click();
+    check(newEditorRequests == 1, "new-editor (+) button invokes the handler");
     QToolButton *splitButton =
         editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.splitButton"))
                    : nullptr;
@@ -284,9 +293,6 @@ TEST_CASE("test dock placement guards")
     QToolButton *moreButton =
         editorArea ? editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.moreButton")) : nullptr;
     check(moreButton != nullptr, "editor tab bar shows the more-actions button");
-    check(editorArea == nullptr ||
-              editorArea->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.newTabButton")) == nullptr,
-          "editor tab bar has no new-editor button (VSCode parity)");
     int splitRequests = 0;
     part.setSplitEditorHandler([&splitRequests]() { ++splitRequests; });
     splitButton->click();

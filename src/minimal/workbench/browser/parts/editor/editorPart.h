@@ -50,8 +50,9 @@ public:
     void install();
     bool installed() const { return m_installed; }
 
-    // 编辑器页签条右侧的 ＋（[W23b]）：壳只负责按钮与接线，开新文档的命令由贡献实现，
-    // 组合根把 handler 设成"执行 workbench.action.newUntitledEditor"。
+    // 编辑器页签条右侧的 ＋（owner 要求的自建增强，方便新建；基准默认无此按钮）：
+    // 壳只负责按钮与接线，开新文档的命令由贡献实现，组合根把 handler 设成
+    // "执行 workbench.action.newUntitledEditor"。
     void setNewEditorHandler(std::function<void()> handler) { m_newEditorHandler = std::move(handler); }
 
     // 编辑器标签栏右侧的"拆分编辑器"按钮（对位 VSCode editor title 的 Split Editor）：
@@ -151,7 +152,9 @@ private:
     // 在编辑器页签条右侧挂"拆分/更多"按钮（对位 VSCode editor group 的
     // editor actions：组级控件，不随当前 tab 变化）。ADS 只渲染当前激活 tab
     // 所属 dock 的 titleBarActions，故每个编辑器 dock 都要挂一份（幂等）。
+    // 在该 dock 上挂 ＋ 新建（owner 要求的自建增强，非基准对位）/ 拆分 / 更多三个标题栏动作（幂等）。
     void installEditorTitleActions(ads::CDockWidget *dock);
+    // 组 area 绑定后触发标题栏动作装配（＋/拆分/更多同走 setTitleBarActions 渲染）。
     void installNewTabButton(ads::CDockAreaWidget *area);
     // 在该组页签条上接右键 → editor/title/context（幂等）。
     void installTabContextMenu(ads::CDockAreaWidget *area);

@@ -655,8 +655,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.panel = std::make_unique<PanelPart>();
     m_parts.auxiliaryBar = std::make_unique<AuxiliaryBarPart>();
     m_parts.editor = std::make_unique<EditorPart>();
-    // 编辑器页签条右侧的 ＋（[W23b]）：壳只画按钮，开新文档的命令由贡献实现，
-    // 组合根把点击翻译成 workbench.action.newUntitledEditor。
+    // 编辑器页签条右侧的 ＋（owner 要求的自建增强，方便新建；基准默认无此按钮）：
+    // 壳只画按钮，开新文档的命令由贡献实现，组合根把点击翻译成
+    // workbench.action.newUntitledEditor。
     m_parts.editor->setNewEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.newUntitledEditor")); });
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。

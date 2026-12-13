@@ -204,10 +204,9 @@ void EditorPart::bindGroupArea(EditorGroupView &group, ads::CDockAreaWidget *are
 
 void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
 {
-    // 对位 VSCode 1.148 编辑器标签栏右侧 controls（从左到右）：
-    //   拆分编辑器（Split Editor，竖向分屏方框）→ 更多操作（...）。
-    // 与 VSCode 标题栏截图一致：这个位置只有分屏 + 三个点，没有新建（＋）——
-    // 新建入口在标签页列表末尾（有页签时才出现），不属于右侧固定操作区。
+    // 编辑器标签栏右侧 controls（从左到右）：新建（＋）→ 拆分编辑器 → 更多操作（...）。
+    // 其中 ＋ 是 owner 明确要求的自建增强（方便新建）；VSCode 1.148 默认无此按钮，
+    // 其新建入口在标签页列表末尾。拆分/更多对位基准 editor title 右侧的 editor actions。
     // 基准里这组控件挂在 editor tabs 容器（EditorTabsControl.editorActionsToolbar）
     // 上，是编辑器组级控件，不随当前 tab 变化。ADS 没有组级动作入口，只有
     // CDockWidget::setTitleBarActions()，且只渲染当前激活 tab 所属 dock 的动作
@@ -228,6 +227,13 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
         return action;
     };
 
+    // 新建（＋）：owner 要求的自建增强，点击开一份新文档（组合根执行 newUntitledEditor）。
+    // 与拆分/更多同走 titleBarActions 渲染，ADS 才会把它画在页签栏固定操作区（"... "之前）。
+    auto *newTab = makeAction(QStringLiteral("ps.editor.newTabButton"), QString(),
+                              QIcon(QStringLiteral(":/icons/plus.svg")), QStringLiteral("新建编辑器"), [this]() {
+                                  if (m_newEditorHandler)
+                                      m_newEditorHandler();
+                              });
     // 拆分（Split Editor）：对位 VSCode codicon splitHorizontal（竖向分屏方框）。
     auto *split = makeAction(QStringLiteral("ps.editor.splitButton"), QString(),
                              QIcon(QStringLiteral(":/icons/editorSplit.svg")), QStringLiteral("拆分编辑器"), [this]() {
@@ -247,11 +253,13 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                                 const QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, dock->y() + 24));
                                 m_contextMenuHandler(pos, -1);
                             });
-    dock->setTitleBarActions(QList<QAction *>{split, more});
+    dock->setTitleBarActions(QList<QAction *>{newTab, split, more});
 }
 
 void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
 {
+    // ＋ 与拆分/更多一起挂在 titleBarActions 上（见 installEditorTitleActions）：
+    // ADS 只在 currentDockWidget 存在时渲染这些动作，故组 area 绑定后统一触发装配。
     installEditorTitleActions(area ? area->currentDockWidget() : nullptr);
 }
 
