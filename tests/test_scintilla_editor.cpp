@@ -22,6 +22,7 @@
 
 #include "Scintilla.h"
 #include "SciLexer.h"
+#include "ILexer.h" // ILexer5::GetName：验证 lexer 工厂按 languageId 造出正确的 lexer 身份
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -166,6 +167,27 @@ TEST_CASE("test scintilla editor")
         CHECK(scintillaeditor::createLexer(QString::fromLatin1(id)) != nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("rust")) == nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("plaintext")) == nullptr);
+
+    // U7：xml/php 从 lmHTML 拆成 Lexilla 独立模块；GetName() 精确验证三者身份不同，
+    // 防止再次退化成"共用 hypertext lexer 导致高亮粒度粗"。三个名字来自 LexHTML.cxx：
+    // lmHTML→"hypertext"、lmXML→"xml"、lmPHPSCRIPT→"phpscript"。
+    {
+        Scintilla::ILexer5 *html = scintillaeditor::createLexer(QStringLiteral("html"));
+        Scintilla::ILexer5 *xml = scintillaeditor::createLexer(QStringLiteral("xml"));
+        Scintilla::ILexer5 *php = scintillaeditor::createLexer(QStringLiteral("php"));
+        REQUIRE(html != nullptr);
+        REQUIRE(xml != nullptr);
+        REQUIRE(php != nullptr);
+        CHECK(QString::fromLatin1(html->GetName()) == QStringLiteral("hypertext"));
+        CHECK(QString::fromLatin1(xml->GetName()) == QStringLiteral("xml"));
+        CHECK(QString::fromLatin1(php->GetName()) == QStringLiteral("phpscript"));
+        // 身份两两不同（回归：修复前 xml/php 都返回 "hypertext"）。
+        CHECK(QString::fromLatin1(xml->GetName()) != QString::fromLatin1(html->GetName()));
+        CHECK(QString::fromLatin1(php->GetName()) != QString::fromLatin1(html->GetName()));
+        html->Release();
+        xml->Release();
+        php->Release();
+    }
 
     // 编辑能力配置：折叠属性 + marker + 缩进引导线 + 括号高亮，均须真实下发到 Scintilla。
     {

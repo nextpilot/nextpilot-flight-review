@@ -15,6 +15,11 @@ extern const Lexilla::LexerModule lmBash;
 extern const Lexilla::LexerModule lmCmake;
 extern const Lexilla::LexerModule lmCss;
 extern const Lexilla::LexerModule lmHTML;
+// U7：xml/php 拆成 Lexilla 独立 lexer 模块（均由本仓已 vendored 的 LexHTML.cxx 导出，
+// 零新增 vendored 文件）。lmHTML→"hypertext" / lmXML→"xml" / lmPHPSCRIPT→"phpscript"，
+// 三者 GetName() 不同、语法状态不同（XML 严格标签栈、PHP 内嵌脚本），对位 VSCode 独立语言。
+extern const Lexilla::LexerModule lmXML;
+extern const Lexilla::LexerModule lmPHPSCRIPT;
 extern const Lexilla::LexerModule lmSQL;
 extern const Lexilla::LexerModule lmConf;
 extern const Lexilla::LexerModule lmMake;
@@ -47,8 +52,15 @@ Scintilla::ILexer5 *createLexer(const QString &languageId)
     if (languageId == QLatin1String("css") || languageId == QLatin1String("scss") ||
         languageId == QLatin1String("less"))
         return lmCss.Create();
-    if (languageId == QLatin1String("html") || languageId == QLatin1String("xml") || languageId == QLatin1String("php"))
+    // U7：xml/php 不再与 html 共用 lmHTML，各用 Lexilla 独立 lexer。
+    // 三者同出于 LexHTML.cxx 且共用 SCE_H_* 样式常量，故配色表（styleTableFor）
+    // 仍统一走 kHtmlStyles；但语法状态机不同，GetName() 分别是 hypertext/xml/phpscript。
+    if (languageId == QLatin1String("html"))
         return lmHTML.Create();
+    if (languageId == QLatin1String("xml"))
+        return lmXML.Create();
+    if (languageId == QLatin1String("php"))
+        return lmPHPSCRIPT.Create();
     if (languageId == QLatin1String("sql"))
         return lmSQL.Create();
     if (languageId == QLatin1String("ini") || languageId == QLatin1String("properties"))
