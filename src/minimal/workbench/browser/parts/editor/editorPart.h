@@ -148,7 +148,10 @@ private:
     void bindGroupArea(EditorGroupView &group, ads::CDockAreaWidget *area);
     // 编辑器页签落回中央区（浮窗/拖拽回来）：原组 area 可能已被 ADS 销毁，这里按活树重新绑回。
     void adoptReturnedTab(ads::CDockWidget *dock);
-    // 在该组页签条右侧挂 ＋ 按钮（幂等）。
+    // 在编辑器页签条右侧挂"拆分/更多"按钮（对位 VSCode editor group 的
+    // editor actions：组级控件，不随当前 tab 变化）。ADS 只渲染当前激活 tab
+    // 所属 dock 的 titleBarActions，故每个编辑器 dock 都要挂一份（幂等）。
+    void installEditorTitleActions(ads::CDockWidget *dock);
     void installNewTabButton(ads::CDockAreaWidget *area);
     // 在该组页签条上接右键 → editor/title/context（幂等）。
     void installTabContextMenu(ads::CDockAreaWidget *area);

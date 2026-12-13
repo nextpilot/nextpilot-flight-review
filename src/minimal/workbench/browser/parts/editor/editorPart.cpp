@@ -94,6 +94,8 @@ ads::CDockWidget *EditorPart::newDock(QWidget *content, const QString &title, co
     // 自动隐藏容器——区域停靠区随之重排成"左侧留白、区域页签占中间"，
     // 恢复写盘后就是永久畸形布局。中央区按 VSCode 口径只做显隐命令，不做钉住。
     dock->setFeature(ads::CDockWidget::DockWidgetPinnable, false);
+    // 组级控件：每个编辑器页签都挂同一组"拆分/更多"动作，切到哪个 tab 都可见。
+    installEditorTitleActions(dock);
     return dock;
 }
 
@@ -190,16 +192,17 @@ void EditorPart::bindGroupArea(EditorGroupView &group, ads::CDockAreaWidget *are
     }));
 }
 
-void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
+void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
 {
     // 对位 VSCode 1.148 编辑器标签栏右侧 controls（从左到右）：
     //   拆分编辑器（Split Editor，竖向分屏方框）→ 更多操作（...）。
     // 与 VSCode 标题栏截图一致：这个位置只有分屏 + 三个点，没有新建（＋）——
     // 新建入口在标签页列表末尾（有页签时才出现），不属于右侧固定操作区。
-    // 走 ADS CDockWidget::setTitleBarActions()——这是停靠系统官方的标题栏动作入口
-    // （视图区同款，layout.cpp 已用且按钮确实显示）。ADS 会把当前 tab 的这些动作
-    // 渲染到 CDockAreaTitleBar 上（页签列表之后），正是 VSCode editor title 的位置。
-    ads::CDockWidget *dock = area ? area->currentDockWidget() : nullptr;
+    // 基准里这组控件挂在 editor tabs 容器（EditorTabsControl.editorActionsToolbar）
+    // 上，是编辑器组级控件，不随当前 tab 变化。ADS 没有组级动作入口，只有
+    // CDockWidget::setTitleBarActions()，且只渲染当前激活 tab 所属 dock 的动作
+    // （DockAreaTitleBar::updateDockWidgetActionsButtons）。故每个编辑器 dock
+    // 都挂同一组动作（幂等），切到哪个 tab 都能看到、都对当前组生效。
     if (!dock || !dock->titleBarActions().isEmpty())
         return;
 
@@ -232,6 +235,11 @@ void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
                                 m_contextMenuHandler(pos, tab);
                             });
     dock->setTitleBarActions(QList<QAction *>{split, more});
+}
+
+void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
+{
+    installEditorTitleActions(area ? area->currentDockWidget() : nullptr);
 }
 
 void EditorPart::installTabContextMenu(ads::CDockAreaWidget *area)
@@ -637,6 +645,7 @@ void EditorPart::restoreWelcomePlaceholder(int groupId)
     }
     area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
     area->setAllowedAreas(ads::CenterDockWidgetArea);
+    installEditorTitleActions(dock);
 
     group.area = area;
     group.home = dock;

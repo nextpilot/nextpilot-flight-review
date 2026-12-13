@@ -304,4 +304,23 @@ TEST_CASE("test dock placement guards")
     auto *again = new QWidget;
     check(part.setContent(again, QStringLiteral("再来一页"), QIcon()) != nullptr, "content opens after close button");
     check(part.widgets().size() == 1 && part.widgets().first() == again, "reopened content is the only tab");
+
+    // 回归：编辑器标签栏右侧是编辑器组级控件，切到第二个页签仍须可见且可点。
+    // ADS 只把当前激活 tab 所属 dock 的 titleBarActions 渲染成按钮，故每个编辑器
+    // dock 都要挂同一组动作，否则切到后建的页签按钮就消失。
+    auto *editorContent2 = new QWidget;
+    ads::CDockWidget *editorTab2 = part.setContent(editorContent2, QStringLiteral("第二个画布"), QIcon());
+    check(editorTab2 != nullptr, "second editor tab created");
+    QCoreApplication::processEvents();
+    ads::CDockAreaWidget *area2 = part.activeGroupArea();
+    QToolButton *splitButton2 =
+        area2 ? area2->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.splitButton")) : nullptr;
+    QToolButton *moreButton2 =
+        area2 ? area2->titleBar()->findChild<QToolButton *>(QStringLiteral("ps.editor.moreButton")) : nullptr;
+    check(splitButton2 != nullptr, "split-editor button survives switching to second tab");
+    check(moreButton2 != nullptr, "more-actions button survives switching to second tab");
+    splitRequests = 0;
+    if (splitButton2)
+        splitButton2->click();
+    check(splitRequests == 1, "split-editor button on second tab invokes the handler");
 }
