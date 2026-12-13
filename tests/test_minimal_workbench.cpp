@@ -207,8 +207,11 @@ TEST_CASE("test minimal workbench")
         CHECK(window->editorService() != nullptr);
         CHECK(window->titlebarPart() != nullptr);
         CHECK(window->titlebarPart()->bar() != nullptr);
+        // 对齐 VSCode menubar 分类：!456 新增「编辑」页（undo/redo/clipboard），
+        // 页序按 order 为 开始(0)/文件(1)/编辑(2)/视图(8)。
         CHECK(window->titlebarPart()->visibleRibbonPageLabels() ==
-              QStringList({QStringLiteral("开始"), QStringLiteral("文件"), QStringLiteral("视图")}));
+              QStringList(
+                  {QStringLiteral("开始"), QStringLiteral("文件"), QStringLiteral("编辑"), QStringLiteral("视图")}));
         CHECK(window->titlebarPart()->action(QStringLiteral("file.settings")) != nullptr);
         CHECK(window->titlebarPart()->action(QStringLiteral("app.action.toggleTheme")) != nullptr);
 
