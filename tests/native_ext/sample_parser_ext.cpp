@@ -1,4 +1,4 @@
-// IKZ621 最小 native parser 示例（测试 fixture + 示范扩展作者的最小实现）。
+// 最小 native parser 示例（测试 fixture + 示范扩展作者的最小实现）。
 // 只依赖 ps_native_abi.h（纯 C，无 Qt），展示 ps.native.v1 的全部契约：
 // struct_size / abi / provider_id / roles / instance / probe / next。
 #include "workbench/services/extensions/common/ps_native_abi.h"

@@ -2,7 +2,7 @@
 
 // 内置 Settings editor 的内容控件。
 // 设置 = 一种编辑器（viewType workbench.editor.settings2，owner core.settings），
-// 经 M3-a 的 registerEditorProvider 注册，工作台不特判；本控件只依赖 workbench 的
+// 经 registerEditorProvider 注册，工作台不特判；本控件只依赖 workbench 的
 // IConfigurationService（声明目录 + 分层读写 + reset），不碰 registry、不读配置文件。
 //
 // UI 规格（严格对位 VSCode 1.148.0 settingsEditor2.ts / settingsTree.ts / media CSS）：
@@ -29,9 +29,9 @@
 //     （对位 SettingTreeRenderers.settingActions 顺序）——不把四个动作平铺成按钮。
 //   - 无结果提示「未找到设置」+「清除过滤器」（对位 VSCode noResultsMessage + Clear Filters）。
 //
-// 对位裁剪（已经用户裁定同意，非自行省略）：
-//   · "上次同步时间"徽章（VSCode Settings Sync）与搜索框 AI ✨ 开关（VSCode 内嵌 AI）：
-//     本仓无 settings sync / AI 服务，做出来即空壳假 UI，经用户同意豁免，不伪造。
+// 未实现项（本仓无对应服务，如实记录，不渲染空壳）：
+//   · "上次同步时间"徽章（vs/workbench/contrib/settingsSync Settings Sync）与搜索框 AI ✨ 开关
+//     （VSCode 内嵌 Chat 入口）：本仓不提供 settings sync / AI 服务，故不实现这两项 UI。
 //
 // 测试驱动面（GUI e2e 用公开 API，不做合成鼠标事件）：setSearch / setModifiedFilter /
 // setJsonView / jsonText / visibleSettingCount / setSettingValue / setSettingsTarget /

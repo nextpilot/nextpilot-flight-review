@@ -67,9 +67,8 @@ ViewContainerLocation toViewContainerLocation(const QString &name);
 // 本仓无 webview/tree 之分（破坏 headless + 语言差异豁免，见 vscode-alignment E4/E7），
 // 以 QWidget factory 承载 resolver；注册契约与基准 register 1:1：返回 IDisposable。
 //
-// E11 整改（否决豁免）：原 `add(...): bool`（先到者为准 + owner 整批撤）是自造契约，
-// 已改为基准 `register(...): IDisposable`。撤销粒度由 token 精确控制（对位基准
-// `toDisposable(() => this._resolvers.delete(viewType))`）。
+// 注册契约按基准 `register(...): IDisposable` 对齐（原自造的 `add(...): bool` 已废弃）。
+// 撤销粒度由 token 精确控制（对位基准 `toDisposable(() => this._resolvers.delete(viewType))`）。
 //
 // 本仓扩展（登记，非基准）：`unregisterOwner` 保留——无 Node/Electron 的同进程 contribution
 // 卸载需按 owner 整批撤（对位基准各 contrib 的 dispose/extension 停用链路）；`register` 重复

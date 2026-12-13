@@ -15,6 +15,6 @@ add_library(ps_contributions STATIC
 )
 target_include_directories(ps_contributions PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # isKnownMenuPlace（menus extension point 的 place 白名单）由 ps_actions 提供；
-# 显式直链，避免依赖上层 target 的传递链接顺序（W50-5 语言层改变链接拓扑后暴露）。
+# 显式直链，避免依赖上层 target 的传递链接顺序。
 target_link_libraries(ps_contributions PUBLIC ps_foundation ps_instantiation ps_actions Qt6::Core)
 target_compile_features(ps_contributions PUBLIC cxx_std_17)

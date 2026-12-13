@@ -3,14 +3,18 @@
 #include "workbench/common/editor/editorInput.h"
 
 #include <QHash>
+#include <QPoint>
 #include <QPointer>
 #include <QTimer>
+
+#include <functional>
 
 namespace nextpilot::plotscope::workbench {
 class ILanguageService;
 class IThemeService;
 class IStatusbarService;
 class IDebugService;
+class IConfigurationService;
 }
 namespace nextpilot::plotscope::files {
 class IFileService;
@@ -21,8 +25,8 @@ namespace nextpilot::plotscope::scintillaeditor {
 class ScintillaEditorWidget;
 
 // 把 Scintilla 编辑器注册为文本 customEditor（priority option，接 .py/.lua；Lua lexer 高亮）。
-// 语言归属由 ILanguageService 判定（W50-5）：本 provider 只问"该资源是什么 languageId"。
-// 契约形状对齐 TextEditorProvider：provider 只负责创建（canOpen/createInput/createView），
+// 语言归属由 ILanguageService 判定：本 provider 只问"该资源是什么 languageId"。
+// 契约形状对齐基准 TextFileEditor：provider 只负责创建（canOpen/createInput/createView），
 // 保存与脏态下沉到 ScintillaEditorInput（对位 VSCode EditorInput.save/isDirty/onDidChangeDirty）。
 class ScintillaEditorProvider final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
 {
@@ -31,7 +35,9 @@ public:
                                      nextpilot::plotscope::workbench::IStatusbarService *statusbar = nullptr,
                                      nextpilot::plotscope::workbench::IDebugService *debug = nullptr,
                                      nextpilot::plotscope::files::IFileService *fileService = nullptr,
-                                     nextpilot::plotscope::workbench::ILanguageService *languages = nullptr);
+                                     nextpilot::plotscope::workbench::ILanguageService *languages = nullptr,
+                                     nextpilot::plotscope::workbench::IConfigurationService *configuration = nullptr,
+                                     std::function<void(const QPoint &screenPos)> contextMenuHandler = {});
 
     bool canOpen(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent) override;
@@ -43,16 +49,22 @@ public:
     bool saveAs(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) override;
     bool isDirty() const override;
     void setDirtyCallback(std::function<void(bool)> callback) override;
+    // 对位基准 IWorkingCopyEditorHandler / WorkingCopyBackupTracker.restoreBackups 的读回面：
+    // 按资源返回该 provider 已打开、可参与崩溃恢复的工作副本（本仓即共享 ScintillaEditorInput）。
+    nextpilot::plotscope::workbench::IWorkingCopy *
+    workingCopyFor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) override;
 
 private:
     class ScintillaEditorInput;
     ScintillaEditorInput *inputFor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref);
     void wireDirtyCallback(ScintillaEditorWidget *editor);
-    // 跨视图同步（对位 TextEditorProvider，仓内 §同文档多视图写死 150ms 防抖）：
+    // 跨视图同步（对位基准 TextFileWorkingCopy，仓内 §同文档多视图写死 150ms 防抖）：
     // 模型随编辑即时更新，视图间对齐防抖到点执行，保留其它视图选区与 undo 栈。
     void syncViews(ScintillaEditorWidget *source);
     void flushSync();
     void emitDirty();
+    // 崩溃恢复回填：把备份内容单向写到该资源的全部视图并呈现未保存态（不回灌模型）。
+    void applyBackupToViews(const QString &key, const QByteArray &content);
 
     nextpilot::plotscope::workbench::IThemeService *m_theme = nullptr;
     nextpilot::plotscope::workbench::IStatusbarService *m_statusbar = nullptr;
@@ -61,6 +73,10 @@ private:
     nextpilot::plotscope::files::IFileService *m_fileService = nullptr;
     // 语言判定面（对位 VSCode ILanguageService）；空时只认 MIME 兜底，不猜后缀。
     nextpilot::plotscope::workbench::ILanguageService *m_languages = nullptr;
+    // 配置服务（对位 VSCode IConfigurationService）：读 editor.minimap.* 传给 widget。
+    nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
+    // 编辑区右键落点（对位 VSCode editor.onContextMenu → EditorContext）：createView 下发各 widget。
+    std::function<void(const QPoint &screenPos)> m_contextMenuHandler;
     // 资源键（resource + mime）→ 共享输入 + 视图（同资源多组视图共用一份模型）。
     QHash<QString, std::shared_ptr<nextpilot::plotscope::workbench::EditorInput>> m_inputs;
     QHash<QString, QList<QPointer<ScintillaEditorWidget>>> m_widgets;

@@ -1,6 +1,6 @@
 #pragma once
 
-// W50-5 收敛：格式发现的装配点。
+// 格式发现的装配点。
 //
 // 背景：`contributes.datatypes` 是宿主级的声明面，索引只有一份——`ExtensionService`
 // 里的 `DatatypesRegistry`。但它的两个来源必须在这里合并：

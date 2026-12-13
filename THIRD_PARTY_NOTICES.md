@@ -8,20 +8,21 @@
 
 ## 运行时组件
 
-| 组件                                     | 版本 / 基线             | 许可（SPDX）                                       | 分发形态                               | 文本                               |
-| ---------------------------------------- | ----------------------- | -------------------------------------------------- | -------------------------------------- | ---------------------------------- |
-| Qt（Core/Gui/Widgets/Network/Charts 等） | 6.8.3                   | LGPL-3.0                                           | `lib/libQt6*.so*`，动态链接            | `licenses/LGPL-3.0-Qt.txt`         |
-| Qt-Advanced-Docking-System（ADS）        | 5.1.1 之后（`edba03d`） | LGPL-2.1                                           | `lib/libads.so*` / `ads.dll`，动态链接 | `licenses/LGPL-2.1-ADS.txt`        |
-| SARibbon                                 | 2.9.7（`959e20491`）    | MIT                                                | 静态编入应用                           | `licenses/MIT-SARibbon.txt`        |
-| Lua                                      | 5.5.1                   | MIT                                                | 静态编入应用                           | `licenses/MIT-Lua.txt`             |
-| Scintilla                                | 5.6.9                   | HPND                                               | 静态编入应用                           | `licenses/HPND-Scintilla.txt`      |
-| Lexilla                                  | 5.6.0                   | HPND                                               | 静态编入应用                           | `licenses/HPND-Lexilla.txt`        |
-| MAVLink（生成的 C 头文件）               | upstream 生成物         | MIT（生成代码；生成器本身 (L)GPLv3，未随产品分发） | 静态编入应用                           | `licenses/MAVLink-COPYING.txt`     |
-| zlib                                     | 1.3.1                   | Zlib                                               | 静态编入应用                           | `licenses/Zlib.txt`                |
-| zstd                                     | 1.5.7                   | BSD-3-Clause                                       | 静态编入应用                           | `licenses/BSD-3-Clause-Zstd.txt`   |
-| lz4                                      | 1.10.0                  | BSD-2-Clause                                       | 静态编入应用                           | `licenses/BSD-2-Clause-Lz4.txt`    |
-| nanoarrow                                | 0.9.0                   | Apache-2.0                                         | 静态编入应用                           | `licenses/Apache-2.0.txt`          |
-| SQLite                                   | 3.46.1（amalgamation）  | Public Domain                                      | 静态编入应用                           | `licenses/SQLite-PublicDomain.txt` |
+| 组件                                      | 版本 / 基线                     | 许可（SPDX）                                       | 分发形态                               | 文本                               |
+| ----------------------------------------- | ------------------------------- | -------------------------------------------------- | -------------------------------------- | ---------------------------------- |
+| Qt（Core/Gui/Widgets/Network/Charts 等）  | 6.8.3                           | LGPL-3.0                                           | `lib/libQt6*.so*`，动态链接            | `licenses/LGPL-3.0-Qt.txt`         |
+| Qt-Advanced-Docking-System（ADS）         | 5.1.1 之后（`edba03d`）         | LGPL-2.1                                           | `lib/libads.so*` / `ads.dll`，动态链接 | `licenses/LGPL-2.1-ADS.txt`        |
+| SARibbon                                  | 2.9.7（`959e20491`）            | MIT                                                | 静态编入应用                           | `licenses/MIT-SARibbon.txt`        |
+| Lua                                       | 5.5.1                           | MIT                                                | 静态编入应用                           | `licenses/MIT-Lua.txt`             |
+| Scintilla                                 | 5.6.9                           | HPND                                               | 静态编入应用                           | `licenses/HPND-Scintilla.txt`      |
+| Lexilla                                   | 5.6.0                           | HPND                                               | 静态编入应用                           | `licenses/HPND-Lexilla.txt`        |
+| MAVLink（生成的 C 头文件）                | upstream 生成物                 | MIT（生成代码；生成器本身 (L)GPLv3，未随产品分发） | 静态编入应用                           | `licenses/MAVLink-COPYING.txt`     |
+| zlib                                      | 1.3.1                           | Zlib                                               | 静态编入应用                           | `licenses/Zlib.txt`                |
+| zstd                                      | 1.5.7                           | BSD-3-Clause                                       | 静态编入应用                           | `licenses/BSD-3-Clause-Zstd.txt`   |
+| lz4                                       | 1.10.0                          | BSD-2-Clause                                       | 静态编入应用                           | `licenses/BSD-2-Clause-Lz4.txt`    |
+| nanoarrow                                 | 0.9.0                           | Apache-2.0                                         | 静态编入应用                           | `licenses/Apache-2.0.txt`          |
+| SQLite                                    | 3.46.1（amalgamation）          | Public Domain                                      | 静态编入应用                           | `licenses/SQLite-PublicDomain.txt` |
+| Seti 文件类型图标（`:/icons/filetype_*`） | seti-icons 0.0.4 / VS Code Seti | MIT                                                | SVG 资源编入 qrc                       | `licenses/MIT-Seti.txt`            |
 
 版本号以 `cmake/Dependencies.cmake` 的 `PS_VER_*`、`toolchain.json` 的 `toolchains.qt.require`、
 `src/3rdparty/*/VENDOR.md` 的基线为准；本文件只做汇总，不另立版本来源。

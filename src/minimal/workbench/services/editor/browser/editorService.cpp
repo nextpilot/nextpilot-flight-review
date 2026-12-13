@@ -3,6 +3,7 @@
 #include "parts/editor/editorPart.h"
 #include "workbench/browser/layout.h"
 #include "workbench/services/history/common/historyService.h"
+#include "workbench/services/themes/browser/workbenchThemeService.h"
 
 #include <QMainWindow>
 
@@ -99,7 +100,13 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     if (input)
         m_inputByRef.insert(refKey, input);
     if (m_layout)
-        m_layout->setCentralContent(widget, titleFor(ref, viewType), QString(), -1, input);
+    {
+        // VSCode 页签图标：setResource 时按 resource 套文件图标主题（Seti），
+        // 传资源路径经 layout 的 filetype: 通道取彩色图标（fileIconFor 内部按文件名映射一次）。
+        const QString iconSource = ref.resource.isEmpty() ? ref.label : ref.resource;
+        m_layout->setCentralContent(widget, titleFor(ref, viewType), QStringLiteral("filetype:") + iconSource, -1,
+                                    input);
+    }
     views.append(widget);
     trackOpened(viewType, ref, widget);
     return widget;

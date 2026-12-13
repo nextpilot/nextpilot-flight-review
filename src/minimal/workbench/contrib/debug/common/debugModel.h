@@ -4,7 +4,7 @@
 // 以及 debug.ts:762-785 的 IDebugModel（getBreakpoints / onDidChangeBreakpoints）。
 //
 // 实现范围声明（同 debugService.h 骨架范式）：契约名/方法名逐字对齐基准；本仓无
-// URI / DAP / IBreakpointData 全套，以字符串 uri + 1 基行号承载；只实现 IL0JGB 需要的
+// URI / DAP / IBreakpointData 全套，以字符串 uri + 1 基行号承载；只实现调试接入需要的
 // 源码断点（source breakpoint）子集，函数/数据/异常/指令断点不注册空实现。
 //   Breakpoint.getId()      → debugModel.ts Breakpoint.getId()
 //   Breakpoint.lineNumber   → debugModel.ts Breakpoint.uri/lineNumber（成员而非 getter）
@@ -101,7 +101,7 @@ struct IDebugSession
     QString name;
 };
 
-// 对位 debug.ts:1154 IDebugService（本仓只暴露 IL0JGB 需要的 state + 断点入口子集）。
+// 对位 debug.ts:1154 IDebugService（本仓只暴露 state + 断点入口子集）。
 // 纯接口：内置编辑器 ps_editor_scintilla 与 contrib（scripting）只依赖本接口，不链外壳实现 DebugService。
 class IDebugService
 {

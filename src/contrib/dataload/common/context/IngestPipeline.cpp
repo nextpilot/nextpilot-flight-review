@@ -316,7 +316,7 @@ int32_t IngestPipeline::onFrameBatch(void *ctx, const PsFrameBatch *batch)
 
 void IngestPipeline::onProgress(void *ctx, uint64_t done, uint64_t total)
 {
-    // 进度上报（验收 7）：从 sink 上下文反查管道与源，转成 Qt 信号给状态栏消费者。
+    // 进度上报：从 sink 上下文反查管道与源，转成 Qt 信号给状态栏消费者。
     // 与 onFrameBatch 同构——上下文里存了 pipeline 与 sourceId。
     auto *sc = static_cast<SinkContext *>(ctx);
     if (!sc || !sc->pipeline)

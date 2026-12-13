@@ -117,6 +117,10 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     // 语言→语言模式 picker、屏幕阅读器项→重新弹出通知。全部由 runShellAction 路由到 quickInput。
     declareShell(QStringLiteral("workbench.action.gotoLine"), QStringLiteral("转到行/列"), QStringLiteral("导航"),
                  QStringLiteral("Ctrl+G"), QString());
+    // 对位 GotoSymbolAction（gotoSymbolQuickAccess.ts）：Ctrl+Shift+O 打开 "@" 前缀，
+    // 候选来自 IOutlineModelService（文档符号），与 gotoLine 共用同一面板。
+    declareShell(QStringLiteral("workbench.action.gotoSymbol"), QStringLiteral("转到编辑器中的符号"),
+                 QStringLiteral("导航"), QStringLiteral("Ctrl+Shift+O"), QString());
     declareShell(QStringLiteral("changeEditorIndentation"), QStringLiteral("选择缩进"), QStringLiteral("编辑器"),
                  QString(), QString());
     declareShell(QStringLiteral("workbench.action.editor.changeEncoding"), QStringLiteral("更改文件编码"),
@@ -134,7 +138,7 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("Ctrl+S"), QString());
     // 重新打开编辑器（对位 VSCode `workbench.action.reopenWithEditor`，editorCommands.ts:935-1010）：
     // 候选由 OpenWithEditorPicker（QuickPick）提供，选完当场切换、默认不改关联
-    // （W50-4；旧版 QInputDialog + 写关联已删）。when 对位 ActiveEditorAvailableEditorIdsContext。
+    // when 对位 ActiveEditorAvailableEditorIdsContext。
     declareShell(QStringLiteral("workbench.action.reopenWithEditor"), QStringLiteral("重新打开编辑器..."),
                  QStringLiteral("视图"), QString(), QStringLiteral("activeEditorAvailableEditorIds == true"));
     // 另存为（对位 VSCode SAVE_FILE_AS_COMMAND_ID / Ctrl+Shift+S）：命令层取 activeEditor，

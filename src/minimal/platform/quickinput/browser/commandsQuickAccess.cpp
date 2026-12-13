@@ -270,7 +270,7 @@ void CommandPalette::rebuild()
     for (int i = 0; i < candidates.size(); ++i)
     {
         const int score = itemScore(candidates.at(i), providerQuery);
-        if (score < 0)
+        if (score < 0 && !candidates.at(i).alwaysShow)
             continue;
         ScoredItem entry;
         entry.score = score;

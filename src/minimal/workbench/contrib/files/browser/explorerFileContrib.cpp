@@ -57,30 +57,9 @@ IView fileView()
 
 } // namespace
 
-IWebviewEditor fileExplorerTextEditor()
-{
-    IWebviewEditor editor;
-    editor.viewType = textEditorViewType();
-    editor.displayName = QStringLiteral("文本编辑器");
-    // 内置文本编辑器对位基准（`vs/workbench/contrib/files/browser/editors/textFileEditor.ts`）：
-    // 它是 file scheme 的兜底编辑器，不是按 mime/后缀抢文件的自定义编辑器。
-    // priority 取 builtin —— default 优先的 customEditor（如 Scintilla）命中时让位，否则由它接住。
-    //
-    // W50-5：本编辑器不再进 `contributes.customEditors` 声明面（基准里它也不是扩展点声明，
-    // 而是 Workbench 内置编辑器），改由 registerEditor 的完整形态直接登记到
-    // EditorResolverService；对外仍以 builtin 身份出现在候选列表兜底。
-    ContributedEditorSelector selector;
-    selector.scheme = QStringLiteral("file");
-    editor.selector << selector;
-    editor.priority = EditorPriority::Builtin;
-    editor.owner = fileExplorerOwner();
-    return editor;
-}
-
 QString fileExplorerViewId() { return QStringLiteral("workbench.explorer.fileView"); }
 QString fileExplorerActivityId() { return QStringLiteral("workbench.view.explorer"); }
 QString fileExplorerContainerId() { return QStringLiteral("workbench.explorer"); }
-QString textEditorViewType() { return QStringLiteral("workbench.editor.text"); }
 QString fileExplorerOwner() { return QString::fromLatin1(kOwner); }
 
 IExtensionContributions fileExplorerContributes()
@@ -89,8 +68,8 @@ IExtensionContributions fileExplorerContributes()
     doc.owner = fileExplorerOwner();
     doc.viewContainers << activityContainer() << sidebarContainer();
     doc.views << fileView();
-    // 文本编辑器不进 customEditors：它是内置编辑器（对位基准 TextFileEditor），
-    // provider 由 registerEditor 完整形态直接挂，声明面只留 views。
+    // 声明面只留 views：文件由 Scintilla（priority=Default, scheme=file）唯一承载，
+    // 内置文本编辑器已退役，不再有 builtin 兜底编辑器参与候选。
     return doc;
 }
 
@@ -166,10 +145,8 @@ ExplorerViewletViewsContribution::ExplorerViewletViewsContribution(
         return;
     }
 
-    // 对位 VSCode TextFileWorkingCopy：文本读盘经 platform IFileService 注入。
-    // W50-5：内置文本编辑器 provider 的装配已拆到 TextEditorFallbackContribution
-    // （BlockRestore 阶段按"是否已有 Default 编辑器"裁决），这里不再挂文本编辑器——
-    // 本贡献只负责资源管理器视图。
+    // 本贡献只负责资源管理器视图：内置文本编辑器已退役，文件由 Scintilla
+    // （priority=Default, scheme=file）唯一承载，装配期不再有"让位"裁决。
 }
 
 void ExplorerViewletViewsContribution::rollback(const QString &owner)

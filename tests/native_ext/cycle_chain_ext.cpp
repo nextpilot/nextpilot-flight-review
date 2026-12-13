@@ -1,4 +1,4 @@
-// IKZ621 对抗 fixture（评审阻断①回归）：next 自环 + 各字段填"对"——
+// 对抗 fixture：next 自环 + 各字段填"对"——
 // abi/struct_size/provider/roles 全合法，唯独 next 指回自身。
 // 修复前的宿主遍历 100% CPU 死循环（实测 timeout 124）；修复后必须 fail-closed
 // 返回"链成环"错误，且绝不能挂死。

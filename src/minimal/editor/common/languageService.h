@@ -4,7 +4,7 @@
 // （`src/vs/editor/common/services/languageService.ts` 的 `LanguageService` +
 //  `src/vs/workbench/services/language/common/languageService.ts` 的 `WorkbenchLanguageService`）。
 //
-// 本仓只补 W50-5 需要的最小面，不引入 LSP / tokenization / diagnostics / code actions：
+// 本仓只补语言判定需要的最小面，不引入 LSP / tokenization / diagnostics / code actions：
 // - `contributes.languages` 注册（id + extensions + filenames + filenamePatterns + firstLine）；
 // - 后缀 / 文件名 / 首行 → languageId（对位 `guessLanguageIdByFilepathOrFirstLine`）；
 // - `files.associations` 用户关联覆盖（对位 `updateMime()` + `languagesAssociations.ts` 三级顺序）。
@@ -53,6 +53,9 @@ public:
     virtual QString getMimeType(const QString &languageId) const = 0;
     // 对位 `getLanguageIdByLanguageName`：按 aliases 反查（大小写不敏感）。
     virtual QString getLanguageIdByLanguageName(const QString &languageName) const = 0;
+    // 对位 `contributes.languages[].icon`（`languageExtensionPoint.ts` 的 icon.light/icon.dark）：
+    // 取语言声明的主题图标 id；空=该语言未声明图标。供文件图标主题的 languageIds 兜底层消费。
+    virtual QString iconForLanguage(const QString &languageId, bool dark) const = 0;
 
     // 对位 `guessLanguageIdByFilepathOrFirstLine(resource, firstLine)`：基准取 `at(0)`，
     // 未命中回落 `plaintext`（基准 `_createAndGetLanguageIdentifier` 的回落口径）。
@@ -81,6 +84,7 @@ public:
     QStringList getFilenames(const QString &languageId) const override;
     QString getMimeType(const QString &languageId) const override;
     QString getLanguageIdByLanguageName(const QString &languageName) const override;
+    QString iconForLanguage(const QString &languageId, bool dark) const override;
     QString guessLanguageIdByFilepathOrFirstLine(const QString &path,
                                                  const QString &firstLine = QString()) const override;
     std::unique_ptr<base::IDisposable> onDidChange(std::function<void()> listener) override;

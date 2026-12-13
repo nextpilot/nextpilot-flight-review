@@ -1,4 +1,4 @@
-// IL0JGB：Lua 脚本调试贡献验收（doctest，全部按 VSCode 1:1 机制）。
+// Lua 脚本调试贡献验收（doctest，全部按 VSCode 1:1 机制）。
 // 覆盖：
 //   1. VSCode 原生 debug 命令 id 由 ScriptDebugContribution 注册并可撤销（逐字对齐 debugCommands.ts）；
 //   2. Ribbon 呈现/菜单项按 owner 登记撤销（对位 contributes.commands/menus）；

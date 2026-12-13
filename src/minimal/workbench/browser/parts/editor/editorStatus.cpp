@@ -41,6 +41,10 @@ workbench::IStatusbarEntry makeEntry(const QString &name, const QString &text, c
     return e;
 }
 
+// 对位基准 editorStatus.ts:663 的 nlsSingleSelection "Ln {0}, Col {1}"：行列皆取活动编辑器真实位置，
+// 不写死列号。列号语义为 ICodeEditor.getPosition().column（Scintilla 侧已按 tab 宽度折算）。
+QString selectionLabel(int line, int column) { return QStringLiteral("Ln %1, Col %2").arg(line).arg(column); }
+
 } // namespace
 
 EditorStatusContribution::EditorStatusContribution(const instantiation::ServicesAccessor &accessor)
@@ -53,7 +57,7 @@ EditorStatusContribution::EditorStatusContribution(const instantiation::Services
     // 6 个常驻 RIGHT 项，priority 按基准 ×10（浮点 100.5..100 → int 1005..1000）。
     // 构造即 addEntry（基准 addEntry 即登记显示），保证状态栏不再空白。
     m_selection = m_statusbar->addEntry(
-        makeEntry(kSelName, QStringLiteral("Ln 1, Col 1"), QStringLiteral("Go to Line/Column"), kCmdGotoLine),
+        makeEntry(kSelName, selectionLabel(1, 1), QStringLiteral("Go to Line/Column"), kCmdGotoLine),
         QStringLiteral("status.editor.selection"), StatusbarAlignment::RIGHT, 1005);
     m_indentation = m_statusbar->addEntry(
         makeEntry(kIndentName, QStringLiteral("Spaces: 4"), QStringLiteral("Select Indentation"), kCmdIndent),
@@ -80,7 +84,7 @@ EditorStatusContribution::EditorStatusContribution(const instantiation::Services
                 const QByteArray value = editor->modelValue();
                 const int lines = value.isEmpty() ? 1 : value.count('\n') + 1;
                 if (m_selection)
-                    m_selection->setText(QStringLiteral("Ln %1, Col 1").arg(editor->currentLine()));
+                    m_selection->setText(selectionLabel(editor->currentLine(), editor->currentColumn()));
                 if (m_info)
                     m_info->setText(QStringLiteral("%1 lines, %2 characters").arg(lines).arg(value.size()));
             }

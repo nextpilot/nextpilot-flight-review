@@ -31,19 +31,13 @@ QString fileExplorerViewId();
 QString fileExplorerActivityId();
 // Sidebar 视图容器 id；视图的 container 指向这里。
 QString fileExplorerContainerId();
-// 内置文本编辑器 viewType（对位 VSCode `workbench.editor.text`）。
-QString textEditorViewType();
 // 内置文件能力 owner（workbench contribution id）。
 QString fileExplorerOwner();
 
-// 内置文件能力的声明面（`contributes` 结构：views + 内置文本编辑器）。
-// W50-5：文本编辑器**不在** `customEditors` 里——它是内置编辑器（对位基准 TextFileEditor），
-// 本函数是"声明面不含文本编辑器"的验收入口。
+// 内置文件能力的声明面（`contributes` 结构：views）。
+// 文本编辑器已退役：文件由 Scintilla（priority=Default, scheme=file）唯一承载，
+// 本声明面不再含任何内置文本编辑器条目（对位基准 `files.contribution.ts` 只声明视图）。
 nextpilot::plotscope::workbench::IExtensionContributions fileExplorerContributes();
-
-// 内置文本编辑器的编辑器声明（selector=file scheme、priority=builtin 兜底）。
-// provider 由 `registerEditor(editor, provider)` 完整形态直接挂，不经扩展点声明。
-nextpilot::plotscope::workbench::IWebviewEditor fileExplorerTextEditor();
 
 // 只给 minimal 组合根使用的内置贡献：在工作区根上注册 File Explorer 视图 provider
 // 与文本编辑器 provider。完整产品不注册它，避免把 minimal 的文件能力带进业务产品。

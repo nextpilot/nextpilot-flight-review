@@ -236,7 +236,7 @@ void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
 
 void EditorPart::installTabContextMenu(ads::CDockAreaWidget *area)
 {
-    // 编辑器页签右键（W50-3）：对位基准 editor/title/context 菜单入口。
+    // 编辑器页签右键：对位基准 editor/title/context 菜单入口。
     // 页签栏由 ADS 承载（第三方基座豁免），这里只在它上面接 Qt 的
     // customContextMenuRequested，把 (屏幕坐标, tabAt) 交给组合根注入的 handler；
     // 菜单本体（ContextView widget + ActionBar + menuId 变换）由 IContextMenuService 负责。

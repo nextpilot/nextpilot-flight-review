@@ -11,24 +11,26 @@
 
 - `include/`：`Lexilla.h` / `SciLexer.h` / `LexicalStyles.iface`，原样。
 - `lexlib/`：30 个 lexer 公共支撑源码，原样。
-- `lexers/`：仅 `LexLua.cxx` / `LexPython.cxx`，与上游逐字节一致。
+- `lexers/`：本产品语言集 15 个 lexer（`LexLua` / `LexPython` / `LexCPP` / `LexJSON` /
+  `LexYAML` / `LexMarkdown` / `LexBash` / `LexCmake` / `LexCSS` / `LexHTML` / `LexSQL` /
+  `LexConf` / `LexMake` / `LexDiff` / `LexBatch`），与上游逐字节一致。
 
-未纳入：其余 123 个 lexer、`access/` / `src/` / `examples/` / `test/` / `scripts/` / `doc/`。
+未纳入：其余 110 个 lexer、`access/` / `src/` / `examples/` / `test/` / `scripts/` / `doc/`。
 
 ## 本地文件（上游没有，清单记为 local）
 
-- `CMakeLists.txt`：嵌入本仓构建的版本（CMake 静态库，只编 lexlib + 两个 lexer）。
+- `CMakeLists.txt`：嵌入本仓构建的版本（CMake 静态库，编 lexlib + 15 个 lexer）。
 - `LICENSE`：上游根名为 `License.txt`，本仓统一改名 `LICENSE`（内容逐字节一致，见文首）。
 - `VENDOR.md`、`vendor.sha256`：本说明与校验清单。
 
 ## 与上游构建的差异
 
-- 上游 `src/Lexilla.cxx` 的 `CreateLexer` 静态枚举并链接全部 lexer；只留两种语言会链接失败，故不编它。
-- 改由 contrib 层的小工厂直接 `extern` 声明 `lmLua` / `lmPython`，调 `LexerModule::Create()` 生成 `ILexer5*`，经 `SCI_SETILEXER` 注入编辑器。补丁在使用方代码，不改本目录源码。
+- 上游 `src/Lexilla.cxx` 的 `CreateLexer` 静态枚举并链接全部 lexer；只留本产品语言集会链接失败，故不编它。
+- 改由 editor 层的小工厂直接 `extern` 声明各 `lmXxx`（`lmLua` / `lmPython` / `lmCPP` / `lmJSON` / `lmYAML` / `lmMarkdown` / `lmBash` / `lmCmake` / `lmCss` / `lmHTML` / `lmSQL` / `lmConf` / `lmMake` / `lmDiff` / `lmBatch`），调 `LexerModule::Create()` 生成 `ILexer5*`，经 `SCI_SETILEXER` 注入编辑器。补丁在使用方代码，不改本目录源码。
 
 ## C++ 标准
 
-上游 `src/makefile` 标 `--std=c++20`，但源码实测无 C++20 专有语法（命中处均为注释；`string_view` 属 C++17）。已实测 `lexlib/` + 两个 lexer 在 `g++ -std=c++17` 下 `-fsyntax-only` 全部通过，与本仓 `cxx_std_17` 一致。
+上游 `src/makefile` 标 `--std=c++20`。最初只 vendor `LexLua`/`LexPython` 时二者无 C++20 专有语法，用本仓 `cxx_std_17` 可编。本次扩语言新增的 lexer 中 `LexCPP`（`std::ranges::find` / `map::contains` / `std::erase_if`）与 `LexBash`（`string_view::starts_with`）等确实用了 C++20 语法，故 lexilla 静态库的 CMake 目标按 `cxx_std_20` 编译（`PRIVATE`，不传播到本仓 C++17 主工程；接口为 C 风格指针、无跨边界 STL，ABI 不受影响）。`lexlib/` 仍保持 C++17 兼容。
 
 ## 基线自检
 

@@ -45,6 +45,12 @@ REMOVED_TYPES = (
     "IThemeTokensService",
     "ViewRegistry",
     "ContributesDoc",
+    # 手写文本编辑器整条线退役后的已删类型/死 viewType：活代码复活即违规。
+    # 前三个是类型名；最后一个是字符串 viewType（词边界命中字符串字面量，抓死配置回潮）。
+    "AbstractTextEditor",
+    "TextFileEditor",
+    "TextFileInput",
+    "workbench.editor.text",
 )
 # 历史说明语境词：同一行出现这些词，视为在解释“已删除/并入/曾存在”，不判违规。
 HISTORY_CONTEXT = ("已删除", "已按铁律删除", "并入", "曾", "无 VSCode 对位", "无对位", "不再", "遗留")

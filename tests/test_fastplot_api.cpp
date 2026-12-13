@@ -175,7 +175,7 @@ TEST_CASE("test fastplot api")
         fprintf(stdout, "[ok] Figure/subplot 总览已写出 %s\n", qPrintable(path));
     }
 
-    // 语义色接缝（验收 8）：库不认识 token 表，只按 id 取上层注入的实色。
+    // 语义色接缝：库不认识 token 表，只按 id 取上层注入的实色。
     // 值对象注入（采纳 !106 8da28583）：库层可独立验证，不需要 QWidget。
     {
         using nextpilot::plotscope::fastplot::SemanticColors;

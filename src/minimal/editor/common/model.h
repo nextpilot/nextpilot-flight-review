@@ -9,6 +9,7 @@
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"
 #include "base/common/uri.h"
+#include "editor/common/core/range.h"
 
 #include <QString>
 
@@ -42,7 +43,7 @@ public:
 
     // 对位基准 ITextModel.getEncoding(): string | undefined（model.ts，editorStatus 的
     // encoding 状态栏项数据源）。默认 UTF-8：本仓多数实现（ChannelTextModel/SyntheticTextModel）
-    // 不携带编码元数据，按基准"未指定"的兜底显示；TextFileEditorModel 覆写为真实编码。
+    // 不携带编码元数据，按基准"未指定"的兜底显示；编辑器实现（ScintillaEditorWidget）覆写为真实编码。
     virtual QString getEncoding() const { return QStringLiteral("UTF-8"); }
 
     // 对位基准 ITextModel.getEOL(): string（model.ts，editorStatus 的 EOL 状态栏项数据源）。
@@ -78,6 +79,41 @@ public:
 
     // 对位基准 dispose(): void。
     virtual void dispose() = 0;
+
+    // ---- 编辑区标准命令消费面（对位 model.ts 的撤销栈与区间取文）----
+    // 默认实现给只读模型（ChannelTextModel / SyntheticTextModel）：它们没有撤销栈，
+    // 文本不可变，undo/redo/pushStackElement 静默无操作；getLineMaxColumn 按行内容长度
+    // 推出（基准 getLineMaxColumn = 行字符数 + 1），getValueInRange 按行拼。
+    //   ITextModel.getLineMaxColumn(lineNumber)   → model.ts（列上限，1 基）
+    //   ITextModel.pushStackElement()             → model.ts:1242
+    //   ITextModel.undo()                         → model.ts:1307
+    //   ITextModel.redo()                         → model.ts:1318
+    //   ITextModel.getValueInRange(range)         → model.ts:836
+    //   ITextModel.getFullModelRange()            → model.ts:967
+    virtual int getLineMaxColumn(int lineNumber) const { return getLineContent(lineNumber).size() + 1; }
+    virtual void pushStackElement() {}
+    virtual void undo() {}
+    virtual void redo() {}
+    virtual core::Range getFullModelRange() const
+    {
+        const int lineCount = getLineCount();
+        return core::Range(1, 1, lineCount, getLineMaxColumn(lineCount));
+    }
+    virtual QString getValueInRange(const core::Range &range) const
+    {
+        const core::Range r = range; // 构造已归一（start <= end）
+        if (r.startLineNumber == r.endLineNumber)
+            return getLineContent(r.startLineNumber).mid(r.startColumn - 1, r.endColumn - r.startColumn);
+        QString value = getLineContent(r.startLineNumber).mid(r.startColumn - 1);
+        for (int line = r.startLineNumber + 1; line < r.endLineNumber; ++line)
+        {
+            value += QLatin1Char('\n');
+            value += getLineContent(line);
+        }
+        value += QLatin1Char('\n');
+        value += getLineContent(r.endLineNumber).left(r.endColumn - 1);
+        return value;
+    }
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -7,10 +7,11 @@
 
 #include "workbench/services/editor/browser/editorService.h"
 #include "workbench/browser/layout.h"
-#include "workbench/contrib/files/browser/editors/textFileEditorTracker.h"
-#include "workbench/contrib/files/browser/editors/textFileEditor.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "parts/editor/editorPart.h"
+#include "ScintillaEditorProvider.h"
+#include "ScintillaEditorWidget.h"
+#include "Scintilla.h"
 
 #include <DockManager.h>
 
@@ -65,62 +66,63 @@ public:
     int createCalls = 0;
 };
 
-void writeFile(const QString &path, const QByteArray &content)
-{
-    QFile file(path);
-    REQUIRE(file.open(QIODevice::WriteOnly));
-    file.write(content);
-    file.close();
-}
-
 } // namespace
 
+// 原「防抖窗口内连续编辑只同步一次」用例的作用对象是 TextFileEditor(QPlainTextEdit)，
+// 该编辑器退役后按同一断言口径迁到 Scintilla（同一份文档多视图的防抖同步 + 选区保留），
+// 覆盖不减：防抖窗口内不提前同步、窗口到点只同步一次、一次同步只产生一个 undo 步骤。
 TEST_CASE("防抖窗口内连续编辑只同步一次")
 {
     qapp();
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
     const QString path = dir.filePath(QStringLiteral("multi.txt"));
-    writeFile(path, QByteArray("line1\n"));
+    {
+        QFile file(path);
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(QByteArray("line1\n"));
+        file.close();
+    }
 
     // 声明顺序是必要条件：视图回调借用 provider，host 析构会连带视图销毁；
-    // 逆序析构保证 host（及其子视图）先于 provider 消失，重排会让回调打到已释放的 provider。
-    nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+    // 逆序析构保证 host（及其子视图）先于 provider 消失。
+    nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+                                                                            nullptr);
     QWidget host;
     const nextpilot::plotscope::workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"),
                                                                     QStringLiteral("multi.txt")};
     auto input = provider.createInput(ref);
     REQUIRE(input != nullptr);
-    QWidget *viewA = provider.createView(input, ref, &host);
-    QWidget *viewB = provider.createView(input, ref, &host);
+    auto *viewA = static_cast<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>(
+        provider.createView(input, ref, &host));
+    auto *viewB = static_cast<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>(
+        provider.createView(input, ref, &host));
     REQUIRE(viewA != nullptr);
     REQUIRE(viewB != nullptr);
     REQUIRE(viewA != viewB);
 
-    auto *editA = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(viewA);
-    auto *editB = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(viewB);
-    REQUIRE(editA != nullptr);
-    REQUIRE(editB != nullptr);
-
-    // 数接收视图的文档变更：一次同步只该产生一次（局部替换一次），多次同步就是多次。
-    QSignalSpy changes(editB->document(), &QTextDocument::contentsChange);
-    REQUIRE(changes.isValid());
-
-    // 同一个 150ms 窗口内敲三次：后两次只是把定时器重启，不该各自同步一次。
-    editA->moveCursor(QTextCursor::End);
-    editA->insertPlainText(QStringLiteral("a"));
-    editA->insertPlainText(QStringLiteral("b"));
-    editA->insertPlainText(QStringLiteral("c"));
+    // 同一个 150ms 窗口内追加三次：后两次只是重启定时器，不该各自同步一次。
+    viewA->send(SCI_APPENDTEXT, 1, reinterpret_cast<sptr_t>("a"));
+    viewA->send(SCI_APPENDTEXT, 1, reinterpret_cast<sptr_t>("b"));
+    viewA->send(SCI_APPENDTEXT, 1, reinterpret_cast<sptr_t>("c"));
     // 防抖窗口内另一视图不该已经被同步。
-    CHECK(changes.count() == 0);
-    // 事件驱动等第一次同步落定，再留一段静默期确认没有第二次：
-    // 静默期 500ms 远大于 150ms 防抖；若产品把防抖调大，这里要同步调大。
-    REQUIRE(changes.wait(1000));
-    CHECK(changes.count() == 1);
-    spin(500);
-    CHECK(changes.count() == 1);
+    CHECK(!viewB->content().contains("abc"));
 
-    CHECK(editB->toPlainText().contains(QStringLiteral("line1\nabc")));
+    // 事件驱动等第一次同步落定（防抖 150ms，留 2s 宽限）。
+    QElapsedTimer wait;
+    wait.start();
+    while (!viewB->content().contains("abc") && wait.elapsed() < 2000)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(viewB->content().contains(QByteArray("line1\nabc")));
+
+    // 一次同步只落成一个 undo 步骤（同步走 REPLACETARGET 局部替换，不动 undo 栈结构）：
+    // 接收视图上一次 undo 即回到同步前内容，证明没有逐键铺开成三次同步。
+    viewB->send(SCI_UNDO);
+    CHECK(!viewB->content().contains("abc"));
+
+    // 静默期远大于 150ms：确认没有第二次同步把刚撤销的内容再灌回来。
+    spin(500);
+    CHECK(!viewB->content().contains("abc"));
 }
 
 TEST_CASE("替换页签先开后关不产生第二个中央停靠区")

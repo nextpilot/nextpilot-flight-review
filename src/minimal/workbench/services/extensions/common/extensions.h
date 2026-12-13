@@ -19,7 +19,7 @@
 namespace nextpilot::plotscope::workbench {
 
 // ---- 原生外部扩展扫描契约（原 ExtensionScanner.h，按 1:1 并入 extensions.ts 对应文件）----
-// A0-M7d 原生外部扩展扫描：扫 <root>/<id>/package.json，按 IKZ621 冻结契约校验
+// 原生外部扩展扫描：扫 <root>/<id>/package.json，按冻结契约校验
 // manifest，并把 contributes 交给 parseManifestContributes() 解析。
 // 本扫描器只做纯数据 + 路径校验，不做 dlopen（加载归 NativeExtensionLoader / extensionsScannerService）。
 

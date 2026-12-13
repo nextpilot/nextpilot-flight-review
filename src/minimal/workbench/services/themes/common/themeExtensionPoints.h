@@ -3,8 +3,8 @@
 // VSCode 主题深度契约（workbench/services/themes/common/workbenchThemeService.ts +
 // themeExtensionPoints.ts + themeConfiguration.ts）的 C++ 1:1 对位。
 //
-// 此前文档 §9 登记四项主题深度缺口：主题包注册表 / IColorTheme token 面 /
-// colorCustomizations / icon theme。逐项核对：
+// 四项主题深度项逐项核对（主题包注册表 / IColorTheme token 面 /
+// colorCustomizations / icon theme）：
 //   · IColorTheme token 面 —— platform/theme/common/colorUtils.h 的 IColorTheme +
 //     ColorRegistry + WorkbenchThemeService::getColor/defines 已完整实现，非缺口；
 //   · 其余三项 —— 本文件补齐契约，并接进 WorkbenchThemeService 与 IconRegistry。

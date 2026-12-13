@@ -27,7 +27,7 @@ public:
     bool openFile(const QString &path);
 
 private slots:
-    // W50-3：文件树右键 → contextMenuService.showContextMenu（explorer/context）。
+    // 文件树右键 → contextMenuService.showContextMenu（explorer/context）。
     void onCustomContextMenu(const QPoint &pos);
 
 private:

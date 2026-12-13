@@ -30,7 +30,9 @@ namespace nextpilot::plotscope::workbench {
 using base::IDimension;
 
 class EditorPart;
+class ILanguageService;
 class IThemeService;
+class DatatypesRegistry;
 class PanelPart;
 class Part;
 class StatusbarPart;
@@ -108,6 +110,13 @@ public:
     Layout();
     ~Layout();
 
+    // 文件图标 languageIds 兜底层（对位 getIconClasses 的 languageService 参数）：
+    // 由 Workbench 装配注入；空时图标只走文件名/扩展名层（headless/单测）。
+    void setLanguageService(const ILanguageService *languages) { m_languages = languages; }
+    // 数据格式注册表（contributes.datatypes 汇总，仓内扩展点）：文件图标第 4 层兜底，
+    // 数据格式（.ulg/.mdf4/...）不是语言，不进 ILanguageService。
+    void setDatatypes(const DatatypesRegistry *datatypes) { m_datatypes = datatypes; }
+
     void registerPart(Part *part);
     bool unregisterPart(const QString &id);
     int partCount() const { return int(m_parts.size()); }
@@ -178,8 +187,10 @@ private:
     // 侧栏/面板视图上一次所在的停靠区：被拖进编辑器组时按它退回。
     bool m_bouncingDock = false; // 守卫回弹重入保护（回弹本身会再触发 dockWidgetAdded）
     bool m_proportionsApplied = false;
-    QMainWindow *m_window = nullptr; // 借用（宿主窗口）
-    EditorPart *m_editor = nullptr;  // 借用（编辑器区，中央 dock 的参照）
+    QMainWindow *m_window = nullptr;                // 借用（宿主窗口）
+    EditorPart *m_editor = nullptr;                 // 借用（编辑器区，中央 dock 的参照）
+    const ILanguageService *m_languages = nullptr;  // 文件图标 languageIds 兜底层（借用）
+    const DatatypesRegistry *m_datatypes = nullptr; // 文件图标 datatype 兜底层（借用）
     TitleActionsProvider m_titleActions;
     std::function<void()> m_dockCreated;
     QList<nextpilot::plotscope::product::ProductPanelPlacement> m_placements;

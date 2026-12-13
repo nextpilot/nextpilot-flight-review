@@ -34,8 +34,8 @@ bool isIgnoredPath(const QString &relative)
 
 // 对位基准 ISearchQuery → 缓存键（同一查询复用结果，clearCache 按此键清理）。
 // 缓存键必须覆盖所有影响结果的查询字段，否则大小写/正则开关/正则类型/通配符变化会命中
-// 上一次的结果而返回错误命中。此前漏掉 isRegExp/isCaseSensitive/isWordSeparated/
-// includePattern/excludePattern，属真实缺陷（审查发现），此处补齐。
+// 上一次的结果而返回错误命中。缓存键覆盖 isRegExp/isCaseSensitive/isWordSeparated/
+// includePattern/excludePattern 全部开关。
 QString cacheKeyFor(const ISearchQuery &query)
 {
     const IPatternInfo &p = query.contentPattern;
@@ -95,8 +95,8 @@ QStringList collectFiles(const ISearchQuery &query, int limit)
             if (isIgnoredPath(relative))
                 continue;
             // 对位基准 filePattern / includePattern / excludePattern：统一走 glob 通配。
-            // 此前 filePattern 以 '*' 开头时直接跳过匹配（导致 *.ext 形同虚设），
-            // 且 includePattern/excludePattern 字段从未参与过滤（审查发现），此处补齐。
+            // filePattern 走 glob 通配（含 '*' 开头写法），
+            // includePattern/excludePattern 一并参与过滤。
             if (!query.filePattern.isEmpty() && !matchesAnyGlob(relative, query.filePattern) &&
                 !relative.endsWith(query.filePattern, Qt::CaseInsensitive))
                 continue;

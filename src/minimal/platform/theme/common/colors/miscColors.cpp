@@ -46,6 +46,11 @@ void registerMiscColors()
     registerColor("heading", four("#800000", "#569CD6"), "heading scope (Dark+/Light+).");
     registerColor("emphasis", four("#1F2329", "#E6E8EB"), "emphasis scope (Dark+/Light+).");
     registerColor("section", four("#267F99", "#4EC9B0"), "section scope (Dark+/Light+).");
+    // VSCode dark_plus/light_plus 内置 theme 的语义 scope 色（对位
+    // entity.name.type / entity.name.function / variable 的 tokenColors）。
+    registerColor("type", four("#267F99", "#4EC9B0"), "type scope (Dark+/Light+).");
+    registerColor("function", four("#795E26", "#DCDCAA"), "function scope (Dark+/Light+).");
+    registerColor("variable", four("#001080", "#9CDCFE"), "variable scope (Dark+/Light+).");
 }
 
 } // namespace nextpilot::plotscope::theme::colors

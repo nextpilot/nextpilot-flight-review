@@ -13,7 +13,7 @@ using base::IDimension;
 // Part 基类（VSCode `src/vs/workbench/browser/part.ts`）。
 //
 // 只做三件事：创建容器、按 IDimension 布局、记录可见性。
-// **不持有视图/业务状态**——状态归各 Part 自己（M4 后续步骤按 VSCode 搬）。
+// **不持有视图/业务状态**——状态归各 Part 自己（按 VSCode 对位）。
 class Part
 {
 public:

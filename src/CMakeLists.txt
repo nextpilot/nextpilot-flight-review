@@ -169,7 +169,7 @@ add_subdirectory(minimal/platform/keybinding)
 add_subdirectory(minimal/platform/commands)
 # 菜单标识与注册（MenuId / MenuRegistry）：源与构建定义同处 platform/actions/common。
 add_subdirectory(minimal/platform/actions)
-add_subdirectory(minimal/platform/contextview) # W50-3：右键菜单宿主（contextview）
+add_subdirectory(minimal/platform/contextview) # 右键菜单宿主（contextview）
 add_subdirectory(minimal/workbench/contrib/debug/common)
 
 # schema 契约与渲染：ParamSpec metadata -> FormSchema -> QWidget。
@@ -212,6 +212,9 @@ add_subdirectory(minimal/platform/configuration)
 add_subdirectory(minimal/platform/log)
 # MarkerSeverity 契约归位 platform/markers（对位 markers.ts:62）。
 add_subdirectory(minimal/platform/markers)
+# platform/clipboard：IClipboardService 契约 + Qt 承载实现（对位 clipboardService.ts）。
+# 编辑区 Cut/Copy/Paste 命令经此取用，不直接摸 QApplication::clipboard。
+add_subdirectory(minimal/platform/clipboard)
 
 # A0-M7h：VSCode platform 服务面补齐（workspace/environment/notification/dialogs/telemetry）。
 # 均为纯 Qt Core 的 platform 服务，headless 与 GUI 共用；dialogs/telemetry 默认实现
@@ -229,6 +232,7 @@ add_subdirectory(minimal/workbench/services/configuration)
 add_subdirectory(minimal/workbench/services/notification)
 add_subdirectory(minimal/workbench/services/dialogs)
 add_subdirectory(minimal/workbench/services/textmodel)
+add_subdirectory(minimal/workbench/services/workingCopy)
 
 # B7 core 已消亡：类型全部迁入 libs/*，消费者直接链对应库。
 
@@ -236,7 +240,7 @@ add_subdirectory(minimal/workbench/services/textmodel)
 # 依赖 dataset/intent/recording/instantiation，故在这些地基库之后定义。
 add_subdirectory(minimal/workbench/common)
 
-# 语言服务（W50-5，对位 VSCode ILanguageService）：contributes.languages 注册 +
+# 语言服务（对位 VSCode ILanguageService）：contributes.languages 注册 +
 # 路径/首行 → languageId + files.associations 覆盖。依赖 ps_contributions，故在 common 之后。
 add_subdirectory(minimal/editor/common)
 

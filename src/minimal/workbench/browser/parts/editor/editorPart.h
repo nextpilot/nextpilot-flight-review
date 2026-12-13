@@ -58,7 +58,7 @@ public:
     // 壳只画按钮，点击交给组合根执行 workbench.action.splitEditor。
     void setSplitEditorHandler(std::function<void()> handler) { m_splitEditorHandler = std::move(handler); }
 
-    // 编辑器页签右键（W50-3）：壳在 ADS tabBar 上接 customContextMenuRequested，
+    // 编辑器页签右键：壳在 ADS tabBar 上接 customContextMenuRequested，
     // 把 (屏幕坐标, 页签索引) 交给组合根注入的 handler——由它经 DI 取
     // IContextMenuService 并按 editor/title/context 弹菜单（Part 无 DI 访问器）。
     void setContextMenuHandler(std::function<void(const QPoint &screenPos, int tabIndex)> handler)

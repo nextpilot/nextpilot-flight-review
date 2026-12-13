@@ -3,14 +3,22 @@
 #include "ScintillaEditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "ScintillaLexerFactory.h"
+#include "editor/common/cursor/cursorMoveCommands.h"
+#include "editor/common/editorCommon.h"
 #include "editor/common/languageService.h"
+#include "platform/clipboard/browser/clipboardService.h"
 #include "platform/commands/common/commands.h"
+#include "platform/contextkey/browser/contextKeyService.h"
+#include "platform/contextview/common/contextView.h"
 #include "platform/files/common/files.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
+#include "workbench/services/workingCopy/common/workingCopyService.h"
+
+#include "platform/actions/common/actions.h" // MenuId::editorContext
 
 #include "Scintilla.h"
 #include "SciLexer.h"
@@ -19,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QKeyEvent>
 #include <QTimer>
 #include <QTemporaryDir>
 #include <QWidget>
@@ -113,7 +122,7 @@ public:
     int m_flashCount = 0;
 };
 
-// W50-5：Scintilla 不再自带后缀表，语言由 ILanguageService 判。本文件的产品路径都经它拿
+// Scintilla 不自带后缀表，语言由 ILanguageService 判。本文件的产品路径都经它拿
 // languageId，故测试给一份只含 lua/python 的语言服务，语义与 ScintillaEditorContribution 一致。
 namespace {
 workbench::LanguageService *scintillaLanguages()
@@ -141,12 +150,17 @@ TEST_CASE("test scintilla editor")
     int _argc = 1;
     QApplication app(_argc, _argv);
 
-    // lexer 工厂：只按 languageId 造（W50-5 起后缀→语言归 ILanguageService，
-    // 本工厂不再自带 languageForPath 后缀表）。Lua / Python 生成 ILexer5，未知语言返回空。
+    // lexer 工厂：只按 languageId 造（后缀→语言归 ILanguageService，
+    // 本工厂不再自带 languageForPath 后缀表）。本产品语言集各生成 ILexer5，未知语言返回空。
     Scintilla::ILexer5 *lua = scintillaeditor::createLexer(QStringLiteral("lua"));
     CHECK(lua != nullptr);
     Scintilla::ILexer5 *python = scintillaeditor::createLexer(QStringLiteral("python"));
     CHECK(python != nullptr);
+    // 扩语言：VSCode 内置语言 id → vendored Lexilla lexer。
+    for (const char *id :
+         {"c",   "cpp",  "csharp", "json", "jsonc", "yaml", "markdown",   "shellscript", "bash", "cmake",
+          "css", "scss", "html",   "xml",  "sql",   "ini",  "properties", "makefile",    "diff", "bat"})
+        CHECK(scintillaeditor::createLexer(QString::fromLatin1(id)) != nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("rust")) == nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("plaintext")) == nullptr);
 
@@ -204,7 +218,7 @@ TEST_CASE("test scintilla editor")
         CHECK(editor.send(SCI_GETCARETLINEBACK) == 0xEEEEEE);
     }
 
-    // W50-5：Scintilla 接管所有本地文件（scheme=file），语言只决定 lexer、不决定能否打开。
+    // Scintilla 接管所有本地文件（scheme=file），语言只决定 lexer、不决定能否打开。
     scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
     workbench::IResourceEditorInput luaRef{QStringLiteral("x.lua"), QStringLiteral("text/plain"),
                                            QStringLiteral("x.lua")};
@@ -256,6 +270,151 @@ TEST_CASE("test scintilla editor")
     // QPointer 守卫使其自动失效，否则此处 save → notifySaved 回调悬垂 widget 会崩溃。
     CHECK(input->save());
     CHECK(!input->isDirty());
+
+    // ---- 编辑区标准命令的契约面（对位 IEditor.trigger / ICodeEditor.getModel /
+    // IViewModel.setCursorStates，调用路径照 clipboard.ts 与 coreCommands.ts）----
+    {
+        QTemporaryDir cmdDir;
+        CHECK(cmdDir.isValid());
+        const QString cmdPath = cmdDir.path() + QStringLiteral("/cmd.lua");
+        {
+            QFile f(cmdPath);
+            CHECK(f.open(QIODevice::WriteOnly));
+            CHECK(f.write("local a = 1\nlocal b = 2\n") > 0);
+        }
+        workbench::IResourceEditorInput cmdRef{cmdPath, QStringLiteral("text/plain"), QStringLiteral("cmd.lua")};
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, cmdRef, nullptr, nullptr, scintillaLanguages());
+
+        // getModel()：ITextModel 承载，行内容直接来自 Scintilla（一份文本一份真相）。
+        editor::ITextModel *model = editor.getModel();
+        CHECK(model != nullptr);
+        CHECK(model->getLineCount() == 3); // 末尾换行带来第 3 行
+        CHECK(model->getLineContent(1) == QStringLiteral("local a = 1"));
+        CHECK(model->getLineMaxColumn(1) == 12); // "local a = 1" 11 字符 + 1
+
+        // getSelection()/setSelection()：行列 ↔ 字节位置往返。
+        editor.setSelection(editor::core::Selection(1, 1, 1, 8));
+        const editor::core::Selection sel = editor.getSelection();
+        CHECK(sel.selectionStartLineNumber() == 1);
+        CHECK(sel.selectionStartColumn() == 1);
+        CHECK(sel.positionLineNumber() == 1);
+        CHECK(sel.positionColumn() == 8);
+        CHECK(!sel.isEmpty());
+        // getValueInRange：按 Range 取文（Copy 命令的数据来源）。
+        CHECK(model->getValueInRange(sel) == QStringLiteral("local a"));
+
+        // Copy 路径（clipboard.ts:206 workaround 分支）：选区文本 → IClipboardService.writeText。
+        clipboard::ClipboardService clipboardService;
+        clipboardService.writeText(model->getValueInRange(sel));
+        CHECK(clipboardService.readText() == QStringLiteral("local a"));
+
+        // Cut（clipboard.ts:236）：trigger(undefined, Handler.Cut, undefined) 剪掉选区。
+        editor.trigger(QString(), editor::Handler::Cut, QVariant());
+        CHECK(!model->getValue().contains(QStringLiteral("local a")));
+
+        // Paste（clipboard.ts:326）：readText → trigger('keyboard', Handler.Paste, {text})。
+        QVariantMap pastePayload;
+        pastePayload.insert(QStringLiteral("text"), clipboardService.readText());
+        editor.setSelection(editor::core::Selection(1, 1, 1, 1));
+        editor.trigger(QStringLiteral("keyboard"), editor::Handler::Paste, pastePayload);
+        CHECK(model->getValue().contains(QStringLiteral("local a")));
+
+        // 未识别的 handlerId 不改文本（基准 handler 注册表查不到即返回）。
+        const QString beforeUnknown = model->getValue();
+        editor.trigger(QStringLiteral("keyboard"), QStringLiteral("no.such.handler"), QVariant());
+        CHECK(model->getValue() == beforeUnknown);
+
+        // Undo / Redo（coreCommands.ts:2107/2122）：editor.getModel().undo()/redo()。
+        editor.applyModelText(QByteArray("x\n"));
+        editor.send(SCI_APPENDTEXT, 2, reinterpret_cast<sptr_t>("y\n"));
+        CHECK(model->getValue().contains(QStringLiteral("y")));
+        model->undo();
+        CHECK(!model->getValue().contains(QStringLiteral("y")));
+        model->redo();
+        CHECK(model->getValue().contains(QStringLiteral("y")));
+
+        // SelectAll（coreCommands.ts:1899）：pushStackElement → CursorMoveCommands.selectAll
+        // → setCursorStates('keyboard', Explicit, [...]），结果覆盖整篇文档。
+        editor::IViewModel *viewModel = editor._getViewModel();
+        CHECK(viewModel != nullptr);
+        CHECK(&viewModel->model() == model);
+        model->pushStackElement();
+        const editor::CursorState primary = viewModel->getPrimaryCursorState();
+        const bool changed =
+            viewModel->setCursorStates(QStringLiteral("keyboard"), editor::CursorChangeReason::Explicit,
+                                       {editor::cursor::CursorMoveCommands::selectAll(*viewModel, primary)});
+        CHECK(changed);
+        CHECK(editor.send(SCI_GETSELECTIONSTART) == 0);
+        CHECK(editor.send(SCI_GETSELECTIONEND) == editor.send(SCI_GETLENGTH));
+    }
+
+    // ---- 原手写文本编辑器的能力清单（随编辑器退役按同口径迁移到 Scintilla，覆盖不减）----
+    {
+        QTemporaryDir capDir;
+        CHECK(capDir.isValid());
+        const QString capPath = capDir.path() + QStringLiteral("/cap.lua");
+        {
+            QFile f(capPath);
+            CHECK(f.open(QIODevice::WriteOnly));
+            CHECK(f.write("local x = 1\n") > 0);
+        }
+        workbench::IResourceEditorInput capRef{capPath, QStringLiteral("text/plain"), QStringLiteral("cap.lua")};
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, capRef, nullptr, nullptr, scintillaLanguages());
+        editor.resize(640, 480);
+
+        // 送真实按键：Scintilla 的键位映射与 SCN_CHARADDED 只在按键路径上走。
+        const auto key = [](QWidget *target, int code, Qt::KeyboardModifiers modifiers, const QString &text) {
+            QKeyEvent press(QEvent::KeyPress, code, modifiers, text);
+            QApplication::sendEvent(target, &press);
+        };
+
+        // 行号栏宽度：margin 0 为行号且已开通（对位基准 glyph/line numbers margin）。
+        CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
+        CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) > 0);
+
+        // revealLine 越界夹紧：超末行落末行、负数落首行（对位 cursorMove 的 clamp）。
+        editor.revealLine(999);
+        CHECK(editor.send(SCI_LINEFROMPOSITION, editor.send(SCI_GETCURRENTPOS)) == editor.send(SCI_GETLINECOUNT) - 1);
+        editor.revealLine(-4);
+        CHECK(editor.send(SCI_LINEFROMPOSITION, editor.send(SCI_GETCURRENTPOS)) == 0);
+
+        // Tab 插 4 空格（USETABS=0 + TABWIDTH=4），Shift+Tab 退回一级。
+        editor.applyModelText("x");
+        editor.send(SCI_GOTOPOS, 0);
+        key(&editor, Qt::Key_Tab, Qt::NoModifier, QStringLiteral("\t"));
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("    x"));
+        editor.send(SCI_GOTOPOS, 4);
+        key(&editor, Qt::Key_Backtab, Qt::ShiftModifier, QString());
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("x"));
+
+        // 回车继承缩进；上一行开启块（Lua 的 then/do/function）时多一级。
+        editor.applyModelText("    value");
+        editor.send(SCI_GOTOPOS, static_cast<uptr_t>(editor.send(SCI_GETLENGTH)));
+        key(&editor, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\n"));
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("    value\n    "));
+
+        editor.applyModelText("if x then");
+        editor.send(SCI_GOTOPOS, static_cast<uptr_t>(editor.send(SCI_GETLENGTH)));
+        key(&editor, Qt::Key_Return, Qt::NoModifier, QStringLiteral("\n"));
+        CHECK(editor.send(SCI_GETLEXER) == SCLEX_LUA);
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("if x then\n    "));
+
+        // 括号自动闭合（对位 autoClosingBrackets）：输入开括号补配对、光标留中间；
+        // 输入已存在的闭括号只越过；选区非空时用括号包裹。
+        editor.applyModelText(QByteArray());
+        editor.send(SCI_GOTOPOS, 0);
+        key(&editor, 0, Qt::NoModifier, QStringLiteral("("));
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("()"));
+        CHECK(editor.send(SCI_GETCURRENTPOS) == 1);
+        key(&editor, 0, Qt::NoModifier, QStringLiteral("q"));
+        key(&editor, 0, Qt::NoModifier, QStringLiteral(")"));
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("(q)"));
+
+        editor.applyModelText("abc");
+        editor.setSelection(nextpilot::plotscope::editor::core::Selection(1, 1, 1, 4));
+        key(&editor, 0, Qt::NoModifier, QStringLiteral("["));
+        CHECK(QString::fromUtf8(editor.content()) == QStringLiteral("[abc]"));
+    }
 
     // 编辑器选型（对位基准三档）：内置文本编辑器是 builtin 兜底，Scintilla 与 Lua 编辑器
     // 同为 default，先声明的 default 命中即用——所以 .py/.lua 都落到 Scintilla。
@@ -467,9 +626,10 @@ TEST_CASE("test scintilla editor")
         FakeThemeService sbTheme;
         workbench::IResourceEditorInput sbRef{sbPath, QStringLiteral("text/plain"), QStringLiteral("status.lua")};
         scintillaeditor::ScintillaEditorWidget editor(&sbTheme, sbRef, nullptr, &sb, scintillaLanguages());
-        // 构造时 updateCursorStatus：光标在 (0,0) → Ln 1, Col 1。
+        // 构造时 updateCursorStatus：光标在 (0,0) → status.editor.selection 推 Ln 1, Col 1
+        // （对位基准 editorStatus.ts 的同名项，不再有自创 editor.scintilla.cursor）。
         CHECK(sb.m_updateCount > 0);
-        CHECK(sb.m_lastId == QStringLiteral("editor.scintilla.cursor"));
+        CHECK(sb.m_lastId == QStringLiteral("status.editor.selection"));
         CHECK(sb.m_lastText == QStringLiteral("Ln 1, Col 1"));
         // 移到第二行 "local y = 2" 的 'y'（绝对 offset = 12 + 6 = 18）→ Ln 2, Col 7。
         // SCI_GOTOPOS 触发 Scintilla 的 UpdateUi 通知 → updateUi 信号 → updateCursorStatus。
@@ -556,5 +716,132 @@ TEST_CASE("test scintilla editor")
         svcSub->dispose();
     }
 
+    // 编辑区正文右键（对位 VSCode editor.onContextMenu → MenuId.EditorContext）：
+    // 这是迁移回归守卫——旧 TextEditor 由 textFileEditorFallbackContribution 注入 handler，
+    // 新 Scintilla 必须重建同一条链。端到端验证：contribution 注入 fake ContextMenuService →
+    // provider 下发 widget → 正文 QContextMenuEvent → service 收到 EditorContext delegate。
+    {
+        // 捕获菜单调用的 fake service（对位 IContextMenuService 两个 delegate 重载）。
+        struct FakeContextMenuService final : workbench::IContextMenuService
+        {
+            int menuCalls = 0;
+            int directCalls = 0;
+            QString lastMenuId;
+            QRect lastAnchor;
+            void showContextMenu(const workbench::IContextMenuDelegate &) override { ++directCalls; }
+            void showContextMenu(const workbench::IContextMenuMenuDelegate &d) override
+            {
+                ++menuCalls;
+                lastMenuId = d.menuId();
+                lastAnchor = d.getAnchor();
+            }
+            foundation::Event<void> onDidShowContextMenu() override { return foundation::eventNoneVoid(); }
+            foundation::Event<void> onDidHideContextMenu() override { return foundation::eventNoneVoid(); }
+        } fakeMenu;
+
+        QTemporaryDir ctxDir;
+        CHECK(ctxDir.isValid());
+        const QString ctxPath = ctxDir.path() + QStringLiteral("/ctx.lua");
+        {
+            QFile f(ctxPath);
+            CHECK(f.open(QIODevice::WriteOnly));
+            CHECK(f.write("local a = 1\n") > 0);
+        }
+
+        auto collection = std::make_shared<instantiation::ServiceCollection>();
+        workbench::EditorResolverService resolver;
+        FakeThemeService ctxTheme;
+        FakeStatusbarService ctxStatusbar;
+        collection->set(workbench::Extensions::EditorResolverService, &resolver);
+        collection->set(workbench::Extensions::ThemeService, static_cast<workbench::IThemeService *>(&ctxTheme));
+        collection->set(workbench::Extensions::StatusbarService,
+                        static_cast<workbench::IStatusbarService *>(&ctxStatusbar));
+        collection->set(workbench::Extensions::ContextMenuService,
+                        static_cast<workbench::IContextMenuService *>(&fakeMenu));
+        instantiation::InstantiationService services(collection);
+
+        {
+            scintillaeditor::ScintillaEditorContribution contribution(services.accessor());
+            auto *provider = dynamic_cast<scintillaeditor::ScintillaEditorProvider *>(
+                resolver.providerFor(QStringLiteral("editor.scintilla")));
+            REQUIRE(provider != nullptr);
+
+            workbench::IResourceEditorInput ctxRef{ctxPath, QStringLiteral("text/plain"), QStringLiteral("ctx.lua")};
+            QWidget host;
+            auto *editor = static_cast<scintillaeditor::ScintillaEditorWidget *>(provider->createEditor(ctxRef, &host));
+            REQUIRE(editor != nullptr);
+            editor->show();
+
+            const QPoint global(120, 90);
+            // 正文右键入口（对位 VSCode contextmenu.ts:145 public showContextMenu）：
+            // widget.showEditorContextMenu → handler → service.showContextMenu(EditorContext)。
+            // contextMenuEvent 也走同一入口（真实鼠标右键由 Qt 投递到 viewport，故测试直接调 public 入口）。
+            editor->showEditorContextMenu(global);
+            CHECK(fakeMenu.menuCalls == 1);
+            CHECK(fakeMenu.directCalls == 0);
+            CHECK(fakeMenu.lastMenuId == workbench::MenuId::editorContext());
+            CHECK(fakeMenu.lastAnchor == QRect(global, QSize(1, 1)));
+            // editorWritable 键（剪贴命令 when 前置）已在右键时置位。
+            CHECK(commands::contextKeyService().getValue(QStringLiteral("editorWritable")).toBool());
+
+            // dispose 后 provider 撤销：无悬挂 handler（IDisposable 需显式 dispose）。
+            contribution.dispose();
+            CHECK(resolver.providerFor(QStringLiteral("editor.scintilla")) == nullptr);
+        }
+    }
+
     std::printf("[scintilla-editor] all checks passed\n");
+}
+
+// 生产工作副本链路（v5 审计 P0-1）：真实 provider 的 ScintillaEditorInput 实现 IWorkingCopy，
+// createInput 时登记到 WorkingCopyService，workingCopyFor 按资源读回；不再只有 FakeWorkingCopy。
+// 对位基准 TextFileWorkingCopy + IWorkingCopyService.registerWorkingCopy。
+TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
+{
+    using namespace nextpilot::plotscope;
+    auto &wcService = workbench::WorkingCopyService::instance();
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/wc.lua");
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        REQUIRE(f.write("local x = 1\n") > 0);
+    }
+    const workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("wc.lua")};
+
+    const workbench::IWorkingCopyIdentifier id{QStringLiteral("editor.scintilla"), path};
+    CHECK(!wcService.has(id)); // 唯一路径，避免与单例里其它测试的登记冲突
+
+    workbench::IWorkingCopy *wc = nullptr;
+    {
+        scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+        auto input = provider.createInput(ref);
+        REQUIRE(input != nullptr);
+
+        // 真实工作副本读回（workingCopyFor → inputFor），不再是 nullptr 死链。
+        wc = provider.workingCopyFor(ref);
+        REQUIRE(wc != nullptr);
+        CHECK(wc == dynamic_cast<workbench::IWorkingCopy *>(input.get()));
+        CHECK(wc->identifier() == id);
+        CHECK(wc->name() == QStringLiteral("wc.lua"));
+        CHECK(!wc->isDirty());
+        CHECK(wc->backupContent() == QByteArray("local x = 1\n"));
+        // 生产登记已生效：服务能按 identifier 命中真实工作副本。
+        CHECK(wcService.has(id));
+        CHECK(wcService.get(id) == wc);
+
+        // 崩溃恢复回填：applyBackupContent 写回模型并标脏，backupContent 读到恢复内容。
+        const QByteArray recovered = "local x = 2\nrecovered\n";
+        CHECK(wc->applyBackupContent(recovered));
+        CHECK(wc->isDirty());
+        CHECK(wc->backupContent() == recovered);
+
+        // 保存后 service 收到 didSave（这里只核标记与内容，didSave 由 save 链路驱动）。
+        CHECK(input->save());
+        CHECK(!wc->isDirty());
+    }
+    // provider 析构 → input 析构 → IDisposable.dispose() → 登记撤销，服务不持有悬垂指针。
+    CHECK(!wcService.has(id));
 }

@@ -2,7 +2,7 @@
 
 // openWithEditorPicker.h —— 对位 VSCode `workbench/services/editor/browser/openWithEditorPicker.ts`
 // （基准 1.148.0，OpenWithEditorPicker.pick:50-140 / getEditorPicks:174-217）。
-// 职责：给定资源，用 W50-2 的 QuickPick 列出可打开它的编辑器，返回用户选择的 viewType（override）。
+// 职责：给定资源，用 QuickPick 列出可打开它的编辑器，返回用户选择的 viewType（override）。
 // 默认选择**只打开、不改关联**；只有齿轮项（Configure default）或 configureDefault=true 才写关联
 // （对位基准 `persistDefaultAssociation` 只在 onDidTriggerItemButton / showDefaultPicker 时调用）。
 

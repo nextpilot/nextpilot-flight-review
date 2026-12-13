@@ -1,4 +1,4 @@
-// W50-3（IL27DH）右键菜单链路验收：
+// 右键菜单链路验收：
 //   menuId.opaque / menuService.filtersAndOrders / contextMenu.rendersItems / contextMenu.explorerPlace
 // 对位基准 platform/actions/common/{actions,menuService}.ts + platform/contextview/browser/{contextView,contextMenuService}.ts。
 
@@ -142,7 +142,7 @@ TEST_CASE("contextMenu.explorerPlace: explorer/context 声明在 when 满足时�
     CHECK(hidden.size() == 0);
 
     // 编辑器页签右键（同一 menuId delegate 通道）：editor/title/context → EditorTitleContext，
-    // 声明按 when 过滤出项。对位 issue W50-3 ③目标「编辑器页签右键条目来自 editor/title/context」。
+    // 声明按 when 过滤出项，条目来自 editor/title/context。
     const QString editorMid = menuIdForPlace(QStringLiteral("editor/title/context"));
     CHECK(editorMid == MenuId::editorTitleContext());
     RibbonMenuItem reopen(QStringLiteral("workbench.action.reopenWithEditor"), QStringLiteral("navigation"),
@@ -209,7 +209,7 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     REQUIRE(editorItems.size() >= 3);
     CHECK(editorItems.first().command == QStringLiteral("workbench.action.files.save"));
 
-    // W50-4 menuPlaces：editor/title/context 的 Reopen Editor With...（对位 editor.contribution.ts:426）
+    // menuPlaces：editor/title/context 的 Reopen Editor With...（对位 editor.contribution.ts:426）
     // group 1_open / order 10 / when activeEditorAvailableEditorIds。
     const actions::MenuAction *reopen = nullptr;
     for (const auto &a : editorItems)
@@ -263,7 +263,7 @@ TEST_CASE(
     const QString childMenu = QStringLiteral("test/submenu/child");
     const QString grandMenu = QStringLiteral("test/submenu/grand");
 
-    // 清理可能的上轮残留。
+    // 清理上一用例残留。
     menuRegistry().removeMenuItems(parentMenu, QStringLiteral("test"));
     menuRegistry().removeMenuItems(childMenu, QStringLiteral("test"));
     menuRegistry().removeMenuItems(grandMenu, QStringLiteral("test"));

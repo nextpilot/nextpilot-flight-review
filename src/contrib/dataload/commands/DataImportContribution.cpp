@@ -118,7 +118,7 @@ void DataImportContribution::registerCommands()
     auto loadHandler = [this](const QVariantMap &args) -> QVariant {
         const QString path = args.value(QStringLiteral("path")).toString();
         // 数据源画廊项（CSV 等）绑定 data.load 并带 format，但没有 path——画廊点击本身
-        // 无从知道要导入哪个文件。此前静默失败（IL22UZ/H1）：转调无参的 data.load.pick
+        // 无从知道要导入哪个文件。转调无参的 data.load.pick
         // 弹导入对话框，与命令面板同一入口。pickHandler 收齐 path/format/options 后再走
         // data.load（此时 path 非空），不会递归。headless 无对话框时 picked.accepted=false 直接返回。
         if (path.isEmpty() && m_commands)
@@ -203,7 +203,7 @@ void DataImportContribution::registerCommands()
 
     // 命令面板贡献（对位基准 registerAction2 的 f1=true → appendMenuItem(MenuId.CommandPalette)）：
     // 命令面板候选只从该贡献点取（workbench.cpp:1683）。data.load.pick 无参、会弹导入对话框，
-    // 是从 GUI 把 CSV 导入为可绘图数据集的唯一入口；不贡献则 Ctrl+Shift+P 搜不到，核心链路断裂（IL22UZ/H1）。
+    // 是从 GUI 把 CSV 导入为可绘图数据集的唯一入口；不贡献则 Ctrl+Shift+P 搜不到，核心链路断裂。
     if (auto paletteItem = workbench::menuRegistry().appendMenuItem(
             workbench::MenuId::commandPalette(),
             workbench::RibbonMenuItem(QString::fromLatin1(kCmdPick), QString(), QString(), QVariant(), 0,

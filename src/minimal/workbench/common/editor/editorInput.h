@@ -109,7 +109,7 @@ public:
     virtual void addSaveListener(std::function<void()> listener) { (void)listener; }
 };
 
-// A8b-M3-a 第 2 笔（registry 层，对位 vscode.Disposable）：编辑器提供者契约（vscode.CustomTextEditorProvider 对位，IKXXJ2 正文）。
+// 编辑器提供者契约（对位 vscode.CustomTextEditorProvider），registry 层对位 vscode.Disposable。
 // 工作台持有表（EditorResolverService 运行层），扩展经 registerEditor 注册；
 // 工作台只拿不透明控件，不解释业务。
 //

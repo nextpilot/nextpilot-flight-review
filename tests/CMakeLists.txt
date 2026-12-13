@@ -119,7 +119,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 
     # 主题服务：IThemeService 实例面 + 全局 QSS 不产第三方选择器。
     add_executable(ps_test_theme_service test_theme_service.cpp)
-    target_link_libraries(ps_test_theme_service PRIVATE ps_workbench_theme ps_configuration Qt6::Widgets Qt6::Core ps_test_main)
+    target_link_libraries(ps_test_theme_service PRIVATE ps_workbench_theme ps_language_service ps_configuration Qt6::Widgets Qt6::Core ps_test_main)
     set_target_properties(ps_test_theme_service PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_theme_service TEST_PREFIX "theme_service." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -143,6 +143,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     add_executable(ps_test_minimal_workbench test_minimal_workbench.cpp)
     target_link_libraries(ps_test_minimal_workbench PRIVATE ps_test_main
         ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_editor_scintilla
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Sql)
     set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_minimal_workbench TEST_PREFIX "minimal_workbench." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -156,21 +157,17 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_statusbar_contributions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_statusbar_contributions TEST_PREFIX "statusbar_contrib." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # A0-M7h：内置文本编辑器增强（行号 / 缩进 / 括号 / 查找替换 / 高亮选型）。
-    add_executable(ps_test_text_editor test_text_editor.cpp)
-    target_link_libraries(ps_test_text_editor PRIVATE
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
-        Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
-    set_target_properties(ps_test_text_editor PROPERTIES AUTOMOC ON)
-    add_test(NAME ps_text_editor COMMAND ps_test_text_editor)
-    set_tests_properties(ps_text_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    # 原 ps_test_text_editor（A0-M7h 手写文本编辑器的行号/缩进/括号/查找替换/高亮）
+    # 随该编辑器退役一并移除；同等覆盖由 ps_test_scintilla_editor（Scintilla 唯一编辑器）承接。
 
     # A9h：多视图遗留断言（防抖单次同步、无 createInput 不造副本）。doctest 一个 exe，
     # 用例由 ps_doctest_discover_tests 注册成 case 级 CTest，不为每条用例单独建可执行文件。
     add_executable(ps_test_editor_multiview test_editor_multiview.cpp)
+    # 防抖同步用例的作用对象是 Scintilla 编辑器（手写文本编辑器退役后按同口径迁移），
+    # 故链接 ps_editor_scintilla 以取 provider/widget 头与实现。
     target_link_libraries(ps_test_editor_multiview PRIVATE
         ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
-        ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+        ps_editor_scintilla ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
 
@@ -191,6 +188,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_scintilla_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_scintilla_editor TEST_PREFIX "scintilla_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+    # Scintilla minimap：editor.minimap.size 三档（proportional / fill / fit）的可见行为回归。
+    add_executable(ps_test_scintilla_minimap test_scintilla_minimap.cpp)
+    target_link_libraries(ps_test_scintilla_minimap PRIVATE ps_test_main
+        ps_editor_scintilla
+        Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+    set_target_properties(ps_test_scintilla_minimap PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_scintilla_minimap TEST_PREFIX "minimap." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # W50-5（IL27DJ）：语言层——contributes.languages + files.associations。
     # 断言名即 issue ⑦ 的验收项名（TEST_PREFIX 留空，CTest 名 = TEST_CASE 名）。
@@ -266,6 +271,7 @@ endif()
 add_executable(ps_test_file_explorer test_file_explorer.cpp)
     target_link_libraries(ps_test_file_explorer PRIVATE ps_test_main
         ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_editor_scintilla
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_file_explorer TEST_PREFIX "file_explorer." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -1,6 +1,6 @@
 #pragma once
 
-// A8b-M2 裁定 52442006 Step 5：视图声明的读回与打开经本服务——工作台（sideBar 容器）
+// 视图声明的读回与打开经本服务——工作台（sideBar 容器）
 // 不直接持有具体 registry，声明/打开链路都走接口；minimal 实现：
 // workbench/services/views/browser/viewsService（内部转各独立 registry）。VSCode 对位
 // `vscode.window.registerWebviewViewProvider` 的消费面 + `viewsContainers` 查询。

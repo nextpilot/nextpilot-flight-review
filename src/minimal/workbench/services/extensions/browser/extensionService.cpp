@@ -1,5 +1,5 @@
 #include "platform/actions/common/actions.h"
-#include "platform/actions/common/menusExtensionPoint.h" // W50-3：place→MenuId 走单表
+#include "platform/actions/common/menusExtensionPoint.h" // place→MenuId 走单表
 #include "base/common/lifecycle.h"
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
@@ -112,7 +112,7 @@ void registerContributedMenus(nextpilot::plotscope::instantiation::Instantiation
     {
         if (declared.command.isEmpty() || declared.place.isEmpty())
             continue;
-        // W50-3：place key → 不透明 MenuId 走 menusExtensionPoint 单表（对位基准
+        // place key → 不透明 MenuId 走 menusExtensionPoint 单表（对位基准
         // menusExtensionPoint.ts，贡献按 MenuId 登记而非 place 原串）。
         const QString menuId = menuIdForPlace(declared.place);
         if (menuId.isEmpty())
@@ -195,7 +195,7 @@ ExtensionService::~ExtensionService()
 
 bool ExtensionService::registerExtension(const IExtensionDescription &description, ExtensionFactory factory)
 {
-    // IKZ621：纯声明扩展允许无工厂——只 mount contributes，激活时直接标记 active。
+    // 纯声明扩展允许无工厂——只 mount contributes，激活时直接标记 active。
     if (description.identifier.isEmpty() || m_entries.find(description.identifier) != m_entries.end())
         return false;
 
@@ -227,7 +227,7 @@ void ExtensionService::initialize()
     if (!env)
         qWarning().noquote() << "[extensions] environment 服务不可用，扫描根按空目录处理（装配顺序需排查）";
     const QString root = env ? env->extensionsDir() : QString();
-    // 空根不特判：scanNativeExtensions("") 返回空报告，路径与 A0-M7d 落地时一致。
+    // 空根不特判：scanNativeExtensions("") 返回空报告。
     const NativeScanReport report = scanNativeExtensions(root);
     for (const ParseIssue &issue : report.issues)
         qWarning().noquote() << "[extensions] issue:" << issue.keyPath << "-" << issue.message;
@@ -241,9 +241,9 @@ void ExtensionService::initialize()
         description.isBuiltin = false;
         description.activationEvents = cand.activationEvents;
         description.contributes = cand.contributes;
-        // IKZ621：纯声明扩展允许无工厂（注册期挂 contributes，激活时直接标 active）；
+        // 纯声明扩展允许无工厂（注册期挂 contributes，激活时直接标 active）；
         // native 扩展工厂惰性加载（激活期 dlopen）。两者都补缺省 onStartupFinished，
-        // 否则 isActivated 永远为假、状态语义不一致（IKZ621 评审阻断 C）。
+        // 否则 isActivated 永远为假、状态语义不一致。
         if (description.activationEvents.isEmpty())
             description.activationEvents = {QStringLiteral("onStartupFinished")};
         if (!cand.hasNative)
@@ -364,7 +364,7 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
     }
     // 已激活判定：instance 非空（有工厂且已创建）或已在激活序表中（无工厂纯声明）。
     // 只查 m_activatedOrder 会让重复事件重复 append；只查 instance 会让纯声明扩展
-    // 每次都重走激活（IKZ621 评审阻断 C）。
+    // 每次都重走激活。
     if (it->second.instance || m_activatedOrder.contains(extensionId))
         return true;
     if (stack.contains(extensionId))
@@ -416,7 +416,7 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
             return false;
         }
     }
-    // 无工厂（纯声明扩展，IKZ621）：contributes 已在注册期挂载，激活直接标记 active。
+    // 无工厂（纯声明扩展）：contributes 已在注册期挂载，激活直接标记 active。
 
     it->second.instance = std::move(instance);
     m_activatedOrder.append(extensionId);
@@ -444,7 +444,7 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
     if (it == m_entries.end())
         return false;
 
-    // 激活状态以 m_activatedOrder 为准（IKZ621：无工厂纯声明扩展激活后 instance 为空，
+    // 激活状态以 m_activatedOrder 为准（无工厂纯声明扩展激活后 instance 为空，
     // 但仍是 active——反激活照常走 dispose/回收路径）。
     const bool wasActive = m_activatedOrder.contains(extensionId);
     if (it->second.instance)
@@ -497,7 +497,7 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
 
 bool ExtensionService::isActivated(const QString &extensionId) const
 {
-    // 以激活序表为准，而不是 instance 非空：无工厂纯声明扩展（IKZ621）激活后
+    // 以激活序表为准，而不是 instance 非空：无工厂纯声明扩展激活后
     // 没有 contribution 实例，但状态必须是 active。
     return m_activatedOrder.contains(extensionId);
 }

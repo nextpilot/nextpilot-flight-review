@@ -1,5 +1,5 @@
 #include "workbench/services/extensions/common/extensionContributions.h"
-#include "platform/actions/common/menusExtensionPoint.h" // W50-3：place 白名单走单表，不重复枚举
+#include "platform/actions/common/menusExtensionPoint.h" // place 白名单走单表，不重复枚举
 
 namespace nextpilot::plotscope::workbench {
 
@@ -43,8 +43,8 @@ void addIssue(ParseResult &r, const QString &keyPath, const QString &msg)
     r.issues.append(ParseIssue{keyPath, msg});
 }
 
-// 顶层已知键：M1 两键 + M2 五键 + M3-a 的 customEditors + M3-b 的 configuration
-// + languages（编辑器语言层，对位 VSCode contributes.languages）+ datatypes（数据格式声明层）。
+// 顶层已知键：commands / commandPalette / viewsContainers / views / menus / colors /
+// customEditors / configuration / languages（对位 VSCode contributes.languages）/ datatypes（数据格式声明层）。
 // 注意：VSCode IExtensionContributions（platform/extensions/common/extensions.ts:251）
 // 无 statusbar 声明点——状态栏项走运行时 createStatusBarItem/addEntry，故本表不含 statusbar。
 bool isKnownTopKey(const QString &key)
@@ -259,7 +259,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
         const QString key = top.key();
         if (!isKnownTopKey(key))
         {
-            addIssue(result, key, QStringLiteral("未知 contributes 键，跳过（M3 键或拼错）"));
+            addIssue(result, key, QStringLiteral("未知 contributes 键，跳过"));
             continue;
         }
 
@@ -312,7 +312,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
             for (auto place = menus.constBegin(); place != menus.constEnd(); ++place)
             {
                 const QString placeKey = place.key();
-                // W50-3：place 白名单以 menusExtensionPoint 单表为唯一真源（对位基准
+                // place 白名单以 menusExtensionPoint 单表为唯一真源（对位基准
                 // menusExtensionPoint.ts 的 menuMap），不再两处手写枚举。
                 if (!isKnownMenuPlace(placeKey))
                 {
@@ -342,7 +342,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
 
                     if (!requireId(obj, path, QStringLiteral("command"), result))
                         continue;
-                    // commandPalette 保持 M1 专用结构（向后兼容 ExtensionService 命令绑定）。
+                    // commandPalette 保持专用结构（向后兼容 ExtensionService 命令绑定）。
                     if (placeKey == QLatin1String("commandPalette"))
                     {
                         CommandPaletteMenuItem item;
@@ -514,7 +514,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 result.doc.languages.append(lang);
             }
         }
-        // ---------- datatypes（数据格式声明层：W50-5 从 languages 迁出的新键）----------
+        // ---------- datatypes（数据格式声明层）----------
         else if (key == QLatin1String("datatypes"))
         {
             if (!top.value().isArray())
@@ -828,8 +828,8 @@ QString normalizeSuffix(QString suffix)
 
 void DatatypesRegistry::declare(const IExtensionContributions &contributes)
 {
-    // 消费 contributes.datatypes：数据格式声明已从 languages 迁出（W50-5），
-    // languages 归还编辑器语言语义后不再承载解析器发现。
+    // 消费 contributes.datatypes：数据格式声明不进 contributes.languages，
+    // 编辑器语言声明不承载解析器发现。
     for (const ILanguageContribution &lang : contributes.datatypes)
     {
         ILanguageContribution stamped = lang;

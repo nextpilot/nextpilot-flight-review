@@ -12,7 +12,7 @@ const IAction2Options &TogglePanelAction::descriptor() const
         // 对位 panelActions.ts TogglePanelAction 的 descriptor：
         //   id / title / category.View / f1 / keybinding CtrlCmd+J / menu。
         m_desc.id = QStringLiteral("workbench.action.togglePanel");
-        // 标题与类别跟 ribbon 菜单项的中文标签同源（#IL1QUW）。
+        // 标题与类别跟 ribbon 菜单项的中文标签同源。
         m_desc.title = QStringLiteral("显示/隐藏底部面板");
         m_desc.category = QStringLiteral("视图");
         m_desc.shortcut = QStringLiteral("Ctrl+J");

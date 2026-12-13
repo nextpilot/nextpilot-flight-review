@@ -29,6 +29,10 @@ public:
         QString shortcut;
         QString reason; // 非空 = 灰显
         QString keywords;
+        // 对位基准 IQuickPickItem.alwaysShow（quickInput.ts:96）：忽略匹配分数照常展示。
+        // goto line 的单候选就必须置真——查询串形如 "-1" / "::0" / "5:3"，
+        // 这些字符不在标题里，模糊打分是负分，不豁免就会被过滤成空列表。
+        bool alwaysShow = false;
         std::function<void()> action;
     };
 

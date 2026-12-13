@@ -30,20 +30,17 @@
 #include "workbench/services/views/browser/viewsService.h"
 #include "platform/quickinput/browser/commandsQuickAccess.h"
 #include "platform/quickinput/common/quickAccess.h"
-#include "platform/quickinput/common/quickInput.h"       // Extensions::QuickInputService（W50-4）
+#include "platform/quickinput/common/quickInput.h"       // Extensions::QuickInputService
 #include "workbench/services/editor/common/codeEditor.h" // ICodeEditorService / ICodeEditor（状态栏项数据源）
 #include "editor/common/languageService.h"               // ILanguageService（语言模式 picker）
 #include "workbench/services/editor/browser/openWithEditorPicker.h" // OpenWithEditorPicker
-#include "workbench/browser/parts/editor/textEditor.h"
-#include "workbench/contrib/files/browser/editors/textFileEditor.h"
-#include "workbench/contrib/files/browser/editors/textFileEditorTracker.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
 #include "workbench/common/editor/editorInput.h"
 #include "platform/commands/common/commands.h"
 #include "keybindings.contribution.h"
 #include "platform/keybinding/common/keybindingsRegistry.h"
 #include "platform/contextkey/common/contextkey.h"
-#include "platform/contextkey/browser/contextKeyService.h" // W50-3：activeEditorAvailableEditorIds 键绑定
+#include "platform/contextkey/browser/contextKeyService.h" // activeEditorAvailableEditorIds 键绑定
 #include "base/browser/ui/actionbar/actionbar.h"
 
 #include <DockManager.h>
@@ -59,7 +56,7 @@
 
 #include <QHBoxLayout>
 #include "platform/actions/common/actions.h"
-#include "platform/contextview/common/contextView.h" // W50-3：编辑器页签右键 menuId delegate
+#include "platform/contextview/common/contextView.h" // 编辑器页签右键 menuId delegate
 #include "platform/actions/common/actions.h"
 #include "platform/theme/common/iconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只按 id 查 IconRegistry
 #include "workbenchThemeService.h"
@@ -154,6 +151,28 @@ namespace {
 // 存工作区存储（StorageScope.WORKSPACE）；本仓以 {editors:[...]} 对象承载页签清单。
 // 置于文件前部匿名 namespace，供 saveState / restoreEditors / hasSavedState 共用。
 const QString kEditorStateKey = QStringLiteral("editorpart.state");
+
+// 1 基行号 → 该行字符数（不含换行符）。对位 ITextModel.getLineMaxColumn(line) - 1，
+// 供负列（从行尾倒推）解析使用；不整篇 split，避免大文件分配。
+int lineLength(const QByteArray &value, int lineNumber)
+{
+    int current = 1;
+    int length = 0;
+    for (char ch : value)
+    {
+        if (current == lineNumber)
+        {
+            if (ch == '\n')
+                break;
+            ++length;
+        }
+        else if (ch == '\n')
+        {
+            ++current;
+        }
+    }
+    return length;
+}
 
 // 工作台写进上下文键服务的键（VSCode 形状：由 owner 就地声明 RawContextKey，
 // 不再有全局"契约键唯一表"）。键名沿点号命名空间，供 when 表达式引用。
@@ -419,7 +438,7 @@ void Workbench::startup()
     m_viewsRegistry = &workbench::viewsRegistry();
     m_viewProviderService = accessor.get(Extensions::ViewProviderService);
     m_editorResolver = accessor.get(Extensions::EditorResolverService);
-    // W50-4：OpenWithEditorPicker（对位基准 OpenWithEditorPicker）注入 QuickInput + Resolver。
+    // OpenWithEditorPicker（对位基准）注入 QuickInput + Resolver。
     if (auto *quickInput = accessor.get(quickinput::Extensions::QuickInputService); quickInput && m_editorResolver)
         m_openWithPicker = std::make_unique<OpenWithEditorPicker>(quickInput, m_editorResolver);
     // 关联设置（workbench.editorAssociations）的读写落点：解析器只认接口，
@@ -622,6 +641,14 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
 
     // 工作台部件：VSCode Workbench 结构——Layout 持 ADS，各 Part 持自己区域的状态。
     m_layout = std::make_unique<Layout>();
+    // 文件图标 languageIds 兜底层（对位 getIconClasses 的 languageService）：注入到 Layout，
+    // 供页签/视图图标在文件名/扩展名未命中时经 ILanguageService 推断 languageId 取图标。
+    if (m_services)
+        m_layout->setLanguageService(m_services->accessor().get(Extensions::LanguageService));
+    // 数据格式图标兜底层（contributes.datatypes，仓内扩展点）：`.ulg`/`.mdf4` 等数据格式
+    // 不是语言，不进 ILanguageService；声明携带 icon 时在级联第 4 层生效。
+    if (m_extensionService)
+        m_layout->setDatatypes(&m_extensionService->datatypesRegistry());
     m_parts.ribbon = std::make_unique<BrowserTitlebarPart>();
     m_parts.activitybar = std::make_unique<ActivitybarPart>();
     m_parts.sidebar = std::make_unique<SidebarPart>();
@@ -635,7 +662,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
     m_parts.editor->setSplitEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });
-    // 编辑器页签右键（W50-3）：组合根注入——Part 无 DI 访问器，由这里经 DI 取
+    // 编辑器页签右键：组合根注入——Part 无 DI 访问器，由这里经 DI 取
     // IContextMenuService，按 editor/title/context 弹菜单。对位基准
     // workbench/common/contextkeys.ts:92 的 activeEditorAvailableEditorIds 键。
     m_parts.editor->setContextMenuHandler([this](const QPoint &screenPos, int tabIndex) {
@@ -711,7 +738,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
                          [this]() { m_parts.ribbon->refresh(); });
 
     // 通知中心（对位 VSCode NotificationsCenter）：订阅 NotificationService.model，
-    // 渲染 toast + 中心列表 + 进度 + 行为按钮；替代此前"只投影状态栏"的最小形态。
+    // 渲染 toast + 中心列表 + 进度 + 行为按钮。
     if (auto *notifyService = dynamic_cast<notification::NotificationService *>(m_notificationService))
     {
         m_notificationsCenter = std::make_unique<NotificationsCenter>(&notifyService->model(), this);
@@ -774,7 +801,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             // tracker 订阅脏态/内容变化落备份，恢复时打开编辑器并 resolve 回填。
             WorkingCopyBackupTracker::instance().setWorkingCopyService(&WorkingCopyService::instance());
             WorkingCopyBackupTracker::instance().setEditorService(m_editor);
-            // IL0JGB：对位 VSCode `collection.set(IDebugService/ICodeEditorService, instance)`。
+            // 对位 VSCode `collection.set(IDebugService/ICodeEditorService, instance)`。
             // DebugService 为进程单例；EditorPart 承载 ICodeEditorService（取聚焦/激活编辑器）。
             m_serviceCollection->set(Extensions::DebugService, static_cast<IDebugService *>(&DebugService::instance()));
             m_serviceCollection->set(Extensions::CodeEditorService,
@@ -784,7 +811,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             setPanelReferenceContext(m_spec.defaultPanels, m_viewsService, m_editorService);
         }
     }
-    // 状态栏：先接好信号，模块 onAttach（activate 内）声明状态项时即可排布（验收 7）。
+    // 状态栏：先接好信号，模块 onAttach（activate 内）声明状态项时即可排布。
     setupStatusBar();
 
     m_parts.activitybar->setActivatedHandler([this](const ActivityItem &spec) {
@@ -827,7 +854,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         // rebuild() 与装配尾部同一条幂等入口，先铲旧 category 再重建，不会累积。
         m_parts.ribbon->refresh();
         m_layout->applyDockTheme(*m_theme);
-        // 语义色的消费由画布自己完成（验收 8）：AxesView 订阅 palette change 后
+        // 语义色的消费由画布自己完成：AxesView 订阅 palette change 后
         // 从 WorkbenchThemeService 取实色重推；换肤经 themeChanged/palette 传播，
         // 工作台不再持有跨画布色表，也不经任何"token 读回服务"重推。
     });
@@ -959,18 +986,17 @@ void Workbench::closeEvent(QCloseEvent *event)
         auto &backup = WorkingCopyBackupService::instance();
         for (QWidget *view : m_parts.editor->widgets())
         {
-            // TextFileEditor 无 Q_OBJECT（moc 不生成 metaObject），用 dynamic_cast 向下转型
-            // 从中央区视图取内容（C++ 承载差异：基准由 IWorkingCopy.backup() 提供内容）。
-            auto *textEditor = dynamic_cast<files::TextFileEditor *>(view);
-            if (!textEditor || !textEditor->isDirty())
-                continue;
+            // 对位基准：由 IWorkingCopy.backup() 提供内容，壳不认具体编辑器类型。
+            // 老手写文本编辑器退役后，Scintilla 等 provider 统一经 workingCopyFor 暴露工作副本。
             QString viewType;
             IResourceEditorInput ref;
             if (!m_editorService->refForView(view, &viewType, &ref))
                 continue;
-            const IWorkingCopyIdentifier id{viewType.isEmpty() ? QStringLiteral("workbench.editor.text") : viewType,
-                                            ref.resource};
-            backup.backup(id, textEditor->toPlainText().toUtf8());
+            IWorkingCopy *copy = m_editorService->workingCopyFor(ref);
+            if (!copy || !copy->isDirty())
+                continue;
+            const IWorkingCopyIdentifier id{viewType.isEmpty() ? copy->identifier().typeId : viewType, ref.resource};
+            backup.backup(id, copy->backupContent());
         }
     }
 
@@ -1189,11 +1215,27 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
                 m_parts.sidebar->setVisible(target);
             break;
         case Parts::Panel: {
-            // 本仓特例（VSCode 空壳默认有 Output；本仓 lazily 建）：首次显示前先把 Output 建出来，
-            // 否则 toggleBottomPanel 找不到 dock，快捷键表现为"没反应"。下沉到服务实现，
+            // VSCode 底部面板默认含 问题/输出/调试控制台 三个 tab（对位
+            // builtinWorkbenchViewContributes 的三个内置 view；基准第四 tab Terminal 本仓
+            // 无终端实现，不造假 tab，差异登记 §3.1）。本仓 lazily 建：
+            // 首次显示前把三个内置 view 都 openView 出来，否则面板只长出一个 tab，且
+            // toggleBottomPanel 找不到 dock 时快捷键表现为"没反应"。下沉到服务实现，
             // 让 Action2 的 run 保持基准语义（accessor.get(layout).isVisible/setPartHidden）。
-            if (target && m_layout && !m_layout->pageDock(QStringLiteral("workbench.panel.output")) && m_viewsService)
-                m_viewsService->openView(QStringLiteral("workbench.panel.output"));
+            // 默认激活 Problems（不是"最后 open 的视图"），故 markers 用 focus=true。
+            if (target && m_layout && m_viewsService)
+            {
+                static const char *kPanelViews[] = {"workbench.panel.output", "workbench.panel.markers",
+                                                    "workbench.panel.repl"};
+                static const char *kDefaultPanelView = "workbench.panel.markers";
+                for (const char *viewId : kPanelViews)
+                {
+                    const QString id = QString::fromLatin1(viewId);
+                    if (!m_layout->pageDock(id))
+                        m_viewsService->openView(id, viewId == kDefaultPanelView);
+                    else if (viewId == kDefaultPanelView)
+                        m_viewsService->openView(id, true); // 已建也置前聚焦 Problems。
+                }
+            }
             // addDock 可能已让底部容器可见；只有仍与目标不一致时才 toggle，避免首次 Ctrl+J 反向隐藏。
             if (m_parts.panel && isVisible(Parts::Panel) != target)
                 m_parts.panel->toggleBottomPanel();
@@ -1763,19 +1805,17 @@ bool Workbench::runShellAction(const QString &op, QString *error)
 
     if (op == QStringLiteral("workbench.action.gotoLine"))
     {
-        // 对位 VSCode gotoLine：弹输入框取行号→revealLine。本仓 quickInput 无 input box，
-        // 用 QInputDialog::getInt（同 DialogService 的 QInputDialog 降级），范围 1..行数。
-        ICodeEditor *editor = activeStatusEditor();
-        if (!editor || !editor->hasModel())
-        {
-            noEditorPick(statusQuickInput());
-            return true;
-        }
-        bool ok = false;
-        const int line = QInputDialog::getInt(this, QStringLiteral("转到行"), QStringLiteral("行号:"),
-                                              editor->currentLine(), 1, std::numeric_limits<int>::max(), 1, &ok);
-        if (ok && line >= 1)
-            editor->revealLine(line);
+        // 对位 GotoLineAction.run（workbench/contrib/codeEditor/browser/quickaccess/
+        // gotoLineQuickAccess.ts:88）：命令本身不弹输入框，只是打开 quick access 并预填
+        // ":" 前缀，解析与预览交给 GotoLineQuickAccessProvider（buildLineItems）。
+        m_commandPalette->openWithPrefix(QStringLiteral(":"));
+        return true;
+    }
+
+    if (op == QStringLiteral("workbench.action.gotoSymbol"))
+    {
+        // 对位 GotoSymbolAction.run：同样只切到 "@" 前缀，候选由 OutlineModel 提供。
+        m_commandPalette->openWithPrefix(QStringLiteral("@"));
         return true;
     }
 
@@ -2197,39 +2237,101 @@ QList<CommandPalette::Item> Workbench::buildQuickItems() const
 QList<CommandPalette::Item> Workbench::buildLineItems(const QString &query) const
 {
     QList<CommandPalette::Item> items;
-    // 解析 query 中的行号：只产一个候选，避免大文件按 blockCount 全量枚举导致候选集/UI 重建爆炸。
-    bool ok = false;
-    const int line = query.trimmed().toInt(&ok);
-    if (!ok || line <= 0)
+    // 对位 GotoLineQuickAccessProvider.parsePosition（editor/contrib/quickAccess/browser/
+    // gotoLineQuickAccess.ts:156）：
+    //   * "::<offset>" 字符偏移模式（负值从文末倒推）
+    //   * 普通模式支持 `line,col` / `line:col` / `line#col`，行/列负值都从末尾倒推
+    ICodeEditor *editor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
+    if (!editor || !editor->hasModel())
         return items;
 
-    // 活动文本编辑器：按当前激活组的当前页签取；非文本编辑器（设置页等）不提供行号项。
-    const QList<QWidget *> central = m_parts.editor->widgets();
-    const auto index = m_parts.editor->currentIndex();
-    if (index < 0 || index >= central.size())
+    const QString input = query.trimmed();
+    if (input.isEmpty())
         return items;
-    // 编辑器类无 Q_OBJECT，不能用 qobject_cast；RTTI 可用，走 dynamic_cast。
-    auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(central.at(index));
-    if (!editor || !editor->document())
-        return items;
-    if (line > editor->document()->blockCount())
-        return items;
+
+    const QByteArray value = editor->modelValue();
+    const int lineCount = 1 + static_cast<int>(std::count(value.cbegin(), value.cend(), '\n'));
+
+    int line = 0;
+    int column = 1;
+
+    // 前缀 ":" 已被 quick access 吃掉，故 "::<offset>" 到这里的形态是 ":<offset>"
+    // （对位基准：provider 收到的 value 同样只剩第二个冒号起）。
+    if (input.startsWith(QLatin1Char(':')))
+    {
+        bool ok = false;
+        qlonglong offset = input.mid(1).trimmed().toLongLong(&ok);
+        if (!ok)
+            return items;
+        if (offset < 0)
+            offset = static_cast<qlonglong>(value.size()) + offset;
+        if (offset < 0 || offset > static_cast<qlonglong>(value.size()))
+            return items;
+        // 偏移 → 行列（对位 PositionAt：只认 '\n'，与基准 ITextModel 换行口径一致）。
+        int cursorLine = 1;
+        int cursorColumn = 1;
+        for (qlonglong index = 0; index < offset; ++index)
+        {
+            if (value.at(static_cast<int>(index)) == '\n')
+            {
+                ++cursorLine;
+                cursorColumn = 1;
+            }
+            else
+            {
+                ++cursorColumn;
+            }
+        }
+        line = cursorLine;
+        column = cursorColumn;
+    }
+    else
+    {
+        // 对位基准 `value.split(/,|:|#/)`：三处分隔符等价。
+        const QStringList parts = input.split(QRegularExpression(QStringLiteral("[,:#]")));
+        bool ok = false;
+        line = parts.value(0).trimmed().toInt(&ok);
+        if (!ok || line == 0)
+            return items;
+        if (line < 0)
+            line = lineCount + 1 + line; // 负行号从末行倒推
+        if (line < 1 || line > lineCount)
+            return items;
+
+        if (parts.size() > 1)
+        {
+            const QString columnText = parts.at(1).trimmed();
+            if (!columnText.isEmpty())
+            {
+                bool columnOk = false;
+                int requested = columnText.toInt(&columnOk);
+                if (!columnOk || requested == 0)
+                    return items;
+                if (requested < 0)
+                {
+                    // 负列从行尾倒推（对位 parsePosition 的 lineMaxColumn 分支）。
+                    requested = lineLength(value, line) + 1 + requested;
+                }
+                if (requested < 1)
+                    return items;
+                column = requested;
+            }
+        }
+    }
 
     CommandPalette::Item item;
     item.id = QStringLiteral("goto.line.%1").arg(line);
-    item.title = QStringLiteral("转到第 %1 行").arg(line);
+    item.title = column > 1 ? QStringLiteral("转到第 %1 行，第 %2 列").arg(line).arg(column)
+                            : QStringLiteral("转到第 %1 行").arg(line);
     item.category = QStringLiteral("转到行");
-    item.keywords = query.trimmed();
-    // 实时取活动编辑器指针：候选展示到执行之间用户可能换页签，执行时再确认仍是文本编辑器。
-    item.action = [this, line]() {
-        const QList<QWidget *> current = m_parts.editor->widgets();
-        const auto currentIndex = m_parts.editor->currentIndex();
-        if (currentIndex < 0 || currentIndex >= current.size())
-            return;
-        auto *target =
-            dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(current.at(currentIndex));
+    item.keywords = QStringLiteral("%1 %2").arg(line).arg(column);
+    // 对位基准 GotoLineQuickPickItem 的 alwaysShow：解析结果唯一，不参与模糊过滤。
+    item.alwaysShow = true;
+    // 执行时再取活动编辑器，候选展示到回车之间换页签也不失效。
+    item.action = [this, line, column]() {
+        ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
         if (target)
-            target->revealLineInCenter(line);
+            target->revealPosition(line, column);
     };
     items.append(item);
     return items;
@@ -2239,66 +2341,38 @@ QList<CommandPalette::Item> Workbench::buildSymbolItems(const QString &query) co
 {
     Q_UNUSED(query); // 过滤与排序统一交给面板的 scoreFuzzy，这里只产出候选全集。
     QList<CommandPalette::Item> items;
-    const QList<QWidget *> central = m_parts.editor->widgets();
-    const auto index = m_parts.editor->currentIndex();
-    if (index < 0 || index >= central.size())
-        return items;
-    // 活动编辑器必须是文本编辑器：设置页等不提供符号（对齐 : provider 的取法）。
-    auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(central.at(index));
-    if (!editor || !editor->document())
+    // 对位 GotoSymbolQuickAccessProvider（editor/contrib/quickAccess/browser/
+    // gotoSymbolQuickAccess.ts）：符号唯一来源是 IOutlineModelService.getOrCreate(model)，
+    // 壳不解析任何语言语法——provider 归语言层（ps_language_service 的
+    // BuiltinDocumentSymbolProviders），与 ILanguageService 同一条线。
+    ICodeEditor *editor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
+    if (!editor || !editor->hasModel())
         return items;
 
-    // 声明行正则（对位 VSCode Go to Symbol 的最小数据源）：C/C++ 类型与函数、Python/JS 顶层声明。
-    // cap(1) 为符号名；函数内 static 保证 QApplication 之后再构造正则。
-    static const QList<QPair<QRegularExpression, QString>> kPatterns = {
-        {QRegularExpression(
-             QStringLiteral(R"(^\s*(?:class|struct|enum(?:\s+class)?|union|namespace)\s+([A-Za-z_]\w*))")),
-         QStringLiteral("类型")},
-        {QRegularExpression(QStringLiteral(
-             R"(^\s*(?:template\s*<[^>]*>\s*)?(?:[\w:<>,\s\*&]+?\s+)?([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{)")),
-         QStringLiteral("函数")},
-        {QRegularExpression(QStringLiteral(R"(^\s*(?:async\s+)?def\s+([A-Za-z_]\w*))")), QStringLiteral("函数")},
-        {QRegularExpression(QStringLiteral(R"(^\s*(?:export\s+)?(?:function|class)\s+([A-Za-z_]\w*))")),
-         QStringLiteral("声明")},
-    };
+    editor::OutlineTarget target;
+    target.uri = editor->modelUri();
+    target.languageId = editor->languageId();
+    target.source = editor->modelValue();
+    editor::OutlineModel *model = m_outlineModelService.getOrCreate(target);
+    if (model == nullptr)
+        return items;
 
-    // 上限防止超大文件扫描拖垮面板；面板 scoreFuzzy 会过滤不匹配项。
-    constexpr int kMaxSymbols = 500;
-    QTextBlock block = editor->document()->firstBlock();
-    int line = 1;
-    while (block.isValid() && items.size() < kMaxSymbols)
+    for (const editor::DocumentSymbol &symbol : model->asFlatList())
     {
-        const QString text = block.text();
-        for (const auto &entry : kPatterns)
-        {
-            const QRegularExpressionMatch match = entry.first.match(text);
-            if (!match.hasMatch())
-                continue;
-            const QString name = match.captured(1);
-            if (name.isEmpty())
-                break;
-            CommandPalette::Item item;
-            item.id = QStringLiteral("symbol.%1.%2").arg(line).arg(name);
-            item.title = name;
-            item.category = entry.second;
-            item.keywords = text.trimmed();
-            // 执行时再取活动编辑器，候选展示到回车之间换页签也不失效。
-            const int targetLine = line;
-            item.action = [this, targetLine]() {
-                const QList<QWidget *> current = m_parts.editor->widgets();
-                const auto currentIndex = m_parts.editor->currentIndex();
-                if (currentIndex < 0 || currentIndex >= current.size())
-                    return;
-                auto *target = dynamic_cast<nextpilot::plotscope::workbench::files::AbstractTextEditor *>(
-                    current.at(currentIndex));
-                if (target)
-                    target->revealLineInCenter(targetLine);
-            };
-            items.append(item);
-            break; // 一行只取一个符号，避免同一声明被多条正则重复收录。
-        }
-        block = block.next();
-        ++line;
+        CommandPalette::Item item;
+        // id 带行号：同一文件里允许重名符号（重载/同名嵌套），行号保证候选唯一。
+        item.id = QStringLiteral("symbol.%1.%2").arg(symbol.selectionRange.startLineNumber).arg(symbol.name);
+        item.title = symbol.name;
+        item.category = editor::symbolKindLabel(symbol.kind);
+        item.keywords = symbol.detail;
+        const int line = symbol.selectionRange.startLineNumber;
+        const int column = symbol.selectionRange.startColumn;
+        item.action = [this, line, column]() {
+            ICodeEditor *targetEditor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
+            if (targetEditor)
+                targetEditor->revealPosition(line, column);
+        };
+        items.append(item);
     }
     return items;
 }
@@ -2327,8 +2401,7 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
         item.title = QFileInfo(path).fileName();
         item.category = QStringLiteral("文件");
         item.keywords = relative;
-        // 打开逻辑逐字复用 ExplorerViewPaneContainer::openFile：先 editorViewTypeFor，
-        // 文本 mime 回退 textEditorViewType，再经 editorService 打开。
+        // 打开逻辑逐字复用 ExplorerViewPaneContainer::openFile：先 editorViewTypeFor，再经 editorService 打开。
         item.action = [this, path]() {
             const QFileInfo fileInfo(path);
             if (!fileInfo.isFile() || !m_editorService)
@@ -2336,9 +2409,9 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
             const IResourceEditorInput ref{
                 fileInfo.absoluteFilePath(),
                 QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(), fileInfo.fileName()};
-            QString viewType = m_editorService->editorViewTypeFor(ref);
-            if (viewType.isEmpty() && nextpilot::plotscope::workbench::files::TextEditorProvider::isTextMime(ref.mime))
-                viewType = nextpilot::plotscope::workbench::files::textEditorViewType();
+            // 文件由 Scintilla（priority=Default, scheme=file）唯一承载，
+            // 不再有 builtin 文本编辑器兜底分支。
+            const QString viewType = m_editorService->editorViewTypeFor(ref);
             if (!viewType.isEmpty())
                 m_editorService->openEditor(viewType, ref);
         };
@@ -2382,9 +2455,9 @@ QList<CommandPalette::Item> Workbench::buildTextSearchItems(const QString &query
             const IResourceEditorInput ref{
                 fileInfo.absoluteFilePath(),
                 QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(), fileInfo.fileName()};
-            QString viewType = m_editorService->editorViewTypeFor(ref);
-            if (viewType.isEmpty() && nextpilot::plotscope::workbench::files::TextEditorProvider::isTextMime(ref.mime))
-                viewType = nextpilot::plotscope::workbench::files::textEditorViewType();
+            // 文件由 Scintilla（priority=Default, scheme=file）唯一承载，
+            // 不再有 builtin 文本编辑器兜底分支。
+            const QString viewType = m_editorService->editorViewTypeFor(ref);
             if (!viewType.isEmpty())
                 m_editorService->openEditor(viewType, ref);
             Q_UNUSED(preview);

@@ -1,6 +1,6 @@
 #pragma once
 
-// ps.native.v1 —— 原生扩展 loader C ABI（IKZ621 冻结契约）。
+// ps.native.v1 —— 原生扩展 loader C ABI（冻结契约）。
 //
 // 边界写死：
 //   - v1 只做加载 / 自检 / 元数据（本质是 loader ABI）；真正带 buffer/span
@@ -49,7 +49,7 @@ typedef struct ps_native_vtable_v1
 
 // 数据面工厂符号。扩展库必须导出：
 //   extern "C" const ps_native_vtable_v1 *ps_native_create(void);
-// 返回的 vtable 必须是静态/常驻存储；库由宿主常驻加载、永不卸载（IKZ621 契约）。
+// 返回的 vtable 必须是静态/常驻存储；库由宿主常驻加载、永不卸载（契约）。
 typedef const ps_native_vtable_v1 *(*ps_native_create_fn)(void);
 
 #ifdef __cplusplus

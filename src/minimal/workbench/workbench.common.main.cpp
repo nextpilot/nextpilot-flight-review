@@ -22,6 +22,9 @@
 #include "platform/environment/common/environment.h"
 #include "platform/log/common/logService.h"
 #include "platform/files/common/files.h"
+// 对位基准 registerSingleton(IClipboardService, ClipboardService)（clipboardService.ts）：
+// 编辑区 Cut/Copy/Paste 命令经此契约取剪贴板，不直接摸 QApplication::clipboard。
+#include "platform/clipboard/browser/clipboardService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
 #include "workbench/services/textmodel/common/textModelResolverService.h"
 #include "editor/common/languageService.h"
@@ -31,10 +34,10 @@
 // VSCode platform/accessibility：IAccessibilityService 注册（供 accessibilityStatus 状态栏项取用）。
 #include "platform/accessibility/common/accessibility.h"
 #include "platform/accessibility/browser/accessibilityService.h"
-// W50-2（IL27DG）：QuickInputService 装配（overlay 宿主 + createQuickPick 委托）。
+// QuickInputService 装配（overlay 宿主 + createQuickPick 委托）。
 #include "platform/quickinput/browser/quickInputController.h"
 #include "platform/quickinput/browser/quickInputService.h"
-// W50-3：MenuService / ContextMenuService 的 DI 单例注册。
+// MenuService / ContextMenuService 的 DI 单例注册。
 #include "platform/contextview/browser/contextMenuService.h"
 #include "platform/contextkey/browser/contextKeyService.h" // ContextMenuService 注入的 contextKeyService
 #include "platform/progress/common/progress.h"
@@ -89,6 +92,10 @@ void registerWorkbenchServices()
                 dir.isEmpty() ? QString() : dir + QStringLiteral("/settings.json"));
         }));
 
+    registerSingleton(clipboard::Extensions::ClipboardService,
+                      SyncDescriptor<clipboard::IClipboardService>(
+                          [](const ServicesAccessor &) { return new clipboard::ClipboardService(); }));
+
     registerSingleton(Extensions::NotificationService,
                       SyncDescriptor<notification::INotificationService>(
                           [](const ServicesAccessor &) { return new notification::NotificationService(); }));
@@ -113,7 +120,7 @@ void registerWorkbenchServices()
             return new nextpilot::plotscope::quickinput::QuickInputService(controller);
         }));
 
-    // W50-3：对位基准 registerSingleton(IMenuService, MenuService) / (IContextMenuService, ContextMenuService)。
+    // 对位基准 registerSingleton(IMenuService, MenuService) / (IContextMenuService, ContextMenuService)。
     // 类型取 actions 子命名空间（对位 platform/actions 模块，与 extensions 侧 IMenu 隔离）。
     registerSingleton(Extensions::MenuService, SyncDescriptor<actions::IMenuService>([](const ServicesAccessor &) {
                           return new actions::MenuService();

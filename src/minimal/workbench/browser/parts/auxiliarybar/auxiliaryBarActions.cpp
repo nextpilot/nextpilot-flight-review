@@ -12,7 +12,7 @@ const IAction2Options &ToggleAuxiliaryBarAction::descriptor() const
         // 对位 auxiliaryBarActions.ts ToggleAuxiliaryBarAction 的 descriptor：
         //   id / title / category.View / f1 / keybinding CtrlCmd+Alt+B / menu。
         m_desc.id = QStringLiteral("workbench.action.toggleAuxiliaryBar");
-        // 标题与类别跟 ribbon 菜单项的中文标签同源（#IL1QUW）。
+        // 标题与类别跟 ribbon 菜单项的中文标签同源。
         m_desc.title = QStringLiteral("显示/隐藏辅助栏");
         m_desc.category = QStringLiteral("视图");
         m_desc.shortcut = QStringLiteral("Ctrl+Alt+B");

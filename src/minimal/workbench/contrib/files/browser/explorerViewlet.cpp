@@ -1,16 +1,17 @@
 #include "platform/notification/common/notification.h"
 #include "explorerViewlet.h"
 #include "explorerFileContrib.h"
-#include "workbench/contrib/files/browser/editors/textFileEditorTracker.h"
 
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/common/editor/editorInput.h"
-// W50-3：右键菜单宿主 + menuId 渲染（explorer/context）。
+// 右键菜单宿主 + menuId 渲染（explorer/context）。
 #include "platform/actions/common/actions.h" // MenuId（基准 actions.ts 同文件）
 #include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextview/common/contextView.h" // IContextMenuMenuDelegate
 #include "platform/contextview/browser/contextMenuService.h"
+
+#include "workbench/services/themes/browser/workbenchThemeService.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -18,11 +19,60 @@
 #include <QHeaderView>
 #include <QMimeDatabase>
 #include <QMimeType>
+#include <QPainter>
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QScrollBar>
 
 namespace nextpilot::plotscope::workbench::files {
+
+namespace {
+
+// 文件树缩进参考线（对位 VSCode tree.indentGuides / workbench.files 的 renderIndentGuides）。
+// 继承 QTreeView 重写 drawBranches：基类画完展开三角后，按层级在每条缩进列画一条竖线，
+// 颜色取主题 token tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）。
+class ExplorerTreeView final : public QTreeView
+{
+public:
+    using QTreeView::QTreeView;
+
+protected:
+    void drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const override
+    {
+        QTreeView::drawBranches(painter, rect, index);
+        if (!index.isValid())
+            return;
+
+        const QColor guide = WorkbenchThemeService::themeColor(QStringLiteral("tree.indentGuidesStroke"));
+        if (!guide.isValid())
+            return;
+
+        // depth：根下第一层为 0，不画；从第二层起每层一条竖线（VSCode 不画根层 guide）。
+        int depth = 0;
+        for (QModelIndex p = index.parent(); p.isValid(); p = p.parent())
+            ++depth;
+        if (depth <= 0)
+            return;
+
+        painter->save();
+        QPen pen(guide);
+        pen.setWidth(1);
+        painter->setPen(pen);
+        // rect 覆盖该 item 的全部祖先缩进列；每个祖先列中心画一条竖线。
+        // level 0..depth-1 对应从外到内的缩进列，与 VSCode 每层一条 guide 对齐。
+        const int indent = indentation();
+        for (int level = 0; level < depth; ++level)
+        {
+            const int gx = rect.left() + level * indent + indent / 2;
+            if (gx >= rect.right())
+                break;
+            painter->drawLine(gx, rect.top(), gx, rect.bottom());
+        }
+        painter->restore();
+    }
+};
+
+} // namespace
 
 ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QString rootPath, QWidget *parent)
     : QWidget(parent), m_workbench(workbench)
@@ -45,7 +95,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     m_model->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot);
     m_model->setRootPath(m_rootPath);
 
-    m_tree = new QTreeView(this);
+    m_tree = new ExplorerTreeView(this);
     m_tree->setObjectName(QStringLiteral("fileExplorer.tree"));
     m_tree->setModel(m_model);
     m_tree->setRootIndex(m_model->index(m_rootPath));
@@ -57,7 +107,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     for (int column = 1; column < m_model->columnCount(); ++column)
         m_tree->hideColumn(column);
 
-    // W50-3：文件树右键 → explorer/context 菜单（Open With... 的入口）。
+    // 文件树右键 → explorer/context 菜单（Open With... 的入口）。
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tree, &QTreeView::customContextMenuRequested, this, &ExplorerViewPaneContainer::onCustomContextMenu);
 
@@ -91,7 +141,7 @@ void ExplorerViewPaneContainer::onCustomContextMenu(const QPoint &pos)
     const QString path = index.isValid() ? m_model->filePath(index) : QString();
     auto &ctx = commands::contextKeyService();
     // 绑定上下文键（对位基准 files.ts:44-55 的 Explorer*Context，逐字照抄键名）。
-    // 命令的 when 与 handler 都从这些键求值：W50-4 的 explorer.openWith 从 focused 读 path。
+    // 命令的 when 与 handler 都从这些键求值：explorer.openWith 从 focused 读 path。
     const QFileInfo info(path);
     const bool isFile = info.isFile();
     const bool isFolder = info.isDir();
@@ -140,9 +190,7 @@ bool ExplorerViewPaneContainer::openFile(const QString &path)
         return false;
     }
 
-    QString viewType = editors->editorViewTypeFor(ref);
-    if (viewType.isEmpty() && TextEditorProvider::isTextMime(ref.mime))
-        viewType = textEditorViewType();
+    const QString viewType = editors->editorViewTypeFor(ref);
 
     if (viewType.isEmpty())
     {

@@ -519,7 +519,7 @@ TEST_CASE("test workbench extensions")
     }
     CHECK(disposed == 1);
 
-    // A0-M7o：ExtensionService::initialize() 扫描登记。空根等价（不特判），声明式扩展入表。
+    // ExtensionService::initialize() 扫描登记。空根等价（不特判），声明式扩展入表。
     {
         const auto emptyRoot = scanNativeExtensions(QString());
         CHECK(emptyRoot.candidates.isEmpty());

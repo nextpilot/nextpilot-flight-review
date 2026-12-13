@@ -1,11 +1,11 @@
 // 内置 Settings editor（控件 + provider）。
 // provider 是工作台内置 owner core.settings 的编辑器实现，经 registerEditorProvider
-// 注册（M3-a 通道，无第二注册面）；控件只依赖 IConfigurationService（职责边界：
-// owner 不读写配置文件，持久化归壳的 ConfigurationService）。
+// 注册（无第二注册面）；控件只依赖 IConfigurationService（职责边界：owner 不读写配置文件，
+// 持久化归壳的 ConfigurationService）。
 
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
-#include "platform/configuration/common/configurationRegistry.h" // parseScope / storageLayerFor（E9 7 值）
+#include "platform/configuration/common/configurationRegistry.h" // parseScope / storageLayerFor
 
 #include <QApplication>
 #include <QCheckBox>

@@ -2,16 +2,22 @@
 
 #include "ScintillaFindWidget.h"
 #include "ScintillaLexerFactory.h"
+#include "ScintillaMinimap.h"
+#include "ScintillaTextModel.h"
+#include "ScintillaViewModel.h"
 #include "editor/common/languageService.h"
 #include "platform/theme/common/themeService.h"
+#include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
 #include "workbench/contrib/debug/common/debugModel.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 
 #include <QColor>
+#include <QContextMenuEvent>
 #include <QFile>
 #include <QFileSystemWatcher>
 #include <QFileInfo>
+#include <QKeyEvent>
 
 #include <algorithm>
 
@@ -24,8 +30,24 @@ namespace {
 
 int colorToScintilla(const QColor &c) { return (c.red() << 16) | (c.green() << 8) | c.blue(); }
 
-// 每种 lexer 的 style 编号互不相同，不能用一套 1..7 硬套。两张表按各自的
+// 对位 VSCode autoClosingBrackets 的默认配对表（languages.ts 的 brackets 定义）：
+// 返回开括号对应的闭括号，非开括号返回 '\0'。
+char autoClosingFor(int ch)
+{
+    switch (ch)
+    {
+        case '(': return ')';
+        case '[': return ']';
+        case '{': return '}';
+        default: return '\0';
+    }
+}
+
+// 每种 lexer 的 style 编号互不相同，不能用一套 1..7 硬套。每张表按各自的
 // SCE_* 命名常量建，token 名与主题服务的语义色一一对应（缺 token 走 fallback）。
+// VSCode Dark+ 的语义色：comment #6A9955 / number #B5CEA8 / string #CE9178 /
+// keyword #569CD6 / control(preprocessor) #C586C0 / type #4EC9B0 /
+// function #DCDCAA / variable #9CDCFE / 前景 #D4D4D4。
 struct StyleRule
 {
     int style;
@@ -64,15 +86,234 @@ constexpr StyleRule kPythonStyles[] = {
     {SCE_P_CHARACTER, "string", "#CE9178"},
     {SCE_P_WORD, "keyword", "#569CD6"},
     {SCE_P_WORD2, "keyword", "#569CD6"},
-    {SCE_P_CLASSNAME, "keyword", "#4EC9B0"},
-    {SCE_P_DEFNAME, "keyword", "#DCDCAA"},
+    {SCE_P_CLASSNAME, "type", "#4EC9B0"},
+    {SCE_P_DEFNAME, "function", "#DCDCAA"},
     {SCE_P_OPERATOR, "editor.foreground", "#D4D4D4"},
     {SCE_P_IDENTIFIER, "editor.foreground", "#D4D4D4"},
     {SCE_P_DECORATOR, "keyword", "#C586C0"},
-    {SCE_P_ATTRIBUTE, "keyword", "#9CDCFE"},
+    {SCE_P_ATTRIBUTE, "variable", "#9CDCFE"},
 };
 
+// 自动缩进逻辑（onCharAdded）只对 Python/Lua 生效：块结构语言用 :: 或 then/do/end。
 bool isPython(const QString &languageId) { return languageId == QLatin1String("python"); }
+
+// C / C++（lmCPP）：类型名取 type，控制流关键字取 preprocessor（VSCode 的
+// keyword.control 在 Dark+ 里是 #C586C0），预处理指令同色。
+constexpr StyleRule kCppStyles[] = {
+    {SCE_C_COMMENT, "comment", "#6A9955"},
+    {SCE_C_COMMENTLINE, "comment", "#6A9955"},
+    {SCE_C_COMMENTDOC, "comment", "#6A9955"},
+    {SCE_C_COMMENTLINEDOC, "comment", "#6A9955"},
+    {SCE_C_COMMENTDOCKEYWORD, "comment", "#6A9955"},
+    {SCE_C_NUMBER, "number", "#B5CEA8"},
+    {SCE_C_WORD, "keyword", "#569CD6"},
+    {SCE_C_WORD2, "type", "#4EC9B0"},
+    {SCE_C_GLOBALCLASS, "type", "#4EC9B0"},
+    {SCE_C_STRING, "string", "#CE9178"},
+    {SCE_C_CHARACTER, "string", "#CE9178"},
+    {SCE_C_STRINGRAW, "string", "#CE9178"},
+    {SCE_C_STRINGEOL, "string", "#CE9178"},
+    {SCE_C_PREPROCESSOR, "preprocessor", "#C586C0"},
+    {SCE_C_OPERATOR, "editor.foreground", "#D4D4D4"},
+    {SCE_C_IDENTIFIER, "editor.foreground", "#D4D4D4"},
+};
+
+// JSON / JSONC（lmJSON）
+constexpr StyleRule kJsonStyles[] = {
+    {SCE_JSON_LINECOMMENT, "comment", "#6A9955"}, {SCE_JSON_BLOCKCOMMENT, "comment", "#6A9955"},
+    {SCE_JSON_NUMBER, "number", "#B5CEA8"},       {SCE_JSON_STRING, "string", "#CE9178"},
+    {SCE_JSON_STRINGEOL, "string", "#CE9178"},    {SCE_JSON_PROPERTYNAME, "variable", "#9CDCFE"},
+    {SCE_JSON_KEYWORD, "keyword", "#569CD6"},     {SCE_JSON_LDKEYWORD, "keyword", "#569CD6"},
+    {SCE_JSON_URI, "string", "#CE9178"},          {SCE_JSON_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+// YAML（lmYAML）
+constexpr StyleRule kYamlStyles[] = {
+    {SCE_YAML_COMMENT, "comment", "#6A9955"},
+    {SCE_YAML_NUMBER, "number", "#B5CEA8"},
+    {SCE_YAML_KEYWORD, "keyword", "#569CD6"},
+    {SCE_YAML_IDENTIFIER, "variable", "#9CDCFE"},
+    {SCE_YAML_REFERENCE, "preprocessor", "#C586C0"},
+    {SCE_YAML_DOCUMENT, "preprocessor", "#C586C0"},
+    {SCE_YAML_TEXT, "string", "#CE9178"},
+    {SCE_YAML_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+// Markdown（lmMarkdown）：标题取 heading，强调取 emphasis，行内代码取 string。
+constexpr StyleRule kMarkdownStyles[] = {
+    {SCE_MARKDOWN_HEADER1, "heading", "#569CD6"},    {SCE_MARKDOWN_HEADER2, "heading", "#569CD6"},
+    {SCE_MARKDOWN_HEADER3, "heading", "#569CD6"},    {SCE_MARKDOWN_HEADER4, "heading", "#569CD6"},
+    {SCE_MARKDOWN_HEADER5, "heading", "#569CD6"},    {SCE_MARKDOWN_HEADER6, "heading", "#569CD6"},
+    {SCE_MARKDOWN_STRONG1, "emphasis", "#DCDCAA"},   {SCE_MARKDOWN_STRONG2, "emphasis", "#DCDCAA"},
+    {SCE_MARKDOWN_EM1, "emphasis", "#DCDCAA"},       {SCE_MARKDOWN_EM2, "emphasis", "#DCDCAA"},
+    {SCE_MARKDOWN_LINK, "string", "#CE9178"},        {SCE_MARKDOWN_CODE, "string", "#CE9178"},
+    {SCE_MARKDOWN_CODE2, "string", "#CE9178"},       {SCE_MARKDOWN_CODEBK, "string", "#CE9178"},
+    {SCE_MARKDOWN_HRULE, "preprocessor", "#C586C0"}, {SCE_MARKDOWN_BLOCKQUOTE, "comment", "#6A9955"},
+};
+
+// Shell / Bash（lmBash）
+constexpr StyleRule kBashStyles[] = {
+    {SCE_SH_COMMENTLINE, "comment", "#6A9955"},
+    {SCE_SH_NUMBER, "number", "#B5CEA8"},
+    {SCE_SH_WORD, "keyword", "#569CD6"},
+    {SCE_SH_STRING, "string", "#CE9178"},
+    {SCE_SH_CHARACTER, "string", "#CE9178"},
+    {SCE_SH_SCALAR, "variable", "#9CDCFE"},
+    {SCE_SH_PARAM, "variable", "#9CDCFE"},
+    {SCE_SH_BACKTICKS, "function", "#DCDCAA"},
+    {SCE_SH_HERE_DELIM, "preprocessor", "#C586C0"},
+    {SCE_SH_HERE_Q, "string", "#CE9178"},
+    {SCE_SH_OPERATOR, "editor.foreground", "#D4D4D4"},
+    {SCE_SH_IDENTIFIER, "editor.foreground", "#D4D4D4"},
+};
+
+// CMake（lmCmake）：命令取 keyword，变量取 variable。
+constexpr StyleRule kCmakeStyles[] = {
+    {SCE_CMAKE_COMMENT, "comment", "#6A9955"},     {SCE_CMAKE_STRINGDQ, "string", "#CE9178"},
+    {SCE_CMAKE_STRINGLQ, "string", "#CE9178"},     {SCE_CMAKE_STRINGRQ, "string", "#CE9178"},
+    {SCE_CMAKE_COMMANDS, "keyword", "#569CD6"},    {SCE_CMAKE_PARAMETERS, "variable", "#9CDCFE"},
+    {SCE_CMAKE_VARIABLE, "variable", "#9CDCFE"},   {SCE_CMAKE_USERDEFINED, "variable", "#9CDCFE"},
+    {SCE_CMAKE_WHILEDEF, "keyword", "#569CD6"},    {SCE_CMAKE_FOREACHDEF, "keyword", "#569CD6"},
+    {SCE_CMAKE_IFDEFINEDEF, "keyword", "#569CD6"}, {SCE_CMAKE_MACRODEF, "function", "#DCDCAA"},
+    {SCE_CMAKE_STRINGVAR, "variable", "#9CDCFE"},  {SCE_CMAKE_NUMBER, "number", "#B5CEA8"},
+};
+
+// CSS（lmCss）
+constexpr StyleRule kCssStyles[] = {
+    {SCE_CSS_COMMENT, "comment", "#6A9955"},
+    {SCE_CSS_TAG, "type", "#4EC9B0"},
+    {SCE_CSS_CLASS, "variable", "#9CDCFE"},
+    {SCE_CSS_PSEUDOCLASS, "variable", "#9CDCFE"},
+    {SCE_CSS_ID, "variable", "#9CDCFE"},
+    {SCE_CSS_ATTRIBUTE, "variable", "#9CDCFE"},
+    {SCE_CSS_VALUE, "string", "#CE9178"},
+    {SCE_CSS_DOUBLESTRING, "string", "#CE9178"},
+    {SCE_CSS_SINGLESTRING, "string", "#CE9178"},
+    {SCE_CSS_IMPORTANT, "preprocessor", "#C586C0"},
+    {SCE_CSS_DIRECTIVE, "keyword", "#569CD6"},
+    {SCE_CSS_VARIABLE, "variable", "#9CDCFE"},
+    {SCE_CSS_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+// HTML / XML（lmHTML）
+constexpr StyleRule kHtmlStyles[] = {
+    {SCE_H_COMMENT, "comment", "#6A9955"},
+    {SCE_H_XCCOMMENT, "comment", "#6A9955"},
+    {SCE_H_TAG, "keyword", "#569CD6"},
+    {SCE_H_TAGUNKNOWN, "keyword", "#569CD6"},
+    {SCE_H_TAGEND, "keyword", "#569CD6"},
+    {SCE_H_XMLSTART, "keyword", "#569CD6"},
+    {SCE_H_XMLEND, "keyword", "#569CD6"},
+    {SCE_H_ATTRIBUTE, "variable", "#9CDCFE"},
+    {SCE_H_ATTRIBUTEUNKNOWN, "variable", "#9CDCFE"},
+    {SCE_H_NUMBER, "number", "#B5CEA8"},
+    {SCE_H_DOUBLESTRING, "string", "#CE9178"},
+    {SCE_H_SINGLESTRING, "string", "#CE9178"},
+    {SCE_H_VALUE, "string", "#CE9178"},
+    {SCE_H_ENTITY, "preprocessor", "#C586C0"},
+    {SCE_H_OTHER, "editor.foreground", "#D4D4D4"},
+};
+
+// SQL（lmSQL）
+constexpr StyleRule kSqlStyles[] = {
+    {SCE_SQL_COMMENT, "comment", "#6A9955"},
+    {SCE_SQL_COMMENTLINE, "comment", "#6A9955"},
+    {SCE_SQL_COMMENTDOC, "comment", "#6A9955"},
+    {SCE_SQL_COMMENTLINEDOC, "comment", "#6A9955"},
+    {SCE_SQL_NUMBER, "number", "#B5CEA8"},
+    {SCE_SQL_WORD, "keyword", "#569CD6"},
+    {SCE_SQL_WORD2, "keyword", "#569CD6"},
+    {SCE_SQL_STRING, "string", "#CE9178"},
+    {SCE_SQL_CHARACTER, "string", "#CE9178"},
+    {SCE_SQL_QUOTEDIDENTIFIER, "variable", "#9CDCFE"},
+    {SCE_SQL_OPERATOR, "editor.foreground", "#D4D4D4"},
+    {SCE_SQL_IDENTIFIER, "editor.foreground", "#D4D4D4"},
+};
+
+// INI / properties（lmConf）
+constexpr StyleRule kConfStyles[] = {
+    {SCE_CONF_COMMENT, "comment", "#6A9955"},    {SCE_CONF_NUMBER, "number", "#B5CEA8"},
+    {SCE_CONF_STRING, "string", "#CE9178"},      {SCE_CONF_IDENTIFIER, "variable", "#9CDCFE"},
+    {SCE_CONF_PARAMETER, "variable", "#9CDCFE"}, {SCE_CONF_DIRECTIVE, "keyword", "#569CD6"},
+    {SCE_CONF_EXTENSION, "type", "#4EC9B0"},     {SCE_CONF_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+// Makefile（lmMake）
+constexpr StyleRule kMakeStyles[] = {
+    {SCE_MAKE_COMMENT, "comment", "#6A9955"},
+    {SCE_MAKE_PREPROCESSOR, "keyword", "#569CD6"},
+    {SCE_MAKE_IDENTIFIER, "variable", "#9CDCFE"},
+    {SCE_MAKE_TARGET, "function", "#DCDCAA"},
+    {SCE_MAKE_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+// Diff / patch（lmDiff）：删除行红、新增行绿，取错误色与注释色。
+constexpr StyleRule kDiffStyles[] = {
+    {SCE_DIFF_COMMENT, "comment", "#6A9955"},
+    {SCE_DIFF_COMMAND, "keyword", "#569CD6"},
+    {SCE_DIFF_HEADER, "preprocessor", "#C586C0"},
+    {SCE_DIFF_POSITION, "variable", "#9CDCFE"},
+    {SCE_DIFF_DELETED, "editorError.foreground", "#F44747"},
+    {SCE_DIFF_ADDED, "comment", "#6A9955"},
+    {SCE_DIFF_CHANGED, "number", "#B5CEA8"},
+    {SCE_DIFF_PATCH_ADD, "comment", "#6A9955"},
+    {SCE_DIFF_PATCH_DELETE, "editorError.foreground", "#F44747"},
+};
+
+// Batch（lmBatch）
+constexpr StyleRule kBatchStyles[] = {
+    {SCE_BAT_COMMENT, "comment", "#6A9955"},     {SCE_BAT_WORD, "keyword", "#569CD6"},
+    {SCE_BAT_COMMAND, "keyword", "#569CD6"},     {SCE_BAT_LABEL, "preprocessor", "#C586C0"},
+    {SCE_BAT_IDENTIFIER, "variable", "#9CDCFE"}, {SCE_BAT_OPERATOR, "editor.foreground", "#D4D4D4"},
+};
+
+struct StyleTable
+{
+    const StyleRule *rules;
+    int count;
+};
+
+template <size_t N> constexpr StyleTable tableOf(const StyleRule (&rules)[N]) { return {rules, static_cast<int>(N)}; }
+
+// languageId → 配色表。一个语言 id 可映射到共享同一 lexer 的表。
+// 返回 nullptr 表（count=0）时无语义着色，全部走 STYLE_DEFAULT。
+StyleTable styleTableFor(const QString &languageId)
+{
+    // 用 QLatin1String 与 QString 比较（复用 QString::operator==(QLatin1String)），
+    // 不构造临时 QByteArray 后取 constData（那会在分号处悬垂）。
+    if (languageId == QLatin1String("lua"))
+        return tableOf(kLuaStyles);
+    if (languageId == QLatin1String("python"))
+        return tableOf(kPythonStyles);
+    if (languageId == QLatin1String("c") || languageId == QLatin1String("cpp") || languageId == QLatin1String("csharp"))
+        return tableOf(kCppStyles);
+    if (languageId == QLatin1String("json") || languageId == QLatin1String("jsonc"))
+        return tableOf(kJsonStyles);
+    if (languageId == QLatin1String("yaml"))
+        return tableOf(kYamlStyles);
+    if (languageId == QLatin1String("markdown"))
+        return tableOf(kMarkdownStyles);
+    if (languageId == QLatin1String("shellscript") || languageId == QLatin1String("bash"))
+        return tableOf(kBashStyles);
+    if (languageId == QLatin1String("cmake"))
+        return tableOf(kCmakeStyles);
+    if (languageId == QLatin1String("css") || languageId == QLatin1String("scss") ||
+        languageId == QLatin1String("less"))
+        return tableOf(kCssStyles);
+    if (languageId == QLatin1String("html") || languageId == QLatin1String("xml") || languageId == QLatin1String("php"))
+        return tableOf(kHtmlStyles);
+    if (languageId == QLatin1String("sql"))
+        return tableOf(kSqlStyles);
+    if (languageId == QLatin1String("ini") || languageId == QLatin1String("properties"))
+        return tableOf(kConfStyles);
+    if (languageId == QLatin1String("makefile"))
+        return tableOf(kMakeStyles);
+    if (languageId == QLatin1String("diff"))
+        return tableOf(kDiffStyles);
+    if (languageId == QLatin1String("bat"))
+        return tableOf(kBatchStyles);
+    return {nullptr, 0};
+}
 
 // 折叠标记共 7 个槽位（展开/收起/子层/尾部/中间尾/中部/末尾）。
 // 用 Scintilla 标准符号，颜色在 applyTheme 里随主题设置。
@@ -110,13 +351,21 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                                              const nextpilot::plotscope::workbench::IResourceEditorInput &ref,
                                              QWidget *parent,
                                              nextpilot::plotscope::workbench::IStatusbarService *statusbar,
-                                             nextpilot::plotscope::workbench::ILanguageService *languages)
-    : ScintillaEditBase(parent), m_ref(ref), m_theme(theme), m_statusbar(statusbar), m_languages(languages)
+                                             nextpilot::plotscope::workbench::ILanguageService *languages,
+                                             nextpilot::plotscope::workbench::IConfigurationService *configuration)
+    : ScintillaEditBase(parent), m_ref(ref), m_theme(theme), m_statusbar(statusbar), m_languages(languages),
+      m_configuration(configuration)
 {
+    // 契约对象先就位：后续装载内容触发的脏回调/版本递增都要用到 model。
+    m_textModel = std::make_unique<ScintillaTextModel>(this);
+    m_viewModel = std::make_unique<ScintillaViewModel>(this, m_textModel.get());
     // UTF-8 文档；缩进用空格，符合 Lua/Python 习惯。
     send(SCI_SETCODEPAGE, SC_CP_UTF8);
     send(SCI_SETTABWIDTH, 4);
     send(SCI_SETUSETABS, 0);
+    // EOL 模式与 m_eol（默认 LF）保持一致：Scintilla 平台默认在 Windows 是 CRLF，
+    // 不显式设置会导致 m_eol 声称 LF、实际键入 CRLF 的平台偏差（对位 VSCode model 默认 LF）。
+    send(SCI_SETEOLMODE, static_cast<uptr_t>(SC_EOL_LF));
     send(SCI_SETINDENT, 4);
     send(SCI_SETFOLDFLAGS, SC_FOLDFLAG_LINEBEFORE_EXPANDED | SC_FOLDFLAG_LINEAFTER_EXPANDED);
 
@@ -164,12 +413,96 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
         updateCursorStatus();
     });
 
+    // minimap（对位 VSCode editor/minimap）：文档编辑/滚动时刷新缩略图与视口框。
+    // QPointer 保护析构期信号；走 scheduleRefresh() 合并到每帧一次，逐键输入不卡。
+    connect(this, &ScintillaEditBase::modified, this,
+            [this](Scintilla::ModificationFlags type, Scintilla::Position, Scintilla::Position, Scintilla::Position,
+                   const QByteArray &, Scintilla::Line, Scintilla::FoldLevel, Scintilla::FoldLevel) {
+                // SCN_MODIFIED 也带样式/折叠级别/变更历史等非内容改动；基准 onDidChangeContent 只认内容改动。
+                const auto flags = static_cast<int>(type);
+                const bool contentChanged = (flags & static_cast<int>(Scintilla::ModificationFlags::InsertText)) != 0 ||
+                                            (flags & static_cast<int>(Scintilla::ModificationFlags::DeleteText)) != 0;
+                if (!contentChanged)
+                {
+                    if (m_minimap)
+                        m_minimap->scheduleRefresh();
+                    return;
+                }
+                // 内容代际递增（对位 ITextModel.getVersionId 的单调语义）。
+                if (m_textModel)
+                    m_textModel->bumpVersion();
+                // 对位 ITextModel.onDidChangeContent：逐次通知模型持有者（多视图同步按次更新）。
+                // 装载/同步写入不是用户编辑（基准里视图是模型镜像，写视图不回灌模型），按 m_internalUpdate 抑制。
+                if (!m_internalUpdate && m_contentChangedCallback)
+                    m_contentChangedCallback();
+                if (m_minimap)
+                    m_minimap->scheduleRefresh();
+            });
+    connect(this, &ScintillaEditBase::verticalScrolled, this, [this]() {
+        if (m_minimap)
+            m_minimap->scheduleRefresh();
+    });
+    // 首屏就位：applyTheme 已设好各 style 前景色，minimap 首次绘制能取到正确配色。
+    syncMinimap();
+
     // 状态栏 Ln/Col（对位 VSCode 光标位置项）：条目由 ScintillaEditorContribution 声明式注册一次，
     // 这里只推运行态文案（updateEntry 只更新 m_specs 中已声明条目），不逐 widget addEntry 累积同 id。
     updateCursorStatus();
 
     // 文件外部变更监听（对位 VSCode TextFileEditor.onDidFilesChange）：提示用户文件已变更。
     installFileWatch();
+
+    // minimap 配置接线（对位 VSCode editor.minimap.*）：读取设置并订阅运行期变更。
+    applyMinimapConfig();
+    if (m_configuration)
+        m_configSubscription =
+            m_configuration->onDidChangeConfiguration([this](const workbench::ConfigurationChangeEvent &event) {
+                if (event.affectsConfiguration(QStringLiteral("editor.minimap")))
+                    applyMinimapConfig();
+            });
+}
+
+void ScintillaEditorWidget::applyMinimapConfig()
+{
+    // 对位 VSCode IEditorMinimapOptions 默认值：enabled=true / size=proportional /
+    // showSlider=mouseover / renderCharacters=true / maxColumn=120。
+    bool enabled = true;
+    bool renderCharacters = true;
+    bool sliderMouseOver = true;
+    int maxColumn = 120;
+    ScintillaMinimap::Size minimapSize = ScintillaMinimap::Size::Proportional;
+    if (m_configuration)
+    {
+        const auto get = [this](const char *key) { return m_configuration->getValue(QString::fromLatin1(key)); };
+        const QJsonValue ev = get("editor.minimap.enabled");
+        if (ev.isBool())
+            enabled = ev.toBool();
+        const QJsonValue rv = get("editor.minimap.renderCharacters");
+        if (rv.isBool())
+            renderCharacters = rv.toBool();
+        const QString slider = get("editor.minimap.showSlider").toString(QStringLiteral("mouseover"));
+        sliderMouseOver = slider != QLatin1String("always");
+        const QJsonValue cv = get("editor.minimap.maxColumn");
+        if (cv.isDouble() && cv.toInt() > 0)
+            maxColumn = cv.toInt();
+        // 对位基准 IEditorMinimapOptions.size（默认 'proportional'）。
+        const QString size = get("editor.minimap.size").toString(QStringLiteral("proportional"));
+        if (size == QLatin1String("fill"))
+            minimapSize = ScintillaMinimap::Size::Fill;
+        else if (size == QLatin1String("fit"))
+            minimapSize = ScintillaMinimap::Size::Fit;
+    }
+    m_minimapRenderCharacters = renderCharacters;
+    m_minimapSliderMouseOver = sliderMouseOver;
+    m_minimapMaxColumn = maxColumn;
+    setMinimapEnabled(enabled); // enabled 变化会触发 syncMinimap 懒创建
+    if (m_minimap)
+    {
+        m_minimap->setRenderCharacters(renderCharacters);
+        m_minimap->setShowSliderMouseOver(sliderMouseOver);
+        m_minimap->setMaxColumn(maxColumn);
+        m_minimap->setSize(minimapSize);
+    }
 }
 
 void ScintillaEditorWidget::setFileService(files::IFileService *service)
@@ -218,7 +551,7 @@ ScintillaEditorWidget::~ScintillaEditorWidget()
 void ScintillaEditorWidget::configureLexer(const QString &firstLine)
 {
     // languageId 由 ILanguageService 判（contributes.languages → files.associations 覆盖 →
-    // firstLine 内容嗅探 → plaintext），本 widget 不再自猜后缀（W50-5）。
+    // firstLine 内容嗅探 → plaintext），本 widget 不自猜后缀。
     // 语言未注册时按纯文本显示。
     m_languageId =
         m_languages ? m_languages->guessLanguageIdByFilepathOrFirstLine(m_ref.resource, firstLine) : QString();
@@ -303,6 +636,34 @@ int ScintillaEditorWidget::currentLine() const
     return static_cast<int>(send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(pos))) + 1;
 }
 
+int ScintillaEditorWidget::currentColumn() const
+{
+    // 对位 getStatusbarColumn（codeEditorWidget.ts:652 → CursorColumns.toStatusbarColumn）：
+    // 状态栏列按制表宽度折算，而非裸字符列。取当前行的前缀（行首到光标），逐字符累加：
+    // tab 补到下一个 tab 停靠位，其余按 1 列，结果即 1 基可见列。
+    const Scintilla::Position pos = send(SCI_GETCURRENTPOS);
+    const sptr_t line = send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(pos));
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(line));
+    QByteArray prefix(static_cast<int>(pos - lineStart), Qt::Uninitialized); // 可写：SCI_GETTEXTRANGE 需 char*
+    if (pos > lineStart)
+    {
+        Sci_TextRange range{};
+        range.chrg.cpMin = static_cast<Sci_Position>(lineStart);
+        range.chrg.cpMax = static_cast<Sci_Position>(pos);
+        range.lpstrText = prefix.data(); // 局部可写缓冲，避免 const_cast（cppcoreguidelines）
+        send(SCI_GETTEXTRANGE, 0, reinterpret_cast<sptr_t>(&range));
+    }
+    int column = 1;
+    for (char c : prefix)
+    {
+        if (c == '\t')
+            column += m_tabSize - (column - 1) % m_tabSize;
+        else
+            ++column;
+    }
+    return column;
+}
+
 QList<int> ScintillaEditorWidget::selectedLines() const
 {
     // 对位 getSelections()：本仓单光标，取当前行（多光标未实现，见契约范围声明）。
@@ -358,14 +719,120 @@ void ScintillaEditorWidget::setIndentation(int tabSize, bool insertSpaces)
 
 void ScintillaEditorWidget::revealLine(int lineNumber)
 {
-    // 对位 revealLine（1 基 → Scintilla 0 基）。
-    if (lineNumber < 1)
-        return;
-    const int line = lineNumber - 1;
+    // 对位 revealLine（1 基 → Scintilla 0 基）。越界按基准夹紧：小于 1 落首行、超过末行落末行。
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    const int clamped = qBound(1, lineNumber, qMax(1, lineCount));
+    const int line = clamped - 1;
     send(SCI_GOTOLINE, static_cast<uptr_t>(line));
     setFocus();
     updateCursorStatus();
     notifyStatusChanged();
+}
+
+void ScintillaEditorWidget::revealPosition(int lineNumber, int column)
+{
+    // 对位 revealPosition（VSCode Position 行列 1 基 → Scintilla 绝对位置）：
+    // 行定位走 SCI_GOTOLINE，再按列偏移落到该行内字符位置。
+    if (lineNumber < 1)
+        return;
+    const int line = lineNumber - 1;
+    send(SCI_GOTOLINE, static_cast<uptr_t>(line));
+    if (column > 1)
+    {
+        const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(line));
+        const Scintilla::Position lineEnd = send(SCI_GETLINEENDPOSITION, static_cast<uptr_t>(line));
+        Scintilla::Position target = lineStart + static_cast<Scintilla::Position>(column - 1);
+        if (target > lineEnd)
+            target = lineEnd;
+        send(SCI_GOTOPOS, static_cast<uptr_t>(target));
+    }
+    setFocus();
+    updateCursorStatus();
+    notifyStatusChanged();
+}
+
+void ScintillaEditorWidget::trigger(const QString &source, const QString &handlerId, const QVariant &payload)
+{
+    // 对位 ICodeEditor.trigger(source, handlerId, payload)（editorCommon.ts:467）：
+    // handlerId 只认基准 Handler 值（editorCommon.ts:750），不再拿命令 id 冒充 handler。
+    // Qt 无 DOM execCommand，基准那一步在 Scintilla 的承载就是控件自身动作（SCI_CUT/SCI_PASTE），
+    // 收敛在本函数内，命令层只看契约。
+    Q_UNUSED(source);
+    if (handlerId == editor::Handler::Cut)
+        send(SCI_CUT);
+    else if (handlerId == editor::Handler::Paste)
+    {
+        // 对位 clipboard.ts:326 的 web 分支：payload 带 text 时按该文本粘贴；
+        // 无 payload 时退回控件原生粘贴（对位 execCommand('paste')）。
+        const QVariantMap map = payload.toMap();
+        const QString text = map.value(QStringLiteral("text")).toString();
+        if (!text.isEmpty())
+        {
+            const QByteArray bytes = text.toUtf8();
+            send(SCI_REPLACESEL, 0, reinterpret_cast<sptr_t>(bytes.constData()));
+        }
+        else
+            send(SCI_PASTE);
+    }
+    else if (handlerId == editor::Handler::Type)
+    {
+        // 对位 TypePayload{text}（editorCommon.ts:758）：按文本输入替换当前选区。
+        const QVariantMap map = payload.toMap();
+        const QByteArray bytes = map.value(QStringLiteral("text")).toString().toUtf8();
+        if (!bytes.isEmpty())
+            send(SCI_REPLACESEL, 0, reinterpret_cast<sptr_t>(bytes.constData()));
+    }
+    // 其余 Handler（composition 系列 / replacePreviousChar）无 Qt 承载，静默无操作。
+}
+
+editor::ITextModel *ScintillaEditorWidget::getModel() const { return m_textModel.get(); }
+
+bool ScintillaEditorWidget::hasTextFocus() const { return hasFocus(); }
+
+editor::IViewModel *ScintillaEditorWidget::_getViewModel() { return m_viewModel.get(); }
+
+editor::core::Selection ScintillaEditorWidget::getSelection() const
+{
+    // 对位 getSelection()：anchor = selectionStart，caret = position。
+    const auto anchor = lineColumnFromPosition(send(SCI_GETSELECTIONSTART));
+    const auto caret = lineColumnFromPosition(send(SCI_GETCURRENTPOS));
+    return editor::core::Selection(anchor.lineNumber, anchor.column, caret.lineNumber, caret.column);
+}
+
+void ScintillaEditorWidget::setSelection(const editor::core::Selection &selection, const QString &source)
+{
+    // 对位 setSelection(selection, source?)：两处位置都按行列换算成字节位置。
+    Q_UNUSED(source);
+    const Scintilla::Position anchor =
+        positionFromLineColumn(selection.selectionStartLineNumber(), selection.selectionStartColumn());
+    const Scintilla::Position caret =
+        positionFromLineColumn(selection.positionLineNumber(), selection.positionColumn());
+    send(SCI_SETSELECTIONSTART, static_cast<uptr_t>(anchor));
+    send(SCI_SETSELECTIONEND, static_cast<uptr_t>(caret));
+}
+
+editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(Scintilla::Position position) const
+{
+    const Scintilla::Position clamped = qBound<Scintilla::Position>(0, position, send(SCI_GETLENGTH));
+    const sptr_t line = send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(clamped));
+    const sptr_t lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(line));
+    // 列按字符计（基准列号单位），UTF-8 多字节字符占一列。
+    const sptr_t column = clamped > lineStart
+                              ? send(SCI_COUNTCHARACTERS, static_cast<uptr_t>(lineStart), static_cast<sptr_t>(clamped))
+                              : 0;
+    return editor::core::Position{static_cast<int>(line) + 1, static_cast<int>(column) + 1};
+}
+
+Scintilla::Position ScintillaEditorWidget::positionFromLineColumn(int lineNumber, int column) const
+{
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    const int line = qBound(1, lineNumber, qMax(1, lineCount)) - 1;
+    const sptr_t lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(line));
+    const sptr_t lineEnd = send(SCI_GETLINEENDPOSITION, static_cast<uptr_t>(line));
+    const int chars = qMax(0, column - 1);
+    const sptr_t position =
+        chars > 0 ? send(SCI_POSITIONRELATIVE, static_cast<uptr_t>(lineStart), static_cast<sptr_t>(chars)) : lineStart;
+    return qBound<Scintilla::Position>(lineStart, position, lineEnd);
 }
 
 void ScintillaEditorWidget::notifyStatusChanged()
@@ -373,10 +840,10 @@ void ScintillaEditorWidget::notifyStatusChanged()
     // 状态栏编辑器项以 id 更新文案（对位 editorStatus 监听 model 状态变更后 refresh）。
     if (!m_statusbar)
         return;
-    // selection 项与 cursor 项同步（editorStatus 持有 status.editor.selection，
-    // scintilla contrib 另持 editor.scintilla.cursor；两者都刷新，避免点击跳转后 Ln/Col 不同步）。
+    // 唯一的光标位置项 status.editor.selection（对位基准 editorStatus.ts 的同名项），
+    // 行列皆取真实位置：列号按 tab 宽度折算（currentColumn），不写死。
     m_statusbar->updateEntry(QStringLiteral("status.editor.selection"),
-                             QStringLiteral("Ln %1, Col 1").arg(currentLine()));
+                             QStringLiteral("Ln %1, Col %2").arg(currentLine()).arg(currentColumn()));
     m_statusbar->updateEntry(QStringLiteral("status.editor.encoding"), m_encoding);
     m_statusbar->updateEntry(QStringLiteral("status.editor.eol"),
                              m_eol == QLatin1String("\r\n") ? QStringLiteral("CRLF") : QStringLiteral("LF"));
@@ -435,6 +902,30 @@ void ScintillaEditorWidget::refreshDebugLine()
 
 void ScintillaEditorWidget::onCharAdded(int ch)
 {
+    // 括号自动闭合（对位 VSCode editor.autoClosingBrackets 的默认 languageDefined）：
+    // 输入开括号补上配对并把光标留在中间；输入闭括号且下一个字符已是同字符时只跳过。
+    // 基准该行为不做字符串/注释排除，这里保持同口径。
+    if (const char closing = autoClosingFor(ch); closing != '\0')
+    {
+        const Scintilla::Position pos = send(SCI_GETCURRENTPOS);
+        // SCI_INSERTTEXT 的 lParam 按 NUL 结尾 C 字符串读取：单 char 无结尾会读越界。
+        const char text[2] = {closing, '\0'};
+        send(SCI_INSERTTEXT, static_cast<uptr_t>(pos), reinterpret_cast<sptr_t>(text));
+        // INSERTTEXT 会把插入点移到插入文本之后，显式拉回到两侧括号之间（对位基准光标留中间）。
+        send(SCI_GOTOPOS, static_cast<uptr_t>(pos));
+        return;
+    }
+    if (ch == ')' || ch == ']' || ch == '}')
+    {
+        const Scintilla::Position pos = send(SCI_GETCURRENTPOS);
+        if (pos > 0 && send(SCI_GETCHARAT, static_cast<uptr_t>(pos)) == ch)
+        {
+            // 已存在同一闭括号：删掉刚输入的那个，光标前移到原括号之后（对位"越过"语义）。
+            send(SCI_DELETERANGE, static_cast<uptr_t>(pos - 1), 1);
+            send(SCI_GOTOPOS, static_cast<uptr_t>(pos));
+        }
+        return;
+    }
     // 智能缩进仅在回车时处理：继承上一行缩进，按语言块结构加/减一级。
     if (ch != '\n' && ch != '\r')
         return;
@@ -444,10 +935,16 @@ void ScintillaEditorWidget::onCharAdded(int ch)
         return;
     const int prevLine = line - 1;
     int indent = static_cast<int>(send(SCI_GETLINEINDENTATION, static_cast<uptr_t>(prevLine)));
-    const sptr_t prevLen = send(SCI_LINELENGTH, static_cast<uptr_t>(prevLine));
-    QByteArray prev(static_cast<int>(prevLen) + 1, '\0');
-    send(SCI_GETLINE, static_cast<uptr_t>(prevLine), reinterpret_cast<sptr_t>(prev.data()));
-    const QByteArray trimmed = prev.trimmed();
+    // 取上一行正文（不含行尾符）：SCI_GETLINE 会把 NUL 一并写入缓冲，直接用会污染 endsWith 判据。
+    const Scintilla::Position lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(prevLine));
+    const Scintilla::Position lineEnd = send(SCI_GETLINEENDPOSITION, static_cast<uptr_t>(prevLine));
+    QByteArray prev(static_cast<int>(lineEnd - lineStart) + 1, '\0');
+    Sci_TextRange prevRange{};
+    prevRange.chrg.cpMin = static_cast<Sci_Position>(lineStart);
+    prevRange.chrg.cpMax = static_cast<Sci_Position>(lineEnd);
+    prevRange.lpstrText = prev.data();
+    send(SCI_GETTEXTRANGE, 0, reinterpret_cast<sptr_t>(&prevRange));
+    const QByteArray trimmed = QByteArray(prev.constData()).trimmed();
 
     const bool python = isPython(m_languageId);
     // 上一行开启新块 → 缩进加一级：Python 以 ':' 结尾；Lua 以 then/do/function/repeat/else/elseif 结尾。
@@ -464,6 +961,48 @@ void ScintillaEditorWidget::onCharAdded(int ch)
     if (closesBlock)
         indent = qMax(0, indent - 4);
     send(SCI_SETLINEINDENTATION, static_cast<uptr_t>(line), static_cast<sptr_t>(indent));
+}
+
+void ScintillaEditorWidget::keyPressEvent(QKeyEvent *event)
+{
+    if (handleSurroundKeystroke(event))
+        return;
+    ScintillaEditBase::keyPressEvent(event);
+}
+
+bool ScintillaEditorWidget::handleSurroundKeystroke(QKeyEvent *event)
+{
+    // 只拦无修饰键（或 Shift，用于输入 ( 等）的单字符开括号；其余键交给内核。
+    if (event->modifiers() != Qt::NoModifier && event->modifiers() != Qt::ShiftModifier)
+        return false;
+    const QString text = event->text();
+    if (text.size() != 1)
+        return false;
+    const char closing = autoClosingFor(text.at(0).toLatin1());
+    if (closing == '\0')
+        return false;
+    const Scintilla::Position anchor = send(SCI_GETANCHOR);
+    const Scintilla::Position caret = send(SCI_GETCURRENTPOS);
+    if (anchor == caret)
+        return false; // 无选区：交给内核插入开括号，配对由 onCharAdded 补
+    const Scintilla::Position start = qMin(anchor, caret);
+    const Scintilla::Position end = qMax(anchor, caret);
+    // 取原文 → 用括号包裹 → 重新选中原文（对位 VSCode 的 surround 结果）。
+    QByteArray buffer(static_cast<int>(end - start) + 1, Qt::Uninitialized);
+    Sci_TextRange range{};
+    range.chrg.cpMin = static_cast<Sci_Position>(start);
+    range.chrg.cpMax = static_cast<Sci_Position>(end);
+    range.lpstrText = buffer.data();
+    send(SCI_GETTEXTRANGE, 0, reinterpret_cast<sptr_t>(&range));
+    const QString selected = QString::fromUtf8(buffer.constData());
+    if (selected.isEmpty())
+        return false;
+    const QByteArray wrapped = (QString(text.at(0)) + selected + QLatin1Char(closing)).toUtf8();
+    send(SCI_SETTARGETRANGE, static_cast<uptr_t>(start), static_cast<sptr_t>(end));
+    send(SCI_REPLACETARGET, static_cast<uptr_t>(wrapped.size()), reinterpret_cast<sptr_t>(wrapped.constData()));
+    send(SCI_SETSELECTIONSTART, static_cast<uptr_t>(start + 1));
+    send(SCI_SETSELECTIONEND, static_cast<uptr_t>(end + 1));
+    return true;
 }
 
 void ScintillaEditorWidget::onUpdateUi()
@@ -501,6 +1040,11 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_SETMARGINBACKN, 0, colorToScintilla(bg));
     send(SCI_SETMARGINBACKN, 1, colorToScintilla(bg));
     send(SCI_SETMARGINBACKN, kBreakpointMargin, colorToScintilla(bg));
+    // 行号区背景：Scintilla 的 SC_MARGIN_NUMBER 走 STYLE_LINENUMBER.back 绘制，
+    // 不读 SCI_SETMARGINBACKN（见 MarginView::PaintMargin）。必须显式设成 editor.background
+    // 才能与编辑区同底色（对齐 VSCode gutter），否则是 Scintilla 默认浅灰 #F3F3F3。
+    send(SCI_STYLESETBACK, STYLE_LINENUMBER, colorToScintilla(bg));
+    send(SCI_STYLESETFORE, STYLE_LINENUMBER, colorToScintilla(colorOr("editorLineNumber.foreground", "#858585")));
     // 断点/暂停 marker 用已登记 token：断点取错误色，暂停行取选区色。
     send(SCI_MARKERSETFORE, kBreakpointMarker, colorToScintilla(colorOr("editorError.foreground", "#F44747")));
     send(SCI_MARKERSETBACK, kBreakpointMarker, colorToScintilla(bg));
@@ -521,22 +1065,25 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_SETCARETLINEVISIBLE, 1);
     send(SCI_SETCARETLINEBACK, colorToScintilla(colorOr("editor.lineHighlightBackground", "#2A2A2A")));
 
-    const StyleRule *table = isPython(m_languageId) ? kPythonStyles : kLuaStyles;
-    const int count = isPython(m_languageId) ? static_cast<int>(sizeof(kPythonStyles) / sizeof(StyleRule))
-                                             : static_cast<int>(sizeof(kLuaStyles) / sizeof(StyleRule));
-    for (int i = 0; i < count; ++i)
-        send(SCI_STYLESETFORE, table[i].style, colorToScintilla(colorOr(table[i].token, table[i].fallback)));
+    // 按 languageId 取该 lexer 的配色表（VSCode Dark+ 语义色，随主题切换）。
+    const StyleTable styleTable = styleTableFor(m_languageId);
+    for (int i = 0; i < styleTable.count; ++i)
+    {
+        const StyleRule &rule = styleTable.rules[i];
+        send(SCI_STYLESETFORE, rule.style, colorToScintilla(colorOr(rule.token, rule.fallback)));
+    }
+    // 主题切换后 minimap 的 style 色缓存失效，下一帧重建（P0-1：底色取 BACK 不取 FORE）。
+    if (m_minimap)
+        m_minimap->invalidateStyleColors();
 }
 
 void ScintillaEditorWidget::updateCursorStatus()
 {
     if (!m_statusbar)
         return;
-    const Scintilla::Position pos = send(SCI_GETCURRENTPOS);
-    const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(pos))) + 1;
-    const int col = static_cast<int>(send(SCI_GETCOLUMN, static_cast<uptr_t>(pos))) + 1;
-    m_statusbar->updateEntry(QStringLiteral("editor.scintilla.cursor"),
-                             QStringLiteral("Ln %1, Col %2").arg(line).arg(col));
+    // 光标行列只推基准同名项 status.editor.selection；不再维护自创的 editor.scintilla.cursor。
+    m_statusbar->updateEntry(QStringLiteral("status.editor.selection"),
+                             QStringLiteral("Ln %1, Col %2").arg(currentLine()).arg(currentColumn()));
 }
 
 void ScintillaEditorWidget::onFileChanged(const QString &path)
@@ -667,12 +1214,15 @@ QByteArray ScintillaEditorWidget::content()
 void ScintillaEditorWidget::applyModelText(const QByteArray &text)
 {
     // SCI_SETTEXT 会改保存点；先灌文本再置保存点，避免把"载入模型"误判为脏。
+    // 期间置 m_internalUpdate：装载文本是模型 → 视图的单向写入，不能回调内容变更（否则把旧内容回灌模型）。
+    m_internalUpdate = true;
     send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(text.constData()));
     send(SCI_SETSAVEPOINT);
+    m_internalUpdate = false;
     markDirty(false);
 }
 
-ScintillaEditorWidget::Selection ScintillaEditorWidget::selection() const
+ScintillaEditorWidget::ByteSelection ScintillaEditorWidget::byteSelection() const
 {
     // 对位 QTextCursor 的选区两端（start/end）：保留两处位置，保持一致。
     const Scintilla::Position start = send(SCI_GETSELECTIONSTART);
@@ -680,7 +1230,7 @@ ScintillaEditorWidget::Selection ScintillaEditorWidget::selection() const
     return {start, end};
 }
 
-void ScintillaEditorWidget::setSelection(Selection sel)
+void ScintillaEditorWidget::setByteSelection(ByteSelection sel)
 {
     const sptr_t length = send(SCI_GETLENGTH);
     const Scintilla::Position start = qMin(sel.anchor, length);
@@ -694,14 +1244,24 @@ void ScintillaEditorWidget::replaceContentPreservingUndo(const QByteArray &text)
     // 对位 QTextCursor 局部替换保留 undo 栈：整段设为 target 后 REPLACETARGET。
     // SCI_SETTEXT 会清空 undo 栈，跨视图同步不能用它，否则其它视图的历史被抹掉。
     const sptr_t length = send(SCI_GETLENGTH);
+    // 同步写入同理：这是模型 → 视图的镜像，不回灌模型。
+    m_internalUpdate = true;
     send(SCI_SETTARGETRANGE, 0, static_cast<sptr_t>(length));
     sends(SCI_REPLACETARGET, static_cast<uptr_t>(text.size()), text.constData());
+    m_internalUpdate = false;
 }
 
 void ScintillaEditorWidget::markSaved()
 {
     send(SCI_SETSAVEPOINT);
     markDirty(false);
+}
+
+void ScintillaEditorWidget::markUnsaved()
+{
+    // 崩溃恢复回填：文本由模型单向写入（replaceContentPreservingUndo 不动保存点），这里显式
+    // 呈现未保存态。对位基准 workingCopy.resolve 后 working copy 处于 dirty。
+    markDirty(true);
 }
 
 bool ScintillaEditorWidget::isWordWrap() const { return send(SCI_GETWRAPMODE) != SC_WRAP_NONE; }
@@ -720,6 +1280,77 @@ ScintillaEditorWidget *ScintillaEditorWidget::fromFocus(QWidget *focus)
         if (auto *editor = dynamic_cast<ScintillaEditorWidget *>(w))
             return editor;
     return nullptr;
+}
+
+// ---- minimap（对位 VSCode editor/minimap.enabled）----
+
+void ScintillaEditorWidget::syncMinimap()
+{
+    // 右侧留出 minimap 宽度（文本不钻到 minimap 底下）。禁用时收回 margin。
+    constexpr int kMinimapWidth = 96;
+    send(SCI_SETMARGINRIGHT, static_cast<uptr_t>(m_minimapEnabled ? kMinimapWidth + 4 : 0));
+
+    if (!m_minimapEnabled)
+    {
+        if (m_minimap)
+            m_minimap->hide();
+        return;
+    }
+    if (!m_minimap)
+    {
+        m_minimap = new ScintillaMinimap(this, this);
+        // 懒创建时把已读到的 editor.minimap.* 配置推给新实例（顺序无关：setter 各自 update）。
+        m_minimap->setRenderCharacters(m_minimapRenderCharacters);
+        m_minimap->setShowSliderMouseOver(m_minimapSliderMouseOver);
+        m_minimap->setMaxColumn(m_minimapMaxColumn);
+    }
+    // 停靠在文本区右侧（viewport 右缘）；QAbstractScrollArea 的子控件坐标相对 viewport 之外的
+    // 整个 widget，故用 width()/height() 定位到最右。
+    m_minimap->setGeometry(width() - kMinimapWidth, 0, kMinimapWidth, height());
+    m_minimap->raise();
+    m_minimap->show();
+    m_minimap->update();
+}
+
+void ScintillaEditorWidget::setMinimapEnabled(bool enabled)
+{
+    if (m_minimapEnabled == enabled)
+        return;
+    m_minimapEnabled = enabled;
+    syncMinimap();
+}
+
+bool ScintillaEditorWidget::isMinimapEnabled() const { return m_minimapEnabled; }
+
+void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
+{
+    ScintillaEditBase::resizeEvent(event);
+    syncMinimap();
+}
+
+void ScintillaEditorWidget::showEditorContextMenu(const QPoint &screenPos)
+{
+    // 对位 VSCode editor.onContextMenu（codeEditorWidget.ts:179/1986）+ 基准
+    // contextmenu.ts:81 的 _onContextMenu：右键先聚焦本编辑器，再交给工作台
+    // 按 MenuId.EditorContext 弹菜单，使撤销/重做/剪贴/全选作用于本编辑器。
+    if (m_contextMenuHandler)
+    {
+        setFocus();
+        m_contextMenuHandler(screenPos);
+    }
+}
+
+void ScintillaEditorWidget::contextMenuEvent(QContextMenuEvent *event)
+{
+    // 有 handler 时走工作台菜单（对位基准 ContextMenuController.showContextMenu），
+    // 并接受事件避免再弹 Scintilla 原生菜单；无 handler 回退原生右键（兜底）。
+    if (m_contextMenuHandler)
+    {
+        showEditorContextMenu(event->globalPos());
+        event->accept();
+        return;
+    }
+    ScintillaEditBase::contextMenuEvent(event);
 }
 
 QString ScintillaEditorWidget::selectedText() const

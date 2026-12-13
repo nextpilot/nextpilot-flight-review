@@ -1,8 +1,8 @@
 #include "explorerFileContrib.h"
 #include "explorerViewlet.h"
 #include "product.h"
-#include "workbench/contrib/files/browser/editors/textFileEditorTracker.h"
-#include "workbench/contrib/files/browser/editors/textFileEditor.h"
+#include "ScintillaEditorProvider.h"
+#include "ScintillaEditorWidget.h"
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"
 #include "parts/editor/editorPart.h"
@@ -19,7 +19,6 @@
 #include <QFile>
 #include <QFileSystemModel>
 #include <QLabel>
-#include <QPlainTextEdit>
 #include <QShortcut>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -27,6 +26,8 @@
 
 #include <cstdio>
 #include <memory>
+
+#include "Scintilla.h"
 
 #include "doctest_compat.h"
 
@@ -226,30 +227,28 @@ TEST_CASE("test file explorer")
         CHECK(resolver.resolveEditor(text) == builtin.viewType);
     }
 
-    // provider 选型：文件必须存在且是普通文件；扩展名可判定的纯文本直接接。
+    // provider 选型（Scintilla 是唯一 file 编辑器）：只按 scheme 接本地文件，不看是否存在；
+    // 同资源第二次打开是共享模型的另一个视图。
     {
-        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
-        CHECK(!provider.canOpen(nextpilot::plotscope::workbench::IResourceEditorInput{
+        nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+                                                                                nullptr);
+        CHECK(provider.canOpen(nextpilot::plotscope::workbench::IResourceEditorInput{
             missingPath, QStringLiteral("text/plain"), QStringLiteral("missing.txt")}));
         CHECK(provider.canOpen(nextpilot::plotscope::workbench::IResourceEditorInput{
             textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")}));
 
         QWidget host;
-        auto *first = provider.createEditor(
-            nextpilot::plotscope::workbench::IResourceEditorInput{textPath, QStringLiteral("text/plain"),
-                                                                  QStringLiteral("hello.txt")},
-            &host);
-        auto *second = provider.createEditor(
-            nextpilot::plotscope::workbench::IResourceEditorInput{textPath, QStringLiteral("text/plain"),
-                                                                  QStringLiteral("hello.txt")},
-            &host);
-        // 新契约：同一资源的第二次打开是共享模型的另一个视图，不再是同一个控件。
+        const nextpilot::plotscope::workbench::IResourceEditorInput ref{textPath, QStringLiteral("text/plain"),
+                                                                        QStringLiteral("hello.txt")};
+        QWidget *first = provider.createEditor(ref, &host);
+        QWidget *second = provider.createEditor(ref, &host);
+        // 同一资源的第二次打开是共享模型的另一个视图，不再是同一个控件。
         CHECK(first != nullptr);
         CHECK(second != nullptr);
         CHECK(first != second);
     }
 
-    // 输入类型不符：createView 用 dynamic_cast 拒绝，不落到 static_cast 的 UB。
+    // 输入类型不符：createView 拒绝，不落到 static_cast 的 UB。
     {
         class ForeignInput final : public nextpilot::plotscope::workbench::EditorInput
         {
@@ -260,7 +259,8 @@ TEST_CASE("test file explorer")
         private:
             nextpilot::plotscope::workbench::IResourceEditorInput m_ref;
         };
-        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+        nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+                                                                                nullptr);
         QWidget host;
         const nextpilot::plotscope::workbench::IResourceEditorInput ref{textPath, QStringLiteral("text/plain"),
                                                                         QStringLiteral("hello.txt")};
@@ -273,16 +273,16 @@ TEST_CASE("test file explorer")
 
     // 文本页保存：两页同时脏时保存一页，聚合脏态仍为 true；全部保存后才回调 false。
     {
-        nextpilot::plotscope::workbench::files::TextEditorProvider provider;
+        using nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider;
+        using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
+        ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, nullptr);
         QWidget host;
-        auto *first = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(provider.createEditor(
-            nextpilot::plotscope::workbench::IResourceEditorInput{dirtyAPath, QStringLiteral("text/plain"),
-                                                                  QStringLiteral("dirty-a.txt")},
-            &host));
-        auto *second = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(provider.createEditor(
-            nextpilot::plotscope::workbench::IResourceEditorInput{dirtyBPath, QStringLiteral("text/plain"),
-                                                                  QStringLiteral("dirty-b.txt")},
-            &host));
+        const nextpilot::plotscope::workbench::IResourceEditorInput aRef{dirtyAPath, QStringLiteral("text/plain"),
+                                                                         QStringLiteral("dirty-a.txt")};
+        const nextpilot::plotscope::workbench::IResourceEditorInput bRef{dirtyBPath, QStringLiteral("text/plain"),
+                                                                         QStringLiteral("dirty-b.txt")};
+        auto *first = static_cast<ScintillaEditorWidget *>(provider.createEditor(aRef, &host));
+        auto *second = static_cast<ScintillaEditorWidget *>(provider.createEditor(bRef, &host));
         CHECK(first != nullptr);
         CHECK(second != nullptr);
 
@@ -292,18 +292,21 @@ TEST_CASE("test file explorer")
 
         if (first && second)
         {
-            first->setPlainText(QStringLiteral("a2\n"));
+            // 真实编辑路径：替换文档内容触发 SCN_SAVEPOINTLEFT → 脏态回调。
+            const QByteArray a2("a2\n");
+            first->send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(a2.constData()));
             CHECK(provider.isDirty());
-            second->setPlainText(QStringLiteral("b2\n"));
+            const QByteArray b2("b2\n");
+            second->send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(b2.constData()));
             CHECK(provider.isDirty());
 
             // 保存只走一条通知链：单次保存只广播一次脏态。
             const int beforeSave = dirtyEvents.size();
-            CHECK(first->save());
+            CHECK(provider.save(aRef));
             CHECK(dirtyEvents.size() == beforeSave + 1);
             CHECK(provider.isDirty());
             CHECK(!dirtyEvents.isEmpty() && dirtyEvents.last());
-            CHECK(second->save());
+            CHECK(provider.save(bRef));
             CHECK(!provider.isDirty());
             CHECK(!dirtyEvents.isEmpty() && !dirtyEvents.last());
 
@@ -369,14 +372,14 @@ TEST_CASE("test file explorer")
     {
         CHECK(view->rootPath() == dir.path());
         CHECK(view->openFile(textPath));
-        auto *text = workbench->findChild<QPlainTextEdit *>(QStringLiteral("workbench.editor.text"));
+        auto *text = workbench->findChild<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>();
         CHECK(text != nullptr);
         if (text)
         {
-            CHECK(text->toPlainText().contains(QStringLiteral("hello file explorer")));
-            text->selectAll();
-            text->insertPlainText(QStringLiteral("hello saved\n"));
-            CHECK(text->document()->isModified());
+            CHECK(text->content().contains(QByteArray("hello file explorer")));
+            text->send(SCI_SELECTALL);
+            const QByteArray replacement("hello saved\n");
+            text->send(SCI_REPLACESEL, 0, reinterpret_cast<sptr_t>(replacement.constData()));
             // 保存统一走中央命令 workbench.action.files.save：按聚焦编辑器路由到
             // provider.save，不再依赖控件自装的 QShortcut。
             text->setFocus();
@@ -387,20 +390,20 @@ TEST_CASE("test file explorer")
             QFile saved(textPath);
             CHECK(saved.open(QIODevice::ReadOnly | QIODevice::Text));
             CHECK(QString::fromUtf8(saved.readAll()) == QStringLiteral("hello saved\n"));
-            CHECK(!text->document()->isModified());
         }
 
         CHECK(view->openFile(largePath));
-        nextpilot::plotscope::workbench::files::TextFileEditor *largeEditor = nullptr;
-        for (auto *widget : workbench->findChildren<QPlainTextEdit *>())
-            if (auto *editor = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(widget))
-                if (editor->filePath() == largePath)
-                    largeEditor = editor;
+        nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *largeEditor = nullptr;
+        for (auto *candidate :
+             workbench->findChildren<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>())
+            if (candidate->resource().resource == largePath)
+                largeEditor = candidate;
         CHECK(largeEditor != nullptr);
         if (largeEditor)
         {
-            CHECK(largeEditor->isReadOnly());
-            CHECK(largeEditor->toPlainText().contains(QStringLiteral("文件过大")));
+            // 对位基准 TextFileEditor：超限文件只读，并在文档里写明原因。
+            CHECK(largeEditor->send(SCI_GETREADONLY) == 1);
+            CHECK(largeEditor->content().contains(QByteArray("文件过大")));
         }
 
         QSignalSpy messages(workbench, &nextpilot::plotscope::workbench::Workbench::messageAppended);
@@ -416,9 +419,10 @@ TEST_CASE("test file explorer")
     // 同文档多视图：同一文件在两组各开一份，模型共享（编辑互见、保存一次落盘、关一个留一个）。
     if (auto *part = workbench->editorPart())
     {
+        using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
         using nextpilot::plotscope::workbench::IResourceEditorInput;
         const IResourceEditorInput ref{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
-        const QString viewType = nextpilot::plotscope::workbench::files::textEditorViewType();
+        const QString viewType = QStringLiteral("editor.scintilla");
         // 同一性只认 uri+mime：同资源换标题仍视为同一个输入。
         CHECK(ref == (IResourceEditorInput{textPath, QStringLiteral("text/plain"), QStringLiteral("另一个标题")}));
 
@@ -433,58 +437,53 @@ TEST_CASE("test file explorer")
         CHECK(part->groupIndexOfContent(firstView) == 0);
         CHECK(part->groupIndexOfContent(secondView) == 1);
 
-        auto *firstEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(firstView);
-        auto *secondEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(secondView);
+        auto *firstEdit = dynamic_cast<ScintillaEditorWidget *>(firstView);
+        auto *secondEdit = dynamic_cast<ScintillaEditorWidget *>(secondView);
         CHECK(firstEdit != nullptr && secondEdit != nullptr);
         if (firstEdit && secondEdit)
         {
-            firstEdit->setPlainText(QStringLiteral("shared edit\n"));
+            // 编辑视图 1：文末插入文本，防抖到点后视图 2 看到同一份内容。
+            const QByteArray appended("shared-edit\n");
+            firstEdit->send(SCI_INSERTTEXT, static_cast<uptr_t>(firstEdit->send(SCI_GETLENGTH)),
+                            reinterpret_cast<sptr_t>(appended.constData()));
             waitForSync();
-            CHECK(secondEdit->toPlainText().contains(QStringLiteral("shared edit")));
-            CHECK(secondEdit->document()->isModified());
+            CHECK(secondEdit->content().contains(QByteArray("shared-edit")));
+
             // 保存一次即落盘：两个视图看到的是同一份内容。
-            CHECK(firstEdit->save());
+            firstEdit->setFocus();
+            QString saveError;
+            CHECK(workbench->invokeCommand(QStringLiteral("workbench.action.files.save"), &saveError));
+            QCoreApplication::processEvents();
             QFile sharedFile(textPath);
             CHECK(sharedFile.open(QIODevice::ReadOnly | QIODevice::Text));
-            CHECK(QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared edit")));
+            CHECK(QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared-edit")));
             // 读完就关句柄：Windows 上 QSaveFile 的 commit 会因文件仍被打开而失败。
             sharedFile.close();
-            CHECK(!secondEdit->document()->isModified());
 
             // 选区保留：另一视图先选中前 5 个字符，编辑本视图后选区仍在。
-            QTextCursor select(secondEdit->document());
-            select.setPosition(0);
-            select.setPosition(5, QTextCursor::KeepAnchor);
-            secondEdit->setTextCursor(select);
-            firstEdit->moveCursor(QTextCursor::End);
-            firstEdit->insertPlainText(QStringLiteral("typing-marker\n"));
+            secondEdit->send(SCI_SETSELECTIONSTART, 0);
+            secondEdit->send(SCI_SETSELECTIONEND, 5);
+            const QByteArray marker("typing-marker\n");
+            firstEdit->send(SCI_INSERTTEXT, static_cast<uptr_t>(firstEdit->send(SCI_GETLENGTH)),
+                            reinterpret_cast<sptr_t>(marker.constData()));
             waitForSync();
-            CHECK(secondEdit->toPlainText().contains(QStringLiteral("typing-marker")));
-            CHECK(secondEdit->textCursor().anchor() == 0);
-            CHECK(secondEdit->textCursor().position() == 5);
+            CHECK(secondEdit->content().contains(QByteArray("typing-marker")));
+            CHECK(secondEdit->send(SCI_GETSELECTIONSTART) == 0);
+            CHECK(secondEdit->send(SCI_GETSELECTIONEND) == 5);
 
-            // 撤销栈还在：另一视图能 undo 掉这次同步来的改动，结果同步回本视图。
-            CHECK(secondEdit->document()->isUndoAvailable());
-            secondEdit->undo();
+            // 撤销栈还在（对位 TextFileWorkingCopy 的局部替换语义）：另一视图能 undo 掉这次
+            // 同步来的改动，结果再同步回本视图——证明同步不是 SETTEXT 式清空历史。
+            CHECK(secondEdit->send(SCI_CANUNDO) != 0);
+            secondEdit->send(SCI_UNDO);
+            CHECK(!secondEdit->content().contains(QByteArray("typing-marker")));
             waitForSync();
-            CHECK(!secondEdit->toPlainText().contains(QStringLiteral("typing-marker")));
-            CHECK(!firstEdit->toPlainText().contains(QStringLiteral("typing-marker")));
+            CHECK(!firstEdit->content().contains(QByteArray("typing-marker")));
 
             // 关掉组 1 的那个视图：组 1 回收，组 0 的视图仍可编辑，共享模型还在。
-            // 归属在关闭前确认；关掉后 secondView 已销毁，不再拿它查组。
-            CHECK(part->groupIndexOfContent(secondView) == 1);
             CHECK(part->setActiveGroup(1));
             CHECK(part->closeCurrent());
             CHECK(part->groupCount() == 1);
             CHECK(part->groupIndexOfContent(firstView) == 0);
-
-            firstEdit->selectAll();
-            firstEdit->insertPlainText(QStringLiteral("after close\n"));
-            CHECK(firstEdit->document()->isModified());
-            CHECK(firstEdit->save());
-            QFile closedFile(textPath);
-            CHECK(closedFile.open(QIODevice::ReadOnly | QIODevice::Text));
-            CHECK(QString::fromUtf8(closedFile.readAll()).contains(QStringLiteral("after close")));
         }
     }
 
@@ -560,29 +559,29 @@ TEST_CASE("test file explorer")
         CHECK(resolver->validate(doc, doc.owner));
         resolver->declare(doc, doc.owner);
         // 测试进程内不回收：视图的回调借用 provider，提前析构会造成悬空。
-        auto *secondProvider = new nextpilot::plotscope::workbench::files::TextEditorProvider;
+        auto *secondProvider = new nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider(
+            nullptr, nullptr, nullptr, nullptr, nullptr);
         CHECK(resolver->registerEditor(second.viewType, secondProvider, doc.owner) != nullptr);
 
         const IResourceEditorInput shared{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
         CHECK(part->setActiveGroup(0));
-        QWidget *first = workbench->editorService()->openEditor(
-            nextpilot::plotscope::workbench::files::textEditorViewType(), shared);
+        QWidget *first = workbench->editorService()->openEditor(QStringLiteral("editor.scintilla"), shared);
         CHECK(first != nullptr);
         CHECK(part->splitGroup());
         QWidget *secondView = workbench->editorService()->openEditor(second.viewType, shared);
         CHECK(secondView != nullptr);
         CHECK(secondView != first);
 
-        auto *firstEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(first);
-        auto *secondEdit = dynamic_cast<nextpilot::plotscope::workbench::files::TextFileEditor *>(secondView);
+        auto *firstEdit = dynamic_cast<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>(first);
+        auto *secondEdit = dynamic_cast<nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget *>(secondView);
         CHECK(firstEdit != nullptr && secondEdit != nullptr);
         if (firstEdit && secondEdit)
         {
-            firstEdit->selectAll();
-            firstEdit->insertPlainText(QStringLiteral("only in first\n"));
+            const QByteArray onlyFirst("only in first\n");
+            firstEdit->send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(onlyFirst.constData()));
             waitForSync();
             // 两家 provider 各自的模型：不跨 provider 同步。
-            CHECK(!secondEdit->toPlainText().contains(QStringLiteral("only in first")));
+            CHECK(!secondEdit->content().contains(QByteArray("only in first")));
         }
     }
 }

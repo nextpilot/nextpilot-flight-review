@@ -2,12 +2,22 @@
 # （对位基准 `vs/workbench/services/language/common/languageService.ts` 的
 #  WorkbenchLanguageService + `vs/editor/common/services/languageService.ts`）。
 #
-# 只覆盖 W50-5 需要的三件事：contributes.languages 注册、路径/首行 → languageId、
+# 只覆盖三件事：contributes.languages 注册、路径/首行 → languageId、
 # files.associations 用户关联覆盖。不引入 LSP / tokenization / diagnostics。
 # 服务在 workbench.common.main.cpp 注册（Eager，对位基准 InstantiationType.Eager）。
 add_library(ps_language_service STATIC
     languageService.cpp
     languageService.h
+    # 文档符号契约与大纲模型（对位 languages.ts 的 DocumentSymbolProvider +
+    # workbench/services/outline 的 OutlineModel）。内置 provider 在同一库内显式注册，
+    # 避免 STATIC 库的静态自注册 TU 被链接器裁剪。
+    outlineModel.cpp
+    outlineModel.h
+    documentSymbols.h
+    symbols/LineSymbolScanner.cpp
+    symbols/LineSymbolScanner.h
+    symbols/BuiltinDocumentSymbolProviders.cpp
+    symbols/BuiltinDocumentSymbolProviders.h
 )
 target_include_directories(ps_language_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # ILanguageContribution 来自 ps_contributions；IConfigurationService 契约头来自 ps_configuration。

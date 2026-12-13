@@ -46,7 +46,7 @@ IExtensionContributions settingsContributes()
     // files.associations：文件 glob → 语言 id 的用户关联（对位基准
     // files.contribution.ts:205-211 的 FILES_ASSOCIATIONS_CONFIG）。
     // 与 workbench.editorAssociations 同层声明，由 ILanguageService.updateMime() 消费：
-    // 显式关联优先于 contributes.languages 的后缀声明（W50-5 语言判定第一级）。
+    // 显式关联优先于 contributes.languages 的后缀声明（语言判定第一级）。
     {
         IConfigurationPropertySchema schema;
         schema.key = QStringLiteral("files.associations");
@@ -59,6 +59,61 @@ IExtensionContributions settingsContributes()
         node.title = QStringLiteral("文件");
         node.order = 1;
         node.properties.append(schema);
+        doc.configurations.append(node);
+    }
+
+    // editor.minimap.*：对位基准 editorOptions.ts 的 IEditorMinimapOptions 默认值
+    // （enabled=true / size=proportional / showSlider=mouseover / renderCharacters=true /
+    // maxColumn=120）。ScintillaEditorWidget 经 IConfigurationService 读取并订阅变更。
+    {
+        IConfigurationNode node;
+        node.id = QStringLiteral("editor");
+        node.title = QStringLiteral("编辑器");
+        node.order = 2;
+
+        IConfigurationPropertySchema enabled;
+        enabled.key = QStringLiteral("editor.minimap.enabled");
+        enabled.type = QStringLiteral("boolean");
+        enabled.defaultValue = true;
+        enabled.scope = QStringLiteral("window");
+        enabled.description = QStringLiteral("控制是否渲染编辑器右侧的小地图。");
+        node.properties.append(enabled);
+
+        IConfigurationPropertySchema renderChars;
+        renderChars.key = QStringLiteral("editor.minimap.renderCharacters");
+        renderChars.type = QStringLiteral("boolean");
+        renderChars.defaultValue = true;
+        renderChars.scope = QStringLiteral("window");
+        renderChars.description = QStringLiteral("在小地图中渲染实际文字，而非纯色块。");
+        node.properties.append(renderChars);
+
+        IConfigurationPropertySchema slider;
+        slider.key = QStringLiteral("editor.minimap.showSlider");
+        slider.type = QStringLiteral("string");
+        slider.defaultValue = QStringLiteral("mouseover");
+        slider.scope = QStringLiteral("window");
+        slider.enumValues = {QStringLiteral("always"), QStringLiteral("mouseover")};
+        slider.description = QStringLiteral("控制小地图视口框的显示时机。");
+        node.properties.append(slider);
+
+        // 对位基准 IEditorMinimapOptions.size：'proportional' | 'fill' | 'fit'（默认 proportional）。
+        IConfigurationPropertySchema size;
+        size.key = QStringLiteral("editor.minimap.size");
+        size.type = QStringLiteral("string");
+        size.defaultValue = QStringLiteral("proportional");
+        size.scope = QStringLiteral("window");
+        size.enumValues = {QStringLiteral("proportional"), QStringLiteral("fill"), QStringLiteral("fit")};
+        size.description = QStringLiteral("小地图的缩放方式：proportional 固定行高、fill 填满、fit 适配。");
+        node.properties.append(size);
+
+        IConfigurationPropertySchema maxColumn;
+        maxColumn.key = QStringLiteral("editor.minimap.maxColumn");
+        maxColumn.type = QStringLiteral("number");
+        maxColumn.defaultValue = 120;
+        maxColumn.scope = QStringLiteral("window");
+        maxColumn.description = QStringLiteral("限制小地图每行渲染的列数（默认 120）。");
+        node.properties.append(maxColumn);
+
         doc.configurations.append(node);
     }
 

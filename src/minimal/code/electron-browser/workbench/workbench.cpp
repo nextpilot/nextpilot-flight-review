@@ -190,7 +190,7 @@ int main(int argc, char *argv[])
     if (smoke)
     {
         std::fprintf(stderr, "[minimal-smoke] warnings=%d criticals=%d rc=%d\n", g_warnings, g_criticals, rc);
-        // 验收 18/20：空工作台冒烟必须干净——无 qFatal、无 Qt 警告、退出码 0。
+        // 空工作台冒烟必须干净——无 qFatal、无 Qt 警告、退出码 0。
         if (rc != 0 || g_criticals > 0 || g_warnings > 0)
             return 2;
     }

@@ -95,5 +95,7 @@
     <!-- 通知中心状态栏项（codicon bell / bell-dot 本仓 SVG 特例，见 themeIconRenderer.h） -->
     <file alias="bell.svg">icons/bell.svg</file>
     <file alias="bell-dot.svg">icons/bell-dot.svg</file>
+    <!-- 文件类型图标已下沉到 theme 层 resources/icons.qrc（对位 WorkbenchThemeService::fileIconFor
+         的消费层，headless 链 theme 服务时资源同样可用），见 P1-5 依赖倒置整改。 -->
   </qresource>
 </RCC>

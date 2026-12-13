@@ -85,15 +85,22 @@ LAYER_EXACT = {
     # 实现库 ps_accessibility_service 由 ^ps_[a-z]+_service$ 模式认领，这里登记契约库本体。
     "ps_accessibility": 3,
     "ps_dialogs": 3,
-    # W50-3：右键菜单宿主（contextview），与 notification/dialogs 同属 L3 工作台服务契约层。
+    # platform/clipboard：IClipboardService 契约 + Qt 承载实现（对位 clipboardService.ts）。
+    # 与 dialogs/notification 同属 platform 服务契约层；被 L3 ps_editor_scintilla 与
+    # L5 fileActions contribution 消费（Copy/Paste 命令）。
+    "ps_clipboard": 3,
+    # 右键菜单宿主（contextview），与 notification/dialogs 同属 L3 工作台服务契约层。
     "ps_contextview": 3,
     # ITextModelService 通用 resolver（对位 VSCode TextModelResolverService）：
     # workbench 服务族，注册在 workbench.common.main.cpp，领域 contrib 只注册 contentProvider。
     "ps_textmodel_resolver": 3,
-    # W50-5：ILanguageService（对位 VSCode WorkbenchLanguageService）。
+    # ILanguageService（对位 VSCode WorkbenchLanguageService）。
     # 与 textmodel_resolver 同属 workbench 服务族：注册在 workbench.common.main.cpp，
     # 被 L3 的 ps_editor_scintilla 消费。
     "ps_language_service": 3,
+    # 工作副本登记/脏态/备份恢复服务（对位 VSCode workbench/services/workingCopy）：
+    # 从 ps_workbench_browser(L5) 下沉为独立服务实现，供 L3 ps_editor_scintilla 合法调用。
+    "ps_working_copy_service": 3,
     "ps_telemetry": 3,
     "ps_workbench_browser": 5,
     "ps_workbench_theme": 3,

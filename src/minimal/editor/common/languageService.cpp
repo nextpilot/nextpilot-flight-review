@@ -180,6 +180,16 @@ QString LanguageService::getLanguageIdByLanguageName(const QString &languageName
     return QString();
 }
 
+QString LanguageService::iconForLanguage(const QString &languageId, bool dark) const
+{
+    const ILanguageContribution lang = m_languages.value(languageId);
+    if (lang.id.isEmpty())
+        return QString();
+    // 对位基准 languageExtensionPoint.icon：按当前主题取 light/dark，空则回退另一支（基准同口径）。
+    const QString icon = dark ? lang.iconDark : lang.iconLight;
+    return icon.isEmpty() ? (dark ? lang.iconLight : lang.iconDark) : icon;
+}
+
 void LanguageService::rebuildAssociations()
 {
     m_associations.clear();

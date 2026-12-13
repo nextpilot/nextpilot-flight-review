@@ -1577,7 +1577,7 @@ TEST_CASE("dataset: serviceFrom 纯契约取数（无全局回退）")
     CHECK(data::serviceFrom(empty) == nullptr);
 }
 
-TEST_CASE("dataset: data.load.pick 贡献到命令面板（GUI 导入入口可达 IL22UZ/H1）")
+TEST_CASE("dataset: data.load.pick 贡献到命令面板（GUI 导入入口可达）")
 {
     using namespace nextpilot::plotscope;
 

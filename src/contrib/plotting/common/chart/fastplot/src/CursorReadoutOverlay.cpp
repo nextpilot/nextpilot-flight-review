@@ -65,7 +65,7 @@ void CursorReadoutOverlay::paint(QPainter &painter, const OverlayContext &ctx)
     const QFontMetrics fm(f);
 
     // 竖线：固定读数用实线 accent，普通悬停用虚线灰。
-    // accent 走语义 token（验收 8）：未注入时回落历史实色 #f2b134。
+    // accent 走语义 token：未注入时回落历史实色 #f2b134。
     const QColor accent = ctx.semanticColor(QStringLiteral("charts.cursor"), QColor(QStringLiteral("#f2b134")));
     painter.setPen(m_pinned ? QPen(accent, 1.2, Qt::SolidLine)
                             : QPen(QColor(0x88, 0x88, 0x88, 0xC0), 1.0, Qt::DashLine));

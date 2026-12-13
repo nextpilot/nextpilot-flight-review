@@ -18,8 +18,7 @@ namespace nextpilot::plotscope::base {
 // 对位基准 `FuzzyScore = [score, number[] positions]`（fuzzyScorer.ts:16,155）：
 // outPositions 非 null 时填入本次匹配的 target 下标（升序），与基准 positions.reverse() 后
 // 的正序一致；不匹配时不写入（保持调用方传入值不变）。C++ 以输出参数承载基准二元组返回，
-// 调用方只关心分数时可省略（默认 nullptr）。E12 否决豁免：positions 是基准返回的一部分，
-// 不再是"空壳清零"裁剪项。
+// 调用方只关心分数时可省略（默认 nullptr）。positions 是基准返回的一部分，按 1:1 提供。
 int scoreFuzzy(const QString &target, const QString &query, const QString &queryLower, bool allowNonContiguousMatches,
                QList<int> *outPositions = nullptr);
 

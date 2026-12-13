@@ -1,0 +1,64 @@
+<RCC>
+  <!-- 文件类型图标（Seti 主题矢量重绘 light/dark）：对位 VSCode fileIconTheme + setResource。
+       归 theme 层消费 WorkbenchThemeService::fileIconFor，headless 链 theme 服务时资源同样可用。 -->
+  <qresource prefix="/icons">
+    <file alias="filetype_c_dark.svg">icons/filetype_c_dark.svg</file>
+    <file alias="filetype_c_light.svg">icons/filetype_c_light.svg</file>
+    <file alias="filetype_config_dark.svg">icons/filetype_config_dark.svg</file>
+    <file alias="filetype_config_light.svg">icons/filetype_config_light.svg</file>
+    <file alias="filetype_cpp_dark.svg">icons/filetype_cpp_dark.svg</file>
+    <file alias="filetype_cpp_light.svg">icons/filetype_cpp_light.svg</file>
+    <file alias="filetype_css_dark.svg">icons/filetype_css_dark.svg</file>
+    <file alias="filetype_css_light.svg">icons/filetype_css_light.svg</file>
+    <file alias="filetype_db_dark.svg">icons/filetype_db_dark.svg</file>
+    <file alias="filetype_db_light.svg">icons/filetype_db_light.svg</file>
+    <file alias="filetype_default_dark.svg">icons/filetype_default_dark.svg</file>
+    <file alias="filetype_default_light.svg">icons/filetype_default_light.svg</file>
+    <file alias="filetype_docker_dark.svg">icons/filetype_docker_dark.svg</file>
+    <file alias="filetype_docker_light.svg">icons/filetype_docker_light.svg</file>
+    <file alias="filetype_git_dark.svg">icons/filetype_git_dark.svg</file>
+    <file alias="filetype_git_light.svg">icons/filetype_git_light.svg</file>
+    <file alias="filetype_html_dark.svg">icons/filetype_html_dark.svg</file>
+    <file alias="filetype_html_light.svg">icons/filetype_html_light.svg</file>
+    <file alias="filetype_ignored_dark.svg">icons/filetype_ignored_dark.svg</file>
+    <file alias="filetype_ignored_light.svg">icons/filetype_ignored_light.svg</file>
+    <file alias="filetype_image_dark.svg">icons/filetype_image_dark.svg</file>
+    <file alias="filetype_image_light.svg">icons/filetype_image_light.svg</file>
+    <file alias="filetype_info_dark.svg">icons/filetype_info_dark.svg</file>
+    <file alias="filetype_info_light.svg">icons/filetype_info_light.svg</file>
+    <file alias="filetype_java_dark.svg">icons/filetype_java_dark.svg</file>
+    <file alias="filetype_java_light.svg">icons/filetype_java_light.svg</file>
+    <file alias="filetype_javascript_dark.svg">icons/filetype_javascript_dark.svg</file>
+    <file alias="filetype_javascript_light.svg">icons/filetype_javascript_light.svg</file>
+    <file alias="filetype_json_dark.svg">icons/filetype_json_dark.svg</file>
+    <file alias="filetype_json_light.svg">icons/filetype_json_light.svg</file>
+    <file alias="filetype_license_dark.svg">icons/filetype_license_dark.svg</file>
+    <file alias="filetype_license_light.svg">icons/filetype_license_light.svg</file>
+    <file alias="filetype_lua_dark.svg">icons/filetype_lua_dark.svg</file>
+    <file alias="filetype_lua_light.svg">icons/filetype_lua_light.svg</file>
+    <file alias="filetype_makefile_dark.svg">icons/filetype_makefile_dark.svg</file>
+    <file alias="filetype_makefile_light.svg">icons/filetype_makefile_light.svg</file>
+    <file alias="filetype_markdown_dark.svg">icons/filetype_markdown_dark.svg</file>
+    <file alias="filetype_markdown_light.svg">icons/filetype_markdown_light.svg</file>
+    <file alias="filetype_powershell_dark.svg">icons/filetype_powershell_dark.svg</file>
+    <file alias="filetype_powershell_light.svg">icons/filetype_powershell_light.svg</file>
+    <file alias="filetype_python_dark.svg">icons/filetype_python_dark.svg</file>
+    <file alias="filetype_python_light.svg">icons/filetype_python_light.svg</file>
+    <file alias="filetype_rust_dark.svg">icons/filetype_rust_dark.svg</file>
+    <file alias="filetype_rust_light.svg">icons/filetype_rust_light.svg</file>
+    <file alias="filetype_shell_dark.svg">icons/filetype_shell_dark.svg</file>
+    <file alias="filetype_shell_light.svg">icons/filetype_shell_light.svg</file>
+    <file alias="filetype_svg_dark.svg">icons/filetype_svg_dark.svg</file>
+    <file alias="filetype_svg_light.svg">icons/filetype_svg_light.svg</file>
+    <file alias="filetype_typescript_dark.svg">icons/filetype_typescript_dark.svg</file>
+    <file alias="filetype_typescript_light.svg">icons/filetype_typescript_light.svg</file>
+    <file alias="filetype_windows_dark.svg">icons/filetype_windows_dark.svg</file>
+    <file alias="filetype_windows_light.svg">icons/filetype_windows_light.svg</file>
+    <file alias="filetype_xml_dark.svg">icons/filetype_xml_dark.svg</file>
+    <file alias="filetype_xml_light.svg">icons/filetype_xml_light.svg</file>
+    <file alias="filetype_yml_dark.svg">icons/filetype_yml_dark.svg</file>
+    <file alias="filetype_yml_light.svg">icons/filetype_yml_light.svg</file>
+    <file alias="filetype_zip_dark.svg">icons/filetype_zip_dark.svg</file>
+    <file alias="filetype_zip_light.svg">icons/filetype_zip_light.svg</file>
+  </qresource>
+</RCC>

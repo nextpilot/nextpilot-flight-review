@@ -13,15 +13,15 @@ namespace {
 
 // 库常驻注册表：QLibrary 实例永不析构（析构才触发 unload，不析构即事实禁 dlclose）。
 // 有意泄漏的单例惯用法：函数内 static 会在进程退出时经 __cxa_atexit 析构并触发
-// dlclose（IKZ621 A2 评审阻断项），因此必须绕过退出析构——new 出去永不 delete。
-// 进程生命周期内存活是冻结契约（A2），不是泄漏。
+// dlclose，因此必须绕过退出析构——new 出去永不 delete。
+// 进程生命周期内存活是冻结契约，不是泄漏。
 QList<QSharedPointer<QLibrary>> &residentLibraries()
 {
     static QList<QSharedPointer<QLibrary>> &libs = *new QList<QSharedPointer<QLibrary>>;
     return libs;
 }
 
-// ---- 外部 vtable 数据的安全读取边界（IKZ621 评审：坏库不得挂死工作台）----
+// ---- 外部 vtable 数据的安全读取边界（坏库不得挂死工作台）----
 // next 链与 roles 数组完全来自外部 .so，可能成环/缺 NULL 结尾：
 //   - 链遍历上限 kMaxChainNodes，配合已访问集合判环；
 //   - roles 数组上限 kMaxRoles；C 字符串读取一律带长度上限（strnlen/strncmp）。
@@ -68,7 +68,7 @@ bool nodeHasRole(const ps_native_vtable_v1 *node, const QString &role)
     return false;
 }
 
-// 收集并校验整条 vtable 链（安全遍历的唯一入口，评审阻断项修复）：
+// 收集并校验整条 vtable 链（安全遍历的唯一入口）：
 //   1. 步数上限 + 已访问集合，环/超长链直接 fail-closed；
 //   2. 每个结点先读 struct_size（唯一允许在最前读的字段），确认下限后才读
 //      abi/provider_id/roles/next，避免"只有 struct_size 的截断 vtable"越界读。

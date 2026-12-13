@@ -13,8 +13,14 @@ add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaEditorWidget.h
     ${_scintilla_widget_dir}/ScintillaFindWidget.cpp
     ${_scintilla_widget_dir}/ScintillaFindWidget.h
+    ${_scintilla_widget_dir}/ScintillaMinimap.cpp
+    ${_scintilla_widget_dir}/ScintillaMinimap.h
     ${_scintilla_widget_dir}/ScintillaLexerFactory.cpp
     ${_scintilla_widget_dir}/ScintillaLexerFactory.h
+    ${_scintilla_widget_dir}/ScintillaTextModel.cpp
+    ${_scintilla_widget_dir}/ScintillaTextModel.h
+    ${_scintilla_widget_dir}/ScintillaViewModel.cpp
+    ${_scintilla_widget_dir}/ScintillaViewModel.h
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.cpp
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.h
     ${_scintilla_contrib_dir}/ScintillaEditorContribution.cpp
@@ -28,7 +34,7 @@ target_include_directories(ps_editor_scintilla PUBLIC
 target_link_libraries(ps_editor_scintilla PUBLIC
     ps_views ps_language_service ps_debug ps_statusbar ps_contributions
     ps_workbench_common ps_commands ps_instantiation ps_foundation ps_configuration
-    ps_theme ps_base_browser
+    ps_theme ps_base_browser ps_clipboard ps_working_copy_service
     scintilla::scintilla lexilla::lexilla Qt6::Widgets Qt6::Core)
 set_target_properties(ps_editor_scintilla PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 target_compile_features(ps_editor_scintilla PUBLIC cxx_std_17)

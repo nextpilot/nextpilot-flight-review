@@ -41,7 +41,6 @@ private:
     nextpilot::plotscope::workbench::IStatusbarService *m_statusbar = nullptr;
     // 语言注册面（对位 VSCode ILanguageService）：python/lua 由本贡献声明，卸载时撤销。
     nextpilot::plotscope::workbench::ILanguageService *m_languages = nullptr;
-    nextpilot::plotscope::workbench::IStatusbarEntryAccessor *m_cursorEntry = nullptr;
     std::unique_ptr<ScintillaEditorProvider> m_provider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_registration;
     // 编辑器动作命令（对位 VSCode editor.action.toggleWordWrap / actions.find / editor.action.startFindReplaceAction）。

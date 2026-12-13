@@ -21,6 +21,7 @@
 #include "platform/keybinding/common/keybindingsRegistry.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "workbench/services/layout/browser/layoutService.h"
+#include "editor/common/outlineModel.h" // OutlineModelService（@ 符号的唯一数据源）
 #include <QJsonObject>
 #include <QHash>
 #include <QStringList>
@@ -334,13 +335,13 @@ private:
     void updateCommandContext();
     QList<CommandPalette::Item> buildCommandItems();
     QList<CommandPalette::Item> buildQuickItems() const;
-    // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项（A0-M7j）。
+    // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项。
     // 只产单个候选而非按 blockCount 全量枚举，避免大文件下候选集与 UI 重建爆炸。
     QList<CommandPalette::Item> buildLineItems(const QString &query) const;
-    // "@" 符号 provider（A0-M7j）：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
+    // "@" 符号 provider：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
     // 命中项的 action 调 revealLineInCenter（对位 VSCode Go to Symbol in Editor）。
     QList<CommandPalette::Item> buildSymbolItems(const QString &query) const;
-    // "%" 文件搜索 provider（A0-M7j）：遍历 workspaceFolder，按文件名/相对路径做候选，
+    // "%" 文件搜索 provider：遍历 workspaceFolder，按文件名/相对路径做候选，
     // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
     QList<CommandPalette::Item> buildFileItems(const QString &query) const;
     // "?" 全文搜索 provider（对位 VSCode workbench.action.findInFiles / textSearch）：
@@ -359,7 +360,7 @@ private:
     nextpilot::plotscope::workbench::ViewsRegistry *m_viewsRegistry = nullptr;
     nextpilot::plotscope::workbench::ViewProviderService *m_viewProviderService = nullptr;
     nextpilot::plotscope::workbench::EditorResolverService *m_editorResolver = nullptr;
-    // W50-4：编辑器选型 QuickPick（对位基准 OpenWithEditorPicker，reopenWithEditor 与 explorer.openWith 共用选型语义）。
+    // 编辑器选型 QuickPick（对位基准 OpenWithEditorPicker，reopenWithEditor 与 explorer.openWith 共用选型语义）。
     std::unique_ptr<nextpilot::plotscope::workbench::OpenWithEditorPicker> m_openWithPicker;
     // 服务面借用指针：命令执行归 CommandService、扩展生命周期归 IExtensionService。
     nextpilot::plotscope::commands::CommandService *m_commandService = nullptr;
@@ -394,6 +395,10 @@ private:
     std::unique_ptr<IQuickAccessProvider> m_symbolsProvider;
     std::unique_ptr<IQuickAccessProvider> m_filesProvider;
     std::unique_ptr<IQuickAccessProvider> m_textSearchProvider;
+    // 大纲模型服务（对位 IOutlineModelService）："@" 符号面板只读这一份模型，壳里不再持有
+    // 任何语言语法知识（provider 归语言层 ps_language_service）。
+    // mutable：缓存可在大纲模型内懒建，buildSymbolItems 是 const 查询。
+    mutable ::nextpilot::plotscope::editor::OutlineModelService m_outlineModelService;
     // 内置 search result provider 注册句柄（对位基准 registerSearchResultProvider 的消费者）。
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_searchProviderRegistration;
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_textSearchProviderRegistration;
@@ -404,7 +409,7 @@ private:
     // workbench 侧，装配层不再各持一半）。窗口拥有，注册进服务容器后模块按名取用。
     ViewsService *m_views = nullptr;
     EditorService *m_editor = nullptr;
-    // 状态栏项控件（验收 7）：id → QLabel，按 ContributedStatus.alignment/priority 排布。
+    // 状态栏项控件：id → QLabel，按 ContributedStatus.alignment/priority 排布。
 
     // 对话框启动器（组合根注入；见 setDialogLauncher）。
     std::function<bool(const QString &)> m_dialogLauncher;

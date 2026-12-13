@@ -2,10 +2,11 @@
 
 #include <QString>
 
-// 把 vendored Lexilla 的 Lua / Python lexer 包成 Scintilla ILexer5 工厂。
-// 不编 Lexilla 上游 src/Lexilla.cxx（它静态引用全部 lexer），这里只接本产品需要的两种。
+// 把 vendored Lexilla 的 lexer 包成 Scintilla ILexer5 工厂。
+// 不编 Lexilla 上游 src/Lexilla.cxx（它静态引用全部 lexer），这里只接本产品语言集
+// （Lua/Python/C/C++/JSON/YAML/Markdown/Shell/CMake/CSS/HTML/SQL/INI/Makefile/Diff/Batch）。
 //
-// W50-5：语言判定归 ILanguageService（`contributes.languages` + `files.associations`），
+// 语言判定归 ILanguageService（`contributes.languages` + `files.associations`），
 // 本工厂只按 languageId 造 lexer，不再自按后缀猜语言（原 `languageForPath` 已删：
 // 后缀→语言的唯一事实源是 ILanguageService，Scintilla 不再自持一份）。
 

@@ -5,7 +5,7 @@
 //
 // 实现范围声明（同 debugService.h 骨架范式）：契约名/方法名逐字对齐基准；本仓无
 // URI / ITextModel / Position / Selection 全套，以字符串 uri + int 行号承载；只实现
-// IL0JGB 调试需要的方法子集，其余基准方法不注册空实现。
+// 调试接入需要的方法子集，其余基准方法不注册空实现。
 //   ICodeEditor.hasModel()                 → editorBrowser.ts:1272
 //   ICodeEditor.getModel().uri             → editorBrowser.ts:890（本仓 modelUri()）
 //   ICodeEditor.getModel().getValue()      → 本仓 modelValue()（QByteArray）
@@ -13,11 +13,16 @@
 //   ICodeEditor.getSelections()            → editorBrowser.ts:1300（本仓 selectedLines()）
 //   ICodeEditorService.getFocusedCodeEditor / getActiveCodeEditor → codeEditorService.ts:44/59
 
+#include "editor/common/core/selection.h"
+#include "editor/common/editorCommon.h"
+#include "editor/common/model.h"
+#include "editor/common/viewModel.h"
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QVariant>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -35,6 +40,9 @@ public:
     virtual QByteArray modelValue() const = 0;
     // 对位 ICodeEditor.getPosition().lineNumber：光标所在行（1 基）。
     virtual int currentLine() const = 0;
+    // 对位 ICodeEditor.getPosition().column：光标所在列（1 基）。默认 1，
+    // 不支持列的编辑器（如测试替身）退化为首列；Scintilla 覆写以承载真实状态栏列号。
+    virtual int currentColumn() const { return 1; }
     // 对位 ICodeEditor.getSelections() 各 selection 的 position.lineNumber（1 基）。
     virtual QList<int> selectedLines() const = 0;
 
@@ -56,6 +64,37 @@ public:
     virtual void setIndentation(int, bool) {}
     // gotoLine：把光标移到 1 基行号（对位 revealLine）。默认无操作。
     virtual void revealLine(int) {}
+    // 对位 ICodeEditor.revealPosition(position)：行列定位（1 基）。
+    // 默认退化为只跳行——不支持列的编辑器不会因此失效（对位基准的 revealPosition 允许列忽略）。
+    virtual void revealPosition(int lineNumber, int column)
+    {
+        (void)column;
+        revealLine(lineNumber);
+    }
+
+    // 对位 ICodeEditor.trigger(source, handlerId, payload)（editorCommon.ts:467）：
+    // 按基准 Handler 值（'cut' / 'paste' / …，editorCommon.ts:750）派发编辑器内建动作；
+    // payload 对位基准第三参（Paste 用 {text} 承载剪贴板文本）。未识别 handlerId 静默无操作，
+    // 与基准 handler 注册表查不到即返回一致。
+    virtual void trigger(const QString &source, const QString &handlerId, const QVariant &payload = QVariant())
+    {
+        (void)source;
+        (void)handlerId;
+        (void)payload;
+    }
+
+    // ---- 编辑区标准命令的契约面（对位 editorCommon.ts IEditor / editorBrowser.ts ICodeEditor）----
+    // ICodeEditor.getModel(): ITextModel | null（editorBrowser.ts:890）。
+    virtual editor::ITextModel *getModel() const { return nullptr; }
+    // IEditor.hasTextFocus(): boolean（editorCommon.ts:283）：文本区是否持键盘焦点
+    // （基准 clipboard 命令的前置守卫，区别于控件本身有无焦点）。
+    virtual bool hasTextFocus() const { return false; }
+    // ICodeEditor.getSelection(): Selection（editorBrowser.ts:1295）。
+    virtual editor::core::Selection getSelection() const { return {}; }
+    // IEditor.setSelection(selection, source?): void（editorCommon.ts:389）。
+    virtual void setSelection(const editor::core::Selection &, const QString &source = QString()) { (void)source; }
+    // ICodeEditor._getViewModel(): IViewModel（editorBrowser.ts，@internal）：命令侧视图模型入口。
+    virtual editor::IViewModel *_getViewModel() { return nullptr; }
 };
 
 // 对位 ICodeEditorService：取聚焦/激活的代码编辑器（视图层，区别于文件级 IEditorService）。

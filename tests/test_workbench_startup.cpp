@@ -79,7 +79,7 @@ TEST_CASE("test workbench startup")
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::ConfigurationService) !=
           nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::StatusbarService) != nullptr);
-    // A0-M7h：组合根必须把五个 platform 服务注册到容器，且类型化取用成功。
+    // 组合根必须把五个 platform 服务注册到容器，且类型化取用成功。
     auto *workspace = window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::WorkspaceService);
     auto *environment =
         window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::EnvironmentService);
@@ -89,7 +89,7 @@ TEST_CASE("test workbench startup")
           nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::DialogService) != nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::TelemetryService) != nullptr);
-    // A0-M7h 消费端接线证据：入口注入的工作区/扩展目录真实流进服务，被消费方按同一份事实取用。
+    // 消费端接线证据：入口注入的工作区/扩展目录真实流进服务，被消费方按同一份事实取用。
     CHECK(workspace->workspaceFolders() == QStringList{spec.workspaceFolder});
     CHECK(workspace->rootPath() == spec.workspaceFolder);
     CHECK(environment->extensionsDir() == kExtensionsRoot);

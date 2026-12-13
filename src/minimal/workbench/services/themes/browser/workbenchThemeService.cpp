@@ -5,9 +5,12 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
+#include "editor/common/languageService.h" // ILanguageService 文件图标 languageIds 兜底层
+#include "workbench/services/extensions/common/extensionContributions.h" // DatatypesRegistry 文件图标 datatype 兜底层
 
 #include <QApplication>
 #include <QDebug>
+#include <QFile>
 #include <QHash>
 #include <QList>
 #include <QStyleFactory>
@@ -216,6 +219,584 @@ QIcon WorkbenchThemeService::iconFor(const nextpilot::plotscope::base::ThemeIcon
     // （渲染件是已批准的 Qt 适配特例，见 base/browser/ui/themeIcon/themeIconRenderer.h）。
     const QString token = icon.color ? icon.color->id : QStringLiteral("foreground");
     return nextpilot::plotscope::base::renderThemeIcon(icon, themeColor(token));
+}
+
+namespace {
+// 官方 Seti 关联数据（extensions/theme-seti/icons/vs-seti-icon-theme.json @ vscode 4691025，
+// MIT，逐键照抄）。基准 fileIconThemeData 按这三张表生成 CSS 规则，同特异性下由源顺序
+// 竞争胜出：languageIds 规则 < fileExtensions 规则 < fileNames 规则；组内键序即源序。
+// 函数式等价：fileNames 精确命中 > fileExtensions（表序内后命中者优先）> languageIds。
+// 值经 iconDefinitions 的 fontCharacter 字形分组归一：同字形的 `_name`/`_name_1`/
+// `_name_light` 变体合并为规范名 `name`——即 ：/icons/filetype_<name>_light|dark.svg
+// 的资源名。本仓只内置 Seti 图标资源子集，官方命中但资源缺失的键由 fileIconFor 的
+// 存在性检查落 default，不悄悄改写官方映射。
+struct SetiAssoc
+{
+    const char *key;
+    const char *icon;
+};
+constexpr SetiAssoc kSetiFileNames[] = {
+    {"mix", "hex"},
+    {"karma.conf.js", "karma"},
+    {"karma.conf.cjs", "karma"},
+    {"karma.conf.mjs", "karma"},
+    {"karma.conf.coffee", "karma"},
+    {"readme.md", "info"},
+    {"readme.txt", "info"},
+    {"readme", "info"},
+    {"changelog.md", "clock"},
+    {"changelog.txt", "clock"},
+    {"changelog", "clock"},
+    {"changes.md", "clock"},
+    {"changes.txt", "clock"},
+    {"changes", "clock"},
+    {"version.md", "clock"},
+    {"version.txt", "clock"},
+    {"version", "clock"},
+    {"mvnw", "maven"},
+    {"pom.xml", "maven"},
+    {"tsconfig.json", "tsconfig"},
+    {"vite.config.js", "vite"},
+    {"vite.config.ts", "vite"},
+    {"vite.config.mjs", "vite"},
+    {"vite.config.mts", "vite"},
+    {"vite.config.cjs", "vite"},
+    {"vite.config.cts", "vite"},
+    {"swagger.json", "json"},
+    {"swagger.yml", "json"},
+    {"swagger.yaml", "json"},
+    {"mime.types", "config"},
+    {"jenkinsfile", "jenkins"},
+    {"babel.config.js", "babel"},
+    {"babel.config.json", "babel"},
+    {"babel.config.cjs", "babel"},
+    {"build", "bazel"},
+    {"build.bazel", "bazel"},
+    {"workspace", "bazel"},
+    {"workspace.bazel", "bazel"},
+    {"bower.json", "bower"},
+    {"docker-healthcheck", "docker"},
+    {"eslint.config.js", "eslint"},
+    {"firebase.json", "firebase"},
+    {"geckodriver", "firefox"},
+    {"gruntfile.js", "grunt"},
+    {"gruntfile.babel.js", "grunt"},
+    {"gruntfile.coffee", "grunt"},
+    {"gulpfile", "gulp"},
+    {"gulpfile.js", "gulp"},
+    {"ionic.config.json", "ionic"},
+    {"ionic.project", "ionic"},
+    {"platformio.ini", "platformio"},
+    {"rollup.config.js", "rollup"},
+    {"sass-lint.yml", "sass"},
+    {"stylelint.config.js", "stylelint"},
+    {"stylelint.config.cjs", "stylelint"},
+    {"stylelint.config.mjs", "stylelint"},
+    {"yarn.clean", "yarn"},
+    {"yarn.lock", "yarn"},
+    {"webpack.config.js", "webpack"},
+    {"webpack.config.cjs", "webpack"},
+    {"webpack.config.mjs", "webpack"},
+    {"webpack.config.ts", "webpack"},
+    {"webpack.config.build.js", "webpack"},
+    {"webpack.config.build.cjs", "webpack"},
+    {"webpack.config.build.mjs", "webpack"},
+    {"webpack.config.build.ts", "webpack"},
+    {"webpack.common.js", "webpack"},
+    {"webpack.common.cjs", "webpack"},
+    {"webpack.common.mjs", "webpack"},
+    {"webpack.common.ts", "webpack"},
+    {"webpack.dev.js", "webpack"},
+    {"webpack.dev.cjs", "webpack"},
+    {"webpack.dev.mjs", "webpack"},
+    {"webpack.dev.ts", "webpack"},
+    {"webpack.prod.js", "webpack"},
+    {"webpack.prod.cjs", "webpack"},
+    {"webpack.prod.mjs", "webpack"},
+    {"webpack.prod.ts", "webpack"},
+    {"license", "license"},
+    {"licence", "license"},
+    {"license.txt", "license"},
+    {"licence.txt", "license"},
+    {"license.md", "license"},
+    {"licence.md", "license"},
+    {"copying", "license"},
+    {"copying.txt", "license"},
+    {"copying.md", "license"},
+    {"compiling", "license"},
+    {"compiling.txt", "license"},
+    {"compiling.md", "license"},
+    {"contributing", "license"},
+    {"contributing.txt", "license"},
+    {"contributing.md", "license"},
+    {"qmakefile", "makefile"},
+    {"omakefile", "makefile"},
+    {"cmakelists.txt", "makefile"},
+    {"procfile", "heroku"},
+    {"todo", "todo"},
+    {"todo.txt", "todo"},
+    {"todo.md", "todo"},
+    {"npm-debug.log", "npm_ignored"},
+};
+
+// 官方 fileExtensions（vs-seti-icon-theme.json @ vscode 4691025，键序=源序，组内后命中者优先）
+constexpr SetiAssoc kSetiFileExtensions[] = {
+    {"bsl", "bsl"},
+    {"mdo", "mdo"},
+    {"cls", "salesforce"},
+    {"apex", "salesforce"},
+    {"asm", "asm"},
+    {"s", "asm"},
+    {"bicep", "bicep"},
+    {"bzl", "bazel"},
+    {"bazel", "bazel"},
+    {"build", "bazel"},
+    {"workspace", "bazel"},
+    {"bazelignore", "bazel"},
+    {"bazelversion", "bazel"},
+    {"h", "c"},
+    {"aspx", "html"},
+    {"ascx", "html"},
+    {"asax", "html"},
+    {"master", "html"},
+    {"hh", "cpp"},
+    {"hpp", "cpp"},
+    {"hxx", "cpp"},
+    {"h++", "cpp"},
+    {"edn", "clojure"},
+    {"cfc", "coldfusion"},
+    {"cfm", "coldfusion"},
+    {"litcoffee", "coffee"},
+    {"config", "config"},
+    {"cr", "crystal"},
+    {"ecr", "crystal_embedded"},
+    {"slang", "crystal_embedded"},
+    {"cson", "json"},
+    {"css.map", "css"},
+    {"sss", "css"},
+    {"csv", "csv"},
+    {"xls", "xls"},
+    {"xlsx", "xls"},
+    {"cuh", "cu"},
+    {"hu", "cu"},
+    {"cake", "cake"},
+    {"ctp", "cake_php"},
+    {"d", "d"},
+    {"doc", "word"},
+    {"docx", "word"},
+    {"ejs", "ejs"},
+    {"ex", "elixir"},
+    {"exs", "elixir_script"},
+    {"elm", "elm"},
+    {"ico", "favicon"},
+    {"gitconfig", "git"},
+    {"gitkeep", "git"},
+    {"gitattributes", "git"},
+    {"gitmodules", "git"},
+    {"slide", "go"},
+    {"article", "go"},
+    {"gd", "godot"},
+    {"godot", "godot"},
+    {"tres", "godot"},
+    {"tscn", "godot"},
+    {"gradle", "gradle"},
+    {"gsp", "grails"},
+    {"gql", "graphql"},
+    {"graphql", "graphql"},
+    {"graphqls", "graphql"},
+    {"hack", "hacklang"},
+    {"haml", "haml"},
+    {"hs", "haskell"},
+    {"lhs", "haskell"},
+    {"hx", "haxe"},
+    {"hxs", "haxe"},
+    {"hxp", "haxe"},
+    {"hxml", "haxe"},
+    {"jade", "jade"},
+    {"class", "java"},
+    {"classpath", "java"},
+    {"js.map", "javascript"},
+    {"cjs.map", "javascript"},
+    {"mjs.map", "javascript"},
+    {"spec.js", "javascript"},
+    {"spec.cjs", "javascript"},
+    {"spec.mjs", "javascript"},
+    {"test.js", "javascript"},
+    {"test.cjs", "javascript"},
+    {"test.mjs", "javascript"},
+    {"es", "javascript"},
+    {"es5", "javascript"},
+    {"es7", "javascript"},
+    {"jinja", "jinja"},
+    {"jinja2", "jinja"},
+    {"kt", "kotlin"},
+    {"kts", "kotlin"},
+    {"liquid", "liquid"},
+    {"ls", "livescript"},
+    {"argdown", "argdown"},
+    {"ad", "argdown"},
+    {"mustache", "mustache"},
+    {"stache", "mustache"},
+    {"nim", "nim"},
+    {"nims", "nim"},
+    {"github-issues", "github"},
+    {"ipynb", "notebook"},
+    {"njk", "nunjucks"},
+    {"nunjucks", "nunjucks"},
+    {"nunjs", "nunjucks"},
+    {"nunj", "nunjucks"},
+    {"njs", "nunjucks"},
+    {"nj", "nunjucks"},
+    {"npm-debug.log", "npm"},
+    {"npmignore", "npm"},
+    {"npmrc", "npm"},
+    {"ml", "ocaml"},
+    {"mli", "ocaml"},
+    {"cmx", "ocaml"},
+    {"cmxa", "ocaml"},
+    {"odata", "odata"},
+    {"php.inc", "php"},
+    {"pipeline", "pipeline"},
+    {"pddl", "pddl"},
+    {"plan", "plan"},
+    {"happenings", "happenings"},
+    {"prisma", "prisma"},
+    {"pp", "puppet"},
+    {"epp", "puppet"},
+    {"purs", "purescript"},
+    {"spec.jsx", "react"},
+    {"test.jsx", "react"},
+    {"cjsx", "react"},
+    {"spec.tsx", "react"},
+    {"test.tsx", "react"},
+    {"re", "reasonml"},
+    {"res", "rescript"},
+    {"resi", "rescript"},
+    {"r", "R"},
+    {"rmd", "R"},
+    {"erb", "html_erb"},
+    {"erb.html", "html_erb"},
+    {"html.erb", "html_erb"},
+    {"sass", "sass"},
+    {"springbeans", "spring"},
+    {"slim", "slim"},
+    {"smarty.tpl", "smarty"},
+    {"tpl", "smarty"},
+    {"sbt", "sbt"},
+    {"scala", "scala"},
+    {"sol", "ethereum"},
+    {"styl", "stylus"},
+    {"svelte", "svelte"},
+    {"soql", "db"},
+    {"tf", "terraform"},
+    {"tf.json", "terraform"},
+    {"tfvars", "terraform"},
+    {"tfvars.json", "terraform"},
+    {"dtx", "tex"},
+    {"ins", "tex"},
+    {"toml", "config"},
+    {"twig", "twig"},
+    {"spec.ts", "typescript"},
+    {"test.ts", "typescript"},
+    {"vala", "vala"},
+    {"vapi", "vala"},
+    {"component", "html"},
+    {"vue", "vue"},
+    {"wasm", "wasm"},
+    {"wat", "wat"},
+    {"pro", "prolog"},
+    {"zig", "zig"},
+    {"jar", "zip"},
+    {"zip", "zip"},
+    {"wgt", "wgt"},
+    {"ai", "illustrator"},
+    {"psd", "photoshop"},
+    {"pdf", "pdf"},
+    {"eot", "font"},
+    {"ttf", "font"},
+    {"woff", "font"},
+    {"woff2", "font"},
+    {"otf", "font"},
+    {"avif", "image"},
+    {"gif", "image"},
+    {"jpg", "image"},
+    {"jpeg", "image"},
+    {"png", "image"},
+    {"pxm", "image"},
+    {"svg", "svg"},
+    {"svgx", "image"},
+    {"tiff", "image"},
+    {"webp", "image"},
+    {"sublime-project", "sublime"},
+    {"sublime-workspace", "sublime"},
+    {"mov", "video"},
+    {"ogv", "video"},
+    {"webm", "video"},
+    {"avi", "video"},
+    {"mpg", "video"},
+    {"mp4", "video"},
+    {"mp3", "audio"},
+    {"ogg", "audio"},
+    {"wav", "audio"},
+    {"flac", "audio"},
+    {"3ds", "svg"},
+    {"3dm", "svg"},
+    {"stl", "svg"},
+    {"obj", "svg"},
+    {"dae", "svg"},
+    {"babelrc", "babel"},
+    {"babelrc.js", "babel"},
+    {"babelrc.cjs", "babel"},
+    {"bazelrc", "bazel"},
+    {"bowerrc", "bower"},
+    {"dockerignore", "docker"},
+    {"codeclimate.yml", "code-climate"},
+    {"eslintrc", "eslint"},
+    {"eslintrc.js", "eslint"},
+    {"eslintrc.cjs", "eslint"},
+    {"eslintrc.yaml", "eslint"},
+    {"eslintrc.yml", "eslint"},
+    {"eslintrc.json", "eslint"},
+    {"eslintignore", "eslint"},
+    {"firebaserc", "firebase"},
+    {"gitlab-ci.yml", "gitlab"},
+    {"jshintrc", "javascript"},
+    {"jscsrc", "javascript"},
+    {"stylelintrc", "stylelint"},
+    {"stylelintrc.json", "stylelint"},
+    {"stylelintrc.yaml", "stylelint"},
+    {"stylelintrc.yml", "stylelint"},
+    {"stylelintrc.js", "stylelint"},
+    {"stylelintignore", "stylelint"},
+    {"direnv", "config"},
+    {"static", "config"},
+    {"slugignore", "config"},
+    {"tmp", "clock"},
+    {"htaccess", "config"},
+    {"key", "lock"},
+    {"cert", "lock"},
+    {"cer", "lock"},
+    {"crt", "lock"},
+    {"pem", "lock"},
+    {"ds_store", "ignored"},
+};
+
+// 官方 languageIds（vs-seti-icon-theme.json @ vscode 4691025，键序=源序，组内后命中者优先）
+constexpr SetiAssoc kSetiLanguageIds[] = {
+    {"bat", "windows"},
+    {"clojure", "clojure"},
+    {"coffeescript", "coffee"},
+    {"jsonc", "json"},
+    {"json", "json"},
+    {"c", "c"},
+    {"cpp", "cpp"},
+    {"cuda-cpp", "cu"},
+    {"csharp", "c-sharp"},
+    {"css", "css"},
+    {"dart", "dart"},
+    {"dockerfile", "docker"},
+    {"dotenv", "config"},
+    {"ignore", "git"},
+    {"fsharp", "f-sharp"},
+    {"git-commit", "git"},
+    {"go", "go2"},
+    {"groovy", "grails"},
+    {"handlebars", "mustache"},
+    {"html", "html"},
+    {"properties", "config"},
+    {"java", "java"},
+    {"javascriptreact", "react"},
+    {"javascript", "javascript"},
+    {"julia", "julia"},
+    {"tex", "tex"},
+    {"latex", "tex"},
+    {"less", "less"},
+    {"lua", "lua"},
+    {"makefile", "makefile"},
+    {"markdown", "markdown"},
+    {"objective-c", "c"},
+    {"objective-cpp", "cpp"},
+    {"perl", "perl"},
+    {"php", "php"},
+    {"powershell", "powershell"},
+    {"jade", "pug"},
+    {"python", "python"},
+    {"r", "R"},
+    {"razor", "html"},
+    {"ruby", "ruby"},
+    {"rust", "rust"},
+    {"scss", "sass"},
+    {"search-result", "code-search"},
+    {"shellscript", "shell"},
+    {"sql", "db"},
+    {"swift", "swift"},
+    {"typescript", "typescript"},
+    {"typescriptreact", "react"},
+    {"xml", "xml"},
+    {"dockercompose", "docker"},
+    {"yaml", "yml"},
+    {"argdown", "argdown"},
+    {"bicep", "bicep"},
+    {"elixir", "elixir"},
+    {"elm", "elm"},
+    {"erb", "html_erb"},
+    {"github-issues", "github"},
+    {"gradle", "gradle"},
+    {"godot", "godot"},
+    {"haml", "haml"},
+    {"haskell", "haskell"},
+    {"haxe", "haxe"},
+    {"jinja", "jinja"},
+    {"kotlin", "kotlin"},
+    {"mustache", "mustache"},
+    {"nunjucks", "nunjucks"},
+    {"ocaml", "ocaml"},
+    {"rescript", "rescript"},
+    {"sass", "sass"},
+    {"stylus", "stylus"},
+    {"terraform", "terraform"},
+    {"todo", "todo"},
+    {"vala", "vala"},
+    {"vue", "vue"},
+    {"jsonl", "json"},
+    {"postcss", "css"},
+    {"django-html", "html"},
+    {"blade", "php"},
+    {"prompt", "markdown"},
+    {"instructions", "markdown"},
+    {"chatagent", "markdown"},
+    {"skill", "markdown"},
+};
+
+// fileNames 层：完整 basename 精确命中（对位 `${name}-name-file-icon`，键即 basename，
+// 基准 classSelectorPart 的空白转义不影响函数式匹配——官方键无含空格者）。
+const char *setiFileNameAssoc(const QString &name)
+{
+    for (const SetiAssoc &a : kSetiFileNames)
+        if (name == QLatin1String(a.key))
+            return a.icon;
+    return nullptr;
+}
+
+// fileExtensions 层：键必须恰好等于文件名的某个真后缀组合（不含全名），表序内后命中者优先。
+// 对位基准的复合选择器语义：key 的规则把自身全部后缀段 AND 在同一元素上
+// （`.js\.map-ext-file-icon.map-ext-file-icon.ext-file-icon.file-icon`），文件侧挂自己的
+// 全后缀组合类（getIconClasses 的 `dotSegments.slice(i).join('.')`，i>=1，不含全名）——
+// 故只有键 == 文件真后缀时才命中，键不向文件侧展开（`js.map` 文件的组合只有 `map`，
+// 不会命中 `js.map` 键，改走语言层）。同特异性规则 CSS 源顺序后者胜，逐键扫描保留最后命中。
+// 255 上限同基准（超长文件名不生成组合，避免指数展开）。
+const char *setiFileExtAssoc(const QString &name)
+{
+    if (name.length() > 255)
+        return nullptr;
+    const QStringList dotSegments = name.split(QLatin1Char('.'));
+    const char *hit = nullptr;
+    for (const SetiAssoc &a : kSetiFileExtensions)
+    {
+        for (int i = 1; i < dotSegments.size(); ++i)
+        {
+            if (dotSegments.mid(i).join(QLatin1Char('.')) == QLatin1String(a.key))
+            {
+                hit = a.icon; // 表序内后命中者优先（对位 CSS 源顺序后者胜）
+                break;
+            }
+        }
+    }
+    return hit;
+}
+
+// languageIds 覆盖层：基准把主题 languageIds 命中的语言记入 coveredLanguages，
+// 这类语言不再生成 contributes.languages[].icon 的兜底规则——即主题映射优先于语言声明图标。
+const char *setiLanguageIdAssoc(const QString &languageId)
+{
+    for (const SetiAssoc &a : kSetiLanguageIds)
+        if (languageId == QLatin1String(a.key))
+            return a.icon;
+    return nullptr;
+}
+
+} // namespace
+
+QString WorkbenchThemeService::fileIconIdFor(const QString &pathOrName, const ILanguageService *languages,
+                                             const QString &modelLanguageId, const DatatypesRegistry *datatypes)
+{
+    if (pathOrName.isEmpty())
+        return QStringLiteral("default");
+    // 只取最后一段并小写化（对位 getIconClasses 的 fileIconDirectoryRegex 取 basename +
+    // fileIconSelectorEscape 前的 toLowerCase）。
+    const QString name = pathOrName.mid(pathOrName.lastIndexOf(QLatin1Char('/')) + 1).toLower();
+
+    // 1) fileNames 层：完整 basename 精确命中（对位 `${name}-name-file-icon`，CSS 最高优先）。
+    if (const char *icon = setiFileNameAssoc(name))
+        return QString::fromLatin1(icon);
+
+    // 2) fileExtensions 层：全后缀组合 + 官方键序内后命中者优先（对位 `-ext-file-icon` 规则）。
+    if (const char *icon = setiFileExtAssoc(name))
+        return QString::fromLatin1(icon);
+
+    // 3) languageIds 层（对位 detectLanguageId + `<langId>-lang-file-icon` 规则）。
+    //    detectLanguageId：打开 model 的特定语言（非 plaintext）优先，否则按路径推断——
+    //    modelLanguageId 为空时即纯路径口径（资源管理器/未打开文件的行为）。
+    //    无语言服务时退化为只有 1)/2) 层（基准无 languageService 时同样如此）。
+    if (languages)
+    {
+        QString langId = modelLanguageId;
+        if (langId.isEmpty() || langId == QLatin1String(kPlaintextLanguageId))
+            langId = languages->guessLanguageIdByFilepathOrFirstLine(pathOrName);
+        if (!langId.isEmpty() && langId != QLatin1String(kPlaintextLanguageId))
+        {
+            // 3a) 主题 languageIds 覆盖层（基准 coveredLanguages 内：Seti 已声明的映射优先，
+            //     不再生成语言声明图标规则）。`.sh`/`.sql`/`.lua`/`.py` 等官方不在
+            //     fileExtensions 的扩展全靠此层。
+            if (const char *icon = setiLanguageIdAssoc(langId))
+                return QString::fromLatin1(icon);
+            // 3b) contributes.languages[].icon 兜底（coveredLanguages 外）。
+            //     icon 声明值约定为 seti 基础图标名（如 "python"/"config"）；空=该语言未声明。
+            const QString iconId = languages->iconForLanguage(langId, activeTheme() == theme::ColorScheme::DARK);
+            if (!iconId.isEmpty())
+                return iconId;
+        }
+    }
+    // 4) contributes.datatypes 图标层（仓内扩展点，基准无对位物）。`.csv`/`.ulg`/`.mdf4`
+    //    这类数据格式不是语言（声明归 datatypes），不进 ILanguageService；
+    //    `.csv` 官方 Seti fe 表已覆盖走 2)，其余格式仅当声明携带 icon 时在此覆盖 default。
+    if (datatypes)
+    {
+        const int dot = name.lastIndexOf(QLatin1Char('.'));
+        if (dot >= 0)
+        {
+            const QString formatId = datatypes->formatForSuffix(name.mid(dot));
+            if (!formatId.isEmpty())
+            {
+                if (const ILanguageContribution *entry = datatypes->entry(formatId))
+                {
+                    // icon 取法与 iconForLanguage 同口径：当前主题支优先，空则回退另一支。
+                    const QString primary =
+                        activeTheme() == theme::ColorScheme::DARK ? entry->iconDark : entry->iconLight;
+                    const QString other =
+                        activeTheme() == theme::ColorScheme::DARK ? entry->iconLight : entry->iconDark;
+                    if (!primary.isEmpty())
+                        return primary;
+                    if (!other.isEmpty())
+                        return other;
+                }
+            }
+        }
+    }
+    return QStringLiteral("default");
+}
+
+QIcon WorkbenchThemeService::fileIconFor(const QString &pathOrName, const ILanguageService *languages,
+                                         const QString &modelLanguageId, const DatatypesRegistry *datatypes)
+{
+    const QString id = fileIconIdFor(pathOrName, languages, modelLanguageId, datatypes);
+    const QString suffix = activeTheme() == theme::ColorScheme::DARK ? QStringLiteral("dark") : QStringLiteral("light");
+    const QString path = QStringLiteral(":/icons/filetype_%1_%2.svg").arg(id, suffix);
+    if (!QFile::exists(path))
+        return QIcon(QStringLiteral(":/icons/filetype_default_%1.svg").arg(suffix));
+    // 文件图标自带 Seti 官方配色，直接加载保留原色——不走 renderThemeIcon 的单色重着色
+    // （对位基准：文件图标主题图标的 fontColor 不被 workbench.colorCustomizations 覆盖）。
+    return QIcon(path);
 }
 
 QColor WorkbenchThemeService::resolvedColor(const QString &token)

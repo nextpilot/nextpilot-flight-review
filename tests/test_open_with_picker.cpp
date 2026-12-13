@@ -1,4 +1,4 @@
-// W50-4（IL27DI）编辑器选型入口验收：OpenWithEditorPicker。
+// 编辑器选型入口验收：OpenWithEditorPicker。
 // 对位基准 workbench/services/editor/browser/openWithEditorPicker.ts（1.148.0）。
 
 #include "workbench/services/editor/browser/openWithEditorPicker.h"

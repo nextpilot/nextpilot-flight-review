@@ -49,7 +49,7 @@ public:
     // 运行期直接声明格式（不伪装成 extension）：dataload 把 SPI parser 的格式声明
     // 投影进来，ExtensionService 只做汇总。owner 用于撤销（对位按 owner 整批撤口径）。
     // 运行期直接声明数据格式（dataload 投影 SPI parser 格式声明的路径）。
-    // 对位物：无（仓内扩展键 contributes.datatypes，基准无此键；W50-5 从 languages 迁出）。
+    // 对位物：无（仓内扩展键 contributes.datatypes，基准无此键）。
     void declareDatatypes(const QString &owner, const QList<ILanguageContribution> &datatypes) override;
     void undeclareDatatypes(const QString &owner) override;
 

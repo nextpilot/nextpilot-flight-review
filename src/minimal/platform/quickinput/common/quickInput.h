@@ -2,7 +2,7 @@
 
 // quickInput.h —— 对位 VSCode src/vs/platform/quickinput/common/quickInput.ts。
 // 定义 IQuickInputService / IQuickPick / IQuickPickItem / IQuickInputButton 的 C++ 契约。
-// W50-4 的 OpenWithEditorPicker 直接建在 IQuickPick 上，不再用 QInputDialog。
+// OpenWithEditorPicker 直接建在 IQuickPick 上，不用 QInputDialog。
 //
 // 命名与语义严格照基准：字段用基准原名（label / description / detail / buttons /
 // canAcceptInBackground / matchOnDescription / selectedItems / value ...），
@@ -62,7 +62,7 @@ struct IQuickPickSeparator
 using QuickPickInput = std::variant<IQuickPickItem, IQuickPickSeparator>;
 
 // 对位基准 IQuickPickItemButtonEvent<T>（quickInput.ts:885）：button + item——
-// W50-4 的齿轮「Configure default editor」据此拿到 button.id / item.id。
+// 齿轮「Configure default editor」据此拿到 button.id / item.id。
 struct IQuickPickItemButtonEvent
 {
     IQuickInputButton button;
@@ -111,7 +111,7 @@ public:
 };
 
 // 对位基准 IQuickInputService（quickInput.ts:967）的 C++ 最小面：
-// createQuickPick —— W50-2 的核心入口；pick —— 一次性选择（W50-4 用）。
+// createQuickPick —— 核心入口；pick —— 一次性选择。
 class IQuickInputService
 {
 public:

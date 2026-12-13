@@ -1,6 +1,6 @@
 #pragma once
 
-// A0-M7d 原生扩展加载器（IKZ621 冻结契约的实现侧）。
+// 原生扩展加载器（冻结契约的实现侧）。
 //
 // 实现约束（讨论收敛，写死不留二选一）：
 //   - 只用 QLibrary::resolve + C 函数指针；禁用 QPluginLoader（绑定 Qt 插件 ABI）。

@@ -7,7 +7,7 @@
 // C++ 侧 addEntry 收 int，按比例 ×10 保持相对顺序（100.5→1005 ... 100→1000）。
 //
 // 数据源走 ITextEditorModel / ITextModel 契约（本仓 editorStatus 的数据地基）：
-//   - selection ← 活动编辑器光标行/列（本仓 AbstractTextEditor）
+//   - selection ← 活动编辑器光标行/列（本仓 ICodeEditor）
 //   - indentation ← ITextEditorModel.tabSize()/insertSpaces()
 //   - encoding ← ITextEditorModel.getEncoding()
 //   - EOL ← ITextEditorModel.getEOL()

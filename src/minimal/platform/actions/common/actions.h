@@ -105,7 +105,7 @@ struct ISubmenuItem
 };
 inline bool isISubmenuItem(const ISubmenuItem &item) { return !item.submenu.isEmpty(); }
 
-// SARibbon 扩展对接（用户豁免）：呈现字段自成派生类，与基准契约严格分离。
+// SARibbon 扩展对接（第三方基座豁免）：呈现字段自成派生类，与基准契约严格分离。
 // value = 基准 ICommandAction.arguments 的 C++ 形态；owner = 基准 IDisposable 返回值的
 // C++ 形态；其余为 Ribbon renderer 的呈现面（标题/图标/按钮形态/图库归属）。
 struct RibbonMenuItem : public IMenuItem
@@ -217,7 +217,7 @@ constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<actions::IMen
 // 判据（不许违反）：命令只经 `appendMenuItem` 登记一次；`registerMenu` / `registerMenuGroup`
 // 永远不带命令、不带回调、不维护条目列表。命令元数据归 `commands::CommandsRegistry`。
 
-// SARibbon 菜单展示元数据（用户豁免；基准 menubar 标题由控件持有、不进 MenuRegistry）。
+// SARibbon 菜单展示元数据（第三方基座豁免；基准 menubar 标题由控件持有、不进 MenuRegistry）。
 struct RibbonMenu
 {
     QString menuId;
@@ -234,7 +234,7 @@ struct IMenuGroup
     QString title;
 };
 
-// SARibbon 组展示与卸载对接（用户豁免）：menuId 归属 / order 排序 / owner 撤销，自成派生类。
+// SARibbon 组展示与卸载对接（第三方基座豁免）：menuId 归属 / order 排序 / owner 撤销，自成派生类。
 struct RibbonMenuGroup : public IMenuGroup
 {
     QString menuId;
@@ -318,7 +318,7 @@ struct RibbonActionMenuItem
     QString when;   // VSCode `IMenuItem.when` / precondition
     int order = 0;  // VSCode `IMenuItem.order`
 
-    // ---- SARibbon 扩展对接保留（用户豁免；基准无）----
+    // ---- SARibbon 扩展对接保留（第三方基座豁免；基准无）----
     QString label;
     QString icon;
     bool large = false;

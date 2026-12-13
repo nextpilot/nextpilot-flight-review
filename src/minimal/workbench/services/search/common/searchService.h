@@ -37,7 +37,7 @@ enum class SearchProviderType
     AiText = 2 // 基准 aiText
 };
 
-// 对位基准 search.ts:161 QueryType（File=1/Text=2/aiText=3）。此前写 0/1/2 数值整体错位。
+// 对位基准 search.ts:161 QueryType（File=1/Text=2/aiText=3）。
 enum class QueryType
 {
     File = 1,

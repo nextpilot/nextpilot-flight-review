@@ -42,7 +42,7 @@ public:
     void stopSession() override;
     void setPaused(bool paused) override;
 
-    // IL0JGB：lua 调试器接入，补 IDebugService 源码断点子集（接口声明见 common/debugModel.h）。
+    // lua 调试器接入，补 IDebugService 源码断点子集（接口声明见 common/debugModel.h）。
     DebugModel &getModel() override { return m_model; }
     const DebugModel &getModel() const override { return m_model; }
     QVector<Breakpoint> addBreakpoints(const QString &uri, const QVector<int> &lineNumbers) override

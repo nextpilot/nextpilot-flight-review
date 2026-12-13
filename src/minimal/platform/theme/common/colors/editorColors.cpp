@@ -1,9 +1,9 @@
 #include "platform/theme/common/colorUtils.h"
 
 // 1:1 照抄 VSCode `vs/platform/theme/common/colors/editorColors.ts` 的 ColorId + 色值。
-// 本仓编辑器绘制需要的行号/当前行/括号匹配语义，基准以 editor.foreground /
-// editor.selectionBackground / focusBorder 表达（基准 colorRegistry 无 lineNumber/bracketMatch 独立 id），
-// 故一律用基准真实存在的 ColorId，不引入自造名。
+// 行号色取自 VSCode `vs/editor/common/core/editorColorRegistry.ts` 的
+// editorLineNumber.foreground（基准确实登记了此 id，早前注释误判为无）；其余语义沿用
+// editor.foreground / editor.selectionBackground 等基准已登记 ColorId，不引入自造名。
 
 namespace nextpilot::plotscope::theme::colors {
 namespace {
@@ -20,6 +20,9 @@ void registerEditorColors()
 {
     // editor.background (:11) { light:#ffffff, dark:#1E1E1E }
     registerColor("editor.background", four("#ffffff", "#1E1E1E"), "Editor background color.");
+    // editorLineNumber.foreground：基准 editorColorRegistry.ts:30 { light:#237893, dark:#858585 }。
+    // 行号文字色；行号区背景取 editor.background（与编辑区同底色，对齐 VSCode gutter）。
+    registerColor("editorLineNumber.foreground", four("#237893", "#858585"), "Color of editor line numbers.");
     // editor.foreground (:23) { light:#333333, dark:#BBBBBB }
     registerColor("editor.foreground", four("#333333", "#BBBBBB"), "Editor default foreground color.");
     // editor.selectionBackground (:121) { light:#ADD6FF, dark:#264F78 }

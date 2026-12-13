@@ -62,7 +62,9 @@ if(PS_BUILD_MINIMAL)
     )
 
     # 共享命令行解析与进程诊断；ps_cli_core 只链 libs 层（ps_contributions），不引入业务包。
-    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)
+    # A 编辑器收口：裸壳与产品同构，也链 ps_editor_scintilla —— Scintilla 是本仓唯一文本编辑器，
+    # 无兜底。裸壳不链会退化成"无文本编辑器"，与 owner 裁定（只有一份编辑器）相悖。
+    target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core ps_editor_scintilla)
     set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)

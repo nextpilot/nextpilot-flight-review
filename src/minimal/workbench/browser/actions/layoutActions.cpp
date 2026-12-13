@@ -13,7 +13,7 @@ const IAction2Options &ToggleSidebarVisibilityAction::descriptor() const
         //   id / title / category.View / f1 / keybinding CtrlCmd+B / menu。
         m_desc.id = QStringLiteral("workbench.action.toggleSidebarVisibility");
         // 标题与类别跟 ribbon 菜单项的中文标签同源，避免命令面板里一条英文
-        // 一条中文（#IL1QUW）。命令 id / 快捷键仍是 VSCode 原值。
+        // 一条中文。命令 id / 快捷键仍是 VSCode 原值。
         m_desc.title = QStringLiteral("显示/隐藏左栏");
         m_desc.category = QStringLiteral("视图");
         m_desc.shortcut = QStringLiteral("Ctrl+B");

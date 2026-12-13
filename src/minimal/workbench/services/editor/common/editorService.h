@@ -1,6 +1,6 @@
 #pragma once
 
-// A8b-M3-a 第 2 笔：编辑器声明/注册的读回与打开经本服务——工作台不直接持有具体 registry。
+// 编辑器声明/注册的读回与打开经本服务——工作台不直接持有具体 registry。
 // minimal 实现：workbench/services/editor/browser/EditorService（内部转 EditorResolverService）。
 // VSCode 对位 `vscode.window.registerCustomEditorProvider` 的消费面 + customEditors 查询。
 
@@ -24,7 +24,7 @@ class IWorkingCopy; // 前向声明：workingCopy 服务，避免 services 层�
 
 // 已打开编辑器的一条读回记录，对位基准 IEditorService.getEditors 的结果项：
 // viewType 决定用哪个 provider 重开，ref 是资源身份。供工作区状态持久化
-// （editorpart.state，StorageScope.WORKSPACE）在重启后重建页签（IL22V0/H2）。
+// （editorpart.state，StorageScope.WORKSPACE）在重启后重建页签。
 struct OpenedEditor
 {
     QString viewType;

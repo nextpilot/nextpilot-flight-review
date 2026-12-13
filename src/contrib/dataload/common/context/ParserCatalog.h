@@ -11,7 +11,7 @@ namespace nextpilot::plotscope::context {
 // 只有 libs/context 能碰 libs/parser；模块/CLI 想知道"某个文件该用哪个格式、
 // 注册表里有哪些后缀"，一律走这里，不自己写扩展名表。
 //
-// 单一真相（W50-5 收敛）：格式声明只有一份索引——宿主 `DatatypesRegistry`
+// 单一真相：格式声明只有一份索引——宿主 `DatatypesRegistry`
 // （manifest `contributes.datatypes` + dataload 投影的内置解析器元数据）。
 // 本门面不再自己扫 `parserProviders` 建后缀表，改为经下面的 `IFormatIndex` 窄口读宿主索引：
 //   - `ps_context` 是 L1，不能 include minimal 的 `DatatypesRegistry`（壳层），故以窄接口隔离；

@@ -90,7 +90,7 @@ QString resolvePlatformToken(const QString &raw, bool *ok)
     out.replace(QStringLiteral("${arch}"), arch);
     // 仍残留任意未解析占位符（含 ${toolchain} 等矩阵外 token）= fail-closed。
     // 必须检测 "${" 而非枚举 ${os}/${arch}，否则坏 token 原样落成字面路径被放行
-    // （IKZ621 评审阻断项：字面目录存在时绕过校验且诊断误报"库不存在"）。
+    // （字面目录存在时绕过校验且诊断误报"库不存在"）。
     if (out.contains(QStringLiteral("${")))
     {
         *ok = false;

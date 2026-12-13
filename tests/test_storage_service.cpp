@@ -1,4 +1,4 @@
-// 1TO1-a：IStorageService 契约验收（VSCode platform/storage 对位），后端为 SQLite
+// IStorageService 契约验收（VSCode platform/storage 对位），后端为 SQLite
 // state.vscdb + ItemTable（schema 与基准逐字一致）。
 // 自检式（自带 main + CHECK），理由同 test_platform_services：clang-tidy 增量门禁在
 // PS_BUILD_TESTS=OFF 下看不到 doctest include 路径。

@@ -4,7 +4,7 @@
 add_library(ps_actions STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/actions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/actions.h
-    # W50-3（IL27DH）：place→MenuId 单表 + MenuService（when 过滤 + group/order 排序）。
+    # place→MenuId 单表 + MenuService（when 过滤 + group/order 排序）。
     ${CMAKE_CURRENT_SOURCE_DIR}/menusExtensionPoint.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/menusExtensionPoint.h
     ${CMAKE_CURRENT_SOURCE_DIR}/menuService.cpp

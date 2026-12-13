@@ -15,15 +15,18 @@
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/instantiation/common/extensions.h"
 #include "platform/files/common/files.h"
+#include "editor/common/cursor/cursorMoveCommands.h"
+#include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
 #include "workbench/services/editor/browser/editorResolverService.h" // Extensions::EditorResolverService
-#include "workbench/services/editor/browser/openWithEditorPicker.h"  // W50-4 OpenWithEditorPicker
+#include "workbench/services/editor/browser/openWithEditorPicker.h"  // OpenWithEditorPicker
 #include "workbench/common/contributions.h"
 #include "workbench/services/lifecycle/common/lifecycle.h" // WorkbenchPhase
 #include "workbench/services/editor/common/editorService.h"
-#include "workbench/browser/parts/editor/textEditor.h" // 编辑区右键 handler 取聚焦编辑器
+#include "workbench/services/editor/common/codeEditor.h"
 
 #include <QApplication>
+#include <QWidget>
 #include <QClipboard>
 #include <vector>
 #include <QDir>
@@ -66,9 +69,18 @@ const QString kEditorRedo = QStringLiteral("redo");
 const QString kCopySourceKey =
     QStringLiteral("explorerResourceCopied"); // 本仓剪贴板源（无 VSCode 对位：进程内路径暂存）
 
-// 取当前聚焦文本编辑器（EditorContext 菜单项作用对象）。
-// 对位基准 ICodeEditorService.getFocusedCodeEditor。
-QPlainTextEdit *focusedTextEdit() { return qobject_cast<QPlainTextEdit *>(QApplication::focusWidget()); }
+// 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
+// 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
+// 不按具体控件类型（原 QPlainTextEdit）判定——Scintilla 等任意编辑器都能承载这些命令。
+nextpilot::plotscope::workbench::ICodeEditor *focusedCodeEditor()
+{
+    for (QWidget *widget = QApplication::focusWidget(); widget; widget = widget->parentWidget())
+    {
+        if (auto *editor = qobject_cast<nextpilot::plotscope::workbench::ICodeEditor *>(widget))
+            return editor;
+    }
+    return nullptr;
+}
 
 QString focusedPath(ci::ContextKeyService *ctx)
 {
@@ -96,7 +108,8 @@ FileActionsContribution::FileActionsContribution(const inst::ServicesAccessor &a
       m_editorService(accessor.get(Extensions::EditorService)),
       m_editorResolver(accessor.get(Extensions::EditorResolverService)),
       m_quickInput(accessor.get(quickinput::Extensions::QuickInputService)),
-      m_dialogService(accessor.get(Extensions::DialogService))
+      m_dialogService(accessor.get(Extensions::DialogService)),
+      m_clipboard(accessor.get(clipboard::Extensions::ClipboardService))
 {
     if (m_quickInput && m_editorResolver)
         m_openWithPicker = std::make_unique<OpenWithEditorPicker>(m_quickInput, m_editorResolver);
@@ -154,7 +167,7 @@ void FileActionsContribution::registerCommands()
         return QVariant();
     }));
 
-    // Open With...（W50-4）：OpenWithEditorPicker 选编辑器，选完以该编辑器打开，不改关联。
+    // Open With...：OpenWithEditorPicker 选编辑器，选完以该编辑器打开，不改关联。
     // 对位基准 fileCommands.ts:354-370（OPEN_WITH_EXPLORER_COMMAND_ID handler）。
     reg(m_commands->registerCommand(kOpenWith, [this](const QVariantMap &) {
         openWithFocused();
@@ -185,7 +198,7 @@ void FileActionsContribution::registerCommands()
         const QString dest = QDir(destDir).filePath(info.fileName());
         if (QFile::exists(dest))
             return QVariant();
-        const bool cut = false; // 基准按 FileCopiedContext 区分；本仓 copy 语义，cut 由 W50-4 细化
+        const bool cut = false; // 基准按 FileCopiedContext 区分；本仓 copy 语义
         (void)cut;
         return QVariant(QFile::copy(src, dest));
     }));
@@ -234,7 +247,7 @@ void FileActionsContribution::registerCommands()
     reg(m_commands->registerCommand(kDelete, deleteHandler));
 
     // Compare 系（fileConstants.ts:13-16）：暂存比较源 / 打开两个资源；本仓编辑器暂不做 diff，
-    // 保留命令注册（对位基准命令存在性），handler 把第二文件记录进 context key 供 W50-4 扩展。
+    // 保留命令注册（对位基准命令存在性），handler 把第二文件记录进 context key。
     reg(m_commands->registerCommand(kSelectForCompare, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("resourceSelectedForCompare"),
                            focusedPath(m_contextKeys));
@@ -256,36 +269,78 @@ void FileActionsContribution::registerCommands()
 
 void FileActionsContribution::registerEditorCommands()
 {
-    // 作用对象：当前聚焦文本编辑器（QPlainTextEdit），对位基准 focused code editor。
-    // 每项 handler 直接调 Qt 编辑动作，保证右键项真实可用（非空壳）。
+    // 作用对象：当前聚焦代码编辑器（ICodeEditor），对位基准 focused code editor。
+    // 六条命令各自走基准自身的路径（不再把命令 id 当 handlerId 转发）：
+    //   Cut       → trigger(undefined, Handler.Cut, undefined)                clipboard.ts:236
+    //   Copy      → IClipboardService.writeText(选区文本)                      clipboard.ts:206
+    //   Paste     → clipboardService.readText() → trigger('keyboard', Handler.Paste, {text})  clipboard.ts:326
+    //   Undo      → editor.getModel().undo()                                 coreCommands.ts:2107
+    //   Redo      → editor.getModel().redo()                                 coreCommands.ts:2122
+    //   SelectAll → pushStackElement + CursorMoveCommands.selectAll + setCursorStates  coreCommands.ts:1899
     reg(m_commands->registerCommand(kEditorCut, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->cut();
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
+            return QVariant();
+        editor->trigger(QString(), editor::Handler::Cut, QVariant());
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorCopy, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->copy();
+    reg(m_commands->registerCommand(kEditorCopy, [this](const QVariantMap &) {
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
+            return QVariant();
+        editor::ITextModel *model = editor->getModel();
+        clipboard::IClipboardService *clipboard = m_clipboard;
+        if (model == nullptr || clipboard == nullptr)
+            return QVariant();
+        const editor::core::Selection selection = editor->getSelection();
+        if (selection.isEmpty())
+            return QVariant();
+        clipboard->writeText(model->getValueInRange(selection));
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorPaste, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->paste();
+    reg(m_commands->registerCommand(kEditorPaste, [this](const QVariantMap &) {
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
+            return QVariant();
+        clipboard::IClipboardService *clipboard = m_clipboard;
+        if (clipboard == nullptr)
+            return QVariant();
+        // 对位 clipboard.ts:326：剪贴板文本经 payload.text 交给编辑器决定插入方式。
+        QVariantMap payload;
+        payload.insert(QStringLiteral("text"), clipboard->readText());
+        editor->trigger(QStringLiteral("keyboard"), editor::Handler::Paste, payload);
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorSelectAll, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->selectAll();
+    reg(m_commands->registerCommand(kEditorSelectAll, [this](const QVariantMap &) {
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasModel())
+            return QVariant();
+        editor::IViewModel *viewModel = editor->_getViewModel();
+        editor::ITextModel *model = editor->getModel();
+        if (viewModel == nullptr || model == nullptr)
+            return QVariant();
+        // 对位 SelectAll.runCoreEditorCommand（coreCommands.ts:1899）：
+        // pushStackElement → CursorMoveCommands.selectAll → setCursorStates('keyboard', Explicit, ...)。
+        model->pushStackElement();
+        const editor::CursorState primary = viewModel->getPrimaryCursorState();
+        viewModel->setCursorStates(QStringLiteral("keyboard"), editor::CursorChangeReason::Explicit,
+                                   {editor::cursor::CursorMoveCommands::selectAll(*viewModel, primary)});
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorUndo, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->undo();
+    reg(m_commands->registerCommand(kEditorUndo, [this](const QVariantMap &) {
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasModel())
+            return QVariant();
+        if (editor::ITextModel *model = editor->getModel())
+            model->undo();
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorRedo, [](const QVariantMap &) {
-        if (auto *e = focusedTextEdit())
-            e->redo();
+    reg(m_commands->registerCommand(kEditorRedo, [this](const QVariantMap &) {
+        auto *editor = focusedCodeEditor();
+        if (editor == nullptr || !editor->hasModel())
+            return QVariant();
+        if (editor::ITextModel *model = editor->getModel())
+            model->redo();
         return QVariant();
     }));
 }
@@ -351,7 +406,7 @@ void FileActionsContribution::registerMenus()
               QString());
     addEditor(QStringLiteral("workbench.action.files.saveAs"), QStringLiteral("另存为..."),
               QStringLiteral("1_close_save"), 20, QString());
-    // W50-4：Reopen Editor With...（对位 editor.contribution.ts:426）
+    // Reopen Editor With...（对位 editor.contribution.ts:426）
     // group 1_open / order 10 / when activeEditorAvailableEditorIds。
     addEditor(QStringLiteral("workbench.action.reopenWithEditor"), QStringLiteral("重新打开编辑器方式..."),
               QStringLiteral("1_open"), 10, QStringLiteral("activeEditorAvailableEditorIds == true"));
@@ -407,12 +462,14 @@ void FileActionsContribution::openFocused() const
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(info, QMimeDatabase::MatchDefault);
     const IResourceEditorInput ref{info.absoluteFilePath(), mime.name(), info.fileName()};
     QString viewType = m_editorService->editorViewTypeFor(ref);
+    // 老手写编辑器退役后，文本一律由 Scintilla 承载；兜底用其真实注册的 viewType，
+    // 不再用已死的 workbench.editor.text（那个 viewType 全仓无注册，打开会无反应）。
     if (viewType.isEmpty())
-        viewType = QStringLiteral("workbench.editor.text");
+        viewType = QStringLiteral("editor.scintilla");
     (void)m_editorService->openEditor(viewType, ref);
 }
 
-// W50-4 explorer.openWith：右键资源 → OpenWithEditorPicker.pick → 以选中 viewType 打开。
+// explorer.openWith：右键资源 → OpenWithEditorPicker.pick → 以选中 viewType 打开。
 // 对位基准 fileCommands.ts:358-367：picker.pick({resource}) 返回 options.override → openEditor。
 // 默认 pick 不写关联；只有 picker 内齿轮项才写（对位 openWithEditorPicker.ts:73-81）。
 void FileActionsContribution::openWithFocused() const

@@ -33,6 +33,9 @@ add_library(ps_workbench_theme OBJECT
     ../services/themes/browser/workbenchThemeService.h
     ../services/themes/common/themeExtensionPoints.cpp
     ../services/themes/common/themeExtensionPoints.h
+    # 文件类型图标资源下沉到 theme 层（P1-5 依赖倒置）：fileIconFor 在本库消费，
+    # qrc 必须同库，headless 只链 theme 服务时资源才可用。
+    ../services/themes/browser/resources/filetypeIcons.qrc
 )
 target_include_directories(ps_workbench_theme PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser
@@ -41,7 +44,7 @@ target_link_libraries(ps_workbench_theme PUBLIC ps_base_browser)
 # ps_theme：纯 token 色表 / 取色函数在 platform/theme/common（theme），本库只留
 # 状态、QSS/palette 生成与图标/缩略图渲染。
 target_link_libraries(ps_workbench_theme PUBLIC ps_configuration ps_log ps_statusbar ps_theme Qt6::Gui Qt6::Widgets Qt6::Core)
-set_target_properties(ps_workbench_theme PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
+set_target_properties(ps_workbench_theme PROPERTIES AUTOMOC ON AUTORCC ON POSITION_INDEPENDENT_CODE ON)
 
 # 变换编辑器 + 在线调试对话框已迁至 libs/widget（ps_base_browser）：
 # 这些是被 data / plot / protocol 多模块直接复用的通用控件，物理归属与 target 名一并纠正。
@@ -49,7 +52,7 @@ set_target_properties(ps_workbench_theme PROPERTIES AUTOMOC ON POSITION_INDEPEND
 
 add_library(ps_workbench_browser OBJECT
     # --- 外壳层 ---
-    # M4：VSCode Workbench 的 Part / Layout（6 个 Part + Layout）
+    # VSCode Workbench 的 Part / Layout（6 个 Part + Layout）
     part.cpp
     part.h
     layout.cpp
@@ -111,35 +114,18 @@ add_library(ps_workbench_browser OBJECT
     # --- 内置 File Explorer（VSCode workbench/contrib/files 对位）---
     ../contrib/files/browser/explorerFileContrib.cpp
     ../contrib/files/browser/explorerFileContrib.h
-    ../contrib/files/browser/textEditorFallbackContribution.cpp
-    ../contrib/files/browser/textEditorFallbackContribution.h
     ../contrib/files/browser/explorerViewlet.cpp
     ../contrib/files/browser/explorerViewlet.h
     ../contrib/files/browser/fileActions.contribution.cpp
     ../contrib/files/browser/fileActions.contribution.h
-    ../contrib/files/browser/editors/textFileEditorTracker.cpp
-    ../contrib/files/browser/editors/textFileEditorTracker.h
-    parts/editor/textEditor.cpp
-    parts/editor/textEditor.h
-    ../contrib/files/browser/editors/textFileEditor.cpp
-    ../contrib/files/browser/editors/textFileEditor.h
-    # A0-M7i：编辑器最小可用增强（行号 / 语法高亮 / 查找替换）。
-    ../../editor/browser/viewParts/lineNumbers/lineNumbers.cpp
-    ../../editor/browser/viewParts/lineNumbers/lineNumbers.h
-    ../../editor/common/languages/supports/syntaxHighlighter.cpp
-    ../../editor/common/languages/supports/syntaxHighlighter.h
     # C10 骨架：search / debug 服务契约（后续 lua 编辑器对接，注释标明当前范围）。
     ../services/search/common/searchService.cpp
     ../services/search/common/searchService.h
     ../contrib/debug/browser/debugService.cpp
     ../contrib/debug/browser/debugService.h
-    ../../editor/contrib/find/browser/findWidget.cpp
-    ../../editor/contrib/find/browser/findWidget.h
-    ../../editor/contrib/find/browser/findController.cpp
-    ../../editor/contrib/find/browser/findController.h
     ../services/editor/browser/editorService.cpp
     ../services/editor/browser/editorService.h
-    # W50-4 OpenWithEditorPicker（对位基准 services/editor/browser/openWithEditorPicker.ts）：
+    # OpenWithEditorPicker（对位基准 vs/workbench/services/editor/browser/openWithEditorPicker.ts）：
     # 编辑器候选 QuickPick；与 QuickInput/editorResolverService 同目标避免跨库符号。
     ../services/editor/browser/openWithEditorPicker.cpp
     ../services/editor/browser/openWithEditorPicker.h
@@ -147,23 +133,18 @@ add_library(ps_workbench_browser OBJECT
     # 经 notifyOpened 入栈，goBack/goForward 重开；与 editorService 同库避免跨库符号。
     ../services/history/common/historyService.cpp
     ../services/history/common/historyService.h
-    # IWorkingCopyService / IWorkingCopyBackupService：崩溃恢复（对位基准 workbench/services/workingCopy）。
-    # Registry 跟踪脏态，备份服务落盘 <userDataDir>/User/Backups/<workspaceId>/<scheme>/<hash>。
-    ../services/workingCopy/common/workingCopyService.cpp
-    ../services/workingCopy/common/workingCopyService.h
-    ../services/workingCopy/common/workingCopyBackupService.cpp
-    ../services/workingCopy/common/workingCopyBackupService.h
-    ../services/workingCopy/common/workingCopyBackupTracker.cpp
-    ../services/workingCopy/common/workingCopyBackupTracker.h
+    # IWorkingCopyService / IWorkingCopyBackupService / Tracker 已下沉为独立 L3 服务库
+    # ps_working_copy_service（见 services/workingCopy/CMakeLists.txt），本目标改为链接它：
+    # L3 的 ps_editor_scintilla 也需调用同一服务，服务归位后避免 L3→L5 倒挂。
     ../services/extensions/browser/extensionService.cpp
     ../services/extensions/browser/extensionService.h
-    # A0-M7d：外部扩展扫描 + 原生库加载（ps.native.v1，仅 QLibrary）。
+    # 外部扩展扫描 + 原生库加载（ps.native.v1，仅 QLibrary）。
     ../services/extensions/common/extensions.cpp
     ../services/extensions/common/extensions.h
     ../services/extensions/common/ps_native_abi.h
     ../services/extensions/browser/extensionsScannerService.cpp
     ../services/extensions/browser/extensionsScannerService.h
-    # A0-M7o / A16：扩展管理 CLI 全套（对位 ExtensionManagementCLI 5 个公开方法），不属产品入口。
+    # 扩展管理 CLI 全套（对位 ExtensionManagementCLI 5 个公开方法），不属产品入口。
     ../../platform/extensionManagement/common/extensionManagementCLI.cpp
     ../../platform/extensionManagement/common/extensionManagementCLI.h
     ../../platform/extensionManagement/common/localExtensionManagementService.cpp
@@ -173,7 +154,7 @@ add_library(ps_workbench_browser OBJECT
     parts/views/viewsViewlet.h
     ../../platform/quickinput/browser/commandsQuickAccess.cpp
     ../../platform/quickinput/browser/commandsQuickAccess.h
-    # W50-2（IL27DG）：QuickInputService / IQuickPick 按基准落地（Open With 候选列表地基）。
+    # QuickInputService / IQuickPick 按基准落地（Open With 候选列表地基）。
     ../../platform/quickinput/common/quickInput.h
     ../../platform/quickinput/browser/quickPick.cpp
     ../../platform/quickinput/browser/quickPick.h
@@ -232,7 +213,7 @@ target_include_directories(ps_workbench_browser PUBLIC
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
-target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_workbench_theme ps_base_browser ps_notification_service ps_accessibility_service ps_dialog_service ps_textmodel_resolver ps_workspace_service
+target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_workbench_theme ps_base_browser ps_notification_service ps_accessibility_service ps_dialog_service ps_textmodel_resolver ps_workspace_service ps_clipboard ps_working_copy_service
                                     ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry ps_markers ps_editor_group_model
                                     ps_contextview ps_language_service
                                     ads::ads SARibbonBar::SARibbonBar

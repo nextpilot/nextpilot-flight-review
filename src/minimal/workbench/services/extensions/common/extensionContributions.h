@@ -50,7 +50,7 @@ struct ICommand
     QString command; // 全局唯一 id
     QString title;
     QString category; // 命令面板分组标题
-    QString icon;     // iconId；未注册用占位图标（M3 的 icons 键落地后校验）
+    QString icon;     // iconId；未注册用占位图标（icons 键落地后校验）
     int order = 0;
 };
 
@@ -93,7 +93,7 @@ struct IViewContainer
     QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 
     // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
-    // 容器留空。A0-M6b 前挂在 ActivityItem 上，现由容器承载：ActivityItem 只描述入口外观，
+    // 容器留空。此前挂在 ActivityItem 上，现由容器承载：ActivityItem 只描述入口外观，
     // 归属绑定归容器声明，工作台/装配期只消费不解析业务语义。
     QStringList panelTypes;          // 属于本 activity 的面板类型 id
     QString centralEditor;           // 点击后打开的中央编辑器 viewType（空=不动中央）
@@ -136,12 +136,12 @@ struct ContributedStatus
 };
 
 // contributes.languages[] —— VSCode 语言声明（languagesExtensionPoint.ts 的
-// ILanguageExtensionPoint）。W50-5 起恢复基准语义：**编辑器语言**（python/lua/json/...），
+// ILanguageExtensionPoint）。语义与基准逐项一致：**编辑器语言**（python/lua/json/...），
 // 字段与基准逐项对位：id 唯一；extensions 带点（".py"）；filenames 精确文件名；
 // filenamePatterns 为 glob；mimetypes 为 MIME 列表；firstLine 为正则串；aliases 为展示别名；
 // configuration 为 language 配置文件路径；icon 为 {light, dark} 双主题图标。
 //
-// 数据格式声明（ulog/csv/mdf4/... 由哪个解析器提供）不再占用本键，迁到
+// 数据格式声明（ulog/csv/mdf4/... 由哪个解析器提供）不占用本键，归
 // `contributes.datatypes`（见 IExtensionContributions::datatypes 与 DatatypesRegistry）。
 struct ILanguageContribution
 {
@@ -204,16 +204,16 @@ struct IExtensionContributions
     QList<ICommand> commands;
     QList<CommandPaletteMenuItem> commandPalette;
 
-    // M2 新增（M1 恒为空，向后兼容）。
+    // 视图/菜单/颜色声明（对位 VSCode contributes 同名键）。
     QList<IViewContainer> viewContainers;
     QList<IView> views;
     QList<IMenu> menuItems;
     QList<IColor> colors;
 
-    // M3-a 新增（M2 恒为空，向后兼容）。
+    // 编辑器声明（对位 VSCode contributes.customEditors）。
     QList<IWebviewEditor> customEditors;
 
-    // M3-b 新增（M3-a 恒为空，向后兼容）。
+    // 配置声明（对位 VSCode contributes.configuration）。
     QList<IConfigurationNode> configurations;
 
     // languages 声明（对位 VSCode contributes.languages）：编辑器语言（python/lua/...）。
@@ -223,8 +223,8 @@ struct IExtensionContributions
     // datatypes 声明（仓内扩展点，基准 1.148.0 无此键、也无对位物：VSCode 里"某种字节用哪个
     // 解析器"是各扩展内部实现，不构成宿主契约。登记见 docs/design/vscode-alignment.md §3.1）。
     // 语义：**某数据格式由谁提供**——id + 后缀 + 首行特征 + 别名，宿主按后缀/首行发现
-    // 解析器。原承载在 contributes.languages，W50-5 语言层恢复基准语义后迁到本键，
-    // DatatypesRegistry 改为消费本键；dataload 仍不 include 任何 toolbox、不 dlopen。
+    // 解析器。contributes.languages 只承载编辑器语言，本键是解析器发现的唯一声明面，
+    // DatatypesRegistry 消费本键；dataload 仍不 include 任何 toolbox、不 dlopen。
     QList<ILanguageContribution> datatypes;
 
     // 内置扩展（原模块）代码侧 UI 声明：ribbon 页/组/动作/活动/主题令牌/动态提供器。
@@ -253,7 +253,7 @@ struct IExtensionContributions
 // 命名与对位：基准只有 `LanguagesRegistry`（收 `contributes.languages`），没有数据格式
 // 注册表，本类是仓内扩展点（见 docs/design/vscode-alignment.md §3.1）。取 `datatypes` +
 // `Registry` 的构词，与 `LanguagesRegistry` 平行但**不冒充**基准类型。
-// 消费源是 datatypes 而非 languages：languages 已归还编辑器语言语义（W50-5）。
+// 消费源是 datatypes 而非 languages：languages 只承载编辑器语言语义。
 //
 // 冲突口径：同 id 后声明者覆盖内容，声明顺序保留首次出现的位次（对位基准
 // `LanguagesRegistry` 的 `registerLanguage` 覆盖语义 + 本仓 claimId 的"先占位"口径）。

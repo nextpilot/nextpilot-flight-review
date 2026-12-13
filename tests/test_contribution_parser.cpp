@@ -499,7 +499,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.languages.isEmpty());
     }
 
-    // ===== datatypes（数据格式声明层，W50-5 从 languages 迁出）正常解析 =====
+    // ===== datatypes（数据格式声明层）正常解析 =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "datatypes": [

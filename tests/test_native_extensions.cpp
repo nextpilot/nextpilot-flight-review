@@ -1,4 +1,4 @@
-// A0-M7d 原生外部扩展验收（IKZ621）：扫描 / 校验 / 加载 / 无工厂激活。
+// 原生外部扩展验收：扫描 / 校验 / 加载 / 无工厂激活。
 // 覆盖冻结契约的全部 fail-closed 分支：
 //   空目录、坏 manifest、严格 SemVer、路径越界、矩阵外 token、
 //   重复 id（先到者保留）、abi 不匹配、未知角色、provider id 冲突、
@@ -206,7 +206,7 @@ void testManifestFailures()
         putExt(QStringLiteral("bad6"), manifest.arg(QStringLiteral("e6"), QStringLiteral("n"), QStringLiteral("1.0.0"),
                                                     QStringLiteral(",\n  \"main\": \"../evil.so\""))));
     // main 矩阵外 token：库真实放在字面目录 ${toolchain}/x.so —— 拦截必须来自
-    // token 检测而非"文件不存在"，否则该分支零覆盖（IKZ621 评审假阳性修复）。
+    // token 检测而非"文件不存在"，否则该分支零覆盖。
     CHECK(
         putExt(QStringLiteral("bad7"), manifest.arg(QStringLiteral("e7"), QStringLiteral("n"), QStringLiteral("1.0.0"),
                                                     QStringLiteral(",\n  \"main\": \"${toolchain}/x.so\""))));
@@ -296,7 +296,7 @@ void testDuplicateId()
     CHECK(countIssue(report, QStringLiteral("second")) == 1);
 }
 
-// seenIds 后置语义（IKZ621 评审：坏扩展不得占 id）：第一个同 id 扩展因坏 main 被跳过，
+// seenIds 后置语义（坏扩展不得占 id）：第一个同 id 扩展因坏 main 被跳过，
 // 第二个合法同 id 扩展必须正常通过，不被"重复 id"误杀。
 void testSeenIdNotClaimedBySkipped()
 {
@@ -345,7 +345,7 @@ void testLoaderFailures()
     CHECK(!mismatch2.error.isEmpty());
     CHECK(mismatch2.error.contains(QStringLiteral("找不到 provider")));
 
-    // vtable next 自环（评审阻断①回归）：必须 fail-closed 报错，绝不能挂死。
+    // vtable next 自环：必须 fail-closed 报错，绝不能挂死。
     const QList<NativeProviderDecl> cycleDecl = {
         NativeProviderDecl{QStringLiteral("cycle.parser"), QStringLiteral("parser")}};
     const NativeLoadResult cycled = loadNativeProvider(QStringLiteral(PS_FIXTURE_CYCLE_LIB), cycleDecl);
@@ -359,7 +359,7 @@ void testNoFactoryActivation()
     instantiation::InstantiationService services;
     ExtensionService ext(services);
 
-    // 纯声明扩展：无工厂注册（IKZ621 冻结契约：无工厂路径必须可用）。
+    // 纯声明扩展：无工厂注册（冻结契约：无工厂路径必须可用）。
     IExtensionDescription desc;
     desc.identifier = QStringLiteral("acme.demo");
     desc.name = QStringLiteral("Acme Demo");
@@ -391,7 +391,7 @@ void testNoFactoryActivation()
     CHECK(ext.isActivated(QStringLiteral("acme.demo")));
     CHECK(ext.getActivatedExtensions().contains(QStringLiteral("acme.demo")));
 
-    // 重复触发同一激活事件：不得重复 append（幂等，评审阻断 C 配套）。
+    // 重复触发同一激活事件：不得重复 append（幂等）。
     const QHash<QString, QString> skipped2 = ext.activateByEvent(QStringLiteral("onStartupFinished"), {});
     CHECK(skipped2.isEmpty());
     CHECK(ext.getActivatedExtensions().count(QStringLiteral("acme.demo")) == 1);

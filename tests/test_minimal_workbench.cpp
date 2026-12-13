@@ -12,7 +12,9 @@
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 #include "base/common/fuzzyScorer.h"
 #include "workbench/common/views.h"
-#include "workbench/contrib/files/browser/editors/textFileEditor.h"
+#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/common/languageService.h"
+#include "Scintilla.h"
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/services/search/common/searchService.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"
@@ -87,7 +89,7 @@ TEST_CASE("test minimal workbench")
         CHECK(storageLayerFor(ConfigurationScope::LanguageOverridable) == ConfigurationStorageLayer::Document);
     }
 
-    // A0-M7j 目标一：模糊打分。对位基准 scoreFuzzy(target, query, queryLower, allowNonContiguousMatches)。
+    // 模糊打分。对位基准 scoreFuzzy(target, query, queryLower, allowNonContiguousMatches)。
     // 连续/前缀命中分更高；子序列跳字分低；不匹配返回 -1。
     {
         using nextpilot::plotscope::base::scoreFuzzy;
@@ -161,7 +163,7 @@ TEST_CASE("test minimal workbench")
 
     QTemporaryDir dir;
     CHECK(dir.isValid());
-    // A0-M7j "%" 文件搜索的 workspace 根：放两个带符号的文件供扫描。
+    // "%" 文件搜索的 workspace 根：放两个带符号的文件供扫描。
     spec.workspaceFolder = dir.path();
     const QString symbolsPath = dir.filePath(QStringLiteral("sample.cpp"));
     {
@@ -414,7 +416,7 @@ TEST_CASE("test minimal workbench")
             CHECK(commands::commandsRegistry().getCommandPresentation(QString::fromLatin1(id)) != nullptr);
         }
 
-        // 命令面板：Ctrl+Shift+P 预填 ">" 进入命令 provider（A0-M7j 目标二）。
+        // 命令面板：Ctrl+Shift+P 预填 ">" 进入命令 provider。
         window->showCommandPalette();
         auto *palette = window->commandPalette();
         CHECK(palette != nullptr);
@@ -451,22 +453,31 @@ TEST_CASE("test minimal workbench")
         CHECK(palette->mode() == QStringLiteral("goto"));
         palette->closePalette();
 
-        // A0-M7j 新数据源：把带符号的真实文本编辑器放进中央区，验证 @ 符号 / : 跳转 / % 文件搜索。
+        // 把带符号的 Scintilla 编辑器放进中央区（生产实际夹具），
+        // 验证 @ 符号 / : 跳转 / % 文件搜索在「Scintilla 唯一编辑器」下真正可用；
+        // provider 走 ICodeEditor，TextFileEditor(QPlainTextEdit) 夹具覆盖不到这条链。
         window->layout()->dockHost(window, window->editorPart());
-        nextpilot::plotscope::workbench::IResourceEditorInput ref{symbolsPath, QStringLiteral("text/plain"),
+        nextpilot::plotscope::workbench::ILanguageContribution cppLang;
+        cppLang.id = QStringLiteral("cpp");
+        cppLang.extensions = {QStringLiteral(".cpp")};
+        auto *langService = new nextpilot::plotscope::workbench::LanguageService();
+        langService->registerLanguage(cppLang);
+        nextpilot::plotscope::workbench::IResourceEditorInput ref{symbolsPath, QStringLiteral("text/x-c++src"),
                                                                   QStringLiteral("sample.cpp")};
-        auto *textEditor = new nextpilot::plotscope::workbench::files::TextFileEditor(ref, window);
-        CHECK(textEditor->load());
-        CHECK(window->editorPart()->setContent(textEditor, QStringLiteral("sample.cpp"), QIcon()) != nullptr);
+        auto *codeEditor = new nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget(nullptr, ref, window,
+                                                                                            nullptr, langService);
+        CHECK(codeEditor->hasModel());
+        CHECK(window->editorPart()->setContent(codeEditor, QStringLiteral("sample.cpp"), QIcon()) != nullptr);
         CHECK(window->editorPart()->currentIndex() >= 0);
+        CHECK(window->editorPart()->getActiveCodeEditor() == codeEditor);
 
-        // ":" 行号真实跳转：:42 回车后光标落到第 42 行（0-based blockNumber=41）。
+        // ":" 行号真实跳转：:42 回车后光标落到第 42 行（Scintilla 0-based SCI_GETCURRENTPOS 行=41）。
         window->showQuickSwitch();
         input->setText(QStringLiteral(":42"));
         CHECK(palette->mode() == QStringLiteral("goto"));
         CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.42")));
         CHECK(palette->activateCurrent());
-        CHECK(textEditor->textCursor().blockNumber() == 41);
+        CHECK(codeEditor->currentLine() == 42);
         // 非法行号不崩、无候选。
         input->setText(QStringLiteral(":abc"));
         CHECK(palette->mode() == QStringLiteral("goto"));
@@ -474,12 +485,37 @@ TEST_CASE("test minimal workbench")
         input->setText(QStringLiteral(":99999"));
         CHECK(palette->visibleCount() == 0);
 
-        // "@" 符号：扫描出 class Config / int add，命中项跳到对应行。
+        // 行列双值：对位 GotoLineQuickAccessProvider.parsePosition 的 `line,col` /
+        // `line:col` / `line#col` 三种分隔符（gotoLineQuickAccess.ts:201）。
+        input->setText(QStringLiteral(":5:3"));
+        CHECK(palette->mode() == QStringLiteral("goto"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.5")));
+        CHECK(palette->activateCurrent());
+        CHECK(codeEditor->currentLine() == 5);
+        input->setText(QStringLiteral(":7#2"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.7")));
+        input->setText(QStringLiteral(":9,4"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.9")));
+
+        // 负行号从末行倒推（夹具补到 50 个换行 = 51 行）。
+        input->setText(QStringLiteral(":-1"));
+        CHECK(palette->visibleCount() == 1);
+        CHECK(palette->activateCurrent());
+        CHECK(codeEditor->currentLine() == 51);
+
+        // "::offset" 字符偏移模式（对位基准 GO_TO_OFFSET_PREFIX）：0 → 第 1 行。
+        input->setText(QStringLiteral("::0"));
+        CHECK(palette->mode() == QStringLiteral("goto"));
+        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.1")));
+        input->setText(QStringLiteral("::abc"));
+        CHECK(palette->visibleCount() == 0);
+
+        // "@" 符号：扫描出 class Config / int add，命中项跳到对应行（Scintilla 路径）。
         input->setText(QStringLiteral("@Config"));
         CHECK(palette->mode() == QStringLiteral("symbols"));
         CHECK(palette->visibleIds().contains(QStringLiteral("symbol.4.Config")));
         CHECK(palette->activateCurrent());
-        CHECK(textEditor->textCursor().blockNumber() == 3); // 第 4 行
+        CHECK(codeEditor->currentLine() == 4); // 第 4 行
 
         // "%" 文件搜索：列出工作区文件（sample.cpp / settings.json）。
         input->setText(QStringLiteral("%sample.cpp"));
@@ -517,7 +553,6 @@ TEST_CASE("test minimal workbench")
         CHECK(stateChanges == 2); // Initializing + Running（对位 onDidChangeState 生命周期）
 
         // State::Stopped 真实迁移（对位 debug.ts:217 会话暂停）：Running→Stopped→Running。
-        // 此前 Stopped 只在 getStateLabel 的 switch 出现，无 setState 可达（死枚举）。
         debug.setPaused(true);
         CHECK(debug.state() == State::Stopped);
         CHECK(stateChanges == 3);
@@ -605,8 +640,8 @@ TEST_CASE("test minimal workbench")
     }
 
     // keybinding when 通用分派：QAction 快捷键触发前必须按 keybinding.when 求值。
-    // 审查发现此前只有 nextEditor/closeActiveEditor 两条硬编码命令过 when，其余 QAction
-    // 无条件 executeCommand。此处用 navigateBack（默认 when=editorIsOpen）验证全链路。
+    // 任何 QAction 快捷键都必须先过 when 再 executeCommand，不允许硬编码旁路；
+    // 用 navigateBack（默认 when=editorIsOpen）验证全链路。
     {
         Workbench workbench(spec, settingsPath);
         workbench.startup();

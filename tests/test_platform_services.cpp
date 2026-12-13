@@ -1,4 +1,4 @@
-// A0-M7h：五个 platform 服务面的契约验收。
+// 五个 platform 服务面的契约验收。
 // 验证口径：接口行为 + typeTag + 类型化 accessor 取用；通过信号订阅验证通知（对位官方
 // onDidAddNotification），不在 platform 层暴露 history/events/requests 等测试接缝 API。
 // 采用自检式（自带 main + CHECK 宏），不依赖 doctest——与 test_workbench_startup 同口径，

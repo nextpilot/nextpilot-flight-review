@@ -7,6 +7,8 @@
 #include "platform/theme/common/colorUtils.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
+#include "editor/common/languageService.h"                               // 文件图标 languageIds 兜底层测试
+#include "workbench/services/extensions/common/extensionContributions.h" // DatatypesRegistry datatype 兜底层测试
 
 #include <QApplication>
 #include <QColor>
@@ -141,4 +143,100 @@ TEST_CASE("test theme service")
     productIcons.id = QStringLiteral("product-icons.test");
     check(productIcons.id == QStringLiteral("product-icons.test"), "IProductIconTheme id");
 
+    // --- 文件类型图标：对位 getIconClasses + Seti 官方三张关联表（vs-seti-icon-theme.json）---
+    // 层级与基准 fileIconThemeData 的 CSS 级联等价：
+    //   fileNames（basename 精确）> fileExtensions（全后缀组合，官方键序内后命中者优先）
+    //   > languageIds（detectLanguageId：model 特定语言优先 → 路径推断；
+    //     主题 languageIds 覆盖层优先于 contributes.languages[].icon 兜底）。
+
+    // 无语言服务（headless）：只有 fileNames/fileExtensions 层，与基准无 languageService 一致。
+    check(WorkbenchThemeService::fileIconIdFor("README.md") == QStringLiteral("info"), "fileNames readme.md -> info");
+    check(WorkbenchThemeService::fileIconIdFor("header.h") == QStringLiteral("c"),
+          "fileExtensions h -> c（官方 _c_1 同字形归一）");
+    check(WorkbenchThemeService::fileIconIdFor("foo.hpp") == QStringLiteral("cpp"),
+          "fileExtensions hpp -> cpp（官方 _cpp_1）");
+    check(WorkbenchThemeService::fileIconIdFor("/a/b/pkg.eslintrc.js") == QStringLiteral("eslint"),
+          "多段后缀 eslintrc.js + 取 basename（键==真后缀组合，键序内后命中者优先）");
+    check(WorkbenchThemeService::fileIconIdFor("x.stylelintrc.yml") == QStringLiteral("stylelint"),
+          "多段后缀 stylelintrc.yml 覆盖单段（复合选择器：键==真后缀才命中）");
+    check(WorkbenchThemeService::fileIconIdFor("app.js.map") == QStringLiteral("javascript"),
+          "多段后缀 js.map 命中 app.js.map（键==真后缀，js.map 文件本身组合只有 map 不命中）");
+    check(WorkbenchThemeService::fileIconIdFor("cfg.yml") == QStringLiteral("default"),
+          "yml 单段非官方键，无语言服务时走语言层落 default");
+    check(WorkbenchThemeService::fileIconIdFor("app.spec.ts") == QStringLiteral("typescript"),
+          "多段后缀 spec.ts（官方 _typescript_1 同字形归一）");
+    check(WorkbenchThemeService::fileIconIdFor("CMakeLists.txt") == QStringLiteral("makefile"),
+          "fileNames CMakeLists.txt -> makefile（官方映射 _makefile_3，非 default）");
+    check(WorkbenchThemeService::fileIconIdFor("blob.unknownext") == QStringLiteral("default"),
+          "无语言服务未知扩展 -> default");
+    check(WorkbenchThemeService::fileIconIdFor(QString()) == QStringLiteral("default"), "empty -> default");
+
+    // 有语言服务：languageIds 覆盖层。官方 .py/.json/.md/.sh/.lua 均不在 fileExtensions，
+    // 真实 VSCode 里这些图标全靠 detectLanguageId -> 主题 languageIds 层。
+    LanguageService languages;
+    const auto lang = [](const char *id, QStringList exts, QStringList files = {}, const char *icon = nullptr) {
+        ILanguageContribution def;
+        def.id = QString::fromLatin1(id);
+        def.extensions = exts;
+        def.filenames = files;
+        if (icon)
+            def.iconLight = def.iconDark = QString::fromLatin1(icon);
+        return def;
+    };
+    check(languages.registerLanguage(lang("python", {".py"})), "register python");
+    check(languages.registerLanguage(lang("javascript", {".js"})), "register javascript");
+    check(languages.registerLanguage(lang("markdown", {".md"})), "register markdown");
+    check(languages.registerLanguage(lang("yaml", {".yml", ".yaml"})), "register yaml");
+    check(languages.registerLanguage(lang("shellscript", {".sh", ".bash"})), "register shellscript");
+    check(languages.registerLanguage(lang("makefile", {}, {"makefile"})), "register makefile");
+    check(WorkbenchThemeService::fileIconIdFor("main.py", &languages) == QStringLiteral("python"),
+          "languageIds 覆盖层 python");
+    check(WorkbenchThemeService::fileIconIdFor("notes.md", &languages) == QStringLiteral("markdown"),
+          "languageIds 覆盖层 markdown");
+    check(WorkbenchThemeService::fileIconIdFor("cfg.yml", &languages) == QStringLiteral("yml"),
+          "languageIds 覆盖层 yaml -> yml");
+    check(WorkbenchThemeService::fileIconIdFor("build.sh", &languages) == QStringLiteral("shell"),
+          "languageIds 覆盖层 shellscript -> shell");
+    check(WorkbenchThemeService::fileIconIdFor("/a/b/Makefile", &languages) == QStringLiteral("makefile"),
+          "filename 关联 -> languageIds makefile");
+    check(WorkbenchThemeService::fileIconIdFor("Dockerfile", &languages) == QStringLiteral("default"),
+          "未注册语言 -> plaintext 不兜底");
+    check(WorkbenchThemeService::fileIconIdFor("dist/js.map", &languages) == QStringLiteral("default"),
+          "裸 js.map 真后缀组合只有 map（键==真后缀不命中），路径推断 plaintext -> default");
+
+    // detectLanguageId 的 model 特定语言优先段（基准：model.getLanguageId() 非 plaintext
+    // 优先，否则 guessLanguageIdByFilepathOrFirstLine）。
+    check(WorkbenchThemeService::fileIconIdFor("blob.unknownext", &languages, QStringLiteral("python")) ==
+              QStringLiteral("python"),
+          "model 特定语言优先于路径推断");
+    check(WorkbenchThemeService::fileIconIdFor("blob.unknownext", &languages,
+                                               QString::fromLatin1(kPlaintextLanguageId)) == QStringLiteral("default"),
+          "model plaintext 回落路径推断");
+
+    // coveredLanguages 外兜底：语言不在主题 languageIds 表时才用
+    // contributes.languages[].icon（基准 !coveredLanguages[languageId] 才生成规则）。
+    check(languages.registerLanguage(lang("mylang", {".mygame"}, {}, "config")), "register mylang");
+    check(WorkbenchThemeService::fileIconIdFor("level.mygame", &languages) == QStringLiteral("config"),
+          "coveredLanguages 外走 contributes.languages[].icon");
+
+    // --- datatype 层（contributes.datatypes，仓内扩展点）：数据格式不是语言 ---
+    // `.csv`/`.ulg`/`.mdf4` 是数据格式（归 DatatypesRegistry），不进 ILanguageService；
+    // `.csv` 官方 Seti fe 表覆盖走第 2 层，其余格式仅当声明携带 icon 时在第 4 层兜底。
+    DatatypesRegistry datatypes;
+    IExtensionContributions dtContributes;
+    dtContributes.owner = QStringLiteral("test");
+    ILanguageContribution ulog;
+    ulog.id = QStringLiteral("ulog");
+    ulog.extensions = QStringList{QStringLiteral(".ulg"), QStringLiteral(".ulog")};
+    ulog.iconLight = ulog.iconDark = QStringLiteral("db");
+    dtContributes.datatypes << ulog;
+    datatypes.declare(dtContributes);
+    check(WorkbenchThemeService::fileIconIdFor("flight.ulg", nullptr, {}, &datatypes) == QStringLiteral("db"),
+          "datatype 层：.ulg 走 contributes.datatypes[].icon（不是语言）");
+    check(WorkbenchThemeService::fileIconIdFor("log.ulg") == QStringLiteral("default"),
+          "无 datatype 注册表时 .ulg 落 default（格式不冒充语言兜底）");
+    check(WorkbenchThemeService::fileIconIdFor("data.csv") == QStringLiteral("csv"),
+          "官方 Seti fe 表已覆盖 .csv，datatype 层不抢（fe 优先级更高）");
+    // 注：fileIconFor 加载 :/icons 资源，本测试 target 不含 icons.qrc（图标资源随 ps_workbench_browser
+    // 进入产品二进制），彩色图标的实际渲染由 GUI 冒烟截图验证，此处只断言映射纯逻辑。
 }

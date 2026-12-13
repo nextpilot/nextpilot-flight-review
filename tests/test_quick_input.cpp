@@ -1,4 +1,4 @@
-// W50-2（IL27DG）QuickPick / IQuickInputService 契约验收。
+// QuickPick / IQuickInputService 契约验收。
 // 对位基准 platform/quickinput/common/quickInput.ts + browser/quickInputController.ts。
 // 本测试只覆盖 quickinput 单元，不碰命令面板（命令面板数据源不在本单元范围）。
 

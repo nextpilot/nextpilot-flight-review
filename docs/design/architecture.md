@@ -628,7 +628,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 - `NativeExtensionLoader` 加载动态库并提供工厂；数据走 C ABI，贡献走 `IWorkbenchContribution`，UI 走 uischema。
 - 不改壳源码，不使用 `core.*` / `app.*` 扩展 id。
 
-### 5.3a 编辑器与状态栏的声明面（A8b-M3-a）
+### 5.3a 编辑器与状态栏的声明面
 
 扩展可以声明**自定义编辑器**与**运行层状态栏条目**，与命令/视图同走 contributes 契约：
 
@@ -674,7 +674,7 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 
 - **viewType 核源码定死** `workbench.editor.settings2`（VSCode `SettingsEditor2.ID`；
   以 VSCode 源码为准）。owner `core.settings`
-  经 M3-a 的 `registerEditorProvider` 注册——无第二注册面，工作台内无 id 特判。
+  经 `registerEditorProvider` 注册——无第二注册面，工作台内无 id 特判。
 - **`contributes.configuration`**：`IConfigurationNode` + 扁平点号键 `IConfigurationPropertySchema`（归位 `platform/configuration/common/configurationRegistry.h`）
   （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。
@@ -1043,7 +1043,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
    headless 测试则**故意不链**，借此守住 CLI 不含 `libQt6Widgets`。
 
 `test_gui` 的闭环：扩展经 contributes.views 声明 → provider 装配生效 → 模块
-按 id openView 打开到面板 → 标题/形态由扩展决定。启动期校验（验收 4）确保
+按 id openView 打开到面板 → 标题/形态由扩展决定。启动期校验确保
 引用面与声明面对账。
 
 ### 6.4 主题子系统：token 化配色，深浅双主题

@@ -65,7 +65,7 @@ public:
     // 对位基准 workingCopy.onDidSave（workingCopy.ts:159）：基准是事件而非可调用方法。
     // C++ 承载为保存成功后由保存链路调 WorkingCopyService::notifySaved(wc, event) 统一 fire
     // didSave（同 notifyChanged 范式）；不在 IWorkingCopy 上放可覆写的 notifySaved 方法
-    // （此前该方法零调用零覆写，是自造空壳，已删除）。
+    // （无调用方与覆写方）。
 };
 
 // 对位基准 IWorkingCopyService（workingCopyService.ts:25）+ WorkingCopyService 实现。
