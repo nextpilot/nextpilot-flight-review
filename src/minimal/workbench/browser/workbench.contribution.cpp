@@ -32,6 +32,14 @@ void applyWorkbenchContributions(PageFn page, GroupFn group, ActivityFn activity
           2);
     group(QStringLiteral("ribbon.group.file.help"), QStringLiteral("帮助"), QStringLiteral("ribbon.page.file"), 3);
 
+    // 编辑页（order 2）：对位基准 MenuId.MenubarEditMenu（menubar.contribution.ts:24-32）。
+    // 撤销/重做/剪切/复制/粘贴/全选命令已在 FileActionsContribution 注册真实 handler，
+    // 这里只把这些命令按基准分组挂到可见 ribbon 页（此前仅在 editorContext 右键菜单）。
+    page(QStringLiteral("ribbon.page.edit"), QStringLiteral("编辑"), 2);
+    group(QStringLiteral("ribbon.group.edit.undo"), QStringLiteral("撤销"), QStringLiteral("ribbon.page.edit"), 0);
+    group(QStringLiteral("ribbon.group.edit.clipboard"), QStringLiteral("剪贴板"), QStringLiteral("ribbon.page.edit"),
+          1);
+
     // 视图页（order 8）：区域显隐 + 面板视图开关 + 外观 + 编辑器。
     // 两类别混在一组会撞 order：区域开关（toggleSidebar/Panel/AuxiliaryBar）是固定
     // 三条，视图开关按 IViewsService 声明动态生成，故各占一组。
@@ -59,7 +67,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
         {"ribbon.group.file.screenshot", "ribbon.page.file"}, {"ribbon.group.file.help", "ribbon.page.file"},
         {"ribbon.group.view.panels", "ribbon.page.view"},     {"ribbon.group.view.views", "ribbon.page.view"},
         {"ribbon.group.view.appearance", "ribbon.page.view"}, {"ribbon.group.view.editor", "ribbon.page.view"},
-        {"ribbon.group.home.data", "ribbon.page.home"},
+        {"ribbon.group.home.data", "ribbon.page.home"},       {"ribbon.group.edit.undo", "ribbon.page.edit"},
+        {"ribbon.group.edit.clipboard", "ribbon.page.edit"},
     };
     auto pageOf = [](const QString &group) -> QString {
         for (const auto &entry : kGroupPage)
@@ -226,6 +235,26 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     add(QStringLiteral("home.keybindings"), QStringLiteral("快捷键设置"), QStringLiteral("ribbon.group.home.data"),
         QStringLiteral("workbench.action.openGlobalKeybindings"), QStringLiteral("settings"), QString(), 2,
         QStringLiteral("app.shell"));
+
+    // 编辑页 · 撤销组：undo/redo（命令与 handler 在 FileActionsContribution 注册，
+    // 对位基准 editorExtensions.ts:360-380 的 EditorAction 默认组）。
+    add(QStringLiteral("edit.undo"), QStringLiteral("撤销"), QStringLiteral("ribbon.group.edit.undo"),
+        QStringLiteral("undo"), QStringLiteral("undo"), QStringLiteral("Ctrl+Z"), 0, owner, true);
+    add(QStringLiteral("edit.redo"), QStringLiteral("重做"), QStringLiteral("ribbon.group.edit.undo"),
+        QStringLiteral("redo"), QStringLiteral("redo"), QStringLiteral("Ctrl+Y"), 1, owner, true);
+
+    // 编辑页 · 剪贴板组：剪切/复制/粘贴/全选（对位 clipboard.ts:27 / editorExtensions.ts:703）。
+    add(QStringLiteral("edit.cut"), QStringLiteral("剪切"), QStringLiteral("ribbon.group.edit.clipboard"),
+        QStringLiteral("editor.action.clipboardCutAction"), QStringLiteral("scissors"), QStringLiteral("Ctrl+X"), 0,
+        owner);
+    add(QStringLiteral("edit.copy"), QStringLiteral("复制"), QStringLiteral("ribbon.group.edit.clipboard"),
+        QStringLiteral("editor.action.clipboardCopyAction"), QStringLiteral("copy"), QStringLiteral("Ctrl+C"), 1,
+        owner);
+    add(QStringLiteral("edit.paste"), QStringLiteral("粘贴"), QStringLiteral("ribbon.group.edit.clipboard"),
+        QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("paste"), QStringLiteral("Ctrl+V"), 2,
+        owner);
+    add(QStringLiteral("edit.selectAll"), QStringLiteral("全选"), QStringLiteral("ribbon.group.edit.clipboard"),
+        QStringLiteral("editor.action.selectAll"), QStringLiteral("select-all"), QStringLiteral("Ctrl+A"), 3, owner);
 
     // 视图页 · 面板组：左栏/辅助栏/底部面板显隐的菜单项由各 Action2 descriptor
     // （layoutActions/panelActions/auxiliaryBarActions）经 registerAction2 挂入，此处不再重复登记。

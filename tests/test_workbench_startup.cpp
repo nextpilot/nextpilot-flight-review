@@ -70,11 +70,13 @@ TEST_CASE("test workbench startup")
     CHECK(window->viewsRegistry()->viewsIn(QStringLiteral("workbench.panel")).size() == 3);
     CHECK(window->viewProviderService()->provider(QStringLiteral("workbench.panel.markers")) != nullptr);
     CHECK(window->viewProviderService()->provider(QStringLiteral("workbench.panel.repl")) != nullptr);
-    // 壳 Ribbon：3 页、9 组；来自内置扩展 contributes，不是工作台硬编码。
+    // 壳 Ribbon：4 页；来自内置扩展 contributes，不是工作台硬编码。
+    // 编辑页（Edit）对位基准 MenuId.MenubarEditMenu（menubar.contribution.ts:24-32）。
     const auto extensions = window->extensionService()->getExtensions();
-    CHECK(nextpilot::plotscope::workbench::ribbonPagesOf(extensions).size() == 3);
+    CHECK(nextpilot::plotscope::workbench::ribbonPagesOf(extensions).size() == 4);
     CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.home")).size() == 1);
     CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.file")).size() == 4);
+    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.edit")).size() == 2);
     CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.view")).size() == 4);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::ConfigurationService) !=
           nullptr);
@@ -165,6 +167,34 @@ TEST_CASE("test workbench startup")
         if (mixed)
             fprintf(stderr, "[FAIL] view.toggleDock. 命令挂到了区域显隐组 ribbon.group.view.panels\n");
         CHECK(!mixed);
+
+        // 编辑页（对位基准 MenuId.MenubarEditMenu）：6 条标准编辑命令须挂到可见 ribbon 页。
+        // 这些命令的 handler 在 FileActionsContribution 注册，此前仅在 editorContext 右键菜单，
+        // 现补到编辑页；断言命令 id 与组归属，防止挂到错误页面成为死按钮。
+        const auto editItems =
+            menus->getMenuItems(nextpilot::plotscope::workbench::MenuId::menubar(QStringLiteral("ribbon.page.edit")));
+        const struct
+        {
+            const char *cmd;
+            const char *group;
+        } kEditEntries[] = {
+            {"undo", "ribbon.group.edit.undo"},
+            {"redo", "ribbon.group.edit.undo"},
+            {"editor.action.clipboardCutAction", "ribbon.group.edit.clipboard"},
+            {"editor.action.clipboardCopyAction", "ribbon.group.edit.clipboard"},
+            {"editor.action.clipboardPasteAction", "ribbon.group.edit.clipboard"},
+            {"editor.action.selectAll", "ribbon.group.edit.clipboard"},
+        };
+        for (const auto &entry : kEditEntries)
+        {
+            bool shown = false;
+            for (const auto &item : editItems)
+                if (item.command == QLatin1String(entry.cmd) && item.group == QLatin1String(entry.group))
+                    shown = true;
+            if (!shown)
+                fprintf(stderr, "[FAIL] Ribbon 编辑页缺少命令展示项: %s\n", entry.cmd);
+            CHECK(shown);
+        }
     }
 
     fprintf(stdout, "[ok] Workbench::startup 命令层与部件就位\n");
