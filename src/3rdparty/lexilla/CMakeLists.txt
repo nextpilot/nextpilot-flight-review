@@ -19,7 +19,9 @@ set(LEXILLA_LEXERS
     "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexConf.cxx"
     "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexMake.cxx"
     "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexDiff.cxx"
-    "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexBatch.cxx")
+    "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexBatch.cxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexRust.cxx"
+    "${CMAKE_CURRENT_SOURCE_DIR}/lexers/LexRuby.cxx")
 
 add_library(lexilla STATIC ${LEXILLA_LEXLIB} ${LEXILLA_LEXERS})
 add_library(lexilla::lexilla ALIAS lexilla)

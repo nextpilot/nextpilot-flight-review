@@ -141,6 +141,20 @@ workbench::LanguageService *scintillaLanguages()
         python.id = QStringLiteral("python");
         python.extensions = {QStringLiteral(".py")};
         service->registerLanguage(python);
+        // F12：注册新语言，供"关键字真实着色"验证（防止只装 lexer 不下发 keyword 的假高亮）。
+        const auto reg = [service](const QString &id, const QString &ext) {
+            workbench::ILanguageContribution lang;
+            lang.id = id;
+            lang.extensions = {ext};
+            service->registerLanguage(lang);
+        };
+        reg(QStringLiteral("javascript"), QStringLiteral(".js"));
+        reg(QStringLiteral("typescript"), QStringLiteral(".ts"));
+        reg(QStringLiteral("java"), QStringLiteral(".java"));
+        reg(QStringLiteral("go"), QStringLiteral(".go"));
+        reg(QStringLiteral("swift"), QStringLiteral(".swift"));
+        reg(QStringLiteral("rust"), QStringLiteral(".rs"));
+        reg(QStringLiteral("ruby"), QStringLiteral(".rb"));
         return service;
     }();
     return languages;
@@ -161,11 +175,38 @@ TEST_CASE("test scintilla editor")
     Scintilla::ILexer5 *python = scintillaeditor::createLexer(QStringLiteral("python"));
     CHECK(python != nullptr);
     // 扩语言：VSCode 内置语言 id → vendored Lexilla lexer。
-    for (const char *id :
-         {"c",   "cpp",  "csharp", "json", "jsonc", "yaml", "markdown",   "shellscript", "bash", "cmake",
-          "css", "scss", "html",   "xml",  "sql",   "ini",  "properties", "makefile",    "diff", "bat"})
+    // C-like 语言（js/ts/java/go/swift）复用 lmCPP；rust/ruby 走各自独立 lexer。
+    for (const char *id : {"c",
+                           "cpp",
+                           "csharp",
+                           "json",
+                           "jsonc",
+                           "yaml",
+                           "markdown",
+                           "shellscript",
+                           "bash",
+                           "cmake",
+                           "css",
+                           "scss",
+                           "html",
+                           "xml",
+                           "php",
+                           "sql",
+                           "ini",
+                           "properties",
+                           "makefile",
+                           "diff",
+                           "bat",
+                           "javascript",
+                           "javascriptreact",
+                           "typescript",
+                           "typescriptreact",
+                           "java",
+                           "go",
+                           "swift",
+                           "rust",
+                           "ruby"})
         CHECK(scintillaeditor::createLexer(QString::fromLatin1(id)) != nullptr);
-    CHECK(scintillaeditor::createLexer(QStringLiteral("rust")) == nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("plaintext")) == nullptr);
 
     // U7：xml/php 从 lmHTML 拆成 Lexilla 独立模块；GetName() 精确验证三者身份不同，
@@ -187,6 +228,58 @@ TEST_CASE("test scintilla editor")
         html->Release();
         xml->Release();
         php->Release();
+    }
+
+    // F12：Rust/Ruby 走 Lexilla 独立 lexer；GetName() 精确验证它们是专属 lexer，
+    // 而非退化成 lmCPP 或纯文本。lmRust→"rust"、lmRuby→"ruby"（来自 LexRust/LexRuby.cxx）。
+    // C-like 语言（js/ts/java/go/swift）按 Lexilla 官方手段复用 lmCPP，身份为 "cpp"。
+    {
+        Scintilla::ILexer5 *rust = scintillaeditor::createLexer(QStringLiteral("rust"));
+        Scintilla::ILexer5 *ruby = scintillaeditor::createLexer(QStringLiteral("ruby"));
+        REQUIRE(rust != nullptr);
+        REQUIRE(ruby != nullptr);
+        CHECK(QString::fromLatin1(rust->GetName()) == QStringLiteral("rust"));
+        CHECK(QString::fromLatin1(ruby->GetName()) == QStringLiteral("ruby"));
+        rust->Release();
+        ruby->Release();
+        for (const char *id : {"javascript", "typescript", "java", "go", "swift"})
+        {
+            Scintilla::ILexer5 *clike = scintillaeditor::createLexer(QString::fromLatin1(id));
+            REQUIRE(clike != nullptr);
+            CHECK(QString::fromLatin1(clike->GetName()) == QStringLiteral("cpp"));
+            clike->Release();
+        }
+    }
+
+    // F12 反假高亮：真实文件经词法着色后，关键字位置的 style 必须是对应关键字样式（非 DEFAULT）。
+    // 这验证"装了 lexer 且下发了 keyword 表"，而非只装 lexer 导致关键字裸色。
+    {
+        QTemporaryDir dir;
+        REQUIRE(dir.isValid());
+        // Rust：fn/let 是关键字 → SCE_RUST_WORD(6)
+        const QString rsPath = dir.path() + QStringLiteral("/hello.rs");
+        {
+            QFile f(rsPath);
+            REQUIRE(f.open(QIODevice::WriteOnly));
+            f.write("fn main() { let x = 1; }\n");
+        }
+        workbench::IResourceEditorInput rsRef{rsPath, QStringLiteral("text/x-rust"), QStringLiteral("hello.rs")};
+        scintillaeditor::ScintillaEditorWidget rs(nullptr, rsRef, nullptr, nullptr, scintillaLanguages());
+        rs.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
+        CHECK(rs.send(SCI_GETSTYLEAT, 0) == SCE_RUST_WORD);  // fn @ pos 0
+        CHECK(rs.send(SCI_GETSTYLEAT, 12) == SCE_RUST_WORD); // let @ pos 12
+
+        // JavaScript：function 是 lmCPP 主关键字 → SCE_C_WORD(5)
+        const QString jsPath = dir.path() + QStringLiteral("/app.js");
+        {
+            QFile f(jsPath);
+            REQUIRE(f.open(QIODevice::WriteOnly));
+            f.write("function foo() { return 1; }\n");
+        }
+        workbench::IResourceEditorInput jsRef{jsPath, QStringLiteral("text/javascript"), QStringLiteral("app.js")};
+        scintillaeditor::ScintillaEditorWidget js(nullptr, jsRef, nullptr, nullptr, scintillaLanguages());
+        js.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
+        CHECK(js.send(SCI_GETSTYLEAT, 0) == SCE_C_WORD); // function @ pos 0
     }
 
     // 编辑能力配置：折叠属性 + marker + 缩进引导线 + 括号高亮，均须真实下发到 Scintilla。

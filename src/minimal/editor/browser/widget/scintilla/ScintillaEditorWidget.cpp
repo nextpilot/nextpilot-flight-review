@@ -267,6 +267,67 @@ constexpr StyleRule kBatchStyles[] = {
     {SCE_BAT_IDENTIFIER, "variable", "#9CDCFE"}, {SCE_BAT_OPERATOR, "editor.foreground", "#D4D4D4"},
 };
 
+// Rust（lmRust）：关键字/生命周期/宏各取 Dark+ 对应语义色。
+constexpr StyleRule kRustStyles[] = {
+    {SCE_RUST_COMMENTBLOCK, "comment", "#6A9955"},
+    {SCE_RUST_COMMENTLINE, "comment", "#6A9955"},
+    {SCE_RUST_COMMENTBLOCKDOC, "comment", "#6A9955"},
+    {SCE_RUST_COMMENTLINEDOC, "comment", "#6A9955"},
+    {SCE_RUST_NUMBER, "number", "#B5CEA8"},
+    {SCE_RUST_WORD, "keyword", "#569CD6"},
+    {SCE_RUST_WORD2, "type", "#4EC9B0"},
+    {SCE_RUST_WORD3, "keyword", "#569CD6"},
+    {SCE_RUST_WORD4, "keyword", "#569CD6"},
+    {SCE_RUST_WORD5, "keyword", "#569CD6"},
+    {SCE_RUST_WORD6, "keyword", "#569CD6"},
+    {SCE_RUST_WORD7, "keyword", "#569CD6"},
+    {SCE_RUST_STRING, "string", "#CE9178"},
+    {SCE_RUST_STRINGR, "string", "#CE9178"},
+    {SCE_RUST_CHARACTER, "string", "#CE9178"},
+    {SCE_RUST_BYTESTRING, "string", "#CE9178"},
+    {SCE_RUST_BYTESTRINGR, "string", "#CE9178"},
+    {SCE_RUST_BYTECHARACTER, "string", "#CE9178"},
+    {SCE_RUST_CSTRING, "string", "#CE9178"},
+    {SCE_RUST_CSTRINGR, "string", "#CE9178"},
+    {SCE_RUST_LIFETIME, "type", "#4EC9B0"},
+    {SCE_RUST_MACRO, "function", "#DCDCAA"},
+    {SCE_RUST_LEXERROR, "editorError.foreground", "#F44747"},
+    {SCE_RUST_OPERATOR, "editor.foreground", "#D4D4D4"},
+    {SCE_RUST_IDENTIFIER, "editor.foreground", "#D4D4D4"},
+};
+
+// Ruby（lmRuby）
+constexpr StyleRule kRubyStyles[] = {
+    {SCE_RB_COMMENTLINE, "comment", "#6A9955"},
+    {SCE_RB_POD, "comment", "#6A9955"},
+    {SCE_RB_NUMBER, "number", "#B5CEA8"},
+    {SCE_RB_WORD, "keyword", "#569CD6"},
+    {SCE_RB_WORD_DEMOTED, "keyword", "#569CD6"},
+    {SCE_RB_STRING, "string", "#CE9178"},
+    {SCE_RB_CHARACTER, "string", "#CE9178"},
+    {SCE_RB_CLASSNAME, "type", "#4EC9B0"},
+    {SCE_RB_MODULE_NAME, "type", "#4EC9B0"},
+    {SCE_RB_DEFNAME, "function", "#DCDCAA"},
+    {SCE_RB_REGEX, "string", "#CE9178"},
+    {SCE_RB_GLOBAL, "variable", "#9CDCFE"},
+    {SCE_RB_SYMBOL, "variable", "#9CDCFE"},
+    {SCE_RB_INSTANCE_VAR, "variable", "#9CDCFE"},
+    {SCE_RB_CLASS_VAR, "variable", "#9CDCFE"},
+    {SCE_RB_BACKTICKS, "string", "#CE9178"},
+    {SCE_RB_HERE_DELIM, "preprocessor", "#C586C0"},
+    {SCE_RB_HERE_Q, "string", "#CE9178"},
+    {SCE_RB_HERE_QQ, "string", "#CE9178"},
+    {SCE_RB_HERE_QX, "string", "#CE9178"},
+    {SCE_RB_STRING_Q, "string", "#CE9178"},
+    {SCE_RB_STRING_QQ, "string", "#CE9178"},
+    {SCE_RB_STRING_QX, "string", "#CE9178"},
+    {SCE_RB_STRING_QR, "string", "#CE9178"},
+    {SCE_RB_STRING_QW, "string", "#CE9178"},
+    {SCE_RB_ERROR, "editorError.foreground", "#F44747"},
+    {SCE_RB_OPERATOR, "editor.foreground", "#D4D4D4"},
+    {SCE_RB_IDENTIFIER, "editor.foreground", "#D4D4D4"},
+};
+
 struct StyleTable
 {
     const StyleRule *rules;
@@ -285,7 +346,12 @@ StyleTable styleTableFor(const QString &languageId)
         return tableOf(kLuaStyles);
     if (languageId == QLatin1String("python"))
         return tableOf(kPythonStyles);
-    if (languageId == QLatin1String("c") || languageId == QLatin1String("cpp") || languageId == QLatin1String("csharp"))
+    // C-like 语言共用 lmCPP/SCE_C_*，配色表一致（关键字差异由下发 wordlist 决定）。
+    if (languageId == QLatin1String("c") || languageId == QLatin1String("cpp") ||
+        languageId == QLatin1String("csharp") || languageId == QLatin1String("javascript") ||
+        languageId == QLatin1String("javascriptreact") || languageId == QLatin1String("typescript") ||
+        languageId == QLatin1String("typescriptreact") || languageId == QLatin1String("java") ||
+        languageId == QLatin1String("go") || languageId == QLatin1String("swift"))
         return tableOf(kCppStyles);
     if (languageId == QLatin1String("json") || languageId == QLatin1String("jsonc"))
         return tableOf(kJsonStyles);
@@ -312,6 +378,10 @@ StyleTable styleTableFor(const QString &languageId)
         return tableOf(kDiffStyles);
     if (languageId == QLatin1String("bat"))
         return tableOf(kBatchStyles);
+    if (languageId == QLatin1String("rust"))
+        return tableOf(kRustStyles);
+    if (languageId == QLatin1String("ruby"))
+        return tableOf(kRubyStyles);
     return {nullptr, 0};
 }
 
@@ -343,6 +413,92 @@ QString firstLineOf(const QByteArray &content)
     if (line.endsWith('\r'))
         line.chop(1);
     return QString::fromUtf8(line);
+}
+
+// 各语言的语法关键字表（对位 VSCode TextMate grammar 的 keyword.control / keyword / support.type）。
+// Lexilla 的 lmCPP/lmRust/lmRuby 都靠 SCI_SETKEYWORDS(n, ...) 注入，n 是 lexer 的 wordlist 槽位：
+//   lmCPP  : 0=主关键字(SCE_C_WORD) 1=类型/次关键字(SCE_C_WORD2) 3=文档注释关键字
+//   lmRust : 0=主关键字 1=内建类型 2=其它关键字 ...（SCE_RUST_WORD..WORD7 分别对应槽 0..6）
+//   lmRuby : 0=关键字(SCE_RB_WORD)
+// 表内容取各语言保留字，非 TextMate 逐 token 还原（Scintilla 底座形态差异），但提供真实语法着色。
+struct KeywordSet
+{
+    QByteArray primary;   // 槽 0
+    QByteArray secondary; // 槽 1
+    QByteArray other;     // 槽 2（Rust "其它关键字"；其余语言未用）
+    QByteArray doc;       // 槽 3（lmCPP 文档注释关键字）
+};
+
+KeywordSet keywordsFor(const QString &languageId)
+{
+    KeywordSet k;
+    if (languageId == QLatin1String("lua"))
+    {
+        k.primary =
+            "and break do else elseif end false for function goto if in local nil not or repeat return then true until while";
+    }
+    else if (languageId == QLatin1String("javascript") || languageId == QLatin1String("javascriptreact"))
+    {
+        k.primary =
+            "await break case catch class const continue debugger default delete do else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof var void while with yield async get set";
+        k.secondary =
+            "Array Boolean Date Error Function JSON Map Math Number Object Promise RegExp Set String Symbol WeakMap WeakSet arguments console document window undefined NaN Infinity Intl Proxy Reflect";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("typescript") || languageId == QLatin1String("typescriptreact"))
+    {
+        k.primary =
+            "abstract as asserts async await break case catch class const continue declare default delete do else enum export extends false finally for from function if implements import in infer instanceof interface is keyof let never new null of readonly return static super switch this throw true try type typeof undefined unique unknown var void while with yield any boolean number string object symbol";
+        k.secondary =
+            "Array Boolean Date Error Function JSON Map Math Number Object Promise RegExp Set String Symbol console document window undefined NaN Infinity";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("java"))
+    {
+        k.primary =
+            "abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null";
+        k.secondary =
+            "Object String StringBuilder Integer Long Double Float Boolean Character Number Math System Exception RuntimeException StringBuilder ArrayList HashMap List Map Set";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("go"))
+    {
+        k.primary =
+            "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil iota";
+        k.secondary =
+            "bool byte complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr any";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("csharp"))
+    {
+        k.primary =
+            "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while async await get set var dynamic nameof";
+        k.secondary =
+            "Array Boolean Console DateTime Dictionary Exception Guid Int32 Int64 List Math Object String Task Tuple";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("swift"))
+    {
+        k.primary =
+            "associatedtype as Any break case catch class continue default defer deinit didSet do dynamic else enum extension fallthrough false fileprivate final for func get guard if import in init inout internal is let mutating nil open operator override private protocol public repeat rethrows return self Self set static struct subscript super switch throw throws true try typealias unowned var weak where while willSet async await some";
+        k.secondary =
+            "Array Bool Character Dictionary Double Float Int Int8 Int16 Int32 Int64 Set String UInt UInt8 UInt16 UInt32 UInt64 Void";
+        k.doc = "TODO FIXME NOTE HACK XXX";
+    }
+    else if (languageId == QLatin1String("rust"))
+    {
+        k.primary =
+            "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while";
+        k.secondary =
+            "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize String Vec Option Result Box dyn";
+        k.other = "abstract become box do final macro override priv typeof unsized virtual yield try";
+    }
+    else if (languageId == QLatin1String("ruby"))
+    {
+        k.primary =
+            "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield __FILE__ __LINE__ __ENCODING__";
+    }
+    return k;
 }
 
 } // namespace
@@ -562,13 +718,17 @@ void ScintillaEditorWidget::configureLexer(const QString &firstLine)
         return;
     // SCI_SETILEXER 由 Scintilla 接管 lexer 所有权。
     send(SCI_SETILEXER, 0, reinterpret_cast<sptr_t>(lexer));
-    // Lua 关键字表；Python lexer 自带默认关键字。
-    if (m_languageId == QLatin1String("lua"))
-    {
-        const QByteArray keywords =
-            "and break do else elseif end false for function goto if in local nil not or repeat return then true until while";
-        send(SCI_SETKEYWORDS, 0, reinterpret_cast<sptr_t>(keywords.constData()));
-    }
+    // 按语言下发语法关键字表（Python/JSON/YAML 等 lexer 自带默认关键字，keywordsFor 返回空则不下发）。
+    // 槽位语义见 keywordsFor 注释；lmCPP 的 0/1/3 与 lmRust 的 0/1/2 互不冲突。
+    const KeywordSet keys = keywordsFor(m_languageId);
+    if (!keys.primary.isEmpty())
+        send(SCI_SETKEYWORDS, 0, reinterpret_cast<sptr_t>(keys.primary.constData()));
+    if (!keys.secondary.isEmpty())
+        send(SCI_SETKEYWORDS, 1, reinterpret_cast<sptr_t>(keys.secondary.constData()));
+    if (!keys.other.isEmpty())
+        send(SCI_SETKEYWORDS, 2, reinterpret_cast<sptr_t>(keys.other.constData()));
+    if (!keys.doc.isEmpty())
+        send(SCI_SETKEYWORDS, 3, reinterpret_cast<sptr_t>(keys.doc.constData()));
 }
 
 void ScintillaEditorWidget::configureFolding()

@@ -25,6 +25,8 @@ extern const Lexilla::LexerModule lmConf;
 extern const Lexilla::LexerModule lmMake;
 extern const Lexilla::LexerModule lmDiff;
 extern const Lexilla::LexerModule lmBatch;
+extern const Lexilla::LexerModule lmRust;
+extern const Lexilla::LexerModule lmRuby;
 
 namespace nextpilot::plotscope::scintillaeditor {
 
@@ -32,12 +34,17 @@ Scintilla::ILexer5 *createLexer(const QString &languageId)
 {
     // languageId 来自 ILanguageService（contributes.languages / files.associations 的 id），
     // 本工厂按 VSCode 内置语言 id 造 lexer；其余返回 nullptr（不装 lexer，按纯文本显示）。
-    // 一个 lexer 可服务多个语言 id（如 c/cpp/csharp 共用 lmCPP）。
+    // 一个 lexer 可服务多个语言 id：C-like 语言（c/cpp/csharp/javascript/typescript/java/
+    // go/swift）共用 lmCPP，靠 configureLexer 按 languageId 下发各自的 keyword 表区分。
     if (languageId == QLatin1String("lua"))
         return lmLua.Create();
     if (languageId == QLatin1String("python"))
         return lmPython.Create();
-    if (languageId == QLatin1String("c") || languageId == QLatin1String("cpp") || languageId == QLatin1String("csharp"))
+    if (languageId == QLatin1String("c") || languageId == QLatin1String("cpp") ||
+        languageId == QLatin1String("csharp") || languageId == QLatin1String("javascript") ||
+        languageId == QLatin1String("javascriptreact") || languageId == QLatin1String("typescript") ||
+        languageId == QLatin1String("typescriptreact") || languageId == QLatin1String("java") ||
+        languageId == QLatin1String("go") || languageId == QLatin1String("swift"))
         return lmCPP.Create();
     if (languageId == QLatin1String("json") || languageId == QLatin1String("jsonc"))
         return lmJSON.Create();
@@ -71,6 +78,11 @@ Scintilla::ILexer5 *createLexer(const QString &languageId)
         return lmDiff.Create();
     if (languageId == QLatin1String("bat"))
         return lmBatch.Create();
+    // F12：Rust/Ruby 走各自 Lexilla 独立 lexer（词法状态机与关键字集专属）。
+    if (languageId == QLatin1String("rust"))
+        return lmRust.Create();
+    if (languageId == QLatin1String("ruby"))
+        return lmRuby.Create();
     return nullptr;
 }
 

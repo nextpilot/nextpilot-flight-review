@@ -11,15 +11,15 @@
 
 - `include/`：`Lexilla.h` / `SciLexer.h` / `LexicalStyles.iface`，原样。
 - `lexlib/`：30 个 lexer 公共支撑源码，原样。
-- `lexers/`：本产品语言集 15 个 lexer（`LexLua` / `LexPython` / `LexCPP` / `LexJSON` /
+- `lexers/`：本产品语言集 17 个 lexer（`LexLua` / `LexPython` / `LexCPP` / `LexJSON` /
   `LexYAML` / `LexMarkdown` / `LexBash` / `LexCmake` / `LexCSS` / `LexHTML` / `LexSQL` /
-  `LexConf` / `LexMake` / `LexDiff` / `LexBatch`），与上游逐字节一致。
+  `LexConf` / `LexMake` / `LexDiff` / `LexBatch` / `LexRust` / `LexRuby`），与上游逐字节一致。
 
-未纳入：其余 110 个 lexer、`access/` / `src/` / `examples/` / `test/` / `scripts/` / `doc/`。
+未纳入：其余 108 个 lexer、`access/` / `src/` / `examples/` / `test/` / `scripts/` / `doc/`。
 
 ## 本地文件（上游没有，清单记为 local）
 
-- `CMakeLists.txt`：嵌入本仓构建的版本（CMake 静态库，编 lexlib + 15 个 lexer）。
+- `CMakeLists.txt`：嵌入本仓构建的版本（CMake 静态库，编 lexlib + 17 个 lexer）。
 - `LICENSE`：上游根名为 `License.txt`，本仓统一改名 `LICENSE`（内容逐字节一致，见文首）。
 - `VENDOR.md`、`vendor.sha256`：本说明与校验清单。
 
