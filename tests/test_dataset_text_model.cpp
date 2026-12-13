@@ -4,8 +4,9 @@
 //   3. file:/ 外部资源先挂起借条，数据集被打开后 resolve；
 //   4. IFileService 只做 scheme 能力探测；
 //   5. resolver 归 minimal、领域 provider 经 registerTextModelContentProvider 贡献——
-//      与生产装配（workbench 注册 TextModelResolverService + DataTableEditorContribution
-//      注册 dataset provider）同一契约形状。
+//      与生产装配（workbench 注册 TextModelResolverService + core.dataset 注册 provider）
+//      同一契约形状；
+//   6. 内容来源声明归 core.dataset：不装 core.dataTable 也能解析，撤销精确收回四个 scheme。
 
 #include "doctest/doctest.h"
 
@@ -13,6 +14,7 @@
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "DatasetTextModel.h"
+#include "DatasetTextModelContribution.h"
 #include "DatasetTextModelProvider.h"
 #include "base/common/asyncReference.h"
 #include "platform/files/common/files.h"
@@ -42,10 +44,8 @@ struct TextModelHub
 {
     explicit TextModelHub(data::IDatasetService *service) : provider(service)
     {
-        resolver.registerTextModelContentProvider(QStringLiteral("dataset"), &provider);
-        resolver.registerTextModelContentProvider(QStringLiteral("file"), &provider);
-        resolver.registerTextModelContentProvider(QStringLiteral("stream"), &provider);
-        resolver.registerTextModelContentProvider(QStringLiteral("serial"), &provider);
+        for (const QString &scheme : dataset::datasetTextModelSchemes())
+            resolver.registerTextModelContentProvider(scheme, &provider);
     }
     dataset::DatasetTextModelContentProvider provider;
     editor::TextModelResolverService resolver{nullptr, nullptr};
@@ -252,4 +252,37 @@ TEST_CASE("dataset text model: IUriIdentityService/ITextModelService 经 registe
     REQUIRE(ticket->object() != nullptr);
     CHECK(ticket->object()->createSnapshot()->read() == QStringLiteral("注入 OK"));
     ticket->dispose();
+}
+
+TEST_CASE("dataset text model: 内容来源归 core.dataset，表格编辑器不装也能解析")
+{
+    // 解耦验收：四个 scheme 的注册属数据集领域，plot 取数不依赖 core.dataTable 是否加载。
+    DataHub hub;
+    const dataset::DatasetId id = hub->datasets().add(makeFlight());
+
+    auto collection = std::make_shared<instantiation::ServiceCollection>();
+    editor::TextModelResolverService resolver{nullptr, nullptr};
+    editor::ITextModelService *textModels = &resolver;
+    data::IDatasetService *datasets = hub.service();
+    collection->set(editor::kTextModelService, textModels);
+    collection->set(data::kDatasetServiceId, datasets);
+    instantiation::InstantiationService services(collection);
+
+    const auto uri = dataset::makeDatasetResourceUri(QString::number(id), QStringLiteral("imu"), QStringLiteral("x"));
+    {
+        // 只装 core.dataset 这一个 contribution，装配面上不出现任何 editor contribution。
+        contrib::data::DatasetTextModelContribution contribution(services.accessor());
+        auto ticket = resolver.createModelReference(uri);
+        REQUIRE(ticket != nullptr);
+        REQUIRE(ticket->object() != nullptr);
+        CHECK(ticket->object()->textEditorModel()->getLineCount() == 3);
+        CHECK(ticket->object()->textEditorModel()->getLineContent(1) == QStringLiteral("0,1"));
+        ticket->dispose();
+    }
+
+    // dispose 精确收回四个 scheme：来源消失后是 reject（object 为空），不是静默留下旧 provider。
+    auto after = resolver.createModelReference(uri);
+    REQUIRE(after != nullptr);
+    CHECK(after->object() == nullptr);
+    after->dispose();
 }

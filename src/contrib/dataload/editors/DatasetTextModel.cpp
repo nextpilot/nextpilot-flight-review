@@ -13,13 +13,19 @@ QString number(double v) { return QString::number(v, 'g', 17); }
 
 } // namespace
 
+QStringList datasetTextModelSchemes()
+{
+    return {QLatin1String(kDatasetScheme), QLatin1String(kFileScheme), QLatin1String(kStreamScheme),
+            QLatin1String(kSerialScheme)};
+}
+
 DatasetResource parseDatasetResource(const foundation::URI &uri)
 {
     DatasetResource out;
     const QString scheme = uri.scheme();
 
     // 已摄取数据集的通道：dataset:/<id>/<table>/<column>。
-    if (scheme == QStringLiteral("dataset"))
+    if (scheme == QLatin1String(kDatasetScheme))
     {
         const QStringList parts = uri.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
         if (parts.size() < 3)
@@ -33,7 +39,8 @@ DatasetResource parseDatasetResource(const foundation::URI &uri)
 
     // 外部资源：file:/abs/log.ulg?table=imu&column=x、stream:/<id>?...、serial:/COM3?...。
     // scheme + path 是资源身份，table/column 走 query（对位 VSCode URI 的查询段语义）。
-    if (scheme == QStringLiteral("file") || scheme == QStringLiteral("stream") || scheme == QStringLiteral("serial"))
+    if (scheme == QLatin1String(kFileScheme) || scheme == QLatin1String(kStreamScheme) ||
+        scheme == QLatin1String(kSerialScheme))
     {
         out.origin = scheme + QLatin1Char(':') + uri.path();
         const QStringList pairs = uri.query().split(QLatin1Char('&'), Qt::SkipEmptyParts);

@@ -77,7 +77,7 @@ DatasetTextModelContentProvider::provideTextContent(const foundation::URI &resou
     const Dataset *found = resolveDataset(parsed.origin, m_service);
     if (!found)
     {
-        if (resource.scheme() == QStringLiteral("dataset"))
+        if (resource.scheme() == QLatin1String(kDatasetScheme))
         {
             // dataset:/ 直指数据集：解析不到即错误终态。
             deferred->reject(QStringLiteral("cannot resolve resource '%1'").arg(resource.toString()));

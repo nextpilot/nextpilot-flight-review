@@ -13,11 +13,22 @@
 #include "editor/common/services/resolverService.h"
 #include "platform/editor/common/editor.h"
 
+#include <QStringList>
 #include <QVector>
 
 #include <memory>
 
 namespace nextpilot::plotscope::dataset {
+
+// 四种内容来源 scheme 的单一真相：URI 解析（本文件）、provider 分支、内容来源声明
+// （core.dataset 贡献）都从这里取，不各自写字面量。
+inline constexpr char kDatasetScheme[] = "dataset";
+inline constexpr char kFileScheme[] = "file";
+inline constexpr char kStreamScheme[] = "stream";
+inline constexpr char kSerialScheme[] = "serial";
+
+// {dataset, file, stream, serial}：core.dataset 按此顺序向 ITextModelService 注册 provider。
+QStringList datasetTextModelSchemes();
 
 // dataset:/<origin>/<table>/<column>。origin 是数据集 id 或名字（由 provider 解析）。
 struct DatasetResource

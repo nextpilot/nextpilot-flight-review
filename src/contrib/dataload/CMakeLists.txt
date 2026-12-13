@@ -27,6 +27,7 @@ add_library(ps_contrib_dataload OBJECT
     editors/DatasetTextModel.h editors/DatasetTextModel.cpp
     editors/DatasetTextModelProvider.h editors/DatasetTextModelProvider.cpp
     workbench/DataWorkbenchContribution.cpp workbench/DataWorkbenchContribution.h
+    editors/DatasetTextModelContribution.cpp editors/DatasetTextModelContribution.h
     workbench/FormatDiscoveryContribution.cpp workbench/FormatDiscoveryContribution.h
     io/XlsxWriter.cpp io/XlsxWriter.h
 )
