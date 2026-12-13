@@ -216,6 +216,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 - 壳侧行为：工作台只认 `CustomTextEditorProvider::createInput` / `createView` 这两个口——同一 ref 输入建一次、每多一组建一份视图；同一组重复打开聚焦已有页签；不实现 `createInput` 的 provider 退化为「一资源一视图」。视图是否还开着按「在不在某个组里」判定（页签关掉后控件可能只是隐藏），全部关掉即丢弃输入，再打开重新建模型。壳不认识仪表、画布、曲线这些业务概念。
 - 保存契约（对位 VSCode `EditorInput.save` / `IEditorService.save`）：保存语义归 `EditorInput`（`save()` / `saveAs(ref)` / `isDirty()` / `setDirtyCallback` 对位 `onDidChangeDirty`），provider 只负责创建，不再承担保存。Ctrl+S 由 `workbench.action.files.save` 命令层取 `activeGroup.activeEditor`，经 `IEditorService.save(input)` 转发到 `input.save()`（对位 `fileCommands.ts::saveSelectedEditors`），换任何编辑器后端都不丢保存。
 - 保存通知：输入 `save()` 成功后经 `addSaveListener`（仓内通知口，已登记为无 VSCode 对位例外，见 §3）通知同资源所有视图清保存点；视图自保存时经 `savedCallback` 把内容对齐回共享模型并清脏；`dirtyCallback` 只负责报脏。
+- 页签脏角标（对位 VSCode `multiEditorTabsControl.ts` 给 dirty tab 加圆点）：`EditorInput::onDidChangeDirty`（对位基准 `onDidChangeDirty: Event<boolean>`，多订阅、各返回 disposable）为脏态事件源；`EditorPart` 在打开输入时订阅——变脏/变干净都在该输入的页签标题尾追加/去掉可见圆点 `●`，并把脏态转发进所属组模型（`EditorGroupModel::notifyEditorDirty` → `EditorDirty` 事件），页签关闭时 dispose 订阅。ADS tab 无独立 dirty 槽（第三方底座），圆点附在标题文本上，属承载形态差异；`titles()`/`currentTitle()` 读回时剥离圆点，不污染 contextKey/快速访问标题。打开前已脏的输入（崩溃恢复回填）在订阅建立后立即读一次 `isDirty()` 补齐角标。
 - 同步细节：模型随每次内容变化即时更新，视图间对齐按 150ms 防抖；对齐只替换不同的中段，保留其余视图的选区（anchor/position）与撤销栈（对位 VSCode「多视图共享模型、各自视图态独立」）。
 - 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例**接入**另立卡——壳侧口子已就绪，缺的是业务 provider 实现 `createInput`/`createView`（画布文档状态要先从面板组件抽成模型）。
 
