@@ -30,8 +30,11 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QSettings>
 #include <QUdpSocket>
 #include <QTableView>
@@ -736,12 +739,23 @@ TEST_CASE("dataset: 实时连接命令落地（data.live.connect/stats/pause/dis
     CHECK(sourceId >= 0);
     CHECK(cmd("data.live.stats", {}).toList().size() == 1);
 
-    // 发一个 CSV 数据报，事件循环处理后 stats.packets 增长。
+    // 发一个 CSV 数据报，等事件循环把数据报送达接收端后再看 stats.packets。
+    // 跨平台差异：UDP 经回环送达是异步的，Windows（WinSock 事件投递）上固定 20 次
+    // processEvents 空转可能在数据报入队前就结束，故改为有界等待（上限 2s）。
+    // 断言不变，只改等待机制。
     QUdpSocket sender;
-    sender.writeDatagram(QByteArray("t,v\n0,1\n1,2\n"), QHostAddress::LocalHost, port);
-    for (int i = 0; i < 20; ++i)
-        QApplication::processEvents();
-    const QVariantList stats = cmd("data.live.stats", {}).toList();
+    REQUIRE(sender.writeDatagram(QByteArray("t,v\n0,1\n1,2\n"), QHostAddress::LocalHost, port) > 0);
+    QVariantList stats;
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 2000)
+    {
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+        stats = cmd("data.live.stats", {}).toList();
+        if (stats.size() == 1 && stats.first().toMap().value(QStringLiteral("packets")).toLongLong() >= 1)
+            break;
+        QThread::msleep(5);
+    }
     REQUIRE(stats.size() == 1);
     CHECK(stats.first().toMap().value(QStringLiteral("packets")).toLongLong() >= 1);
 
