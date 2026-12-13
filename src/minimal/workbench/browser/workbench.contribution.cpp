@@ -121,6 +121,9 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QString(), QString());
     declareShell(QStringLiteral("notifications.hideList"), QStringLiteral("隐藏通知"), QStringLiteral("视图"),
                  QString(), QString());
+    // 对位基准 notificationsCommands.ts:47 TOGGLE_DO_NOT_DISTURB_MODE（通知中心工具栏免打扰开关，U5）。
+    declareShell(QStringLiteral("notifications.toggleDoNotDisturbMode"), QStringLiteral("切换免打扰模式"),
+                 QStringLiteral("视图"), QString(), QString());
     // 状态栏编辑器项的点击命令（对位 vs/workbench/browser/parts/editor/editorStatus.ts /
     // vs/workbench/contrib/accessibility/browser/accessibilityStatus.ts）：
     // 点击 Ln/Col→转到行、缩进→缩进 picker、编码→编码 picker、EOL→行尾 picker、
@@ -201,6 +204,11 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("Ctrl+,"), QString());
     declareShell(QStringLiteral("file.exportSettings"), QStringLiteral("导出设置"), QStringLiteral("文件"), QString(),
                  QString());
+    // 对位 VSCode markers.contribution.ts Markers.MARKER_SHOW_PANEL_ID
+    // （workbench.actions.view.toggleProblems）：打开并聚焦 Problems 视图。
+    // status.problems 状态栏项点击走此命令（F16）。
+    declareShell(QStringLiteral("workbench.actions.view.toggleProblems"), QStringLiteral("显示问题"),
+                 QStringLiteral("视图"), QString(), QString());
 
     // 工作台 Ribbon 动作：命令元数据只在这里声明一次；shell 命中的用 app.shell，
     // 由工作台统一挂路由，其余归骨架 owner。

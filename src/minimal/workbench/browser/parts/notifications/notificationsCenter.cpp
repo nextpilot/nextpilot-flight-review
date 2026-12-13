@@ -1,5 +1,7 @@
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 
+#include "workbench/services/notification/common/notificationService.h"
+
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -8,6 +10,10 @@
 #include <QVBoxLayout>
 
 namespace nextpilot::plotscope::workbench {
+
+// 对位基准 notificationsActions.ts ConfigureDoNotDisturbAction / ToggleDoNotDisturbAction：
+// 工具栏「免打扰」切换 + 「通知设置」入口。免打扰命令 id 为
+// notifications.toggleDoNotDisturbMode（notificationsCommands.ts:47，在 workbench.contribution 声明）。
 
 // ---------------- NotificationCard ----------------
 
@@ -132,8 +138,11 @@ void NotificationCard::onClose()
 
 // ---------------- NotificationsCenter ----------------
 
-NotificationsCenter::NotificationsCenter(NotificationsModel *model, QWidget *parent)
-    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint), m_model(model)
+NotificationsCenter::NotificationsCenter(NotificationsModel *model, QWidget *parent,
+                                         notification::NotificationService *notifyService,
+                                         std::function<void()> openSettings)
+    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint), m_model(model), m_notifyService(notifyService),
+      m_openSettings(std::move(openSettings))
 {
     setObjectName(QStringLiteral("notificationsCenter"));
     setMinimumWidth(360);
@@ -143,10 +152,19 @@ NotificationsCenter::NotificationsCenter(NotificationsModel *model, QWidget *par
     m_layout->setContentsMargins(0, 0, 0, 0);
     root->addLayout(m_layout);
 
+    // 对位基准 notificationsCenter.ts:221 Header Toolbar：清空全部 + 免打扰 + 通知设置 + 关闭。
     auto *toolbar = new QHBoxLayout();
     auto *clearBtn = new QPushButton(QStringLiteral("清空全部"), this);
     clearBtn->setFlat(true);
     toolbar->addWidget(clearBtn);
+    m_doNotDisturbBtn = new QPushButton(this);
+    m_doNotDisturbBtn->setFlat(true);
+    m_doNotDisturbBtn->setObjectName(QStringLiteral("notificationDndButton"));
+    toolbar->addWidget(m_doNotDisturbBtn);
+    auto *settingsBtn = new QPushButton(QStringLiteral("通知设置"), this);
+    settingsBtn->setFlat(true);
+    settingsBtn->setObjectName(QStringLiteral("notificationSettingsButton"));
+    toolbar->addWidget(settingsBtn);
     toolbar->addStretch();
     auto *closeBtn = new QPushButton(QStringLiteral("关闭"), this);
     closeBtn->setFlat(true);
@@ -156,9 +174,27 @@ NotificationsCenter::NotificationsCenter(NotificationsModel *model, QWidget *par
     QObject::connect(clearBtn, &QPushButton::clicked, this, &NotificationsCenter::clearAllNotifications);
     QObject::connect(closeBtn, &QPushButton::clicked, this, &NotificationsCenter::hide);
 
+    // 免打扰切换：对位基准 ToggleDoNotDisturbAction.run → 命令 notifications.toggleDoNotDisturbMode。
+    // 直接走 service.setFilter（与命令 handler 同一语义，落库持久化），不造假状态。
+    QObject::connect(m_doNotDisturbBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_notifyService)
+            return;
+        const bool dnd = m_notifyService->getFilter() == notification::NotificationsFilter::Error;
+        m_notifyService->setFilter(dnd ? notification::NotificationsFilter::Off
+                                       : notification::NotificationsFilter::Error);
+    });
+    // 通知设置入口：对位基准 ConfigureDoNotDisturbAction 打开设置页 notifications 段。
+    QObject::connect(settingsBtn, &QPushButton::clicked, this, [this]() {
+        if (m_openSettings)
+            m_openSettings();
+    });
+
     if (m_model)
         m_changeSub = m_model->onDidChangeNotification(
             [this](const NotificationChangeEvent &event) { onNotificationChanged(event); });
+    if (m_notifyService)
+        m_filterSub = m_notifyService->model().onDidChangeFilter([this]() { refreshToolbar(); });
+    refreshToolbar();
     rebuild();
 }
 
@@ -166,6 +202,19 @@ NotificationsCenter::~NotificationsCenter()
 {
     if (m_changeSub)
         m_changeSub->dispose();
+    if (m_filterSub)
+        m_filterSub->dispose();
+}
+
+void NotificationsCenter::refreshToolbar()
+{
+    if (!m_doNotDisturbBtn)
+        return;
+    const bool dnd = m_notifyService && m_notifyService->getFilter() == notification::NotificationsFilter::Error;
+    // 基准 bellSlash 图标表意"已静音"；本仓纯文本按钮用文案表达同一状态（Qt 无 codicon 字体形态差异）。
+    m_doNotDisturbBtn->setText(dnd ? QStringLiteral("免打扰：开") : QStringLiteral("免打扰：关"));
+    m_doNotDisturbBtn->setToolTip(dnd ? QStringLiteral("点击关闭免打扰，恢复全部通知")
+                                      : QStringLiteral("点击开启免打扰，仅显示错误通知"));
 }
 
 void NotificationsCenter::onNotificationChanged(const NotificationChangeEvent &event)

@@ -15,9 +15,16 @@
 #include <QList>
 #include <QWidget>
 
+#include <functional>
+#include <memory>
+
 class QVBoxLayout;
 class QLabel;
 class QPushButton;
+
+namespace nextpilot::plotscope::notification {
+class NotificationService;
+}
 
 namespace nextpilot::plotscope::workbench {
 
@@ -27,7 +34,11 @@ class NotificationsCenter : public QWidget
 {
     Q_OBJECT
 public:
-    explicit NotificationsCenter(NotificationsModel *model, QWidget *parent = nullptr);
+    // notifyService 可空（headless/无服务时按钮降级为只读展示，不造假状态）。
+    // openSettings 为「通知设置」入口回调（对位基准 ConfigureDoNotDisturbAction 打开设置）。
+    explicit NotificationsCenter(NotificationsModel *model, QWidget *parent = nullptr,
+                                 notification::NotificationService *notifyService = nullptr,
+                                 std::function<void()> openSettings = {});
     ~NotificationsCenter() override;
 
     // 对位基准 NotificationsCenter.show() / hide() / toggleVisibility()。
@@ -46,11 +57,16 @@ private:
     void rebuild();
     void addCard(NotificationViewItem *item);
     NotificationCard *findCard(NotificationViewItem *item) const;
+    void refreshToolbar(); // 免打扰按钮文案随 filter 变化（对位基准 onDidChangeFilter）
 
     NotificationsModel *m_model = nullptr;
+    notification::NotificationService *m_notifyService = nullptr;
+    std::function<void()> m_openSettings;
     QVBoxLayout *m_layout = nullptr;
+    QPushButton *m_doNotDisturbBtn = nullptr;
     QList<NotificationCard *> m_cards;
     std::unique_ptr<base::IDisposable> m_changeSub;
+    std::unique_ptr<base::IDisposable> m_filterSub;
     bool m_shown = false;
 };
 

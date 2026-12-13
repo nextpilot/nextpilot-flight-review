@@ -682,3 +682,55 @@ TEST_CASE("test minimal workbench")
 
     fprintf(stdout, "[ok] minimal 壳服务、设置页签与 settings 落盘恢复均就位\n");
 }
+
+TEST_CASE("U6: '#' 工作区符号 provider 扫描工作区并返回真实符号候选")
+{
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    static char _arg0[] = "workspace-symbol-test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    using namespace nextpilot::plotscope;
+    using namespace nextpilot::plotscope::workbench;
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString srcPath = dir.path() + QStringLiteral("/widgets.py");
+    {
+        QFile f(srcPath);
+        REQUIRE(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        f.write(
+            "class WidgetBase:\n    pass\n\ndef compute_value(x):\n    return x + 1\n\ndef render_all():\n    return 42\n");
+    }
+
+    product::IProductConfiguration spec;
+    spec.id = QStringLiteral("ws-symbol-test");
+    spec.displayName = QStringLiteral("WS Symbol Test");
+    spec.workspaceFolder = dir.path();
+
+    Workbench workbench(spec, QString(), dir.path() + QStringLiteral("/ext"));
+    workbench.startup();
+
+    CommandPalette *palette = workbench.commandPalette();
+    REQUIRE(palette != nullptr);
+
+    // 基准 SymbolsQuickAccessProvider.PREFIX = '#'（symbolsQuickAccess.ts:38）。
+    // 经公开面板接口验证：'#' 切到 symbols 模式（=已注册 provider），候选含真实符号。
+    palette->openWithPrefix(QStringLiteral("#"));
+    CHECK(palette->mode() == QStringLiteral("symbols"));
+
+    const QStringList ids = palette->visibleIds();
+    bool hasClass = false;
+    bool hasFunc = false;
+    for (const QString &id : ids)
+    {
+        if (id.startsWith(QStringLiteral("wsymbol.")) && id.contains(QStringLiteral("WidgetBase")))
+            hasClass = true;
+        if (id.startsWith(QStringLiteral("wsymbol.")) && id.contains(QStringLiteral("compute_value")))
+            hasFunc = true;
+    }
+    CHECK(hasClass);
+    CHECK(hasFunc);
+    palette->closePalette();
+}

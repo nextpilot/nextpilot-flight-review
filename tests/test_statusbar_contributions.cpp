@@ -9,7 +9,10 @@
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
 #include "workbench/browser/parts/editor/editorStatus.h"
 #include "workbench/browser/parts/notifications/notificationsStatus.h"
+#include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/contrib/accessibility/browser/accessibilityStatus.h"
+#include "workbench/contrib/markers/browser/markersStatus.h"
+#include "platform/markers/common/markerService.h"
 #include "workbench/services/editor/common/codeEditor.h"
 #include "workbench/services/notification/common/notificationService.h"
 #include "platform/instantiation/common/instantiation.h"
@@ -18,6 +21,7 @@
 #include <QCoreApplication>
 #include <QJsonValue>
 #include <QMouseEvent>
+#include <QPushButton>
 #include <QPixmap>
 #include <QStatusBar>
 
@@ -254,4 +258,97 @@ TEST_CASE("statusbar-contrib: showBeak 绘制向上小三角（1:1 VSCode has-be
 
     label.setBeak(false);
     CHECK(label.grab().toImage() == before.toImage()); // 关闭恢复（对位 classList.remove('has-beak')）
+}
+
+TEST_CASE("statusbar-contrib: F16 status.problems 问题计数逐字对齐并随 marker 刷新")
+{
+    using namespace nextpilot::plotscope::markers;
+    MarkerService::instance().clear();
+
+    statusbar::StatusbarService service;
+    ServiceIdentifier<statusbar::StatusbarService> sidStatus{"statusbar.specs"};
+    const auto accessor = makeAccessor({{sidStatus.name(), &service}});
+
+    workbench::MarkersStatusContribution contrib(accessor);
+
+    const auto *s = service.spec(QStringLiteral("status.problems"));
+    REQUIRE(s != nullptr);
+    CHECK(s->alignment == workbench::StatusbarAlignment::LEFT);
+    CHECK(s->priority == 50);
+    CHECK(s->entry.name == QStringLiteral("Problems"));
+    CHECK(s->entry.command == QStringLiteral("workbench.actions.view.toggleProblems"));
+    // 无标记：基准 tooltip "No Problems"；本仓形态以 unicode 符号承载计数（见实现注释）。
+    CHECK(s->entry.text == QStringLiteral("✕ 0  ⚠ 0"));
+    CHECK(s->entry.tooltip == QStringLiteral("No Problems"));
+    CHECK(s->entry.ariaLabel == s->entry.tooltip);
+
+    // 写 2 error + 1 warning：onMarkerChanged 触发刷新，text/tooltip 实时更新。
+    QVector<IMarkerData> data;
+    IMarkerData e;
+    e.severity = MarkerSeverity::Error;
+    e.message = QStringLiteral("e1");
+    data.append(e);
+    IMarkerData e2 = e;
+    e2.message = QStringLiteral("e2");
+    data.append(e2);
+    IMarkerData w;
+    w.severity = MarkerSeverity::Warning;
+    w.message = QStringLiteral("w1");
+    data.append(w);
+    MarkerService::instance().changeOne(QStringLiteral("test"), QStringLiteral("/tmp/a.cpp"), data);
+
+    s = service.spec(QStringLiteral("status.problems"));
+    REQUIRE(s != nullptr);
+    CHECK(s->entry.text == QStringLiteral("✕ 2  ⚠ 1"));
+    CHECK(s->entry.tooltip == QStringLiteral("Errors: 2, Warnings: 1"));
+
+    // 再补 1 info：infos>0 时追加 ⓘ 段（基准 getMarkersText）。
+    QVector<IMarkerData> withInfo = data;
+    IMarkerData inf;
+    inf.severity = MarkerSeverity::Info;
+    inf.message = QStringLiteral("i1");
+    withInfo.append(inf);
+    MarkerService::instance().changeOne(QStringLiteral("test"), QStringLiteral("/tmp/a.cpp"), withInfo);
+    s = service.spec(QStringLiteral("status.problems"));
+    REQUIRE(s != nullptr);
+    CHECK(s->entry.text == QStringLiteral("✕ 2  ⚠ 1  ⓘ 1"));
+    CHECK(s->entry.tooltip == QStringLiteral("Errors: 2, Warnings: 1, Infos: 1"));
+
+    contrib.dispose();
+    CHECK(service.spec(QStringLiteral("status.problems")) == nullptr); // dispose 撤销登记
+    MarkerService::instance().clear();
+}
+
+TEST_CASE("statusbar-contrib: U5 通知中心免打扰开关与通知设置入口")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    notification::NotificationService service(nullptr);
+    int settingsOpened = 0;
+    workbench::NotificationsCenter center(&service.model(), nullptr, &service, [&]() { ++settingsOpened; });
+
+    auto *dndBtn = center.findChild<QPushButton *>(QStringLiteral("notificationDndButton"));
+    auto *settingsBtn = center.findChild<QPushButton *>(QStringLiteral("notificationSettingsButton"));
+    REQUIRE(dndBtn != nullptr);
+    REQUIRE(settingsBtn != nullptr);
+
+    // 初始：未开启免打扰（Off）。
+    CHECK(service.getFilter() == notification::NotificationsFilter::Off);
+    CHECK(dndBtn->text().contains(QStringLiteral("关")));
+
+    // 点击免打扰：Off → Error（仅错误通知可见），按钮文案随之更新（onDidChangeFilter）。
+    dndBtn->click();
+    CHECK(service.getFilter() == notification::NotificationsFilter::Error);
+    CHECK(dndBtn->text().contains(QStringLiteral("开")));
+    // 再点一次回到 Off（幂等往返，对位基准 toggle）。
+    dndBtn->click();
+    CHECK(service.getFilter() == notification::NotificationsFilter::Off);
+    CHECK(dndBtn->text().contains(QStringLiteral("关")));
+
+    // 通知设置入口：触发打开设置回调（对位基准 ConfigureDoNotDisturbAction）。
+    settingsBtn->click();
+    CHECK(settingsOpened == 1);
 }

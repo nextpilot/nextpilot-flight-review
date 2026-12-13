@@ -157,6 +157,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_statusbar_contributions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_statusbar_contributions TEST_PREFIX "statusbar_contrib." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # files.autoSave 控制器四模式触发语义（F13），回调注入假状态驱动。
+    add_executable(ps_test_auto_save test_auto_save.cpp)
+    target_link_libraries(ps_test_auto_save PRIVATE ps_test_main
+        ps_workbench_browser ps_workbench_theme ps_accessibility_service ps_statusbar ps_textmodel_resolver
+        ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_auto_save PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_auto_save TEST_PREFIX "auto_save." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # 原 ps_test_text_editor（A0-M7h 手写文本编辑器的行号/缩进/括号/查找替换/高亮）
     # 随该编辑器退役一并移除；同等覆盖由 ps_test_scintilla_editor（Scintilla 唯一编辑器）承接。
 

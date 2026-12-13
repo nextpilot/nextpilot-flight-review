@@ -341,6 +341,10 @@ private:
     // "@" 符号 provider：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
     // 命中项的 action 调 revealLineInCenter（对位 VSCode Go to Symbol in Editor）。
     QList<CommandPalette::Item> buildSymbolItems(const QString &query) const;
+    // "#" 工作区符号 provider（对位 VSCode SymbolsQuickAccessProvider，prefix '#'）：
+    // 遍历工作区文件，经 OutlineModelService + 语言层符号 provider 取符号，
+    // 候选 action 打开文件并 reveal 到符号行。与 "@"（活动编辑器符号）语义不同。
+    QList<CommandPalette::Item> buildWorkspaceSymbolItems(const QString &query) const;
     // "%" 文件搜索 provider：遍历 workspaceFolder，按文件名/相对路径做候选，
     // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
     QList<CommandPalette::Item> buildFileItems(const QString &query) const;
@@ -391,11 +395,12 @@ private:
     std::unique_ptr<KeybindingsRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号 /
-    // "@" 符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
+    // "@" 符号 / "#" 工作区符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
     std::unique_ptr<IQuickAccessProvider> m_defaultProvider;
     std::unique_ptr<IQuickAccessProvider> m_commandsProvider;
     std::unique_ptr<IQuickAccessProvider> m_gotoProvider;
     std::unique_ptr<IQuickAccessProvider> m_symbolsProvider;
+    std::unique_ptr<IQuickAccessProvider> m_workspaceSymbolsProvider;
     std::unique_ptr<IQuickAccessProvider> m_filesProvider;
     std::unique_ptr<IQuickAccessProvider> m_textSearchProvider;
     // 大纲模型服务（对位 IOutlineModelService）："@" 符号面板只读这一份模型，壳里不再持有
@@ -406,6 +411,11 @@ private:
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_searchProviderRegistration;
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_textSearchProviderRegistration;
     QList<QAction *> m_keybindingActions;
+    // files.autoSave 自动保存控制器（对位 files.contribution.ts 的 auto save 行为，F13）。
+    std::unique_ptr<class AutoSaveController> m_autoSave;
+    // autoSave 的保存动作：只保存活动且脏、且已落盘（非 untitled）的编辑器。
+    // untitled 自动保存需弹另存对话框，不符合后台自动保存语义——如实跳过（形态差异登记）。
+    bool saveDirtyEditorForAutoSave();
     QString m_pendingChordCommand;
     int m_chordToken = 0;
     // 工作台内工作台服务（VSCode 对位：ViewsService/EditorService/StatusbarService 都在

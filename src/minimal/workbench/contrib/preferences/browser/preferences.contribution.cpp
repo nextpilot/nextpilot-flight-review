@@ -62,6 +62,36 @@ IExtensionContributions settingsContributes()
         doc.configurations.append(node);
     }
 
+    // files.autoSave / files.autoSaveDelay：对位基准 files.contribution.ts:283-302。
+    // 四值 off/afterDelay/onFocusChange/onWindowChange，默认 off；delay 默认 1000ms。
+    // 消费方为 workbench 的 AutoSaveController（F13），经 IConfigurationService 实时读取。
+    {
+        IConfigurationNode node;
+        node.id = QStringLiteral("files.autoSaveSettings");
+        node.title = QStringLiteral("文件自动保存");
+        node.order = 1;
+
+        IConfigurationPropertySchema autoSave;
+        autoSave.key = QStringLiteral("files.autoSave");
+        autoSave.type = QStringLiteral("string");
+        autoSave.defaultValue = QStringLiteral("off");
+        autoSave.enumValues = {QStringLiteral("off"), QStringLiteral("afterDelay"), QStringLiteral("onFocusChange"),
+                               QStringLiteral("onWindowChange")};
+        autoSave.scope = QStringLiteral("resource");
+        autoSave.description = QStringLiteral("控制有未保存更改的编辑器如何自动保存。");
+        node.properties.append(autoSave);
+
+        IConfigurationPropertySchema delay;
+        delay.key = QStringLiteral("files.autoSaveDelay");
+        delay.type = QStringLiteral("number");
+        delay.defaultValue = 1000;
+        delay.scope = QStringLiteral("resource");
+        delay.description = QStringLiteral("自动保存前的延迟（毫秒），仅在 files.autoSave 为 afterDelay 时生效。");
+        node.properties.append(delay);
+
+        doc.configurations.append(node);
+    }
+
     // editor.minimap.*：对位基准 editorOptions.ts 的 IEditorMinimapOptions 默认值
     // （enabled=true / size=proportional / showSlider=mouseover / renderCharacters=true /
     // maxColumn=120）。ScintillaEditorWidget 经 IConfigurationService 读取并订阅变更。

@@ -35,6 +35,7 @@
 #include "editor/common/languageService.h"               // ILanguageService（语言模式 picker）
 #include "workbench/services/editor/browser/openWithEditorPicker.h" // OpenWithEditorPicker
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
+#include "workbench/contrib/files/browser/autoSaveController.h"
 #include "workbench/common/editor/editorInput.h"
 #include "platform/commands/common/commands.h"
 #include "keybindings.contribution.h"
@@ -93,6 +94,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
@@ -151,6 +153,9 @@ namespace {
 // 存工作区存储（StorageScope.WORKSPACE）；本仓以 {editors:[...]} 对象承载页签清单。
 // 置于文件前部匿名 namespace，供 saveState / restoreEditors / hasSavedState 共用。
 const QString kEditorStateKey = QStringLiteral("editorpart.state");
+
+// "#" 工作区符号 provider 单文件读取上限（防超大文件拖垮面板；与文件搜索 maxResults 同理）。
+constexpr qint64 kWorkspaceSymbolMaxBytes = 512LL * 1024;
 
 // 1 基行号 → 该行字符数（不含换行符）。对位 ITextModel.getLineMaxColumn(line) - 1，
 // 供负列（从行尾倒推）解析使用；不整篇 split，避免大文件分配。
@@ -771,7 +776,10 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 渲染 toast + 中心列表 + 进度 + 行为按钮。
     if (auto *notifyService = dynamic_cast<notification::NotificationService *>(m_notificationService))
     {
-        m_notificationsCenter = std::make_unique<NotificationsCenter>(&notifyService->model(), this);
+        m_notificationsCenter =
+            std::make_unique<NotificationsCenter>(&notifyService->model(), this, notifyService, [this]() {
+                (void)m_commandService->executeCommand(QStringLiteral("workbench.action.openSettings"), {});
+            });
         // toast 投影仍保留（对位 notificationsStatus.ts）：每条通知同时在状态栏闪一条，
         // Error/Warning 带级别前缀；完整历史与操作在通知中心浮层。
         QObject::connect(notifyService, &notification::NotificationService::didNotify, this,
@@ -784,6 +792,37 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
                              m_parts.statusbar->showMessage(prefix + n.message);
                          });
     }
+
+    // files.autoSave 控制器（对位 files.contribution.ts 的 auto save 行为，F13）。
+    // 全部经回调注入：配置读 files.autoSave / files.autoSaveDelay，状态读活动编辑器，
+    // 保存走 saveDirtyEditorForAutoSave，焦点归属问 EditorPart（不反向依赖具体 part 类型）。
+    m_autoSave = std::make_unique<AutoSaveController>(
+        [this]() -> QString {
+            return m_configurationSpecs ? m_configurationSpecs->getValue(QStringLiteral("files.autoSave")).toString()
+                                        : QString();
+        },
+        [this]() -> int {
+            return m_configurationSpecs ? m_configurationSpecs->getValue(QStringLiteral("files.autoSaveDelay")).toInt()
+                                        : AutoSaveController::kDefaultDelayMs;
+        },
+        [this]() -> AutoSaveController::State {
+            AutoSaveController::State s;
+            if (!m_parts.editor)
+                return s;
+            EditorGroupModel *model = m_parts.editor->groupModel(m_parts.editor->activeGroupIndex());
+            const EditorInputPtr input = model ? model->activeEditor() : EditorInputPtr();
+            s.hasEditor = input != nullptr;
+            s.dirty = input && input->isDirty();
+            ICodeEditor *editor = m_parts.editor->getActiveCodeEditor();
+            if (editor && editor->hasModel())
+                s.content = editor->modelValue();
+            return s;
+        },
+        [this]() -> bool { return saveDirtyEditorForAutoSave(); },
+        [this](QObject *focus) -> bool {
+            return m_parts.editor && focus && m_parts.editor->containsFocus(qobject_cast<QWidget *>(focus));
+        },
+        this);
 
     // 状态栏写入面归 StatusbarPart（`IStatusbarService` 工作台内实现）。
     m_parts.statusbar->showMessage(QStringLiteral("就绪"));
@@ -1332,8 +1371,12 @@ void Workbench::buildCommandLayer()
     // startup 已为 Action2 键位注册提前建表；这里只兜底未走 startup 的装配路径。
     if (!m_keybindings)
         m_keybindings = std::make_unique<KeybindingsRegistry>();
-    QObject::connect(qApp, &QApplication::focusChanged, this,
-                     [this](QWidget *, QWidget *) { updateEditorMultiTabContext(); });
+    QObject::connect(qApp, &QApplication::focusChanged, this, [this](QWidget *from, QWidget *to) {
+        updateEditorMultiTabContext();
+        // files.autoSave onFocusChange（F13）：焦点离开编辑器时保存。
+        if (m_autoSave)
+            m_autoSave->onFocusChanged(from, to);
+    });
 
     m_commandPalette = new CommandPalette(this);
     m_commandPalette->setActivationHandler([this](const QString &) {
@@ -1361,6 +1404,11 @@ void Workbench::buildCommandLayer()
     m_symbolsProvider =
         std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
                                                     [this](const QString &query) { return buildSymbolItems(query); });
+    // 对位 VSCode SymbolsQuickAccessProvider（symbolsQuickAccess.ts:38，prefix '#'）：
+    // 工作区范围符号搜索，区别于 "@"（仅活动编辑器）。workbench.action.showAllSymbols 也用它。
+    m_workspaceSymbolsProvider = std::make_unique<LambdaQuickAccessProvider>(
+        QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
+        [this](const QString &query) { return buildWorkspaceSymbolItems(query); });
     m_filesProvider =
         std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
                                                     [this](const QString &query) { return buildFileItems(query); });
@@ -1371,6 +1419,7 @@ void Workbench::buildCommandLayer()
     m_commandPalette->registerProvider(m_commandsProvider.get());
     m_commandPalette->registerProvider(m_gotoProvider.get());
     m_commandPalette->registerProvider(m_symbolsProvider.get());
+    m_commandPalette->registerProvider(m_workspaceSymbolsProvider.get());
     m_commandPalette->registerProvider(m_filesProvider.get());
     m_commandPalette->registerProvider(m_textSearchProvider.get());
 
@@ -1855,6 +1904,20 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         return true;
     }
 
+    if (op == QStringLiteral("notifications.toggleDoNotDisturbMode"))
+    {
+        // 对位基准 notificationsCommands.ts:47 ToggleDoNotDisturbAction.run：
+        // 切换全局 filter（Off ↔ Error）。NotificationService.setFilter 落库持久化；
+        // bell 项与通知中心工具栏经 onDidChangeFilter 自刷新（U5）。
+        if (auto *concrete = dynamic_cast<notification::NotificationService *>(m_notificationService))
+        {
+            const bool dnd = concrete->getFilter() == notification::NotificationsFilter::Error;
+            concrete->setFilter(dnd ? notification::NotificationsFilter::Off
+                                    : notification::NotificationsFilter::Error);
+        }
+        return true;
+    }
+
     // ---- 状态栏编辑器项点击命令（对位 vs/workbench/browser/parts/editor/editorStatus.ts 的 5 个 Action2
     // + vs/workbench/contrib/accessibility/browser/accessibilityStatus.ts）----
     // 数据源与写入面走 ICodeEditor（Scintilla 覆写，带默认实现不破坏 Fake）；picker 走 IQuickInputService。
@@ -2062,6 +2125,18 @@ bool Workbench::runShellAction(const QString &op, QString *error)
             auto handle = m_notificationService->notify(note);
             (void)handle;
         }
+        return true;
+    }
+
+    if (op == QStringLiteral("workbench.actions.view.toggleProblems"))
+    {
+        // 对位 VSCode Markers.MARKER_SHOW_PANEL_ID：openView(MARKERS_VIEW_ID) 打开 Problems 视图。
+        // 本仓用 viewsService.openView('workbench.panel.markers', true) 聚焦（C++ 同步形态差异）。
+        if (!m_viewsService)
+            return false;
+        m_viewsService->openView(QStringLiteral("workbench.panel.markers"), true);
+        if (m_parts.panel && !isVisible(Parts::Panel))
+            m_parts.panel->toggleBottomPanel();
         return true;
     }
 
@@ -2466,6 +2541,98 @@ QList<CommandPalette::Item> Workbench::buildSymbolItems(const QString &query) co
     return items;
 }
 
+QList<CommandPalette::Item> Workbench::buildWorkspaceSymbolItems(const QString &query) const
+{
+    Q_UNUSED(query); // 过滤与排序统一交给面板的 scoreFuzzy。
+    QList<CommandPalette::Item> items;
+    const QString root = workspaceFolder();
+    if (root.isEmpty() || !QDir(root).exists())
+        return items;
+
+    // 对位 VSCode SymbolsQuickAccessProvider（symbolsQuickAccess.ts:91 _getPicks）：
+    // 遍历工作区文件，逐个经 IOutlineModelService 取符号（符号解析归语言层，壳不认语法）。
+    // 与 "@"（buildSymbolItems，仅活动编辑器）的区别是扫描范围：此处扫整个 workspace。
+    ILanguageService *languages = m_services ? m_services->accessor().get(Extensions::LanguageService) : nullptr;
+
+    ISearchQuery searchQuery;
+    searchQuery.type = QueryType::File;
+    searchQuery.folderQueries << root;
+    searchQuery.maxResults = 300; // 符号需逐文件读盘+解析，上限比文件搜索更保守。
+    const ISearchComplete complete = SearchService::instance().fileSearch(searchQuery);
+    for (const ISearchResult &result : complete.results)
+    {
+        const QString path = result.resource;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray bytes = file.read(kWorkspaceSymbolMaxBytes);
+        file.close();
+        const QString source = QString::fromUtf8(bytes);
+        const QString firstLine = source.section(QLatin1Char('\n'), 0, 0);
+        const QString languageId = languages ? languages->guessLanguageIdByFilepathOrFirstLine(path, firstLine)
+                                             : QString::fromLatin1(kPlaintextLanguageId);
+
+        editor::OutlineTarget target;
+        target.uri = path;
+        target.languageId = languageId;
+        target.source = bytes;
+        editor::OutlineModel *model = m_outlineModelService.getOrCreate(target);
+        if (!model)
+            continue;
+
+        const QString relative = result.previewText.isEmpty() ? QFileInfo(path).fileName() : result.previewText;
+        for (const editor::DocumentSymbol &symbol : model->asFlatList())
+        {
+            CommandPalette::Item item;
+            item.id = QStringLiteral("wsymbol.%1.%2.%3")
+                          .arg(path, QString::number(symbol.selectionRange.startLineNumber), symbol.name);
+            item.title = symbol.name;
+            item.category = editor::symbolKindLabel(symbol.kind);
+            item.keywords = relative + (symbol.detail.isEmpty() ? QString() : QStringLiteral(" ") + symbol.detail);
+            const int line = symbol.selectionRange.startLineNumber;
+            const int column = symbol.selectionRange.startColumn;
+            // 打开文件并 reveal 到符号行（对位基准 openSymbol → editorService.openEditor + revealRange）。
+            // buildWorkspaceSymbolItems 是 const，lambda 内不调非 const 的 openEditorForPath，
+            // 内联同款打开逻辑（与 buildFileItems 的 action 一致）。
+            item.action = [this, path, line, column]() {
+                const QFileInfo fileInfo(path);
+                if (!fileInfo.isFile() || !m_editorService)
+                    return;
+                const IResourceEditorInput ref{
+                    fileInfo.absoluteFilePath(),
+                    QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(), fileInfo.fileName()};
+                const QString viewType = m_editorService->editorViewTypeFor(ref);
+                if (viewType.isEmpty())
+                    return;
+                m_editorService->openEditor(viewType, ref);
+                ICodeEditor *targetEditor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
+                if (targetEditor)
+                    targetEditor->revealPosition(line, column);
+            };
+            items.append(item);
+        }
+    }
+    return items;
+}
+
+bool Workbench::saveDirtyEditorForAutoSave()
+{
+    // 对位 files.autoSave 的保存动作：取活动组的活动输入，dirty 且已落盘（非 untitled）才存。
+    // untitled 需弹另存对话框，与后台自动保存语义冲突，跳过（形态差异，如实登记）。
+    if (!m_parts.editor || !m_editorService)
+        return false;
+    EditorGroupModel *model = m_parts.editor->groupModel(m_parts.editor->activeGroupIndex());
+    const EditorInputPtr input = model ? model->activeEditor() : EditorInputPtr();
+    if (!input || !input->isDirty())
+        return false;
+    if (hasCapability(input->capabilities(), EditorInputCapabilities::Untitled))
+        return false;
+    const bool ok = m_editorService->save(input);
+    if (ok)
+        SearchService::instance().clearCache(); // 与手动保存同一后置（保存后搜索缓存失效）。
+    return ok;
+}
+
 void Workbench::openEditorForPath(const QString &path)
 {
     const QFileInfo fileInfo(path);
@@ -2752,6 +2919,9 @@ void Workbench::rebuildKeybindingActions()
 bool Workbench::eventFilter(QObject *watched, QEvent *event)
 {
     Q_UNUSED(watched);
+    // files.autoSave onWindowChange（F13）：窗口失活时保存。
+    if (event->type() == QEvent::ApplicationDeactivate && m_autoSave)
+        m_autoSave->onWindowDeactivated();
     if ((event->type() != QEvent::KeyPress && event->type() != QEvent::ShortcutOverride) || !m_keybindings)
         return SARibbonMainWindow::eventFilter(watched, event);
 

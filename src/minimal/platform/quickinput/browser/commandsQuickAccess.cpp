@@ -146,6 +146,9 @@ QString CommandPalette::modeForPrefix(const QString &prefix) const
         return QStringLiteral("goto");
     if (prefix == QStringLiteral("@"))
         return QStringLiteral("symbols");
+    // '#' 工作区符号（SymbolsQuickAccessProvider.PREFIX）：与 '@' 同为符号选择模式。
+    if (prefix == QStringLiteral("#"))
+        return QStringLiteral("symbols");
     if (prefix == QStringLiteral("%"))
         return QStringLiteral("files");
     return QStringLiteral("quick");
