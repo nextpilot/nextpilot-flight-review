@@ -10,6 +10,7 @@
 #include <QEventLoop>
 #include <QKeyEvent>
 #include <QLayoutItem>
+#include <QPainter>
 #include <QScreen>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -23,12 +24,33 @@ namespace nextpilot::plotscope::workbench {
 ContextViewWidget::ContextViewWidget(QWidget *parent) : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint)
 {
     setObjectName(QStringLiteral("contextView.widget"));
+    // 对位基准 monaco-menu 菜单容器有实底背景与边框；本 widget 是 Popup|Frameless，
+    // Qt 默认不绘制背景，按钮又 autoRaise 扁平，导致菜单文字直接透到其下的编辑器正文（实机对比 A2）。
+    // 显式开不透明背景 + 跟随主题的 QPalette（WorkbenchThemeService 给 qApp 设过 palette），
+    // 不硬编码颜色、不引入跨层 theme 依赖（platform 层只读 palette）。
+    setAutoFillBackground(true);
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
+    QPalette pal = palette();
+    pal.setBrush(QPalette::Window, QBrush(pal.color(QPalette::Window)));
+    setPalette(pal);
+
     m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(2, 2, 2, 2);
+    m_layout->setContentsMargins(4, 4, 4, 4);
     m_layout->setSpacing(0);
     // ActionBar 容器是本 widget：QAction parent 归它，生命周期随视图。
     m_actions = new base::ActionBar(this, this);
     setAttribute(Qt::WA_DeleteOnClose, false); // 生命周期由 handler 持有
+}
+
+void ContextViewWidget::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event);
+    QPainter painter(this);
+    painter.fillRect(rect(), palette().color(QPalette::Window));
+    // 1px 边框对位基准菜单容器的 .monaco-menu-container 边界。
+    const QColor border = palette().color(QPalette::Mid);
+    painter.setPen(QPen(border, 1));
+    painter.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
 ContextViewWidget::~ContextViewWidget() = default;
@@ -48,7 +70,13 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
         auto *btn = new QToolButton(this);
         btn->setDefaultAction(qa);
         btn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        // 对位基准 monaco-menu 项：默认透明、hover 时用菜单项高亮底色。
+        // autoRaise 扁平 + 父 widget 无背景时会让文字透到正文；父 widget 已有实底后，
+        // 这里保留 hover 高亮（palette(highlight) 跟随主题），左对齐并留内边距。
         btn->setAutoRaise(true);
+        btn->setStyleSheet(
+            QStringLiteral("QToolButton{border:0;padding:4px 12px;text-align:left;background:transparent;}"
+                           "QToolButton:hover{background:palette(highlight);color:palette(highlighted-text);}"));
         m_layout->addWidget(btn);
 
         if (base::isSubmenuAction(item))

@@ -52,6 +52,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override; // blockMouse：菜单外点击关闭
     void keyPressEvent(QKeyEvent *event) override;              // Esc 关闭（对位基准 onKeyDown）
     void closeEvent(QCloseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override; // 实底背景+边框：对位基准 monaco-menu 的菜单容器背景
 
 Q_SIGNALS:
     void closed(); // 视图关闭（handler 据此退事件回路）
