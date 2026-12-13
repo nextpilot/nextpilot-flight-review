@@ -8,6 +8,8 @@
 #include "../../../3rdparty/ads/src/DockManager.h"
 #include "../../../3rdparty/ads/src/DockWidget.h"
 
+#include "workbench/common/editor/tabDoubleClickModel.h"
+
 #include <QApplication>
 #include <QAction>
 #include <QDebug>
@@ -15,6 +17,8 @@
 #include <functional>
 #include <QDir>
 #include <QFile>
+#include <QMouseEvent>
+#include <QPointer>
 #include <QTextStream>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -22,6 +26,41 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QWidget>
+
+namespace {
+// ADS tabBar 没有双击信号；装一个事件过滤器捕获 MouseButtonDblClick，
+// 命中页签后把索引交给回调（对位基准 multiEditorTabsControl.ts:1261 的双击分发）。
+// EditorPart 不是 QObject，过滤器以 tabBar 为父对象，随 tabBar 析构自动回收。
+class TabDoubleClickFilter final : public QObject
+{
+public:
+    explicit TabDoubleClickFilter(std::function<void(int)> handler, QObject *parent)
+        : QObject(parent), m_handler(std::move(handler))
+    {
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() != QEvent::MouseButtonDblClick)
+            return false;
+        auto *bar = qobject_cast<ads::CDockAreaTabBar *>(watched);
+        if (!bar)
+            return false;
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() != Qt::LeftButton)
+            return false;
+        const int index = bar->tabAt(mouse->position().toPoint());
+        if (index >= 0 && m_handler)
+            m_handler(index);
+        // 不拦截：让 ADS 照常处理双击（激活页签等），本过滤器只附加语义。
+        return false;
+    }
+
+private:
+    std::function<void(int)> m_handler;
+};
+} // namespace
 
 namespace nextpilot::plotscope::workbench {
 
@@ -187,6 +226,7 @@ void EditorPart::bindGroupArea(EditorGroupView &group, ads::CDockAreaWidget *are
         return;
     installNewTabButton(area);
     installTabContextMenu(area);
+    installTabDoubleClick(area);
     // 组内切页签也要把该组置为激活组：focusedDockWidgetChanged 只在焦点换到别的
     // dock 时触发，同一组内点另一个页签不一定改变焦点，靠这个信号兜住。
     const int groupId = group.id;
@@ -311,6 +351,26 @@ void EditorPart::installTabContextMenu(ads::CDockAreaWidget *area)
             if (m_contextMenuHandler)
                 m_contextMenuHandler(tabBar->mapToGlobal(pos), tabBar->tabAt(pos));
         }));
+}
+
+void EditorPart::installTabDoubleClick(ads::CDockAreaWidget *area)
+{
+    // 页签双击：对位基准 multiEditorTabsControl.ts:1261 的 "either pin or toggle maximized"。
+    // ADS 的 CDockAreaTabBar 无双击信号，装事件过滤器捕获 MouseButtonDblClick，tabAt 取索引，
+    // 交给组合根注入的 handler（由它查 groupModel 的 pinned 态与配置，调用纯决策逻辑）。
+    // 过滤器以 tabBar 为父，随 tabBar 析构；用 property 保证布局重建后不重复安装。
+    ads::CDockAreaTitleBar *titleBar = area ? area->titleBar() : nullptr;
+    ads::CDockAreaTabBar *tabBar = titleBar ? titleBar->tabBar() : nullptr;
+    if (!tabBar || tabBar->property("ps.editor.tabDblClick").toBool())
+        return;
+    tabBar->setProperty("ps.editor.tabDblClick", true);
+    auto *filter = new TabDoubleClickFilter(
+        [this](int tabIndex) {
+            if (m_tabDoubleClickHandler)
+                m_tabDoubleClickHandler(tabIndex);
+        },
+        tabBar);
+    tabBar->installEventFilter(filter);
 }
 
 void EditorPart::adoptReturnedTab(ads::CDockWidget *dock)
@@ -457,6 +517,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         // 一并销毁。新 area 不经过 bindGroupArea，故在此补装（二者幂等）。
         installNewTabButton(rebuilt);
         installTabContextMenu(rebuilt);
+        installTabDoubleClick(rebuilt);
         watchTabClose(dock);
         syncModelOpen(index, dock, input);
         return dock;
@@ -946,6 +1007,20 @@ QList<QWidget *> EditorPart::widgets() const
     if (m_activeGroup < 0 || m_activeGroup >= m_groups.size())
         return {};
     return groupWidgets(m_groups[m_activeGroup]);
+}
+
+workbench::EditorInputPtr EditorPart::inputAt(int tabIndex) const
+{
+    if (m_activeGroup < 0 || m_activeGroup >= m_groups.size() || tabIndex < 0)
+        return nullptr;
+    const EditorGroupView &group = m_groups[m_activeGroup];
+    if (!group.area || group.empty)
+        return nullptr;
+    const QList<ads::CDockWidget *> docks = group.area->dockWidgets();
+    if (tabIndex >= docks.size())
+        return nullptr;
+    ads::CDockWidget *dock = docks.at(tabIndex);
+    return dock ? m_inputByDockName.value(dock->objectName()) : nullptr;
 }
 
 QStringList EditorPart::titles() const

@@ -8,6 +8,7 @@
 #include "ScintillaViewModel.h"
 #include "StickyScrollWidget.h"
 #include "editor/common/languageService.h"
+#include "editor/common/symbols/BuiltinCodeLensProvider.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
@@ -565,6 +566,10 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
 
     connect(this, &ScintillaEditBase::savePointChanged, this, [this](bool dirty) { markDirty(dirty); });
     connect(this, &ScintillaEditBase::marginClicked, this, &ScintillaEditorWidget::onMarginClicked);
+    // Code Lens 点击（对位基准 CodeLensController 的 lens 点击 → command）：Scintilla 用
+    // textAreaClicked，把点击行映射到该行附着的 lens 并执行 reveal command。
+    connect(this, &ScintillaEditBase::textAreaClicked, this,
+            [this](Scintilla::Position line, int) { onCodeLensClicked(static_cast<int>(line)); });
     connect(this, &ScintillaEditBase::charAdded, this, &ScintillaEditorWidget::onCharAdded);
     connect(this, &ScintillaEditBase::updateUi, this, [this]() {
         onUpdateUi();
@@ -607,6 +612,8 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 refreshStickyScroll();
                 // 符号结构随编辑变化 → 面包屑路径重算。
                 refreshBreadcrumbs();
+                // Code Lens 数据源（文档符号）随编辑变化 → lens annotation 重算。
+                refreshCodeLens();
             });
     connect(this, &ScintillaEditBase::verticalScrolled, this, [this]() {
         if (m_minimap)
@@ -635,6 +642,9 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     applyStickyScrollConfig();
     // 面包屑接线（对位 VSCode breadcrumbs.*）。
     applyBreadcrumbsConfig();
+    // Code Lens 接线（对位 VSCode editor.codeLens）：构造期注册本仓内置的真实符号 provider。
+    editor::registerBuiltinCodeLensProvider();
+    applyCodeLensConfig();
     if (m_configuration)
         m_configSubscription =
             m_configuration->onDidChangeConfiguration([this](const workbench::ConfigurationChangeEvent &event) {
@@ -648,6 +658,8 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                     applyStickyScrollConfig();
                 if (event.affectsConfiguration(QStringLiteral("breadcrumbs")))
                     applyBreadcrumbsConfig();
+                if (event.affectsConfiguration(QStringLiteral("editor.codeLens")))
+                    applyCodeLensConfig();
             });
 }
 
@@ -1845,6 +1857,94 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
     else if (m_breadcrumbSymbolPath == QLatin1String("last") && !shown.isEmpty())
         shown = QList<BreadcrumbSymbol>{shown.last()};
     m_breadcrumbs->setPath(fileName, shown, [this](int line) { revealLine(line); });
+}
+
+void ScintillaEditorWidget::applyCodeLensConfig()
+{
+    bool enabled = editor::defaultCodeLensEnabled();
+    if (m_configuration)
+    {
+        const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.codeLens"));
+        if (ev.isBool())
+            enabled = ev.toBool();
+    }
+    setCodeLens(enabled);
+}
+
+void ScintillaEditorWidget::setCodeLens(bool enabled)
+{
+    m_codeLensEnabled = enabled;
+    if (!enabled)
+    {
+        // 对位基准关闭 codeLens：清掉所有 lens 装饰（Scintilla 用 annotation 承载）。
+        send(SCI_ANNOTATIONCLEARALL);
+        send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_HIDDEN));
+        m_codeLensesByLine.clear();
+        return;
+    }
+    refreshCodeLens();
+}
+
+void ScintillaEditorWidget::refreshCodeLens()
+{
+    if (!m_codeLensEnabled)
+        return;
+    // 数据源：真实 CodeLensProvider（本仓内置文档符号 provider），getCodeLensModel 逐字
+    // 对位基准排序。无 provider 命中时 lens 为空——与 VSCode 核心无扩展时行为一致。
+    editor::OutlineTarget target;
+    target.uri = modelUri();
+    target.languageId = m_languageId;
+    target.source = modelValue();
+    const editor::CodeLensModel model = editor::getCodeLensModel(editor::CodeLensProviderRegistry::instance(), target);
+
+    send(SCI_ANNOTATIONCLEARALL);
+    m_codeLensesByLine.clear();
+    if (model.isEmpty())
+    {
+        send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_HIDDEN));
+        return;
+    }
+    // 按定义行（0 基）分组，同行的多条 lens 用两空格分隔（对位基准一行多 lens 横向排列）。
+    for (const editor::CodeLensItem &item : model.lenses)
+    {
+        const int line0 = qMax(0, item.symbol.range.startLineNumber - 1);
+        m_codeLensesByLine[line0].append(item.symbol);
+    }
+    send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_STANDARD));
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    for (auto it = m_codeLensesByLine.constBegin(); it != m_codeLensesByLine.constEnd(); ++it)
+    {
+        const int line0 = it.key();
+        if (line0 >= lineCount)
+            continue;
+        QStringList titles;
+        for (const editor::CodeLens &lens : it.value())
+            titles.append(lens.command.title);
+        const QByteArray text = titles.join(QStringLiteral("  ")).toUtf8();
+        send(SCI_ANNOTATIONSETTEXT, static_cast<uptr_t>(line0), reinterpret_cast<sptr_t>(text.constData()));
+    }
+}
+
+void ScintillaEditorWidget::onCodeLensClicked(int line0)
+{
+    if (!m_codeLensEnabled)
+        return;
+    // Scintilla annotation 在代码行下方渲染；点击落在 lens 行本身或其上一行。两行都查。
+    for (int candidate : {line0, line0 - 1})
+    {
+        auto it = m_codeLensesByLine.constFind(candidate);
+        if (it == m_codeLensesByLine.constEnd() || it.value().isEmpty())
+            continue;
+        const editor::CodeLens &lens = it.value().first();
+        if (!lens.hasCommand || lens.command.arguments.isEmpty())
+            return;
+        // 内置 provider 的 arguments[1] 是符号定义行（1 基）；对位 lens command 的 reveal。
+        bool ok = false;
+        const int targetLine = lens.command.arguments.value(1).toInt(&ok);
+        if (ok)
+            revealLine(targetLine);
+        return;
+    }
 }
 
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)

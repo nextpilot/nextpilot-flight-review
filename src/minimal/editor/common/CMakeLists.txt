@@ -14,6 +14,12 @@ add_library(ps_language_service STATIC
     outlineModel.cpp
     outlineModel.h
     documentSymbols.h
+    # Code Lens 纯逻辑契约 + 本仓内置 provider（对位 languages.ts CodeLensProvider +
+    # codelens.ts getCodeLensModel；数据源真实，来自文档符号）。
+    codeLensModel.cpp
+    codeLensModel.h
+    symbols/BuiltinCodeLensProvider.cpp
+    symbols/BuiltinCodeLensProvider.h
     symbols/LineSymbolScanner.cpp
     symbols/LineSymbolScanner.h
     symbols/BuiltinDocumentSymbolProviders.cpp

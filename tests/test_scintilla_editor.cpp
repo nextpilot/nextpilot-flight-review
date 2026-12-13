@@ -6,6 +6,7 @@
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languageService.h"
+#include "editor/common/codeLensModel.h"
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/commands/common/commands.h"
 #include "platform/contextkey/browser/contextKeyService.h"
@@ -1360,4 +1361,152 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     CHECK(editor.isBreadcrumbsEnabled());
     CHECK(editor.breadcrumbSortOrder() == QStringLiteral("name"));
     editor.refreshBreadcrumbs();
+}
+
+// F14：Code Lens 纯逻辑层（对位 VSCode codelens.ts getCodeLensModel 排序 + registry ordered）。
+TEST_CASE("scintilla editor: code lens model ordering/registry")
+{
+    using ::nextpilot::plotscope::editor::CodeLens;
+    using ::nextpilot::plotscope::editor::CodeLensList;
+    using ::nextpilot::plotscope::editor::CodeLensModel;
+    using ::nextpilot::plotscope::editor::CodeLensProvider;
+    using ::nextpilot::plotscope::editor::CodeLensProviderRegistry;
+    using ::nextpilot::plotscope::editor::getCodeLensModel;
+    using ::nextpilot::plotscope::editor::OutlineTarget;
+    using ::nextpilot::plotscope::editor::Range;
+
+    // 默认值对位 editorOptions.ts:6319。
+    CHECK(::nextpilot::plotscope::editor::defaultCodeLensEnabled());
+
+    // 两个 fake provider：同语言命中，产不同行/列的 lens，验证三级排序。
+    // provider A（行 5 列1、行 1 列5），provider B（行 1 列1、行 5 列1）。
+    struct P final : CodeLensProvider
+    {
+        QStringList languageIds() const override { return {QStringLiteral("lua")}; }
+        CodeLensList provideCodeLenses(const OutlineTarget &) override
+        {
+            CodeLensList out;
+            auto add = [&](int line, int col, const QString &title) {
+                CodeLens lens;
+                lens.range = Range{line, col, line, col};
+                lens.command.title = title;
+                lens.hasCommand = true;
+                out.lenses.append(lens);
+            };
+            add(5, 1, QStringLiteral("A5"));
+            add(1, 5, QStringLiteral("A1c5"));
+            return out;
+        }
+    };
+    struct Q final : CodeLensProvider
+    {
+        QStringList languageIds() const override { return {QStringLiteral("lua")}; }
+        CodeLensList provideCodeLenses(const OutlineTarget &) override
+        {
+            CodeLensList out;
+            auto add = [&](int line, int col, const QString &title) {
+                CodeLens lens;
+                lens.range = Range{line, col, line, col};
+                lens.command.title = title;
+                lens.hasCommand = true;
+                out.lenses.append(lens);
+            };
+            add(1, 1, QStringLiteral("B1c1"));
+            add(5, 1, QStringLiteral("B5"));
+            return out;
+        }
+    };
+    // 非命中语言 provider（不应进入 ordered）。
+    struct OtherLang final : CodeLensProvider
+    {
+        QStringList languageIds() const override { return {QStringLiteral("python")}; }
+        CodeLensList provideCodeLenses(const OutlineTarget &) override { return {}; }
+    };
+
+    P p;
+    Q q;
+    OtherLang other;
+    CodeLensProviderRegistry &reg = CodeLensProviderRegistry::instance();
+    const int before = reg.all().size();
+    reg.registerProvider(&p);
+    reg.registerProvider(&q);
+    reg.registerProvider(&other);
+    CHECK(reg.all().size() == before + 3);
+    // 重复注册幂等（对位 DocumentSymbolProviderRegistry 的 contains 守卫）。
+    reg.registerProvider(&p);
+    CHECK(reg.all().size() == before + 3);
+    const auto ordered = reg.ordered(QStringLiteral("lua"));
+    // python provider 不命中；p/q 命中。内置 provider（空 selector，若别的测试已注册）也会命中，
+    // 故不断言精确 size，只断言命中/不命中关系（测试间全局单例注册表共享）。
+    CHECK(ordered.size() >= 2);
+    CHECK(ordered.contains(&p));
+    CHECK(ordered.contains(&q));
+    CHECK(!ordered.contains(&other));
+
+    OutlineTarget target;
+    target.languageId = QStringLiteral("lua");
+    target.source = "";
+    const CodeLensModel model = getCodeLensModel(reg, target);
+    REQUIRE(model.lenses.size() == 4);
+    // 排序：line ↑ → providerRank ↑ → column ↑。
+    // 行1：B1c1(rank1 col1) < A1c5(rank0 col5)？按基准先比 providerRank：A(rank0) < B(rank1)。
+    // 故行1 顺序：A1c5(rank0) 然后 B1c1(rank1)。行5：A5(rank0 col1) 然后 B5(rank1 col1)。
+    CHECK(model.lenses[0].symbol.command.title == QStringLiteral("A1c5"));
+    CHECK(model.lenses[1].symbol.command.title == QStringLiteral("B1c1"));
+    CHECK(model.lenses[2].symbol.command.title == QStringLiteral("A5"));
+    CHECK(model.lenses[3].symbol.command.title == QStringLiteral("B5"));
+
+    reg.unregisterProvider(&p);
+    reg.unregisterProvider(&q);
+    reg.unregisterProvider(&other);
+    CHECK(reg.all().size() == before);
+}
+
+// F14：Code Lens widget 反假 UI —— 用真实文档符号 provider 产 lens，annotation 文本非空，开关生效。
+TEST_CASE("scintilla editor: code lens annotation real data")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.path() + QStringLiteral("/lens.py");
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        // 真实符号：两个顶层函数，LineSymbolScanner 会扫描出 Function 符号。
+        f.write("def alpha():\n    return 1\ndef beta():\n    return 2\n");
+    }
+    workbench::IResourceEditorInput ref{path, QStringLiteral("text/x-python"), QStringLiteral("lens.py")};
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    CHECK(editor.isCodeLensEnabled()); // editor.codeLens 默认 true
+
+    editor.refreshCodeLens();
+    CHECK(editor.send(SCI_ANNOTATIONGETVISIBLE) == ANNOTATION_STANDARD);
+    // 行 0（function alpha）应有一条真实 lens annotation，含符号名 "alpha"。
+    QByteArray buf(512, '\0');
+    const auto len = editor.send(SCI_ANNOTATIONGETTEXT, 0, reinterpret_cast<sptr_t>(buf.data()));
+    buf.resize(static_cast<int>(len));
+    CHECK(buf.contains("alpha"));
+    // 行 2（def beta）同理。
+    QByteArray buf2(512, '\0');
+    const auto len2 = editor.send(SCI_ANNOTATIONGETTEXT, 2, reinterpret_cast<sptr_t>(buf2.data()));
+    buf2.resize(static_cast<int>(len2));
+    CHECK(buf2.contains("beta"));
+
+    // 关闭：annotation 清空、隐藏。
+    editor.setCodeLens(false);
+    CHECK(!editor.isCodeLensEnabled());
+    CHECK(editor.send(SCI_ANNOTATIONGETVISIBLE) == ANNOTATION_HIDDEN);
+    QByteArray cleared(512, '\0');
+    const auto clen = editor.send(SCI_ANNOTATIONGETTEXT, 0, reinterpret_cast<sptr_t>(cleared.data()));
+    CHECK(clen == 0);
+
+    // 重开恢复真实 lens。
+    editor.setCodeLens(true);
+    CHECK(editor.isCodeLensEnabled());
+    QByteArray buf3(512, '\0');
+    const auto len3 = editor.send(SCI_ANNOTATIONGETTEXT, 0, reinterpret_cast<sptr_t>(buf3.data()));
+    CHECK(len3 > 0);
 }

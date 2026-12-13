@@ -3,6 +3,7 @@
 // 对位基准 editorGroupModel.test.ts 的关键场景：open/preview 替换/pinned/sticky/MRU/
 // close 选下一个/move/pin/unpin/lock/clone/serialize/deserialize/事件与撤销。
 #include "workbench/common/editor/editorGroupModel.h"
+#include "workbench/common/editor/tabDoubleClickModel.h"
 
 #include <QCoreApplication>
 #include <QString>
@@ -339,6 +340,55 @@ TEST_CASE("test editor group model")
         auto clone = model.clone();
         CHECK(clone->count() == 2);
         CHECK(clone->id() != model.id()); // clone 分配新 id（对位基准）
+    }
+
+    // ---- F7 页签双击决策（对位 multiEditorTabsControl.ts:1261-1287）----
+    {
+        // 默认值与枚举合法性（editor.ts:67 默认 'expand'；EnumVerifier 值域）。
+        CHECK(defaultDoubleClickTabMode() == QStringLiteral("expand"));
+        CHECK(isDoubleClickTabModeValid(QStringLiteral("maximize")));
+        CHECK(isDoubleClickTabModeValid(QStringLiteral("expand")));
+        CHECK(isDoubleClickTabModeValid(QStringLiteral("off")));
+        CHECK(!isDoubleClickTabModeValid(QStringLiteral("bogus")));
+        CHECK(!isDoubleClickTabModeValid(QString()));
+        // 非法值回落默认（对位 EnumVerifier defaultValue 回退）。
+        CHECK(normalizeDoubleClickTabMode(QStringLiteral("bogus")) == QStringLiteral("expand"));
+        CHECK(normalizeDoubleClickTabMode(QStringLiteral("off")) == QStringLiteral("off"));
+
+        // 双击未固定页 → Pin，与 mode 无关（基准 else 分支直接 pinEditor）。
+        CHECK(decideDoubleClickTab(true, false, QStringLiteral("maximize")) == DoubleClickTabAction::Pin);
+        CHECK(decideDoubleClickTab(true, false, QStringLiteral("off")) == DoubleClickTabAction::Pin);
+        CHECK(decideDoubleClickTab(true, false, QStringLiteral("bogus")) == DoubleClickTabAction::Pin);
+
+        // 双击已固定页 → 按 mode 切组尺寸；off → 无动作。
+        CHECK(decideDoubleClickTab(true, true, QStringLiteral("maximize")) == DoubleClickTabAction::ToggleGroup);
+        CHECK(decideDoubleClickTab(true, true, QStringLiteral("expand")) == DoubleClickTabAction::ToggleGroup);
+        CHECK(decideDoubleClickTab(true, true, QStringLiteral("off")) == DoubleClickTabAction::None);
+        CHECK(decideDoubleClickTab(true, true, QStringLiteral("bogus")) == DoubleClickTabAction::ToggleGroup);
+
+        // 点在页签栏空白（无 editor）→ 无动作。
+        CHECK(decideDoubleClickTab(false, false, QStringLiteral("expand")) == DoubleClickTabAction::None);
+        CHECK(decideDoubleClickTab(false, true, QStringLiteral("expand")) == DoubleClickTabAction::None);
+    }
+
+    // ---- F7 真实 pin：预览页 pin 后 isPinned 翻转（对位 groupView.pinEditor）----
+    {
+        EditorGroupModel model;
+        IEditorOpenOptions preview;
+        preview.pinned = false; // 预览态打开 → m_preview 指向它
+        preview.active = true;
+        auto p = in(QStringLiteral("preview.cpp"));
+        model.openEditor(p, preview);
+        CHECK(!model.isPinned(p));
+        CHECK(model.previewEditor() == p);
+        auto pinned = model.pin(p); // 双击未固定页的真实动作
+        CHECK(pinned == p);
+        CHECK(model.isPinned(p));
+        CHECK(model.previewEditor() == nullptr);
+        // 二次 pin 幂等：doPin 内 isPinned 守卫直接返回，状态不变（pin 仍返回该 editor）。
+        CHECK(model.pin(p) == p);
+        CHECK(model.isPinned(p));
+        CHECK(model.previewEditor() == nullptr);
     }
 
     std::fprintf(stdout, "[PASS] test_editor_group_model\n");

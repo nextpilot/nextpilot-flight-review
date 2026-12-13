@@ -75,6 +75,15 @@ public:
         m_editorTitleMenuHandler = std::move(handler);
     }
 
+    // 编辑器页签双击（对位基准 multiEditorTabsControl.ts:1261 的双击 pin / 切组尺寸）：
+    // 壳在 ADS tabBar 上装事件过滤器捕获 MouseButtonDblClick，把命中的页签索引交给
+    // 组合根注入的 handler——由它查 groupModel 的 pinned 态与配置，执行 pin 或（本仓
+    // 无 ADS 对位的）组尺寸切换。纯决策逻辑在 tabDoubleClickModel.h。
+    void setTabDoubleClickHandler(std::function<void(int tabIndex)> handler)
+    {
+        m_tabDoubleClickHandler = std::move(handler);
+    }
+
     // 往组里放内容：groupIndex < 0 落激活组。组内首内容替换占位，之后并成页签。
     // 返回承载该内容的页签（未装时 nullptr）。
     // input 非空时同步进该组的 EditorGroupModel（对位基准 openEditor），
@@ -99,6 +108,8 @@ public:
     int groupIndexOfContent(QWidget *content) const;
     // 承载该内容的页签；不在中央区返回 nullptr。
     ads::CDockWidget *dockForContent(QWidget *content) const;
+    // 激活组内第 tabIndex 个页签对应的 EditorInput（供双击 pin 判定；无 input/越界返回空）。
+    workbench::EditorInputPtr inputAt(int tabIndex) const;
     // 关闭承载该内容的页签（对位基准 EditorGroupView.closeEditor）：经 ADS dock->close()
     // 触发既有 watchTabClose → 从组模型移除 input。供 IEditorService.saveAs 替换编辑器用。
     bool closeContent(QWidget *content);
@@ -176,6 +187,8 @@ private:
     void ensureNewTabButtonsNow();
     // 在该组页签条上接右键 → editor/title/context（幂等）。
     void installTabContextMenu(ads::CDockAreaWidget *area);
+    // 在该组页签条上装双击过滤器 → pin / 切组尺寸（幂等，对位基准双击语义）。
+    void installTabDoubleClick(ads::CDockAreaWidget *area);
     void watchTabClose(ads::CDockWidget *dock);
     // 批量关闭的公共实现：对激活组页签按谓词筛选，逐个走 closeDockWidget()
     // （与 closeCurrent 同一路径，触发 watchTabClose 从组模型移除 input）。
@@ -220,6 +233,8 @@ private:
     std::function<void(const QPoint &screenPos, int tabIndex)> m_contextMenuHandler;
     // 标题栏"..."落点（组合根注入：弹 editor/title 的 EditorTitle 动作菜单）。
     std::function<void(const QPoint &screenPos)> m_editorTitleMenuHandler;
+    // 页签双击落点（组合根注入：查 pinned 态执行 pin / 组尺寸切换）。
+    std::function<void(int tabIndex)> m_tabDoubleClickHandler;
 };
 
 } // namespace nextpilot::plotscope::workbench

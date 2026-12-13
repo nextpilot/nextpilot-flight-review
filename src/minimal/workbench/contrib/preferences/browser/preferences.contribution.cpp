@@ -157,6 +157,29 @@ IExtensionContributions settingsContributes()
             QStringLiteral("控制行号的显示方式：off 隐藏、on 绝对、relative 相对光标、interval 每隔 10 行。");
         node.properties.append(lineNumbers);
 
+        // 对位基准 editorOptions.ts:6319 EditorOption.codeLens（默认 true）。
+        IConfigurationPropertySchema codeLens;
+        codeLens.key = QStringLiteral("editor.codeLens");
+        codeLens.type = QStringLiteral("boolean");
+        codeLens.defaultValue = true;
+        codeLens.scope = QStringLiteral("window");
+        codeLens.description = QStringLiteral("控制是否在编辑器中显示代码透镜（Code Lens）。");
+        node.properties.append(codeLens);
+
+        // 对位基准 editor.ts:67 / common/editor.ts:1355 的 DoubleClickTabToToggleEditorGroupSizes：
+        // maximize/expand/off，默认 expand。双击已固定页签时按此决定切组尺寸；双击未固定页
+        // 一律 pin（与配置无关）。本仓 ADS 无组尺寸概念，切组尺寸分支如实裁剪，见
+        // tabDoubleClickModel.h 与 vscode-alignment.md。
+        IConfigurationPropertySchema dblClickTab;
+        dblClickTab.key = QStringLiteral("workbench.editor.doubleClickTabToToggleEditorGroupSizes");
+        dblClickTab.type = QStringLiteral("string");
+        dblClickTab.defaultValue = QStringLiteral("expand");
+        dblClickTab.scope = QStringLiteral("window");
+        dblClickTab.enumValues = {QStringLiteral("maximize"), QStringLiteral("expand"), QStringLiteral("off")};
+        dblClickTab.description = QStringLiteral(
+            "双击已固定的编辑器页签时：maximize 最大化编辑器组、expand 扩展组、off 不动作；双击未固定页签始终固定它。");
+        node.properties.append(dblClickTab);
+
         // 对位基准 editorOptions.ts:4916-4934 的 BracketPairColorization。
         IConfigurationPropertySchema bracketColor;
         bracketColor.key = QStringLiteral("editor.bracketPairColorization.enabled");

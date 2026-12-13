@@ -8,11 +8,13 @@
 #include "breadcrumbModel.h"
 #include "bracketColorization.h"
 #include "editor/common/outlineModel.h"
+#include "editor/common/codeLensModel.h"
 #include "lineNumberFormat.h"
 #include "stickyScrollModel.h"
 
 #include <QColor>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QList>
 #include <QMetaObject>
 #include <QVector>
@@ -152,6 +154,13 @@ public:
     // 光标/内容变化后重算符号路径。
     void refreshBreadcrumbs();
 
+    // Code Lens（对位 VSCode editor.codeLens，默认开）：配置驱动与测试共用入口。
+    // lens 数据来自真实 provider（本仓内置文档符号 provider），用 Scintilla annotation 渲染。
+    void setCodeLens(bool enabled);
+    bool isCodeLensEnabled() const { return m_codeLensEnabled; }
+    // 内容/语言变化后重算 lens annotation。
+    void refreshCodeLens();
+
     // ---- ICodeEditor（对位 VSCode editorBrowser.ts ICodeEditor 的调试所需子集）----
     bool hasModel() const override;
     QString modelUri() const override;
@@ -233,6 +242,10 @@ private:
     void applyStickyScrollConfig();
     // 读 breadcrumbs.* 配置并应用（对位 VSCode IBreadcrumbsConfig）。
     void applyBreadcrumbsConfig();
+    // 读 editor.codeLens 配置并应用（对位 VSCode EditorOption.codeLens）。
+    void applyCodeLensConfig();
+    // lens annotation 点击 → reveal 到符号定义行（对位 lens command 执行）。
+    void onCodeLensClicked(int line0);
 
     void applyTheme();
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
@@ -302,6 +315,9 @@ private:
     QString m_breadcrumbFilePath = QStringLiteral("on");
     QString m_breadcrumbSymbolPath = QStringLiteral("on");
     QPointer<BreadcrumbsWidget> m_breadcrumbs;
+    // Code Lens（对位 editor.codeLens，默认开）：当前渲染的 lens 按行索引，供点击 reveal。
+    bool m_codeLensEnabled = true;
+    QHash<int, QList<::nextpilot::plotscope::editor::CodeLens>> m_codeLensesByLine;
     // 符号模型服务（对位 IOutlineModelService）：@ 与面包屑共用的符号源，缓存键为 uri。
     ::nextpilot::plotscope::editor::OutlineModelService m_outlineService;
     // 配置服务（对位 VSCode IConfigurationService）：读 editor.minimap.* 设置。
