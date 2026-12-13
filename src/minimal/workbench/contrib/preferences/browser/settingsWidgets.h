@@ -40,6 +40,7 @@
 #include "platform/configuration/common/configuration.h"
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
+#include "workbench/contrib/preferences/browser/settingsTreeModel.h"
 
 #include <QHash>
 #include <QJsonValue>
@@ -57,6 +58,7 @@ class QTreeWidgetItem;
 class QPlainTextEdit;
 class QPushButton;
 class QScrollArea;
+class QToolButton;
 
 namespace nextpilot::plotscope::workbench::settings {
 
@@ -93,6 +95,9 @@ public:
     QString resultCountText() const;
     // 清除全部过滤器（搜索框 / Modified / 目录 / 聚焦），对位 VSCode「Clear Filters」。
     void clearFilters();
+    // W53-F 测试探针：当前实际实例化的行控件数（含分组标题）。虚拟化下它 ≤ 账本总行数，
+    // 且随过滤可见行变化，而非随配置总数线性增长。
+    int instantiatedRowCountForTest() const { return m_rows.size(); }
     // 当前是否处于「无结果」态（可见行 0 且属性集非空），供测试断言空态提示。
     bool hasNoResults() const;
     // W53 测试探针：搜索时 TOC 是否可见（对位 settingsSearchTocBehavior hide/filter）。
@@ -110,18 +115,38 @@ public:
     ConfigurationTarget settingsTarget() const { return m_target; }
 
 private:
+    struct Row
+    {
+        SettingsTreeRowKind kind = SettingsTreeRowKind::Setting;
+        QString key;               // Setting：配置键（复用锚点）；GroupHeader：空
+        QString category;          // GroupHeader：分组标题
+        QString displayName;       // 人类可读名（就地刷新时复用）
+        QWidget *widget = nullptr; // 行容器（复用，不随搜索 deleteLater）
+        QLabel *sourceLabel = nullptr;
+        QLabel *keyLabel = nullptr;
+        bool modifiedMarked = false;
+        // F：复用该行控件时从服务重新读值并刷新（含 H 占位语义、校验态、modified 标记）。
+        std::function<void()> refreshValues;
+    };
+
     // 搜索查询解析结果，对位 VSCode settingsTreeModels.ts 的 IParsedQuery。
     // 解析逻辑抽到纯逻辑层 settingsSearchQuery.h（可 headless 单测）；此处用别名承接。
     using ParsedQuery = ParsedSettingsQuery;
     static ParsedQuery parseSearchQuery(const QString &raw);
-    void buildToc();                   // 构建分层目录树（全部 → 配置组 → category）
-    void rebuild();                    // 按目录选择 + 搜索 + Modified 过滤重建属性表
+    void buildToc(); // 构建分层目录树（全部 → 配置组 → category）
+    void rebuild();  // 账本驱动：按可见行复用行控件（F 虚拟化）
+    // F：把一条账本行绑定到一个可复用的行控件。从 reusable 里按锚点取旧行复用，
+    // 取不到则新建；结果追加到 m_rows。GroupHeader 渲染为不可编辑分段标题。
+    void bindRow(const SettingsTreeRow &data, QList<Row> &reusable);
+    // F：重建某行齿轮菜单（复用行时 key 可能变化，故按当前 key 重建动作捕获）。
+    void rebuildGearMenu(QToolButton *gear, const QString &key);
     void resetFiltersWithoutRebuild(); // 清搜索与目录且不触发中间态 rebuild
     void rebuildJson();                // 重建 JSON 视图文本
     bool matchesFilter(const IConfigurationPropertySchema &prop, const ParsedQuery &query) const;
     // 对位 VSCode renderValidations：为 string/number 控件接校验，非法时红框 + 行内错误文案。
     // 返回承载控件与错误标签的容器（错误标签初始隐藏）。
-    QWidget *wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row);
+    QWidget *wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row,
+                                std::function<void()> *refreshOut = nullptr);
     bool isModified(const QString &key) const;
     // H：该键是否在任一写入层被显式设置（对位基准 inspect 的 user/workspace/document 层 set 标记）。
     bool isExplicitlySet(const QString &key) const;
@@ -148,16 +173,9 @@ private:
     ConfigurationTarget m_target = ConfigurationTarget::User; // User/工作区 tab 选中的写入层
     QPushButton *m_userTab = nullptr;                         // 顶栏「用户」tab（对位 SettingsTargetsWidget）
     QPushButton *m_workspaceTab = nullptr;                    // 顶栏「工作区」tab
-    struct Row
-    {
-        QString key;
-        QString displayName;       // 人类可读名（就地刷新时复用）
-        QWidget *widget = nullptr; // 行容器（可见性即过滤）
-        QLabel *sourceLabel = nullptr;
-        QLabel *keyLabel = nullptr;
-        bool modifiedMarked = false;
-    };
+    // F：当前已实例化并挂载的行控件（数量 = 可见账本行数，随搜索/过滤复用而非整表重建）。
     QList<Row> m_rows;
+    SettingsTreeModel m_model; // 行数据账本（全部行，含不可见；不含任何 QWidget）
     bool m_jsonMode = false;
     IResourceEditorInput m_ref; // createEditor 传入的资源
     QString m_focusCategory;    // 非空 = 按 spec.id 聚焦命中后的 category（只显示该组）

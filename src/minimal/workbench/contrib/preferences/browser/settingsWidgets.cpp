@@ -39,14 +39,8 @@ namespace {
 using nextpilot::plotscope::workbench::IConfigurationPropertySchema;
 namespace wb = nextpilot::plotscope::workbench;
 
-// 人类可读名：对位 VSCode setting-item label 的 "组: 可读名" 格式（如 "Editor: Font Size"）。
-// 组名取 category（本仓"外观"/"启动与恢复"，对位 VSCode 的 Editor/Files），
-// 可读名取 description；无 category 时退回 description，无 description 退回 key。
-QString displayNameOf(const IConfigurationPropertySchema &prop)
-{
-    const QString name = prop.description.isEmpty() ? prop.key : prop.description;
-    return prop.category.isEmpty() ? name : prop.category + QStringLiteral(": ") + name;
-}
+// 显示名由账本层 settingsTreeModel.h 的 displayNameForRow 统一生成（对位 VSCode
+// setting-item label 的 "组: 可读名"），此处不再重复定义。
 // 行标题：VSCode 的已修改标记是标题左侧竖线（CSS .is-configured .setting-item-modified-indicator），
 // 由行容器的样式承载，不再往标题文字里塞 "●"。
 QString rowTitle(const QString &name, bool) { return name; }
@@ -357,12 +351,9 @@ SettingsEditorWidget::ValidationStateForTest SettingsEditorWidget::validationSta
 
 int SettingsEditorWidget::visibleSettingCount() const
 {
-    int n = 0;
-    // 用 isHidden（显式隐藏位）：控件可能未 show，isVisible 会把全部行算成不可见。
-    for (const Row &r : m_rows)
-        if (r.widget && !r.widget->isHidden())
-            ++n;
-    return n;
+    // F：行数来自账本（过滤后可见的 Setting 行），不再数 QWidget——
+    // 行控件实例数随可见行变化，但计数语义与是否实例化解耦；GroupHeader 不计入。
+    return m_model.visibleSettingCount();
 }
 
 void SettingsEditorWidget::setSettingValue(const QString &key, const QJsonValue &value)
@@ -376,9 +367,12 @@ void SettingsEditorWidget::setSettingValue(const QString &key, const QJsonValue 
         if (row.key != key)
             continue;
         row.modifiedMarked = isModified(key);
-        row.keyLabel->setText(rowTitle(row.displayName, row.modifiedMarked));
-        row.sourceLabel->setText(firstSetLayer(key));
-        applyRowModifiedStyle(row.widget, row.modifiedMarked);
+        if (row.keyLabel)
+            row.keyLabel->setText(rowTitle(row.displayName, row.modifiedMarked));
+        if (row.sourceLabel)
+            row.sourceLabel->setText(firstSetLayer(key));
+        if (row.widget)
+            applyRowModifiedStyle(row.widget, row.modifiedMarked);
         break;
     }
     if (m_jsonMode)
@@ -534,13 +528,18 @@ bool anyContains(const QStringList &fields, const QString &needle)
 
 } // namespace
 
-QWidget *SettingsEditorWidget::wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row)
+QWidget *SettingsEditorWidget::wrapWithValidation(const IConfigurationPropertySchema &prop, QWidget *ctl, QWidget *row,
+                                                  std::function<void()> *refreshOut)
 {
     // 对位 VSCode settingsTree.ts renderValidations：仅 string/number 需要值校验（bool/enum
     // 由控件自身约束）。用容器把控件与行内错误标签竖排；错误标签初始隐藏。
     const bool needValidation = prop.type == QLatin1String("string") || prop.type == QLatin1String("number");
     if (!needValidation)
+    {
+        if (refreshOut)
+            *refreshOut = []() {};
         return ctl;
+    }
 
     auto *host = new QWidget(row);
     auto *lay = new QVBoxLayout(host);
@@ -566,6 +565,16 @@ QWidget *SettingsEditorWidget::wrapWithValidation(const IConfigurationPropertySc
         errLabel->setText(err);
         errLabel->setVisible(!err.isEmpty());
     };
+    // 暴露"用控件当前值重新校验"的闭包，供行复用后刷新（滚动/搜索复用同一控件）。
+    if (refreshOut)
+    {
+        if (auto *edit = qobject_cast<QLineEdit *>(ctl))
+            *refreshOut = [edit, apply]() { apply(QJsonValue(edit->text())); };
+        else if (auto *spin = qobject_cast<QDoubleSpinBox *>(ctl))
+            *refreshOut = [spin, apply]() { apply(QJsonValue(spin->value())); };
+        else
+            *refreshOut = []() {};
+    }
 
     if (auto *edit = qobject_cast<QLineEdit *>(ctl))
     {
@@ -685,28 +694,8 @@ void SettingsEditorWidget::rebuild()
     if (m_rebuilding)
         return;
     m_rebuilding = true;
-    // 整表重建用 takeWidget 一次性换掉宿主：旧宿主连同全部行控件一起 deleteLater。
-    // 先断开旧行到本控件的信号，避免 deleteLater 前仍有排队回调打到新表。
-    if (auto *oldHost = m_scroll->takeWidget())
-    {
-        const auto children = oldHost->findChildren<QObject *>();
-        for (QObject *child : children)
-            QObject::disconnect(child, nullptr, this, nullptr);
-        oldHost->deleteLater();
-    }
-    auto *formHost = new QWidget;
-    m_scroll->setWidget(formHost);
-    auto *form = new QFormLayout(formHost);
-    form->setContentsMargins(4, 4, 4, 4);
-    m_rows.clear();
 
-    // 属性按 category 分组渲染（§4.1：category = 设置目录分组标题）：
-    // 同一 category 的行连续显示，切换 category 时插入一条分组标题；
-    // 无 category 的属性散排在最后（保持声明序）。标题行不进 m_rows（不计可见行数）。
-    struct Entry
-    {
-        IConfigurationPropertySchema prop;
-    };
+    // ---- 账本构建（F 虚拟化前置：数据行数随配置增长，与控件实例解耦）----
     const auto configs = m_svc->configurations();
     const ParsedQuery query = parseSearchQuery(m_search->text()); // 一次解析，逐行复用
     // 搜索是否生效（自由文本或任一前缀）：对位 settingsEditor2.ts hideTocForSearch。
@@ -721,238 +710,451 @@ void SettingsEditorWidget::rebuild()
     m_toc->setVisible(!(hasSearch && m_tocBehavior == QLatin1String("hide")));
     m_ownerTitleByKey.clear();
     m_modifiedByKey.clear();
-    QList<Entry> entries;
+    m_totalSettingCount = 0;
     for (const auto &cfg : configs)
-    {
         for (const auto &prop : cfg.properties)
         {
-            entries.append(Entry{prop});
             m_ownerTitleByKey.insert(prop.key, cfg.title);
             m_modifiedByKey.insert(prop.key, isModified(prop.key));
+            ++m_totalSettingCount;
         }
-    }
-    m_totalSettingCount = entries.size();
-    std::stable_sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
-        if (a.prop.category.isEmpty() != b.prop.category.isEmpty())
-            return !a.prop.category.isEmpty(); // 非空 category 在前，空 category 散排在最后
-        return a.prop.category < b.prop.category;
-    });
 
-    QString currentCategory;
-    QLabel *currentHeader = nullptr; // 分组标题随组内行显隐（搜索过滤后组空则藏标题）
-    for (const auto &entry : entries)
+    // 账本：buildSettingsTreeModel 按 category 分组插入 GroupHeader，include 谓词 = matchesFilter。
+    // 只有 visible 的账本行会被实例化为控件（实例数 = 可见行数，非配置总数）。
+    m_model = buildSettingsTreeModel(
+        configs, [this, &query](const IConfigurationPropertySchema &prop) { return matchesFilter(prop, query); });
+
+    // 容器宿主只建一次：F 禁止搜索时 takeWidget + deleteLater 整表换宿主。
+    QWidget *formHost = qobject_cast<QWidget *>(m_scroll->widget());
+    if (!formHost)
     {
-        const auto &prop = entry.prop;
-        if (!prop.category.isEmpty() && prop.category != currentCategory)
-        {
-            currentCategory = prop.category;
-            currentHeader = new QLabel(prop.category, formHost);
-            // VSCode 分组标题（.settings-group-title）：大字号加粗，作为该类的视觉锚点。
-            currentHeader->setStyleSheet(QStringLiteral("font-size: 18px; font-weight: 700; padding: 10px 0 6px 0;"));
-            currentHeader->setHidden(true); // 等组内首个可见行点亮
-            form->addRow(currentHeader);
-        }
-        {
-            const bool visible = matchesFilter(prop, query);
-            auto *row = new QWidget(formHost);
-            applyRowModifiedStyle(row, m_modifiedByKey.value(prop.key, false)); // VSCode 已修改左侧竖线
-            auto *lay = new QHBoxLayout(row);
-            lay->setContentsMargins(0, 0, 0, 0);
-
-            // 左列：对位 VSCode 的 setting-item —— 人类可读标题 + key 副标题 + 描述句。
-            // 三者竖排在标题容器里，控件/来源/工具按钮仍在右侧同行。
-            const QString displayName = displayNameOf(prop);
-            auto *titleBox = new QWidget(row);
-            auto *titleLay = new QVBoxLayout(titleBox);
-            titleLay->setContentsMargins(0, 0, 0, 0);
-            titleLay->setSpacing(0);
-
-            auto *keyLabel = new QLabel(rowTitle(displayName, m_modifiedByKey.value(prop.key, false)), titleBox);
-            keyLabel->setStyleSheet(QStringLiteral("font-weight: bold;"));
-            titleLay->addWidget(keyLabel);
-
-            // VSCode setting-item-overrides：当前作用域之外还有别处设过值时，标题后附"（已在其他位置修改）"。
-            if (hasOverrideElsewhere(m_svc, prop.key, m_target))
-            {
-                auto *overrideLabel = new QLabel(QStringLiteral("（已在其他位置修改）"), titleBox);
-                overrideLabel->setStyleSheet(QStringLiteral("color: palette(mid); font-size: 11px;"));
-                titleLay->addWidget(overrideLabel);
-            }
-
-            auto *idLabel = new QLabel(prop.key, titleBox);
-            idLabel->setStyleSheet(QStringLiteral("color: palette(mid);"));
-            idLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-            titleLay->addWidget(idLabel);
-
-            // 描述句：markdownDescription 优先，否则 description；标题已用 description 时改用 key 作标题的
-            // 场合才复用 description 作描述，避免标题与描述显示同一句。
-            const QString desc = displayName != prop.key ? prop.markdownDescription : prop.description;
-            if (!desc.isEmpty())
-            {
-                auto *descLabel = new QLabel(desc, titleBox);
-                descLabel->setStyleSheet(QStringLiteral("color: palette(mid);"));
-                descLabel->setWordWrap(true);
-                titleLay->addWidget(descLabel);
-            }
-            lay->addWidget(titleBox, 0);
-
-            // 控件按元数据生成（§5）。
-            const QJsonValue cur = m_svc->getValue(prop.key);
-            QWidget *ctl = nullptr;
-            if (prop.type == QLatin1String("boolean"))
-            {
-                auto *cb = new QCheckBox(row);
-                cb->setChecked(cur.toBool());
-                connect(cb, &QCheckBox::toggled, this,
-                        [this, key = prop.key](bool v) { setSettingValue(key, QJsonValue(v)); });
-                ctl = cb;
-            }
-            else if (!prop.enumValues.isEmpty())
-            {
-                auto *box = new QComboBox(row);
-                for (int i = 0; i < prop.enumValues.size(); ++i)
-                {
-                    const QString desc =
-                        i < prop.enumDescriptions.size() ? prop.enumDescriptions.at(i) : prop.enumValues.at(i);
-                    box->addItem(desc, prop.enumValues.at(i));
-                }
-                const int idx = box->findData(cur.toString());
-                if (idx >= 0)
-                    box->setCurrentIndex(idx);
-                else
-                {
-                    // 生效值不在声明枚举里时不能静默落到第一项：把它作为临时项显示，
-                    // 让 UI 与实际生效值保持一致。
-                    box->addItem(cur.toString(), cur.toString());
-                    box->setCurrentIndex(box->count() - 1);
-                }
-                connect(box, &QComboBox::currentIndexChanged, this, [this, key = prop.key, box](int) {
-                    setSettingValue(key, QJsonValue(box->currentData().toString()));
-                });
-                ctl = box;
-            }
-            else if (prop.type == QLatin1String("number"))
-            {
-                auto *spin = new QDoubleSpinBox(row);
-                if (prop.hasMinimum)
-                    spin->setMinimum(prop.minimum);
-                if (prop.hasMaximum)
-                    spin->setMaximum(prop.maximum);
-                spin->setValue(cur.toDouble());
-                connect(spin, &QDoubleSpinBox::valueChanged, this,
-                        [this, key = prop.key](double v) { setSettingValue(key, QJsonValue(v)); });
-                ctl = spin;
-            }
-            else if (prop.editPresentation == QLatin1String("multiline"))
-            {
-                auto *multi = new QPlainTextEdit(row);
-                multi->setPlainText(cur.toString());
-                multi->setMaximumHeight(72);
-                connect(multi, &QPlainTextEdit::textChanged, this,
-                        [this, key = prop.key, multi] { setSettingValue(key, QJsonValue(multi->toPlainText())); });
-                ctl = multi;
-            }
-            else // string（含缺省类型）→ 输入框
-            {
-                auto *edit = new QLineEdit(row);
-                edit->setObjectName(QStringLiteral("settings.rowEdit"));
-                // H 默认值表达：未显式设置时把 defaultValue 作为占位灰显，text 留空；
-                // 用户一旦输入才成为显式值（对位 settingsTree.ts defaultValue 渲染）。
-                const bool explicitlySet = isExplicitlySet(prop.key);
-                if (!explicitlySet && !prop.defaultValue.isUndefined() && !prop.defaultValue.isNull())
-                    edit->setPlaceholderText(prop.defaultValue.toString());
-                else
-                    edit->setText(cur.toString());
-                connect(edit, &QLineEdit::textChanged, this,
-                        [this, key = prop.key](const QString &v) { setSettingValue(key, QJsonValue(v)); });
-                ctl = edit;
-            }
-            // A 值校验：string/number 包一层（控件 + 行内错误文案），对位 renderValidations。
-            lay->addWidget(wrapWithValidation(prop, ctl, row), 1);
-
-            // 层级提示（来源层，轻提示；VSCode 在行尾用 modified 标记承载，本仓保留来源层文字）。
-            auto *src = new QLabel(firstSetLayer(prop.key), row);
-            lay->addWidget(src);
-
-            // 行工具栏（严格对位 VSCode settingsTree.ts 的 settingActions + More Actions 菜单）：
-            // 一个齿轮按钮（settingsMoreActionIcon = Codicon.gear），点击弹菜单，顺序与基准一致：
-            //   Reset Setting ───────── Copy Setting ID / as JSON / as URL
-            // 不把这四个动作平铺成按钮（那是自造形态，VSCode 全部收在这个 ... 菜单里）。
-            auto *gear = new QToolButton(row);
-            gear->setObjectName(QStringLiteral("settings.moreActions"));
-            gear->setIcon(QIcon(QStringLiteral(":/icons/settings.svg")));
-            gear->setToolTip(QStringLiteral("更多操作（More Actions…）"));
-            gear->setPopupMode(QToolButton::InstantPopup);
-            auto *gearMenu = new QMenu(gear);
-
-            // Reset Setting（基准 settingActions 第 0 项）。
-            auto *resetAction = gearMenu->addAction(QStringLiteral("重置设置"));
-            resetAction->setToolTip(QStringLiteral("恢复 %1 的默认值（Reset Setting）").arg(prop.key));
-            connect(resetAction, &QAction::triggered, this, [this, key = prop.key]() {
-                m_svc->updateValue(key, QJsonValue::Undefined);
-                // 只更新该行；Modified 过滤下已回默认的行直接隐藏。
-                for (Row &row : m_rows)
-                {
-                    if (row.key != key)
-                        continue;
-                    row.modifiedMarked = m_modifiedByKey.value(key, isModified(key));
-                    row.keyLabel->setText(rowTitle(row.displayName, row.modifiedMarked));
-                    row.sourceLabel->setText(firstSetLayer(key));
-                    applyRowModifiedStyle(row.widget, row.modifiedMarked);
-                    if (m_modifiedOnly)
-                        row.widget->setVisible(false);
-                    break;
-                }
-                if (m_jsonMode)
-                    rebuildJson();
-            });
-            gearMenu->addSeparator(); // 对位基准 Reset 与 Copy* 之间的 Separator
-
-            // Copy Setting ID：复制 key 原文。
-            auto *copyIdAction = gearMenu->addAction(QStringLiteral("复制设置 ID"));
-            copyIdAction->setToolTip(QStringLiteral("复制 %1 的键名（Copy Setting ID）").arg(prop.key));
-            connect(copyIdAction, &QAction::triggered, this,
-                    [key = prop.key]() { QApplication::clipboard()->setText(key); });
-
-            // Copy Setting as JSON：VSCode 格式为 `"key": <value JSON>`。
-            auto *copyJsonAction = gearMenu->addAction(QStringLiteral("将设置复制为 JSON"));
-            copyJsonAction->setToolTip(QStringLiteral("复制 %1 的 JSON 值（Copy Setting as JSON）").arg(prop.key));
-            connect(copyJsonAction, &QAction::triggered, this, [this, key = prop.key]() {
-                QJsonObject one;
-                one.insert(key, m_svc->getValue(key));
-                QString json = QString::fromUtf8(QJsonDocument(one).toJson(QJsonDocument::Compact));
-                if (json.size() >= 2 && json.startsWith(QLatin1Char('{')) && json.endsWith(QLatin1Char('}')))
-                    json = json.mid(1, json.size() - 2).trimmed();
-                QApplication::clipboard()->setText(json);
-            });
-
-            // Copy Setting as URL：VSCode 格式为 `<product>://settings/<key>`。
-            auto *copyUrlAction = gearMenu->addAction(QStringLiteral("将设置复制为 URL"));
-            copyUrlAction->setToolTip(QStringLiteral("复制 %1 的设置链接（Copy Setting as URL）").arg(prop.key));
-            connect(copyUrlAction, &QAction::triggered, this, [key = prop.key]() {
-                QApplication::clipboard()->setText(QStringLiteral("plotscope://settings/%1").arg(key));
-            });
-
-            gear->setMenu(gearMenu);
-            gear->setVisible(false); // VSCode 默认 opacity:0，hover 行时才显
-            row->installEventFilter(new RowHoverFilter(gear, row));
-            lay->addWidget(gear);
-
-            form->addRow(row);
-            m_rows.append(Row{prop.key, displayName, row, src, keyLabel, m_modifiedByKey.value(prop.key, false)});
-            row->setVisible(visible);
-            if (visible && currentHeader)
-                currentHeader->setHidden(false);
-        }
+        formHost = new QWidget(m_scroll);
+        m_scroll->setWidget(formHost);
     }
+    QFormLayout *form = qobject_cast<QFormLayout *>(formHost->layout());
+    if (!form)
+    {
+        form = new QFormLayout(formHost);
+        form->setContentsMargins(4, 4, 4, 4);
+    }
+
+    // 复用池：把当前已实例化的旧行按锚点收集；bindRow 逐行取用，剩余的在末尾统一回收。
+    // 先全部从布局摘下（不删除），再按账本顺序重新 addRow——保证顺序正确、无重复挂载。
+    // 这是 F 的关键：宿主 formHost 与其 QFormLayout 只建一次，搜索/过滤不整表 deleteLater。
+    QList<Row> reusable = m_rows;
+    m_rows.clear();
+    for (const Row &old : reusable)
+        if (old.widget)
+            form->removeWidget(old.widget);
+    for (const SettingsTreeRow &data : m_model.rows())
+    {
+        if (!data.visible)
+            continue;
+        bindRow(data, reusable);
+    }
+    // 回收未被复用的旧行控件（逐个 deleteLater，非整表 takeWidget）。
+    for (Row &old : reusable)
+    {
+        if (!old.widget)
+            continue;
+        const auto children = old.widget->findChildren<QObject *>();
+        for (QObject *child : children)
+            QObject::disconnect(child, nullptr, this, nullptr);
+        QObject::disconnect(old.widget, nullptr, this, nullptr);
+        old.widget->deleteLater();
+    }
+
     // 结果计数徽章（对位 VSCode countElement / CSS :empty visibility:hidden）：
     // 过滤后可见行数；无可显示项时置空并隐藏，而非平铺一个"0 项设置"标签。
-    const int visibleCount = visibleSettingCount();
+    const int visibleCount = m_model.visibleSettingCount();
     m_countLabel->setText(visibleCount > 0 ? QStringLiteral("%1 项设置").arg(visibleCount) : QString());
     m_countLabel->setVisible(visibleCount > 0);
     // 无结果提示（对位 VSCode noResultsMessage）：仅在属性表模式、有声明但零匹配时显示。
     m_noResults->setVisible(!m_jsonMode && m_totalSettingCount > 0 && visibleCount == 0);
     m_rebuilding = false;
+}
+
+void SettingsEditorWidget::rebuildGearMenu(QToolButton *gear, const QString &key)
+{
+    // 行工具栏（严格对位 VSCode settingsTree.ts 的 settingActions + More Actions 菜单）：
+    // 一个齿轮按钮（settingsMoreActionIcon = Codicon.gear），点击弹菜单，顺序与基准一致：
+    //   Reset Setting ───────── Copy Setting ID / as JSON / as URL
+    // 行复用时 key 会变，所以每次清空重建，确保动作捕获的是当前行 key。
+    QMenu *menu = gear->menu();
+    if (!menu)
+    {
+        menu = new QMenu(gear);
+        gear->setMenu(menu);
+    }
+    menu->clear();
+
+    // Reset Setting（基准 settingActions 第 0 项）。
+    auto *resetAction = menu->addAction(QStringLiteral("重置设置"));
+    resetAction->setToolTip(QStringLiteral("恢复 %1 的默认值（Reset Setting）").arg(key));
+    connect(resetAction, &QAction::triggered, this, [this, key]() {
+        m_svc->updateValue(key, QJsonValue::Undefined);
+        // 只就地刷新该行；Modified 过滤下已回默认的行直接隐藏。
+        for (Row &row : m_rows)
+        {
+            if (row.key != key)
+                continue;
+            row.modifiedMarked = m_modifiedByKey.value(key, isModified(key));
+            if (row.keyLabel)
+                row.keyLabel->setText(rowTitle(row.displayName, row.modifiedMarked));
+            if (row.sourceLabel)
+                row.sourceLabel->setText(firstSetLayer(key));
+            if (row.widget)
+            {
+                applyRowModifiedStyle(row.widget, row.modifiedMarked);
+                if (m_modifiedOnly)
+                    row.widget->setVisible(false);
+            }
+            break;
+        }
+        if (m_jsonMode)
+            rebuildJson();
+    });
+    menu->addSeparator(); // 对位基准 Reset 与 Copy* 之间的 Separator
+
+    // Copy Setting ID：复制 key 原文。
+    auto *copyIdAction = menu->addAction(QStringLiteral("复制设置 ID"));
+    copyIdAction->setToolTip(QStringLiteral("复制 %1 的键名（Copy Setting ID）").arg(key));
+    connect(copyIdAction, &QAction::triggered, this, [key]() { QApplication::clipboard()->setText(key); });
+
+    // Copy Setting as JSON：VSCode 格式为 `"key": <value JSON>`。
+    auto *copyJsonAction = menu->addAction(QStringLiteral("将设置复制为 JSON"));
+    copyJsonAction->setToolTip(QStringLiteral("复制 %1 的 JSON 值（Copy Setting as JSON）").arg(key));
+    connect(copyJsonAction, &QAction::triggered, this, [this, key]() {
+        QJsonObject one;
+        one.insert(key, m_svc->getValue(key));
+        QString json = QString::fromUtf8(QJsonDocument(one).toJson(QJsonDocument::Compact));
+        if (json.size() >= 2 && json.startsWith(QLatin1Char('{')) && json.endsWith(QLatin1Char('}')))
+            json = json.mid(1, json.size() - 2).trimmed();
+        QApplication::clipboard()->setText(json);
+    });
+
+    // Copy Setting as URL：VSCode 格式为 `<product>://settings/<key>`。
+    auto *copyUrlAction = menu->addAction(QStringLiteral("将设置复制为 URL"));
+    copyUrlAction->setToolTip(QStringLiteral("复制 %1 的设置链接（Copy Setting as URL）").arg(key));
+    connect(copyUrlAction, &QAction::triggered, this,
+            [key]() { QApplication::clipboard()->setText(QStringLiteral("plotscope://settings/%1").arg(key)); });
+}
+
+void SettingsEditorWidget::bindRow(const SettingsTreeRow &data, QList<Row> &reusable)
+{
+    auto *formHost = qobject_cast<QWidget *>(m_scroll->widget());
+    auto *form = qobject_cast<QFormLayout *>(formHost->layout());
+
+    // 复用锚点：GroupHeader 用 category，Setting 用 key（含 kind 区分，防同名碰撞）。
+    const QString anchor = data.kind == SettingsTreeRowKind::GroupHeader ? QStringLiteral("H:") + data.category
+                                                                         : QStringLiteral("S:") + data.key;
+    int reused = -1;
+    for (int i = 0; i < reusable.size(); ++i)
+    {
+        const Row &cand = reusable.at(i);
+        const QString candAnchor = cand.kind == SettingsTreeRowKind::GroupHeader ? QStringLiteral("H:") + cand.category
+                                                                                 : QStringLiteral("S:") + cand.key;
+        if (candAnchor == anchor)
+        {
+            reused = i;
+            break;
+        }
+    }
+
+    // ---- 分组标题行（不可编辑的分段行）----
+    if (data.kind == SettingsTreeRowKind::GroupHeader)
+    {
+        QLabel *header = nullptr;
+        if (reused >= 0)
+        {
+            auto old = reusable.takeAt(reused);
+            header = qobject_cast<QLabel *>(old.widget);
+        }
+        if (!header)
+        {
+            header = new QLabel(formHost);
+            // VSCode 分组标题（.settings-group-title）：大字号加粗，作为该类的视觉锚点。
+            header->setStyleSheet(QStringLiteral("font-size: 18px; font-weight: 700; padding: 10px 0 6px 0;"));
+        }
+        header->setText(data.category);
+        header->setVisible(true);
+        form->addRow(header);
+        m_rows.append(Row{SettingsTreeRowKind::GroupHeader,
+                          QString(),
+                          data.category,
+                          QString(),
+                          header,
+                          nullptr,
+                          nullptr,
+                          false,
+                          {}});
+        return;
+    }
+
+    const auto &prop = data.prop;
+    const QString displayName = data.displayName;
+    // ---- 设置行：能复用则复用旧行容器，否则新建 ----
+    QWidget *row = nullptr;
+    QLabel *src = nullptr;
+    QLabel *keyLabel = nullptr;
+    std::function<void()> refreshValidation;
+    if (reused >= 0)
+    {
+        Row old = reusable.takeAt(reused);
+        row = old.widget;
+        src = old.sourceLabel;
+        keyLabel = old.keyLabel;
+        refreshValidation = old.refreshValues;
+    }
+    {
+        if (!row)
+            row = new QWidget(formHost);
+        applyRowModifiedStyle(row, m_modifiedByKey.value(prop.key, false)); // VSCode 已修改左侧竖线
+        auto *lay = qobject_cast<QHBoxLayout *>(row->layout());
+        if (!lay)
+        {
+            lay = new QHBoxLayout(row);
+            lay->setContentsMargins(0, 0, 0, 0);
+        }
+        // ---- 左列标题容器 ----
+        QWidget *titleBox = row->findChild<QWidget *>(QStringLiteral("settings.titleBox"));
+        if (!titleBox)
+        {
+            titleBox = new QWidget(row);
+            titleBox->setObjectName(QStringLiteral("settings.titleBox"));
+            new QVBoxLayout(titleBox);
+        }
+        auto *titleLay = qobject_cast<QVBoxLayout *>(titleBox->layout());
+        titleLay->setContentsMargins(0, 0, 0, 0);
+        titleLay->setSpacing(0);
+
+        if (!keyLabel)
+        {
+            keyLabel = new QLabel(titleBox);
+            keyLabel->setStyleSheet(QStringLiteral("font-weight: bold;"));
+            titleLay->addWidget(keyLabel);
+        }
+        keyLabel->setText(rowTitle(displayName, m_modifiedByKey.value(prop.key, false)));
+
+        // VSCode setting-item-overrides：当前作用域之外还有别处设过值时附"（已在其他位置修改）"。
+        auto *overrideLabel = titleBox->findChild<QLabel *>(QStringLiteral("settings.override"));
+        if (hasOverrideElsewhere(m_svc, prop.key, m_target))
+        {
+            if (!overrideLabel)
+            {
+                overrideLabel = new QLabel(titleBox);
+                overrideLabel->setObjectName(QStringLiteral("settings.override"));
+                overrideLabel->setStyleSheet(QStringLiteral("color: palette(mid); font-size: 11px;"));
+                titleLay->insertWidget(1, overrideLabel);
+            }
+            overrideLabel->setVisible(true);
+        }
+        else if (overrideLabel)
+            overrideLabel->setVisible(false);
+
+        auto *idLabel = titleBox->findChild<QLabel *>(QStringLiteral("settings.id"));
+        if (!idLabel)
+        {
+            idLabel = new QLabel(titleBox);
+            idLabel->setObjectName(QStringLiteral("settings.id"));
+            idLabel->setStyleSheet(QStringLiteral("color: palette(mid);"));
+            idLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            titleLay->addWidget(idLabel);
+        }
+        idLabel->setText(prop.key);
+
+        const QString desc = displayName != prop.key ? prop.markdownDescription : prop.description;
+        auto *descLabel = titleBox->findChild<QLabel *>(QStringLiteral("settings.desc"));
+        if (!desc.isEmpty())
+        {
+            if (!descLabel)
+            {
+                descLabel = new QLabel(titleBox);
+                descLabel->setObjectName(QStringLiteral("settings.desc"));
+                descLabel->setStyleSheet(QStringLiteral("color: palette(mid);"));
+                descLabel->setWordWrap(true);
+                titleLay->addWidget(descLabel);
+            }
+            descLabel->setText(desc);
+            descLabel->setVisible(true);
+        }
+        else if (descLabel)
+            descLabel->setVisible(false);
+
+        if (lay->indexOf(titleBox) < 0)
+            lay->addWidget(titleBox, 0);
+
+        // ---- 右列：控件按元数据生成（复用时只更新值，不重建控件类型）----
+        const QJsonValue cur = m_svc->getValue(prop.key);
+        QWidget *ctlHost = row->findChild<QWidget *>(QStringLiteral("settings.ctlHost"));
+        QWidget *ctl = nullptr;
+        const QString ctlKind = prop.type == QLatin1String("boolean")                 ? QStringLiteral("bool")
+                                : !prop.enumValues.isEmpty()                          ? QStringLiteral("enum")
+                                : prop.type == QLatin1String("number")                ? QStringLiteral("number")
+                                : prop.editPresentation == QLatin1String("multiline") ? QStringLiteral("multi")
+                                                                                      : QStringLiteral("string");
+        const bool ctlReusable = ctlHost && ctlHost->property("ctlKind").toString() == ctlKind;
+        if (!ctlReusable)
+        {
+            if (ctlHost)
+            {
+                lay->removeWidget(ctlHost);
+                ctlHost->deleteLater();
+            }
+            ctlHost = new QWidget(row);
+            ctlHost->setObjectName(QStringLiteral("settings.ctlHost"));
+            ctlHost->setProperty("ctlKind", ctlKind);
+            auto *ctlLay = new QVBoxLayout(ctlHost);
+            ctlLay->setContentsMargins(0, 0, 0, 0);
+            ctlLay->setSpacing(0);
+            if (ctlKind == QStringLiteral("bool"))
+            {
+                auto *cb = new QCheckBox(ctlHost);
+                connect(cb, &QCheckBox::toggled, this,
+                        [this, key = prop.key](bool v) { setSettingValue(key, QJsonValue(v)); });
+                ctl = cb;
+            }
+            else if (ctlKind == QStringLiteral("enum"))
+            {
+                auto *box = new QComboBox(ctlHost);
+                connect(box, &QComboBox::currentIndexChanged, this, [this, key = prop.key, box](int) {
+                    setSettingValue(key, QJsonValue(box->currentData().toString()));
+                });
+                ctl = box;
+            }
+            else if (ctlKind == QStringLiteral("number"))
+            {
+                auto *spin = new QDoubleSpinBox(ctlHost);
+                connect(spin, &QDoubleSpinBox::valueChanged, this,
+                        [this, key = prop.key](double v) { setSettingValue(key, QJsonValue(v)); });
+                ctl = spin;
+            }
+            else if (ctlKind == QStringLiteral("multi"))
+            {
+                auto *multi = new QPlainTextEdit(ctlHost);
+                multi->setMaximumHeight(72);
+                connect(multi, &QPlainTextEdit::textChanged, this,
+                        [this, key = prop.key, multi] { setSettingValue(key, QJsonValue(multi->toPlainText())); });
+                ctl = multi;
+            }
+            else
+            {
+                auto *edit = new QLineEdit(ctlHost);
+                edit->setObjectName(QStringLiteral("settings.rowEdit"));
+                connect(edit, &QLineEdit::textChanged, this,
+                        [this, key = prop.key](const QString &v) { setSettingValue(key, QJsonValue(v)); });
+                ctl = edit;
+            }
+            ctl->setProperty("isCtl", true); // 复用锚点：从 ctlHost 找回实际输入控件（不动原 objectName）
+            QWidget *wrapped = wrapWithValidation(prop, ctl, ctlHost, &refreshValidation);
+            if (wrapped != ctl)
+                ctlLay->addWidget(wrapped);
+            else
+                ctlLay->addWidget(ctl);
+            if (lay->indexOf(ctlHost) < 0)
+                lay->insertWidget(1, ctlHost);
+        }
+        else
+        {
+            for (QWidget *w : ctlHost->findChildren<QWidget *>())
+                if (w->property("isCtl").toBool())
+                {
+                    ctl = w;
+                    break;
+                }
+            // 复用校验 apply 闭包（从旧 Row 继承）。
+        }
+
+        // 更新控件值（H：未显式设置时 string 显示默认值占位、text 留空）。
+        const bool explicitlySet = isExplicitlySet(prop.key);
+        if (auto *cb = qobject_cast<QCheckBox *>(ctl))
+        {
+            const QSignalBlocker block(cb);
+            cb->setChecked(cur.toBool());
+        }
+        else if (auto *box = qobject_cast<QComboBox *>(ctl))
+        {
+            const QSignalBlocker block(box);
+            if (box->count() == 0)
+            {
+                for (int i = 0; i < prop.enumValues.size(); ++i)
+                {
+                    const QString d =
+                        i < prop.enumDescriptions.size() ? prop.enumDescriptions.at(i) : prop.enumValues.at(i);
+                    box->addItem(d, prop.enumValues.at(i));
+                }
+            }
+            int idx = box->findData(cur.toString());
+            if (idx < 0 && !cur.toString().isEmpty())
+            {
+                box->addItem(cur.toString(), cur.toString());
+                idx = box->count() - 1;
+            }
+            box->setCurrentIndex(idx >= 0 ? idx : 0);
+        }
+        else if (auto *spin = qobject_cast<QDoubleSpinBox *>(ctl))
+        {
+            const QSignalBlocker block(spin);
+            if (prop.hasMinimum)
+                spin->setMinimum(prop.minimum);
+            if (prop.hasMaximum)
+                spin->setMaximum(prop.maximum);
+            spin->setValue(cur.toDouble());
+        }
+        else if (auto *multi = qobject_cast<QPlainTextEdit *>(ctl))
+        {
+            const QSignalBlocker block(multi);
+            multi->setPlainText(cur.toString());
+        }
+        else if (auto *edit = qobject_cast<QLineEdit *>(ctl))
+        {
+            const QSignalBlocker block(edit);
+            if (!explicitlySet && !prop.defaultValue.isUndefined() && !prop.defaultValue.isNull())
+            {
+                edit->setText(QString());
+                edit->setPlaceholderText(prop.defaultValue.toString());
+            }
+            else
+            {
+                edit->setPlaceholderText(QString());
+                edit->setText(cur.toString());
+            }
+        }
+        if (refreshValidation)
+            refreshValidation();
+
+        // 层级提示（来源层）。
+        if (!src)
+        {
+            src = new QLabel(row);
+            lay->addWidget(src);
+        }
+        src->setText(firstSetLayer(prop.key));
+
+        // 行工具栏齿轮 + More Actions 菜单（复用则只更新 key 捕获）。
+        auto *gear = row->findChild<QToolButton *>(QStringLiteral("settings.moreActions"));
+        if (!gear)
+        {
+            gear = new QToolButton(row);
+            gear->setObjectName(QStringLiteral("settings.moreActions"));
+            gear->setIcon(QIcon(QStringLiteral(":/icons/settings.svg")));
+            gear->setToolTip(QStringLiteral("更多操作（More Actions…）"));
+            gear->setPopupMode(QToolButton::InstantPopup);
+            auto *gearMenu = new QMenu(gear);
+            gear->setMenu(gearMenu);
+            gear->setVisible(false);
+            row->installEventFilter(new RowHoverFilter(gear, row));
+            lay->addWidget(gear);
+        }
+        rebuildGearMenu(gear, prop.key);
+    }
+
+    form->addRow(row);
+    m_rows.append(Row{SettingsTreeRowKind::Setting, prop.key, prop.category, displayName, row, src, keyLabel,
+                      m_modifiedByKey.value(prop.key, false), [this, refreshValidation]() {
+                          if (refreshValidation)
+                              refreshValidation();
+                      }});
 }
 
 void SettingsEditorWidget::rebuildJson()

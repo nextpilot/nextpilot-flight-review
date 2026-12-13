@@ -28,6 +28,8 @@ private slots:
     void tocBehaviorOnSearch();             // W53-C：搜索时 TOC hide（默认）/ filter（配置）
     void defaultValuePlaceholder();         // W53-H：未显式设置时默认值占位，显式后生效值
     void settingsJsonReloadRefreshesPage(); // W53-E：配置 reload 后设置页生效值同步
+    void virtualizedInstances();            // W53-F：实例行数随过滤可见行变化，非配置总数
+    void searchReusesRowWidgets();          // W53-F：搜索不整表重建，仍可见的行控件被复用
 };
 
 static product::IProductConfiguration testProduct()
@@ -215,6 +217,72 @@ void SettingsEntryQTest::settingsJsonReloadRefreshesPage()
     QCOMPARE(edit->text(), QStringLiteral("from-json"));
     QCOMPARE(widget.layerHintOf(QStringLiteral("test.value")), QStringLiteral("user"));
     configuration.undeclare(QStringLiteral("w53.reload"));
+}
+
+void SettingsEntryQTest::virtualizedInstances()
+{
+    // W53-F：声明 300 个键。实例化行数随"过滤后可见行"变化，而非固定为配置总数——
+    // 搜索收窄后绝大多数行控件被回收，只保留命中行的模板（对位 WorkbenchObjectTree 行复用）。
+    configuration::ConfigurationService settings;
+    settings::ConfigurationService configuration(settings);
+    IConfigurationNode node;
+    node.id = QStringLiteral("v53.virtual");
+    node.title = QStringLiteral("虚拟化组");
+    for (int i = 0; i < 300; ++i)
+    {
+        IConfigurationPropertySchema prop;
+        prop.key = QStringLiteral("v53.item.%1").arg(i);
+        prop.type = QStringLiteral("string");
+        prop.category = QStringLiteral("虚拟分类"); // 单一 category → 1 条分组标题
+        node.properties.append(prop);
+    }
+    configuration.declare(QStringLiteral("w53.virtual"), {node});
+
+    settings::SettingsEditorWidget widget(configuration);
+    const int allInstances = widget.instantiatedRowCountForTest();
+    QVERIFY(allInstances >= 300); // 无过滤：300 行全部可见并实例化（+1 分组标题）
+
+    // 精确命中 1 个：实例数骤降到常数级（1 分组标题 + 1 设置行），而非 300 常驻。
+    widget.setSearch(QStringLiteral("@id:v53.item.7"));
+    QCOMPARE(widget.visibleSettingCount(), 1);
+    QVERIFY(widget.instantiatedRowCountForTest() <= 3);
+    QCOMPARE(rowEditForKey(&widget, QStringLiteral("v53.item.7")) != nullptr, true);
+
+    // 清除过滤：行模板重新展开到全部可见行。
+    widget.clearFilters();
+    QVERIFY(widget.instantiatedRowCountForTest() >= 300);
+    configuration.undeclare(QStringLiteral("w53.virtual"));
+}
+
+void SettingsEntryQTest::searchReusesRowWidgets()
+{
+    // W53-F：搜索不整表 deleteLater。仍可见的行，其行控件指针在搜索前后保持不变（被复用）。
+    configuration::ConfigurationService settings;
+    settings::ConfigurationService configuration(settings);
+    IConfigurationPropertySchema keep;
+    keep.key = QStringLiteral("v53.keep");
+    keep.type = QStringLiteral("string");
+    IConfigurationPropertySchema drop;
+    drop.key = QStringLiteral("v53.drop");
+    drop.type = QStringLiteral("string");
+    IConfigurationNode node;
+    node.id = QStringLiteral("v53.reuse");
+    node.title = QStringLiteral("复用组");
+    node.properties = {keep, drop};
+    configuration.declare(QStringLiteral("w53.reuse"), {node});
+
+    settings::SettingsEditorWidget widget(configuration);
+    QLineEdit *before = rowEditForKey(&widget, QStringLiteral("v53.keep"));
+    QVERIFY(before != nullptr);
+
+    // 搜索只保留 v53.keep：宿主不重建，命中的行控件被复用（指针不变）。
+    widget.setSearch(QStringLiteral("@id:v53.keep"));
+    QCOMPARE(widget.visibleSettingCount(), 1);
+    QLineEdit *after = rowEditForKey(&widget, QStringLiteral("v53.keep"));
+    QVERIFY(after != nullptr);
+    QCOMPARE(static_cast<QWidget *>(after), static_cast<QWidget *>(before));
+
+    configuration.undeclare(QStringLiteral("w53.reuse"));
 }
 
 int main(int argc, char *argv[])

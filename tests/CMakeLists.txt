@@ -201,6 +201,11 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_commands PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_commands COMMAND ps_test_settings_commands)
 
+    # W53 组3-F：设置行虚拟化账本纯逻辑验收（header-only，headless）。
+    add_executable(ps_test_settings_tree_model test_settings_tree_model.cpp)
+    target_link_libraries(ps_test_settings_tree_model PRIVATE ps_test_main ps_configuration Qt6::Core)
+    add_test(NAME ps_test_settings_tree_model COMMAND ps_test_settings_tree_model)
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
