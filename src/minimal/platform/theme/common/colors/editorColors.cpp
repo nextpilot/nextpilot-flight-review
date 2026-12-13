@@ -38,6 +38,27 @@ void registerEditorColors()
     registerColor("editorWarning.foreground", four("#BF8803", "#CCA700"), "Foreground color of warning squigglies.");
     // editorInfo.foreground { dark:#3794FF, light:#1a85ff }
     registerColor("editorInfo.foreground", four("#1a85ff", "#3794FF"), "Foreground color of info squigglies.");
+
+    // 括号对彩色化色池：1:1 照抄 editorColorRegistry.ts:79-85 的 ColorId 与色值。
+    // 基准色值是 CSS #RRGGBBAA；Qt QColor 的 8 位 hex 是 #AARRGGBB（字节序相反），
+    // 故 light 的 #0431FAFF 等须写成 #FF0431FA（alpha=FF、rgb 不变），否则会被解析成近透明。
+    // foreground4/5/6 基准为 #00000000（透明）——保留透明，消费侧按基准过滤透明色后取有效池。
+    // 本仓 ColorDefaults 仅 light/dark 双值（hc 裁剪），hcDark 的 foreground3 #87CEFA 未单列。
+    registerColor("editorBracketHighlight.foreground1", four("#FF0431FA", "#FFD700"),
+                  "Foreground color of brackets (1). Requires enabling bracket pair colorization.");
+    registerColor("editorBracketHighlight.foreground2", four("#FF319331", "#DA70D6"),
+                  "Foreground color of brackets (2). Requires enabling bracket pair colorization.");
+    registerColor("editorBracketHighlight.foreground3", four("#FF7B3814", "#179FFF"),
+                  "Foreground color of brackets (3). Requires enabling bracket pair colorization.");
+    registerColor("editorBracketHighlight.foreground4", four("#00000000", "#00000000"),
+                  "Foreground color of brackets (4). Requires enabling bracket pair colorization.");
+    registerColor("editorBracketHighlight.foreground5", four("#00000000", "#00000000"),
+                  "Foreground color of brackets (5). Requires enabling bracket pair colorization.");
+    registerColor("editorBracketHighlight.foreground6", four("#00000000", "#00000000"),
+                  "Foreground color of brackets (6). Requires enabling bracket pair colorization.");
+    // unexpectedBracket：基准 dark/light rgba(255,18,18,0.8) → #CCF21212（alpha 0.8≈204=CC，Qt #AARRGGBB）。
+    registerColor("editorBracketHighlight.unexpectedBracket.foreground", four("#CCF21212", "#CCF21212"),
+                  "Foreground color of unexpected brackets.");
 }
 
 } // namespace nextpilot::plotscope::theme::colors

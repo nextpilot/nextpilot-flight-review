@@ -11,9 +11,11 @@
 #include "lineNumberFormat.h"
 #include "stickyScrollModel.h"
 
+#include <QColor>
 #include <QElapsedTimer>
 #include <QList>
 #include <QMetaObject>
+#include <QVector>
 #include <QPoint>
 #include <QPointer>
 #include <QSet>
@@ -137,6 +139,9 @@ public:
     void setStickyScroll(bool enabled, int maxLineCount);
     bool isStickyScrollEnabled() const { return m_stickyEnabled; }
     int stickyScrollMaxLineCount() const { return m_stickyMaxLines; }
+    // sticky 作用域模型（对位 editor.stickyScroll.defaultModel，默认 outlineModel）。
+    void setStickyModel(const QString &model);
+    QString stickyModel() const { return m_stickyModel; }
     // 视口滚动/内容变化后重算 sticky 作用域行。
     void refreshStickyScroll();
 
@@ -282,9 +287,14 @@ private:
     // 括号对彩色化（对位 VSCode editor.bracketPairColorization.*）：默认开、共享色池。
     bool m_bracketColorizationEnabled = true;
     bool m_bracketIndependentPool = false;
-    // sticky scroll（对位 VSCode editor.stickyScroll.*）：默认开，最多 5 行。
+    // 有效色池（对位基准 colorizedBracketPairsDecorationProvider.ts:118-125）：从主题的
+    // foreground1..6 取色后过滤透明色，按 level % size 取色；错误色走独立 indicator。
+    QVector<QColor> m_bracketColors;
+    // sticky scroll（对位 VSCode editor.stickyScroll.*）：默认开，最多 5 行，
+    // 默认模型 outlineModel（对位基准；foldingProviderModel 为降级/可选）。
     bool m_stickyEnabled = true;
     int m_stickyMaxLines = 5;
+    QString m_stickyModel = QStringLiteral("outlineModel");
     QPointer<StickyScrollWidget> m_stickyScroll;
     // 面包屑（对位 VSCode breadcrumbs.*）：默认开、按位置排序。
     bool m_breadcrumbsEnabled = true;

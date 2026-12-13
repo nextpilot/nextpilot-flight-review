@@ -1275,6 +1275,11 @@ void ScintillaEditorWidget::applyTheme()
     // 主题切换后 minimap 的 style 色缓存失效，下一帧重建（P0-1：底色取 BACK 不取 FORE）。
     if (m_minimap)
         m_minimap->invalidateStyleColors();
+    // 括号高亮色池随主题重取（对位基准 registerThemingParticipant 重算 colorValues）。
+    // 构造期 applyTheme 早于 applyBracketColorizationConfig：此时仅重设 indicator 样式，
+    // 真正的启用/刷新由后者接手；主题运行期切换则就地重设并重绘。
+    setupBracketIndicators();
+    refreshBracketColorization();
 }
 
 void ScintillaEditorWidget::updateCursorStatus()
@@ -1576,20 +1581,37 @@ void ScintillaEditorWidget::refreshLineNumbers()
 
 void ScintillaEditorWidget::setupBracketIndicators()
 {
-    // 对位 VSCode editorBracketHighlightingForeground1..6（暗色主题默认调色板顺序）。
-    // indicator 0..5 承载 6 色池，6 承载失配括号错误色（editorError.foreground）。
-    static const QColor kPool[] = {
-        QColor(QStringLiteral("#F44747")), QColor(QStringLiteral("#519ABA")), QColor(QStringLiteral("#B5BD68")),
-        QColor(QStringLiteral("#C586C0")), QColor(QStringLiteral("#8AB3B5")), QColor(QStringLiteral("#DE935F")),
+    // 对位 colorizedBracketPairsDecorationProvider.ts:106-125：6 个前景 token 取色后
+    // 过滤透明色，得到动态色池；错误色走独立 token。foreground4/5/6 基准为透明，
+    // 默认主题下有效池为 3 色，故第 4 层括号循环回第 1 色而非不着色。
+    static const char *kTokens[kBracketColorPoolSize] = {
+        "editorBracketHighlight.foreground1", "editorBracketHighlight.foreground2",
+        "editorBracketHighlight.foreground3", "editorBracketHighlight.foreground4",
+        "editorBracketHighlight.foreground5", "editorBracketHighlight.foreground6",
     };
-    for (int i = 0; i < kBracketColorPoolSize; ++i)
+    m_bracketColors.clear();
+    for (const char *token : kTokens)
+    {
+        const QColor c = m_theme ? m_theme->color(QString::fromLatin1(token)) : QColor();
+        // 对位基准 .filter(c => !c.isTransparent())：跳过未登记/透明色。
+        if (c.isValid() && c.alphaF() > 0.0)
+            m_bracketColors.append(c);
+    }
+    // 主题服务未装配或色池全透明时，回退到基准 dark 默认不透明三色，保证功能真实可见。
+    if (m_bracketColors.isEmpty())
+        m_bracketColors = {QColor(QStringLiteral("#FFD700")), QColor(QStringLiteral("#DA70D6")),
+                           QColor(QStringLiteral("#179FFF"))};
+    for (int i = 0; i < m_bracketColors.size(); ++i)
     {
         send(SCI_INDICSETSTYLE, i, INDIC_TEXTFORE);
-        send(SCI_INDICSETFORE, i, static_cast<uptr_t>(colorToScintilla(kPool[i])));
+        send(SCI_INDICSETFORE, i, static_cast<uptr_t>(colorToScintilla(m_bracketColors.at(i))));
     }
+    // 错误色 indicator 固定为池容量上界（kBracketColorPoolSize），避免与有效色 indicator 冲突。
+    const QColor unexpected =
+        m_theme ? m_theme->color(QStringLiteral("editorBracketHighlight.unexpectedBracket.foreground")) : QColor();
+    const QColor errorColor = unexpected.isValid() && unexpected.alphaF() > 0.0 ? unexpected : QColor("#CCF21212");
     send(SCI_INDICSETSTYLE, kBracketColorPoolSize, INDIC_TEXTFORE);
-    send(SCI_INDICSETFORE, kBracketColorPoolSize,
-         static_cast<uptr_t>(colorToScintilla(QColor(QStringLiteral("#F44747")))));
+    send(SCI_INDICSETFORE, kBracketColorPoolSize, static_cast<uptr_t>(colorToScintilla(errorColor)));
 }
 
 void ScintillaEditorWidget::applyBracketColorizationConfig()
@@ -1620,7 +1642,7 @@ void ScintillaEditorWidget::setBracketColorization(bool enabled, bool independen
 
 void ScintillaEditorWidget::refreshBracketColorization()
 {
-    // 先清全文 6 色池 + 错误色 indicator，再按当前文本重算（关闭时也走清理）。
+    // 先清全文所有 indicator 槽位（固定 6 色上界 + 1 错误色），再按当前文本重算（关闭时也走清理）。
     constexpr int kIndicatorCount = kBracketColorPoolSize + 1;
     const sptr_t docLen = send(SCI_GETLENGTH);
     for (int i = 0; i < kIndicatorCount; ++i)
@@ -1628,14 +1650,16 @@ void ScintillaEditorWidget::refreshBracketColorization()
         send(SCI_SETINDICATORCURRENT, i);
         send(SCI_INDICATORCLEARRANGE, 0, docLen);
     }
-    if (!m_bracketColorizationEnabled)
+    if (!m_bracketColorizationEnabled || m_bracketColors.isEmpty())
         return;
 
+    // 对位基准 colorValues[level % colorValues.length]：按有效池大小取模（默认 3 色）。
+    const int poolSize = m_bracketColors.size();
     const QByteArray text = modelValue();
     const QVector<BracketSpan> spans = computeBracketSpans(text, m_bracketIndependentPool);
     for (const BracketSpan &span : spans)
     {
-        const int indicator = span.unmatched ? kBracketColorPoolSize : (span.level % kBracketColorPoolSize);
+        const int indicator = span.unmatched ? kBracketColorPoolSize : (span.level % poolSize);
         send(SCI_SETINDICATORCURRENT, indicator);
         send(SCI_INDICATORFILLRANGE, span.position, 1);
     }
@@ -1645,6 +1669,7 @@ void ScintillaEditorWidget::applyStickyScrollConfig()
 {
     bool enabled = true;
     int maxLines = 5;
+    QString model = QStringLiteral("outlineModel");
     if (m_configuration)
     {
         const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.stickyScroll.enabled"));
@@ -1653,7 +1678,12 @@ void ScintillaEditorWidget::applyStickyScrollConfig()
         const QJsonValue mv = m_configuration->getValue(QStringLiteral("editor.stickyScroll.maxLineCount"));
         if (mv.isDouble() && mv.toInt() > 0)
             maxLines = mv.toInt();
+        const QJsonValue dv = m_configuration->getValue(QStringLiteral("editor.stickyScroll.defaultModel"));
+        if (dv.isString() &&
+            (dv.toString() == QLatin1String("outlineModel") || dv.toString() == QLatin1String("foldingProviderModel")))
+            model = dv.toString();
     }
+    m_stickyModel = model;
     setStickyScroll(enabled, maxLines);
 }
 
@@ -1670,6 +1700,14 @@ void ScintillaEditorWidget::setStickyScroll(bool enabled, int maxLineCount)
     refreshStickyScroll();
 }
 
+void ScintillaEditorWidget::setStickyModel(const QString &model)
+{
+    if (model != QLatin1String("outlineModel") && model != QLatin1String("foldingProviderModel"))
+        return;
+    m_stickyModel = model;
+    refreshStickyScroll();
+}
+
 void ScintillaEditorWidget::refreshStickyScroll()
 {
     if (!m_stickyEnabled)
@@ -1677,15 +1715,37 @@ void ScintillaEditorWidget::refreshStickyScroll()
     const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
     if (lineCount <= 0)
         return;
-    // 读逐行折叠层级（对位基准 foldingProviderModel 的输入）。
-    QVector<int> foldLevels;
-    foldLevels.reserve(lineCount);
-    for (int i = 0; i < lineCount; ++i)
-        foldLevels.append(static_cast<int>(send(SCI_GETFOLDLEVEL, static_cast<uptr_t>(i))));
     const int firstVisible = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
-    const QVector<int> sticky = computeStickyFoldLines(foldLevels, firstVisible, m_stickyMaxLines);
+    QList<int> lines; // 统一为 1 基展示行号
 
-    if (sticky.isEmpty())
+    if (m_stickyModel == QLatin1String("foldingProviderModel"))
+    {
+        // 降级模型：读逐行折叠层级（对位基准 foldingProviderModel）。
+        QVector<int> foldLevels;
+        foldLevels.reserve(lineCount);
+        for (int i = 0; i < lineCount; ++i)
+            foldLevels.append(static_cast<int>(send(SCI_GETFOLDLEVEL, static_cast<uptr_t>(i))));
+        const QVector<int> sticky = computeStickyFoldLines(foldLevels, firstVisible, m_stickyMaxLines);
+        for (int line : sticky)
+            lines.append(line + 1); // 0 基 → 1 基
+    }
+    else
+    {
+        // 默认 outlineModel（对位基准 StickyModelFromCandidateOutlineProvider）：复用 F3 的符号树。
+        ::nextpilot::plotscope::editor::OutlineTarget target;
+        target.uri = modelUri();
+        target.languageId = m_languageId;
+        target.source = modelValue();
+        ::nextpilot::plotscope::editor::OutlineModel *model = m_outlineService.getOrCreate(target);
+        if (model)
+        {
+            const QVector<int> sticky = computeStickyOutlineLines(model->roots(), firstVisible + 1, m_stickyMaxLines);
+            for (int line : sticky)
+                lines.append(line); // 已是 1 基
+        }
+    }
+
+    if (lines.isEmpty())
     {
         if (m_stickyScroll)
             m_stickyScroll->setLines({}, {}, {});
@@ -1696,11 +1756,10 @@ void ScintillaEditorWidget::refreshStickyScroll()
     // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
     const int stickyTop = (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? 24 : 0;
     m_stickyScroll->setGeometry(0, stickyTop, width(), 20);
-    QList<int> lines;
     QStringList texts;
-    for (int line : sticky)
+    for (int oneBased : lines)
     {
-        lines.append(line + 1); // 0 基 → 1 基展示
+        const int line = oneBased - 1; // 1 基 → 0 基
         const sptr_t len = send(SCI_GETLINE, static_cast<uptr_t>(line), 0);
         QByteArray buf(static_cast<int>(len), Qt::Uninitialized);
         if (len > 0)

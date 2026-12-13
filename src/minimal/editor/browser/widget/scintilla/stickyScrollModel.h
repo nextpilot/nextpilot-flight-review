@@ -1,5 +1,7 @@
 #pragma once
 
+#include "breadcrumbModel.h"
+
 #include <QVector>
 
 namespace nextpilot::plotscope::scintillaeditor {
@@ -70,6 +72,25 @@ inline QVector<int> computeStickyFoldLines(const QVector<int> &foldLevels, int f
     // 翻转为从外到内（渲染层按此顺序自上而下固定显示）。
     for (int i = innerToOuter.size() - 1; i >= 0; --i)
         result.append(innerToOuter[i]);
+    return result;
+}
+
+// outlineModel 分支（基准默认模型）：从文档符号树取覆盖当前首可见行的嵌套符号作用域链，
+// 复用面包屑的同源符号路径算法（基准 StickyModelFromCandidateOutlineProvider 亦基于
+// OutlineModel）。返回 1 基 selectionRange 起始行（从外到内），最多 maxCount 个；无覆盖时空。
+inline QVector<int> computeStickyOutlineLines(const QList<::nextpilot::plotscope::editor::DocumentSymbol> &symbols,
+                                              int oneBasedLine, int maxCount)
+{
+    QVector<int> result;
+    if (maxCount <= 0)
+        return result;
+    const QList<BreadcrumbSymbol> path = findBreadcrumbPath(symbols, oneBasedLine);
+    for (const BreadcrumbSymbol &sym : path)
+    {
+        if (result.size() >= maxCount)
+            break;
+        result.append(sym.line);
+    }
     return result;
 }
 

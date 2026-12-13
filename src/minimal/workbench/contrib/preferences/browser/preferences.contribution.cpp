@@ -191,6 +191,19 @@ IExtensionContributions settingsContributes()
         stickyMax.description = QStringLiteral("限制顶部固定的折叠作用域行数（1-20）。");
         node.properties.append(stickyMax);
 
+        // 对位基准 editorOptions.ts:3294 defaultModel，默认 outlineModel。
+        // 本仓支持 outlineModel（符号树，默认）与 foldingProviderModel（折叠层级降级）；
+        // indentationModel 未实现，如实裁剪（不列入枚举）。
+        IConfigurationPropertySchema stickyModel;
+        stickyModel.key = QStringLiteral("editor.stickyScroll.defaultModel");
+        stickyModel.type = QStringLiteral("string");
+        stickyModel.defaultValue = QStringLiteral("outlineModel");
+        stickyModel.enumValues = {QStringLiteral("outlineModel"), QStringLiteral("foldingProviderModel")};
+        stickyModel.scope = QStringLiteral("window");
+        stickyModel.description = QStringLiteral(
+            "控制 sticky scroll 的作用域来源：outlineModel（文档符号，默认）或 foldingProviderModel（折叠层级）。");
+        node.properties.append(stickyModel);
+
         // 对位基准 breadcrumbs.ts:160-238 的 IBreadcrumbsConfig。
         IConfigurationPropertySchema breadcrumbsEnabled;
         breadcrumbsEnabled.key = QStringLiteral("breadcrumbs.enabled");

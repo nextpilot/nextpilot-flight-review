@@ -1179,6 +1179,31 @@ TEST_CASE("scintilla editor: bracket pair colorization")
     editor.setBracketColorization(true, true);
     CHECK(editor.isBracketColorizationEnabled());
     CHECK(editor.isBracketIndependentPool());
+
+    // 偏差补正：色池取基准色值（无主题服务时回退 dark 默认不透明三色），
+    // foreground4/5/6 透明被过滤 → 有效池 3 色（对位 colorizedBracketPairsDecorationProvider.ts）。
+    editor.setBracketColorization(true, false); // 共享池
+    CHECK(editor.send(SCI_INDICGETFORE, 0) == 0xFFD700);
+    CHECK(editor.send(SCI_INDICGETFORE, 1) == 0xDA70D6);
+    CHECK(editor.send(SCI_INDICGETFORE, 2) == 0x179FFF);
+    // 错误色走独立 token（回退 #CCF21212，Qt #AARRGGBB → RGB 部分 0xF21212）。
+    CHECK(editor.send(SCI_INDICGETFORE, kBracketColorPoolSize) == 0xF21212);
+
+    // 4 层嵌套：第 4 层 level=3 → 3 % 3 = 0，循环回用 indicator 0 的第 1 色（对位基准动态色池）。
+    const QString deepPath = dir.path() + QStringLiteral("/deep.lua");
+    {
+        QFile f(deepPath);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("((((x))))\n");
+    }
+    workbench::IResourceEditorInput deepRef{deepPath, QStringLiteral("text/plain"), QStringLiteral("deep.lua")};
+    scintillaeditor::ScintillaEditorWidget deep(nullptr, deepRef, nullptr, nullptr, scintillaLanguages());
+    // pos0..3 为四层左括号（level 0/1/2/3），pos3 应落在 indicator 0（3%3）。
+    CHECK(deep.send(SCI_INDICATORVALUEAT, 0, 0) > 0);  // level0 → 0
+    CHECK(deep.send(SCI_INDICATORVALUEAT, 1, 1) > 0);  // level1 → 1
+    CHECK(deep.send(SCI_INDICATORVALUEAT, 2, 2) > 0);  // level2 → 2
+    CHECK(deep.send(SCI_INDICATORVALUEAT, 0, 3) > 0);  // level3 → 3%3=0（循环回用）
+    CHECK(deep.send(SCI_INDICATORVALUEAT, 3, 3) == 0); // 不存在第 4 个有效色 indicator
 }
 
 // F4：sticky scroll（对位 VSCode stickyScrollProvider.ts foldingProviderModel）。
@@ -1208,6 +1233,36 @@ TEST_CASE("scintilla editor: sticky scroll fold chain")
     // 无折叠结构 → 空。
     CHECK(computeStickyFoldLines({L1, L1, L1}, 1, 5).isEmpty());
 
+    // 偏差补正：outlineModel 分支（基准默认），复用符号树取覆盖首可见行的作用域链。
+    {
+        using ::nextpilot::plotscope::editor::DocumentSymbol;
+        using ::nextpilot::plotscope::editor::Range;
+        using ::nextpilot::plotscope::editor::SymbolKind;
+        DocumentSymbol inner;
+        inner.name = QStringLiteral("inner");
+        inner.kind = SymbolKind::Function;
+        inner.range = Range{5, 1, 9, 1};
+        inner.selectionRange = Range{5, 1, 5, 6};
+        DocumentSymbol outer;
+        outer.name = QStringLiteral("outer");
+        outer.kind = SymbolKind::Function;
+        outer.range = Range{1, 1, 12, 1};
+        outer.selectionRange = Range{1, 1, 1, 6};
+        outer.children.append(inner);
+        const QList<DocumentSymbol> roots{outer};
+        // 首可见行 6（1基）→ 覆盖链 outer(行1) › inner(行5)，从外到内，1 基。
+        const QVector<int> outline = computeStickyOutlineLines(roots, 6, 5);
+        REQUIRE(outline.size() == 2);
+        CHECK(outline[0] == 1);
+        CHECK(outline[1] == 5);
+        // maxCount=1 → 只留最外层。
+        const QVector<int> oneOutline = computeStickyOutlineLines(roots, 6, 1);
+        REQUIRE(oneOutline.size() == 1);
+        CHECK(oneOutline[0] == 1);
+        // 无覆盖 → 空。
+        CHECK(computeStickyOutlineLines(roots, 20, 5).isEmpty());
+    }
+
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
     int _argc = 1;
@@ -1224,6 +1279,14 @@ TEST_CASE("scintilla editor: sticky scroll fold chain")
     scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
     CHECK(editor.isStickyScrollEnabled());
     CHECK(editor.stickyScrollMaxLineCount() == 5);
+    // 偏差补正：默认模型为 outlineModel（对位基准），可切到 foldingProviderModel。
+    CHECK(editor.stickyModel() == QStringLiteral("outlineModel"));
+    editor.setStickyModel(QStringLiteral("foldingProviderModel"));
+    CHECK(editor.stickyModel() == QStringLiteral("foldingProviderModel"));
+    editor.setStickyModel(QStringLiteral("outlineModel"));
+    CHECK(editor.stickyModel() == QStringLiteral("outlineModel"));
+    editor.setStickyModel(QStringLiteral("bogus")); // 非法值忽略
+    CHECK(editor.stickyModel() == QStringLiteral("outlineModel"));
     // Lexilla 折叠计算后强制着色；sticky 逻辑层由 refresh 驱动，关闭不应崩溃。
     editor.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
     editor.setStickyScroll(false, 5);
