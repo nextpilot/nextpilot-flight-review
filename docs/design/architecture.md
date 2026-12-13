@@ -1085,7 +1085,9 @@ QWidget *p = ui.openView("automotive.canBrowser");
 4. **烘焙成位图的图标必须重建，不能只换 QSS**。Qt 没有 `currentColor`，`renderThemeIcon()`
    在动作注册那一刻就把 `foreground` 烧进 `QIcon` 位图（Qt 侧已批准的着色特例，VSCode 无此问题）。
    因此 `themeChanged` 里除了 `applyTheme`（QSS + palette）还要 `ribbon->refresh()` 重建动作，
-   否则运行时切主题后图标仍是旧主题色（压在浅底上几乎不可见）。同理，图库这类走
+   否则运行时切主题后图标仍是旧主题色（压在浅底上几乎不可见）。`refresh()` 重建 category 时保持
+   用户当前 ribbon 页不变（按页 id 恢复，该页本次没建出来才落第 0 页）；命令执行触发的重建同理。
+   同理，图库这类走
    `CE_ItemViewItem` 的代理绘制，只有 `::item` 子控件的前景色能压到条目上，视图级 `color`
    无效；底色交给 palette `Base`，QSS 里不要再写 `background`（会把 palette 覆盖回去）。
 
