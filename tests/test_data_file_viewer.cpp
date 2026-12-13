@@ -1,5 +1,5 @@
 // 数据文件只读查看器验收：
-//   1. 声明面按 1:1 契约：只写 *.csv、priority = option，不抢 csv 的默认打开；
+//   1. 声明面按 1:1 契约：候选后缀取格式声明索引、priority = option，不抢 csv 的默认打开；
 //   2. 真实 CSV 打开后表格非空，列数 = schema 列数 + 时间列；
 //   3. 同路径多页共用一份解析结果，页签全关后缓存归零；
 //   4. 只读：provider readonly + 表格禁编辑；
@@ -10,6 +10,7 @@
 #include "DataFileViewerContribution.h"
 #include "DataFileViewerProvider.h"
 #include "DataTableModel.h"
+#include "ParserCatalog.h"
 #include "platform/instantiation/common/instantiationService.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 
@@ -72,9 +73,18 @@ TEST_CASE("data file viewer: 声明为 option，不抢 csv 默认打开")
     const workbench::IWebviewEditor editor = declared.at(0);
     CHECK(editor.viewType == QStringLiteral("workbench.editor.dataFileViewer"));
     CHECK(editor.priority == workbench::EditorPriority::Option);
-    // 声明面只写产品里真能解析的后缀：ulg/ulog 的解析器没链进产品目标就不声明。
-    REQUIRE(editor.selector.size() == 1);
-    CHECK(editor.selector.at(0).filenamePattern == QStringLiteral("*.csv"));
+    // 声明面的候选后缀不写死：唯一来源是格式声明索引（DatatypesRegistry 的 L1 只读视图）。
+    // 本测试目标链入了 ULog 解析器，ulg/ulog 就应当出现在候选里——链进来即可见，
+    // 与"产品目标链了哪些解析器就声明哪些"一致。
+    const QStringList expected = context::ParserCatalog::patterns();
+    REQUIRE(!expected.isEmpty());
+    REQUIRE(editor.selector.size() == expected.size());
+    for (const workbench::ContributedEditorSelector &sel : editor.selector)
+        CHECK(expected.contains(sel.filenamePattern));
+    // 原有验收点不丢：csv 必须在候选里。
+    CHECK(expected.contains(QStringLiteral("*.csv")));
+    // 工具箱解析器一经链入产品，无需改本查看器即出现在候选里。
+    CHECK(expected.contains(QStringLiteral("*.ulg")));
 
     const auto csvRef = makeRef(fixture(QStringLiteral("demo_flight.csv")));
     // option 不参与默认裁决：只有它命中时解析为空，csv 默认不会被查看器接管。

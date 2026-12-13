@@ -1,6 +1,7 @@
 #include "DataFileViewerContribution.h"
 
 #include "DataFileViewerProvider.h"
+#include "ParserCatalog.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 
 #include <QDebug>
@@ -12,14 +13,6 @@ namespace nextpilot::plotscope::data {
 namespace {
 constexpr const char *kOwner = "core.dataFileViewer";
 constexpr const char *kViewType = "workbench.editor.dataFileViewer";
-
-// 声明面必须与真实能力一致：只声明产品里真能解析的后缀。
-// ulog/ulg 的解析器（ps_toolbox_autopilot）还没链进 plotscope 目标，链进来之后再补声明。
-const QStringList &filenamePatterns()
-{
-    static const QStringList kPatterns{QStringLiteral("*.csv")};
-    return kPatterns;
-}
 } // namespace
 
 DataFileViewerContribution::DataFileViewerContribution(
@@ -34,7 +27,20 @@ DataFileViewerContribution::DataFileViewerContribution(
     editor.viewType = QString::fromLatin1(kViewType);
     editor.displayName = QStringLiteral("数据文件");
     editor.owner = QString::fromLatin1(kOwner);
-    for (const QString &pattern : filenamePatterns())
+    // 候选后缀从格式声明索引取，不写死：索引的唯一来源是 DatatypesRegistry
+    // （manifest contributes.datatypes + 内置解析器投影），ParserCatalog 是它在 L1 侧的
+    // 只读视图。工具箱把某个解析器链进产品后，候选后缀自动跟着出现，无需改本文件。
+    // 构造期取一次即可：selector 是注册期快照（对位 contributes.customEditors.selector），
+    // 不随索引后续增删变化。
+    const QStringList patterns = context::ParserCatalog::patterns();
+    if (patterns.isEmpty())
+    {
+        // 声明面必须与真实能力一致：没有任何可用解析器时不注册这个查看器，
+        // 免得不带 selector 的空声明混进 Reopen Editor With... 候选项。
+        qWarning() << "[DataFileViewerContribution] 格式声明索引为空，跳过注册";
+        return;
+    }
+    for (const QString &pattern : patterns)
     {
         workbench::ContributedEditorSelector selector;
         selector.filenamePattern = pattern;
@@ -87,7 +93,7 @@ struct DataFileViewerContributionRegistrar
             [](const instantiation::ServicesAccessor &a) {
                 return std::make_unique<data::DataFileViewerContribution>(a).release();
             },
-            workbench::WorkbenchPhase::BlockStartup);
+            workbench::WorkbenchPhase::AfterRestored);
     }
 };
 [[maybe_unused]] const DataFileViewerContributionRegistrar g_dataFileViewerContributionRegistered;
