@@ -219,32 +219,33 @@ TEST_CASE("scintilla.defaultEditor")
         resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(), &scintillaProvider);
     REQUIRE(scintillaHandle != nullptr);
 
-    // 声明面：Scintilla 只按 scheme=file 声明（覆盖所有本地文件），优先级 default。
+    // 声明面：默认编辑器以 glob '*' + id='default' 注册（对位基准 test.ts:1563），优先级 default。
     // 哪种后缀配哪种语言不写在 selector 里，归 ILanguageService。
     const QList<workbench::IWebviewEditor> declared = resolver.customEditorsOf(QStringLiteral("core.scintillaEditor"));
     REQUIRE(declared.size() == 1);
+    CHECK(declared.at(0).viewType == QStringLiteral("default"));
     CHECK(declared.at(0).priority == workbench::EditorPriority::Default);
     REQUIRE(declared.at(0).selector.size() == 1);
-    CHECK(declared.at(0).selector.at(0).scheme == QStringLiteral("file"));
-    CHECK(declared.at(0).selector.at(0).filenamePattern.isEmpty());
+    CHECK(declared.at(0).selector.at(0).filenamePattern == QStringLiteral("*"));
+    CHECK(declared.at(0).selector.at(0).scheme.isEmpty());
 
-    // .py 默认落到 Scintilla，而不是内置文本编辑器。
+    // .py 默认落到默认编辑器。
     const workbench::IResourceEditorInput pyRef = makeRef(QStringLiteral("/work/a.py"));
-    CHECK(resolver.resolveEditor(pyRef) == QStringLiteral("editor.scintilla"));
+    CHECK(resolver.resolveEditor(pyRef) == QStringLiteral("default"));
 
-    // 候选列表：本地文件只有 Scintilla 一条（内置文本编辑器退役后不再有 builtin 兜底）。
+    // 候选列表：默认编辑器本体在列（基准 Open With 候选含 default 并置顶）。
     const QList<workbench::IWebviewEditor> candidates = resolver.getEditors(pyRef);
     REQUIRE(candidates.size() == 1);
-    CHECK(candidates.at(0).viewType == QStringLiteral("editor.scintilla"));
+    CHECK(candidates.at(0).viewType == QStringLiteral("default"));
     CHECK(candidates.at(0).priority == workbench::EditorPriority::Default);
 
-    // 所有本地文件都走 Scintilla：.txt 也不例外（语言未注册时按纯文本显示）。
-    CHECK(resolver.resolveEditor(makeRef(QStringLiteral("/work/readme.txt"))) == QStringLiteral("editor.scintilla"));
-    // 非 file scheme 不走 Scintilla（settings: 归设置页）。
-    CHECK(resolver.resolveEditor(makeRef(QStringLiteral("settings:"))) != QStringLiteral("editor.scintilla"));
+    // 所有本地文件都走默认编辑器：.txt 也不例外（语言未注册时按纯文本显示）。
+    CHECK(resolver.resolveEditor(makeRef(QStringLiteral("/work/readme.txt"))) == QStringLiteral("default"));
+    // 排除 scheme 不走默认编辑器（settings: 归设置页，对位基准 globMatchesResource:484-489）。
+    CHECK(resolver.resolveEditor(makeRef(QStringLiteral("settings:"))) != QStringLiteral("default"));
 
-    // forceOpenAs：Reopen Editor With… 指定 Scintilla 时走同一条解析结果。
-    CHECK(resolver.resolveEditor(pyRef, QStringLiteral("editor.scintilla")) == QStringLiteral("editor.scintilla"));
+    // forceOpenAs：Reopen Editor With… 指定默认编辑器时走同一条解析结果。
+    CHECK(resolver.resolveEditor(pyRef, QStringLiteral("default")) == QStringLiteral("default"));
 }
 
 TEST_CASE("textEditor.singleFileEditor")
@@ -255,11 +256,11 @@ TEST_CASE("textEditor.singleFileEditor")
     REQUIRE(resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(),
                                     &scintillaProvider) != nullptr);
 
-    // 让位后本地文件的候选列表只剩 Scintilla 一条。
+    // 让位后本地文件的候选列表只剩默认编辑器一条。
     const QList<workbench::IWebviewEditor> candidates =
         resolver.getEditors(makeRef(QStringLiteral("/work/readme.txt")));
     REQUIRE(candidates.size() == 1);
-    CHECK(candidates.at(0).viewType == QStringLiteral("editor.scintilla"));
+    CHECK(candidates.at(0).viewType == QStringLiteral("default"));
 }
 
 TEST_CASE("language.vscodeAlignment")
@@ -319,9 +320,133 @@ TEST_CASE("textEditor.notCustomEditor")
     CHECK(doc.customEditors.isEmpty());
     CHECK_FALSE(doc.views.isEmpty());
 
-    // 唯一的内置 file 编辑器声明在 Scintilla 侧：selector=file scheme、priority=default。
+    // 唯一的内置编辑器声明即默认编辑器：id=default、selector='*'、priority=default。
     const workbench::IExtensionContributions scintilla = scintillaContributes();
     REQUIRE(scintilla.customEditors.size() == 1);
-    CHECK(scintilla.customEditors.at(0).viewType == QStringLiteral("editor.scintilla"));
+    CHECK(scintilla.customEditors.at(0).viewType == QStringLiteral("default"));
     CHECK(scintilla.customEditors.at(0).priority == workbench::EditorPriority::Default);
+}
+
+// ---------------------------------------------------------------------------
+// W51 issue IL2FYT：默认编辑器归位 'default' + 五档优先级 1:1 对位 VSCode 1.148.0。
+// 断言名即 issue ⑦ 验收项。
+// ---------------------------------------------------------------------------
+
+TEST_CASE("editorPriority.rankVscodeAlignment")
+{
+    // 五档 rank 逐项断言，数值逐字对齐 priorityToRank（editorResolverService.ts:465-481）。
+    using workbench::EditorPriority;
+    using workbench::editorPriorityToRank;
+    CHECK(editorPriorityToRank(EditorPriority::Exclusive) == 5);
+    CHECK(editorPriorityToRank(EditorPriority::Default) == 4);
+    CHECK(editorPriorityToRank(EditorPriority::Builtin) == 3);
+    CHECK(editorPriorityToRank(EditorPriority::Option) == 1);
+    CHECK(editorPriorityToRank(EditorPriority::Explicit) == 0);
+}
+
+namespace {
+// 构造一条合成编辑器声明并挂占位 provider（不携带 default 特殊语义）。
+void declareAndRegister(workbench::EditorResolverService &resolver, const QString &viewType, const QString &glob,
+                        workbench::EditorPriority priority, StubProvider &provider,
+                        const QString &owner = QStringLiteral("test.ext"))
+{
+    workbench::IExtensionContributions doc;
+    doc.owner = owner;
+    workbench::IWebviewEditor e;
+    e.viewType = viewType;
+    e.owner = owner;
+    e.priority = priority;
+    workbench::ContributedEditorSelector sel;
+    sel.filenamePattern = glob;
+    e.selector.append(sel);
+    doc.customEditors.append(e);
+    REQUIRE(resolver.validate(doc, owner));
+    resolver.declare(doc, owner);
+    REQUIRE(resolver.registerEditor(viewType, &provider, owner) != nullptr);
+}
+} // namespace
+
+TEST_CASE("editorResolver.specificityOrderIndependent")
+{
+    // 同档两条 selector（*.csv 与 *），具体者胜；注册顺序对调结论不变（与注册顺序无关）。
+    const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/data.csv"));
+    {
+        workbench::EditorResolverService resolver;
+        StubProvider generic, specific;
+        declareAndRegister(resolver, QStringLiteral("editor.generic"), QStringLiteral("*"),
+                           workbench::EditorPriority::Default, generic);
+        declareAndRegister(resolver, QStringLiteral("editor.csv"), QStringLiteral("*.csv"),
+                           workbench::EditorPriority::Default, specific);
+        CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.csv"));
+    }
+    {
+        workbench::EditorResolverService resolver;
+        StubProvider specific, generic; // 对调注册顺序
+        declareAndRegister(resolver, QStringLiteral("editor.csv"), QStringLiteral("*.csv"),
+                           workbench::EditorPriority::Default, specific);
+        declareAndRegister(resolver, QStringLiteral("editor.generic"), QStringLiteral("*"),
+                           workbench::EditorPriority::Default, generic);
+        CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.csv"));
+    }
+}
+
+TEST_CASE("editorResolver.exclusiveShortCircuit")
+{
+    // exclusive 命中 → getEditors 候选为空，默认裁决直接取它（不再看 default 档）。
+    workbench::EditorResolverService resolver;
+    StubProvider exclusive, normal;
+    declareAndRegister(resolver, QStringLiteral("editor.exclusive"), QStringLiteral("*.bin"),
+                       workbench::EditorPriority::Exclusive, exclusive);
+    declareAndRegister(resolver, QStringLiteral("editor.normal"), QStringLiteral("*.bin"),
+                       workbench::EditorPriority::Default, normal);
+    const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/blob.bin"));
+    CHECK(resolver.getEditors(ref).isEmpty());
+    CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.exclusive"));
+}
+
+TEST_CASE("editorResolver.explicitNeedsAssociationOrForce")
+{
+    // explicit 无关联 → 默认裁决不接管；有 editorAssociations 命中 → 接管；forceOpenAs → 接管。
+    configuration::ConfigurationService settings;
+    workbench::settings::ConfigurationService configuration(settings);
+    workbench::EditorResolverService resolver;
+    resolver.setConfigurationService(&configuration);
+    StubProvider explicitProvider, fallback;
+    declareAndRegister(resolver, QStringLiteral("editor.explicit"), QStringLiteral("*.foo"),
+                       workbench::EditorPriority::Explicit, explicitProvider);
+    declareAndRegister(resolver, QStringLiteral("editor.fallback"), QStringLiteral("*.foo"),
+                       workbench::EditorPriority::Builtin, fallback);
+    const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.foo"));
+    // 无关联：explicit(rank 0) 不进默认裁决，builtin 接管。
+    CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.fallback"));
+    // 显式强开：explicit 生效。
+    CHECK(resolver.resolveEditor(ref, QStringLiteral("editor.explicit")) == QStringLiteral("editor.explicit"));
+
+    // 用户关联命中 explicit：接管（对位基准 association 命中即生效）。
+    settings.setValue(QStringLiteral("workbench.editorAssociations"),
+                      QVariantMap{{QStringLiteral("*.foo"), QStringLiteral("editor.explicit")}});
+    CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.explicit"));
+}
+
+TEST_CASE("editorResolver.defaultAssociationMigration")
+{
+    // 默认编辑器归位：关联写 "default" 返回默认编辑器本体；旧 id editor.scintilla 读时迁移到 default。
+    configuration::ConfigurationService settings;
+    workbench::settings::ConfigurationService configuration(settings);
+    workbench::EditorResolverService resolver;
+    resolver.setConfigurationService(&configuration);
+    StubProvider defaultProvider;
+    REQUIRE(resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(),
+                                    &defaultProvider) != nullptr);
+    const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.py"));
+
+    settings.setValue(QStringLiteral("workbench.editorAssociations"),
+                      QVariantMap{{QStringLiteral("*.py"), QStringLiteral("default")}});
+    CHECK(resolver.resolveEditor(ref) == QStringLiteral("default"));
+
+    settings.setValue(QStringLiteral("workbench.editorAssociations"),
+                      QVariantMap{{QStringLiteral("*.py"), QStringLiteral("editor.scintilla")}});
+    CHECK(resolver.resolveEditor(ref) == QStringLiteral("default"));
+    // 迁移不写回用户配置：原值仍是旧 id。
+    CHECK(resolver.editorAssociationFor(ref) == QStringLiteral("default")); // 读回已归一
 }

@@ -50,11 +50,17 @@ private:
     };
 
     // 该条声明的 selector 是否命中资源（mime / filenamePattern / scheme 任一路）。
+    // glob 匹配对位基准 globMatchesResource（common/editorResolverService.ts:483-496）：
+    // 被排除的 scheme（settings / extension / webviewPanel / workspaceTrust）不匹配任何 glob。
     static bool selectorMatches(const IWebviewEditor &editor, const IResourceEditorInput &ref);
     // 资源 scheme：显式前缀（如 settings:）取前缀，否则按文件路径算 "file"。
     static QString schemeOf(const IResourceEditorInput &ref);
-    // 解析优先级：用户关联 → default → builtin。
+    // 基准 globMatchesResource 的四类排除 scheme。
+    static bool isGlobExcludedScheme(const QString &scheme);
+    // 默认裁决（无用户关联时）：对位基准 getDefaultEditorSelection（browser:753-796）。
     QString resolveWithoutAssociation(const IResourceEditorInput &ref) const;
+    // 默认编辑器本体（id==default）：对位基准 resolveEditor:190 的兜底 getEditor(DEFAULT_EDITOR_ASSOCIATION.id)。
+    QString defaultEditorFor(const IResourceEditorInput &ref) const;
 
     QList<IWebviewEditor> m_editors;
     QHash<QString, ProviderEntry> m_providers; // viewType -> provider + owner

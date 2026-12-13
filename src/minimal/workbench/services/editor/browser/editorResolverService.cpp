@@ -1,4 +1,5 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（对位基准 workbench/common/editor.ts:39）
 
 #include <QDebug>
 #include <QJsonObject>
@@ -11,7 +12,10 @@ using base::IDisposable;
 
 namespace {
 constexpr const char *kEditorAssociationsKey = "workbench.editorAssociations";
-constexpr const char *kDefaultEditorId = "default";
+// 默认编辑器 id 唯一来源：DEFAULT_EDITOR_ASSOCIATION.id（不再散落 "default" 字面量）。
+constexpr const char *kDefaultEditorId = DEFAULT_EDITOR_ASSOCIATION.id;
+// 持久化 id 变更：旧 Scintilla viewType 归位为 default 后，读旧关联时映射到默认 id（issue §④.5，不写回）。
+constexpr const char *kLegacyScintillaViewType = "editor.scintilla";
 
 // 简单 glob：仅支持 '*'（任意段）与 '?'（单字符），大小写不敏感。
 bool globMatch(const QString &pattern, const QString &text)
@@ -183,20 +187,34 @@ QString EditorResolverService::schemeOf(const IResourceEditorInput &ref)
     return prefix.toLower();
 }
 
+bool EditorResolverService::isGlobExcludedScheme(const QString &scheme)
+{
+    // 对位基准 globMatchesResource 的 excludedSchemes（editorResolverService.ts:484-489）：
+    // extension / webviewPanel / vscodeWorkspaceTrust / vscodeSettings 不匹配任何 glob。
+    // 本仓 scheme 命名沿用既有小写习惯（settings / extension / webviewpanel / workspaceTrust）。
+    return scheme.compare(QLatin1String("settings"), Qt::CaseInsensitive) == 0 ||
+           scheme.compare(QLatin1String("extension"), Qt::CaseInsensitive) == 0 ||
+           scheme.compare(QLatin1String("webviewpanel"), Qt::CaseInsensitive) == 0 ||
+           scheme.compare(QLatin1String("workspacetrust"), Qt::CaseInsensitive) == 0;
+}
+
 bool EditorResolverService::selectorMatches(const IWebviewEditor &editor, const IResourceEditorInput &ref)
 {
     const QString scheme = schemeOf(ref);
     for (const auto &sel : editor.selector)
     {
+        // 显式 scheme selector 是精确声明，不走 glob 排除（设置页正是靠它命中）。
         if (!sel.scheme.isEmpty())
         {
             if (sel.scheme.compare(scheme, Qt::CaseInsensitive) == 0)
                 return true;
             continue;
         }
-        if (!sel.mime.isEmpty() && sel.mime == ref.mime)
+        // glob（filenamePattern）匹配遵循基准：被排除的 scheme 不匹配任何 glob。
+        if (!sel.filenamePattern.isEmpty() && !isGlobExcludedScheme(scheme) &&
+            globMatch(sel.filenamePattern, ref.resource))
             return true;
-        if (!sel.filenamePattern.isEmpty() && globMatch(sel.filenamePattern, ref.resource))
+        if (!sel.mime.isEmpty() && sel.mime == ref.mime)
             return true;
     }
     return false;
@@ -211,20 +229,27 @@ QString EditorResolverService::editorAssociationFor(const IResourceEditorInput &
         return QString();
     const QJsonObject associations = value.toObject();
     // 命中多条时取最具体的规则：整条路径相等优先，其次文件名精确，再次通配。
+    // 具体度排序对位基准 getMatchingRawAssociationsForResource（browser:467-469）：长 glob 更具体。
     QString best;
     int bestScore = -1;
+    int bestLen = -1;
     for (auto it = associations.constBegin(); it != associations.constEnd(); ++it)
     {
         if (!it.value().isString() || !globMatch(it.key(), ref.resource))
             continue;
         const bool hasWildcard = it.key().contains(QLatin1Char('*')) || it.key().contains(QLatin1Char('?'));
         const int score = hasWildcard ? 1 : 2;
-        if (score > bestScore)
+        // 同分取更长的 glob（更具体），与注册顺序无关。
+        if (score > bestScore || (score == bestScore && it.key().size() > bestLen))
         {
             bestScore = score;
+            bestLen = it.key().size();
             best = it.value().toString();
         }
     }
+    // 旧持久化 id 迁移（issue §④.5）：editor.scintilla → default，仅读时映射，不写回用户配置。
+    if (best == QLatin1String(kLegacyScintillaViewType))
+        return QString::fromLatin1(kDefaultEditorId);
     return best;
 }
 
@@ -243,19 +268,43 @@ bool EditorResolverService::setEditorAssociation(const QString &filePattern, con
 
 QString EditorResolverService::resolveWithoutAssociation(const IResourceEditorInput &ref) const
 {
-    // 与基准同序：default 优先的 customEditor 先接管，builtin 只做兜底，option 不参与。
-    QString defaultHit;
-    QString builtinHit;
+    // 对位基准 getDefaultEditorSelection（browser:753-796）+ findMatchingEditors（:664-696）：
+    // 收集命中编辑器 → 按 priorityToRank 降序、同档按 glob 长度（具体度）降序 → 取首个。
+    // 滤掉 id==default 的编辑器自身（基准 :756），排除项 explicit(rank 0) / option(rank 1)
+    // 因 rank 低于 builtin(rank 3) 自然不进默认裁决；exclusive(rank 5) 排首即独占短路。
+    struct Hit
+    {
+        const IWebviewEditor *editor;
+        int globLen; // 该条 selector 中最长 glob 的长度；scheme/mime 不参与（基准只比 string glob）
+    };
+    QList<Hit> hits;
     for (const auto &e : m_editors)
     {
         if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
             continue;
-        if (e.priority == EditorPriority::Default && defaultHit.isEmpty())
-            defaultHit = e.viewType;
-        else if (e.priority == EditorPriority::Builtin && builtinHit.isEmpty())
-            builtinHit = e.viewType;
+        // 默认编辑器本体不参与默认裁决竞争（基准 :756 滤 DEFAULT_EDITOR_ASSOCIATION.id）。
+        if (e.viewType == QLatin1String(kDefaultEditorId))
+            continue;
+        // minPriority = builtin（基准 :755）：低于 builtin 档不进默认裁决。
+        if (editorPriorityToRank(e.priority) < editorPriorityToRank(EditorPriority::Builtin))
+            continue;
+        int globLen = 0;
+        for (const auto &sel : e.selector)
+            if (!sel.filenamePattern.isEmpty())
+                globLen = qMax(globLen, sel.filenamePattern.size());
+        hits.append(Hit{&e, globLen});
     }
-    return defaultHit.isEmpty() ? builtinHit : defaultHit;
+    std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
+        const int ra = editorPriorityToRank(a.editor->priority);
+        const int rb = editorPriorityToRank(b.editor->priority);
+        if (ra == rb)
+            return a.globLen > b.globLen; // 同档具体度高（glob 长）者胜，与注册顺序无关
+        return ra > rb;
+    });
+    if (hits.isEmpty())
+        return QString();
+    // exclusive 排首即独占（基准 :766/:776）：取它，不再看 configured/builtin。
+    return hits.first().editor->viewType;
 }
 
 QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref) const
@@ -263,26 +312,46 @@ QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref) co
     const QString associated = editorAssociationFor(ref);
     if (!associated.isEmpty())
     {
-        // "default" 表示用户显式退回内置编辑器。
+        // "default" 表示用户显式退回默认编辑器。此前 Scintilla 未归位时这里找 Builtin，
+        // 归位后默认编辑器本体即 id==default（基准里二者本就是同一实体）。
         if (associated == QLatin1String(kDefaultEditorId))
-        {
-            for (const auto &e : m_editors)
-                if (e.priority == EditorPriority::Builtin && providerFor(e.viewType) != nullptr &&
-                    selectorMatches(e, ref))
-                    return e.viewType;
-            return QString();
-        }
+            return defaultEditorFor(ref);
         if (providerFor(associated) != nullptr)
             return associated;
     }
-    return resolveWithoutAssociation(ref);
+    // 无用户关联：按基准先跑默认裁决（已滤默认编辑器本体）。
+    const QString decided = resolveWithoutAssociation(ref);
+    if (!decided.isEmpty())
+        return decided;
+    // 对位基准 resolveEditor:188-196：默认裁决无人接管时，回落到默认编辑器本体（id==default）。
+    // Scintilla 归位后正是这唯一的默认编辑器，所有本地文件由此兜底打开。
+    return defaultEditorFor(ref);
+}
+
+QString EditorResolverService::defaultEditorFor(const IResourceEditorInput &ref) const
+{
+    // 首选默认编辑器本体（id==default，对位基准 getEditor(DEFAULT_EDITOR_ASSOCIATION.id)）。
+    const IWebviewEditor *builtinFallback = nullptr;
+    for (const auto &e : m_editors)
+    {
+        if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
+            continue;
+        if (e.viewType == QLatin1String(kDefaultEditorId))
+            return e.viewType;
+        // 基准里默认编辑器恒注册，故此降级分支基准不可达；本仓裸壳/合成场景可能没有默认编辑器，
+        // 保留旧的 Builtin 兜底语义，避免"退回默认"变成打不开。
+        if (e.priority == EditorPriority::Builtin && builtinFallback == nullptr)
+            builtinFallback = &e;
+    }
+    return builtinFallback != nullptr ? builtinFallback->viewType : QString();
 }
 
 QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref, const QString &forceViewType) const
 {
     if (forceViewType.isEmpty())
         return resolveEditor(ref);
-    // forceOpenAs：跳过关联与优先级，只要该编辑器声明存在、provider 在位、selector 命中即可。
+    // forceOpenAs：跳过关联与优先级，只要该编辑器声明存在、provider 在位、selector 命中即可
+    // （对位 explicit 编辑器"仅显式强开/关联命中才生效"的语义）。
     if (providerFor(forceViewType) == nullptr)
         return QString();
     for (const auto &e : m_editors)
@@ -293,24 +362,40 @@ QString EditorResolverService::resolveEditor(const IResourceEditorInput &ref, co
 
 QList<IWebviewEditor> EditorResolverService::getEditors(const IResourceEditorInput &ref) const
 {
-    // 候选顺序对位基准 `priorityToRank`（editorResolverService.ts:482-497，降序展示）：
-    // default(4) → builtin(3) → option(1)。默认编辑器排在兜底编辑器之前，
-    // option 只作 `Reopen Editor With...` 的末位备选。
-    const auto rank = [](EditorPriority p) {
-        switch (p)
-        {
-            case EditorPriority::Default: return 0;
-            case EditorPriority::Builtin: return 1;
-            case EditorPriority::Option: break;
-        }
-        return 2;
-    };
+    // 对位基准 getEditors(resource)（browser:698-721）+ getEditorPicks（openWithEditorPicker.ts:177-210）：
+    // - exclusive 命中 → 返回空（基准 :704-706 的 hasExclusiveMatch 短路）；
+    // - 候选**包含**默认编辑器本体并置顶（基准 :318-333 补入 default、picker :187-189 置顶），
+    //   不在候选里滤掉它（issue 目标 4 措辞与基准源码冲突，按用户金标准以源码为准）；
+    // - 其余按 priorityToRank 降序、同档按 glob 长度降序（基准 picker :192 + findMatchingEditors :691-694）。
     QList<IWebviewEditor> hits;
+    bool hasExclusive = false;
     for (const auto &e : m_editors)
-        if (providerFor(e.viewType) != nullptr && selectorMatches(e, ref))
-            hits.append(e);
+    {
+        if (providerFor(e.viewType) == nullptr || !selectorMatches(e, ref))
+            continue;
+        if (e.priority == EditorPriority::Exclusive)
+            hasExclusive = true;
+        hits.append(e);
+    }
+    if (hasExclusive)
+        return {};
+
+    const auto globLenOf = [](const IWebviewEditor &e) {
+        int n = 0;
+        for (const auto &sel : e.selector)
+            if (!sel.filenamePattern.isEmpty())
+                n = qMax(n, sel.filenamePattern.size());
+        return n;
+    };
+    const auto isDefault = [](const IWebviewEditor &e) { return e.viewType == QLatin1String(kDefaultEditorId); };
     std::stable_sort(hits.begin(), hits.end(), [&](const IWebviewEditor &a, const IWebviewEditor &b) {
-        return rank(a.priority) < rank(b.priority);
+        if (isDefault(a) != isDefault(b))
+            return isDefault(a); // 默认编辑器置顶
+        const int ra = editorPriorityToRank(a.priority);
+        const int rb = editorPriorityToRank(b.priority);
+        if (ra == rb)
+            return globLenOf(a) > globLenOf(b);
+        return ra > rb;
     });
     return hits;
 }

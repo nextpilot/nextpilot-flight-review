@@ -431,7 +431,7 @@ TEST_CASE("test file explorer")
         using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
         using nextpilot::plotscope::workbench::IResourceEditorInput;
         const IResourceEditorInput ref{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
-        const QString viewType = QStringLiteral("editor.scintilla");
+        const QString viewType = QStringLiteral("default");
         // 同一性只认 uri+mime：同资源换标题仍视为同一个输入。
         CHECK(ref == (IResourceEditorInput{textPath, QStringLiteral("text/plain"), QStringLiteral("另一个标题")}));
 
@@ -574,7 +574,7 @@ TEST_CASE("test file explorer")
 
         const IResourceEditorInput shared{textPath, QStringLiteral("text/plain"), QStringLiteral("hello.txt")};
         CHECK(part->setActiveGroup(0));
-        QWidget *first = workbench->editorService()->openEditor(QStringLiteral("editor.scintilla"), shared);
+        QWidget *first = workbench->editorService()->openEditor(QStringLiteral("default"), shared);
         CHECK(first != nullptr);
         CHECK(part->splitGroup());
         QWidget *secondView = workbench->editorService()->openEditor(second.viewType, shared);

@@ -7,9 +7,20 @@ bool editorPriorityFromString(const QString &text, EditorPriority *out)
 {
     if (out == nullptr)
         return false;
+    // 五档全覆盖，字符串逐字对齐 RegisteredEditorPriority（editorResolverService.ts:144-154）。
+    if (text.compare(QLatin1String("exclusive"), Qt::CaseInsensitive) == 0)
+    {
+        *out = EditorPriority::Exclusive;
+        return true;
+    }
     if (text.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0)
     {
         *out = EditorPriority::Default;
+        return true;
+    }
+    if (text.compare(QLatin1String("builtin"), Qt::CaseInsensitive) == 0)
+    {
+        *out = EditorPriority::Builtin;
         return true;
     }
     if (text.compare(QLatin1String("option"), Qt::CaseInsensitive) == 0)
@@ -17,9 +28,9 @@ bool editorPriorityFromString(const QString &text, EditorPriority *out)
         *out = EditorPriority::Option;
         return true;
     }
-    if (text.compare(QLatin1String("builtin"), Qt::CaseInsensitive) == 0)
+    if (text.compare(QLatin1String("explicit"), Qt::CaseInsensitive) == 0)
     {
-        *out = EditorPriority::Builtin;
+        *out = EditorPriority::Explicit;
         return true;
     }
     return false;
@@ -29,9 +40,11 @@ QString editorPriorityToString(EditorPriority priority)
 {
     switch (priority)
     {
+        case EditorPriority::Exclusive: return QStringLiteral("exclusive");
+        case EditorPriority::Default: return QStringLiteral("default");
         case EditorPriority::Builtin: return QStringLiteral("builtin");
         case EditorPriority::Option: return QStringLiteral("option");
-        case EditorPriority::Default: break;
+        case EditorPriority::Explicit: return QStringLiteral("explicit");
     }
     return QStringLiteral("default");
 }
@@ -585,17 +598,18 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 IWebviewEditor e;
                 e.viewType = id;
                 e.displayName = obj.value(QStringLiteral("displayName")).toString();
-                // priority 对位扩展点 schema：字符串 "default" / "option"，缺省 default。
-                // builtin 只由宿主代码使用，扩展声明里出现即拒该字段（不静默当 default）。
+                // priority 对位基准 contributes.customEditors schema（extensionPoint.ts:30-36）：
+                // 只接受 default / option / explicit 三档，缺省 default。
+                // builtin（宿主内置）与 exclusive（宿主独占）由宿主代码使用，manifest 声明即拒（不静默当 default）。
                 const QJsonValue priorityValue = obj.value(QStringLiteral("priority"));
                 if (!priorityValue.isUndefined())
                 {
                     EditorPriority parsed = EditorPriority::Default;
                     if (!priorityValue.isString() || !editorPriorityFromString(priorityValue.toString(), &parsed) ||
-                        parsed == EditorPriority::Builtin)
+                        parsed == EditorPriority::Builtin || parsed == EditorPriority::Exclusive)
                     {
                         addIssue(result, path + QStringLiteral(".priority"),
-                                 QStringLiteral("priority 只接受 \"default\" / \"option\"，跳过该字段"));
+                                 QStringLiteral("priority 只接受 \"default\" / \"option\" / \"explicit\"，跳过该字段"));
                     }
                     else
                         e.priority = parsed;

@@ -954,7 +954,7 @@ TEST_CASE("test scintilla editor")
         {
             scintillaeditor::ScintillaEditorContribution contribution(services.accessor());
             auto *provider = dynamic_cast<scintillaeditor::ScintillaEditorProvider *>(
-                resolver.providerFor(QStringLiteral("editor.scintilla")));
+                resolver.providerFor(QStringLiteral("default")));
             REQUIRE(provider != nullptr);
 
             workbench::IResourceEditorInput ctxRef{ctxPath, QStringLiteral("text/plain"), QStringLiteral("ctx.lua")};
@@ -977,7 +977,7 @@ TEST_CASE("test scintilla editor")
 
             // dispose 后 provider 撤销：无悬挂 handler（IDisposable 需显式 dispose）。
             contribution.dispose();
-            CHECK(resolver.providerFor(QStringLiteral("editor.scintilla")) == nullptr);
+            CHECK(resolver.providerFor(QStringLiteral("default")) == nullptr);
         }
     }
 
@@ -1002,7 +1002,7 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
     }
     const workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("wc.lua")};
 
-    const workbench::IWorkingCopyIdentifier id{QStringLiteral("editor.scintilla"), path};
+    const workbench::IWorkingCopyIdentifier id{QStringLiteral("default"), path};
     CHECK(!wcService.has(id)); // 唯一路径，避免与单例里其它测试的登记冲突
 
     workbench::IWorkingCopy *wc = nullptr;

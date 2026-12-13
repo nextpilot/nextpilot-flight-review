@@ -18,6 +18,7 @@
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
 #include "workbench/services/editor/browser/editorResolverService.h" // Extensions::EditorResolverService
 #include "workbench/services/editor/browser/openWithEditorPicker.h"  // OpenWithEditorPicker
 #include "workbench/common/contributions.h"
@@ -496,10 +497,10 @@ void FileActionsContribution::openFocused() const
     const QMimeType mime = QMimeDatabase().mimeTypeForFile(info, QMimeDatabase::MatchDefault);
     const IResourceEditorInput ref{info.absoluteFilePath(), mime.name(), info.fileName()};
     QString viewType = m_editorService->editorViewTypeFor(ref);
-    // 老手写编辑器退役后，文本一律由 Scintilla 承载；兜底用其真实注册的 viewType，
-    // 不再用已死的 workbench.editor.text（那个 viewType 全仓无注册，打开会无反应）。
+    // 文本一律由默认编辑器承载；兜底用 DEFAULT_EDITOR_ASSOCIATION.id，
+    // 不再用已死的 workbench.editor.text / editor.scintilla（全仓无注册，打开会无反应）。
     if (viewType.isEmpty())
-        viewType = QStringLiteral("editor.scintilla");
+        viewType = QString::fromLatin1(workbench::DEFAULT_EDITOR_ASSOCIATION.id);
     (void)m_editorService->openEditor(viewType, ref);
 }
 

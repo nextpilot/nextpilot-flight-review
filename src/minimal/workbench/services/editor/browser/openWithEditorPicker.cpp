@@ -1,5 +1,6 @@
 #include "workbench/services/editor/browser/openWithEditorPicker.h"
 
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/services/editor/common/editorResolverService.h"
 #include "workbench/services/extensions/common/extensionContributions.h" // IWebviewEditor / EditorPriority
@@ -51,10 +52,13 @@ std::vector<quickinput::QuickPickInput> OpenWithEditorPicker::buildPicks(IEditor
         quickinput::IQuickPickItem item;
         item.id = editor.viewType;
         item.label = editor.displayName;
-        // 对位基准 description：Active / Default / Active and Default（:194-207）。
+        // 对位基准 description：Active / Default / Active and Default（:194-207），
+        // isDefault 基于 editor.id == defaultRule.editor.id（:203）。默认编辑器归位后 id 即
+        // DEFAULT_EDITOR_ASSOCIATION.id，无用户关联时它就是默认项（不再是旧的 Builtin 档）。
         const bool isActive = !currentViewType.isEmpty() && editor.viewType == currentViewType;
-        const bool isDefault =
-            defaultViewType.isEmpty() ? editor.priority == EditorPriority::Builtin : editor.viewType == defaultViewType;
+        const bool isDefault = defaultViewType.isEmpty()
+                                   ? editor.viewType == QLatin1String(DEFAULT_EDITOR_ASSOCIATION.id)
+                                   : editor.viewType == defaultViewType;
         if (isActive && isDefault)
             item.description = QStringLiteral("Active and Default");
         else if (isActive)
@@ -91,13 +95,17 @@ QString OpenWithEditorPicker::configureDefaultFor(IEditorResolverService *resolv
     if (pattern.isEmpty())
         return QString();
     // 对位基准 persistDefaultAssociation（:73-81）+ 命令层 associationId（内置写 "default"）。
+    // 默认编辑器归位后 viewType 即 DEFAULT_EDITOR_ASSOCIATION.id，选中它时写入的 id 天然是 "default"。
     QString id = viewType;
     if (resolver->providerFor(viewType) != nullptr)
     {
         for (const auto &e : resolver->getEditors(ref))
-            if (e.viewType == viewType && e.priority == EditorPriority::Builtin)
+            // 内置默认编辑器（id==default）或 Builtin 档编辑器配置默认时，关联 id 都写 "default"
+            // （对位基准：default 关联代表内置默认，二者在写入侧等价）。
+            if (e.viewType == viewType &&
+                (e.viewType == QLatin1String(DEFAULT_EDITOR_ASSOCIATION.id) || e.priority == EditorPriority::Builtin))
             {
-                id = QStringLiteral("default");
+                id = QString::fromLatin1(DEFAULT_EDITOR_ASSOCIATION.id);
                 break;
             }
     }

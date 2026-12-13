@@ -5,6 +5,7 @@
 #include "base/common/uri.h"
 #include "editor/common/languageService.h"
 #include "platform/files/common/files.h"
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/services/workingCopy/common/workingCopyService.h"
 #include "base/common/lifecycle.h"
@@ -23,9 +24,9 @@ namespace {
 // 对位基准 TextFileEditor 的大文件上限（本仓既有取值 5 MiB，不随退役改变）：
 // 超过则正文不装载、编辑器只给提示（载入判定与提示同源，避免两处阈值漂移）。
 constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
-// 工作副本的 typeId 即本编辑器注册的 viewType（与 ScintillaEditorContribution.cpp 的 kViewType 同源）；
-// 老手写编辑器退役后，文本工作副本统一归到这个真实 viewType，不再用死的 workbench.editor.text。
-constexpr const char *kWorkingCopyTypeId = "editor.scintilla";
+// 工作副本的 typeId 即本编辑器注册的 viewType（与 ScintillaEditorContribution.cpp 的 kViewType 同源）：
+// 默认编辑器归位后即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），不再用旧的 editor.scintilla / workbench.editor.text。
+constexpr const char *kWorkingCopyTypeId = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 QString refKeyOf(const workbench::IResourceEditorInput &ref) { return ref.resource + QLatin1Char('\n') + ref.mime; }
 
 // 对位基准 TextFileEditor：文本编辑器只接文本 MIME，二进制资源由二进制编辑器承载

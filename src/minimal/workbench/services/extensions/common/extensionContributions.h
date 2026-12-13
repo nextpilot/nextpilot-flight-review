@@ -170,18 +170,43 @@ struct ContributedEditorSelector
     QString scheme;          // 如 "file" / "settings"（资源 scheme，不看路径）
 };
 
-// 编辑器优先级，对位基准 `EditorPriority`：扩展点只允许 default / option 两档，
-// builtin 留给内置编辑器（文本编辑器、设置页这类宿主自带编辑器）。
-// 语义：default = 命中 selector 即默认接管；option = 不参与默认裁决，只在
-// `Reopen Editor With...` 候选里出现；builtin = 内置兜底，仅在没有 default 命中时生效。
+// 编辑器优先级，对位基准 `RegisteredEditorPriority`（editorResolverService.ts:144）：
+// 五档 builtin / option / exclusive / default / explicit 全量落地，与基准枚举同名同序。
+// 语义逐档对位基准：
+// - exclusive = 命中即独占接管，候选列表为空（getEditors 返回空）、默认裁决短路；
+// - default   = 命中 selector 即默认接管（基准 default=4）；
+// - builtin   = 内置兜底，仅在没有更高优先级命中时生效（基准 builtin=3）；
+// - option    = 不参与默认裁决，只在 `Reopen Editor With...` 候选里出现（基准 option=1）；
+// - explicit  = 不进默认裁决，仅在 editorAssociations 命中或显式强开时生效（基准 explicit=0）。
 enum class EditorPriority
 {
     Builtin,
-    Default,
     Option,
+    Exclusive,
+    Default,
+    Explicit,
 };
 
-// 扩展点字符串 ↔ 枚举。builtin 不接受来自扩展声明（只由宿主代码使用），未知值返回 false。
+// 优先级 → 排名，对位基准 `priorityToRank`（editorResolverService.ts:465）：
+// exclusive 5 > default 4 > builtin 3 >（text editor 2，基准仅注释硬编码、无枚举档）> option 1 > explicit 0。
+// 本仓 default 编辑器即文本编辑器本体（DEFAULT_EDITOR_ASSOCIATION.id），不单列 2 档，避免双身份。
+constexpr int editorPriorityToRank(EditorPriority priority)
+{
+    switch (priority)
+    {
+        case EditorPriority::Exclusive: return 5;
+        case EditorPriority::Default: return 4;
+        case EditorPriority::Builtin: return 3;
+        case EditorPriority::Option: return 1;
+        case EditorPriority::Explicit: return 0;
+    }
+    return 1; // 对位基准 default 分支：return 1
+}
+
+// 扩展点字符串 ↔ 枚举（五档全覆盖，逐字对齐 RegisteredEditorPriority 的字符串值）。
+// manifest 落点按基准 contributes.customEditors.priority schema（extensionPoint.ts:30-36）
+// 只接受 default / option / explicit 三档；builtin（宿主内置）与 exclusive（宿主独占）
+// 由宿主代码使用，manifest 声明处单独拒收，不在此转换函数里限制。未知值返回 false。
 bool editorPriorityFromString(const QString &text, EditorPriority *out);
 QString editorPriorityToString(EditorPriority priority);
 

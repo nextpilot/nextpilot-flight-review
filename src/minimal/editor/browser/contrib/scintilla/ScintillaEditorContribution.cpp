@@ -11,6 +11,7 @@
 #include "editor/common/languageService.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（对位基准 workbench/common/editor.ts:39）
 #include "workbench/contrib/debug/common/debugModel.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
@@ -25,7 +26,10 @@ namespace nextpilot::plotscope::scintillaeditor {
 
 namespace {
 constexpr const char *kOwner = "core.scintillaEditor";
-constexpr const char *kViewType = "editor.scintilla";
+// 默认编辑器归位：viewType 即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），旧的
+// "editor.scintilla" viewType 不再存在（issue §③.1）。对位基准 test.ts:1563 的
+// registerEditor('*', { id: 'default', ... }) 注册范式。
+constexpr const char *kViewType = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 } // namespace
 
 ScintillaEditorContribution::ScintillaEditorContribution(
@@ -202,16 +206,14 @@ workbench::IWebviewEditor ScintillaEditorContribution::editorDeclaration()
 {
     workbench::IWebviewEditor editor;
     editor.viewType = QString::fromLatin1(kViewType);
-    editor.displayName = QStringLiteral("Scintilla Text Editor");
+    editor.displayName = QString::fromLatin1(workbench::DEFAULT_EDITOR_ASSOCIATION.displayName);
     editor.owner = QString::fromLatin1(kOwner);
-    // 所有本地文件都默认走 Scintilla：selector 只按 scheme 声明，
-    // 不再按后缀抢文件——哪种后缀配哪种语言完全由 ILanguageService 判
-    // （contributes.languages 声明 + files.associations 覆盖），Scintilla 只负责显示。
-    // 产品和裸壳均链 ps_editor_scintilla，本声明以 Default
-    // priority 接管全部本地文件，builtin 手写编辑器在装配期让位 —— 生产路径只有 Scintilla。
-    workbench::ContributedEditorSelector fileSelector;
-    fileSelector.scheme = QStringLiteral("file");
-    editor.selector.append(fileSelector);
+    // 对位基准 test.ts:1563：默认编辑器以 glob '*' 注册（id='default', priority=default）。
+    // '*' 覆盖所有资源；settings/extension/webviewPanel/workspaceTrust 四类 scheme 由
+    // resolver 的 globMatchesResource 排除（对位基准 :484-489），不会抢设置页等宿主编辑器。
+    workbench::ContributedEditorSelector universalSelector;
+    universalSelector.filenamePattern = QStringLiteral("*");
+    editor.selector.append(universalSelector);
     // default：命中 selector 即默认接管；语言未注册时按纯文本显示（不装 lexer）。
     editor.priority = workbench::EditorPriority::Default;
     return editor;

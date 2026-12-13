@@ -1,5 +1,6 @@
 #include "workingCopyBackupTracker.h"
 
+#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/services/workingCopy/common/workingCopyBackupService.h"
 
@@ -145,10 +146,13 @@ int WorkingCopyBackupTracker::restoreBackups()
     {
         IResourceEditorInput ref;
         ref.resource = id.resource;
-        // 备份 identifier 的 typeId 即编辑器 viewType（本仓文本工作副本 ScintillaEditorInput
-        // 用真实注册的 "editor.scintilla"）；恢复时按它定位/重建编辑器（对位基准 handler.handles）。
-        // 空 typeId 兜底到同一个真实 viewType，不再用已删除的 workbench.editor.text。
-        const QString viewType = id.typeId.isEmpty() ? QStringLiteral("editor.scintilla") : id.typeId;
+        // 备份 identifier 的 typeId 即编辑器 viewType（默认编辑器归位后为
+        // DEFAULT_EDITOR_ASSOCIATION.id）；恢复时按它定位/重建编辑器（对位基准 handler.handles）。
+        // 持久化 id 变更：空 typeId 兜底 + 旧值 editor.scintilla 读时映射到默认 id（不写回备份），
+        // 与 editorResolverService 的关联迁移对称，避免旧备份恢复断链。
+        QString viewType = id.typeId.isEmpty() ? QString::fromLatin1(DEFAULT_EDITOR_ASSOCIATION.id) : id.typeId;
+        if (viewType == QLatin1String("editor.scintilla"))
+            viewType = QString::fromLatin1(DEFAULT_EDITOR_ASSOCIATION.id);
 
         // 对位基准 handler.isOpen：备份资源已有打开的编辑器则直接复用，否则 createEditor+openEditors。
         IWorkingCopy *wc = m_editor ? m_editor->workingCopyFor(ref) : nullptr;
