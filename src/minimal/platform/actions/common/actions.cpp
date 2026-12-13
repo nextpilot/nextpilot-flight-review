@@ -16,8 +16,10 @@ QString MenuId::viewItemContext() { return QStringLiteral("view/item/context"); 
 
 QString MenuId::commandPalette() { return QStringLiteral("CommandPalette"); }
 
-// 对位基准 actions.ts:114/128/141/174 的 `new MenuId('...')` 不透明实例。
+// 对位基准 actions.ts:114/121/128/141/174 的 `new MenuId('...')` 不透明实例。
 QString MenuId::editorContext() { return QStringLiteral("EditorContext"); }
+
+QString MenuId::editorTitle() { return QStringLiteral("EditorTitle"); }
 
 QString MenuId::editorTitleContext() { return QStringLiteral("EditorTitleContext"); }
 

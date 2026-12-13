@@ -5,6 +5,7 @@
 namespace nextpilot::plotscope::workbench {
 
 // 对位基准 menusExtensionPoint.ts 的 apiMenus 表（place key → MenuId）：
+//   editor/title         → MenuId.EditorTitle        (menusExtensionPoint.ts:88)
 //   explorer/context     → MenuId.ExplorerContext     (menusExtensionPoint.ts:82)
 //   editor/title/context → MenuId.EditorTitleContext  (menusExtensionPoint.ts:93)
 //   editor/context       → MenuId.EditorContext       (menusExtensionPoint.ts:66)
@@ -15,6 +16,8 @@ QString menuIdForPlace(const QString &place)
 {
     if (place == QLatin1String("explorer/context"))
         return MenuId::explorerContext();
+    if (place == QLatin1String("editor/title"))
+        return MenuId::editorTitle();
     if (place == QLatin1String("editor/title/context"))
         return MenuId::editorTitleContext();
     if (place == QLatin1String("OpenEditorsContext"))
@@ -37,10 +40,9 @@ bool isKnownMenuPlace(const QString &place) { return !menuIdForPlace(place).isEm
 
 QStringList knownMenuPlaces()
 {
-    return {QStringLiteral("commandPalette"),    QStringLiteral("editor/context"),
-            QStringLiteral("view/title"),        QStringLiteral("view/item/context"),
-            QStringLiteral("explorer/context"),  QStringLiteral("editor/title/context"),
-            QStringLiteral("OpenEditorsContext")};
+    return {QStringLiteral("commandPalette"),       QStringLiteral("editor/context"),    QStringLiteral("view/title"),
+            QStringLiteral("view/item/context"),    QStringLiteral("explorer/context"),  QStringLiteral("editor/title"),
+            QStringLiteral("editor/title/context"), QStringLiteral("OpenEditorsContext")};
 }
 
 } // namespace nextpilot::plotscope::workbench

@@ -67,6 +67,14 @@ public:
         m_contextMenuHandler = std::move(handler);
     }
 
+    // 编辑器组标题栏"..."动作菜单（对位 VSCode MenuId.EditorTitle）：与页签右键的
+    // editor/title/context 是两个独立菜单（基准 editor.contribution.ts:421/514）。
+    // 壳在"..."按钮上接点击，把屏幕坐标交给组合根注入的 handler，由它弹出 EditorTitle。
+    void setEditorTitleMenuHandler(std::function<void(const QPoint &screenPos)> handler)
+    {
+        m_editorTitleMenuHandler = std::move(handler);
+    }
+
     // 往组里放内容：groupIndex < 0 落激活组。组内首内容替换占位，之后并成页签。
     // 返回承载该内容的页签（未装时 nullptr）。
     // input 非空时同步进该组的 EditorGroupModel（对位基准 openEditor），
@@ -210,6 +218,8 @@ private:
     std::function<void()> m_splitEditorHandler;
     // 页签右键落点（组合根注入：DI 取 IContextMenuService 弹 editor/title/context）。
     std::function<void(const QPoint &screenPos, int tabIndex)> m_contextMenuHandler;
+    // 标题栏"..."落点（组合根注入：弹 editor/title 的 EditorTitle 动作菜单）。
+    std::function<void(const QPoint &screenPos)> m_editorTitleMenuHandler;
 };
 
 } // namespace nextpilot::plotscope::workbench

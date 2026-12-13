@@ -672,10 +672,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
     m_parts.editor->setSplitEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });
-    // 编辑器页签右键：组合根注入——Part 无 DI 访问器，由这里经 DI 取
-    // IContextMenuService，按 editor/title/context 弹菜单。对位基准
-    // workbench/common/contextkeys.ts:92 的 activeEditorAvailableEditorIds 键。
-    m_parts.editor->setContextMenuHandler([this](const QPoint &screenPos, int tabIndex) {
+    // 编辑器菜单公共通道：Part 无 DI 访问器，由组合根经 DI 取 IContextMenuService 弹菜单。
+    // 对位基准 workbench/common/contextkeys.ts:92 的 activeEditorAvailableEditorIds 键。
+    // menuId 决定弹哪个菜单：editor/title/context（页签右键）与 editor/title（"..."）
+    // 是基准里两个不同的 MenuId，各自动作集不同。tabIndex >= 0 时先激活被点页签。
+    auto showEditorMenu = [this](const QPoint &screenPos, const QString &menuId, int tabIndex) {
         auto *ctxMenuSvc = m_services ? m_services->accessor().get(Extensions::ContextMenuService) : nullptr;
         if (!ctxMenuSvc)
             return;
@@ -683,7 +684,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_parts.editor->activateIndex(tabIndex);
         auto &ctx = commands::contextKeyService();
         ctx.set(commands::ContextKeyScope::View, QStringLiteral("activeEditorAvailableEditorIds"), true);
-        // 页签右键菜单项的 precondition 上下文（对位基准 contextkeys.ts）：
+        // 菜单项 precondition 上下文（对位基准 contextkeys.ts）：
         // editorGroupEditorsCount = 激活组编辑器数（组模型 count，不含不可关闭占位），
         // activeEditorLastInGroup = 当前页签是否组内最后一个。供 Close Others /
         // Close to the Right 的 when 求值，避免把不适用的项显示成死键。
@@ -693,15 +694,24 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         const int current = m_parts.editor->currentIndex();
         ctx.set(commands::ContextKeyScope::View, QStringLiteral("activeEditorLastInGroup"),
                 current >= 0 && current >= tabCount - 1);
-        struct EditorTabDelegate final : IContextMenuMenuDelegate
+        struct EditorMenuDelegate final : IContextMenuMenuDelegate
         {
             QPoint screenPos;
+            QString menu;
             QRect getAnchor() const override { return QRect(screenPos, QSize(1, 1)); }
-            QString menuId() const override { return MenuId::editorTitleContext(); }
+            QString menuId() const override { return menu; }
         } delegate;
         delegate.screenPos = screenPos;
+        delegate.menu = menuId;
         ctxMenuSvc->showContextMenu(delegate);
+    };
+    // 页签右键 → editor/title/context（EditorTitleContext）。
+    m_parts.editor->setContextMenuHandler([showEditorMenu](const QPoint &screenPos, int tabIndex) {
+        showEditorMenu(screenPos, MenuId::editorTitleContext(), tabIndex);
     });
+    // 标题栏"..." → editor/title（EditorTitle 动作菜单，U2）。
+    m_parts.editor->setEditorTitleMenuHandler(
+        [showEditorMenu](const QPoint &screenPos) { showEditorMenu(screenPos, MenuId::editorTitle(), -1); });
     m_parts.statusbar = std::make_unique<StatusbarPart>();
     m_parts.viewPane = std::make_unique<ViewPane>();
 

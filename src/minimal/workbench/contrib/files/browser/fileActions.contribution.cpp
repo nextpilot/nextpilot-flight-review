@@ -428,6 +428,22 @@ void FileActionsContribution::registerMenus()
     addEditor(QStringLiteral("workbench.action.reopenWithEditor"), QStringLiteral("重新打开编辑器方式..."),
               QStringLiteral("1_open"), 10, QStringLiteral("activeEditorAvailableEditorIds == true"));
 
+    // editor/title（组标题栏"..."动作菜单，对位 editor.contribution.ts:514-521 的
+    // MenuId.EditorTitle）：与页签右键是两个独立菜单。基准该项含 Show Opened Editors /
+    // Close All / Close Saved / Maximize Group / Lock Group / Configure Editors。
+    // 本仓只挂已有真实命令的 Close All / Close Saved（U3 已实装的批量关闭）；其余
+    // 项无对应命令，按铁律不造假 UI，作为已知 gap 登记在 docs/design/vscode-alignment.md。
+    const QString etMid = MenuId::editorTitle();
+    auto addEditorTitle = [this, etMid](const QString &command, const QString &title, const QString &group, int order) {
+        RibbonMenuItem item(command, group, QString(), QVariant(), order, QStringLiteral("core.workbench.files"));
+        item.label = title;
+        reg(m_menus->appendMenuItem(etMid, item));
+    };
+    addEditorTitle(QStringLiteral("workbench.action.closeEditorsInGroup"), QStringLiteral("全部关闭"),
+                   QStringLiteral("5_close"), 10);
+    addEditorTitle(QStringLiteral("workbench.action.closeUnmodifiedEditors"), QStringLiteral("关闭已保存的编辑器"),
+                   QStringLiteral("5_close"), 20);
+
     registerEditorContextMenus();
 }
 

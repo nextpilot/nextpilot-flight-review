@@ -37,13 +37,16 @@ QApplication &app()
 TEST_CASE("menuId.opaque: MenuId 不透明 id + place→MenuId 单表")
 {
     (void)app();
-    // 对位基准 actions.ts:114/128/141/174 的 new MenuId('...') 不透明值。
+    // 对位基准 actions.ts:114/121/128/141/174 的 new MenuId('...') 不透明值。
     CHECK(MenuId::editorContext() == QStringLiteral("EditorContext"));
+    CHECK(MenuId::editorTitle() == QStringLiteral("EditorTitle"));
     CHECK(MenuId::editorTitleContext() == QStringLiteral("EditorTitleContext"));
+    CHECK(MenuId::editorTitle() != MenuId::editorTitleContext()); // U2：两个菜单必须不同
     CHECK(MenuId::explorerContext() == QStringLiteral("ExplorerContext"));
     CHECK(MenuId::openEditorsContext() == QStringLiteral("OpenEditorsContext"));
-    // 对位基准 menusExtensionPoint.ts:82/93/66 的 place→MenuId 单表。
+    // 对位基准 menusExtensionPoint.ts:82/88/93/66 的 place→MenuId 单表。
     CHECK(menuIdForPlace(QStringLiteral("explorer/context")) == MenuId::explorerContext());
+    CHECK(menuIdForPlace(QStringLiteral("editor/title")) == MenuId::editorTitle());
     CHECK(menuIdForPlace(QStringLiteral("editor/title/context")) == MenuId::editorTitleContext());
     CHECK(menuIdForPlace(QStringLiteral("editor/context")) == MenuId::editorContext());
     CHECK(menuIdForPlace(QStringLiteral("bogus/place")).isEmpty());

@@ -56,12 +56,16 @@ struct MenuId
 
     // ---- 右键/上下文菜单 MenuId：对位基准 actions.ts 的静态不透明实例 ----
     // EditorContext      = new MenuId('EditorContext')      (actions.ts:114)
+    // EditorTitle        = new MenuId('EditorTitle')        (actions.ts:121)
     // EditorTitleContext = new MenuId('EditorTitleContext') (actions.ts:128)
     // ExplorerContext    = new MenuId('ExplorerContext')    (actions.ts:141)
     // OpenEditorsContext = new MenuId('OpenEditorsContext') (actions.ts:174)
     // 基准 MenuId 构造器私有、实例不透明（只有 .id）；C++ 承载为 QString 工厂，
     // 返回值就是基准 new MenuId('...') 里的字符串，调用方不得拼字面量。
     static QString editorContext();
+    // 编辑器组标题栏"..."动作菜单（对位基准 MenuId.EditorTitle）：与页签右键的
+    // EditorTitleContext 是两个不同菜单，基准各挂不同动作集，不得混用。
+    static QString editorTitle();
     static QString editorTitleContext();
     static QString explorerContext();
     static QString openEditorsContext();

@@ -234,18 +234,18 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                                  if (m_splitEditorHandler)
                                      m_splitEditorHandler();
                              });
-    // 更多操作（...）：对位 VSCode codicon ellipsis；复用 editor/title/context 菜单，
-    // 与页签右键同一来源，不自造菜单项。
+    // 更多操作（...）：对位 VSCode editor title 的 ellipsis 动作菜单 MenuId.EditorTitle。
+    // 基准里 "..." 与页签右键是两个独立菜单（editor.contribution.ts:514 的 EditorTitle
+    // vs :421 的 EditorTitleContext），动作集不同。此前误用 m_contextMenuHandler 弹
+    // EditorTitleContext（U2），已拆为独立的 editor/title 通道。
     auto *more = makeAction(QStringLiteral("ps.editor.moreButton"), QString(),
                             QIcon(QStringLiteral(":/icons/ellipsis.svg")), QStringLiteral("更多操作"), [this, dock]() {
-                                if (!m_contextMenuHandler)
+                                if (!m_editorTitleMenuHandler)
                                     return;
-                                // 对位 VSCode editor/title "..."：只弹动作菜单，不改变当前激活页签。
-                                // 组合根 handler 的 tabIndex 参数语义是"右键点中的页签，需先激活"；
-                                // "..." 作用于当前已激活页签，无需激活，传 -1 跳过 activateIndex。
-                                // 此前误传 m_activeGroup（组索引），被当成页签索引激活，切走当前页签（U1）。
+                                // "..." 作用于当前已激活页签/组，不改变激活项；把按钮屏幕坐标
+                                // 交给组合根弹 EditorTitle 菜单。
                                 const QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, dock->y() + 24));
-                                m_contextMenuHandler(pos, -1);
+                                m_editorTitleMenuHandler(pos);
                             });
     dock->setTitleBarActions(QList<QAction *>{split, more});
 }
