@@ -7,6 +7,7 @@
 #include "platform/telemetry/common/telemetry.h"
 #include "platform/workspace/common/workspace.h"
 #include "workbench.h"
+#include "workbench/browser/editor.h"
 #include "workbench/browser/layout.h"
 #include "product.h"
 #include "platform/instantiation/common/instantiationService.h"
@@ -62,7 +63,10 @@ TEST_CASE("test workbench startup")
     CHECK(window->viewsService() != nullptr);
     CHECK(window->editorService() != nullptr);
     CHECK(window->viewProviderService()->provider(QStringLiteral("workbench.panel.output")) != nullptr);
-    CHECK(window->editorResolver()->providerFor(QStringLiteral("workbench.editor.settings2")) != nullptr);
+    // W53-G：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
+    CHECK(nextpilot::plotscope::workbench::EditorPaneRegistry::instance().hasEditorPane(
+        QStringLiteral("workbench.editor.settings2")));
+    CHECK(window->editorResolver()->providerFor(QStringLiteral("workbench.editor.settings2")) == nullptr);
     // files 是标准内置 contribution：Activity Bar 有且只有 File Explorer 一个入口。
     CHECK(window->viewsService()->containersIn(QStringLiteral("activitybar")).size() == 1);
     // 壳视图声明：panel 一个容器、output/markers/repl 三个内置视图（对位 VSCode contrib）。

@@ -269,6 +269,8 @@ void SettingsEditorWidget::setSearch(const QString &text)
     m_search->setText(text); // 触发 textChanged → rebuild
 }
 
+QString SettingsEditorWidget::searchText() const { return m_search ? m_search->text() : QString(); }
+
 void SettingsEditorWidget::setModifiedFilter(bool on)
 {
     if (m_modifiedOnly == on)

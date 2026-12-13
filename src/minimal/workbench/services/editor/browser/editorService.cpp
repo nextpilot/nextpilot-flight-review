@@ -1,5 +1,6 @@
 #include "editorService.h"
 
+#include "workbench/browser/editor.h" // W53-G：EditorPane 注册面（与 customEditor 分开）
 #include "parts/editor/editorPart.h"
 #include "workbench/browser/layout.h"
 #include "workbench/services/history/common/historyService.h"
@@ -50,8 +51,11 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
         return nullptr;
     // parent = 中央区宿主；不留浮窗再 reparent。
     QWidget *parent = m_layout ? m_layout->dockHost(m_window, m_editor) : m_window;
-    CustomTextEditorProvider *provider = m_resolver.providerFor(viewType);
-    if (provider == nullptr || !provider->canOpen(ref))
+    // W53-G：EditorPane 与 customEditor 是两张独立的表（对位基准 IEditorPaneRegistry）。
+    // 先查 EditorPane 注册面；命中的 pane 由 descriptor 工厂建视图，不经过 customEditor provider。
+    auto paneDescriptor = EditorPaneRegistry::instance().getEditorPaneByType(viewType);
+    CustomTextEditorProvider *provider = paneDescriptor ? nullptr : m_resolver.providerFor(viewType);
+    if (!paneDescriptor && (provider == nullptr || !provider->canOpen(ref)))
         return nullptr;
 
     // 对位基准 resolveEditor:223-227：打开时若该资源存在冲突的默认编辑器，弹提示（只一次）。
@@ -85,7 +89,7 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     //   未实现（视图自带独立模型）：跨组造副本只会得到两个互不相通的视图，
     //     退回复用——聚焦已有页签，不重复建。
     std::shared_ptr<EditorInput> input = m_inputByRef.value(refKey);
-    if (!input)
+    if (!input && provider)
         input = provider->createInput(ref);
 
     QWidget *elsewhere = nullptr;
@@ -103,7 +107,12 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     }
 
     // 新建视图（首次打开，或可共享 provider 的跨组第二份）：input 复用/登记。
-    QWidget *widget = input ? provider->createView(input, ref, parent) : provider->createEditor(ref, parent);
+    // EditorPane 路径由 descriptor 工厂建视图；customEditor 路径仍走 provider。
+    QWidget *widget = nullptr;
+    if (paneDescriptor)
+        widget = paneDescriptor->instantiate(parent, ref);
+    else
+        widget = input ? provider->createView(input, ref, parent) : provider->createEditor(ref, parent);
     if (!widget)
         return nullptr;
     if (input)
@@ -242,8 +251,8 @@ EditorInputPtr EditorService::saveAs(const EditorInputPtr &input, const IResourc
     // 1) input.saveAs() 落盘并返回"新资源身份"的输入；
     // 2) 若与旧输入不再 matches（资源身份变了），替换所有持有它的组里的旧输入；
     // 3) 失败/取消（nullptr）则不替换。
-    // 差异：C++ 无 IEditorPane.getViewState，viewState 保留做不到——基准概念在 C++ 无对位实体，
-    // 属"基准有、本仓无"的内容裁剪（非故意偏离，无需 1TO1-EXEMPT 豁免登记）。
+    // W53-G：viewState 保留由 IEditorPane.get/setViewState + EditorPaneRegistry 承载
+    // （workbench/browser/editor.h），对位基准 EditorPane 工作区 viewState，本处不再缺位。
     if (!input)
         return nullptr;
     EditorInputPtr result = input->saveAs(ref);
@@ -256,7 +265,7 @@ EditorInputPtr EditorService::saveAs(const EditorInputPtr &input, const IResourc
     // 重新走 openEditor（createInput + createView 完整接线，模型/脏回调/视图表均由
     // provider 正规建立），再关闭旧页签。result 仅作"新资源身份"与成功标志，
     // 不直接拿它建视图——否则新 input 不在 provider 的模型表里，脏态无法回写。
-    // 差异：C++ 无 IEditorPane.getViewState，viewState 保留做不到（仓内形态差异）。
+    // 视图状态经 IEditorPane.setViewState 由各 pane 在关闭前落 EditorPaneRegistry。
     for (auto it = m_viewsByRef.constBegin(); it != m_viewsByRef.constEnd(); ++it)
     {
         if (m_inputByRef.value(it.key()) != input)

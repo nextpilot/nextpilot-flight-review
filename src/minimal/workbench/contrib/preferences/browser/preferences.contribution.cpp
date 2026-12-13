@@ -373,18 +373,27 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
     m_declarations = declarations;
     m_editorResolver = editorResolver;
 
+    // W53-G：设置页走 EditorPane 注册面（对位基准 registerEditorPane(EditorPaneDescriptor.create(...))），
+    // 不再 registerEditor 到 CustomTextEditorProvider 表——两张表分开（editorPaneIdentity 验收点）。
     m_provider = std::make_unique<SettingsEditor2>(*m_configuration);
-    m_providerRegistration = m_editorResolver->registerEditor(SettingsEditor2::viewType(), m_provider.get(), owner);
+    SettingsEditor2 *pane = static_cast<SettingsEditor2 *>(m_provider.get());
+    auto descriptor =
+        workbench::EditorPaneDescriptor::create(SettingsEditor2::viewType(), QStringLiteral("设置"),
+                                                [pane](QWidget *parent, const workbench::IResourceEditorInput &ref) {
+                                                    return pane->createEditor(ref, parent);
+                                                });
+    m_providerRegistration =
+        workbench::EditorPaneRegistry::instance().registerEditorPane(descriptor, {SettingsEditor2::viewType()});
     if (!m_providerRegistration)
     {
-        // provider 失败不能留下已 declare 的半套状态；回滚声明后不再注册命令。
+        // 注册失败不能留下已 declare 的半套状态；回滚声明后不再注册命令。
         m_declarations->undeclare(owner);
         m_editorResolver->undeclare(owner);
         m_configuration->undeclare(owner);
         m_provider.reset();
         m_declarations = nullptr;
         m_editorResolver = nullptr;
-        qWarning() << "[PreferencesActionsContribution] 设置 provider 注册失败，已回滚声明";
+        qWarning() << "[PreferencesActionsContribution] 设置 EditorPane 注册失败，已回滚声明";
         return;
     }
 

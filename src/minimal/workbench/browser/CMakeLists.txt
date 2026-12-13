@@ -94,6 +94,9 @@ add_library(ps_workbench_browser OBJECT
     ../services/views/common/viewContainerModel.h
     workbench.cpp
     workbench.h
+    # VSCode EditorPane 契约（vs/workbench/browser/editor.ts:24-162 对位）
+    editor.cpp
+    editor.h
     # VSCode DialogService 的真实 UI 渲染器（onWillShowDialog → QMessageBox/QInputDialog）。
     dialogs/qtDialogHandler.cpp
     dialogs/qtDialogHandler.h

@@ -7,6 +7,9 @@
 #include "platform/quickinput/browser/commandsQuickAccess.h"
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
+#include "workbench/contrib/preferences/browser/settingsEditor2.h"
+#include "workbench/browser/editor.h"
+#include "workbench/services/editor/common/editorService.h"
 
 #include <QApplication>
 #include <QLabel>
@@ -30,6 +33,7 @@ private slots:
     void settingsJsonReloadRefreshesPage(); // W53-E：配置 reload 后设置页生效值同步
     void virtualizedInstances();            // W53-F：实例行数随过滤可见行变化，非配置总数
     void searchReusesRowWidgets();          // W53-F：搜索不整表重建，仍可见的行控件被复用
+    void editorPaneIdentity();              // W53-G：settings2 在 EditorPane 面、不在 customEditor 面
 };
 
 static product::IProductConfiguration testProduct()
@@ -283,6 +287,25 @@ void SettingsEntryQTest::searchReusesRowWidgets()
     QCOMPARE(static_cast<QWidget *>(after), static_cast<QWidget *>(before));
 
     configuration.undeclare(QStringLiteral("w53.reuse"));
+}
+
+void SettingsEntryQTest::editorPaneIdentity()
+{
+    // W53-G：真实 workbench 装配后，settings2 注册在 EditorPane 面，且不在 CustomTextEditorProvider 面。
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Workbench workbench(testProduct(), dir.filePath(QStringLiteral("settings.json")));
+    workbench.startup();
+
+    const QString vt = settings::SettingsEditor2::viewType();
+    auto &registry = EditorPaneRegistry::instance();
+    QVERIFY(registry.hasEditorPane(vt));
+    QVERIFY(registry.getEditorPaneByType(vt) != nullptr);
+
+    auto *editors = workbench.editorService();
+    QVERIFY(editors != nullptr);
+    QVERIFY(editors->providerFor(vt) == nullptr); // 不在 CustomTextEditorProvider 注册面
+    workbench.close();
 }
 
 int main(int argc, char *argv[])

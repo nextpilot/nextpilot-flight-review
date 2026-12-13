@@ -241,7 +241,10 @@ TEST_CASE("test workbench extensions")
     for (const auto &editor : window->editorResolver()->customEditorsOf(QStringLiteral("core.settings")))
         settingsOwnerHasView |= editor.viewType == settings::SettingsEditor2::viewType();
     CHECK(settingsOwnerHasView);
-    CHECK(window->editorResolver()->providerFor(settings::SettingsEditor2::viewType()) != nullptr);
+    // W53-G：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
+    CHECK(nextpilot::plotscope::workbench::EditorPaneRegistry::instance().hasEditorPane(
+        settings::SettingsEditor2::viewType()));
+    CHECK(window->editorResolver()->providerFor(settings::SettingsEditor2::viewType()) == nullptr);
     CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
 
     QString error;

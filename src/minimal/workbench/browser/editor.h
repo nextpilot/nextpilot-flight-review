@@ -1,0 +1,133 @@
+#pragma once
+
+// 对位 VSCode 1.148.0 vs/workbench/browser/editor.ts:24-162 的 EditorPane 契约：
+// IEditorPaneDescriptor / IEditorPaneRegistry / EditorPaneDescriptor.create / registerEditorPane。
+//
+// 形态差异（如实登记）：基准的 EditorPane 是带 IEditorGroup 构造参数的类，经 IInstantiationService
+// 延迟实例化；本仓编辑器视图是 QWidget，descriptor 持一个创建工厂（std::function），等价于基准
+// 的 SyncDescriptor<ctor>。getViewState/setViewState 是基准 EditorPane 的真实契约；本仓以 QVariantMap
+// 承载 view state（TS object → QVariantMap 的语言差异），由 registry 按 typeId 缓存，使页签关闭再开
+// 可恢复（对位基准编辑器 viewState 在工作区存储）。
+//
+// 本注册表与 CustomTextEditorProvider（editorInput.h）是**两张独立的表**：基准用
+// IEditorPaneRegistry 把 EditorPane 与 customEditor 分开，本仓据此把设置页迁到 EditorPane 面，
+// customEditor 表（md 预览等）保持不变（IL2GJ3 §④-G）。
+
+#include "base/common/lifecycle.h"
+#include "workbench/common/editor/editorInput.h"
+
+#include <QHash>
+#include <QVariantMap>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+#include <memory>
+
+class QWidget;
+
+namespace nextpilot::plotscope::workbench {
+
+// 对位基准 EditorPane（workbench/browser/editor.ts 的 getViewState/setViewState/getId 契约）：
+// 页签身份与视图状态。本仓以 QVariantMap 承载 viewState（TS object 的语言差异）。
+class IEditorPane
+{
+public:
+    virtual ~IEditorPane() = default;
+    virtual QString getId() const = 0;
+    virtual QVariantMap getViewState() const { return {}; }
+    virtual void setViewState(const QVariantMap &) {}
+};
+
+// 对位基准 IEditorPaneDescriptor（editor.ts:26）：typeId + name 的轻量描述。
+struct IEditorPaneDescriptor
+{
+    virtual ~IEditorPaneDescriptor() = default;
+    virtual QString typeId() const = 0;
+    virtual QString name() const = 0;
+    // 是否描述该 pane（对位 EditorPaneDescriptor.describes：getId() === typeId）。
+    virtual bool describes(const QString &paneId) const = 0;
+    // 创建视图（对位基准 descriptor.instantiate(instantiationService, group)，本仓以工厂 + 打开上下文承载）。
+    virtual QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref) const = 0;
+};
+
+// 对位基准 EditorPaneDescriptor（editor.ts:51-87）：延迟创建的轻量 descriptor。
+// create<T>(typeId, name) 工厂对位基准 EditorPaneDescriptor.create(ctor, typeId, name)。
+class EditorPaneDescriptor final : public IEditorPaneDescriptor
+{
+public:
+    // 工厂携带打开上下文（对位基准 instantiate 的 group + input；本仓以 IResourceEditorInput 承载）。
+    using Factory = std::function<QWidget *(QWidget *parent, const IResourceEditorInput &ref)>;
+
+    static std::shared_ptr<EditorPaneDescriptor> create(const QString &typeId, const QString &name, Factory factory)
+    {
+        // 私有构造：用 new 而非 make_shared（后者在 std 内部构造，无法访问私有 ctor）。
+        return std::shared_ptr<EditorPaneDescriptor>(new EditorPaneDescriptor(typeId, name, std::move(factory)));
+    }
+
+    QString typeId() const override { return m_typeId; }
+    QString name() const override { return m_name; }
+    bool describes(const QString &paneId) const override { return paneId == m_typeId; }
+
+    QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref) const override
+    {
+        return m_factory ? m_factory(parent, ref) : nullptr;
+    }
+
+private:
+    EditorPaneDescriptor(QString typeId, QString name, Factory factory)
+        : m_typeId(std::move(typeId)), m_name(std::move(name)), m_factory(std::move(factory))
+    {
+    }
+
+    QString m_typeId;
+    QString m_name;
+    Factory m_factory;
+};
+
+// 对位基准 IEditorPaneRegistry（editor.ts:28-45）：注册/查询 EditorPane。
+class IEditorPaneRegistry
+{
+public:
+    virtual ~IEditorPaneRegistry() = default;
+    virtual std::unique_ptr<base::IDisposable>
+    registerEditorPane(const std::shared_ptr<IEditorPaneDescriptor> &descriptor, const QStringList &editorInputs) = 0;
+    virtual std::shared_ptr<IEditorPaneDescriptor> getEditorPaneByType(const QString &typeId) const = 0;
+    virtual QList<std::shared_ptr<IEditorPaneDescriptor>> getEditorPanes() const = 0;
+    virtual bool hasEditorPane(const QString &typeId) const = 0;
+    // viewState 缓存（对位基准编辑器 viewState 工作区存储）：页签关闭再开可恢复。
+    virtual void setViewState(const QString &typeId, const QVariantMap &state) = 0;
+    virtual QVariantMap viewState(const QString &typeId) const = 0;
+};
+
+// 对位基准 EditorPaneRegistry（editor.ts:89-153）：descriptor → 输入 typeId 列表的注册表。
+// 单例对位本仓 HistoryService/ConfigurationRegistry 的 instance() 形态（详见文件头形态差异）。
+class EditorPaneRegistry final : public IEditorPaneRegistry
+{
+public:
+    static EditorPaneRegistry &instance();
+
+    std::unique_ptr<base::IDisposable> registerEditorPane(const std::shared_ptr<IEditorPaneDescriptor> &descriptor,
+                                                          const QStringList &editorInputs) override;
+    std::shared_ptr<IEditorPaneDescriptor> getEditorPaneByType(const QString &typeId) const override;
+    QList<std::shared_ptr<IEditorPaneDescriptor>> getEditorPanes() const override;
+    bool hasEditorPane(const QString &typeId) const override;
+    void setViewState(const QString &typeId, const QVariantMap &state) override;
+    QVariantMap viewState(const QString &typeId) const override;
+
+    // 仅供测试：清空注册表（对位基准 Registry 测试的 beforeEach 复位）。
+    void clearForTest();
+
+private:
+    EditorPaneRegistry() = default;
+
+    struct Entry
+    {
+        std::shared_ptr<IEditorPaneDescriptor> descriptor;
+        QStringList editorInputs;
+    };
+    QList<Entry> m_entries;
+    QHash<QString, QVariantMap> m_viewStates;
+};
+
+} // namespace nextpilot::plotscope::workbench

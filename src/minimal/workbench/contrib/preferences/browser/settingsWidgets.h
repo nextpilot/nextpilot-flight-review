@@ -72,6 +72,7 @@ public:
 
     // ---- 测试驱动面 ----
     void setSearch(const QString &text);
+    QString searchText() const; // W53-G：viewState 恢复用（对位基准 viewState.query）
     void setModifiedFilter(bool on);
     void setJsonView(bool on);       // true = JSON 视图（只读文本），false = 属性表
     QString jsonText() const;        // 当前 JSON 视图内容（全部已声明键的 effective 值）

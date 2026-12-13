@@ -5,6 +5,7 @@
 // VSCode 对位 SettingsEditor2.ID = 'workbench.editor.settings2'：
 // 设置是一种普通编辑器页签，经 IEditorService.openEditor 打开，不做模态对话框。
 
+#include "workbench/browser/editor.h"
 #include "workbench/common/editor/editorInput.h"
 
 #include <memory>
@@ -16,7 +17,11 @@ class IConfigurationService;
 
 namespace nextpilot::plotscope::workbench::settings {
 
-class SettingsEditor2 final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
+// W53-G：设置页是 EditorPane（对位基准 SettingsEditor2 extends EditorPane，经
+// EditorPaneDescriptor.create 注册），不再走 CustomTextEditorProvider 注册面。
+// 保留 CustomTextEditorProvider 形态仅为复用 createEditor 工厂语义（代码复用，非注册面）。
+class SettingsEditor2 final : public nextpilot::plotscope::workbench::CustomTextEditorProvider,
+                              public nextpilot::plotscope::workbench::IEditorPane
 {
 public:
     static QString viewType() { return QStringLiteral("workbench.editor.settings2"); }
@@ -25,6 +30,11 @@ public:
 
     bool canOpen(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent) override;
+
+    // IEditorPane：页签身份 + viewState（对位基准 getId/getViewState/setViewState）。
+    QString getId() const override { return viewType(); }
+    QVariantMap getViewState() const override;
+    void setViewState(const QVariantMap &state) override;
 
 private:
     nextpilot::plotscope::workbench::IConfigurationService *m_svc = nullptr;

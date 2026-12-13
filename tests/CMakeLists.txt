@@ -206,6 +206,13 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_tree_model PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_tree_model COMMAND ps_test_settings_tree_model)
 
+    # W53 组4-G：EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser）。
+    add_executable(ps_test_editor_pane_registry test_editor_pane_registry.cpp)
+    target_link_libraries(ps_test_editor_pane_registry PRIVATE
+        ps_test_main ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_configuration Qt6::Widgets Qt6::Gui Qt6::Core)
+    add_test(NAME ps_test_editor_pane_registry COMMAND ps_test_editor_pane_registry)
+
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
