@@ -344,6 +344,9 @@ private:
     // "%" 文件搜索 provider：遍历 workspaceFolder，按文件名/相对路径做候选，
     // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
     QList<CommandPalette::Item> buildFileItems(const QString &query) const;
+    // 按文件路径打开到编辑器（对位 VSCode IFileService.resolve + editorService.openEditor）：
+    // 先 editorViewTypeFor 选承载视图，再 openEditor；Ctrl+O 文件对话框与 "%" 文件搜索共用。
+    void openEditorForPath(const QString &path);
     // "?" 全文搜索 provider（对位 VSCode workbench.action.findInFiles / textSearch）：
     // 经 ISearchService.textSearch 在工作区逐行匹配，结果带行号跳到命中处。
     QList<CommandPalette::Item> buildTextSearchItems(const QString &query) const;

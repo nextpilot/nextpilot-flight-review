@@ -427,6 +427,15 @@ void Workbench::startup()
                            ? dialogs::ConfirmResult::CANCEL
                            : dialogs::ConfirmResult::DONT_SAVE;
             });
+
+        // Ctrl+O 文件对话框选中后的落地：对位基准 FileDialogService.setOpenFilesHandler
+        // （vs/workbench/services/dialogs/browser/fileDialogService.ts），把 pick 到的 URI
+        // 经 IEditorService 打开。此前该回调从未注入，导致 pickFileAndOpen 选完文件无动作。
+        // 延迟执行（用户交互期），此时 m_editorService 已就绪。
+        fileDialogs->setOpenFilesHandler([this](const QList<foundation::URI> &picked) {
+            for (const foundation::URI &uri : picked)
+                openEditorForPath(uri.path());
+        });
     }
     // 命令服务先取：容器按创建逆序 dispose，扩展析构会 dispose 自己注册命令的 IDisposable
     // （HelloExtension::dispose -> m_commandRegistration->dispose()），必须早于命令服务销毁。
@@ -1368,6 +1377,9 @@ void Workbench::buildCommandLayer()
     static const DefaultBinding kDefaults[] = {
         {"workbench.action.showCommands", "Ctrl+Shift+P", ""},
         {"workbench.action.quickOpen", "Ctrl+P", ""},
+        // 对位基准 fileCommands.ts 的 OpenFileAction（Ctrl+O）：declareShell 只写展示元数据，
+        // 派发必须进本键位表，否则窗口内无 QAction 持有者、命令面板也不显示 Ctrl+O。
+        {"workbench.action.files.openFile", "Ctrl+O", ""},
         // 对位基准 preferences.contribution.ts 的 OpenSettingsAction（默认键位 ctrl+,）：
         // declareShell 只写了展示元数据，派发要进键位表，否则窗口内没有持有者、命令面板也不显示键位。
         {"workbench.action.openSettings", "Ctrl+,", ""},
@@ -1495,6 +1507,20 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         QWidget *opened = m_editorService->openEditor(pickedViewType, ref);
         if (existing && existing != opened)
             m_parts.editor->closeContent(existing);
+        return true;
+    }
+    if (op == QStringLiteral("workbench.action.files.openFile"))
+    {
+        // 对位 VSCode workbench.action.files.openFile / Ctrl+O（fileCommands.ts）：
+        // 命令层经 IFileDialogService.pickFileAndOpen 弹原生文件对话框，选中 URI 后由
+        // openFilesHandler 经 IEditorService 打开（同一 handle 在构造函数注入）。
+        if (!m_fileDialogService)
+            return false;
+        dialogs::IPickAndOpenOptions options;
+        const QString root = workspaceFolder();
+        if (!root.isEmpty())
+            options.defaultUri = foundation::URI::file(root);
+        m_fileDialogService->pickFileAndOpen(options);
         return true;
     }
     if (op == QStringLiteral("workbench.action.files.save"))
@@ -2400,6 +2426,20 @@ QList<CommandPalette::Item> Workbench::buildSymbolItems(const QString &query) co
     return items;
 }
 
+void Workbench::openEditorForPath(const QString &path)
+{
+    const QFileInfo fileInfo(path);
+    if (!fileInfo.isFile() || !m_editorService)
+        return;
+    const IResourceEditorInput ref{fileInfo.absoluteFilePath(),
+                                   QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(),
+                                   fileInfo.fileName()};
+    // 文件由 Scintilla（priority=Default, scheme=file）唯一承载，不再有 builtin 文本编辑器兜底分支。
+    const QString viewType = m_editorService->editorViewTypeFor(ref);
+    if (!viewType.isEmpty())
+        m_editorService->openEditor(viewType, ref);
+}
+
 QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) const
 {
     Q_UNUSED(query); // 过滤与排序统一交给面板的 scoreFuzzy。
@@ -2425,6 +2465,7 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
         item.category = QStringLiteral("文件");
         item.keywords = relative;
         // 打开逻辑逐字复用 ExplorerViewPaneContainer::openFile：先 editorViewTypeFor，再经 editorService 打开。
+        // buildFileItems 是 const，lambda 内不可调非 const 的 openEditorForPath，故此处内联同款逻辑。
         item.action = [this, path]() {
             const QFileInfo fileInfo(path);
             if (!fileInfo.isFile() || !m_editorService)
@@ -2432,8 +2473,6 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
             const IResourceEditorInput ref{
                 fileInfo.absoluteFilePath(),
                 QMimeDatabase().mimeTypeForFile(fileInfo, QMimeDatabase::MatchDefault).name(), fileInfo.fileName()};
-            // 文件由 Scintilla（priority=Default, scheme=file）唯一承载，
-            // 不再有 builtin 文本编辑器兜底分支。
             const QString viewType = m_editorService->editorViewTypeFor(ref);
             if (!viewType.isEmpty())
                 m_editorService->openEditor(viewType, ref);

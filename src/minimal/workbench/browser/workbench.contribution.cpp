@@ -141,6 +141,10 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("编辑器"), QStringLiteral("Ctrl+K M"), QString());
     declareShell(QStringLiteral("showEditorScreenReaderNotification"), QStringLiteral("屏幕阅读器优化通知"),
                  QStringLiteral("编辑器"), QString(), QString());
+    // 打开文件（对位 VSCode workbench.action.files.openFile / Ctrl+O，fileCommands.ts）：
+    // 命令层经 IFileDialogService.pickFileAndOpen 弹原生对话框，openFilesHandler 落地到编辑器。
+    declareShell(QStringLiteral("workbench.action.files.openFile"), QStringLiteral("打开文件"), QStringLiteral("文件"),
+                 QStringLiteral("Ctrl+O"), QString());
     // 保存当前聚焦编辑器（对位 VSCode workbench.action.files.save / fileCommands.ts）：
     // 命令层取 activeEditor，经 IEditorService.save 转发到 EditorInput.save（保存归输入，不是 provider）。
     // when 为空：基准 save 键位不挂 editorTextFocus（焦点在侧栏/绘图画布时照样保存活动编辑器）。
