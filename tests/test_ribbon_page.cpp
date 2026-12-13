@@ -40,8 +40,8 @@ public:
         return id == m_container.id ? m_container : IViewContainer{};
     }
     IView viewForId(const QString &) const override { return {}; }
-    std::unique_ptr<nextpilot::plotscope::base::IDisposable>
-    registerViewProvider(const QString &, ViewFactory, const QString &) override
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerViewProvider(const QString &, ViewFactory,
+                                                                                  const QString &) override
     {
         return nullptr;
     }
