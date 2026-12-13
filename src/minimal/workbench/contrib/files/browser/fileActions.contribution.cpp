@@ -18,7 +18,7 @@
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
-#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
+#include "workbench/common/editor.h"                                 // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
 #include "workbench/services/editor/browser/editorResolverService.h" // Extensions::EditorResolverService
 #include "workbench/services/editor/browser/openWithEditorPicker.h"  // OpenWithEditorPicker
 #include "workbench/common/contributions.h"
