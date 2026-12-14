@@ -17,8 +17,7 @@ namespace {
 // 对位基准 search.ts 的排除规则最小态：隐藏项 + 常见构建产物目录。
 const QSet<QString> &ignoredDirs()
 {
-    static const QSet<QString> kIgnoredDirs = {QStringLiteral("build"),       QStringLiteral("build-fast"),
-                                               QStringLiteral("build-debug"), QStringLiteral("node_modules"),
+    static const QSet<QString> kIgnoredDirs = {QStringLiteral("build"),       QStringLiteral("node_modules"),
                                                QStringLiteral("__pycache__"), QStringLiteral("venv"),
                                                QStringLiteral(".venv"),       QStringLiteral(".git")};
     return kIgnoredDirs;

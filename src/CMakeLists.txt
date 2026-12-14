@@ -17,14 +17,6 @@ if(PS_DEPS_PREFIX)
   set(CMAKE_BUILD_RPATH "${PS_DEPS_PREFIX}/usr/lib/x86_64-linux-gnu")
 endif()
 
-# 复用仓库 deps/Qt：既有预设未设置 prefix 时自动指向 deps 下固定版本。
-if(NOT DEFINED CMAKE_PREFIX_PATH OR CMAKE_PREFIX_PATH STREQUAL "")
-  set(_ps_deps_qt "${CMAKE_SOURCE_DIR}/deps/Qt/6.2.4/gcc_64")
-  if(EXISTS "${_ps_deps_qt}/lib/cmake/Qt6")
-    set(CMAKE_PREFIX_PATH "${_ps_deps_qt}")
-  endif()
-endif()
-
 # Core：所有层都要。Widgets/Svg：仅 GUI 层需要（CLI/headless 不链接）。
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Svg Sql Network)
 

@@ -281,7 +281,7 @@ def _resolve_ref(root: Path, ref: str) -> str:
 
 def context(args) -> Context:
     root = args.root.expanduser().resolve()
-    work = args.work.expanduser().resolve() if args.work else root / "build-check"
+    work = args.work.expanduser().resolve() if args.work else root / "build" / "check"
     stage = normalize_stage(getattr(args, "stage", None))
     scope_arg = getattr(args, "scope", None) or ""
     action = getattr(args, "action", None)

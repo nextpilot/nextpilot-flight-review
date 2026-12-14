@@ -39,7 +39,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 工具缺失打印 `[skip]` 并继续，退出码只由真实失败决定。**`[skip]` 落在你改过的类型上，要自己确认对应 CI job 不会红**。
 
-`ci` 阶段的构建落在 `build-preflight-Release` 与 `build-preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 用 `build-tidy`。互不干扰，也不碰现有 `build/`。
+`ci` 阶段的构建落在 `build/preflight-Release` 与 `build/preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 复用 `build/check` 里的 `compile_commands.json`。互不干扰，也不碰 `build/release/`（preset default 的日常构建目录）。
 
 ## 阶段与 CI job
 

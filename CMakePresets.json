@@ -4,9 +4,9 @@
     {
       "name": "default",
       "displayName": "Release（日常构建）",
-      "description": "落 build/，Ninja。默认 CMAKE_BUILD_TYPE=Release、PS_DEPS_FETCH=ON；environment 只注入 CCACHE_BASEDIR=${sourceDir}，CCACHE_DIR 与 PATH 由 configure 里的 ps-setup prepare 解析后导出（不走 preset）。可自行覆盖：PS_BUILD_TESTS（ON/OFF）、PS_USE_CCACHE（ON/OFF）、PS_REQUIRE_CCACHE（ON=探不到 ccache 直接失败）、PS_USE_PCH + PS_PCH_TARGETS。变量取值、来源与优先级见 docs/develop/building.md 的「配置项」一节。",
+      "description": "落 build/release/，Ninja。默认 CMAKE_BUILD_TYPE=Release、PS_DEPS_FETCH=ON；environment 只注入 CCACHE_BASEDIR=${sourceDir}，CCACHE_DIR 与 PATH 由 configure 里的 ps-setup prepare 解析后导出（不走 preset）。可自行覆盖：PS_BUILD_TESTS（ON/OFF）、PS_USE_CCACHE（ON/OFF）、PS_REQUIRE_CCACHE（ON=探不到 ccache 直接失败）、PS_USE_PCH + PS_PCH_TARGETS。变量取值、来源与优先级见 docs/develop/building.md 的「配置项」一节。所有构建目录统一收进 build/ 子目录。",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/build/release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "PS_DEPS_FETCH": "ON"
@@ -18,17 +18,17 @@
     {
       "name": "debug",
       "displayName": "Debug（调试与断言）",
-      "description": "落 build-debug/，继承 default 的依赖与 ccache 环境，只把 CMAKE_BUILD_TYPE 换成 Debug。纯虚调用、未初始化成员、越界这类问题只在 -O0 下暴露（-O2 会 devirtualize 把虚调用静态绑定），排查崩溃与断言失败用这个。",
+      "description": "落 build/debug/，继承 default 的依赖与 ccache 环境，只把 CMAKE_BUILD_TYPE 换成 Debug。纯虚调用、未初始化成员、越界这类问题只在 -O0 下暴露（-O2 会 devirtualize 把虚调用静态绑定），排查崩溃与断言失败用这个。",
       "inherits": "default",
-      "binaryDir": "${sourceDir}/build-debug",
+      "binaryDir": "${sourceDir}/build/debug",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
       "name": "fast",
       "displayName": "Fast（关测试目标，改代码只编主程序）",
-      "description": "落 build-fast/（与 default 的 build/ 分开，避免在同一个目录里切 preset 互相改写 CMakeCache），继承 default，只设 PS_BUILD_TESTS=OFF。要跑测试请用 default 或 debug。",
+      "description": "落 build/fast/（与 default 的 build/release/ 分开，避免在同一个目录里切 preset 互相改写 CMakeCache），继承 default，只设 PS_BUILD_TESTS=OFF。要跑测试请用 default 或 debug。",
       "inherits": "default",
-      "binaryDir": "${sourceDir}/build-fast",
+      "binaryDir": "${sourceDir}/build/fast",
       "cacheVariables": { "PS_BUILD_TESTS": "OFF" }
     }
   ],

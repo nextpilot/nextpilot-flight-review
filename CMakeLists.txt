@@ -12,7 +12,7 @@ include(DevEnvCheck)
 # 可复现路径前缀：把源码树与构建目录的绝对路径规整成稳定值。
 # 目的有两个：
 #   1. ccache 的哈希里带 -I / -o / __FILE__ 的绝对路径。换 checkout 目录、
-#      或换 build 与 build-debug 时这些前缀就变，缓存立刻全 miss。
+#      或换 build/release 与 build/debug 时这些前缀就变，缓存立刻全 miss。
 #      CCACHE_BASEDIR（见 CMakePresets.json）只能相对化工作目录相关部分，
 #      编译期真写进产物的路径仍要靠这里抹平。
 #   2. Debug 的 DWARF 不再嵌机器相关前缀，换机器后调试器仍能定位到源码。

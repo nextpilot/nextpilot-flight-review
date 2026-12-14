@@ -78,7 +78,7 @@ while IFS= read -r line; do
       [ -f "$p" ] && QT_LIB="$(dirname "$p")" && break ;;
   esac
 done < <(LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" ldd "$GUI_BIN" 2>/dev/null)
-# ldd 经 LD_LIBRARY_PATH 命中时会打印相对路径（deps/Qt/...），后面按 / 前缀判定
+# ldd 经 LD_LIBRARY_PATH 命中时可能打印相对路径，后面按 / 前缀判定
 # 「是否系统库」就全部落空。先钉成绝对路径，收集才可靠。
 [ -n "$QT_LIB" ] && QT_LIB="$(cd "$QT_LIB" && pwd)"
 [ -n "$QT_LIB" ] && log "Qt 库目录：$QT_LIB"

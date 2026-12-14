@@ -174,7 +174,7 @@ export CCACHE_MAXSIZE=5G
 
 #### 仍会 miss 的部分（与上述配置无关）
 
-- **改 build 目录名**（`build` → `build-ninja`）：编译命令里带
+- **改 build 目录名**（如 `build/release` → `build/ninja`）：编译命令里带
   `-ffile-prefix-map=<binaryDir>=build`，目录名进了哈希，**条目全部失效**。
   `base_dir` 和 `hash_dir=false` 都救不回来——这一点在选生成器/换目录时必须有清醒预期。
 - `3rdparty`（`saribbon` / `lua` / `ads`）：各自源目录不同、参数不同，命中率天然偏低。
@@ -202,11 +202,11 @@ cmake --preset debug && cmake --build --preset debug       # 填满 Debug 缓存
 1. **用 preset 本身** configure+build（`cmake --preset default`），不手拼 `-G` /
    `-DCMAKE_BUILD_TYPE`。preset 锁定了生成器（Unix Makefiles）和全部参数，
    手拼会与日常构建不一致，哈希对不上。
-2. **build 目录就是 preset 的 `binaryDir`**（default→`build`，debug→`build-debug`）。
+2. **build 目录就是 preset 的 `binaryDir`**（default→`build/release`，debug→`build/debug`）。
    绝不能另开 `build-warm/`——ccache 哈希含 `-I`/`-o` 的绝对路径，换目录就 miss；
    `CCACHE_BASEDIR` / `hash_dir=false` 只归一化工作目录，救不了 `-I`/`-o` 路径。
-3. **Release 与 Debug 分别预热**。`-O2` 与 `-g` 是两套哈希，`build/` 暖了不代表
-   `build-debug/` 暖。实测两套各约 220s。
+3. **Release 与 Debug 分别预热**。`-O2` 与 `-g` 是两套哈希，`build/release/` 暖了不代表
+   `build/debug/` 暖。实测两套各约 220s。
 
 ### 实测基线
 

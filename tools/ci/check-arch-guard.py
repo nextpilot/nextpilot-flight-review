@@ -21,7 +21,7 @@ STAGES = ("ci",)
 bootstrap()
 ROOT = Path.cwd()
 JOBS = str(os.environ.get("PS_JOBS") or jobs())
-WORK = ROOT / "build-arch-guard"
+WORK = ROOT / "build" / "arch-guard"
 TMP = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
 
 
@@ -54,14 +54,14 @@ def main() -> int:
     parser.add_argument("--include", action="append", default=(), help="只处理匹配的文件或目录")
     parser.add_argument("--ignore", action="append", default=(), help="忽略匹配的文件或目录")
     parser.add_argument("--env", action="append", default=(), metavar="KEY=VALUE", help="覆盖环境变量")
-    parser.add_argument("--work", type=Path, default=None, help="构建目录，默认 <root>/build-arch-guard")
+    parser.add_argument("--work", type=Path, default=None, help="构建目录，默认 <root>/build/arch-guard")
     parser.add_argument("--tmp", type=Path, default=None, help="日志目录，默认 TMPDIR")
     parser.add_argument("--files", nargs="*", default=(), help="保留公共接口")
     parser.add_argument("--dirs", nargs="*", default=(), help="保留公共接口")
     args = parser.parse_args()
 
     ROOT = args.root.expanduser().resolve()
-    WORK = args.work.expanduser().resolve() if args.work else ROOT / "build-arch-guard"
+    WORK = args.work.expanduser().resolve() if args.work else ROOT / "build" / "arch-guard"
     TMP = args.tmp.expanduser().resolve() if args.tmp else Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
     TMP.mkdir(parents=True, exist_ok=True)
 

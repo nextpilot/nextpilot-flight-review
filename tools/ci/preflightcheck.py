@@ -128,7 +128,7 @@ def expand(arg: str) -> list[str]:
     if arg == "{root}":
         return [str(ROOT)]
     if arg == "{work}":
-        return [str(ROOT / "build-check")]
+        return [str(ROOT / "build" / "check")]
     if arg == "{tmp}":
         return [str(TMP)]
     if arg == "{python}":

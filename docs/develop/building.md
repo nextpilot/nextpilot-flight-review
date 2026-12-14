@@ -59,17 +59,17 @@ tools/setup/ubunt.sh install qt      # 只补某一样
 装完后新开终端即可构建，不需要任何 `-D` 参数：
 
 ```bash
-cmake --preset default                          # Release，落 build/
+cmake --preset default                          # Release，落 build/release/
 cmake --build --preset default -j"${PS_JOBS:-$(nproc)}"
-ctest --test-dir build --output-on-failure      # 无显示器环境自动 offscreen
+ctest --test-dir build/release --output-on-failure      # 无显示器环境自动 offscreen
 
-cmake --preset fast                             # 不编测试目标，改代码只编主程序
-cmake --preset debug                            # Debug + 断言，落 build-debug/
+cmake --preset fast                             # 不编测试目标，改代码只编主程序，落 build/fast/
+cmake --preset debug                            # Debug + 断言，落 build/debug/
 ```
 
 并行度默认按本机核数；小内存机器收窄：`PS_JOBS=2 cmake --build --preset default`。
 
-三个 preset 都用 Ninja。若旧目录是别的生成器建的（Makefiles 等），删掉 `build/` 重建——CMake 不允许在生成器不同的目录上 configure。
+三个 preset 都用 Ninja，构建目录统一收进 `build/` 子目录（`release`/`fast`/`debug`；门禁的临时构建也落 `build/preflight-*`、`build/check`、`build/arch-guard`，仓库根不散落 `build-*` 目录）。若旧目录是别的生成器建的（Makefiles 等），删掉对应子目录重建——CMake 不允许在生成器不同的目录上 configure。
 
 Windows 上 Ninja 还要求 PATH 中有 `cl.exe`。`tools\setup\windows.bat install` 会把 MSVC 环境写进 `env.ps1` 并注册到终端，重开终端后直接 configure 即可；临时排查也可以 `call %USERPROFILE%\.ps-deps\env.bat` 后再跑 cmake。
 
@@ -218,15 +218,15 @@ ccache、PCH、Ninja 的默认值和取舍见[构建加速](build-acceleration.m
 
 ## 产物与运行
 
-| 产物            | 路径                                           |
-| --------------- | ---------------------------------------------- |
-| GUI（工作台）   | `build/src/minimal/code/plotscope-minimal`     |
-| CLI（headless） | `build/src/minimal/code/plotscope-minimal-cli` |
-| 测试            | `build/tests/ps_test_*`                        |
+| 产物            | 路径                                                   |
+| --------------- | ------------------------------------------------------ |
+| GUI（工作台）   | `build/release/src/minimal/code/plotscope-minimal`     |
+| CLI（headless） | `build/release/src/minimal/code/plotscope-minimal-cli` |
+| 测试            | `build/release/tests/ps_test_*`                        |
 
 ```bash
-./build/src/minimal/code/plotscope-minimal
-./build/src/minimal/code/plotscope-minimal-cli --help
+./build/release/src/minimal/code/plotscope-minimal
+./build/release/src/minimal/code/plotscope-minimal-cli --help
 ```
 
 Windows 上两个 GUI 产物链的是 GUI 子系统（`WIN32_EXECUTABLE`），双击不挂控制台窗口；从终端启动时入口首行调 `routeStdioToConsole(false)` 接回父控制台（逐条对位 Chromium `base::RouteStdioToConsole`，Electron 在 `wWinMain` 里同样以 false 调用），`--version` / `--help` 因此显示在当前终端而不是被丢掉。stdout/stderr 已被重定向到文件或管道时保持原重定向（ctest 抓输出依赖这一点）；设 `PS_NO_ATTACH_CONSOLE=1` 可跳过接回（对位 Electron 的 `ELECTRON_NO_ATTACH_CONSOLE`）。命令行能力仍以 `plotscope-cli` / `plotscope-minimal-cli` 为准。Linux / macOS 没有子系统这一层，行为不变。
@@ -234,7 +234,7 @@ Windows 上两个 GUI 产物链的是 GUI 子系统（`WIN32_EXECUTABLE`），�
 无显示器环境跑 GUI 冒烟：
 
 ```bash
-QT_QPA_PLATFORM=offscreen ./build/src/minimal/code/plotscope-minimal --smoke
+QT_QPA_PLATFORM=offscreen ./build/release/src/minimal/code/plotscope-minimal --smoke
 ```
 
 测试用 `assert` 驱动，Release 会定义 `NDEBUG`；`tests/CMakeLists.txt` 对 MSVC 统一加 `/UNDEBUG`，保证 Release 也是真断言。副作用不要写进 `assert`——Release 会把整段编译掉。

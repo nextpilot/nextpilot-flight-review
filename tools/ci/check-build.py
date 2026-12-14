@@ -19,7 +19,7 @@ def jobs() -> str:
 
 def cmake_args(root: Path, cfg: str, build_type: str | None = None) -> list[str]:
     """cfg 决定构建目录名，build_type 决定 CMAKE_BUILD_TYPE（默认同 cfg）。"""
-    directory = f"build-preflight-{cfg}"
+    directory = f"build/preflight-{cfg}"
     build_type = build_type or cfg
     if os.name == "nt" and not shutil.which("cl"):
         return [str(root), "-B", directory, "-G", "Visual Studio 17 2022", "-A", "x64"]
@@ -27,7 +27,7 @@ def cmake_args(root: Path, cfg: str, build_type: str | None = None) -> list[str]
 
 
 def build_args(cfg: str, config: str | None = None) -> list[str]:
-    directory = f"build-preflight-{cfg}"
+    directory = f"build/preflight-{cfg}"
     config = config or cfg
     if os.name == "nt" and not shutil.which("cl"):
         return ["--build", directory, "--config", config, "--", f"-j{jobs()}"]
@@ -35,7 +35,7 @@ def build_args(cfg: str, config: str | None = None) -> list[str]:
 
 
 def ctest_args(cfg: str, config: str | None = None) -> list[str]:
-    directory = f"build-preflight-{cfg}"
+    directory = f"build/preflight-{cfg}"
     config = config or cfg
     if os.name == "nt" and not shutil.which("cl"):
         return ["--test-dir", directory, "-C", config, "-j", jobs(), "--output-on-failure"]

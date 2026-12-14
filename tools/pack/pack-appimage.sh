@@ -33,7 +33,7 @@ PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/product_bins.py" detect -
 eval "$PRODUCT_ENV"
 log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
 
-# Qt 目录：参数优先，其次从 CMakeCache 的 Qt6_DIR 反推，最后用仓库内 deps/Qt。
+# Qt 目录：参数优先，其次从 CMakeCache 的 Qt6_DIR 反推，最后用 PS_DEPS_PREFIX 安装前缀。
 if [ -z "$QT_DIR" ]; then
   _qt6_dir="$(grep -E '^Qt6_DIR:PATH=' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | cut -d= -f2-)"
   if [ -n "$_qt6_dir" ] && [ -d "$_qt6_dir" ]; then
@@ -41,9 +41,8 @@ if [ -z "$QT_DIR" ]; then
   fi
 fi
 if [ -z "$QT_DIR" ] || [ ! -x "$QT_DIR/bin/qmake" ]; then
-  for c in "$ROOT/deps/Qt/6.8.3/gcc_64" "${PS_DEPS_PREFIX:-}/usr"; do
-    [ -x "$c/bin/qmake" ] && QT_DIR="$c" && break
-  done
+  # 兜底只认安装前缀：Qt 是安装的依赖，仓库内不自带第二份。
+  [ -x "${PS_DEPS_PREFIX:-}/usr/bin/qmake" ] && QT_DIR="${PS_DEPS_PREFIX:-}/usr"
 fi
 [ -n "$QT_DIR" ] && [ -x "$QT_DIR/bin/qmake" ] || die "找不到 Qt（qmake）。用第 3 个参数指定 Qt 前缀"
 log "Qt=$QT_DIR"

@@ -271,7 +271,6 @@ class RepoPathLayout:
         self.root = root
         self.rust_toml = root / self.RUST_TOML
         self.toolchain_json = root / "toolchain.json"
-        self.qt = root / "deps" / "Qt"  # 仓库自带的 Qt（免安装兜底）
         self.githooks = root / ".githooks"
         self.git = root / ".git"
         self.vscode = root / ".vscode"
@@ -2071,15 +2070,18 @@ class QtTool(ToolBase):
 
     def get_qt_dir(self) -> Path | None:
         """abi 只喂 aqt（6.8 起 linux_gcc_64），落盘目录名未必跟随，
-        按「版本目录下含 Qt6Config.cmake 的子目录」扫描，对命名漂移免疫。"""
+        按「版本目录下含 Qt6Config.cmake 的子目录」扫描，对命名漂移免疫。
+
+        Qt 只有受管安装这一个来源（<PS_DEPS_ROOT>/toolchain/qt）。仓库内不再放
+        第二份「免安装兜底」：那种目录由人工投放，setup.py 既不装也不卸，版本与
+        toolchain.json 的门禁脱钩，且放在 build/ 下会被 `rm -rf build` 一并删掉。"""
         ver = self.m.get_pinned_version("qt")
-        for base in (self.p.qt, REPO.qt):
-            vdir = base / ver
-            if not vdir.is_dir():
-                continue
-            for d in sorted(vdir.iterdir()):
-                if (d / "lib" / "cmake" / "Qt6" / "Qt6Config.cmake").is_file():
-                    return d
+        vdir = self.p.qt / ver
+        if not vdir.is_dir():
+            return None
+        for d in sorted(vdir.iterdir()):
+            if (d / "lib" / "cmake" / "Qt6" / "Qt6Config.cmake").is_file():
+                return d
         return None
 
     def get_abi_name(self) -> str:
