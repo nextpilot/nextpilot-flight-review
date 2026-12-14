@@ -907,12 +907,6 @@ jobs:
             exit 1
           fi
 
-      - name: Debug quick_input SIGSEGV (lldb backtrace, temporary)
-        if: failure()
-        run: |
-          lldb -b -o run -o "thread backtrace all" -o quit \
-            ./build/tests/ps_test_quick_input -- --test-case="*contract*" 2>&1 | tail -80
-
       - name: UI driver smoke (offscreen render + screenshot)
         # 与 Windows 腿同一条冒烟：ps_ui_driver 是构建出来的工具、不进 ctest，这里用
         # overview.json 把「GUI 起窗 → 渲染 → 截图落盘」跑一遍（脚本内已 qputenv offscreen）。
