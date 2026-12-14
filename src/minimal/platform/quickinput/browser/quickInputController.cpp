@@ -230,6 +230,11 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
 }
 QuickInputController::~QuickInputController()
 {
+    // delete m_overlay 会级联销毁 m_list：模型销毁中途可能发 currentRowChanged(-1)，
+    // 槽里会回查列表内部状态（updateRowButtons 的 currentRow()/findChildren），析构中
+    // 途不可靠——macOS 上稳定 SIGSEGV（Linux 时序侥幸幸存）。析构期静默所有列表信号。
+    if (m_list)
+        m_list->blockSignals(true);
     if (m_overlay)
         delete m_overlay;
 }
@@ -525,7 +530,9 @@ void QuickInputController::onTextChanged(const QString &text)
 
 void QuickInputController::onCurrentRowChanged(int row)
 {
-    updateRowButtons();
+    // row<0 是 clear/模型重置语义：不联动行内按钮（此时列表内部状态可能正在变更）。
+    if (row >= 0)
+        updateRowButtons();
     if (!m_current || row < 0)
         return;
     const auto vis = m_current->visibleItems();
