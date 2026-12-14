@@ -5,6 +5,13 @@
          官方 logo packaging/linux/plotscope.png，非 codicon、不参与主题着色。 -->
     <file alias="appicon.png">icons/appicon.png</file>
     <file alias="plot_refresh.svg">icons/plot_refresh.svg</file>
+    <!-- codicon 资源（microsoft/vscode-codicons 官方 SVG，MIT；@ src/icons 同名文件）-->
+    <file alias="new-file.svg">icons/new-file.svg</file>
+    <file alias="new-folder.svg">icons/new-folder.svg</file>
+    <file alias="refresh.svg">icons/refresh.svg</file>
+    <file alias="collapse-all.svg">icons/collapse-all.svg</file>
+    <file alias="folder.svg">icons/folder.svg</file>
+    <file alias="folder-opened.svg">icons/folder-opened.svg</file>
     <file alias="chart_timeseries.svg">icons/chart_timeseries.svg</file>
     <file alias="chart_xy.svg">icons/chart_xy.svg</file>
     <file alias="chart_scatter.svg">icons/chart_scatter.svg</file>

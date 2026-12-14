@@ -13,6 +13,10 @@
 #include <memory>
 #include <vector>
 
+#include <QString>
+
+class QKeyEvent;
+
 namespace nextpilot::plotscope::commands {
 class ContextKeyService;
 class CommandsRegistry;
@@ -34,9 +38,44 @@ class IEditorService;
 class IEditorResolverService;
 class IWorkbenchContribution;
 class MenuRegistry;
+class IViewsService;
 } // namespace nextpilot::plotscope::workbench
 
 namespace nextpilot::plotscope::workbench::files {
+
+// 文件树键位表（对位 VSCode 1.148.0 fileActions.contribution.ts 键位规则，逐键对齐；
+// when 条件由调用处求值后以 ExplorerKeyState 传入——纯函数不摸 context key / QFileInfo，
+// 可单测）：
+//
+//   键            命令                              when（基准出处）
+//   F2            renameFile                        FilesExplorerFocus && !root && writable   fileActions.contribution.ts:55
+//   Delete        moveFileToTrash                   FilesExplorerFocus && moveableToTrash     :67
+//   Delete        deleteFile                        FilesExplorerFocus && !moveableToTrash    :91
+//   Shift+Delete  deleteFile                        FilesExplorerFocus                        :80
+//   Ctrl+X        filesExplorer.cut                 FilesExplorerFocus && !root && writable   :103
+//   Ctrl+C        filesExplorer.copy                FilesExplorerFocus && !root               :112
+//   Ctrl+V        filesExplorer.paste               FilesExplorerFocus && writable            :124
+//   Escape        filesExplorer.cancelCut           FilesExplorerFocus && explorerResourceCut :131
+//   Enter         explorer.openAndPassFocus         FilesExplorerFocus && !folder             fileCommands.ts:122
+//   Space         filesExplorer.openFilePreserveFocus FilesExplorerFocus && !folder           fileActions.contribution.ts:142
+//   Ctrl+Enter    explorer.openToSide               ExplorerFocus（不排 folder）              fileCommands.ts:84
+//
+// 多选键位（WorkbenchListDoubleSelection 组）在 [E3]；F2 的 inline 编辑形态也在 [E3]
+//（本单元走 renameFile 对话框）。未命中的键返回空串，事件回落 QTreeView 基类。
+
+// 基准键位 when 的谓词状态（调用处从 context key / QFileInfo 求值）。
+struct ExplorerKeyState
+{
+    bool hasFocusPath = false; // FilesExplorerFocus：列表有聚焦资源（explorerResourceFocused 非空）
+    bool isRoot = false;       // explorerResourceIsRoot（基准 ExplorerRootContext.toNegated()）
+    bool isFolder = false;     // explorerResourceIsFolder（基准 ExplorerFolderContext）
+    bool writable = true;      // !explorerResourceReadonly（基准 ExplorerResourceWritableContext）
+    bool trashable = true;     // explorerResourceMoveableToTrash（回收站可用口径）
+    bool cut = false;          // explorerResourceCut（基准 ExplorerResourceCut）
+};
+
+// 键 → 命令 id 映射；返回空 = 本层不处理。
+QString explorerCommandForKey(const QKeyEvent &event, const ExplorerKeyState &state);
 
 // 对位基准 FileActionsContribution：注册文件树/编辑器页签上下文菜单命令与菜单项。
 class FileActionsContribution final : public IWorkbenchContribution
@@ -61,6 +100,7 @@ private:
     MenuRegistry *m_menus = nullptr;
     IEditorService *m_editorService = nullptr;
     IEditorResolverService *m_editorResolver = nullptr;
+    IViewsService *m_viewsService = nullptr; // refreshFilesExplorer 命令先 openView（对位基准 run）
     quickinput::IQuickInputService *m_quickInput = nullptr;
     std::unique_ptr<OpenWithEditorPicker> m_openWithPicker;
     dialogs::IDialogService *m_dialogService = nullptr;

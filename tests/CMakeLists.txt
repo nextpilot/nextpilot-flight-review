@@ -101,6 +101,36 @@ target_link_libraries(ps_test_context_menu PRIVATE ps_test_main
 set_target_properties(ps_test_context_menu PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_context_menu TEST_PREFIX "contextmenu." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# [E2] files.exclude 默认排除表纯函数单测（默认表逐字 / 不误伤 / wildcard 口径）。
+add_executable(ps_test_explorer_exclude test_explorer_exclude.cpp)
+target_include_directories(ps_test_explorer_exclude PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_exclude PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_explorer_exclude PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_explorer_exclude TEST_PREFIX "explorer_exclude." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E2] 文件树键位表（纯函数映射逐键 + 真实树按键注入驱动命令；对位基准键位规则）。
+# explorerCommandForKey 符号由 ps_workbench_browser（已并入 fileActions.contribution.cpp）提供。
+add_executable(ps_test_explorer_keys test_explorer_keys.cpp)
+target_include_directories(ps_test_explorer_keys PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_keys PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_explorer_keys PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_explorer_keys TEST_PREFIX "explorer_keys." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E2] refresh/collapse 命令集成验收（外部新增可见 / 展开集保持 / 全折叠 / .git 整棵隐藏）。
+add_executable(ps_test_explorer_refresh test_explorer_refresh.cpp)
+target_include_directories(ps_test_explorer_refresh PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_refresh PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_explorer_refresh PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_explorer_refresh TEST_PREFIX "explorer_refresh." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # W50-4（IL27DI）：编辑器选型入口 OpenWithEditorPicker。
 add_executable(ps_test_open_with_picker test_open_with_picker.cpp)
 target_link_libraries(ps_test_open_with_picker PRIVATE ps_test_main

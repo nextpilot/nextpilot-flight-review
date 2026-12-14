@@ -25,6 +25,9 @@
 #include "workbench/services/lifecycle/common/lifecycle.h" // WorkbenchPhase
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/services/editor/common/codeEditor.h"
+#include "workbench/services/views/common/viewsService.h" // Extensions::ViewsService（refresh 命令先 openView）
+#include "explorerViewlet.h"                              // activeExplorerView（refresh/collapse 命令的视图读回面）
+#include "explorerFileContrib.h"                          // fileExplorerViewId（view == 该 id 的 view/title 条目）
 
 #include "copyRelativePath.h" // copyRelativeFilePath：相对树根路径（对位基准 relative=true 语义）
 #include "pasteTargetName.h"  // paste 重名增量命名（对位基准 incrementFileName simple 模式）
@@ -33,6 +36,7 @@
 #include <QApplication>
 #include <QWidget>
 #include <QClipboard>
+#include <QKeyEvent>
 #include <vector>
 #include <QDir>
 #include <QFile>
@@ -48,32 +52,10 @@ namespace inst = nextpilot::plotscope::instantiation;
 
 // ---- 命令 id：对位基准 fileActions.ts / fileConstants.ts 的常量值（逐字）----
 namespace {
-const QString kNewFile = QStringLiteral("explorer.newFile");          // fileActions.ts:64
-const QString kNewFolder = QStringLiteral("explorer.newFolder");      // fileActions.ts:66
-const QString kOpenWith = QStringLiteral("explorer.openWith");        // fileConstants.ts:12
-const QString kOpenToSide = QStringLiteral("explorer.openToSide");    // fileConstants.ts:11
-const QString kCut = QStringLiteral("filesExplorer.cut");             // fileActions.contribution.ts:102
-const QString kCopy = QStringLiteral("filesExplorer.copy");           // fileActions.contribution.ts:111
-const QString kPaste = QStringLiteral("filesExplorer.paste");         // fileActions.contribution.ts:120
-const QString kCopyPath = QStringLiteral("copyFilePath");             // fileConstants.ts:18
-const QString kCopyRelPath = QStringLiteral("copyRelativeFilePath");  // fileConstants.ts:19
-const QString kRename = QStringLiteral("renameFile");                 // fileActions.contribution.ts:54
-const QString kMoveToTrash = QStringLiteral("moveFileToTrash");       // fileActions.contribution.ts:66
-const QString kDelete = QStringLiteral("deleteFile");                 // fileActions.contribution.ts:79
-const QString kSelectForCompare = QStringLiteral("selectForCompare"); // fileConstants.ts:13
 // compareFiles/compareSelected（fileConstants.ts:15-16）：diff 编辑器未落地，按铁律不注册空壳，
 // 命令 id 常量与菜单项一并摘除（gap 在 [E0] 挂账，待 diff 编辑器回接）。
 
-// 编辑区右键命令 id（对位基准 editor contrib，逐字照抄）：
-const QString kEditorCut = QStringLiteral("editor.action.clipboardCutAction");     // clipboard.ts:42
-const QString kEditorCopy = QStringLiteral("editor.action.clipboardCopyAction");   // clipboard.ts:79
-const QString kEditorPaste = QStringLiteral("editor.action.clipboardPasteAction"); // clipboard.ts:119
-const QString kEditorSelectAll = QStringLiteral("editor.action.selectAll");        // editorExtensions.ts:703
-const QString kEditorUndo = QStringLiteral("undo");                                // EditorAction 默认组
-const QString kEditorRedo = QStringLiteral("redo");
 
-const QString kCopySourceKey =
-    QStringLiteral("explorerResourceCopied"); // 本仓剪贴板源（无 VSCode 对位：进程内路径暂存）
 
 // 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
 // 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
@@ -140,6 +122,7 @@ FileActionsContribution::FileActionsContribution(const inst::ServicesAccessor &a
     : m_contextKeys(&ci::contextKeyService()), m_commands(&ci::commandsRegistry()), m_menus(&menuRegistry()),
       m_editorService(accessor.get(Extensions::EditorService)),
       m_editorResolver(accessor.get(Extensions::EditorResolverService)),
+      m_viewsService(accessor.get(Extensions::ViewsService)),
       m_quickInput(accessor.get(quickinput::Extensions::QuickInputService)),
       m_dialogService(accessor.get(Extensions::DialogService)),
       m_clipboard(accessor.get(clipboard::Extensions::ClipboardService))
@@ -171,7 +154,7 @@ void FileActionsContribution::reg(std::unique_ptr<base::IDisposable> d)
 void FileActionsContribution::registerCommands()
 {
     // New File... / New Folder...（fileActions.ts:64-67）：dialog 输入名 + QFile/QDir 创建。
-    reg(m_commands->registerCommand(kNewFile, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("explorer.newFile"), [this](const QVariantMap &) {
         const QString parent = currentParent();
         if (parent.isEmpty())
             return QVariant();
@@ -187,7 +170,7 @@ void FileActionsContribution::registerCommands()
         }
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kNewFolder, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("explorer.newFolder"), [this](const QVariantMap &) {
         const QString parent = currentParent();
         if (parent.isEmpty())
             return QVariant();
@@ -202,26 +185,31 @@ void FileActionsContribution::registerCommands()
 
     // Open With...：OpenWithEditorPicker 选编辑器，选完以该编辑器打开，不改关联。
     // 对位基准 fileCommands.ts:354-370（OPEN_WITH_EXPLORER_COMMAND_ID handler）。
-    reg(m_commands->registerCommand(kOpenWith, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("explorer.openWith"), [this](const QVariantMap &) {
         openWithFocused();
         return QVariant();
     }));
     // Open to the Side：基准在侧组打开；本仓编辑器组由 IEditorService 统一打开。
-    reg(m_commands->registerCommand(kOpenToSide, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("explorer.openToSide"), [this](const QVariantMap &) {
         openFocused();
         return QVariant();
     }));
 
     // Cut / Copy（fileActions.ts cutFileHandler/copyFileHandler）：暂存路径。
     // 对位基准 FileCopiedContext：CUT/COPY 是两个取值——cut 另存 isCut 标志，paste 据此区分移动/复制。
-    reg(m_commands->registerCommand(kCut, [this](const QVariantMap &) {
-        m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
+    reg(m_commands->registerCommand(QStringLiteral("filesExplorer.cut"), [this](const QVariantMap &) {
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopied"),
+                           focusedPath(m_contextKeys));
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), true);
+        // 基准键名（files.ts ExplorerResourceCut）：Escape=cancelCut 的 when 条件读这个键。
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCut"), true);
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kCopy, [this](const QVariantMap &) {
-        m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
+    reg(m_commands->registerCommand(QStringLiteral("filesExplorer.copy"), [this](const QVariantMap &) {
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopied"),
+                           focusedPath(m_contextKeys));
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), false);
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCut"), false);
         return QVariant();
     }));
     // Paste（pasteFileHandler）：把暂存路径复制/移动到当前目录。
@@ -229,8 +217,8 @@ void FileActionsContribution::registerCommands()
     //   ① cut → 移动（源删除，同盘 rename，失败回退复制+删除）；
     //   ② 目标名冲突 → explorer.incrementalNaming 默认（simple）增量命名循环；
     //   ③ 目录粘贴 → 递归复制/移动；粘贴进自身子树被拒绝（对位 moveIntoSelf 防护）。
-    reg(m_commands->registerCommand(kPaste, [this](const QVariantMap &) {
-        const QString src = m_contextKeys->getValue(kCopySourceKey).toString();
+    reg(m_commands->registerCommand(QStringLiteral("filesExplorer.paste"), [this](const QVariantMap &) {
+        const QString src = m_contextKeys->getValue(QStringLiteral("explorerResourceCopied")).toString();
         const bool cut = m_contextKeys->getValue(QStringLiteral("explorerResourceCopiedIsCut")).toBool();
         const QString destDir = currentParent();
         if (src.isEmpty() || destDir.isEmpty())
@@ -263,8 +251,9 @@ void FileActionsContribution::registerCommands()
             }
             if (ok) // 剪切源已消费：清暂存（对位基准 pasteFileHandler 清 cut 状态）
             {
-                m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, QString());
+                m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopied"), QString());
                 m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), false);
+                m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCut"), false);
             }
         }
         else
@@ -275,13 +264,13 @@ void FileActionsContribution::registerCommands()
     }));
 
     // Copy Path / Copy Relative Path（fileConstants.ts:18-19）。
-    reg(m_commands->registerCommand(kCopyPath, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("copyFilePath"), [this](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
         if (!p.isEmpty())
             QGuiApplication::clipboard()->setText(QFileInfo(p).absoluteFilePath());
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kCopyRelPath, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("copyRelativeFilePath"), [this](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
         if (!p.isEmpty())
         {
@@ -293,7 +282,7 @@ void FileActionsContribution::registerCommands()
     }));
 
     // Rename...（fileActions.ts:54）：dialog 输入新名 + QFile::rename。
-    reg(m_commands->registerCommand(kRename, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("renameFile"), [this](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
         if (p.isEmpty())
             return QVariant();
@@ -339,18 +328,66 @@ void FileActionsContribution::registerCommands()
             return QVariant();
         return QVariant(permanentDeleteHandler(p));
     };
-    reg(m_commands->registerCommand(kMoveToTrash, trashHandler));
-    reg(m_commands->registerCommand(kDelete, deleteHandler));
+    reg(m_commands->registerCommand(QStringLiteral("moveFileToTrash"), trashHandler));
+    reg(m_commands->registerCommand(QStringLiteral("deleteFile"), deleteHandler));
 
     // Compare 系（fileConstants.ts:13-16）：diff 编辑器未落地前不注册 compareFiles/compareSelected
     // （基准 handler 是真实 diff，本仓按铁律禁止空壳）——菜单项一并摘除，gap 登记：
     //   在 [E0] 父 issue 评论挂账，待 diff 编辑器落地后按基准回接。
     // selectForCompare 仅维护 resourceSelectedForCompare context key（无用户可见承诺），保留注册。
-    reg(m_commands->registerCommand(kSelectForCompare, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("selectForCompare"), [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("resourceSelectedForCompare"),
                            focusedPath(m_contextKeys));
         return QVariant();
     }));
+
+    // ---- 键位命令（对位基准 handler；id 逐字）----
+    // cancelCut（fileActions.contribution.ts:136-139 → explorerService.setToCopy([], true)）：
+    // 清剪切暂存，恢复"普通复制"语义（对位基准把 cut 集合清空的语义）。
+    reg(m_commands->registerCommand(QStringLiteral("filesExplorer.cancelCut"), [this](const QVariantMap &) {
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopied"), QString());
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), false);
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCut"), false);
+        return QVariant();
+    }));
+    // openAndPassFocus（fileCommands.ts:131）：打开选中文件并把焦点交给编辑器。
+    // 降级：单编辑组现状下 = 普通打开（openEditor 聚焦新页签）；多组 openEditors 到
+    // SIDE_GROUP 的能力落地前按"打开"承载，gap 在 [E0] 挂账。
+    reg(m_commands->registerCommand(QStringLiteral("explorer.openAndPassFocus"), [this](const QVariantMap &) {
+        openFocused();
+        return QVariant();
+    }));
+    // openFilePreserveFocus（fileActions.contribution.ts:142）：打开且焦点留在文件树。
+    // 降级：本仓 openEditor 无 preserveFocus 选项，单编辑组下与普通打开一致；登记 gap。
+    reg(m_commands->registerCommand(QStringLiteral("filesExplorer.openFilePreserveFocus"), [this](const QVariantMap &) {
+        openFocused();
+        return QVariant();
+    }));
+
+    // ---- 视图标题条命令（explorerView.ts ViewTitle 导航组；id/图标/order 对位基准）----
+    // createFileFromExplorer / createFolderFromExplorer：基准 run 就是转发 NEW_FILE/NEW_FOLDER
+    // 命令（explorerView.ts:1123/1146 executeCommand），对位 registerCommandAlias。
+    reg(m_commands->registerCommandAlias(QStringLiteral("workbench.files.action.createFileFromExplorer"),
+                                         QStringLiteral("explorer.newFile")));
+    reg(m_commands->registerCommandAlias(QStringLiteral("workbench.files.action.createFolderFromExplorer"),
+                                         QStringLiteral("explorer.newFolder")));
+    // refreshFilesExplorer（explorerView.ts:1156）：基准 run = openView + explorerService.refresh()；
+    // 本仓 refresh = 重建 QFileSystemModel 根并按旧展开集恢复（explorerViewlet.refreshTree）。
+    reg(m_commands->registerCommand(QStringLiteral("workbench.files.action.refreshFilesExplorer"),
+                                    [this](const QVariantMap &) {
+                                        if (m_viewsService)
+                                            (void)m_viewsService->openView(fileExplorerViewId());
+                                        if (auto *view = files::activeExplorerView())
+                                            view->refreshTree();
+                                        return QVariant();
+                                    }));
+    // collapseExplorerFolders（explorerView.ts:1186）：基准 run = view.collapseAll()。
+    reg(m_commands->registerCommand(QStringLiteral("workbench.files.action.collapseExplorerFolders"),
+                                    [](const QVariantMap &) {
+                                        if (auto *view = files::activeExplorerView())
+                                            view->collapseAll();
+                                        return QVariant();
+                                    }));
 
     registerEditorCommands();
 }
@@ -367,14 +404,14 @@ void FileActionsContribution::registerEditorCommands()
     //   Undo      → editor.getModel().undo()                                 coreCommands.ts:2107
     //   Redo      → editor.getModel().redo()                                 coreCommands.ts:2122
     //   SelectAll → pushStackElement + CursorMoveCommands.selectAll + setCursorStates  coreCommands.ts:1899
-    reg(m_commands->registerCommand(kEditorCut, [](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardCutAction"), [](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
             return QVariant();
         editor->trigger(QString(), editor::Handler::Cut, QVariant());
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorCopy, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardCopyAction"), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
             return QVariant();
@@ -388,7 +425,7 @@ void FileActionsContribution::registerEditorCommands()
         clipboard->writeText(model->getValueInRange(selection));
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorPaste, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardPasteAction"), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
             return QVariant();
@@ -401,7 +438,7 @@ void FileActionsContribution::registerEditorCommands()
         editor->trigger(QStringLiteral("keyboard"), editor::Handler::Paste, payload);
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorSelectAll, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("editor.action.selectAll"), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasModel())
             return QVariant();
@@ -417,7 +454,7 @@ void FileActionsContribution::registerEditorCommands()
                                    {editor::cursor::CursorMoveCommands::selectAll(*viewModel, primary)});
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorUndo, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("undo"), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasModel())
             return QVariant();
@@ -425,7 +462,7 @@ void FileActionsContribution::registerEditorCommands()
             model->undo();
         return QVariant();
     }));
-    reg(m_commands->registerCommand(kEditorRedo, [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QStringLiteral("redo"), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasModel())
             return QVariant();
@@ -448,34 +485,36 @@ void FileActionsContribution::registerMenus()
     };
 
     // navigation（:498-535）
-    add(kNewFile, QStringLiteral("新建文件..."), QStringLiteral("navigation"), 4,
+    add(QStringLiteral("explorer.newFile"), QStringLiteral("新建文件..."), QStringLiteral("navigation"), 4,
         QStringLiteral("explorerResourceIsFolder"));
-    add(kNewFolder, QStringLiteral("新建文件夹..."), QStringLiteral("navigation"), 6,
+    add(QStringLiteral("explorer.newFolder"), QStringLiteral("新建文件夹..."), QStringLiteral("navigation"), 6,
         QStringLiteral("explorerResourceIsFolder"));
-    add(kOpenToSide, QStringLiteral("在侧边打开"), QStringLiteral("navigation"), 10,
+    add(QStringLiteral("explorer.openToSide"), QStringLiteral("在侧边打开"), QStringLiteral("navigation"), 10,
         QStringLiteral("!explorerResourceIsFolder && explorerResourceFocused != ''"));
-    add(kOpenWith, QStringLiteral("打开方式..."), QStringLiteral("navigation"), 20,
+    add(QStringLiteral("explorer.openWith"), QStringLiteral("打开方式..."), QStringLiteral("navigation"), 20,
         QStringLiteral("!explorerResourceIsFolder && explorerResourceAvailableEditorIds == true"));
 
     // 3_compare（:537-556）：diff 编辑器未落地，按铁律摘除"比较/选择以比较"菜单项（gap 在 [E0] 挂账）。
 
     // 5_cutcopypaste（:558-587）
-    add(kCut, QStringLiteral("剪切"), QStringLiteral("5_cutcopypaste"), 8,
+    add(QStringLiteral("filesExplorer.cut"), QStringLiteral("剪切"), QStringLiteral("5_cutcopypaste"), 8,
         QStringLiteral("!explorerResourceIsRoot && explorerResourceReadonly == false"));
-    add(kCopy, QStringLiteral("复制"), QStringLiteral("5_cutcopypaste"), 10, QStringLiteral("!explorerResourceIsRoot"));
-    add(kPaste, QStringLiteral("粘贴"), QStringLiteral("5_cutcopypaste"), 20,
+    add(QStringLiteral("filesExplorer.copy"), QStringLiteral("复制"), QStringLiteral("5_cutcopypaste"), 10,
+        QStringLiteral("!explorerResourceIsRoot"));
+    add(QStringLiteral("filesExplorer.paste"), QStringLiteral("粘贴"), QStringLiteral("5_cutcopypaste"), 20,
         QStringLiteral("explorerResourceIsFolder && explorerResourceReadonly == false"));
 
     // 6_copypath（:623-635）
-    add(kCopyPath, QStringLiteral("复制路径"), QStringLiteral("6_copypath"), 10, QString());
-    add(kCopyRelPath, QStringLiteral("复制相对路径"), QStringLiteral("6_copypath"), 20, QString());
+    add(QStringLiteral("copyFilePath"), QStringLiteral("复制路径"), QStringLiteral("6_copypath"), 10, QString());
+    add(QStringLiteral("copyRelativeFilePath"), QStringLiteral("复制相对路径"), QStringLiteral("6_copypath"), 20,
+        QString());
 
     // 7_modification（:657-690）
-    add(kRename, QStringLiteral("重命名..."), QStringLiteral("7_modification"), 10,
+    add(QStringLiteral("renameFile"), QStringLiteral("重命名..."), QStringLiteral("7_modification"), 10,
         QStringLiteral("!explorerResourceIsRoot && explorerResourceReadonly == false"));
-    add(kMoveToTrash, QStringLiteral("删除"), QStringLiteral("7_modification"), 20,
+    add(QStringLiteral("moveFileToTrash"), QStringLiteral("删除"), QStringLiteral("7_modification"), 20,
         QStringLiteral("!explorerResourceIsRoot && explorerResourceMoveableToTrash == true"));
-    add(kDelete, QStringLiteral("永久删除"), QStringLiteral("7_modification"), 20,
+    add(QStringLiteral("deleteFile"), QStringLiteral("永久删除"), QStringLiteral("7_modification"), 20,
         QStringLiteral("!explorerResourceIsRoot && explorerResourceMoveableToTrash == false"));
 
     // editor/title/context（页签右键，对位 editor.contribution.ts:421-435 的
@@ -530,6 +569,56 @@ void FileActionsContribution::registerMenus()
     addEditorTitle(QStringLiteral("workbench.action.closeUnmodifiedEditors"), QStringLiteral("关闭已保存的编辑器"),
                    QStringLiteral("5_close"), 20);
 
+    // ---- 视图标题条（对位 explorerView.ts ViewTitle 导航组：New File(10)/New Folder(20)/
+    // Refresh(30)/Collapse(40)，图标 codicon new-file/new-folder/refresh/collapse-all，
+    // when = view == workbench.explorer.fileView；基准前两条 f1:false，后两条 f1:true）----
+    const QString explorerViewWhen = QStringLiteral("view == ") + fileExplorerViewId();
+    auto viewTitleAction = [&](const QString &id, const QString &title, const QString &icon, int order, bool f1) {
+        // 命令元数据：viewPane::titleActions 从 presentation 取 title/icon。
+        ci::CommandPresentation meta;
+        meta.id = id;
+        meta.title = title;
+        meta.icon = icon;
+        meta.provider = fileExplorerOwner();
+        (void)m_commands->addCommandPresentation(meta);
+        RibbonMenuItem item(id, QStringLiteral("navigation"), explorerViewWhen, QVariant(), order, fileExplorerOwner());
+        reg(m_menus->appendMenuItem(MenuId::viewTitle(), item));
+        // f1:true 的命令进命令面板（对位基准 registerAction2 f1）。
+        // presentation 已在上面登记（按 id 唯一），这里只补面板菜单条目。
+        if (f1)
+        {
+            RibbonMenuItem palette(id, QString(), QString(), QVariant(), 0, fileExplorerOwner());
+            reg(m_menus->appendMenuItem(MenuId::commandPalette(), palette));
+        }
+    };
+    viewTitleAction(QStringLiteral("workbench.files.action.createFileFromExplorer"), QStringLiteral("New File..."),
+                    QStringLiteral("new-file"), 10, false);
+    viewTitleAction(QStringLiteral("workbench.files.action.createFolderFromExplorer"), QStringLiteral("New Folder..."),
+                    QStringLiteral("new-folder"), 20, false);
+    viewTitleAction(QStringLiteral("workbench.files.action.refreshFilesExplorer"), QStringLiteral("Refresh Explorer"),
+                    QStringLiteral("refresh"), 30, true);
+    viewTitleAction(QStringLiteral("workbench.files.action.collapseExplorerFolders"),
+                    QStringLiteral("Collapse Folders in Explorer"), QStringLiteral("collapse-all"), 40, true);
+
+    // ---- 命令面板（对位基准 appendToCommandPalette，fileActions.contribution.ts:233-300；
+    // title/category 逐字；本仓已落地的命令才贡献，save/compare 系不造空壳）----
+    auto paletteEntry = [&](const QString &id, const QString &title, const QString &category) {
+        ci::CommandPresentation meta;
+        meta.id = id;
+        meta.title = title;
+        meta.category = category;
+        meta.provider = fileExplorerOwner();
+        (void)m_commands->addCommandPresentation(meta);
+        RibbonMenuItem item(id, QString(), QString(), QVariant(), 0, fileExplorerOwner());
+        reg(m_menus->appendMenuItem(MenuId::commandPalette(), item));
+    };
+    paletteEntry(QStringLiteral("explorer.newFile"), QStringLiteral("New File..."), QStringLiteral("File"));     // :283
+    paletteEntry(QStringLiteral("explorer.newFolder"), QStringLiteral("New Folder..."), QStringLiteral("File")); // :289
+    paletteEntry(QStringLiteral("copyFilePath"), QStringLiteral("Copy Path of Active File"),
+                 QStringLiteral("File")); // :233
+    paletteEntry(QStringLiteral("copyRelativeFilePath"), QStringLiteral("Copy Relative Path of Active File"),
+                 QStringLiteral("File")); // :238
+
     registerEditorContextMenus();
 }
 
@@ -546,17 +635,18 @@ void FileActionsContribution::registerEditorContextMenus()
     };
 
     // 撤销/重做（EditorAction 默认 EditorContext 组，对位 editorExtensions.ts:360-380 的默认 menuId）。
-    add(kEditorUndo, QStringLiteral("撤销"), QStringLiteral("1_undo"), 1, QString());
-    add(kEditorRedo, QStringLiteral("重做"), QStringLiteral("1_undo"), 2, QString());
+    add(QStringLiteral("undo"), QStringLiteral("撤销"), QStringLiteral("1_undo"), 1, QString());
+    add(QStringLiteral("redo"), QStringLiteral("重做"), QStringLiteral("1_undo"), 2, QString());
     // 剪切/复制/粘贴：group '9_cutcopypaste'（clipboard.ts:27），order 1/2/4，
     // Cut/Paste 带 writable 前置（clipboard.ts:63/135），本仓用 editorWritable 键承载。
-    add(kEditorCut, QStringLiteral("剪切"), QStringLiteral("9_cutcopypaste"), 1,
+    add(QStringLiteral("editor.action.clipboardCutAction"), QStringLiteral("剪切"), QStringLiteral("9_cutcopypaste"), 1,
         QStringLiteral("editorWritable == true"));
-    add(kEditorCopy, QStringLiteral("复制"), QStringLiteral("9_cutcopypaste"), 2, QString());
-    add(kEditorPaste, QStringLiteral("粘贴"), QStringLiteral("9_cutcopypaste"), 4,
-        QStringLiteral("editorWritable == true"));
+    add(QStringLiteral("editor.action.clipboardCopyAction"), QStringLiteral("复制"), QStringLiteral("9_cutcopypaste"),
+        2, QString());
+    add(QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("粘贴"), QStringLiteral("9_cutcopypaste"),
+        4, QStringLiteral("editorWritable == true"));
     // 全选（editorExtensions.ts:703，group '9_select'）。
-    add(kEditorSelectAll, QStringLiteral("全选"), QStringLiteral("9_select"), 1, QString());
+    add(QStringLiteral("editor.action.selectAll"), QStringLiteral("全选"), QStringLiteral("9_select"), 1, QString());
 }
 
 // ---- 辅助 ----
@@ -621,5 +711,43 @@ struct FileActionsRegistration
 };
 const FileActionsRegistration g_fileActionsRegistration;
 } // namespace
+
+// ---------------------------------------------------------------------------
+// 文件树键位表（对位基准 fileActions.contribution.ts 键位规则 + fileCommands.ts 的
+// Enter/Ctrl+Enter open 命令）：键 → 命令 id 纯映射，when 谓词由调用处（视图键位
+// 分发器）从 context key / QFileInfo 求值后以 ExplorerKeyState 传入。
+// ---------------------------------------------------------------------------
+QString explorerCommandForKey(const QKeyEvent &event, const ExplorerKeyState &state)
+{
+    // 基准条件总纲：键位规则全部要求 FilesExplorerFocus（列表有聚焦资源）。
+    if (!state.hasFocusPath)
+        return QString();
+
+    const Qt::KeyboardModifiers mods = event.modifiers();
+    const bool onlyShift = mods == Qt::ShiftModifier;
+    const bool onlyCtrl = mods == Qt::ControlModifier;
+
+    if (event.key() == Qt::Key_F2 && mods == Qt::NoModifier && !state.isRoot && state.writable)
+        return QStringLiteral("renameFile");
+    if (event.key() == Qt::Key_Delete && mods == Qt::NoModifier)
+        return state.trashable ? QStringLiteral("moveFileToTrash") : QStringLiteral("deleteFile");
+    if (event.key() == Qt::Key_Delete && onlyShift)
+        return QStringLiteral("deleteFile");
+    if (event.key() == Qt::Key_X && onlyCtrl && !state.isRoot && state.writable)
+        return QStringLiteral("filesExplorer.cut");
+    if (event.key() == Qt::Key_C && onlyCtrl && !state.isRoot)
+        return QStringLiteral("filesExplorer.copy");
+    if (event.key() == Qt::Key_V && onlyCtrl && state.writable)
+        return QStringLiteral("filesExplorer.paste");
+    if (event.key() == Qt::Key_Escape && mods == Qt::NoModifier && state.cut)
+        return QStringLiteral("filesExplorer.cancelCut");
+    if (event.key() == Qt::Key_Return && mods == Qt::NoModifier && !state.isFolder)
+        return QStringLiteral("explorer.openAndPassFocus");
+    if (event.key() == Qt::Key_Space && mods == Qt::NoModifier && !state.isFolder)
+        return QStringLiteral("filesExplorer.openFilePreserveFocus");
+    if (event.key() == Qt::Key_Return && onlyCtrl)
+        return QStringLiteral("explorer.openToSide");
+    return QString();
+}
 
 } // namespace nextpilot::plotscope::workbench::files

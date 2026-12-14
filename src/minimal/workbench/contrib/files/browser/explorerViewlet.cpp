@@ -2,6 +2,8 @@
 #include "platform/notification/common/notification.h"
 #include "explorerViewlet.h"
 #include "explorerFileContrib.h"
+#include "explorerModel.h"            // 自研文件树模型（排除表过滤 + 懒加载 + watcher）
+#include "fileActions.contribution.h" // 键位表纯函数（对位 fileActions.contribution.ts 键位规则）
 
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"
@@ -14,21 +16,37 @@
 
 #include "workbench/services/themes/browser/workbenchThemeService.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
-#include <QFileSystemModel>
-#include <QHeaderView>
-#include <QIdentityProxyModel>
+#include <QKeyEvent>
+#include <QPointer>
+#include <QSet>
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QPainter>
 
+#include <algorithm>
+#include <functional>
 #include <vector>
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QScrollBar>
 
 namespace nextpilot::plotscope::workbench::files {
+
+namespace {
+// 活动实例登记槽（refresh/collapse 命令的视图读回面；构造/析构维护）。
+QPointer<ExplorerViewPaneContainer> &activeViewSlot()
+{
+    static QPointer<ExplorerViewPaneContainer> instance;
+    return instance;
+}
+} // namespace
+
+ExplorerViewPaneContainer *activeExplorerView() { return activeViewSlot().data(); }
+
+void setActiveExplorerView(ExplorerViewPaneContainer *view) { activeViewSlot() = view; }
 
 namespace {
 
@@ -157,34 +175,22 @@ private:
 
     // 基准 CSS .monaco-list:hover 的进/出开关（整树显隐，与具体悬停行无关）。
     bool m_hoverActive = false;
-};
 
-// 文件树 Seti 图标（对位 VSCode getIconClasses → fileIconTheme 的 DecorationRole）：
-// QFileSystemModel 的原生 DecorationRole 走系统主题图标，不认 Seti；用 identity 代理只覆盖
-// 第 0 列的 DecorationRole，从 WorkbenchThemeService::fileIconFor 取 Seti 彩色图标（纯路径口径，
-// 与基准无 languageService 时一致）。目录不套文件图标，保留 QFileSystemModel 的目录图标。
-// 主题切换：fileIconFor 按 activeTheme 选 light/dark 资源，themeChanged 时发 dataChanged 让树重绘。
-class FileIconProxyModel final : public QIdentityProxyModel
-{
+protected:
+    // 文件树键位表（基准 fileActions.contribution.ts 键位规则）：映射交给容器装配的
+    // 分发器（闭包持有 proxy/model/context/commands），命中即消费事件，否则回落基类。
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (m_keyDispatcher && m_keyDispatcher(event))
+            return;
+        QTreeView::keyPressEvent(event);
+    }
+
 public:
-    explicit FileIconProxyModel(QObject *parent = nullptr) : QIdentityProxyModel(parent) {}
+    void setKeyDispatcher(std::function<bool(QKeyEvent *)> dispatcher) { m_keyDispatcher = std::move(dispatcher); }
 
-    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override
-    {
-        if (role == Qt::DecorationRole && index.isValid() && index.column() == 0)
-        {
-            const auto *fs = qobject_cast<const QFileSystemModel *>(sourceModel());
-            if (fs && !fs->isDir(index))
-                return WorkbenchThemeService::fileIconFor(fs->filePath(index));
-        }
-        return QIdentityProxyModel::data(index, role);
-    }
-
-    void refreshIcons()
-    {
-        if (rowCount() > 0)
-            Q_EMIT dataChanged(index(0, 0), index(rowCount() - 1, 0), {Qt::DecorationRole});
-    }
+private:
+    std::function<bool(QKeyEvent *)> m_keyDispatcher;
 };
 
 } // namespace
@@ -206,25 +212,56 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     }
     m_rootPath = rootInfo.isDir() ? rootInfo.absoluteFilePath() : QDir::currentPath();
 
-    m_model = new QFileSystemModel(this);
-    m_model->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot);
-    m_model->setRootPath(m_rootPath);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    m_layout = layout;
 
-    // Seti 文件图标代理：树显示 proxy 的装饰角色（彩色文件图标），数据/结构仍来自 m_model。
-    m_iconProxy = new FileIconProxyModel(this);
-    m_iconProxy->setSourceModel(m_model);
+    buildTree();
+
+    // 换肤时 Seti 文件图标与目录 codicon 都重取（对位基准文件图标主题跟随 color theme）。
+    if (auto *theme = m_workbench.themeManager())
+        connect(theme, &WorkbenchThemeService::themeChanged, this, [this]() { m_model->refreshIcons(); });
+
+    // 活动实例登记：refresh/collapse 命令经 activeExplorerView() 读回。
+    setActiveExplorerView(this);
+}
+
+ExplorerViewPaneContainer::~ExplorerViewPaneContainer()
+{
+    if (activeExplorerView() == this)
+        setActiveExplorerView(nullptr);
+}
+
+// 构建"模型 + 树"对象图并装入布局。初始化与 refreshTree 共用：模型为自研
+// ExplorerModel（QModelIndex 直接编码节点指针），refresh 走 refreshAll 重扫 +
+// 按路径恢复展开，无需整树重建（QFileSystemModel+QSFPM 时代的异步竞态不再存在，
+// 见 explorerModel.h 顶部裁决）。
+void ExplorerViewPaneContainer::buildTree()
+{
+    // 旧对象图立即删除（树在前，模型持有 QFileSystemWatcher 后删）。
+    // 本函数只在命令 handler/构造路径调用，调用点不重入事件循环，立即删除安全。
+    QTreeView *oldTree = m_tree;
+    ExplorerModel *oldModel = m_model;
+    m_tree = nullptr;
+    m_model = nullptr;
+    delete oldTree;
+    delete oldModel;
+
+    m_model = new ExplorerModel(this);
+    // dotfile 默认显示 + files.exclude 默认表过滤 + Seti 文件图标 / codicon 目录
+    // 两态都在模型内（对位基准 explorerViewer.ts FilesFilter + getIconClasses）。
+    m_model->setRootPath(m_rootPath);
 
     m_tree = new ExplorerTreeView(this);
     m_tree->setObjectName(QStringLiteral("fileExplorer.tree"));
-    m_tree->setModel(m_iconProxy);
-    m_tree->setRootIndex(m_iconProxy->mapFromSource(m_model->index(m_rootPath)));
+    m_model->setView(m_tree); // 目录图标两态读展开态
+    m_tree->setModel(m_model);
+    // 根层同步加载（fetchMore 对本地目录同步 readdir，populate 走规范的 begin/end）。
+    if (m_model->canFetchMore(QModelIndex()))
+        m_model->fetchMore(QModelIndex());
     m_tree->setHeaderHidden(true);
-    m_tree->setSortingEnabled(true);
-    m_tree->sortByColumn(0, Qt::AscendingOrder);
     m_tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
-    for (int column = 1; column < m_model->columnCount(); ++column)
-        m_tree->hideColumn(column);
 
     // 文件树右键 → explorer/context 菜单（Open With... 的入口）。
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -242,29 +279,106 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     m_tree->verticalScrollBar()->setStyleSheet(scrollStyle);
     m_tree->horizontalScrollBar()->setStyleSheet(scrollStyle);
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(m_tree);
+    if (m_layout)
+        m_layout->addWidget(m_tree);
 
-    connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex &proxyIndex) {
-        // 树显示的是 Seti 图标代理，业务 index 需映射回 QFileSystemModel。
-        const QModelIndex index = m_iconProxy->mapToSource(proxyIndex);
-        if (!index.isValid() || m_model->isDir(index))
+    connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex &index) {
+        if (!index.isValid() || m_model->fileInfo(index).isDir())
             return;
         openFile(m_model->filePath(index));
     });
 
-    // 换肤时 Seti 图标在 light/dark 资源间切换（对位基准文件图标主题跟随 color theme）。
-    if (auto *theme = m_workbench.themeManager())
-        connect(theme, &WorkbenchThemeService::themeChanged, this,
-                [this]() { static_cast<FileIconProxyModel *>(m_iconProxy)->refreshIcons(); });
+    // 目录图标两态：展开/收起后重绘该行（folder ↔ folder-opened）。
+    connect(m_tree, &QTreeView::expanded, this, [this](const QModelIndex &idx) { m_model->refreshIndex(idx); });
+    connect(m_tree, &QTreeView::collapsed, this, [this](const QModelIndex &idx) { m_model->refreshIndex(idx); });
+
+    // 文件树键位表（基准 fileActions.contribution.ts 键位规则）：分发器从 currentIndex
+    // 求值 when 谓词 + 把聚焦资源写入 context key（命令 handler 与右键菜单共用同一通道），
+    // 再按纯函数映射执行命令；未命中回落 QTreeView 默认行为。
+    static_cast<ExplorerTreeView *>(m_tree)->setKeyDispatcher([this](QKeyEvent *event) {
+        const QModelIndex index = m_tree->currentIndex();
+        if (!index.isValid())
+            return false;
+        const QFileInfo info(m_model->filePath(index));
+        ExplorerKeyState state;
+        state.hasFocusPath = true;
+        state.isRoot = info.absoluteFilePath() == m_rootPath;
+        state.isFolder = info.isDir();
+        state.writable = info.isWritable();
+        state.trashable = state.writable; // 与右键菜单同口径（explorerResourceMoveableToTrash）
+        auto &ctx = commands::contextKeyService();
+        state.cut = ctx.getValue(QStringLiteral("explorerResourceCut")).toBool();
+        const QString command = explorerCommandForKey(*event, state);
+        if (command.isEmpty())
+            return false;
+        // 聚焦资源写入 context keys（对位基准命令 handler 经 getMultiSelectedResources
+        // 从列表焦点取 resource；本仓 handler 从 context key 读）。
+        setFocusContextKeys(info);
+        QString error;
+        (void)commands::commandsRegistry().executeById(command, QVariantMap(), &error);
+        return true;
+    });
+}
+
+void ExplorerViewPaneContainer::setFocusContextKeys(const QFileInfo &info) const
+{
+    const bool isFile = info.isFile();
+    const bool isFolder = info.isDir();
+    const bool isRoot = info.absoluteFilePath() == m_rootPath;
+    const bool writable = info.isWritable();
+    auto &ctx = commands::contextKeyService();
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceFocused"), info.absoluteFilePath());
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceAvailableEditorIds"), isFile);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceIsFolder"), isFolder);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceIsRoot"), isRoot);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceReadonly"), !writable);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceMoveableToTrash"), writable);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceRoot"), m_rootPath);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("resourceFocused"), info.absoluteFilePath());
+}
+
+void ExplorerViewPaneContainer::refreshTree()
+{
+    if (!m_tree || !m_model)
+        return;
+    // 记录旧展开集（绝对路径；对位基准 explorerService.refresh 的展开保持语义）。
+    QSet<QString> expanded;
+    const std::function<void(const QModelIndex &)> collect = [&](const QModelIndex &parent) {
+        for (int r = 0; r < m_model->rowCount(parent); ++r)
+        {
+            const QModelIndex idx = m_model->index(r, 0, parent);
+            if (m_tree->isExpanded(idx))
+                expanded.insert(m_model->filePath(idx));
+            collect(idx);
+        }
+    };
+    collect(QModelIndex());
+
+    // 模型强制重扫全部已加载节点（外部新增/删除重新可见；同步执行，无异步竞态）。
+    m_model->refreshAll();
+
+    // 按旧展开集恢复（自研模型同步 readdir：indexForPath 即取即用；父目录须先于
+    // 子目录展开，按路径长度升序保证）。
+    QList<QString> paths = expanded.values();
+    std::sort(paths.begin(), paths.end(), [](const QString &a, const QString &b) { return a.length() < b.length(); });
+    for (const QString &path : paths)
+    {
+        const QModelIndex idx = m_model->indexForPath(path);
+        if (idx.isValid())
+            m_tree->expand(idx);
+    }
+}
+
+void ExplorerViewPaneContainer::collapseAll()
+{
+    if (m_tree)
+        m_tree->collapseAll();
 }
 
 void ExplorerViewPaneContainer::onCustomContextMenu(const QPoint &pos)
 {
     // 对位基准 fileActions.contribution.ts：文件树右键按 explorer/context（不透明 MenuId）渲染。
-    const QModelIndex proxyIndex = m_tree->indexAt(pos);
-    const QModelIndex index = m_iconProxy->mapToSource(proxyIndex);
+    const QModelIndex index = m_tree->indexAt(pos);
     const QString path = index.isValid() ? m_model->filePath(index) : QString();
     auto &ctx = commands::contextKeyService();
     // 绑定上下文键（对位基准 files.ts:44-55 的 Explorer*Context，逐字照抄键名）。

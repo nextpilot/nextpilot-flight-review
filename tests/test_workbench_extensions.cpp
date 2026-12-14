@@ -30,6 +30,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 
 #include "doctest_compat.h"
 
@@ -308,11 +309,15 @@ TEST_CASE("test workbench extensions")
                                       [](const instantiation::ServicesAccessor &) { return new PhaseProbe(); }));
     auto menuRegistry = &nextpilot::plotscope::workbench::menuRegistry();
     CHECK(menuRegistry != nullptr);
+    // E2 起 view/title 有内置标题条条目（explorer 标题条，fileActions.contribution 注册），
+    // 扩展断言按 owner 过滤，不假设内置条目数量。
     const auto menuItems = menuRegistry->getMenuItems(QStringLiteral("view/title"));
-    CHECK(menuItems.size() == 1);
-    CHECK(menuItems.first().owner == viewDesc.identifier);
-    CHECK(menuItems.first().label == QStringLiteral("测试菜单"));
-    CHECK(menuItems.first().icon == QStringLiteral("play"));
+    const auto ownedByExt = [&](const auto &m) { return m.owner == viewDesc.identifier; };
+    CHECK(std::any_of(menuItems.cbegin(), menuItems.cend(), ownedByExt));
+    const auto extItem = std::find_if(menuItems.cbegin(), menuItems.cend(), ownedByExt);
+    REQUIRE(extItem != menuItems.cend());
+    CHECK(extItem->label == QStringLiteral("测试菜单"));
+    CHECK(extItem->icon == QStringLiteral("play"));
     const auto titleActions = window->viewPane()->titleActions(window, QStringLiteral("test.view"));
     CHECK(titleActions.size() == 1);
     CHECK(titleActions.first()->text() == QStringLiteral("测试菜单"));
@@ -419,7 +424,9 @@ TEST_CASE("test workbench extensions")
     QCoreApplication::processEvents();
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     CHECK(openedViewGuard.isNull());
-    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    // 扩展卸载后 view/title 只剩内置条目（扩展登记项被回收）。
+    const auto remainingItems = menuRegistry->getMenuItems(QStringLiteral("view/title"));
+    CHECK(std::none_of(remainingItems.cbegin(), remainingItems.cend(), ownedByExt));
     // 扩展卸载后不残留"归属该扩展"的状态栏项。内核常驻项（editorStatus/notificationsStatus/
     // accessibilityStatus，extensionId 为 module 或空）不属于测试扩展，卸载不应连带撤掉。
     for (const auto &spec : window->statusbarService().specs())
@@ -433,17 +440,21 @@ TEST_CASE("test workbench extensions")
     CHECK(reactivated.isEmpty());
     CHECK(window->extensionService()->isActivated(viewDesc.identifier));
     CHECK(window->viewsRegistry()->viewsIn(viewContainer.id).size() == 1);
-    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == 1);
+    CHECK(std::any_of(menuRegistry->getMenuItems(QStringLiteral("view/title")).cbegin(),
+                      menuRegistry->getMenuItems(QStringLiteral("view/title")).cend(), ownedByExt));
     CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) == QColor(QStringLiteral("#123456")));
     CHECK(window->extensionService()->deactivateExtension(viewDesc.identifier));
     CHECK(window->viewsRegistry()->viewsIn(viewContainer.id).isEmpty());
-    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    const auto remainingAfter = menuRegistry->getMenuItems(QStringLiteral("view/title"));
+    CHECK(std::none_of(remainingAfter.cbegin(), remainingAfter.cend(), ownedByExt));
 
     // activateByEvent 也命中了 test.config 的 "*" 事件；再次卸掉，保持后续配置计数不变。
     CHECK(window->extensionService()->deactivateExtension(QStringLiteral("test.config")));
     CHECK(configSpecs->configurations().size() == configCount - 1);
 
     // 未激活扩展同样在登记时挂载声明；卸载必须无条件回收，不能走激活态 early-return。
+    // E2 起 view/title 有内置条目：用动态基线断言登记/回收的增量。
+    const int viewTitleBase = menuRegistry->getMenuItems(QStringLiteral("view/title")).size();
     IExtensionDescription unactivatedDesc;
     unactivatedDesc.identifier = QStringLiteral("test.unactivated");
     unactivatedDesc.activationEvents = {QStringLiteral("onCommand:test.never")};
@@ -474,11 +485,11 @@ TEST_CASE("test workbench extensions")
                                       [](const instantiation::ServicesAccessor &) { return new PhaseProbe(); }));
     CHECK(!window->extensionService()->isActivated(unactivatedDesc.identifier));
     CHECK(window->viewsRegistry()->viewsIn(unactivatedContainer.id).size() == 1);
-    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == 1);
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == viewTitleBase + 1);
     CHECK(configSpecs->configurations().size() == configCount);
     CHECK(!window->extensionService()->deactivateExtension(unactivatedDesc.identifier));
     CHECK(window->viewsRegistry()->viewsIn(unactivatedContainer.id).isEmpty());
-    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).isEmpty());
+    CHECK(menuRegistry->getMenuItems(QStringLiteral("view/title")).size() == viewTitleBase);
     CHECK(configSpecs->configurations().size() == configCount - 1);
 
     // views.when 在消费点求值：false 不显示；unregister 彻底移除登记，
