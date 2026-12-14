@@ -319,6 +319,260 @@ TEST_CASE("statusbar-contrib: F16 status.problems 问题计数逐字对齐并随
     MarkerService::instance().clear();
 }
 
+TEST_CASE("statusbar-contrib: W57 条目文案变长后重新排布，几何不相交")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    statusbar::StatusbarService service;
+    workbench::StatusbarPart part;
+    QStatusBar bar;
+    part.attach(&bar);
+    bar.resize(1040, 26);
+    part.watch(&service);
+
+    // 实机左组三条：就绪消息 + 数据集计数 + 问题计数。计数初值短，运行中会变长。
+    workbench::IStatusbarEntry dataset;
+    dataset.name = QStringLiteral("Dataset Count");
+    dataset.text = QStringLiteral("数据集: 0");
+    service.addEntry(dataset, QStringLiteral("data.dataset.count"), workbench::StatusbarAlignment::LEFT, 10);
+
+    workbench::IStatusbarEntry problems;
+    problems.name = QStringLiteral("Problems");
+    problems.text = QStringLiteral("⚠ 0");
+    service.addEntry(problems, QStringLiteral("status.problems"), workbench::StatusbarAlignment::LEFT, 20);
+
+    // 空文案条目：不占位，也不许留在默认几何上挡其他条目。
+    workbench::IStatusbarEntry progress;
+    progress.name = QStringLiteral("Load Progress");
+    progress.text = QString();
+    service.addEntry(progress, QStringLiteral("data.load.progress"), workbench::StatusbarAlignment::LEFT, 15);
+
+    part.showMessage(QStringLiteral("就绪"));
+    bar.show();
+    app.processEvents();
+
+    const QStringList names{QStringLiteral("status.message"), QStringLiteral("status.item.data.dataset.count"),
+                            QStringLiteral("status.item.status.problems")};
+    auto rectOf = [&bar](const QString &name) {
+        auto *label = bar.findChild<QLabel *>(name);
+        REQUIRE(label != nullptr);
+        return label->geometry();
+    };
+    auto allDisjoint = [](const QVector<QRect> &rects) {
+        for (int i = 0; i < rects.size(); ++i)
+            for (int j = i + 1; j < rects.size(); ++j)
+                if (rects.at(i).intersects(rects.at(j)))
+                    return false;
+        return true;
+    };
+    auto snapshot = [&]() {
+        QVector<QRect> rects;
+        for (const QString &name : names)
+            rects.append(rectOf(name));
+        return rects;
+    };
+
+    CHECK(allDisjoint(snapshot()));
+    // 空文案条目必须已隐藏：否则它会停在 (0,0) 的默认几何上盖住左组。
+    auto *progressLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.data.load.progress"));
+    REQUIRE(progressLabel != nullptr);
+    CHECK(progressLabel->isHidden());
+
+    // 复现路径：条目文案变长（计数从 0 变成 0 × 0、问题数从 0 变成 12）。
+    // QStatusBar/module 的条目几何不会因内容变化自动重算，必须由 Part 在 syncItem 内同步重排；
+    // 这里刻意不跑事件循环，验证「更新即生效」。
+    service.updateStatus(QStringLiteral("data.dataset.count"), QStringLiteral("数据集: 0 × 0 × 0"));
+    service.updateStatus(QStringLiteral("status.problems"), QStringLiteral("⚠ 12 ✕ 3"));
+
+    const QVector<QRect> grown = snapshot();
+    auto *datasetLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.data.dataset.count"));
+    REQUIRE(datasetLabel != nullptr);
+    auto *problemsLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.status.problems"));
+    REQUIRE(problemsLabel != nullptr);
+    CHECK(grown.at(1).width() >= datasetLabel->sizeHint().width());
+    CHECK(allDisjoint(grown));
+    CHECK(grown.at(2).width() >= problemsLabel->sizeHint().width());
+
+    app.processEvents();
+    CHECK(allDisjoint(snapshot()));
+}
+
+TEST_CASE("statusbar-contrib: W57 连续两轮条目收缩再回填，几何不累积漂移")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    statusbar::StatusbarService service;
+    workbench::StatusbarPart part;
+    QStatusBar bar;
+    part.attach(&bar);
+    bar.resize(1040, 26);
+    part.watch(&service);
+
+    workbench::IStatusbarEntry dataset;
+    dataset.name = QStringLiteral("Dataset Count");
+    dataset.text = QStringLiteral("数据集: 0 × 0");
+    service.addEntry(dataset, QStringLiteral("data.dataset.count"), workbench::StatusbarAlignment::LEFT, 10);
+
+    workbench::IStatusbarEntry problems;
+    problems.name = QStringLiteral("Problems");
+    problems.text = QStringLiteral("⚠ 12");
+    service.addEntry(problems, QStringLiteral("status.problems"), workbench::StatusbarAlignment::LEFT, 20);
+
+    part.showMessage(QStringLiteral("就绪"));
+    bar.show();
+    app.processEvents();
+
+    const QStringList names{QStringLiteral("status.message"), QStringLiteral("status.item.data.dataset.count"),
+                            QStringLiteral("status.item.status.problems")};
+    auto snapshot = [&bar, &names]() {
+        QVector<QRect> rects;
+        for (const QString &name : names)
+        {
+            auto *label = bar.findChild<QLabel *>(name);
+            REQUIRE(label != nullptr);
+            rects.append(label->geometry());
+        }
+        return rects;
+    };
+    // 同 VSCode 语义：关编辑器 = 消息清空 + 条目文案回落；再开 = 消息恢复 + 条目文案变长。
+    auto shrink = [&]() {
+        part.clearMessage();
+        service.updateStatus(QStringLiteral("data.dataset.count"), QStringLiteral("数据集: 0"));
+        service.updateStatus(QStringLiteral("status.problems"), QStringLiteral("⚠ 0"));
+    };
+    auto regrow = [&]() {
+        part.showMessage(QStringLiteral("就绪"));
+        service.updateStatus(QStringLiteral("data.dataset.count"), QStringLiteral("数据集: 0 × 0"));
+        service.updateStatus(QStringLiteral("status.problems"), QStringLiteral("⚠ 12"));
+    };
+
+    const QVector<QRect> startup = snapshot();
+
+    shrink();
+    app.processEvents();
+    const QVector<QRect> round1Shrunk = snapshot();
+    regrow();
+    app.processEvents();
+    const QVector<QRect> round1Grown = snapshot();
+
+    shrink();
+    app.processEvents();
+    const QVector<QRect> round2Shrunk = snapshot();
+    regrow();
+    app.processEvents();
+    const QVector<QRect> round2Grown = snapshot();
+
+    // 第二轮必须与第一轮逐条同几何：既无累积漂移，也不因反复重建改变顺序。
+    REQUIRE(round1Grown.size() == round2Grown.size());
+    for (int i = 0; i < round1Grown.size(); ++i)
+        CHECK(round1Grown.at(i) == round2Grown.at(i));
+    for (int i = 0; i < round1Shrunk.size(); ++i)
+        CHECK(round1Shrunk.at(i) == round2Shrunk.at(i));
+    // 回到展开态时应与启动态一致（消息/条目文案相同）。
+    for (int i = 0; i < startup.size(); ++i)
+        CHECK(startup.at(i) == round2Grown.at(i));
+}
+
+TEST_CASE("statusbar-contrib: W57 显式隐藏的条目不在 (0,0) 占位")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    statusbar::StatusbarService service;
+    workbench::StatusbarPart part;
+    QStatusBar bar;
+    part.attach(&bar);
+    bar.resize(1040, 26);
+    part.watch(&service);
+
+    workbench::IStatusbarEntry progress;
+    progress.name = QStringLiteral("Load Progress");
+    progress.text = QStringLiteral("加载中…");
+    service.addEntry(progress, QStringLiteral("data.load.progress"), workbench::StatusbarAlignment::LEFT, 10);
+
+    workbench::IStatusbarEntry problems;
+    problems.name = QStringLiteral("Problems");
+    problems.text = QStringLiteral("⚠ 0");
+    service.addEntry(problems, QStringLiteral("status.problems"), workbench::StatusbarAlignment::LEFT, 20);
+
+    part.showMessage(QStringLiteral("就绪"));
+    bar.show();
+    app.processEvents();
+
+    auto *progressLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.data.load.progress"));
+    auto *problemsLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.status.problems"));
+    REQUIRE(progressLabel != nullptr);
+    REQUIRE(problemsLabel != nullptr);
+    CHECK(problemsLabel->isVisible());
+
+    // updateEntryVisibility(false) 是可见性关闭，不是空文案；同样不许留可见占位部件。
+    service.updateEntryVisibility(QStringLiteral("data.load.progress"), false);
+    app.processEvents();
+    auto *hiddenProgress = bar.findChild<QLabel *>(QStringLiteral("status.item.data.load.progress"));
+    if (hiddenProgress)
+        CHECK(!hiddenProgress->isVisible());
+    CHECK(problemsLabel->isVisible());
+
+    service.updateEntryVisibility(QStringLiteral("data.load.progress"), true);
+    app.processEvents();
+    // 重登记会新建同名条目，旧部件在 deleteLater 队列里；只认可见的那个。
+    bool visibleProgress = false;
+    for (QLabel *label : bar.findChildren<QLabel *>(QStringLiteral("status.item.data.load.progress")))
+        visibleProgress = visibleProgress || label->isVisible();
+    CHECK(visibleProgress);
+}
+
+TEST_CASE("statusbar-contrib: W57 条目刷新不夺走状态栏内焦点")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    statusbar::StatusbarService service;
+    workbench::StatusbarPart part;
+    QStatusBar bar;
+    part.attach(&bar);
+    bar.resize(1040, 26);
+    part.watch(&service);
+
+    workbench::IStatusbarEntry dataset;
+    dataset.name = QStringLiteral("Dataset Count");
+    dataset.text = QStringLiteral("数据集: 0");
+    service.addEntry(dataset, QStringLiteral("data.dataset.count"), workbench::StatusbarAlignment::LEFT, 10);
+
+    workbench::IStatusbarEntry problems;
+    problems.name = QStringLiteral("Problems");
+    problems.text = QStringLiteral("⚠ 0");
+    service.addEntry(problems, QStringLiteral("status.problems"), workbench::StatusbarAlignment::LEFT, 20);
+
+    part.showMessage(QStringLiteral("就绪"));
+    bar.show();
+    bar.activateWindow();
+    bar.setFocus();
+    app.processEvents();
+
+    // 焦点家族要求条目可聚焦（statusbarItem.ts:90-105）：把焦点放到左组末项，再让前项文案变长触发重排。
+    auto *problemsLabel = bar.findChild<QLabel *>(QStringLiteral("status.item.status.problems"));
+    REQUIRE(problemsLabel != nullptr);
+    problemsLabel->setFocus(Qt::OtherFocusReason);
+    app.processEvents();
+    REQUIRE(problemsLabel->hasFocus());
+
+    service.updateStatus(QStringLiteral("data.dataset.count"), QStringLiteral("数据集: 0 × 0 × 0"));
+    app.processEvents();
+    REQUIRE(problemsLabel->hasFocus());
+    CHECK(part.isEntryFocused());
+}
+
 TEST_CASE("statusbar-contrib: U5 通知中心免打扰开关与通知设置入口")
 {
     static char _arg0[] = "test";

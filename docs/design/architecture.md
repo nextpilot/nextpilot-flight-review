@@ -677,6 +677,15 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 结构性差异（非缺契约）：codicon `$(bell)` 在 QLabel 无解析，降级为 Unicode 铃铛；
 `Promise<boolean>`/浏览器 `matchMedia` 无对位，改同步 bool + 宿主注入系统偏好。
 
+状态栏条目排布也是结构性差异（非缺契约）：基准 `statusbarItem.ts` 就地更新文本、由 flex 自动重排、
+节点不重建；本仓单 `QStatusBar` 只在条目增删时 `reformat`，故 `StatusbarPart::relayout()` 采
+「摘除全部条目 → 按 side/priority 重加」触发重算，语义仍是「条目内容变化即重新布局」。重建的两条约束：
+
+- 不可见条目（`updateEntryVisibility` / `contributes.when`）与空文案无图标条目必须显式 `hide()`：
+  `QStatusBar::removeWidget` 只对已登记 item 生效并隐藏它，从未登记的部件会停在 `(0,0)` 可见，
+  压住相邻条目。
+- 重建按 `objectName` 记下并还原条目焦点，避免光标行列等条目刷新时打断状态栏内的键盘导航。
+
 #### 5.3a″ 空组水印：关掉最后一个编辑器后的中央区
 
 对位 `EditorGroupWatermark`（`vs/workbench/browser/parts/editor/editorGroupWatermark.ts`）：

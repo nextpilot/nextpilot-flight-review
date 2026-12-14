@@ -118,6 +118,9 @@ void StatusbarPart::syncItem(const QString &id)
     StatusbarEntryLabel *label = m_labels.value(id, nullptr);
     if (!label || !m_service)
         return;
+    // 文案/图标变化会改变 sizeHint，而 QStatusBar 只在 item 增删时重算条目几何
+    // （QStatusBarPrivate::reformat），不重排就会让变长的条目盖住相邻条目（W57）。
+    const QSize before = label->sizeHint();
     // 内容按 overrideEntry 解析后呈现（vs/workbench/browser/parts/statusbar/statusbarPart.ts:271）。
     const workbench::IStatusbarEntry resolved = m_service->resolvedEntry(id);
     // 图标按基准内嵌在 text 的 `$(id)` 中（vs/workbench/services/statusbar/browser/statusbar.ts:147）；解析成 SVG（Qt 平台特例），
@@ -144,6 +147,10 @@ void StatusbarPart::syncItem(const QString &id)
     {
         label->setActivation(nullptr);
     }
+
+    // 尺寸变了就让 QStatusBar 重算一次条目几何（对位基准：条目内容变化即重新布局）。
+    if (label->sizeHint() != before)
+        relayout();
 }
 
 bool StatusbarPart::specVisible(const workbench::ContributedStatus &spec) const
@@ -185,6 +192,10 @@ void StatusbarPart::relayout()
     // 先移除全部再按序加回，项数很少（≈4），重建成本可忽略。
     if (!m_bar || !m_service)
         return;
+    // 全量重建会摘除并隐藏全部条目，聚焦中的条目随之丢焦点（Qt 把焦点退回窗口），
+    // 光标行列等条目刷新就会打断状态栏内的键盘导航。按 objectName 记下原焦点，末尾还原。
+    const QWidget *focused = m_bar->focusWidget();
+    const QString focusedName = focused ? focused->objectName() : QString();
     for (QLabel *label : m_labels)
         m_bar->removeWidget(label);
     if (m_messageLabel)
@@ -193,15 +204,24 @@ void StatusbarPart::relayout()
     QList<QLabel *> right;
     for (const workbench::ContributedStatus &spec : m_service->specs())
     {
-        if (!specVisible(spec))
-            continue;
         QLabel *label = m_labels.value(spec.id, nullptr);
         if (!label)
             continue;
-        // 空文案且无图标的条目不占位：进度类条目空闲时按空文本表达「无内容」
-        // （VSCode 同语义）。铃铛这类纯图标项 text 为空但必须有位，不能一起跳过。
-        if (label->text().isEmpty() && label->pixmap(Qt::ReturnByValue).isNull())
+        // 可见性（updateEntryVisibility / contributes.when）关掉的条目必须显式隐藏：
+        // removeWidget 对从未登记过 item 的部件不生效，部件会停在 (0,0) 可见并盖住相邻条目。
+        if (!specVisible(spec))
+        {
+            label->hide();
             continue;
+        }
+        // 空文案且无图标的条目不占位：进度类条目空闲时按空文本表达「无内容」
+        // （VSCode 同语义；statusbarItem.ts update() 空 text 即 hide(labelContainer)）。
+        // 铃铛这类纯图标项 text 为空但必须有位，不能一起跳过。同上，跳过前显式 hide。
+        if (label->text().isEmpty() && label->pixmap(Qt::ReturnByValue).isNull())
+        {
+            label->hide();
+            continue;
+        }
         (spec.alignment == workbench::StatusbarAlignment::LEFT ? left : right).append(label);
     }
     auto priorityOf = [this](const QLabel *label) {
@@ -228,6 +248,10 @@ void StatusbarPart::relayout()
         m_bar->addWidget(m_messageLabel, 0);
         m_messageLabel->show();
     }
+    else if (m_messageLabel)
+    {
+        m_messageLabel->hide(); // 同上：无消息时不留占位部件
+    }
     for (QLabel *label : left)
     {
         m_bar->addWidget(label, 0);
@@ -237,6 +261,13 @@ void StatusbarPart::relayout()
     {
         m_bar->addPermanentWidget(label, 0);
         label->show();
+    }
+    // 还原重建前的条目焦点；条目本轮不可见时不抢焦点（焦点留在原处由 Qt 处理）。
+    if (!focusedName.isEmpty())
+    {
+        auto *label = m_bar->findChild<QLabel *>(focusedName);
+        if (label && label->isVisible() && m_bar->isVisible())
+            label->setFocus(Qt::OtherFocusReason);
     }
 }
 
