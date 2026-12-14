@@ -49,6 +49,12 @@ struct IEditorPaneDescriptor
     virtual bool describes(const QString &paneId) const = 0;
     // 创建视图（对位基准 descriptor.instantiate(instantiationService, group)，本仓以工厂 + 打开上下文承载）。
     virtual QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref) const = 0;
+    // 带 typed input 的创建（对位基准 setInput(editor)：pane 从 input.resolve() 取模型）。
+    // 默认回退到两参版本，兼容不关心 input 的 pane（以及历史测试工厂）。
+    virtual QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref, const EditorInputPtr &) const
+    {
+        return instantiate(parent, ref);
+    }
 };
 
 // 对位基准 EditorPaneDescriptor（editor.ts:51-87）：延迟创建的轻量 descriptor。
@@ -56,13 +62,25 @@ struct IEditorPaneDescriptor
 class EditorPaneDescriptor final : public IEditorPaneDescriptor
 {
 public:
-    // 工厂携带打开上下文（对位基准 instantiate 的 group + input；本仓以 IResourceEditorInput 承载）。
-    using Factory = std::function<QWidget *(QWidget *parent, const IResourceEditorInput &ref)>;
+    // 工厂携带打开上下文（对位基准 instantiate 的 group + input；本仓以 IResourceEditorInput + typed input 承载）。
+    // 第三参 input 对位基准 setInput(editor)：pane 从 input.resolve() 取真实模型。
+    using Factory =
+        std::function<QWidget *(QWidget *parent, const IResourceEditorInput &ref, const EditorInputPtr &input)>;
 
     static std::shared_ptr<EditorPaneDescriptor> create(const QString &typeId, const QString &name, Factory factory)
     {
         // 私有构造：用 new 而非 make_shared（后者在 std 内部构造，无法访问私有 ctor）。
         return std::shared_ptr<EditorPaneDescriptor>(new EditorPaneDescriptor(typeId, name, std::move(factory)));
+    }
+
+    // 两参工厂兼容重载：不关心 typed input 的 pane（含历史测试工厂）忽略第三参。
+    using SimpleFactory = std::function<QWidget *(QWidget *parent, const IResourceEditorInput &ref)>;
+    static std::shared_ptr<EditorPaneDescriptor> create(const QString &typeId, const QString &name,
+                                                        SimpleFactory factory)
+    {
+        return create(typeId, name,
+                      [factory = std::move(factory)](QWidget *parent, const IResourceEditorInput &ref,
+                                                     const EditorInputPtr &) { return factory(parent, ref); });
     }
 
     QString typeId() const override { return m_typeId; }
@@ -71,7 +89,11 @@ public:
 
     QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref) const override
     {
-        return m_factory ? m_factory(parent, ref) : nullptr;
+        return instantiate(parent, ref, nullptr);
+    }
+    QWidget *instantiate(QWidget *parent, const IResourceEditorInput &ref, const EditorInputPtr &input) const override
+    {
+        return m_factory ? m_factory(parent, ref, input) : nullptr;
     }
 
 private:

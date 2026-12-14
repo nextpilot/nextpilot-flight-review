@@ -39,6 +39,7 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "workbench/common/editor/editorInput.h"
+#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 #include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
 #include "workbench/contrib/preferences/browser/settingsTreeModel.h"
 
@@ -66,9 +67,14 @@ class SettingsEditorWidget : public QWidget
 {
     Q_OBJECT
 public:
+    // 主构造：从 typed input 的 resolve() 拿到真实模型（对位基准 SettingsEditor2.setInput → model）。
+    explicit SettingsEditorWidget(std::shared_ptr<Settings2EditorModel> model, QWidget *parent = nullptr);
+    // 兼容构造：直接持服务（供不经过 editor 打开路径的测试/独立用法），内部建一个自有模型。
     explicit SettingsEditorWidget(IConfigurationService &svc, QWidget *parent = nullptr);
     ~SettingsEditorWidget() override;
     void setResource(const IResourceEditorInput &ref) { m_ref = ref; }
+    // 当前视图绑定的真实模型（对位基准 defaultSettingsEditorModel），供测试断言数据经模型流转。
+    std::shared_ptr<Settings2EditorModel> model() const { return m_editorModel; }
 
     // ---- 测试驱动面 ----
     void setSearch(const QString &text);
@@ -153,7 +159,10 @@ private:
     bool isExplicitlySet(const QString &key) const;
     QString firstSetLayer(const QString &key) const;
 
+    std::shared_ptr<Settings2EditorModel> m_editorModel; // 对位基准 defaultSettingsEditorModel（数据模型）
     IConfigurationService *m_svc = nullptr;
+    // 对位基准 SettingsEditor2 订阅 model.onDidChangeGroups → 重建分组。
+    std::unique_ptr<base::IDisposable> m_groupsChangedSub;
     // W53-E：订阅配置全量重载（settings.json 外部编辑保存后 reload），刷新生效值。
     std::unique_ptr<base::IDisposable> m_configChangeSub;
     QHash<QString, QString> m_ownerTitleByKey;

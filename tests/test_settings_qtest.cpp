@@ -34,6 +34,7 @@ private slots:
     void virtualizedInstances();            // W53-F：实例行数随过滤可见行变化，非配置总数
     void searchReusesRowWidgets();          // W53-F：搜索不整表重建，仍可见的行控件被复用
     void editorPaneIdentity();              // W53-G：settings2 在 EditorPane 面、不在 customEditor 面
+    void settingsViewUsesRealModel();       // Settings2EditorModel 真模型：输入 resolve → 视图数据经模型
 };
 
 static product::IProductConfiguration testProduct()
@@ -305,6 +306,28 @@ void SettingsEntryQTest::editorPaneIdentity()
     auto *editors = workbench.editorService();
     QVERIFY(editors != nullptr);
     QVERIFY(editors->providerFor(vt) == nullptr); // 不在 CustomTextEditorProvider 注册面
+    workbench.close();
+}
+
+void SettingsEntryQTest::settingsViewUsesRealModel()
+{
+    // 真实命令打开设置页 → 视图从 typed input.resolve() 拿到真实 Settings2EditorModel。
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Workbench workbench(testProduct(), dir.filePath(QStringLiteral("settings.json")));
+    workbench.startup();
+
+    QString error;
+    QVERIFY(workbench.invokeCommand(QStringLiteral("workbench.action.openSettings"), &error));
+    auto *widget = qobject_cast<settings::SettingsEditorWidget *>(workbench.editorPart()->widgets().first());
+    QVERIFY(widget != nullptr);
+
+    // 视图绑定的模型非空，且数据源是可用的配置服务、分组数据非空（数据经模型读回）。
+    auto model = widget->model();
+    QVERIFY(model != nullptr);
+    QVERIFY(!model->isDisposed());
+    QVERIFY(model->settingsGroups().size() > 0);
+
     workbench.close();
 }
 

@@ -83,7 +83,14 @@ TEST_CASE("editorPane.lookupByTypedInput")
     auto d = reg.registerEditorPane(desc, {SettingsEditor2Input::ID()});
     REQUIRE(d != nullptr);
 
-    auto input = std::make_shared<SettingsEditor2Input>();
+    // registry 按 input.typeId 反查（对位基准按构造器类反查）；用一个同 typeId 的替身即可，
+    // 无需真实 model（model 契约另由 test_settings_editor_input 覆盖）。
+    struct SettingsInputStub final : EditorInput
+    {
+        QString typeId() const override { return SettingsEditor2Input::ID(); }
+        IResourceEditorInput resource() const override { return {}; }
+    };
+    auto input = std::make_shared<SettingsInputStub>();
     CHECK(reg.getEditorPane(input) == desc); // 按 typed input 反查命中
     CHECK(reg.getEditorPane(nullptr) == nullptr);
 

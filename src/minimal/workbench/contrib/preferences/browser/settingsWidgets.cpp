@@ -95,8 +95,8 @@ SettingsEditorWidget::ParsedQuery SettingsEditorWidget::parseSearchQuery(const Q
     return parseSettingsQuery(raw);
 }
 
-SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
-    : QWidget(parent), m_svc(&svc)
+SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<Settings2EditorModel> model, QWidget *parent)
+    : QWidget(parent), m_editorModel(std::move(model)), m_svc(&m_editorModel->configurationService())
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(8, 8, 8, 8);
@@ -224,11 +224,26 @@ SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidg
     rebuild();
     rebuildJson();
 
+    // 对位基准 SettingsEditor2：订阅 model.onDidChangeGroups → 分组数据变化时重建。
+    m_groupsChangedSub = m_editorModel->onDidChangeGroups([this]() { refresh(); });
     // W53-E：订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
     m_configChangeSub = m_svc->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) { refresh(); });
 }
 
-SettingsEditorWidget::~SettingsEditorWidget() = default;
+SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
+    : SettingsEditorWidget(std::make_shared<Settings2EditorModel>(svc), parent)
+{
+}
+
+SettingsEditorWidget::~SettingsEditorWidget()
+{
+    // IDisposable 须显式 dispose()：unique_ptr 析构不会调用订阅的 dispose，
+    // 否则 widget 销毁后配置变更回调仍引用 this（悬挂）。
+    if (m_groupsChangedSub)
+        m_groupsChangedSub->dispose();
+    if (m_configChangeSub)
+        m_configChangeSub->dispose();
+}
 
 void SettingsEditorWidget::buildToc()
 {
@@ -238,7 +253,7 @@ void SettingsEditorWidget::buildToc()
     all->setData(0, Qt::UserRole, QStringList());
     m_toc->setCurrentItem(all);
 
-    for (const auto &cfg : m_svc->configurations())
+    for (const auto &cfg : m_editorModel->settingsGroups())
     {
         QStringList groupKeys;
         for (const auto &prop : cfg.properties)
@@ -431,7 +446,7 @@ bool SettingsEditorWidget::focusSection(const QString &section)
     QString matchedCategory;
     QString matchedTitle;
     QStringList matchedKeys;
-    for (const auto &cfg : m_svc->configurations())
+    for (const auto &cfg : m_editorModel->settingsGroups())
     {
         if (cfg.id.compare(group, Qt::CaseInsensitive) != 0)
             continue;
@@ -698,7 +713,7 @@ void SettingsEditorWidget::rebuild()
     m_rebuilding = true;
 
     // ---- 账本构建（F 虚拟化前置：数据行数随配置增长，与控件实例解耦）----
-    const auto configs = m_svc->configurations();
+    const auto configs = m_editorModel->settingsGroups();
     const ParsedQuery query = parseSearchQuery(m_search->text()); // 一次解析，逐行复用
     // 搜索是否生效（自由文本或任一前缀）：对位 settingsEditor2.ts hideTocForSearch。
     const bool hasSearch = !query.query.isEmpty() || !query.idFilters.isEmpty() || !query.tags.isEmpty() ||
@@ -1162,7 +1177,7 @@ void SettingsEditorWidget::bindRow(const SettingsTreeRow &data, QList<Row> &reus
 void SettingsEditorWidget::rebuildJson()
 {
     QJsonObject obj;
-    for (const auto &cfg : m_svc->configurations())
+    for (const auto &cfg : m_editorModel->settingsGroups())
         for (const auto &prop : cfg.properties)
             obj.insert(prop.key, m_svc->getValue(prop.key));
     m_jsonView->setPlainText(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented)));

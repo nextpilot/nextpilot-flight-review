@@ -1,8 +1,7 @@
 #pragma once
 
 // 对位 VSCode 1.148.0 services/preferences/common/preferencesEditorInput.ts:21-64 的
-// SettingsEditor2Input：设置页的**独立输入类**，有自己的 typeId / resource / name / icon，
-// 与通用 IResourceEditorInput（纯数据引用）分开。
+// SettingsEditor2Input，以及 preferencesModels.ts 的 Settings2EditorModel。
 //
 // 基准契约逐项对位：
 //   static ID                 'workbench.input.settings2'  → ID()
@@ -11,28 +10,128 @@
 //   getName()                 "Settings"                    → getName()
 //   getIcon()                 Codicon.settings              → getIcon()（本仓图标名）
 //   matches(other)            super || instanceof           → matches()
-//   resolve(): Settings2EditorModel                         → resolve()
+//   resolve(): Settings2EditorModel                         → resolve()（返回**真实模型**）
 //   dispose(): model.dispose()                              → dispose()
 //
-// 形态差异（如实登记）：基准 resolve() 返回真实 Settings2EditorModel 异步对象；本仓设置页直接读
-// IConfigurationService，没有独立 model 类，故以配置服务句柄作为"已解析模型"承载（resolve() 返回
-// 该句柄，dispose 不持有所有权——服务由 Workbench 统管生命周期）。不造假的平行 model 类。
+// Settings2EditorModel 对位 preferencesModels.ts：持有 configurationService，订阅
+// onDidChangeConfiguration 标脏并发 onDidChangeGroups；settingsGroups getter 从配置服务
+// 读回声明分组（基准从 DefaultSettings.getSettingsGroups）；setAdditionalGroups 追加外部
+// 分组；dispose 退订。视图从模型读分组数据，不再绕过模型直读服务。
 
 #include "workbench/common/editor/editorInput.h"
+#include "platform/configuration/common/configuration.h"
 
 #include <QString>
+#include <functional>
 #include <memory>
+#include <utility>
 
 namespace nextpilot::plotscope::workbench::settings {
 
-// 本仓"已解析的设置模型"（对位基准 Settings2EditorModel 的语义角色）：标记输入已被解析、
-// 承载设置页的声明/分层数据源入口。基准由 IPreferencesService.createSettings2EditorModel() 建；
-// 本仓视图直接读 Workbench 注入的 IConfigurationService，故模型只需作为"已解析"句柄存在，
-// 不重复持有配置服务（避免服务类型/生命周期重复持有）。
+using nextpilot::plotscope::workbench::IConfigurationNode;
+
+// 对位基准 Settings2EditorModel（preferencesModels.ts）：设置页的**数据模型**。
+// 持有配置服务作为声明/分层值数据源，订阅配置变更 → 标脏 + 发 onDidChangeGroups；
+// settingsGroups 在脏时从服务重读，非脏时返回缓存（对位基准 getSettingsGroups(dirty)）。
 class Settings2EditorModel
 {
 public:
-    Settings2EditorModel() = default;
+    using GroupsChangedHandler = std::function<void()>;
+
+    explicit Settings2EditorModel(IConfigurationService &svc) : m_svc(svc)
+    {
+        // 对位基准 constructor 订阅 configurationService.onDidChangeConfiguration +
+        // Registry.onDidSchemaChange → dirty + fire。本仓配置声明变更同走 onDidChangeConfiguration
+        // （reloaded 广播全量变更），schema 变更亦经此通道，故一条订阅覆盖两种触发。
+        m_configSub = m_svc.onDidChangeConfiguration([this](const ConfigurationChangeEvent &) {
+            m_dirty = true;
+            fireGroupsChanged();
+        });
+    }
+
+    ~Settings2EditorModel() { dispose(); }
+
+    Settings2EditorModel(const Settings2EditorModel &) = delete;
+    Settings2EditorModel &operator=(const Settings2EditorModel &) = delete;
+
+    // 对位基准 onDidChangeGroups: Event<void>。返回 disposable（C++ 承载 TS 事件订阅）。
+    std::unique_ptr<base::IDisposable> onDidChangeGroups(GroupsChangedHandler handler)
+    {
+        m_groupHandlers.append(std::move(handler));
+        // 订阅返回句柄：dispose 时仅摘除该 handler，不影响其他订阅者。
+        return std::unique_ptr<base::IDisposable>(new GroupsChangedSubscription(this, m_groupHandlers.size() - 1));
+    }
+
+    // 对位基准 get settingsGroups()：脏时从数据源重读 + 追加 additionalGroups，随后清脏。
+    const QList<IConfigurationNode> &settingsGroups()
+    {
+        if (m_dirty)
+        {
+            m_groups = m_svc.configurations();
+            m_groups.append(m_additionalGroups);
+            m_dirty = false;
+        }
+        return m_groups;
+    }
+
+    // 对位基准 setAdditionalGroups(groups)：编程式追加声明之外的分组。
+    void setAdditionalGroups(QList<IConfigurationNode> groups)
+    {
+        m_additionalGroups = std::move(groups);
+        m_dirty = true;
+        fireGroupsChanged();
+    }
+
+    IConfigurationService &configurationService() const { return m_svc; }
+    bool isDisposed() const { return m_disposed; }
+
+    // 对位基准 dispose()：退订配置变更并清空事件订阅。
+    void dispose()
+    {
+        if (m_disposed)
+            return;
+        m_disposed = true;
+        // IDisposable 须显式 dispose()（unique_ptr::reset 只析构、不调 dispose）。
+        if (m_configSub)
+            m_configSub->dispose();
+        m_configSub.reset();
+        m_groupHandlers.clear();
+    }
+
+private:
+    class GroupsChangedSubscription final : public base::IDisposable
+    {
+    public:
+        GroupsChangedSubscription(Settings2EditorModel *model, int index) : m_model(model), m_index(index) {}
+        void dispose() override
+        {
+            if (m_model && m_index >= 0 && m_index < m_model->m_groupHandlers.size())
+                m_model->m_groupHandlers[m_index] = nullptr;
+            m_model = nullptr;
+            m_index = -1;
+        }
+
+    private:
+        Settings2EditorModel *m_model = nullptr;
+        int m_index = -1;
+    };
+
+    void fireGroupsChanged()
+    {
+        // 拷贝后遍历：handler 可能在回调里 dispose 订阅，避免迭代中改容器。
+        const QList<GroupsChangedHandler> snapshot = m_groupHandlers;
+        for (const auto &h : snapshot)
+            if (h)
+                h();
+    }
+
+    IConfigurationService &m_svc;
+    std::unique_ptr<base::IDisposable> m_configSub;
+    QList<GroupsChangedHandler> m_groupHandlers;
+    QList<IConfigurationNode> m_groups;
+    QList<IConfigurationNode> m_additionalGroups;
+    bool m_dirty = true;
+    bool m_disposed = false;
 };
 
 // 设置页独立输入类（对位 SettingsEditor2Input）。
@@ -43,8 +142,8 @@ public:
     static QString ID() { return QStringLiteral("workbench.input.settings2"); }
 
     // 对位基准 constructor(@IPreferencesService) → createSettings2EditorModel()：
-    // 本仓构造即建"已解析模型"句柄，不需要 DI（配置服务由视图侧 Workbench 注入）。
-    SettingsEditor2Input() : m_model(std::make_shared<Settings2EditorModel>()) {}
+    // 本仓由注入的 IConfigurationService 直接建 Settings2EditorModel（无独立 preferencesService）。
+    explicit SettingsEditor2Input(IConfigurationService &svc) : m_model(std::make_shared<Settings2EditorModel>(svc)) {}
 
     // 对位基准 get typeId()。
     QString typeId() const override { return ID(); }
@@ -69,11 +168,11 @@ public:
         return this == other || (other && other->typeId() == ID());
     }
 
-    // 对位基准 resolve(): Promise<Settings2EditorModel>；本仓同步返回模型句柄。
+    // 对位基准 resolve(): Promise<Settings2EditorModel>；本仓同步返回**真实模型**。
     std::shared_ptr<Settings2EditorModel> resolve() const { return m_model; }
 
-    // 对位基准 dispose()：释放模型。本仓模型不拥有外部服务，重置句柄即可。
-    void dispose() { m_model.reset(); }
+    // 对位基准 dispose()：model.dispose()。
+    void dispose() { m_model->dispose(); }
 
 private:
     std::shared_ptr<Settings2EditorModel> m_model;

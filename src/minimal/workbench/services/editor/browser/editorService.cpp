@@ -110,7 +110,7 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     // EditorPane 路径由 descriptor 工厂建视图；customEditor 路径仍走 provider。
     QWidget *widget = nullptr;
     if (paneDescriptor)
-        widget = paneDescriptor->instantiate(parent, ref);
+        widget = paneDescriptor->instantiate(parent, ref, input);
     else
         widget = input ? provider->createView(input, ref, parent) : provider->createEditor(ref, parent);
     if (!widget)

@@ -378,11 +378,11 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
     // 不再 registerEditor 到 CustomTextEditorProvider 表——两张表分开（editorPaneIdentity 验收点）。
     m_provider = std::make_unique<SettingsEditor2>(*m_configuration);
     SettingsEditor2 *pane = static_cast<SettingsEditor2 *>(m_provider.get());
-    auto descriptor =
-        workbench::EditorPaneDescriptor::create(SettingsEditor2::viewType(), QStringLiteral("设置"),
-                                                [pane](QWidget *parent, const workbench::IResourceEditorInput &ref) {
-                                                    return pane->createEditor(ref, parent);
-                                                });
+    auto descriptor = workbench::EditorPaneDescriptor::create(
+        SettingsEditor2::viewType(), QStringLiteral("设置"),
+        [pane](QWidget *parent, const workbench::IResourceEditorInput &ref, const workbench::EditorInputPtr &input) {
+            return pane->createEditor(ref, parent, input);
+        });
     // 对位基准 registerEditorPane(descriptor, [new SyncDescriptor(SettingsEditor2Input)])：
     // 第二参是**输入 typeId 列表**（非 pane viewType），供 editorService 按 typed input 反查 pane。
     m_providerRegistration =
@@ -467,7 +467,12 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
             // 对位基准 preferencesService.openSettings2()：构造独立 SettingsEditor2Input（typed input）
             // 经 IEditorService.openEditor(input) 打开，再按命令设定写入层（openUser/WorkspaceSettings target）。
             // 不再用裸 IResourceEditorInput + viewType 直开（那是被纠正的旧形态差异）。
-            auto input = std::make_shared<SettingsEditor2Input>();
+            // 对位基准 constructor(@IPreferencesService) → createSettings2EditorModel()：
+            // 拿设置配置服务（IConfigurationService）构造 typed input，构造即建真实 model。
+            auto *configSpecs = accessor.get(Extensions::ConfigSpecs);
+            if (!configSpecs)
+                throw std::runtime_error("settings configuration service unavailable");
+            auto input = std::make_shared<SettingsEditor2Input>(*configSpecs);
             QWidget *page = editors->openEditor(input);
             if (!page)
                 throw std::runtime_error("settings editor could not open");

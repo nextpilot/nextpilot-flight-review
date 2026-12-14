@@ -1,5 +1,6 @@
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
 
+#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
 #include <QJsonValue>
@@ -15,7 +16,20 @@ bool SettingsEditor2::canOpen(const nextpilot::plotscope::workbench::IResourceEd
 QWidget *SettingsEditor2::createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref,
                                        QWidget *parent)
 {
-    auto *page = new SettingsEditorWidget(*m_svc, parent);
+    return createEditor(ref, parent, nullptr);
+}
+
+QWidget *SettingsEditor2::createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref,
+                                       QWidget *parent, const nextpilot::plotscope::workbench::EditorInputPtr &input)
+{
+    // 对位基准 SettingsEditor2.setInput：从 input.resolve() 拿真实 Settings2EditorModel，
+    // 视图经模型读分组数据；无 typed input（兼容旧 viewType 直开）时退回自有模型。
+    std::shared_ptr<Settings2EditorModel> model;
+    if (auto typed = std::dynamic_pointer_cast<SettingsEditor2Input>(input))
+        model = typed->resolve();
+    if (!model)
+        model = std::make_shared<Settings2EditorModel>(*m_svc);
+    auto *page = new SettingsEditorWidget(model, parent);
     page->setResource(ref);
     // 关闭再开时恢复 viewState（对位基准 SettingsEditor2 viewState：query + target）。
     const QVariantMap state = getViewState();

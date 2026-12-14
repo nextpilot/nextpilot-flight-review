@@ -232,11 +232,14 @@ TEST_CASE("test minimal workbench")
         CHECK(window->invokeCommand(QStringLiteral("workbench.action.openSettings"), &error));
 
         // 设置页统一经独立输入类 SettingsEditor2Input 打开（对位基准 openSettings2 传 typed input）。
-        auto settingsInput = std::make_shared<settings::SettingsEditor2Input>();
+        // input 构造注入真实配置服务（经已开页签的 model 取得），构造即建真实 Settings2EditorModel。
+        REQUIRE(gearPage->model() != nullptr);
+        auto &svc = gearPage->model()->configurationService();
+        auto settingsInput = std::make_shared<settings::SettingsEditor2Input>(svc);
         auto *page = window->editorService()->openEditor(settingsInput);
         CHECK(page != nullptr);
         CHECK(page == gearPage); // typed input 与齿轮命令路径共用同一资源键，复用页签
-        auto settingsInputAgain = std::make_shared<settings::SettingsEditor2Input>();
+        auto settingsInputAgain = std::make_shared<settings::SettingsEditor2Input>(svc);
         auto *pageAgain = window->editorService()->openEditor(settingsInputAgain);
         CHECK(pageAgain == page); // 同类输入（matches 单例语义）必须复用页签，不新建
 

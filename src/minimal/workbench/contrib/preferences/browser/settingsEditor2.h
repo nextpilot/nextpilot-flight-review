@@ -30,6 +30,9 @@ public:
 
     bool canOpen(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent) override;
+    // 带 typed input：对位基准 SettingsEditor2.setInput → input.resolve() 拿真实 model 注入视图。
+    QWidget *createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent,
+                          const nextpilot::plotscope::workbench::EditorInputPtr &input);
 
     // IEditorPane：页签身份 + viewState（对位基准 getId/getViewState/setViewState）。
     QString getId() const override { return viewType(); }
