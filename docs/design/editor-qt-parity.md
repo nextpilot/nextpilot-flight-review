@@ -31,9 +31,9 @@
 | --- | ---: | ---: | ---: |
 | contrib | 60 单元 342 文件 | 7 单元 | ≈54 单元 / ≈315 文件（四档，见 §5） |
 | common/core | 35 | 4 | 31（逐文件，见 §4.1） |
-| common/services | 34 | 1 | 33（逐文件，见 §4.2） |
+| common/services | 34 | 4 件承载（resolverService、languageService 合并承载 registry/associations、model 契约） | 30（逐文件，见 §4.2） |
 | common/model | 43 | 契约层（ITextModel/ITextSnapshot） | 内核承载，仅补契约差集 |
-| common/languages | 20 | languageService + supports 子集 | 待产品语言需要时盘点 |
+| common/languages | 20 | languageService + supports/tokenization 子集 | 待产品语言需要时盘点 |
 | browser/services | 9 | 1（contribution.h） | 8（codeEditorService 等） |
 | browser/widget | 41 | Scintilla 承载 + 自绘件 | 基准 widget 设施随对应 contrib 一起评估 |
 
@@ -66,21 +66,25 @@
 | ③ 编辑描述层 | `editOperation`、`edits/edit`、`edits/textEdit`、`edits/lineEdit`、`edits/arrayEdit`、`edits/lengthEdit`、`edits/stringEdit` | 7 文件；Edits 面板、多方编辑的基础类型，依赖① |
 | ④ 文本↔偏移变换 | `text/abstractText`、`text/positionToOffset`、`text/positionToOffsetImpl`、`text/getPositionOffsetTransformerFromTextModel`、`textChange`、`misc/indentation`、`editorColorRegistry` | 7 文件；依赖①③；`editorColorRegistry` 需先查平台 theme 层是否已有等价（可能有，落位时归并对位） |
 
-### 4.2 `common/services`：33/34 缺
+### 4.2 `common/services`：30/34 缺
 
-已有（1）：`resolverService.h`（对位 `resolverService.ts`）。另有 `common/editorCommon.h` + `common/model.h` 已承载基准 `model.ts` 契约的子集（ITextModel/ITextSnapshot 等），`model.ts` 本体按"契约已有"计，不重复立文件。
+已有 4 件承载：
 
-缺项（33），按处理方式分三类：
+- `resolverService.h`（对位 `resolverService.ts`）；
+- `languageService.{h,cpp}`（489 行）——**合并承载**基准 `languageService.ts`（167 行）+ `languagesRegistry.ts`（367 行）+ `languagesAssociations.ts`（268 行）+ workbench 层 `WorkbenchLanguageService`：registerLanguage / registry / 按扩展名·文件名·MIME·别名反查 / `guessLanguageIdByFilepathOrFirstLine`（plaintext 回落）/ `files.associations` 重建 / icon 声明 / onDidChange，方法名逐条对位基准；
+- `common/editorCommon.h` + `common/model.h`——承载基准 `model.ts` 契约子集（ITextModel/ITextSnapshot），本体不重复立文件。
+
+缺项（30），按处理方式分三类：
 
 | 类 | 文件（基准相对 `editor/common/services/`） | 处理 |
 | --- | --- | --- |
-| **A. 要补（服务层真缺，≈22）** | `modelService`、`inMemoryTextModelService`、`modelUndoRedoParticipant`、`languageService`、`languagesRegistry`、`languagesAssociations`、`languageFeaturesService`、`languageFeatures`、`languageFeatureDebounce`、`markerDecorations`、`markerDecorationsService`、`textResourceConfiguration`、`textResourceConfigurationService`、`getIconClasses`、`completionsEnablement`、`findSectionHeaders`、`unicodeTextModelHighlighter`、`semanticTokensDto`、`semanticTokensStyling`、`semanticTokensStylingService`、`semanticTokensProviderStyling`、`editorBaseApi` | headless 单测逐字断言；`getIconClasses` 依赖 theme 层，`semanticTokens*` 依赖语言生态，可滞后到对应 contrib 立项时再补 |
+| **A. 要补（服务层真缺，≈19）** | `modelService`、`inMemoryTextModelService`、`modelUndoRedoParticipant`、`languageFeaturesService`、`languageFeatures`（provider 注册面：suggest/hover/codeAction/rename 接入点，E1 立项时补）、`languageFeatureDebounce`、`markerDecorations`、`markerDecorationsService`、`textResourceConfiguration`、`textResourceConfigurationService`、`getIconClasses`、`completionsEnablement`、`findSectionHeaders`、`unicodeTextModelHighlighter`、`semanticTokensDto`、`semanticTokensStyling`、`semanticTokensStylingService`、`semanticTokensProviderStyling`、`editorBaseApi` | headless 单测逐字断言；`getIconClasses` 依赖 theme 层，`semanticTokens*` 依赖语言生态，可滞后到对应 contrib 立项时再补 |
 | **B. 载体差异合并承载（≈7）** | `editorWebWorker`、`editorWebWorkerMain`、`editorWorkerHost`、`editorWorker`、`textModelSync/textModelSync.impl`、`textModelSync/textModelSync.protocol`、`languageFeatureDebounce` 之外的 debounce 承载 | Qt 单进程无 Web Worker/IPC protocol：worker 系列以同步直调承载（登记差异，不立同名文件或立同名契约头注明同步承载）；textModelSync 依赖 sharing 通道，产品无远端场景暂缓 |
 | **C. 不适用（≈4）** | `treeSitter/treeSitterLibraryService`、`treeSitter/treeSitterThemeService`、`treeViewsDnd`、`treeViewsDndService` | 无 treeSitter；treeViews DnD 服务归 workbench tree 层，本仓树组件另有承载 |
 
 ### 4.3 E0 结论
 
-E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（≈22 文件，其中可再滞后 4 项）≈ **49 文件**，全部 headless 可测；不触碰 GUI 与内核。这是缺项里性价比最高的一批（纯算法/契约，零 UI 风险），但**按 owner 决策当前不排期**，仅在对应 contrib 立项时按需先补其依赖的组。
+E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（≈19 文件，其中可再滞后 4 项）≈ **46 文件**，全部 headless 可测；不触碰 GUI 与内核。这是缺项里性价比最高的一批（纯算法/契约，零 UI 风险），但**按 owner 决策当前不排期**，仅在对应 contrib 立项时按需先补其依赖的组。
 
 ## 5. contrib 层四档缺项（60 单元口径）
 
