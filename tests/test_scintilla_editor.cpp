@@ -11,6 +11,8 @@
 #include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
 #include "editor/common/outlineModel.h"
 #include "editor/common/codeLensModel.h"
+#include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollProvider.h"
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/commands/common/commands.h"
 #include "platform/contextkey/browser/contextKeyService.h"
@@ -1114,6 +1116,7 @@ TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
 // F5：括号对彩色化（对位 VSCode colorizedBracketPairsDecorationProvider）。
 TEST_CASE("scintilla editor: bracket pair colorization")
 {
+    using namespace nextpilot::plotscope::editor;
     using namespace nextpilot::plotscope::scintillaeditor;
     // 逻辑层：共享色池按嵌套栈深度计 level。
     {
@@ -1221,6 +1224,7 @@ TEST_CASE("scintilla editor: bracket pair colorization")
 // F4：sticky scroll（对位 VSCode stickyScrollProvider.ts foldingProviderModel）。
 TEST_CASE("scintilla editor: sticky scroll fold chain")
 {
+    using namespace nextpilot::plotscope::editor;
     using namespace nextpilot::plotscope::scintillaeditor;
     constexpr int HDR = 0x2000; // SC_FOLDLEVELHEADERFLAG
     const int L1 = 0x401 << 16; // 层级 1（base=0x400）

@@ -1,13 +1,14 @@
 #pragma once
 
-#include "breadcrumbModel.h"
+#include "BreadcrumbsWidget.h"
 
 #include <QVector>
 
-namespace nextpilot::plotscope::scintillaeditor {
+namespace nextpilot::plotscope::editor {
 
-// Sticky scroll 纯逻辑层：对位 VSCode `stickyScrollProvider.ts` 的 foldingProviderModel
-// 分支——基于折叠层级，返回当前视口首行所在的祖先折叠作用域头行（从外到内）。
+// Sticky scroll 纯逻辑层：对位 VSCode `contrib/stickyScroll/browser/stickyScrollProvider.ts`
+// 的 foldingProviderModel 分支——基于折叠层级，返回当前视口首行所在的祖先折叠作用域头行
+// （从外到内）。
 //
 // 输入 foldLevels 为逐行 SCI_GETFOLDLEVEL 的原始值（高 16 位为层级，SC_FOLDLEVELHEADERFLAG
 // 标记头行）；firstLine 为 0 基首可见行；maxCount 为 editor.stickyScroll.maxLineCount。
@@ -84,8 +85,9 @@ inline QVector<int> computeStickyOutlineLines(const QList<::nextpilot::plotscope
     QVector<int> result;
     if (maxCount <= 0)
         return result;
-    const QList<BreadcrumbSymbol> path = findBreadcrumbPath(symbols, oneBasedLine);
-    for (const BreadcrumbSymbol &sym : path)
+    const QList<::nextpilot::plotscope::scintillaeditor::BreadcrumbSymbol> path =
+        ::nextpilot::plotscope::scintillaeditor::findBreadcrumbPath(symbols, oneBasedLine);
+    for (const auto &sym : path)
     {
         if (result.size() >= maxCount)
             break;
@@ -94,4 +96,4 @@ inline QVector<int> computeStickyOutlineLines(const QList<::nextpilot::plotscope
     return result;
 }
 
-} // namespace nextpilot::plotscope::scintillaeditor
+} // namespace nextpilot::plotscope::editor

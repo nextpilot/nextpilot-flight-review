@@ -8,12 +8,16 @@
 #include "ScintillaTextModel.h"
 #include "ScintillaViewModel.h"
 #include "StickyScrollWidget.h"
+#include "editor/contrib/codelens/browser/codelensController.h"
+#include "editor/contrib/folding/browser/folding.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollController.h"
+#include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
+#include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "editor/common/languageService.h"
 #include "editor/common/symbols/BuiltinCodeLensProvider.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
-#include "workbench/contrib/debug/common/debugModel.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 
 #include <QClipboard>
@@ -391,20 +395,10 @@ StyleTable styleTableFor(const QString &languageId)
     return {nullptr, 0};
 }
 
-// 折叠标记共 7 个槽位（展开/收起/子层/尾部/中间尾/中部/末尾）。
-// 用 Scintilla 标准符号，颜色在 applyTheme 里随主题设置。
-constexpr int kFoldMarkers[] = {SC_MARKNUM_FOLDER,     SC_MARKNUM_FOLDEROPEN,    SC_MARKNUM_FOLDERSUB,
-                                SC_MARKNUM_FOLDERTAIL, SC_MARKNUM_FOLDERMIDTAIL, SC_MARKNUM_FOLDEROPENMID,
-                                SC_MARKNUM_FOLDEREND};
-constexpr int kFoldSymbols[] = {SC_MARK_BOXPLUS, SC_MARK_BOXMINUS,          SC_MARK_VLINE,           SC_MARK_LCORNER,
-                                SC_MARK_TCORNER, SC_MARK_BOXMINUSCONNECTED, SC_MARK_BOXPLUSCONNECTED};
-static_assert(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0]) == sizeof(kFoldSymbols) / sizeof(kFoldSymbols[0]),
-              "fold marker/symbol count mismatch");
-
-// 调试标记：与折叠槽位（SC_MARKNUM_FOLDER* = 25..31）分离，用低编号。
-constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
-constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW / SC_MARK_BACKGROUND
-constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
+// 折叠 marker 槽位/符号与断点 marker 槽位分别归位各自贡献：
+//   折叠 → editor/contrib/folding/browser/folding.{h,cpp}（FoldingController，对位 folding.ts）；
+//   断点 → workbench/contrib/debug/browser/breakpointEditorContribution.{h,cpp}
+//          （BreakpointEditorContribution，对位 breakpointEditorContribution.ts:1184）。
 
 // 首行嗅探的输入：对位基准 `getAssociationByFirstline` 的 `firstLineText`——文档第一行
 // 文本，去掉行尾 `\r`（CRLF 文件），UTF-8 解码。语言服务再去 BOM 后逐条正则匹配。
@@ -521,6 +515,13 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 契约对象先就位：后续装载内容触发的脏回调/版本递增都要用到 model。
     m_textModel = std::make_unique<ScintillaTextModel>(this);
     m_viewModel = std::make_unique<ScintillaViewModel>(this, m_textModel.get());
+    // 编辑器贡献装配（对位基准 CodeEditorContributions 的按贡献创建接线；类名/路径
+    // 逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）。
+    m_foldingController = new editor::FoldingController(this, this);
+    m_codeLensContribution = new editor::CodeLensContribution(this, this);
+    m_bracketColorizationProvider = new editor::ColorizedBracketPairsDecorationProvider();
+    m_stickyController = new editor::StickyScrollController(this, nullptr, &m_outlineService, this);
+    m_breakpointContribution = new workbench::BreakpointEditorContribution(this, this);
     // UTF-8 文档；缩进用空格，符合 Lua/Python 习惯。
     send(SCI_SETCODEPAGE, SC_CP_UTF8);
     send(SCI_SETTABWIDTH, 4);
@@ -537,11 +538,11 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     send(SCI_SETMARGINTYPEN, 1, SC_MARGIN_SYMBOL);
     send(SCI_SETMARGINWIDTHN, 1, 16);
     send(SCI_SETMARGINSENSITIVEN, 1, 1);
-    send(SCI_SETMARGINTYPEN, kBreakpointMargin, SC_MARGIN_SYMBOL);
-    send(SCI_SETMARGINWIDTHN, kBreakpointMargin, 16);
-    send(SCI_SETMARGINSENSITIVEN, kBreakpointMargin, 1);
-    send(SCI_MARKERDEFINE, kBreakpointMarker, SC_MARK_CIRCLE);
-    send(SCI_MARKERDEFINE, kDebugLineMarker, SC_MARK_ARROW);
+    send(SCI_SETMARGINTYPEN, workbench::kBreakpointMargin, SC_MARGIN_SYMBOL);
+    send(SCI_SETMARGINWIDTHN, workbench::kBreakpointMargin, 16);
+    send(SCI_SETMARGINSENSITIVEN, workbench::kBreakpointMargin, 1);
+    send(SCI_MARKERDEFINE, workbench::kBreakpointMarker, SC_MARK_CIRCLE);
+    send(SCI_MARKERDEFINE, workbench::kDebugLineMarker, SC_MARK_ARROW);
 
     send(SCI_SETINDENTATIONGUIDES, SC_IV_REAL);
 
@@ -561,7 +562,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     send(SCI_EMPTYUNDOBUFFER);
     send(SCI_SETSAVEPOINT);
     // 文本就位后再定义折叠 marker 并强制着色计算层级（SETTEXT 会重置折叠状态）。
-    configureFolding();
+    m_foldingController->configure();
 
     applyTheme();
     if (m_theme)
@@ -572,7 +573,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // Code Lens 点击（对位基准 CodeLensController 的 lens 点击 → command）：Scintilla 用
     // textAreaClicked，把点击行映射到该行附着的 lens 并执行 reveal command。
     connect(this, &ScintillaEditBase::textAreaClicked, this,
-            [this](Scintilla::Position line, int) { onCodeLensClicked(static_cast<int>(line)); });
+            [this](Scintilla::Position line, int) { m_codeLensContribution->onTextAreaClick(static_cast<int>(line)); });
     connect(this, &ScintillaEditBase::charAdded, this, &ScintillaEditorWidget::onCharAdded);
     connect(this, &ScintillaEditBase::updateUi, this, [this]() {
         onUpdateUi();
@@ -642,12 +643,12 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 括号对彩色化接线（对位 VSCode editor.bracketPairColorization.*）。
     applyBracketColorizationConfig();
     // sticky scroll 接线（对位 VSCode editor.stickyScroll.*）。
-    applyStickyScrollConfig();
+    m_stickyController->applyConfiguration(m_configuration);
     // 面包屑接线（对位 VSCode breadcrumbs.*）。
     applyBreadcrumbsConfig();
     // Code Lens 接线（对位 VSCode editor.codeLens）：构造期注册本仓内置的真实符号 provider。
     editor::registerBuiltinCodeLensProvider();
-    applyCodeLensConfig();
+    m_codeLensContribution->applyConfiguration(m_configuration);
     if (m_configuration)
         m_configSubscription =
             m_configuration->onDidChangeConfiguration([this](const workbench::ConfigurationChangeEvent &event) {
@@ -658,11 +659,11 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 if (event.affectsConfiguration(QStringLiteral("editor.bracketPairColorization")))
                     applyBracketColorizationConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.stickyScroll")))
-                    applyStickyScrollConfig();
+                    m_stickyController->applyConfiguration(m_configuration);
                 if (event.affectsConfiguration(QStringLiteral("breadcrumbs")))
                     applyBreadcrumbsConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.codeLens")))
-                    applyCodeLensConfig();
+                    m_codeLensContribution->applyConfiguration(m_configuration);
             });
 }
 
@@ -779,48 +780,16 @@ void ScintillaEditorWidget::configureLexer(const QString &firstLine)
         send(SCI_SETKEYWORDS, 3, reinterpret_cast<sptr_t>(keys.doc.constData()));
 }
 
-void ScintillaEditorWidget::configureFolding()
-{
-    // ILexer5 机制：SCI_SETILEXER 装入 Lexilla lexer 后，Scintilla 自动调用其 Fold()
-    // 计算层级（LexerLua::Fold 已实现）。老式 `fold` 属性只对基于 LexerBase 的 lexer
-    // 生效，对继承 DefaultLexer 的 LexerLua 无效，故不下发该属性。
-    // 7 个折叠槽位：marker 编号 → 符号；颜色在 applyTheme 里随主题设置。
-    for (int i = 0; i < static_cast<int>(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0])); ++i)
-        send(SCI_MARKERDEFINE, static_cast<uptr_t>(kFoldMarkers[i]), static_cast<sptr_t>(kFoldSymbols[i]));
-    send(SCI_SETFOLDFLAGS, SC_FOLDFLAG_LINEBEFORE_EXPANDED | SC_FOLDFLAG_LINEAFTER_EXPANDED);
-    // 强制一次全文着色，触发 lexer 计算折叠层级（否则首屏前 marker 为空）。
-    send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
-}
-
 void ScintillaEditorWidget::onMarginClicked(Scintilla::Position position, Scintilla::KeyMod, int margin)
 {
-    if (margin != 1 && margin != kBreakpointMargin)
-        return;
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(position)));
-    if (margin == kBreakpointMargin)
-    {
-        // 对位 VSCode BreakpointEditorContribution.onMouseDown：点击 glyph margin 增删断点。
-        // 断点状态归 DebugModel；Scintilla 给 0 基行，DebugModel 断点用 1 基。
-        if (!m_debug)
-            return;
-        using namespace nextpilot::plotscope::workbench;
-        const QString uri = modelUri();
-        const int line1 = line + 1;
-        const auto existing = m_debug->getModel().getBreakpoints({uri, line1});
-        if (!existing.isEmpty())
-        {
-            for (const Breakpoint &bp : existing)
-                m_debug->removeBreakpoints(bp.id);
-        }
-        else if (m_debug->canSetBreakpointsIn(hasModel()))
-        {
-            m_debug->addBreakpoints(uri, {line1});
-        }
+    // 断点栏（margin 2）→ BreakpointEditorContribution 增删断点（对位 breakpointEditorContribution
+    // 的 onMouseDown）；折叠栏（margin 1）→ FoldingController 开合（对位 folding.ts 交互）。
+    if (m_breakpointContribution && m_breakpointContribution->handleMarginClick(margin, line))
         return;
-    }
-    // 对位 VSCode：点击折叠栏切换该行折叠。用 SCI_FOLDLINE 而非 TOGGLEFOLD，
-    // 因为 marker 在父行，点击任意折叠标记都按所在行开合。
-    send(SCI_FOLDLINE, static_cast<uptr_t>(line), static_cast<sptr_t>(SC_FOLDACTION_TOGGLE));
+    if (margin != 1)
+        return;
+    m_foldingController->toggleOnMarginClick(line);
 }
 
 bool ScintillaEditorWidget::hasModel() const { return !m_ref.resource.isEmpty(); }
@@ -1070,49 +1039,19 @@ void ScintillaEditorWidget::notifyStatusChanged()
 
 void ScintillaEditorWidget::setDebugService(nextpilot::plotscope::workbench::IDebugService *debug)
 {
-    using namespace nextpilot::plotscope::workbench;
-    if (m_debug)
-    {
-        QObject::disconnect(m_breakpointsConnection);
-        QObject::disconnect(m_debugLineConnection);
-    }
-    m_debug = debug;
-    if (m_debug)
-    {
-        m_breakpointsConnection = connect(&m_debug->getModel(), &DebugModel::didChangeBreakpoints, this,
-                                          &ScintillaEditorWidget::refreshBreakpoints);
-        m_debugLineConnection = connect(&m_debug->getModel(), &DebugModel::didChangeDebugLine, this,
-                                        &ScintillaEditorWidget::refreshDebugLine);
-    }
-    refreshBreakpoints();
-    refreshDebugLine();
+    // 断点/暂停行装饰与增删归 BreakpointEditorContribution（对位
+    // breakpointEditorContribution.ts:1184）：widget 只转发注入与手动刷新入口。
+    m_breakpointContribution->attach(debug);
 }
 
 void ScintillaEditorWidget::refreshBreakpoints()
 {
-    // 对位 BreakpointEditorContribution.setDecorations()：从 DebugModel 取本 uri 断点画 marker。
-    send(SCI_MARKERDELETEALL, static_cast<uptr_t>(kBreakpointMarker));
-    if (!m_debug)
-        return;
-    const auto bps = m_debug->getModel().getBreakpoints({modelUri()});
-    for (const auto &bp : bps)
-    {
-        const int scLine = bp.lineNumber - 1; // DebugModel 1 基 → Scintilla 0 基
-        if (scLine >= 0)
-            send(SCI_MARKERADD, static_cast<uptr_t>(scLine), static_cast<sptr_t>(kBreakpointMarker));
-    }
+    m_breakpointContribution->refreshBreakpoints();
 }
 
 void ScintillaEditorWidget::refreshDebugLine()
 {
-    // 对位 DebugEditorContribution 的 current-line decoration：
-    // 暂停行状态在 DebugModel，按本 uri 取；Scintilla marker 用 0 基。
-    send(SCI_MARKERDELETEALL, static_cast<uptr_t>(kDebugLineMarker));
-    if (!m_debug)
-        return;
-    const int line = m_debug->getModel().debugLine(modelUri());
-    if (line > 0)
-        send(SCI_MARKERADD, static_cast<uptr_t>(line - 1), static_cast<sptr_t>(kDebugLineMarker));
+    m_breakpointContribution->refreshDebugLine();
 }
 
 void ScintillaEditorWidget::onCharAdded(int ch)
@@ -1254,22 +1193,24 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_STYLECLEARALL);
     send(SCI_SETMARGINBACKN, 0, colorToScintilla(bg));
     send(SCI_SETMARGINBACKN, 1, colorToScintilla(bg));
-    send(SCI_SETMARGINBACKN, kBreakpointMargin, colorToScintilla(bg));
+    send(SCI_SETMARGINBACKN, workbench::kBreakpointMargin, colorToScintilla(bg));
     // 行号区背景：Scintilla 的 SC_MARGIN_NUMBER 走 STYLE_LINENUMBER.back 绘制，
     // 不读 SCI_SETMARGINBACKN（见 MarginView::PaintMargin）。必须显式设成 editor.background
     // 才能与编辑区同底色（对齐 VSCode gutter），否则是 Scintilla 默认浅灰 #F3F3F3。
     send(SCI_STYLESETBACK, STYLE_LINENUMBER, colorToScintilla(bg));
     send(SCI_STYLESETFORE, STYLE_LINENUMBER, colorToScintilla(colorOr("editorLineNumber.foreground", "#858585")));
     // 断点/暂停 marker 用已登记 token：断点取错误色，暂停行取选区色。
-    send(SCI_MARKERSETFORE, kBreakpointMarker, colorToScintilla(colorOr("editorError.foreground", "#F44747")));
-    send(SCI_MARKERSETBACK, kBreakpointMarker, colorToScintilla(bg));
-    send(SCI_MARKERSETFORE, kDebugLineMarker, colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
-    send(SCI_MARKERSETBACK, kDebugLineMarker, colorToScintilla(bg));
+    send(SCI_MARKERSETFORE, workbench::kBreakpointMarker, colorToScintilla(colorOr("editorError.foreground", "#F44747")));
+    send(SCI_MARKERSETBACK, workbench::kBreakpointMarker, colorToScintilla(bg));
+    send(SCI_MARKERSETFORE, workbench::kDebugLineMarker,
+         colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
+    send(SCI_MARKERSETBACK, workbench::kDebugLineMarker, colorToScintilla(bg));
     // 折叠 marker 与括号高亮随主题。只用本仓 registry 已登记的 token——
     // 未登记 token 会返回洋红哨兵 #FF00FF（isValid 为真会被误用），故不写未登记名。
     const QColor foldFg = colorOr("tree.indentGuidesStroke", "#585858");
-    for (int marker : kFoldMarkers)
+    for (int i = 0; i < editor::FoldingController::foldMarkerCount(); ++i)
     {
+        const int marker = editor::FoldingController::foldMarkers()[i];
         send(SCI_MARKERSETFORE, static_cast<uptr_t>(marker), static_cast<sptr_t>(colorToScintilla(foldFg)));
         send(SCI_MARKERSETBACK, static_cast<uptr_t>(marker), static_cast<sptr_t>(colorToScintilla(bg)));
     }
@@ -1421,7 +1362,7 @@ bool ScintillaEditorWidget::saveAs(const nextpilot::plotscope::workbench::IResou
     if (newLanguageId != m_languageId)
     {
         configureLexer(firstLine);
-        configureFolding();
+        m_foldingController->configure();
         applyTheme();
     }
     rewatchFile(m_ref.resource, oldPath);
@@ -1602,7 +1543,7 @@ void ScintillaEditorWidget::setupBracketIndicators()
     // 对位 colorizedBracketPairsDecorationProvider.ts:106-125：6 个前景 token 取色后
     // 过滤透明色，得到动态色池；错误色走独立 token。foreground4/5/6 基准为透明，
     // 默认主题下有效池为 3 色，故第 4 层括号循环回第 1 色而非不着色。
-    static const char *kTokens[kBracketColorPoolSize] = {
+    static const char *kTokens[editor::kBracketColorPoolSize] = {
         "editorBracketHighlight.foreground1", "editorBracketHighlight.foreground2",
         "editorBracketHighlight.foreground3", "editorBracketHighlight.foreground4",
         "editorBracketHighlight.foreground5", "editorBracketHighlight.foreground6",
@@ -1628,12 +1569,14 @@ void ScintillaEditorWidget::setupBracketIndicators()
     const QColor unexpected =
         m_theme ? m_theme->color(QStringLiteral("editorBracketHighlight.unexpectedBracket.foreground")) : QColor();
     const QColor errorColor = unexpected.isValid() && unexpected.alphaF() > 0.0 ? unexpected : QColor("#CCF21212");
-    send(SCI_INDICSETSTYLE, kBracketColorPoolSize, INDIC_TEXTFORE);
-    send(SCI_INDICSETFORE, kBracketColorPoolSize, static_cast<uptr_t>(colorToScintilla(errorColor)));
+    send(SCI_INDICSETSTYLE, editor::kBracketColorPoolSize, INDIC_TEXTFORE);
+    send(SCI_INDICSETFORE, editor::kBracketColorPoolSize, static_cast<uptr_t>(colorToScintilla(errorColor)));
 }
 
 void ScintillaEditorWidget::applyBracketColorizationConfig()
 {
+    // 配置状态归 ColorizedBracketPairsDecorationProvider（对位基准模型层 provider）；
+    // widget 只负责接线与 view 端重绘。
     bool enabled = true;
     bool independent = false;
     if (m_configuration)
@@ -1651,141 +1594,66 @@ void ScintillaEditorWidget::applyBracketColorizationConfig()
 
 void ScintillaEditorWidget::setBracketColorization(bool enabled, bool independentPool)
 {
-    m_bracketColorizationEnabled = enabled;
-    m_bracketIndependentPool = independentPool;
+    m_bracketColorizationProvider->setEnabled(enabled);
+    m_bracketColorizationProvider->setIndependentColorPoolPerBracketType(independentPool);
     if (enabled)
         setupBracketIndicators();
     refreshBracketColorization();
 }
 
+bool ScintillaEditorWidget::isBracketColorizationEnabled() const
+{
+    return m_bracketColorizationProvider->isEnabled();
+}
+
+bool ScintillaEditorWidget::isBracketIndependentPool() const
+{
+    return m_bracketColorizationProvider->independentColorPoolPerBracketType();
+}
+
 void ScintillaEditorWidget::refreshBracketColorization()
 {
     // 先清全文所有 indicator 槽位（固定 6 色上界 + 1 错误色），再按当前文本重算（关闭时也走清理）。
-    constexpr int kIndicatorCount = kBracketColorPoolSize + 1;
+    constexpr int kIndicatorCount = editor::kBracketColorPoolSize + 1;
     const sptr_t docLen = send(SCI_GETLENGTH);
     for (int i = 0; i < kIndicatorCount; ++i)
     {
         send(SCI_SETINDICATORCURRENT, i);
         send(SCI_INDICATORCLEARRANGE, 0, docLen);
     }
-    if (!m_bracketColorizationEnabled || m_bracketColors.isEmpty())
+    if (m_bracketColors.isEmpty())
         return;
 
-    // 对位基准 colorValues[level % colorValues.length]：按有效池大小取模（默认 3 色）。
+    // 装饰序列由模型层 provider 产出（对位基准 ColorizedBracketPairsDecorationProvider），
+    // view 端按有效池大小取模绘制（基准 colorValues[level % colorValues.length]）。
     const int poolSize = m_bracketColors.size();
     const QByteArray text = modelValue();
-    const QVector<BracketSpan> spans = computeBracketSpans(text, m_bracketIndependentPool);
-    for (const BracketSpan &span : spans)
+    const QVector<editor::BracketSpan> spans = m_bracketColorizationProvider->computeDecorations(text);
+    for (const editor::BracketSpan &span : spans)
     {
-        const int indicator = span.unmatched ? kBracketColorPoolSize : (span.level % poolSize);
+        const int indicator = span.unmatched ? editor::kBracketColorPoolSize : (span.level % poolSize);
         send(SCI_SETINDICATORCURRENT, indicator);
         send(SCI_INDICATORFILLRANGE, span.position, 1);
     }
 }
 
-void ScintillaEditorWidget::applyStickyScrollConfig()
-{
-    bool enabled = true;
-    int maxLines = 5;
-    QString model = QStringLiteral("outlineModel");
-    if (m_configuration)
-    {
-        const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.stickyScroll.enabled"));
-        if (ev.isBool())
-            enabled = ev.toBool();
-        const QJsonValue mv = m_configuration->getValue(QStringLiteral("editor.stickyScroll.maxLineCount"));
-        if (mv.isDouble() && mv.toInt() > 0)
-            maxLines = mv.toInt();
-        const QJsonValue dv = m_configuration->getValue(QStringLiteral("editor.stickyScroll.defaultModel"));
-        if (dv.isString() &&
-            (dv.toString() == QLatin1String("outlineModel") || dv.toString() == QLatin1String("foldingProviderModel")))
-            model = dv.toString();
-    }
-    m_stickyModel = model;
-    setStickyScroll(enabled, maxLines);
-}
-
 void ScintillaEditorWidget::setStickyScroll(bool enabled, int maxLineCount)
 {
-    m_stickyEnabled = enabled;
-    m_stickyMaxLines = qMax(1, maxLineCount);
-    if (!enabled)
-    {
-        if (m_stickyScroll)
-            m_stickyScroll->setLines({}, {}, {});
-        return;
-    }
-    refreshStickyScroll();
+    // 配置与 sticky 作用域链归 StickyScrollController（对位基准 stickyScrollController.ts:50）。
+    m_stickyController->setEnabled(enabled, maxLineCount);
 }
 
 void ScintillaEditorWidget::setStickyModel(const QString &model)
 {
-    if (model != QLatin1String("outlineModel") && model != QLatin1String("foldingProviderModel"))
-        return;
-    m_stickyModel = model;
-    refreshStickyScroll();
+    m_stickyController->setModel(model);
 }
 
 void ScintillaEditorWidget::refreshStickyScroll()
 {
-    if (!m_stickyEnabled)
-        return;
-    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
-    if (lineCount <= 0)
-        return;
-    const int firstVisible = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
-    QList<int> lines; // 统一为 1 基展示行号
-
-    if (m_stickyModel == QLatin1String("foldingProviderModel"))
-    {
-        // 降级模型：读逐行折叠层级（对位基准 foldingProviderModel）。
-        QVector<int> foldLevels;
-        foldLevels.reserve(lineCount);
-        for (int i = 0; i < lineCount; ++i)
-            foldLevels.append(static_cast<int>(send(SCI_GETFOLDLEVEL, static_cast<uptr_t>(i))));
-        const QVector<int> sticky = computeStickyFoldLines(foldLevels, firstVisible, m_stickyMaxLines);
-        for (int line : sticky)
-            lines.append(line + 1); // 0 基 → 1 基
-    }
-    else
-    {
-        // 默认 outlineModel（对位基准 StickyModelFromCandidateOutlineProvider）：复用 F3 的符号树。
-        ::nextpilot::plotscope::editor::OutlineTarget target;
-        target.uri = modelUri();
-        target.languageId = m_languageId;
-        target.source = modelValue();
-        ::nextpilot::plotscope::editor::OutlineModel *model = m_outlineService.getOrCreate(target);
-        if (model)
-        {
-            const QVector<int> sticky = computeStickyOutlineLines(model->roots(), firstVisible + 1, m_stickyMaxLines);
-            for (int line : sticky)
-                lines.append(line); // 已是 1 基
-        }
-    }
-
-    if (lines.isEmpty())
-    {
-        if (m_stickyScroll)
-            m_stickyScroll->setLines({}, {}, {});
-        return;
-    }
-    if (!m_stickyScroll)
-        m_stickyScroll = new StickyScrollWidget(this);
     // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
     const int stickyTop =
         (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
-    m_stickyScroll->setGeometry(0, stickyTop, width(), 20);
-    QStringList texts;
-    for (int oneBased : lines)
-    {
-        const int line = oneBased - 1; // 1 基 → 0 基
-        const sptr_t len = send(SCI_GETLINE, static_cast<uptr_t>(line), 0);
-        QByteArray buf(static_cast<int>(len), Qt::Uninitialized);
-        if (len > 0)
-            send(SCI_GETLINE, static_cast<uptr_t>(line), reinterpret_cast<sptr_t>(buf.data()));
-        texts.append(QString::fromUtf8(buf.trimmed()));
-    }
-    m_stickyScroll->setLines(lines, texts, [this](int oneBasedLine) { revealLine(oneBasedLine); });
+    m_stickyController->refresh(stickyTop);
 }
 
 void ScintillaEditorWidget::applyBreadcrumbsConfig()
@@ -1954,92 +1822,34 @@ void ScintillaEditorWidget::copyBreadcrumbPath()
     QGuiApplication::clipboard()->setText(labels.join(m_breadcrumbSymbolPathSeparator));
 }
 
-void ScintillaEditorWidget::applyCodeLensConfig()
-{
-    bool enabled = editor::defaultCodeLensEnabled();
-    if (m_configuration)
-    {
-        const QJsonValue ev = m_configuration->getValue(QStringLiteral("editor.codeLens"));
-        if (ev.isBool())
-            enabled = ev.toBool();
-    }
-    setCodeLens(enabled);
-}
-
 void ScintillaEditorWidget::setCodeLens(bool enabled)
 {
-    m_codeLensEnabled = enabled;
-    if (!enabled)
-    {
-        // 对位基准关闭 codeLens：清掉所有 lens 装饰（Scintilla 用 annotation 承载）。
-        send(SCI_ANNOTATIONCLEARALL);
-        send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_HIDDEN));
-        m_codeLensesByLine.clear();
-        return;
-    }
-    refreshCodeLens();
+    m_codeLensContribution->setEnabled(enabled);
 }
 
 void ScintillaEditorWidget::refreshCodeLens()
 {
-    if (!m_codeLensEnabled)
-        return;
-    // 数据源：真实 CodeLensProvider（本仓内置文档符号 provider），getCodeLensModel 逐字
-    // 对位基准排序。无 provider 命中时 lens 为空——与 VSCode 核心无扩展时行为一致。
-    editor::OutlineTarget target;
-    target.uri = modelUri();
-    target.languageId = m_languageId;
-    target.source = modelValue();
-    const editor::CodeLensModel model = editor::getCodeLensModel(editor::CodeLensProviderRegistry::instance(), target);
-
-    send(SCI_ANNOTATIONCLEARALL);
-    m_codeLensesByLine.clear();
-    if (model.isEmpty())
-    {
-        send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_HIDDEN));
-        return;
-    }
-    // 按定义行（0 基）分组，同行的多条 lens 用两空格分隔（对位基准一行多 lens 横向排列）。
-    for (const editor::CodeLensItem &item : model.lenses)
-    {
-        const int line0 = qMax(0, item.symbol.range.startLineNumber - 1);
-        m_codeLensesByLine[line0].append(item.symbol);
-    }
-    send(SCI_ANNOTATIONSETVISIBLE, static_cast<uptr_t>(ANNOTATION_STANDARD));
-    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
-    for (auto it = m_codeLensesByLine.constBegin(); it != m_codeLensesByLine.constEnd(); ++it)
-    {
-        const int line0 = it.key();
-        if (line0 >= lineCount)
-            continue;
-        QStringList titles;
-        for (const editor::CodeLens &lens : it.value())
-            titles.append(lens.command.title);
-        const QByteArray text = titles.join(QStringLiteral("  ")).toUtf8();
-        send(SCI_ANNOTATIONSETTEXT, static_cast<uptr_t>(line0), reinterpret_cast<sptr_t>(text.constData()));
-    }
+    m_codeLensContribution->refresh();
 }
 
-void ScintillaEditorWidget::onCodeLensClicked(int line0)
+bool ScintillaEditorWidget::isCodeLensEnabled() const
 {
-    if (!m_codeLensEnabled)
-        return;
-    // Scintilla annotation 在代码行下方渲染；点击落在 lens 行本身或其上一行。两行都查。
-    for (int candidate : {line0, line0 - 1})
-    {
-        auto it = m_codeLensesByLine.constFind(candidate);
-        if (it == m_codeLensesByLine.constEnd() || it.value().isEmpty())
-            continue;
-        const editor::CodeLens &lens = it.value().first();
-        if (!lens.hasCommand || lens.command.arguments.isEmpty())
-            return;
-        // 内置 provider 的 arguments[1] 是符号定义行（1 基）；对位 lens command 的 reveal。
-        bool ok = false;
-        const int targetLine = lens.command.arguments.value(1).toInt(&ok);
-        if (ok)
-            revealLine(targetLine);
-        return;
-    }
+    return m_codeLensContribution->isEnabled();
+}
+
+bool ScintillaEditorWidget::isStickyScrollEnabled() const
+{
+    return m_stickyController->isEnabled();
+}
+
+int ScintillaEditorWidget::stickyScrollMaxLineCount() const
+{
+    return m_stickyController->maxLineCount();
+}
+
+QString ScintillaEditorWidget::stickyModel() const
+{
+    return m_stickyController->model();
 }
 
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
@@ -2055,11 +1865,12 @@ void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
     // 面包屑横向铺满编辑器可视宽度（顶部）。
     if (m_breadcrumbs)
         m_breadcrumbs->setGeometry(0, 0, width(), m_breadcrumbs->height());
-    // sticky scroll 位于面包屑下方，横向铺满。
-    if (m_stickyScroll)
+    // sticky scroll 位于面包屑下方，横向铺满（承载在 StickyScrollController，惰性创建）。
+    if (m_stickyController && m_stickyController->stickyScroll())
     {
+        scintillaeditor::StickyScrollWidget *sticky = m_stickyController->stickyScroll();
         const int stickyTop = (m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
-        m_stickyScroll->setGeometry(0, stickyTop, width(), m_stickyScroll->height());
+        sticky->setGeometry(0, stickyTop, width(), sticky->height());
     }
 }
 

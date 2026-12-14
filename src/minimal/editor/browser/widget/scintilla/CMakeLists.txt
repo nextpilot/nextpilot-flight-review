@@ -7,6 +7,12 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 # 不再链 ps_minimal(L5) 门面——避免 L3→L5 倒挂；符号由产品入口在最终链接时统一解析。
 set(_scintilla_widget_dir ${CMAKE_CURRENT_SOURCE_DIR})
 set(_scintilla_contrib_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../contrib/scintilla)
+# 编辑器贡献（对位 VSCode editor/contrib/<feature>/browser/<feature>.ts，类名逐字）：
+set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/browser)
+set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens/browser)
+set(_editor_sticky_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/stickyScroll/browser)
+# 断点编辑器贡献归 workbench/debug（对位 VSCode workbench/contrib/debug/browser/）：
+set(_debug_browser_dir ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/debug/browser)
 
 add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaEditorWidget.cpp
@@ -27,6 +33,14 @@ add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaTextModel.h
     ${_scintilla_widget_dir}/ScintillaViewModel.cpp
     ${_scintilla_widget_dir}/ScintillaViewModel.h
+    ${_editor_folding_dir}/folding.cpp
+    ${_editor_folding_dir}/folding.h
+    ${_editor_codelens_dir}/codelensController.cpp
+    ${_editor_codelens_dir}/codelensController.h
+    ${_editor_sticky_dir}/stickyScrollController.cpp
+    ${_editor_sticky_dir}/stickyScrollController.h
+    ${_debug_browser_dir}/breakpointEditorContribution.cpp
+    ${_debug_browser_dir}/breakpointEditorContribution.h
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.cpp
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.h
     ${_scintilla_contrib_dir}/ScintillaEditorContribution.cpp

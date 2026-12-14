@@ -3,13 +3,15 @@
 #include <QByteArray>
 #include <QVector>
 
-namespace nextpilot::plotscope::scintillaeditor {
+namespace nextpilot::plotscope::editor {
 
-// 括号对彩色化：对位 VSCode `editor/common/model/bracketPairsTextModelPart/` 的
-// colorizedBracketPairsDecorationProvider —— 为每个括号字符计算嵌套层级（nesting level），
-// 渲染层按 level % 池大小取色（基准 6 色 editorBracketHighlightingForeground1..6）。
+// 括号对彩色化的纯计算层：对位 VSCode
+// `editor/common/model/bracketPairsTextModelPart/`（bracketPairsImpl.ts + bracketPairsTree/）
+// —— 为每个括号字符计算嵌套层级（nesting level）；渲染承接在
+// colorizedBracketPairsDecorationProvider（基准 :20，本仓由编辑器 widget 以
+// Scintilla indicator 承载，属载体差异）。
 //
-// 本结构是纯计算层：只认括号字符与 UTF-8 字节位置，不依赖 Scintilla / 主题 / 语言服务。
+// 本头文件是纯计算：只认括号字符与 UTF-8 字节位置，不依赖 Scintilla / 主题 / 语言服务。
 // 语言的 brackets 由调用方按 languageId 传入（本仓默认 ()[]{}，对位 languages.ts 默认集，
 // 不在无配置时纳入 <>，与基准 languageBracketsConfiguration.ts 一致）。
 
@@ -107,4 +109,4 @@ inline QVector<BracketSpan> computeBracketSpans(const QByteArray &text, bool ind
     return spans;
 }
 
-} // namespace nextpilot::plotscope::scintillaeditor
+} // namespace nextpilot::plotscope::editor

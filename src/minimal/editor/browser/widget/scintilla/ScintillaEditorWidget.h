@@ -6,11 +6,10 @@
 
 #include "ScintillaEditBase.h"
 #include "breadcrumbModel.h"
-#include "bracketColorization.h"
+#include "editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.h"
 #include "editor/common/outlineModel.h"
 #include "editor/common/codeLensModel.h"
 #include "lineNumberFormat.h"
-#include "stickyScrollModel.h"
 
 #include <QColor>
 #include <QElapsedTimer>
@@ -34,9 +33,16 @@ class IStatusbarService;
 class IDebugService;
 class DebugModel;
 class IConfigurationService;
+class BreakpointEditorContribution;
 }
 namespace nextpilot::plotscope::files {
 class IFileService;
+}
+namespace nextpilot::plotscope::editor {
+class FoldingController;
+class CodeLensContribution;
+class StickyScrollController;
+class ColorizedBracketPairsDecorationProvider;
 }
 
 namespace nextpilot::plotscope::scintillaeditor {
@@ -138,18 +144,18 @@ public:
     // 括号对彩色化（对位 VSCode editor.bracketPairColorization.*）：
     // 配置驱动与测试共用入口，切开关后清理/重算 indicator 着色。
     void setBracketColorization(bool enabled, bool independentPool);
-    bool isBracketColorizationEnabled() const { return m_bracketColorizationEnabled; }
-    bool isBracketIndependentPool() const { return m_bracketIndependentPool; }
+    bool isBracketColorizationEnabled() const;
+    bool isBracketIndependentPool() const;
     // 内容变化后重算括号嵌套着色。
     void refreshBracketColorization();
 
     // sticky scroll（对位 VSCode editor.stickyScroll.*）：配置驱动与测试共用入口。
     void setStickyScroll(bool enabled, int maxLineCount);
-    bool isStickyScrollEnabled() const { return m_stickyEnabled; }
-    int stickyScrollMaxLineCount() const { return m_stickyMaxLines; }
+    bool isStickyScrollEnabled() const;
+    int stickyScrollMaxLineCount() const;
     // sticky 作用域模型（对位 editor.stickyScroll.defaultModel，默认 outlineModel）。
     void setStickyModel(const QString &model);
-    QString stickyModel() const { return m_stickyModel; }
+    QString stickyModel() const;
     // 视口滚动/内容变化后重算 sticky 作用域行。
     void refreshStickyScroll();
 
@@ -180,7 +186,7 @@ public:
     // Code Lens（对位 VSCode editor.codeLens，默认开）：配置驱动与测试共用入口。
     // lens 数据来自真实 provider（本仓内置文档符号 provider），用 Scintilla annotation 渲染。
     void setCodeLens(bool enabled);
-    bool isCodeLensEnabled() const { return m_codeLensEnabled; }
+    bool isCodeLensEnabled() const;
     // 内容/语言变化后重算 lens annotation。
     void refreshCodeLens();
 
@@ -259,16 +265,11 @@ private:
     void applyLineNumbersConfig();
     // 读 editor.bracketPairColorization.* 配置并应用（对位 VSCode IEditorBracketPairColorizationOptions）。
     void applyBracketColorizationConfig();
-    // 初始化括号着色 indicator 样式与 6 色池（对位 editorBracketHighlightingForeground1..6）。
-    void setupBracketIndicators();
-    // 读 editor.stickyScroll.* 配置并应用（对位 VSCode IEditorStickyScrollOptions）。
-    void applyStickyScrollConfig();
     // 读 breadcrumbs.* 配置并应用（对位 VSCode IBreadcrumbsConfig）。
     void applyBreadcrumbsConfig();
-    // 读 editor.codeLens 配置并应用（对位 VSCode EditorOption.codeLens）。
-    void applyCodeLensConfig();
-    // lens annotation 点击 → reveal 到符号定义行（对位 lens command 执行）。
-    void onCodeLensClicked(int line0);
+    // 初始化括号着色 indicator 样式与 6 色池（对位 editorBracketHighlightingForeground1..6，
+    // 对位基准 registerThemingParticipant 的主题参与侧）。
+    void setupBracketIndicators();
     // 面包屑段点击 → useQuickPick 走 quickAccess，否则弹树形 picker（对位 breadcrumbsControl._showPicker）。
     void onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos);
 
@@ -276,7 +277,6 @@ private:
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
     // 语言服务按 files.associations → 路径关联 → firstLine → plaintext 裁决。
     void configureLexer(const QString &firstLine);
-    void configureFolding();
     void onMarginClicked(Scintilla::Position position, Scintilla::KeyMod modifiers, int margin);
     void onCharAdded(int ch);
     // 对位 VSCode autoClosingBrackets：返回 true 表示已消费该按键（包裹选区）。
@@ -322,18 +322,11 @@ private:
     int m_minimapMaxColumn = 120;
     // 行号显示模式（对位 VSCode editor.lineNumbers，默认 on）。relative/interval 用 margin text 自绘。
     LineNumberMode m_lineNumberMode = LineNumberMode::On;
-    // 括号对彩色化（对位 VSCode editor.bracketPairColorization.*）：默认开、共享色池。
-    bool m_bracketColorizationEnabled = true;
-    bool m_bracketIndependentPool = false;
-    // 有效色池（对位基准 colorizedBracketPairsDecorationProvider.ts:118-125）：从主题的
+    // 括号对彩色化配置（对位 VSCode editor.bracketPairColorization.*）：状态归
+    // ColorizedBracketPairsDecorationProvider（模型层），此处只留主题取到的有效色池
+    // （对位基准 colorizedBracketPairsDecorationProvider.ts:118-125）：从主题的
     // foreground1..6 取色后过滤透明色，按 level % size 取色；错误色走独立 indicator。
     QVector<QColor> m_bracketColors;
-    // sticky scroll（对位 VSCode editor.stickyScroll.*）：默认开，最多 5 行，
-    // 默认模型 outlineModel（对位基准；foldingProviderModel 为降级/可选）。
-    bool m_stickyEnabled = true;
-    int m_stickyMaxLines = 5;
-    QString m_stickyModel = QStringLiteral("outlineModel");
-    QPointer<StickyScrollWidget> m_stickyScroll;
     // 面包屑（对位 VSCode breadcrumbs.*）：默认开、按位置排序。
     bool m_breadcrumbsEnabled = true;
     QString m_breadcrumbSortOrder = QStringLiteral("position");
@@ -345,9 +338,6 @@ private:
     QHash<QString, bool> m_breadcrumbKindConfig;
     QPointer<BreadcrumbsWidget> m_breadcrumbs;
     QPointer<class BreadcrumbsPickerWidget> m_breadcrumbPicker;
-    // Code Lens（对位 editor.codeLens，默认开）：当前渲染的 lens 按行索引，供点击 reveal。
-    bool m_codeLensEnabled = true;
-    QHash<int, QList<::nextpilot::plotscope::editor::CodeLens>> m_codeLensesByLine;
     // 符号模型服务（对位 IOutlineModelService）：@ 与面包屑共用的符号源，缓存键为 uri。
     ::nextpilot::plotscope::editor::OutlineModelService m_outlineService;
     // 配置服务（对位 VSCode IConfigurationService）：读 editor.minimap.* 设置。
@@ -371,11 +361,13 @@ private:
     QByteArray m_knownContent;
     bool m_hasKnownContent = false;
 
-    // 调试视图：marker 0=断点、1=暂停行；margin 2=断点栏。
-    // 断点集合归 DebugModel（对位 VSCode）；本 widget 只持服务指针画 decoration。
-    nextpilot::plotscope::workbench::IDebugService *m_debug = nullptr;
-    QMetaObject::Connection m_breakpointsConnection;
-    QMetaObject::Connection m_debugLineConnection;
+    // 编辑器贡献（对位基准 CodeEditorContributions 按贡献拆分承载；各控制器路径/类名
+    // 逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）：
+    nextpilot::plotscope::editor::FoldingController *m_foldingController = nullptr;
+    nextpilot::plotscope::editor::CodeLensContribution *m_codeLensContribution = nullptr;
+    nextpilot::plotscope::editor::StickyScrollController *m_stickyController = nullptr;
+    nextpilot::plotscope::editor::ColorizedBracketPairsDecorationProvider *m_bracketColorizationProvider = nullptr;
+    nextpilot::plotscope::workbench::BreakpointEditorContribution *m_breakpointContribution = nullptr;
 };
 
 } // namespace nextpilot::plotscope::scintillaeditor
