@@ -288,6 +288,12 @@ Workbench::Workbench(const product::IProductConfiguration &spec, const QString &
 
 Workbench::~Workbench()
 {
+    // 先断开 qApp 上的全部订阅（receiver 是 this）：连接要到最后 ~QObject 才自然断开，
+    // 而 ~QWidget 阶段 close() 会触发失活 → focusChanged——届时成员（m_parts 等）已析构，
+    // lambda 读悬垂 unique_ptr 再调 updateMenus 是段错误（offscreen 实测 SIGSEGV，
+    // gdb 栈：~QWidget → focusChanged → BrowserTitlebarPart::syncLayoutControls）。
+    // --smoke 因 t≈0 窗口未激活掩盖了该路径，窗口活动状态下销毁必崩。
+    disconnect(qApp, nullptr, this, nullptr);
     // 关窗时保存窗口状态：几何 + ADS 布局 + ribbon 页签。
     // 声明式快照，重启后可恢复；数据/扩展缺失时安全降级。
     saveState();
