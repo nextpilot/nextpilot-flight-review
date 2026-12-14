@@ -3181,13 +3181,13 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
                 qAbs(local.x() - m_titlePressPos.x()) <= 4 && qAbs(local.y() - m_titlePressPos.y()) <= 4)
             {
                 m_titlePressValid = false;
-                if (windowFlags() & Qt::WindowMaximizeButtonHint)
-                {
-                    if (isMaximized())
-                        showNormal();
-                    else
-                        showMaximized();
-                }
+                // frameless 窗口 flags 没有 WindowMaximizeButtonHint（KWin/Xvfb 探针实测
+                // hasMaxHint=0），不能拿它当双击开关——否则双击最大化永远不触发。
+                // 全屏已在 hitTitleBarDragRegion 排除，命中即标题栏，双击直接切换。
+                if (isMaximized())
+                    showNormal();
+                else
+                    showMaximized();
                 return true;
             }
             m_titlePressTimer.restart();
