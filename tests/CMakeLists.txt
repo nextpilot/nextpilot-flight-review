@@ -54,6 +54,37 @@ target_link_libraries(ps_test_window_drag PRIVATE ps_test_main Qt6::Core Qt6::Gu
 set_target_properties(ps_test_window_drag PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_drag TEST_PREFIX "window_drag." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# [E1] paste 目标名增量命名纯函数单测（对位基准 incrementFileName simple 模式样例）。
+add_executable(ps_test_paste_target test_paste_target.cpp)
+target_include_directories(ps_test_paste_target PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_paste_target PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_paste_target PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_paste_target TEST_PREFIX "paste_target." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E1] copyRelativeFilePath 相对路径纯函数单测（根名 / 相对路径 / 界外回退）。
+add_executable(ps_test_copy_relative_path test_copy_relative_path.cpp)
+target_include_directories(ps_test_copy_relative_path PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_copy_relative_path PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_copy_relative_path PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_copy_relative_path TEST_PREFIX "copy_relative_path." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E1] 系统回收站平台函数单测（gio 可用性分路 / 缺失路径 / 真实入回收站）。
+add_executable(ps_test_trash_file test_trash_file.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/trashFile.cpp)
+target_include_directories(ps_test_trash_file PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_trash_file PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_trash_file PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_trash_file TEST_PREFIX "trash_file." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E1] 文件操作命令语义集成验收（paste 移动/递归/增量、copyRelativeFilePath，走全局命令注册表）。
+add_executable(ps_test_file_actions_semantics test_file_actions_semantics.cpp)
+target_link_libraries(ps_test_file_actions_semantics PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    Qt6::Widgets Qt6::Gui Qt6::Core)
+set_target_properties(ps_test_file_actions_semantics PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_file_actions_semantics TEST_PREFIX "file_actions_semantics." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration

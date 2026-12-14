@@ -184,8 +184,9 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
 
     MenuService svc;
     const auto items = svc.getMenuActions(MenuId::explorerContext(), &ctx);
-    // 对位基准 498-690：文件右键可见 10 项（New File/Folder 需文件夹故不出现）。
-    REQUIRE(items.size() >= 10);
+    // 对位基准 498-690：文件右键可见 8 项（New File/Folder 需文件夹故不出现；
+    // 3_compare 组的"比较/选择以比较"已按铁律摘除——diff 编辑器未落地，禁空壳，gap 在 [E0] 挂账）。
+    REQUIRE(items.size() >= 8);
 
     // 逐项核对基准命令 id 都在（顺序按 group localeCompare + order）。
     QStringList ids;
@@ -193,8 +194,8 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
         ids << a.command;
     CHECK(ids.contains(QStringLiteral("explorer.openToSide")));  // fileConstants.ts:11
     CHECK(ids.contains(QStringLiteral("explorer.openWith")));    // fileConstants.ts:12
-    CHECK(ids.contains(QStringLiteral("compareFiles")));         // fileConstants.ts:16
-    CHECK(ids.contains(QStringLiteral("selectForCompare")));     // fileConstants.ts:13
+    CHECK(!ids.contains(QStringLiteral("compareFiles")));        // fileConstants.ts:16（E1 摘除）
+    CHECK(!ids.contains(QStringLiteral("selectForCompare")));    // fileConstants.ts:13（E1 摘除菜单项）
     CHECK(ids.contains(QStringLiteral("filesExplorer.cut")));    // :102
     CHECK(ids.contains(QStringLiteral("filesExplorer.copy")));   // :111
     CHECK(ids.contains(QStringLiteral("copyFilePath")));         // fileConstants.ts:18

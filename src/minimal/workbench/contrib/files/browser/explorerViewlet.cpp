@@ -280,6 +280,7 @@ void ExplorerViewPaneContainer::onCustomContextMenu(const QPoint &pos)
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceIsRoot"), isRoot);
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceReadonly"), !writable);
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceMoveableToTrash"), writable);
+    ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceRoot"), m_rootPath);
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("resourceFocused"), path);
 
     // 对位基准 explorer 右键：只把 menuId + anchor 交给 IContextMenuService，

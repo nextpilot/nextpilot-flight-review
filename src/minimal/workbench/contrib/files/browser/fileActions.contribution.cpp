@@ -26,6 +26,10 @@
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/services/editor/common/codeEditor.h"
 
+#include "copyRelativePath.h" // copyRelativeFilePath：相对树根路径（对位基准 relative=true 语义）
+#include "pasteTargetName.h"  // paste 重名增量命名（对位基准 incrementFileName simple 模式）
+#include "trashFile.h"        // 删除入系统回收站（对位基准 files.enableTrash 路径）
+
 #include <QApplication>
 #include <QWidget>
 #include <QClipboard>
@@ -57,8 +61,8 @@ const QString kRename = QStringLiteral("renameFile");                 // fileAct
 const QString kMoveToTrash = QStringLiteral("moveFileToTrash");       // fileActions.contribution.ts:66
 const QString kDelete = QStringLiteral("deleteFile");                 // fileActions.contribution.ts:79
 const QString kSelectForCompare = QStringLiteral("selectForCompare"); // fileConstants.ts:13
-const QString kCompareSelected = QStringLiteral("compareSelected");   // fileConstants.ts:15
-const QString kCompareFiles = QStringLiteral("compareFiles");         // fileConstants.ts:16
+// compareFiles/compareSelected（fileConstants.ts:15-16）：diff 编辑器未落地，按铁律不注册空壳，
+// 命令 id 常量与菜单项一并摘除（gap 在 [E0] 挂账，待 diff 编辑器回接）。
 
 // 编辑区右键命令 id（对位基准 editor contrib，逐字照抄）：
 const QString kEditorCut = QStringLiteral("editor.action.clipboardCutAction");     // clipboard.ts:42
@@ -70,6 +74,10 @@ const QString kEditorRedo = QStringLiteral("redo");
 
 const QString kCopySourceKey =
     QStringLiteral("explorerResourceCopied"); // 本仓剪贴板源（无 VSCode 对位：进程内路径暂存）
+const QString kCutFlagKey =
+    QStringLiteral("explorerResourceCopiedIsCut"); // 暂存源是否为剪切（对位基准 FileCopiedContext.CUT）
+const QString kRootKey =
+    QStringLiteral("explorerResourceRoot"); // 树根目录（copyRelativeFilePath 的相对基，本仓无多根工作区）
 
 // 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
 // 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
@@ -101,6 +109,33 @@ dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &tit
     el.value = defaultValue;
     in.inputs.append(el);
     return svc->input(in);
+}
+
+// 目录递归复制（QDir 不提供目录树复制；对位基准 fileService.copy 的递归语义，含隐藏文件）。
+bool copyDirRecursive(const QString &src, const QString &dest)
+{
+    if (!QDir().mkpath(dest))
+        return false;
+    const QDir srcDir(src);
+    for (const QFileInfo &e : srcDir.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden))
+    {
+        const QString destPath = QDir(dest).filePath(e.fileName());
+        if (e.isSymLink())
+        {
+            if (!QFile::link(e.symLinkTarget(), destPath))
+                return false;
+        }
+        else if (e.isDir())
+        {
+            if (!copyDirRecursive(e.absoluteFilePath(), destPath))
+                return false;
+        }
+        else if (!QFile::copy(e.absoluteFilePath(), destPath))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 } // namespace
 
@@ -182,27 +217,65 @@ void FileActionsContribution::registerCommands()
     }));
 
     // Cut / Copy（fileActions.ts cutFileHandler/copyFileHandler）：暂存路径。
+    // 对位基准 FileCopiedContext：CUT/COPY 是两个取值——cut 另存 isCut 标志，paste 据此区分移动/复制。
     reg(m_commands->registerCommand(kCut, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
+        m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, true);
         return QVariant();
     }));
     reg(m_commands->registerCommand(kCopy, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
+        m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, false);
         return QVariant();
     }));
     // Paste（pasteFileHandler）：把暂存路径复制/移动到当前目录。
+    // 对位基准三处语义（fileCommands.ts: findValidPasteFileTarget）：
+    //   ① cut → 移动（源删除，同盘 rename，失败回退复制+删除）；
+    //   ② 目标名冲突 → explorer.incrementalNaming 默认（simple）增量命名循环；
+    //   ③ 目录粘贴 → 递归复制/移动；粘贴进自身子树被拒绝（对位 moveIntoSelf 防护）。
     reg(m_commands->registerCommand(kPaste, [this](const QVariantMap &) {
         const QString src = m_contextKeys->getValue(kCopySourceKey).toString();
+        const bool cut = m_contextKeys->getValue(kCutFlagKey).toBool();
         const QString destDir = currentParent();
         if (src.isEmpty() || destDir.isEmpty())
             return QVariant();
         const QFileInfo info(src);
-        const QString dest = QDir(destDir).filePath(info.fileName());
-        if (QFile::exists(dest))
-            return QVariant();
-        const bool cut = false; // 基准按 FileCopiedContext 区分；本仓 copy 语义
-        (void)cut;
-        return QVariant(QFile::copy(src, dest));
+        if (info.isDir())
+        {
+            // 目录不得粘贴进自身或自身子树（对位基准 moveIntoSelf 防护；粘进自身会递归复制自己）。
+            const QString srcAbs = info.absoluteFilePath();
+            const QString destAbs = QFileInfo(destDir).absoluteFilePath();
+            if (destAbs == srcAbs || destAbs.startsWith(srcAbs + QLatin1Char('/')))
+                return QVariant();
+        }
+        QString name = info.fileName();
+        QString dest = QDir(destDir).filePath(name);
+        while (QFile::exists(dest))
+        {
+            name = incrementFileName(name, info.isDir());
+            dest = QDir(destDir).filePath(name);
+        }
+        bool ok = false;
+        if (cut)
+        {
+            ok = QFile::rename(src, dest);
+            if (!ok)
+            {
+                ok = info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest);
+                if (ok)
+                    ok = info.isDir() ? QDir(src).removeRecursively() : QFile::remove(src);
+            }
+            if (ok) // 剪切源已消费：清暂存（对位基准 pasteFileHandler 清 cut 状态）
+            {
+                m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, QString());
+                m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, false);
+            }
+        }
+        else
+        {
+            ok = info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest);
+        }
+        return QVariant(ok);
     }));
 
     // Copy Path / Copy Relative Path（fileConstants.ts:18-19）。
@@ -215,7 +288,11 @@ void FileActionsContribution::registerCommands()
     reg(m_commands->registerCommand(kCopyRelPath, [this](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
         if (!p.isEmpty())
-            QGuiApplication::clipboard()->setText(QFileInfo(p).fileName());
+        {
+            // 对位基准 copyPath(relative=true)：相对 workspace folder（本仓=树根）路径。
+            const QString root = m_contextKeys->getValue(kRootKey).toString();
+            QGuiApplication::clipboard()->setText(relativePathForCopy(QFileInfo(p).absoluteFilePath(), root));
+        }
         return QVariant();
     }));
 
@@ -231,8 +308,17 @@ void FileActionsContribution::registerCommands()
         return QVariant(QFile::rename(p, QDir(info.absolutePath()).filePath(r.values.first())));
     }));
 
-    // Delete / Move to Trash（fileActions.contribution.ts:668-690）：confirm + QFile::remove。
-    auto deleteHandler = [this](const QVariantMap &) {
+    // Delete / Move to Trash（fileActions.contribution.ts:668-690）：
+    // 基准 deleteFile 默认走 trash（files.enableTrash=true），Shift+Delete / 永久删除才真删；
+    // 本仓拆成两个 handler——moveFileToTrash 入回收站（不可用降级为确认后永久删除），
+    // deleteFile 保持永久删除语义。
+    auto permanentDeleteHandler = [this](const QString &p) -> bool {
+        const QFileInfo info(p);
+        if (info.isDir())
+            return QDir(p).removeRecursively();
+        return QFile::remove(p);
+    };
+    auto deleteHandler = [this, permanentDeleteHandler](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
         if (p.isEmpty())
             return QVariant();
@@ -241,26 +327,32 @@ void FileActionsContribution::registerCommands()
             m_dialogService->confirm(QStringLiteral("确定要删除 %1 吗？").arg(info.fileName()), QStringLiteral("删除"));
         if (!c.confirmed)
             return QVariant();
-        if (info.isDir())
-            return QVariant(QDir(p).removeRecursively());
-        return QVariant(QFile::remove(p));
+        return QVariant(permanentDeleteHandler(p));
     };
-    reg(m_commands->registerCommand(kMoveToTrash, deleteHandler));
+    auto trashHandler = [this, permanentDeleteHandler](const QVariantMap &) {
+        const QString p = focusedPath(m_contextKeys);
+        if (p.isEmpty())
+            return QVariant();
+        if (files::moveToTrash(p))
+            return QVariant(true);
+        // 回收站不可用（无 gio / 平台 API 失败）：降级前二次确认，不静默真删。
+        const QFileInfo info(p);
+        const auto c = m_dialogService->confirm(
+            QStringLiteral("无法移入回收站，将永久删除 %1，是否继续？").arg(info.fileName()), QStringLiteral("删除"));
+        if (!c.confirmed)
+            return QVariant();
+        return QVariant(permanentDeleteHandler(p));
+    };
+    reg(m_commands->registerCommand(kMoveToTrash, trashHandler));
     reg(m_commands->registerCommand(kDelete, deleteHandler));
 
-    // Compare 系（fileConstants.ts:13-16）：暂存比较源 / 打开两个资源；本仓编辑器暂不做 diff，
-    // 保留命令注册（对位基准命令存在性），handler 把第二文件记录进 context key。
+    // Compare 系（fileConstants.ts:13-16）：diff 编辑器未落地前不注册 compareFiles/compareSelected
+    // （基准 handler 是真实 diff，本仓按铁律禁止空壳）——菜单项一并摘除，gap 登记：
+    //   在 [E0] 父 issue 评论挂账，待 diff 编辑器落地后按基准回接。
+    // selectForCompare 仅维护 resourceSelectedForCompare context key（无用户可见承诺），保留注册。
     reg(m_commands->registerCommand(kSelectForCompare, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("resourceSelectedForCompare"),
                            focusedPath(m_contextKeys));
-        return QVariant();
-    }));
-    reg(m_commands->registerCommand(kCompareFiles, [this](const QVariantMap &) {
-        openFocused();
-        return QVariant();
-    }));
-    reg(m_commands->registerCommand(kCompareSelected, [this](const QVariantMap &) {
-        openFocused();
         return QVariant();
     }));
 
@@ -369,11 +461,7 @@ void FileActionsContribution::registerMenus()
     add(kOpenWith, QStringLiteral("打开方式..."), QStringLiteral("navigation"), 20,
         QStringLiteral("!explorerResourceIsFolder && explorerResourceAvailableEditorIds == true"));
 
-    // 3_compare（:537-556）
-    add(kCompareFiles, QStringLiteral("与已选内容比较"), QStringLiteral("3_compare"), 20,
-        QStringLiteral("!explorerResourceIsFolder && resourceSelectedForCompare != ''"));
-    add(kSelectForCompare, QStringLiteral("选择以比较"), QStringLiteral("3_compare"), 30,
-        QStringLiteral("!explorerResourceIsFolder"));
+    // 3_compare（:537-556）：diff 编辑器未落地，按铁律摘除"比较/选择以比较"菜单项（gap 在 [E0] 挂账）。
 
     // 5_cutcopypaste（:558-587）
     add(kCut, QStringLiteral("剪切"), QStringLiteral("5_cutcopypaste"), 8,

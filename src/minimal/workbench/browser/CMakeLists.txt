@@ -125,6 +125,11 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/files/browser/explorerViewlet.h
     ../contrib/files/browser/fileActions.contribution.cpp
     ../contrib/files/browser/fileActions.contribution.h
+    # --- E1：paste 增量命名 / 相对路径 / 回收站（纯函数与平台抽象）---
+    ../contrib/files/browser/pasteTargetName.h
+    ../contrib/files/browser/copyRelativePath.h
+    ../contrib/files/browser/trashFile.cpp
+    ../contrib/files/browser/trashFile.h
     # --- files.autoSave 自动保存控制器（对位 files.contribution.ts auto save，F13）---
     ../contrib/files/browser/autoSaveController.cpp
     ../contrib/files/browser/autoSaveController.h
