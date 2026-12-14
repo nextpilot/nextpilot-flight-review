@@ -214,7 +214,10 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
     connect(m_list, &QListWidget::itemActivated, this, &QuickInputController::onItemActivated);
 
     m_overlay->installEventFilter(this);
-    m_list->viewport()->installEventFilter(this); // 悬停跟踪
+    // 缓存 viewport（QPointer）：析构 m_overlay 时子对象先亡，期间投递的事件仍会进
+    // eventFilter——若此处现调 m_list->viewport() 会撞悬空指针（macOS 稳定 SIGSEGV）。
+    m_listViewport = m_list->viewport();
+    m_listViewport->installEventFilter(this); // 悬停跟踪
     // 对位基准 media/quickInput.css 口径（调色板 token 化）：容器底/边框、标题小字加粗、
     // 列表无边框高亮行、分组分隔线。
     m_overlay->setStyleSheet(QStringLiteral(
@@ -243,7 +246,8 @@ bool QuickInputController::eventFilter(QObject *watched, QEvent *event)
 {
     // 列表视口悬停跟踪：MouseMove/Enter 换算行号，Leave 清除——驱动行内按钮显隐
     // （对位基准 quickInputList row:hover 的 always-visible 分支）。
-    if (m_list && watched == m_list->viewport())
+    // 用构造时缓存的 QPointer 比较：销毁链上 m_list 已悬空，禁止现调 viewport()。
+    if (m_listViewport && watched == m_listViewport.data())
     {
         if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter)
         {
