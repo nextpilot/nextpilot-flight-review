@@ -32,6 +32,7 @@
 #include <QKeySequence>
 #include <QMenu>
 #include <QPainter>
+#include <QPainterPath>
 #include <QToolButton>
 
 #include <algorithm>
@@ -46,61 +47,67 @@ QIcon iconFor(const QString &name) { return WorkbenchThemeService::iconFor({name
 // VSCode Layout Controls 的四个 codicon 图元，按 16×16 逻辑网格直接绘制。
 // 走位图（QIcon / QSvgRenderer）在 1.25 缩放下会出现图元底边丢失，
 // 直接画路径可保证任意 dpr 下边框闭合。
-// 三个显隐按钮按 dock 当前状态切换「开 / 关」两套图元，
-// 语义对位 VSCode 的 layoutSidebarLeft / layoutSidebarLeftOff 这一对。
+// 形状逐点复刻基准 codicon（@vscode/codicons 0.0.36 的同名 SVG：fill currentColor
+// + 反向子路径剖空）：layout-sidebar-left / layout-sidebar-right / layout-panel /
+// layout 及其 *-off 变体。on 态 = 1px 切角外框挖一个格洞（留出实心区域条）；
+// off 态挖两个格洞，只剩外框 + 分隔线勾出区域位置（基准 *-off 没有斜线）。
+// 三个显隐按钮按 dock 当前状态切换两套图元，语义对位 layoutActions.ts 的
+// icon + toggled.icon（如 panelLeftOffIcon / panelLeftIcon）。
 void paintLayoutGlyph(QPainter &painter, const QRectF &rect, const QString &name, const QColor &color)
 {
     const qreal k = rect.width() / 16.0;
-    const auto px = [&](qreal v) { return rect.left() + v * k; };
-    const auto py = [&](qreal v) { return rect.top() + v * k; };
+    const auto pt = [&](qreal x, qreal y) { return QPointF(rect.left() + x * k, rect.top() + y * k); };
+    const auto cell = [&](qreal x1, qreal y1, qreal x2, qreal y2) { return QRectF(pt(x1, y1), pt(x2, y2)); };
 
-    // 外框：所有图元共用。
-    QPen frame(color);
-    frame.setWidthF(qMax(1.0, k));
-    frame.setJoinStyle(Qt::RoundJoin);
-    painter.setPen(frame);
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(QRectF(px(1.5), py(1.5), 13 * k, 13 * k), 1.5 * k, 1.5 * k);
+    QPainterPath path;
+    path.setFillRule(Qt::OddEvenFill); // 对位 codicon SVG 的剖空语义
 
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(color);
+    // 外边界：M2 1 L14 1 L15 2 L15 14 L14 15 L2 15 L1 14 L1 2 Z（四角 1px 切角）。
+    QPolygonF frame;
+    frame << pt(2, 1) << pt(14, 1) << pt(15, 2) << pt(15, 14) << pt(14, 15) << pt(2, 15) << pt(1, 14) << pt(1, 2);
+    path.addPolygon(frame);
+    path.closeSubpath();
 
     const bool off = name.endsWith(QLatin1String("Off"));
     const QString base = off ? name.left(name.size() - 3) : name;
-
-    if (off)
-    {
-        // 关闭态：外框 + 区域分隔线 + 45° 斜线（VSCode codicon *Off 的形态）。
-        // 分隔线让三个关闭态彼此可区分：左栏竖分、底栏横分、右栏竖分。
-        QPen divider(color);
-        divider.setWidthF(qMax(0.8, k * 0.8));
-        painter.setPen(divider);
-        if (base == QLatin1String("layoutSidebarLeft"))
-            painter.drawLine(QPointF(px(6.5), py(3)), QPointF(px(6.5), py(13)));
-        else if (base == QLatin1String("layoutSidebarRight"))
-            painter.drawLine(QPointF(px(9.5), py(3)), QPointF(px(9.5), py(13)));
-        else if (base == QLatin1String("panel"))
-            painter.drawLine(QPointF(px(3), py(10.5)), QPointF(px(13), py(10.5)));
-
-        QPen slash(color);
-        slash.setWidthF(qMax(1.0, k));
-        painter.setPen(slash);
-        painter.drawLine(QPointF(px(3.0), py(13.0)), QPointF(px(13.0), py(3.0)));
-        return;
-    }
-
+    // 洞的坐标逐点取自 codicon SVG 的 path 子路径。
     if (base == QLatin1String("layoutSidebarLeft"))
-        painter.drawRect(QRectF(px(3), py(3), 3.5 * k, 10 * k));
+    {
+        path.addRect(cell(7, 2, 14, 14)); // 开态唯一洞：右侧格 → 左栏实心条
+        if (off)
+            path.addRect(cell(2, 2, 6, 14)); // 关态再挖左格 → 只剩竖分隔线 @x6..7
+    }
     else if (base == QLatin1String("layoutSidebarRight"))
-        painter.drawRect(QRectF(px(9.5), py(3), 3.5 * k, 10 * k));
+    {
+        path.addRect(cell(2, 2, 9, 14));
+        if (off)
+            path.addRect(cell(10, 2, 14, 14)); // 分隔线 @x9..10
+    }
     else if (base == QLatin1String("panel"))
-        painter.drawRect(QRectF(px(3), py(10.5), 10 * k, 3 * k));
+    {
+        path.addRect(cell(2, 2, 14, 10));
+        if (off)
+            path.addRect(cell(2, 11, 14, 14)); // 分隔线 @y10..11
+    }
     else if (base == QLatin1String("layoutConfigure"))
     {
-        painter.drawRect(QRectF(px(3), py(3), 3.5 * k, 10 * k));
-        painter.drawRect(QRectF(px(8.5), py(3), 5 * k, 4.5 * k));
-        painter.drawRect(QRectF(px(8.5), py(8.5), 5 * k, 4.5 * k));
+        // codicon layout：三格全是 1px 空心环（外多边形 + 内矩形洞），无实心填充。
+        const auto ring = [&path, &pt](std::initializer_list<QPointF> outline, const QRectF &hole) {
+            path.addPolygon(QPolygonF(outline));
+            path.closeSubpath();
+            path.addRect(hole);
+        };
+        // 左竖条环：M3 2 L2 3 V13 L3 14 H7 L8 13 V3 L7 2 Z
+        ring({pt(3, 2), pt(7, 2), pt(8, 3), pt(8, 13), pt(7, 14), pt(2, 14), pt(2, 13), pt(2, 3)}, cell(3, 3, 7, 13));
+        // 右上格环：M10 3 L11 2 H14 L15 3 V6 L14 7 H11 L10 6 Z
+        ring({pt(10, 3), pt(11, 2), pt(14, 2), pt(15, 3), pt(15, 6), pt(14, 7), pt(11, 7), pt(10, 6)},
+             cell(11, 3, 14, 6));
+        // 右下格环：M10 10 L11 9 H14 L15 10 V13 L14 14 H11 L10 13 Z
+        ring({pt(10, 10), pt(11, 9), pt(14, 9), pt(15, 10), pt(15, 13), pt(14, 14), pt(11, 14), pt(10, 13)},
+             cell(11, 10, 14, 13));
     }
+
+    painter.fillPath(path, color);
 }
 
 class LayoutGlyphButton : public QToolButton
