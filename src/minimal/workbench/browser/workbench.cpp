@@ -3441,13 +3441,17 @@ void Workbench::showWindow()
 
 void Workbench::applyWindowState(const QJsonObject &state)
 {
-    // 恢复出来的外框是否完整落在某块屏幕的可用区（含任务栏、含多屏拼接）。
-    auto fitsAvailableScreen = [](const QRect &frame) {
-        if (!frame.isValid() || frame.isEmpty())
+    // 恢复出来的客户区是否完整落在某块屏幕的可用区（含任务栏、含多屏拼接）。
+    // 判客户区（geometry）而非外框（frameGeometry）：Windows 原生 frame 路径下外框含
+    // WS_THICKFRAME 命中带（数像素、允许伸出屏幕边缘），按外框判会把贴满屏的合法
+    // 几何误判为超区、每次启动都丢快照走最大化。右/底框线与刻度都是客户区内容，
+    // 关注点不变。
+    auto fitsAvailableScreen = [](const QRect &client) {
+        if (!client.isValid() || client.isEmpty())
             return false;
         for (const QScreen *screen : QGuiApplication::screens())
         {
-            if (screen->availableGeometry().contains(frame))
+            if (screen->availableGeometry().contains(client))
                 return true;
         }
         return false;
@@ -3457,10 +3461,11 @@ void Workbench::applyWindowState(const QJsonObject &state)
     if (!geom.isEmpty())
     {
         restoreGeometry(QByteArray::fromBase64(geom.toLatin1()));
-        // 快照里的几何按 DIP 存，换台机器/换缩放比后可能与当前屏幕不符：整窗比可用区还大时，
-        // 右侧框线与底部刻度会被屏幕边缘切掉（图例也算到窗外）。判据只取"是否完整落在某块
-        // 屏幕可用区内"，不成立就丢弃这份几何，交回 showWindow() 走最大化。
-        if (fitsAvailableScreen(frameGeometry()))
+        // 快照里的几何按 DIP 存，换台机器/换缩放比后可能与当前屏幕不符：客户区比可用
+        // 区还大时，右侧框线与底部刻度会被屏幕边缘切掉（图例也算到窗外）。判据只取
+        // "客户区是否完整落在某块屏幕可用区内"，不成立就丢弃这份几何，交回
+        // showWindow() 走最大化。
+        if (fitsAvailableScreen(geometry()))
             m_windowStateRestored = true;
         else
             qWarning().noquote() << "[workbench] 窗口几何超出当前屏幕可用区，已丢弃并走最大化";
