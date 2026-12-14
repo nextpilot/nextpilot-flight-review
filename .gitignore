@@ -1,5 +1,7 @@
 # 构建产物
 /build/
+# 历史遗留/并行 worktree 的散落构建目录（统一约定是 build/<preset>，这里兜住旧目录不误入索引）
+/build-*/
 # SARibbon 的 configure 会在其源码树里生成版本头（不要提交）
 src/3rdparty/saribbon/src/SARibbonBar/SARibbonBarVersionInfo.h
 CMakeCache.txt

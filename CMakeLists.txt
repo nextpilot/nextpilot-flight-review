@@ -74,8 +74,23 @@ if(PS_USE_CCACHE)
         # 都在 CCACHE_DIR 下。直接把 ccache 当启动器，换个 shell 编译就会回落到默认目录、
         # 丢策略；所以用 `cmake -E env CCACHE_DIR=<dir> ccache` 当启动器，把目录钉进
         # 生成器写出来的每条编译命令（-DCCACHE_DIR / 环境变量 / 门禁算出的值一律生效）。
+        #
+        # 还有第二件事必须一起钉：ccache 自己判断 MSVC 依赖输出行的前缀默认取英文
+        # `Note: including file:`，中文版 cl 输出 `注意: 包含文件:`。两边对不上时 ccache
+        # 不把头文件依赖存进缓存，命中回放时也不吐 /showIncludes —— Ninja 就把该 obj 的
+        # 依赖记成 0 条，之后改头文件不触发重编，产出 ABI 不一致的二进制（Windows 本机
+        # 实测：改 editorService.h 后 explorerViewlet.cpp.obj 不重编，双击打开文件即
+        # 0xC0000005；646 个 obj 里 465 个依赖记录为空）。取 CMake 自己探测的同一份前缀
+        # 透给 ccache，两边对齐；不写死中文字面量，换语言环境自动跟随。
+        set(_ps_ccache_env "")
         if(DEFINED ENV{CCACHE_DIR} AND NOT "$ENV{CCACHE_DIR}" STREQUAL "")
-            set(_ps_ccache_launcher "${CMAKE_COMMAND}" -E env "CCACHE_DIR=$ENV{CCACHE_DIR}" "${CCACHE_PROGRAM}")
+            list(APPEND _ps_ccache_env "CCACHE_DIR=$ENV{CCACHE_DIR}")
+        endif()
+        if(CMAKE_CL_SHOWINCLUDES_PREFIX)
+            list(APPEND _ps_ccache_env "CCACHE_MSVC_DEP_PREFIX=${CMAKE_CL_SHOWINCLUDES_PREFIX}")
+        endif()
+        if(_ps_ccache_env)
+            set(_ps_ccache_launcher "${CMAKE_COMMAND}" -E env ${_ps_ccache_env} "${CCACHE_PROGRAM}")
         else()
             set(_ps_ccache_launcher "${CCACHE_PROGRAM}")
         endif()
@@ -92,6 +107,11 @@ if(PS_USE_CCACHE)
             message(STATUS "[ccache] 未跑环境实测（CI 跳过 prepare），跳过硬门禁：仅确认 ${CCACHE_PROGRAM} 存在")
         endif()
         message(STATUS "[ccache] 已启用：${CCACHE_PROGRAM}")
+        if(CMAKE_CL_SHOWINCLUDES_PREFIX)
+            message(STATUS "[ccache] MSVC 依赖前缀已与 cl 输出对齐")
+        else()
+            message(STATUS "[ccache] 未取到 cl 的依赖前缀，沿用 ccache 默认（依赖记录可能为空）")
+        endif()
     elseif(PS_REQUIRE_CCACHE)
         message(STATUS "[ccache] 期望的 ccache：${_ps_ccache_hint}")
         message(FATAL_ERROR

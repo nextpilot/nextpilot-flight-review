@@ -133,6 +133,29 @@ Debug 共享缓存。实测 `-O2` 编完再 `-O2 -g`，开不开 `NOHASHDIR` 都
 参数差异，不是工作目录。`hash_dir` 只在"同参数、仅工作目录不同"时有用
 （实测 `-g` 跨 CWD：开则 8 miss，关则 8 hit）。
 
+### MSVC：ccache 的依赖前缀必须与 cl 一致
+
+ccache 用 `msvc_dep_prefix` 识别 `cl /showIncludes` 的输出行，默认值是英文
+`Note: including file:`；中文版 MSVC 的 cl 输出 `注意: 包含文件:`。两边对不上时 ccache
+**不把头文件依赖写进缓存条目**，命中回放时也不吐 `/showIncludes`，Ninja 于是把该 obj 的
+依赖记成 0 条 —— 之后改头文件不触发重编，产出 ABI 不一致的二进制。
+
+2026-12-14 Windows 本机实测：`build-local` 646 个 obj 里 465 个依赖记录为空；改
+`editorService.h` 后 `explorerViewlet.cpp.obj` 不重编，双击资源管理器里的文件即
+`0xC0000005`（旧 obj 按旧虚表槽位调 `openEditor`，落到 `EditorPaneRegistry::getEditorPane`）。
+
+根 `CMakeLists.txt` 把 CMake 自己探测到的 `CMAKE_CL_SHOWINCLUDES_PREFIX` 透给 launcher，
+不写死中文字面量——换英文系统时探测值自动变英文，与 ccache 默认天然一致。
+
+**旧缓存条目不会自动修复**（条目里本来就没存依赖）。配置修好后要一次性重生成：
+
+```bash
+python3 tools/ci/check-build-deps.py --build-dir build   # 列出 #deps 为 0 的 obj
+ninja -t clean && CCACHE_RECACHE=1 cmake --build build   # 强制真编一遍，重写条目
+```
+
+日常自检：`tools/ci/check-build-deps.py` 在 ci 阶段把"依赖记录为空的 obj"当硬失败。
+
 ### 多 worktree 并行开发：缓存必须落持久盘，`base_dir` 取公共父目录
 
 并行开发时每个分支一个 worktree（`wt-c6` / `wt-c7` / `wt-c9` …），每个 worktree 有自己的
