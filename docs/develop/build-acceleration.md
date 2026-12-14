@@ -310,6 +310,42 @@ cmake --preset default && cmake --build --preset default
 判断依据：**同一份 main 上 CI 全绿、只有本机某个旧 build 目录崩**，且删目录重建即消失，
 就是这个问题，不是代码回归。别用改断言、删用例、`#ifdef` 的方式绕过去。
 
+#### 变体二：虚表槽位错位（IL2K1T，Windows 双击文件 AV）
+
+同一根因的另一种表现，比字段布局错位更隐蔽——崩在虚函数调用而非结构体拷贝。
+
+`IEditorService` 里有重载的虚方法 `openEditor`：双击文件走两参版
+`openEditor(const QString&, const IResourceEditorInput&)`。当在虚表中间插入新的重载
+（`openEditor(const EditorInputPtr&)`，typed input 路径）时，**两种方法在 vtable 里的槽位整体后移**。
+若 `explorerViewlet.cpp` 所在的 TU 还是插入前编译的旧目标文件，它发出的 `call [vtable+N]`
+就会落到新虚表的另一个 `openEditor` 重载上，参数语义完全错位——`QString` 被当成
+`shared_ptr<EditorInput>` 解释，进而在 `getEditorPane` → `input->typeId()` 处对垃圾指针打虚调用，
+表现为 `call qword ptr [rax+8]` 的 AV，故障地址恒定（同一处机器码）。
+
+现象特征（与字段错位变体一致）：
+
+| 现象                                                              | 干净重建后         |
+| ----------------------------------------------------------------- | ------------------ |
+| 双击**任意**文件（含本不该崩的 `.txt`）1~2s 内进程消失，`0xc0000005` | 全部正常           |
+| 故障地址恒定 `exe+0x1d4124`                                       | 不再出现           |
+| Windows 本地陈旧 `build-local` 崩；CI / Linux 干净构建 40 次压力跑零崩溃 | 一致通过           |
+
+为什么头的改动没触发重编：本机 `ccache` 包装 `cl.exe`，direct hit 命中时不重新产出
+`/showIncludes` 的包含链，CMake/Ninja 的头文件依赖因此缺项，`ninja -n` 显示"无需重编"，
+旧 TU 就被一直复用。这是**构建缓存与本仓增量依赖的耦合**，不是 openEditor 的代码缺陷。
+
+取证与处置（issue IL2K1T §⑤）：
+
+1. **先删 build-local 全量重建**——绝大多数情况到这一步即消失，别沿崩溃栈改代码。
+2. 需要在原陈旧目录上拿符号栈时，用 `tools/diag/relink-with-pdb.ps1` 对**同一批 .obj**
+   原地重链出带 `/DEBUG:FULL` 的 exe（不重编译、不重 configure，保留错位现场），再 cdb
+   `sxe av` 抓栈。
+3. 回归保障：offscreen 用例 `file_explorer.il2k1t double-click open does not crash`
+   （连续双击 + 事件循环推进）在干净构建下必须通过。
+
+切勿因为"CI 全绿无法复现"就判定"没有 bug"或反过来去改 `openEditor` 的参数/断言——
+虚表错位下任何源码层修补都是错的落点。
+
 ## 排查
 
 | 现象                                                         | 原因与处理                                                                                       |
