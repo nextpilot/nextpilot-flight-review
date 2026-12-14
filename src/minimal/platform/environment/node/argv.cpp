@@ -19,13 +19,14 @@ namespace {
 
 Option booleanOpt(std::optional<char> cat = std::nullopt, std::optional<QString> alias = std::nullopt,
                   std::vector<QString> deprecates = {}, std::optional<QString> description = std::nullopt,
-                  bool global = false)
+                  bool global = false, std::vector<QString> args = {})
 {
     Option o;
     o.type = OptionType::Boolean;
     o.cat = cat;
     o.alias = std::move(alias);
     o.deprecates = std::move(deprecates);
+    o.args = std::move(args);
     o.description = std::move(description);
     o.global = global;
     return o;
@@ -130,15 +131,20 @@ const OptionDescriptions &options()
              }})},
 
         // options (argv.ts:104-259)，按基准顺序
-        {"diff", opt(booleanOpt('o', QStringLiteral("d"), {}, QStringLiteral("Compare two files with each other.")))},
-        {"merge", opt(booleanOpt('o', QStringLiteral("m"), {}, QStringLiteral("Perform a three-way merge.")))},
-        {"add",
-         opt(booleanOpt('o', QStringLiteral("a"), {}, QStringLiteral("Add folder(s) to the last active window.")))},
+        // 以下五个 boolean 键在基准里带 args（help 显示 <arg> 占位符）；booleanOpt 第 6 位承载 args。
+        {"diff", opt(booleanOpt('o', QStringLiteral("d"), {}, QStringLiteral("Compare two files with each other."),
+                                false, {QStringLiteral("file"), QStringLiteral("file")}))},
+        {"merge", opt(booleanOpt('o', QStringLiteral("m"), {}, QStringLiteral("Perform a three-way merge."), false,
+                                 {QStringLiteral("path1"), QStringLiteral("path2"), QStringLiteral("base"),
+                                  QStringLiteral("result")}))},
+        {"add", opt(booleanOpt('o', QStringLiteral("a"), {}, QStringLiteral("Add folder(s) to the last active window."),
+                               false, {QStringLiteral("folder")}))},
         {"remove",
-         opt(booleanOpt('o', std::nullopt, {}, QStringLiteral("Remove folder(s) from the last active window.")))},
-        {"goto",
-         opt(booleanOpt('o', QStringLiteral("g"), {},
-                        QStringLiteral("Open a file at the path on the specified line and character position.")))},
+         opt(booleanOpt('o', std::nullopt, {}, QStringLiteral("Remove folder(s) from the last active window."), false,
+                        {QStringLiteral("folder")}))},
+        {"goto", opt(booleanOpt('o', QStringLiteral("g"), {},
+                                QStringLiteral("Open a file at the path on the specified line and character position."),
+                                false, {QStringLiteral("file:line[:character]")}))},
         {"new-window", opt(booleanOpt('o', QStringLiteral("n"), {}, QStringLiteral("Force to open a new window.")))},
         {"reuse-window",
          opt(booleanOpt('o', QStringLiteral("r"), {},

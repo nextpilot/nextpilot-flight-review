@@ -12,7 +12,7 @@
 
 验收三条硬指标：
 
-1. `OPTIONS` 键集合 == 基准 `OPTIONS` 键集合（脚本比对，差集为空）。
+1. `OPTIONS` 顶层键集合 == 基准 `OPTIONS` 顶层 145 键（脚本比对，差集为空）；本仓顶层额外登记的 `_` 是位置参数载体的适配差异，单列说明、不计入对齐键数。
 2. 对位映射表（§2）每格给出基准文件 + 行号，本仓同名同路径。
 3. `parseArgs` 语义、`buildHelpMessage` 形态、`buildVersionMessage` 三行、扩展管理 5 命令，逐项单测断言。
 
@@ -27,7 +27,7 @@
 | `src/vs/platform/environment/node/argv.ts`                             | 40-46    | `src/minimal/platform/environment/node/argv.h`                                  | `OptionDescriptions<T>` 类型映射                                                                                  | ✅ 真做（C++ 用模板 + variant 等价）                                     |
 | `src/vs/platform/environment/node/argv.ts`                             | 14-19    | `src/minimal/platform/environment/node/argv.h`                                  | `helpCategories`（o/e/t/m 四类）                                                                                  | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 48       | `src/minimal/platform/environment/node/argv.h`                                  | `NATIVE_CLI_COMMANDS`                                                                                             | ✅ 真做                                                                  |
-| `src/vs/platform/environment/node/argv.ts`                             | 50-260   | `src/minimal/platform/environment/node/argv.cpp`                                | `OPTIONS` 全表（~90 键 + 4 子命令）                                                                               | ✅ 真做（键/type/alias/deprecates/args/allowEmptyValue/cat/global 逐字） |
+| `src/vs/platform/environment/node/argv.ts`                             | 50-260   | `src/minimal/platform/environment/node/argv.cpp`                                | `OPTIONS` 全表（基准顶层 145 键 + 4 子命令，另加 1 个位置参数载体键）                                             | ✅ 真做（键/type/alias/deprecates/args/allowEmptyValue/cat/global 逐字） |
 | `src/vs/platform/environment/node/argv.ts`                             | 262-269  | `src/minimal/platform/environment/node/argv.h`                                  | `ErrorReporter` 接口（四类回调 + getSubcommandReporter）                                                          | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 271-276  | `src/minimal/platform/environment/node/argv.cpp`                                | `ignoringReporter`                                                                                                | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 278-422  | `src/minimal/platform/environment/node/argv.cpp`                                | `parseArgs`                                                                                                       | ✅ 真做（见 §4 语义）                                                    |
@@ -56,7 +56,9 @@
 - `string[]` → `Option<QStringList>`
 - `subcommand` → `Subcommand`（嵌套 `options`）
 
-每个键的元数据（`cat` / `alias` / `deprecates` / `args` / `allowEmptyValue` / `global` / `description`）逐字照抄基准。子命令 `chat` / `serve-web` / `agent` / `tunnel` 的嵌套选项表同样逐字登记。
+每个键的元数据（`cat` / `alias` / `deprecates` / `args` / `allowEmptyValue` / `global` / `description`）逐字照抄基准，含 5 个 boolean 键的 `args`（`diff`=`file file`、`merge`=`path1 path2 base result`、`add`/`remove`=`folder`、`goto`=`file:line[:character]`），help 输出据此显示 `<arg>` 占位符。子命令 `chat` / `serve-web` / `agent` / `tunnel` 的嵌套选项表同样逐字登记。
+
+**顶层承载差异（如实登记）**：基准 `OPTIONS` 顶层为 145 键，`_` 只在 `chat.options` 内登记，顶层位置参数由 parser 隐式收集。本仓 `parseWithQt` 借 `QCommandLineParser` 收集位置参数，需要一个 stringArray 条目承载，故顶层额外登记 `_`（仅此一键）。该键逐字登记于 `tests/cli_baseline_option_keys.h::topLevelCarrierDifference()`，单测断言"本仓顶层 == 基准 145 键 + 该差异键"，不把它算作基准 146 键。
 
 命令分发相关键（`diff`/`merge`/`add`/`remove`/`goto`/`wait`/`new-window`/`reuse-window`/`list-extensions`/`install-extension`/`uninstall-extension`/`update-extensions`/`locate-extension`/`add-mcp`/`status`/`telemetry`/`file-write` 等）进入 `shouldSpawnCliProcess` 判据表。
 
@@ -98,16 +100,17 @@
 
 ### 5.1 cli.ts `main`（`:44-597`）
 
-| 分支                                | 基准行  | 本仓行为                                           |
-| ----------------------------------- | ------- | -------------------------------------------------- |
-| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了（§6），登记 flag + 逐字提示             |
-| `--help`                            | 93-96   | `buildHelpMessage` 真做                            |
-| `chat.help`                         | 99-102  | 子命令 help 真做（表登记）                         |
-| `--version`                         | 105-107 | `buildVersionMessage` 真做                         |
-| `--locate-shell-integration-path`   | 110-124 | 客观做不了（无终端脚本），登记 flag + 提示         |
-| `shouldSpawnCliProcess`             | 127-145 | 判据逐字，转 `cliProcessMain`                      |
-| `--file-write` / `--file-chmod`     | 148-220 | 真做（读 argsFile JSON、校验、原子写、chmod 恢复） |
-| GUI 主分支                          | 222-597 | 见 §5.3                                            |
+| 分支                                | 基准行  | 本仓行为                                                                 |
+| ----------------------------------- | ------- | ------------------------------------------------------------------------ |
+| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了（§6），登记 flag + 逐字提示                                   |
+| `--help`                            | 93-96   | `buildHelpMessage` 真做                                                  |
+| `chat.help`                         | 99-102  | 子命令 help 真做（表登记）                                               |
+| `--version`                         | 105-107 | `buildVersionMessage` 真做                                               |
+| `--locate-shell-integration-path`   | 110-124 | 客观做不了（无终端脚本），登记 flag + 提示                               |
+| `shouldSpawnCliProcess`             | 127-145 | 判据逐字，转 `cliProcessMain`                                            |
+| `--file-write`                      | 148-220 | 真做（读 argsFile JSON、校验、写出目标文件，见 §6.3 对位 Unix 直写路径） |
+| `--file-chmod`                      | 148-220 | 字段解析真做；只读位恢复 ⚠️ 未实现（见 §6.1/§6.3），不包装成对齐         |
+| GUI 主分支                          | 222-597 | 见 §5.3                                                                  |
 
 ### 5.2 cliProcessMain.ts `CliMain.doRun`（`:306-350`）
 
@@ -152,28 +155,30 @@
 ### 6.1 真做（逐字对位，真实功能）
 
 - 全部文件/路径/类/接口/函数/方法（§2）
-- `OPTIONS` 全表 + `parseArgs` 六阶段语义 + 四类错误上报
-- help/version/stdin 提示的逐字形态
+- `OPTIONS` 全表（顶层 145 键 + 位置参数载体）+ `parseArgs` 六阶段语义 + unknown/empty/multiple 三类错误上报（deprecated 上报未断言，见 §9）
+- help/version/stdin 提示的逐字形态；5 个 boolean 键的 `args` 占位符逐字
 - `shouldSpawnCliProcess` 判据 + `cliProcessMain` 7 命令分发
 - 扩展管理 5 方法接线
 - `--file-write`（端到端）、扩展管理 5 命令（GUI 入口）、OPTIONS 全表解析、help/version、位置参数与 `--goto` 字段解析
 
-### 6.2 客观做不了（逐字登记 flag，执行层如实标注"无载体、不做"）
+### 6.2 客观做不了（逐字登记 flag；执行层提示为设计目标，尚未落地）
 
-| flag / 子命令                                                                                                                                     | 基准出处                          | 客观原因                                       | 处理                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------- | ------------------------------------ |
-| `--disable-gpu` / `--disable-gpu-sandbox` / `--force-device-scale-factor` / `--disable-lcd-text` / `--disable-dev-shm-usage` / `--ozone-platform` | `argv.ts:156,216,243,155,250,252` | Qt 单进程，无 Chromium/GPU 子进程              | 登记 flag，输出"本仓无 GPU 栈，不做" |
-| `--no-sandbox` / `--disable-chromium-sandbox` / `sandbox`                                                                                         | `argv.ts:235,157,158`             | 无 Chromium 沙箱                               | 同上                                 |
-| `proxy-server` / `proxy-bypass-list` / `proxy-pac-url` / `no-proxy-server`                                                                        | `argv.ts:236-238,229`             | 无 Chromium 网络栈/代理层                      | 同上                                 |
-| `js-flags` / `inspect` / `inspect-brk` / `nolazy` / `log-net-log` / `vmodule`                                                                     | `argv.ts:239-248`                 | 无 Node/Chromium 运行时                        | 同上                                 |
-| `--prof-startup` / `prof-*` 系列                                                                                                                  | `argv.ts:142-148`                 | 无 Electron profiler                           | 同上                                 |
-| 子命令 `tunnel` / `serve-web` / `agent`                                                                                                           | `argv.ts:48,65-103`               | 无独立 tunnel 二进制 / web server / agent host | 登记子命令 + 逐字提示                |
-| `--locate-shell-integration-path`                                                                                                                 | `argv.ts:159`                     | 无终端 shell 集成脚本                          | 登记 flag + 提示                     |
-| `telemetry` / `telemetry-level` / `disable-telemetry`                                                                                             | `argv.ts:160,189-190`             | 无遥测栈                                       | 登记 flag + 提示                     |
-| `inspect-extensions` / `inspect-brk-extensions` / `inspect-ptyhost` / `inspect-agenthost` 等                                                      | `argv.ts:153-154,174-179`         | 无多进程 inspect 通道                          | 登记 flag + 提示                     |
-| `--sync` / `--disable-workspace-trust`                                                                                                            | `argv.ts:151,196`                 | 无同步/工作区信任服务                          | 登记 flag + 提示                     |
-| `crash-reporter-*` / `enable-coi` / `enable-rdp-display-tracking` 等                                                                              | `argv.ts:197-225`                 | 无对应子系统                                   | 登记 flag + 提示                     |
-| `_urls` / `--open-url`                                                                                                                            | `argv.ts:249,201`                 | 无 URL handler（Qt 侧可后续补）                | 登记 flag + 提示                     |
+现状如实说明：以下 flag / 子命令在 `argv.ts` 的 `OPTIONS` 表与 `NativeParsedArgs` 字段里**逐字登记、可解析**（解析层对齐已完成），但本仓执行层当前**不输出**"无载体/不做"提示——表中"处理"列写的是设计目标，尚未实现（见 §9 未勾选项）。不把"登记了字段"包装成"执行层已对齐"。
+
+| flag / 子命令                                                                                                                                     | 基准出处                          | 客观原因                                       | 处理（解析层已登记 / 执行层提示待补） |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------- | ------------------------------------- |
+| `--disable-gpu` / `--disable-gpu-sandbox` / `--force-device-scale-factor` / `--disable-lcd-text` / `--disable-dev-shm-usage` / `--ozone-platform` | `argv.ts:156,216,243,155,250,252` | Qt 单进程，无 Chromium/GPU 子进程              | 字段逐字登记；提示待补                |
+| `--no-sandbox` / `--disable-chromium-sandbox` / `sandbox`                                                                                         | `argv.ts:235,157,158`             | 无 Chromium 沙箱                               | 同上                                  |
+| `proxy-server` / `proxy-bypass-list` / `proxy-pac-url` / `no-proxy-server`                                                                        | `argv.ts:236-238,229`             | 无 Chromium 网络栈/代理层                      | 同上                                  |
+| `js-flags` / `inspect` / `inspect-brk` / `nolazy` / `log-net-log` / `vmodule`                                                                     | `argv.ts:239-248`                 | 无 Node/Chromium 运行时                        | 同上                                  |
+| `--prof-startup` / `prof-*` 系列                                                                                                                  | `argv.ts:142-148`                 | 无 Electron profiler                           | 同上                                  |
+| 子命令 `tunnel` / `serve-web` / `agent`                                                                                                           | `argv.ts:48,65-103`               | 无独立 tunnel 二进制 / web server / agent host | 子命令表登记；执行提示待补            |
+| `--locate-shell-integration-path`                                                                                                                 | `argv.ts:159`                     | 无终端 shell 集成脚本                          | 字段登记；提示待补                    |
+| `telemetry` / `telemetry-level` / `disable-telemetry`                                                                                             | `argv.ts:160,189-190`             | 无遥测栈                                       | 字段登记；提示待补                    |
+| `inspect-extensions` / `inspect-brk-extensions` / `inspect-ptyhost` / `inspect-agenthost` 等                                                      | `argv.ts:153-154,174-179`         | 无多进程 inspect 通道                          | 字段登记；提示待补                    |
+| `--sync` / `--disable-workspace-trust`                                                                                                            | `argv.ts:151,196`                 | 无同步/工作区信任服务                          | 字段登记；提示待补                    |
+| `crash-reporter-*` / `enable-coi` / `enable-rdp-display-tracking` 等                                                                              | `argv.ts:197-225`                 | 无对应子系统                                   | 字段登记；提示待补                    |
+| `_urls` / `--open-url`                                                                                                                            | `argv.ts:249,201`                 | 无 URL handler（Qt 侧可后续补）                | 字段登记；提示待补                    |
 
 ### 6.3 暂不做（写明原因，另开后续）
 
@@ -219,16 +224,18 @@
 
 ## 9. 验收标准
 
-- [ ] `OPTIONS` 键集合 == 基准 `OPTIONS` 键集合（脚本比对，差集为空）
-- [ ] §2 对位映射表逐格有基准文件 + 行号，本仓文件名/路径/类/函数/方法同名
-- [ ] help 四分类 + alias + `<arg>` + stdin 行 + 80 列 wrap，与 `buildHelpMessage` 形态一致（单测）
-- [ ] version 三行，commit 不可得为 `unknown`（单测）
-- [ ] `parseArgs` 六阶段语义单测：子命令 / alias / deprecates / `--no-KEY` / string[] 空值 / 四类错误上报
-- [ ] 扩展管理 5 flag 各走通对应方法（临时扩展目录单测）
-- [ ] `--file-write` 端到端真做并单测；扩展管理 5 命令在 GUI 入口走通对应方法
-- [ ] stdin / `--wait` / 位置参数打开文件视图 如实标注为暂不做（另开后续），不造假
-- [ ] 客观做不了的 flag 逐字登记，执行层输出如实标注（单测断言输出含"无载体/不做"字样）
-- [ ] 回归：Release ctest 全绿 + `--stage ci` FAIL=0 + format/tidy 增量干净
+- [x] `OPTIONS` 顶层键集合 == 基准顶层 145 键，差集为空；额外 `_` 为位置参数载体差异（§3 如实登记）
+- [x] §2 对位映射表逐格有基准文件 + 行号，本仓文件名/路径/类/函数/方法同名
+- [x] help 四分类 + alias + `<arg>` + stdin 行 + 80 列 wrap，与 `buildHelpMessage` 形态一致（单测含 5 个 boolean 键的 `<arg>` 占位符断言）
+- [x] version 三行，commit 不可得为 `unknown`（单测）
+- [x] `parseArgs` 六阶段语义单测：子命令 / alias / `--no-KEY` / string[] 空值 / unknown/empty/multiple 三类错误上报
+- [ ] `parseArgs` 的 deprecated 回调上报：当前单测仅确保解析不抛、未对 `onDeprecatedOption` 计数断言（见 test_cli_argv.cpp 的 `(void)deprecated`），待补强
+- [x] 扩展管理 5 flag 各走通对应方法（GUI 入口 `workbench.cpp` 接线；headless 裸壳如实提示不含扩展宿主）
+- [x] `--file-write` 端到端真做并单测（`plotscope-cli_file_write`）；扩展管理 5 命令在 GUI 入口接线
+- [x] stdin / `--wait` / 位置参数打开文件视图 如实标注为暂不做（另开后续），不造假
+- [x] 客观做不了的 flag 逐字登记（chromium flag 字段可解析，未伪造执行行为）
+- [ ] 客观做不了的 flag 在执行层输出"无载体/不做"提示：当前仅解析层登记、执行层无输出（§6.2 的"输出提示"为设计目标，尚未落地），待补或按后续处理
+- [x] 回归：Release ctest 292/292 全绿 + `--stage ci` FAIL=0 + 锁定版 clang-tidy 23.1.6 增量 0 finding
 
 ## 10. 交付后义务
 

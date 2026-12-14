@@ -16,21 +16,27 @@
 using namespace nextpilot::plotscope::environment;
 using namespace nextpilot::plotscope::environment::argv;
 
-TEST_CASE("argv: OPTIONS 键集合 == 基准 146 键（逐字，差集为空）")
+TEST_CASE("argv: OPTIONS 顶层键 == 基准 145 键 + 位置参数载体 `_`（如实标注差异）")
 {
     const auto &table = options();
     const QStringList baseline = baselineOptionKeys();
+    const QStringList carriers = topLevelCarrierDifference();
+    CHECK(baseline.size() == 145);
+    CHECK(carriers == QStringList{QStringLiteral("_")});
+
     QStringList implKeys;
     for (const auto &[k, entry] : table)
         implKeys.append(k);
 
-    CHECK(implKeys.size() == baseline.size());
-    // 基准有、本仓无
+    // 基准 145 键一个不少
     for (const QString &key : baseline)
         CHECK(implKeys.contains(key));
-    // 本仓有、基准无
+    // 本仓顶层 = 基准 145 键 + 已登记的承载差异，无其他多余键
     for (const QString &key : implKeys)
-        CHECK(baseline.contains(key));
+        CHECK(baseline.contains(key) || carriers.contains(key));
+    CHECK(implKeys.size() == baseline.size() + carriers.size());
+    // `_` 必须是承载差异，且基准顶层不含它（防止自证循环复发）
+    CHECK_FALSE(baseline.contains(QStringLiteral("_")));
 }
 
 TEST_CASE("argv: parseArgs boolean / string / string[]")
@@ -109,6 +115,12 @@ TEST_CASE("argv: buildHelpMessage 四分类 + alias + arg + stdin + 80 列 wrap"
     CHECK(help.contains(QStringLiteral("--extensions-dir <dir>")));
     CHECK(help.contains(QStringLiteral("To read from stdin, append '-'")));
     CHECK(help.contains(QStringLiteral("Usage: code [options] [paths]...")));
+    // 基准里这五个 boolean 键带 args，help 必须显示 <arg> 占位符（对位 argv.ts）
+    CHECK(help.contains(QStringLiteral("-d --diff <file> <file>")));
+    CHECK(help.contains(QStringLiteral("-m --merge <path1> <path2> <base> <result>")));
+    CHECK(help.contains(QStringLiteral("-a --add <folder>")));
+    CHECK(help.contains(QStringLiteral("--remove <folder>")));
+    CHECK(help.contains(QStringLiteral("-g --goto <file:line[:character]>")));
 }
 
 TEST_CASE("argv: buildVersionMessage 三行（version/commit/arch）")

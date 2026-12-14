@@ -1,5 +1,7 @@
-// VSCode 1.148.0 argv.ts OPTIONS 的 146 个顶层键，逐字固化（对位铁证）。
+// VSCode 1.148.0 argv.ts OPTIONS 的 145 个顶层键，逐字固化（对位铁证）。
 // 由 /root/vscode-1.148.0/src/vs/platform/environment/node/argv.ts 提取，勿手改。
+// 注意：基准 OPTIONS 顶层恰为 145 键；`_` 不在其中——基准里 `_` 只登记在
+// chat 子命令的 options 内，顶层位置参数由 parser 隐式收集，无需 OPTIONS 条目。
 #pragma once
 
 #include <QStringList>
@@ -154,8 +156,17 @@ inline const QStringList &baselineOptionKeys()
         QStringLiteral("trace-startup-file"),
         QStringLiteral("trace-startup-duration"),
         QStringLiteral("xdg-portal-required-version"),
-        QStringLiteral("_"),
     };
+    return keys;
+}
+
+// 本仓相对基准的顶层承载差异：仅为收集位置参数而显式登记的 `_`。
+// 基准把位置参数交给 parser 隐式收集，不在 OPTIONS 顶层登记 `_`；本仓的
+// parseWithQt 借 QCommandLineParser 的 positional 收集，需要一个 stringArray
+// 条目承载，故顶层多出此键。逐字登记于此，避免被误读成"基准 146 键"。
+inline const QStringList &topLevelCarrierDifference()
+{
+    static const QStringList keys = {QStringLiteral("_")};
     return keys;
 }
 
