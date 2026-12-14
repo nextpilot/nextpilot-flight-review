@@ -49,6 +49,10 @@ void fillFromNative(const NativeParsedArgs &native, CliArgs &args)
         args.fileWrite = *native.file_write;
     if (native.file_chmod)
         args.fileChmod = *native.file_chmod;
+    // 对位基准 argv.ts:184 'enable-smoke-test-driver'：由 argv 库归一回填，
+    // 值来自 OPTIONS 表登记（argv.cpp 的 booleanOpt），不再由本地手写解析二次设置。
+    if (native.enable_smoke_test_driver)
+        args.enableSmokeTestDriver = *native.enable_smoke_test_driver;
 
     // 位置参数：基准 '_' 既可能是文件夹也可能是文件；产品当前仍按 folder 消费，
     // 文件名由 --goto 分支承载（如实登记：位置参数接收文件是本地扩展，见设计文档 §5.3）。
@@ -60,8 +64,10 @@ void fillFromNative(const NativeParsedArgs &native, CliArgs &args)
 // 这些不进基准 argv 表，避免污染 OPTIONS 键集合比对。
 void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
 {
-    for (const QString &arg : arguments)
+    // 索引循环：--shot / --driver-* 的参数是紧跟其后的位置值，需要 i 读出并跳过。
+    for (int i = 1; i < arguments.size(); ++i)
     {
+        const QString &arg = arguments.at(i);
         if (arg == QStringLiteral("--contributions"))
             args.contributions = true;
         else if (arg == QStringLiteral("--smoke"))
@@ -72,7 +78,7 @@ void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
             if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
             {
                 args.error = QStringLiteral("--shot 缺少落盘路径参数");
-                return args;
+                return;
             }
             args.shot = arguments.at(++i);
         }
@@ -81,19 +87,16 @@ void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
             if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
             {
                 args.error = QStringLiteral("--shot-command 缺少命令 id 参数");
-                return args;
+                return;
             }
             args.shotCommand = arguments.at(++i);
         }
-        else if (arg == QStringLiteral("--enable-smoke-test-driver"))
-            // 对位基准 NativeParsedArgs 'enable-smoke-test-driver'：起窗后挂工作台驱动。
-            args.enableSmokeTestDriver = true;
         else if (arg == QStringLiteral("--driver-script"))
         {
             if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
             {
                 args.error = QStringLiteral("--driver-script 缺少脚本路径参数");
-                return args;
+                return;
             }
             args.driverScript = arguments.at(++i);
         }
@@ -102,7 +105,7 @@ void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
             if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
             {
                 args.error = QStringLiteral("--driver-out-dir 缺少目录参数");
-                return args;
+                return;
             }
             args.driverOutDir = arguments.at(++i);
         }
@@ -122,8 +125,18 @@ CliArgs parseCliArgs(const QStringList &arguments)
     QString errorMessage;
     reporter.onUnknownOption = [&](const QString &id) {
         // 本地扩展 flag 与贡献命令不是基准选项，从未知选项里排除。
-        static const QStringList localFlags = {QStringLiteral("contributions"), QStringLiteral("smoke"),
-                                               QStringLiteral("mcp"), QStringLiteral("extensions")};
+        // --shot / --driver-* 为 E2 files 提交引入的产品本地命令，未登记进 OPTIONS 表，
+        // 必须在此排除，否则会被 parseArgs 的未知选项上报误判（对位 issue IL2SDB 迁移约束）。
+        // --enable-smoke-test-driver 已登记进 OPTIONS 表，本不会触发，列入仅为防御性冗余。
+        static const QStringList localFlags = {QStringLiteral("contributions"),
+                                               QStringLiteral("smoke"),
+                                               QStringLiteral("mcp"),
+                                               QStringLiteral("extensions"),
+                                               QStringLiteral("shot"),
+                                               QStringLiteral("shot-command"),
+                                               QStringLiteral("enable-smoke-test-driver"),
+                                               QStringLiteral("driver-script"),
+                                               QStringLiteral("driver-out-dir")};
         if (localFlags.contains(id) || cliCommandsRegistry().find(QStringLiteral("--") + id))
             return;
         if (errorMessage.isEmpty())
@@ -177,7 +190,7 @@ void printCliHelp(QTextStream &out)
         << "  --enable-smoke-test-driver 起窗后挂工作台驱动执行脚本（对位基准 smoketest driver）\n"
         << "  --driver-script <json>     驱动步骤脚本（与 --enable-smoke-test-driver 配套）\n"
         << "  --driver-out-dir <dir>     capturePage 落盘目录（缺省 ./driver-out）\n"
-        << "  --mcp                      MCP server（stdio JSON-RPC，startup 后进入循环、不起窗）\n\n";)
+        << "  --mcp                      MCP server（stdio JSON-RPC，startup 后进入循环、不起窗）\n\n";
 
     const QStringList contributed = cliCommandsRegistry().flags();
     if (!contributed.isEmpty())

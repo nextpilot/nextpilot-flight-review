@@ -31,7 +31,7 @@ struct CliArgs
     QString shot;
     // --shot-command <id>：截图前执行的命令 id（缺省截初始态）。
     QString shotCommand;
-    // 对位基准 argv 'enable-smoke-test-driver'（argv.ts:133）：起窗后挂工作台驱动执行脚本。
+    // 对位基准 argv 'enable-smoke-test-driver'（argv.ts:184）：起窗后挂工作台驱动执行脚本。
     bool enableSmokeTestDriver = false;
     // --driver-script <json>：驱动步骤脚本（与 --enable-smoke-test-driver 配套）。
     QString driverScript;

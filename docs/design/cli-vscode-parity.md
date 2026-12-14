@@ -47,6 +47,15 @@
 
 **迁移说明（实施后偏差，如实登记）**：本仓原 `cliArgs.h/.cpp` **保留为产品本地适配层**，未删除。理由：本产品有 VSCode 基准不存在的本地命令（`--contributions`/`--smoke`/`--mcp`/`--plot-types`/`--script`），需一层承载；彻底删除会连锁改 3 个入口 + 一批 ctest，回归风险高，经 owner 拍板保留。其职责已改为**委托** `argv` 库——`parseCliArgs` 内部调 `argv::parseArgs` 并回填 `CliArgs`，`printCliHelp` 委托 `buildHelpMessage`、`printCliVersion` 委托 `buildVersionMessage`（基准能力全部真对位），自身只额外解析本地 flag。故 `CliArgs` 不是 `NativeParsedArgs` 的替代，而是"基准解析 + 本地扩展"的适配结构；三处消费点（cli.cpp / cliProcessMain.cpp / workbench.cpp）签名不变、零回归。此偏差经 owner 确认，不包装成对齐。
 
+**E2 files 提交（`831f1b3`，!517）交叠登记**：本分支 rebase 到该提交后，并入其引入的 5 个本地/基准 flag，按 issue IL2SDB 迁移约束处理：
+
+| flag                                                                 | 归属                           | 处理                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `--enable-smoke-test-driver`                                         | 基准 OPTIONS（argv.ts:184）    | 登记进 `argv.cpp` 的 `OPTIONS` 表（boolean），值由 `NativeParsedArgs` 归一后经 `fillFromNative` 回填，提升对齐度 |
+| `--shot` / `--shot-command` / `--driver-script` / `--driver-out-dir` | 产品本地适配层（基准无对应键） | 不并入 `OPTIONS` 表、不改名，由 `cliArgs.cpp` 的 `parseLocalExtensions` 索引循环读取参数值                       |
+
+`parseCliArgs` 的未知选项排除列表显式登记这 5 个 flag，避免 `argv::parseArgs` 把本地命令误判为未知选项（rebase 交叠回归，已修）。回归护栏 `driver_workbench_demo`（`--enable-smoke-test-driver` 端到端）保留。勘误：`cliArgs.h` 中该 flag 的基准行号注释由 `argv.ts:133` 修正为 `argv.ts:184`。
+
 ## 3. OPTIONS 表逐字对齐
 
 `OPTIONS`（`argv.ts:50-260`）全部键按基准顺序登记，键名大小写/连字符逐字保留。类型映射：
@@ -208,7 +217,7 @@
 
 ### 7.3 迁移/删除
 
-- `src/minimal/code/node/cliArgs.h/.cpp` —— 职责并入 `argv.h/.cpp`，删除自造名（保留窗口期兼容待 PR 评审决定）
+- `src/minimal/code/node/cliArgs.h/.cpp` —— **不删除**（经 owner 裁定保留为产品本地适配层，见 §2 迁移说明）；职责已改为委托 `argv.h/.cpp`，仅承载基准无对应物的本地 flag。此前的"删除/保留待评审"TODO 已作废。
 
 ### 7.4 禁止触碰
 
