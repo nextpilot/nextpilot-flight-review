@@ -107,5 +107,27 @@
     <file alias="bell-dot.svg">icons/bell-dot.svg</file>
     <!-- 文件类型图标已下沉到 theme 层 resources/icons.qrc（对位 WorkbenchThemeService::fileIconFor
          的消费层，headless 链 theme 服务时资源同样可用），见 P1-5 依赖倒置整改。 -->
+    <!-- 面包屑符号图标：VSCode 官方 vscode-codicons 的 symbol-* 字形，单色蒙版按主题着色。 -->
+    <file alias="symbolMisc.svg">icons/symbolMisc.svg</file>
+    <file alias="symbolFile.svg">icons/symbolFile.svg</file>
+    <file alias="symbolClass.svg">icons/symbolClass.svg</file>
+    <file alias="symbolMethod.svg">icons/symbolMethod.svg</file>
+    <file alias="symbolProperty.svg">icons/symbolProperty.svg</file>
+    <file alias="symbolField.svg">icons/symbolField.svg</file>
+    <file alias="symbolEnum.svg">icons/symbolEnum.svg</file>
+    <file alias="symbolInterface.svg">icons/symbolInterface.svg</file>
+    <file alias="symbolVariable.svg">icons/symbolVariable.svg</file>
+    <file alias="symbolConstant.svg">icons/symbolConstant.svg</file>
+    <file alias="symbolString.svg">icons/symbolString.svg</file>
+    <file alias="symbolNumeric.svg">icons/symbolNumeric.svg</file>
+    <file alias="symbolBoolean.svg">icons/symbolBoolean.svg</file>
+    <file alias="symbolArray.svg">icons/symbolArray.svg</file>
+    <file alias="symbolKey.svg">icons/symbolKey.svg</file>
+    <file alias="symbolEnumMember.svg">icons/symbolEnumMember.svg</file>
+    <file alias="symbolStructure.svg">icons/symbolStructure.svg</file>
+    <file alias="symbolEvent.svg">icons/symbolEvent.svg</file>
+    <file alias="symbolOperator.svg">icons/symbolOperator.svg</file>
+    <file alias="symbolParameter.svg">icons/symbolParameter.svg</file>
+    <file alias="chevronRight.svg">icons/chevronRight.svg</file>
   </qresource>
 </RCC>

@@ -20,6 +20,7 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QStringList>
 #include <memory>
 
 namespace nextpilot::plotscope::workbench::settings {
@@ -302,6 +303,70 @@ IExtensionContributions settingsContributes()
         breadcrumbSymbolPath.enumValues = {QStringLiteral("on"), QStringLiteral("off"), QStringLiteral("last")};
         breadcrumbSymbolPath.description = QStringLiteral("控制面包屑是否显示符号路径段。");
         node.properties.append(breadcrumbSymbolPath);
+
+        IConfigurationPropertySchema breadcrumbIcons;
+        breadcrumbIcons.key = QStringLiteral("breadcrumbs.icons");
+        breadcrumbIcons.type = QStringLiteral("boolean");
+        breadcrumbIcons.defaultValue = true;
+        breadcrumbIcons.scope = QStringLiteral("window");
+        breadcrumbIcons.description = QStringLiteral("控制面包屑各段是否渲染符号图标。");
+        node.properties.append(breadcrumbIcons);
+
+        IConfigurationPropertySchema breadcrumbQuickPick;
+        breadcrumbQuickPick.key = QStringLiteral("breadcrumbs.useQuickPick");
+        breadcrumbQuickPick.type = QStringLiteral("boolean");
+        breadcrumbQuickPick.defaultValue = false;
+        breadcrumbQuickPick.scope = QStringLiteral("window");
+        breadcrumbQuickPick.description = QStringLiteral("点击面包屑段时改用快速选择面板而非树形选择器。");
+        node.properties.append(breadcrumbQuickPick);
+
+        IConfigurationPropertySchema breadcrumbSeparator;
+        breadcrumbSeparator.key = QStringLiteral("breadcrumbs.symbolPathSeparator");
+        breadcrumbSeparator.type = QStringLiteral("string");
+        breadcrumbSeparator.defaultValue = QStringLiteral("/");
+        breadcrumbSeparator.scope = QStringLiteral("window");
+        breadcrumbSeparator.description = QStringLiteral("复制面包屑符号路径时使用的分隔符。");
+        node.properties.append(breadcrumbSeparator);
+
+        // 对位基准 breadcrumbs.ts:228-384 的 26 项 breadcrumbs.show<Kind>，默认全部开启。
+        const QStringList symbolKindConfigs{
+            QStringLiteral("showFiles"),       QStringLiteral("showModules"),       QStringLiteral("showNamespaces"),
+            QStringLiteral("showPackages"),    QStringLiteral("showClasses"),       QStringLiteral("showMethods"),
+            QStringLiteral("showProperties"),  QStringLiteral("showFields"),        QStringLiteral("showConstructors"),
+            QStringLiteral("showEnums"),       QStringLiteral("showInterfaces"),    QStringLiteral("showFunctions"),
+            QStringLiteral("showVariables"),   QStringLiteral("showConstants"),     QStringLiteral("showStrings"),
+            QStringLiteral("showNumbers"),     QStringLiteral("showBooleans"),      QStringLiteral("showArrays"),
+            QStringLiteral("showObjects"),     QStringLiteral("showKeys"),          QStringLiteral("showNull"),
+            QStringLiteral("showEnumMembers"), QStringLiteral("showStructs"),       QStringLiteral("showEvents"),
+            QStringLiteral("showOperators"),   QStringLiteral("showTypeParameters")};
+        for (const QString &configName : symbolKindConfigs)
+        {
+            IConfigurationPropertySchema schema;
+            schema.key = QStringLiteral("breadcrumbs.") + configName;
+            schema.type = QStringLiteral("boolean");
+            schema.defaultValue = true;
+            schema.scope = QStringLiteral("window");
+            schema.description = QStringLiteral("控制面包屑与符号选择面板是否显示该类别符号。");
+            node.properties.append(schema);
+        }
+
+        // showEditorType / showInUntitledFiles：本仓单文件编辑器无多编辑器切换与 untitled 资源，
+        // 保留 schema 注册以对位配置面，行为对位为固定不显示下拉。
+        IConfigurationPropertySchema showEditorType;
+        showEditorType.key = QStringLiteral("breadcrumbs.showEditorType");
+        showEditorType.type = QStringLiteral("boolean");
+        showEditorType.defaultValue = false;
+        showEditorType.scope = QStringLiteral("window");
+        showEditorType.description = QStringLiteral("控制是否显示切换打开当前文件的编辑器类型的下拉。");
+        node.properties.append(showEditorType);
+
+        IConfigurationPropertySchema showInUntitled;
+        showInUntitled.key = QStringLiteral("breadcrumbs.showInUntitledFiles");
+        showInUntitled.type = QStringLiteral("boolean");
+        showInUntitled.defaultValue = false;
+        showInUntitled.scope = QStringLiteral("window");
+        showInUntitled.description = QStringLiteral("控制未保存文件是否显示面包屑。");
+        node.properties.append(showInUntitled);
 
         doc.configurations.append(node);
     }

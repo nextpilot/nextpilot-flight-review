@@ -1332,6 +1332,28 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     CHECK(path[1].name == QStringLiteral("if"));
     CHECK(path[2].name == QStringLiteral("x"));
     CHECK(path[2].line == 4);
+    // 符号段携带子树，供 picker 弹层列候选。
+    REQUIRE(path[0].children.size() == 1);
+    CHECK(path[0].children[0].name == QStringLiteral("if"));
+    // SymbolKind → codicon 图标 id（对位 SymbolKinds.toIcon）。
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Class) == QStringLiteral("symbolClass"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Function) == QStringLiteral("symbolMethod"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Number) == QStringLiteral("symbolNumeric"));
+    // 26 项配置名一一对应。
+    CHECK(breadcrumbKindConfigName(SymbolKind::File) == QStringLiteral("showFiles"));
+    CHECK(breadcrumbKindConfigName(SymbolKind::TypeParameter) == QStringLiteral("showTypeParameters"));
+    // show<Kind>=false 截断内层链：隐藏 Variable（x）后只剩 foo › if。
+    QHash<QString, bool> hidden;
+    hidden.insert(QStringLiteral("showVariables"), false);
+    const QList<BreadcrumbSymbol> filtered = findBreadcrumbPath(roots, 5, hidden);
+    REQUIRE(filtered.size() == 2);
+    CHECK(filtered[1].name == QStringLiteral("if"));
+    // 隐藏外层 Class（if）后只到 foo。
+    QHash<QString, bool> hiddenClass;
+    hiddenClass.insert(QStringLiteral("showClasses"), false);
+    const QList<BreadcrumbSymbol> filteredClass = findBreadcrumbPath(roots, 5, hiddenClass);
+    REQUIRE(filteredClass.size() == 1);
+    CHECK(filteredClass[0].name == QStringLiteral("foo"));
     // 光标在行 9 → 只在 foo 内（if 到行 8 结束）。
     const QList<BreadcrumbSymbol> outer = findBreadcrumbPath(roots, 9);
     REQUIRE(outer.size() == 1);
@@ -1361,6 +1383,17 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     CHECK(editor.isBreadcrumbsEnabled());
     CHECK(editor.breadcrumbSortOrder() == QStringLiteral("name"));
     editor.refreshBreadcrumbs();
+    // 扩展配置入口：图标 / quickPick / kind 过滤 / 分隔符。
+    CHECK(editor.breadcrumbIcons());
+    editor.setBreadcrumbIcons(false);
+    CHECK(!editor.breadcrumbIcons());
+    CHECK(!editor.breadcrumbUseQuickPick());
+    editor.setBreadcrumbUseQuickPick(true);
+    CHECK(editor.breadcrumbUseQuickPick());
+    CHECK(editor.breadcrumbKindVisible(QStringLiteral("showClasses")));
+    editor.setBreadcrumbKindVisible(QStringLiteral("showClasses"), false);
+    CHECK(!editor.breadcrumbKindVisible(QStringLiteral("showClasses")));
+    CHECK(editor.breadcrumbSymbolPathSeparator() == QStringLiteral("/"));
 }
 
 // F14：Code Lens 纯逻辑层（对位 VSCode codelens.ts getCodeLensModel 排序 + registry ordered）。

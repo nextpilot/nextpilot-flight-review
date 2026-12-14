@@ -75,6 +75,12 @@ public:
     {
         m_contextMenuHandler = std::move(handler);
     }
+    // 面包屑 useQuickPick=true 时走 quickAccess：由装配层注入，handler 收到符号名列表与选中回调。
+    // 未注入时回退树形 picker。
+    void setBreadcrumbQuickPickHandler(std::function<void(const QStringList &, std::function<void(int)>)> handler)
+    {
+        m_breadcrumbQuickPickHandler = std::move(handler);
+    }
     // 弹正文右键菜单（对位 VSCode contextmenu.ts:145 的 public showContextMenu(anchor)）：
     // contextMenuEvent 与命令层共用；给注入 handler 时置焦点并按 EditorContext 弹菜单。
     void showEditorContextMenu(const QPoint &screenPos);
@@ -148,9 +154,24 @@ public:
     void refreshStickyScroll();
 
     // 面包屑（对位 VSCode breadcrumbs.enabled / breadcrumbs.symbolSortOrder）：配置驱动与测试共用入口。
+    // symbolSortOrder 只影响 picker 弹层内的符号排序；顶部路径链恒为位置序。
     void setBreadcrumbs(bool enabled, const QString &symbolSortOrder);
     bool isBreadcrumbsEnabled() const { return m_breadcrumbsEnabled; }
     QString breadcrumbSortOrder() const { return m_breadcrumbSortOrder; }
+    // 面包屑扩展配置读写（对位 VSCode breadcrumbs.*）：测试共用入口。
+    void setBreadcrumbIcons(bool on) { m_breadcrumbIcons = on; }
+    bool breadcrumbIcons() const { return m_breadcrumbIcons; }
+    void setBreadcrumbUseQuickPick(bool on) { m_breadcrumbUseQuickPick = on; }
+    bool breadcrumbUseQuickPick() const { return m_breadcrumbUseQuickPick; }
+    void setBreadcrumbKindVisible(const QString &configName, bool visible)
+    {
+        m_breadcrumbKindConfig.insert(configName, visible);
+    }
+    bool breadcrumbKindVisible(const QString &configName) const
+    {
+        return m_breadcrumbKindConfig.value(configName, true);
+    }
+    QString breadcrumbSymbolPathSeparator() const { return m_breadcrumbSymbolPathSeparator; }
     // 光标/内容变化后重算符号路径。
     void refreshBreadcrumbs();
 
@@ -246,6 +267,8 @@ private:
     void applyCodeLensConfig();
     // lens annotation 点击 → reveal 到符号定义行（对位 lens command 执行）。
     void onCodeLensClicked(int line0);
+    // 面包屑段点击 → useQuickPick 走 quickAccess，否则弹树形 picker（对位 breadcrumbsControl._showPicker）。
+    void onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos);
 
     void applyTheme();
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
@@ -314,7 +337,12 @@ private:
     QString m_breadcrumbSortOrder = QStringLiteral("position");
     QString m_breadcrumbFilePath = QStringLiteral("on");
     QString m_breadcrumbSymbolPath = QStringLiteral("on");
+    bool m_breadcrumbIcons = true;
+    bool m_breadcrumbUseQuickPick = false;
+    QString m_breadcrumbSymbolPathSeparator = QStringLiteral("/");
+    QHash<QString, bool> m_breadcrumbKindConfig;
     QPointer<BreadcrumbsWidget> m_breadcrumbs;
+    QPointer<class BreadcrumbsPickerWidget> m_breadcrumbPicker;
     // Code Lens（对位 editor.codeLens，默认开）：当前渲染的 lens 按行索引，供点击 reveal。
     bool m_codeLensEnabled = true;
     QHash<int, QList<::nextpilot::plotscope::editor::CodeLens>> m_codeLensesByLine;
@@ -327,6 +355,8 @@ private:
     nextpilot::plotscope::files::IFileService *m_fileService = nullptr;
     // 编辑区右键落点（组合根注入：按 EditorContext 弹菜单；空则回退原生右键）。
     std::function<void(const QPoint &screenPos)> m_contextMenuHandler;
+    // 面包屑 useQuickPick 的 quickAccess 注入点（空则回退树形 picker）。
+    std::function<void(const QStringList &, std::function<void(int)>)> m_breadcrumbQuickPickHandler;
     // 契约 watch 句柄：watch(path) 的撤销句柄 + onDidFilesChange 的订阅句柄。
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_fileWatchHandle;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_fileChangeSubscription;

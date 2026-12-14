@@ -1,6 +1,10 @@
 #include "BreadcrumbsWidget.h"
 
+#include "base/common/themables.h"
+#include "platform/theme/common/themeService.h"
+
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QPushButton>
 #include <QSizePolicy>
@@ -19,38 +23,77 @@ BreadcrumbsWidget::BreadcrumbsWidget(QWidget *parent) : QWidget(parent)
     hide();
 }
 
-void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbSymbol> &symbols,
-                                std::function<void(int)> onJump)
+void BreadcrumbsWidget::clearSegments()
 {
-    // 清空旧段（QLayout::takeAt 后 delete widget）。
     while (QLayoutItem *item = m_layout->takeAt(0))
     {
         if (QWidget *w = item->widget())
             w->deleteLater();
         delete item;
     }
-    auto addLabel = [this](const QString &text) {
-        auto *label = new QLabel(text, this);
-        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        m_layout->addWidget(label);
-    };
-    // 文件段：filePath=off 时调用方传空 → 不显示；否则显示文件名。
-    if (!fileName.isEmpty())
-        addLabel(fileName);
-    for (const BreadcrumbSymbol &symbol : symbols)
-    {
-        addLabel(QStringLiteral("›"));
-        auto *button = new QPushButton(symbol.name, this);
+}
+
+int BreadcrumbsWidget::segmentCount() const
+{
+    int count = m_layout->count();
+    return count;
+}
+
+void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbSymbol> &symbols, bool icons,
+                                const QString &sortOrder, std::function<void(int)> onJump)
+{
+    clearSegments();
+    m_symbols = symbols;
+    m_fileName = fileName;
+    m_icons = icons;
+    m_sortOrder = sortOrder;
+    Q_UNUSED(onJump);
+
+    // 段始终可点击（icons 只控制是否渲染图标），点击一律发 segmentPicked 弹 picker。
+    auto addSegment = [this](const QString &text, bool icon, const QString &iconId) -> QPushButton * {
+        auto *button = new QPushButton(text, this);
+        if (icon)
+        {
+            const QIcon rendered = workbench::renderThemeIcon(base::themeIconFromId(iconId));
+            if (!rendered.isNull())
+                button->setIcon(rendered);
+        }
         button->setFlat(true);
         button->setCursor(Qt::PointingHandCursor);
         button->setFocusPolicy(Qt::NoFocus);
         button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        const int line = symbol.line;
-        connect(button, &QPushButton::clicked, this, [onJump, line]() {
-            if (onJump)
-                onJump(line);
-        });
         m_layout->addWidget(button);
+        return button;
+    };
+
+    // 文件段：filePath=off 时调用方传空 → 不显示。对位 VSCode 文件段用 symbolFile codicon。
+    if (!fileName.isEmpty())
+    {
+        QPushButton *button = addSegment(fileName, m_icons, QStringLiteral("symbolFile"));
+        connect(button, &QPushButton::clicked, this,
+                [this, button]() { emit segmentPicked(-1, true, button->mapToGlobal(QPoint(0, button->height()))); });
+    }
+    for (int i = 0; i < symbols.size(); ++i)
+    {
+        const BreadcrumbSymbol &symbol = symbols[i];
+        if (m_icons)
+        {
+            auto *sep = new QLabel(this);
+            sep->setPixmap(workbench::renderThemeIcon(base::themeIconFromId(QStringLiteral("chevronRight")))
+                               .pixmap(QSize(12, 12)));
+            sep->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            m_layout->addWidget(sep);
+        }
+        else
+        {
+            auto *sep = new QLabel(QStringLiteral("›"), this);
+            sep->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            m_layout->addWidget(sep);
+        }
+        QPushButton *button = addSegment(symbol.name, m_icons, breadcrumbSymbolIconId(symbol.kind));
+        connect(button, &QPushButton::clicked, this, [this, button, i]() {
+            emit segmentPicked(i, false, button->mapToGlobal(QPoint(0, button->height())));
+        });
     }
     setFixedHeight(24);
     show();

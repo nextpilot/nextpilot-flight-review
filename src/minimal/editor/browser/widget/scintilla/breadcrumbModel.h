@@ -2,9 +2,12 @@
 
 #include "editor/common/documentSymbols.h"
 
+#include <QHash>
 #include <QStringList>
 
 namespace nextpilot::plotscope::scintillaeditor {
+
+using ::nextpilot::plotscope::editor::SymbolKind;
 
 // 面包屑符号路径逻辑层：对位 VSCode `breadcrumbsModel.ts` / `outlineModel.ts` 的
 // 符号路径构造——从文档符号树中找出覆盖当前光标行的嵌套符号链（从外到内）。
@@ -14,21 +17,123 @@ struct BreadcrumbSymbol
 {
     QString name;
     ::nextpilot::plotscope::editor::SymbolKind kind = ::nextpilot::plotscope::editor::SymbolKind::Variable;
-    int line = 1; // selectionRange 起始行（1 基），点击 reveal 用。
+    int line = 1;                     // selectionRange 起始行（1 基），点击 reveal 用。
+    QList<BreadcrumbSymbol> children; // 子符号，供 picker 弹层列出候选。
 };
+
+// SymbolKind → breadcrumbs.show<Kind> 配置项名，26 项一一对应。
+inline QString breadcrumbKindConfigName(::nextpilot::plotscope::editor::SymbolKind kind)
+{
+    switch (kind)
+    {
+        case SymbolKind::File: return QStringLiteral("showFiles");
+        case SymbolKind::Module: return QStringLiteral("showModules");
+        case SymbolKind::Namespace: return QStringLiteral("showNamespaces");
+        case SymbolKind::Package: return QStringLiteral("showPackages");
+        case SymbolKind::Class: return QStringLiteral("showClasses");
+        case SymbolKind::Method: return QStringLiteral("showMethods");
+        case SymbolKind::Property: return QStringLiteral("showProperties");
+        case SymbolKind::Field: return QStringLiteral("showFields");
+        case SymbolKind::Constructor: return QStringLiteral("showConstructors");
+        case SymbolKind::Enum: return QStringLiteral("showEnums");
+        case SymbolKind::Interface: return QStringLiteral("showInterfaces");
+        case SymbolKind::Function: return QStringLiteral("showFunctions");
+        case SymbolKind::Variable: return QStringLiteral("showVariables");
+        case SymbolKind::Constant: return QStringLiteral("showConstants");
+        case SymbolKind::String: return QStringLiteral("showStrings");
+        case SymbolKind::Number: return QStringLiteral("showNumbers");
+        case SymbolKind::Boolean: return QStringLiteral("showBooleans");
+        case SymbolKind::Array: return QStringLiteral("showArrays");
+        case SymbolKind::Object: return QStringLiteral("showObjects");
+        case SymbolKind::Key: return QStringLiteral("showKeys");
+        case SymbolKind::Null: return QStringLiteral("showNull");
+        case SymbolKind::EnumMember: return QStringLiteral("showEnumMembers");
+        case SymbolKind::Struct: return QStringLiteral("showStructs");
+        case SymbolKind::Event: return QStringLiteral("showEvents");
+        case SymbolKind::Operator: return QStringLiteral("showOperators");
+        case SymbolKind::TypeParameter: return QStringLiteral("showTypeParameters");
+    }
+    return QString();
+}
+
+// SymbolKind → codicon 图标 id（对位 SymbolKinds.toIcon）。多 kind 共用同一字形，
+// 与 VSCode codiconsLibrary 的别名关系一致。
+inline QString breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind kind)
+{
+    switch (kind)
+    {
+        case SymbolKind::File: return QStringLiteral("symbolFile");
+        case SymbolKind::Module:
+        case SymbolKind::Package:
+        case SymbolKind::Namespace:
+        case SymbolKind::Object: return QStringLiteral("symbolMisc");
+        case SymbolKind::Class: return QStringLiteral("symbolClass");
+        case SymbolKind::Method:
+        case SymbolKind::Function:
+        case SymbolKind::Constructor: return QStringLiteral("symbolMethod");
+        case SymbolKind::Property: return QStringLiteral("symbolProperty");
+        case SymbolKind::Field: return QStringLiteral("symbolField");
+        case SymbolKind::Enum: return QStringLiteral("symbolEnum");
+        case SymbolKind::Interface: return QStringLiteral("symbolInterface");
+        case SymbolKind::Variable: return QStringLiteral("symbolVariable");
+        case SymbolKind::Constant: return QStringLiteral("symbolConstant");
+        case SymbolKind::String: return QStringLiteral("symbolString");
+        case SymbolKind::Number: return QStringLiteral("symbolNumeric");
+        case SymbolKind::Boolean:
+        case SymbolKind::Null: return QStringLiteral("symbolBoolean");
+        case SymbolKind::Array: return QStringLiteral("symbolArray");
+        case SymbolKind::Key: return QStringLiteral("symbolKey");
+        case SymbolKind::EnumMember: return QStringLiteral("symbolEnumMember");
+        case SymbolKind::Struct: return QStringLiteral("symbolStructure");
+        case SymbolKind::Event: return QStringLiteral("symbolEvent");
+        case SymbolKind::Operator: return QStringLiteral("symbolOperator");
+        case SymbolKind::TypeParameter: return QStringLiteral("symbolParameter");
+    }
+    return QStringLiteral("symbolProperty");
+}
+
+// 某符号是否显示。config 缺省视为 true（未注册时用默认值）；遇到首个被过滤项即截断整条链。
+inline bool isBreadcrumbSymbolShown(::nextpilot::plotscope::editor::SymbolKind kind, const QHash<QString, bool> &config)
+{
+    const QString name = breadcrumbKindConfigName(kind);
+    if (name.isEmpty())
+        return true;
+    auto it = config.constFind(name);
+    return it == config.constEnd() || it.value();
+}
+
+// DocumentSymbol → BreadcrumbSymbol，递归带上子树（供 picker 弹层列候选）。
+inline BreadcrumbSymbol toBreadcrumbSymbol(const ::nextpilot::plotscope::editor::DocumentSymbol &symbol)
+{
+    BreadcrumbSymbol out{symbol.name, symbol.kind, symbol.selectionRange.startLineNumber, {}};
+    for (const auto &child : symbol.children)
+        out.children.append(toBreadcrumbSymbol(child));
+    return out;
+}
 
 // 在符号树中深度优先找覆盖 line 的最深符号链。range.startLineNumber..endLineNumber 含端点。
 // 返回从最外层到最内层的符号；无覆盖时返回空（面包屑只显示文件段）。
+// shown 按 SymbolKind 过滤：被过滤的符号截断其后的内层链（对位 _computeBreadcrumbs 的 break）。
 inline QList<BreadcrumbSymbol> findBreadcrumbPath(const QList<::nextpilot::plotscope::editor::DocumentSymbol> &symbols,
-                                                  int line)
+                                                  int line, const QHash<QString, bool> &shown = QHash<QString, bool>())
 {
     for (const auto &symbol : symbols)
     {
         if (line < symbol.range.startLineNumber || line > symbol.range.endLineNumber)
             continue;
+        if (!isBreadcrumbSymbolShown(symbol.kind, shown))
+            return {};
         QList<BreadcrumbSymbol> path;
-        path.append(BreadcrumbSymbol{symbol.name, symbol.kind, symbol.selectionRange.startLineNumber});
-        const QList<BreadcrumbSymbol> childPath = findBreadcrumbPath(symbol.children, line);
+        BreadcrumbSymbol crumb = toBreadcrumbSymbol(symbol);
+        crumb.children = [&]() {
+            QList<BreadcrumbSymbol> visible;
+            for (const auto &child : symbol.children)
+                if (isBreadcrumbSymbolShown(child.kind, shown))
+                    visible.append(toBreadcrumbSymbol(child));
+            return visible;
+        }();
+        path.append(crumb);
+        const QList<BreadcrumbSymbol> childPath = findBreadcrumbPath(symbol.children, line, shown);
         for (const BreadcrumbSymbol &child : childPath)
             path.append(child);
         return path;

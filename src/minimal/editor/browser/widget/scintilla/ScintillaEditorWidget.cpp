@@ -1,5 +1,6 @@
 #include "ScintillaEditorWidget.h"
 
+#include "BreadcrumbsPickerWidget.h"
 #include "BreadcrumbsWidget.h"
 #include "ScintillaFindWidget.h"
 #include "ScintillaLexerFactory.h"
@@ -1799,6 +1800,24 @@ void ScintillaEditorWidget::applyBreadcrumbsConfig()
         const QString sp = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolPath")).toString();
         if (sp == QLatin1String("on") || sp == QLatin1String("off") || sp == QLatin1String("last"))
             m_breadcrumbSymbolPath = sp;
+        const QJsonValue icons = m_configuration->getValue(QStringLiteral("breadcrumbs.icons"));
+        if (icons.isBool())
+            m_breadcrumbIcons = icons.toBool();
+        const QJsonValue quick = m_configuration->getValue(QStringLiteral("breadcrumbs.useQuickPick"));
+        if (quick.isBool())
+            m_breadcrumbUseQuickPick = quick.toBool();
+        const QString sep = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolPathSeparator")).toString();
+        if (!sep.isEmpty())
+            m_breadcrumbSymbolPathSeparator = sep;
+        m_breadcrumbKindConfig.clear();
+        for (int i = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::File);
+             i <= static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::TypeParameter); ++i)
+        {
+            const QString name = breadcrumbKindConfigName(static_cast<::nextpilot::plotscope::editor::SymbolKind>(i));
+            const QJsonValue v = m_configuration->getValue(QStringLiteral("breadcrumbs.") + name);
+            if (v.isBool())
+                m_breadcrumbKindConfig.insert(name, v.toBool());
+        }
     }
     setBreadcrumbs(enabled, order);
 }
@@ -1810,7 +1829,7 @@ void ScintillaEditorWidget::setBreadcrumbs(bool enabled, const QString &symbolSo
     if (!enabled)
     {
         if (m_breadcrumbs)
-            m_breadcrumbs->setPath(QString(), {}, {});
+            m_breadcrumbs->setPath(QString(), {}, m_breadcrumbIcons, m_breadcrumbSortOrder, {});
         return;
     }
     refreshBreadcrumbs();
@@ -1826,27 +1845,15 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
     target.languageId = m_languageId;
     target.source = source;
     ::nextpilot::plotscope::editor::OutlineModel *model = m_outlineService.getOrCreate(target);
+    // 顶部路径链恒为位置序（外到内）；symbolSortOrder 只服务 picker 弹层，不重排顶部链。
     QList<BreadcrumbSymbol> path;
     if (model)
-    {
-        path = findBreadcrumbPath(model->roots(), currentLine());
-        // 对位 breadcrumbs.symbolSortOrder：name 按名称排序（position 为默认树序，type 按 kind）。
-        if (m_breadcrumbSortOrder == QLatin1String("name"))
-        {
-            std::stable_sort(path.begin(), path.end(),
-                             [](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) { return a.name < b.name; });
-        }
-        else if (m_breadcrumbSortOrder == QLatin1String("type"))
-        {
-            std::stable_sort(path.begin(), path.end(), [](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
-                return static_cast<int>(a.kind) < static_cast<int>(b.kind);
-            });
-        }
-    }
+        path = findBreadcrumbPath(model->roots(), currentLine(), m_breadcrumbKindConfig);
     if (!m_breadcrumbs)
     {
         m_breadcrumbs = new BreadcrumbsWidget(this);
         m_breadcrumbs->setGeometry(0, 0, width(), 24);
+        connect(m_breadcrumbs, &BreadcrumbsWidget::segmentPicked, this, &ScintillaEditorWidget::onBreadcrumbPicked);
     }
     // 对位 breadcrumbs.filePath / symbolPath：off 隐藏该段，last 只保留末段。
     const QString fileName =
@@ -1856,7 +1863,72 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
         shown.clear();
     else if (m_breadcrumbSymbolPath == QLatin1String("last") && !shown.isEmpty())
         shown = QList<BreadcrumbSymbol>{shown.last()};
-    m_breadcrumbs->setPath(fileName, shown, [this](int line) { revealLine(line); });
+    m_breadcrumbs->setPath(fileName, shown, m_breadcrumbIcons, m_breadcrumbSortOrder,
+                           [this](int line) { revealLine(line); });
+}
+
+void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos)
+{
+    Q_UNUSED(file);
+    const QList<BreadcrumbSymbol> symbols = m_breadcrumbs ? m_breadcrumbs->symbols() : QList<BreadcrumbSymbol>();
+    // 收集候选：被点符号的子符号（含自身 line）；position 按行序，其余按 picker 排序。
+    QList<BreadcrumbSymbol> candidates;
+    if (kindIndex < 0)
+    {
+        // 文件段（本仓单文件）：候选为整条符号链。
+        candidates = symbols;
+    }
+    else if (kindIndex < symbols.size())
+    {
+        candidates = symbols[kindIndex].children;
+        // 叶子符号没有子项可列，直接 reveal 到其定义行。
+        if (candidates.isEmpty())
+        {
+            revealLine(symbols[kindIndex].line);
+            return;
+        }
+    }
+    if (candidates.isEmpty())
+        return;
+
+    if (m_breadcrumbUseQuickPick && m_breadcrumbQuickPickHandler)
+    {
+        QStringList labels;
+        QList<int> lines;
+        for (const auto &s : candidates)
+        {
+            labels.append(s.name);
+            lines.append(s.line);
+        }
+        m_breadcrumbQuickPickHandler(labels, [this, lines](int index) {
+            if (index >= 0 && index < lines.size())
+                revealLine(lines[index]);
+        });
+        return;
+    }
+
+    // 默认树形 picker（对位 VSCode BreadcrumbsOutlinePicker）：以被点符号为根。
+    BreadcrumbSymbol input;
+    if (kindIndex >= 0 && kindIndex < symbols.size())
+        input = symbols[kindIndex];
+    else
+    {
+        input.name = QFileInfo(m_ref.resource).fileName();
+        input.kind = ::nextpilot::plotscope::editor::SymbolKind::File;
+        input.line = currentLine();
+        input.children = candidates;
+    }
+    if (m_breadcrumbPicker)
+        m_breadcrumbPicker->close();
+    m_breadcrumbPicker = new BreadcrumbsPickerWidget(this);
+    connect(m_breadcrumbPicker, &BreadcrumbsPickerWidget::picked, this, [this](int line) { revealLine(line); });
+    m_breadcrumbPicker->setInput(input, m_breadcrumbSortOrder);
+    if (m_breadcrumbPicker->topLevelItemCount() > 0)
+    {
+        m_breadcrumbPicker->move(pos);
+        m_breadcrumbPicker->show();
+        m_breadcrumbPicker->setFocus();
+    }
 }
 
 void ScintillaEditorWidget::applyCodeLensConfig()
