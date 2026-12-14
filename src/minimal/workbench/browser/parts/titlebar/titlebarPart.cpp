@@ -284,8 +284,15 @@ void BrowserTitlebarPart::createRibbon(SARibbonBar *ribbon)
     attach(ribbon);
     // 结构层交给 SARibbon：页签溢出、键盘导航、面板布局都是它的事。
     ribbon->setRibbonStyle(SARibbonBar::RibbonStyleLooseSingleRow);
-    ribbon->setTitleVisible(false);     // 窗口标题由系统标题栏承担
-    ribbon->setTitleBarHeight(0, true); // 标题带压成 0，否则页签被推低
+    // IL2LR5/对位 VSCode：标题栏做成一条可见 title bar（30px，对位 VSCode
+    // 无 command center 的 DEFAULT_CUSTOM_TITLEBAR_HEIGHT），显示窗口标题；
+    // 页签行紧随其下，对位 VSCode 的 title bar + editor tab 两条结构。
+    // 标题带不能压 0：Windows 下 SARibbonMainWindow::nativeEvent 的 HTCAPTION
+    // 判定实时读 ribbonBar()->titleBarHeight()，压 0 会让 SA::isTitleBarDragArea
+    // 恒不命中，标题栏就无法拖拽移动窗口。保持在默认的 30 即回归 SARibbon 官方
+    // 用法——构造期 setRibbonBar 已据此把 framelessHelper 的 titleHeight 设为 30。
+    ribbon->setTitleVisible(true);
+    ribbon->setTitleBarHeight(30, true);
     ribbon->setTabBarHeight(26);
     // 收缩能力：双击页签可把面板收起只留页签行。
     // 右下角 chevron 在 UseRibbonFrame 下会和窗口的关闭按钮叠在一起（见截图），
@@ -331,7 +338,8 @@ void BrowserTitlebarPart::installLayoutControls()
 
     // 系统按钮栏会随标题栏高度变化；按钮高度跟随它，图元尺寸由 LayoutGlyphButton 自绘、
     // 用与系统按钮完全相同的公式（rect.center + min(w,h)*0.36 + 1px），保证 4 个布局按钮
-    // 与系统按钮中线、大小、线宽、深浅逐像素一致。ribbon 标题带被压成 0，取系统按钮栏高度。
+    // 与系统按钮中线、大小、线宽、深浅逐像素一致。标题带恢复 30px 后，系统按钮栏高度
+    // 随之等于 titleBarHeight()；qMax(20,...) 是 SARibbon sizeHint 的兜底下限。
     const int barHeight = qMax(20, sysbar->windowTitleHeight());
 
     struct ControlSpec

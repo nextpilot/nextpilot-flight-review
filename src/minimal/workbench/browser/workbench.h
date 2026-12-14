@@ -451,6 +451,13 @@ private:
     bool m_ribbonLaidOut = false;     // 是否已按真实宽度重建过 ribbon
     bool m_layoutNeedsRepair = false; // 恢复出了坏快照：窗口显示后按声明把区域页签归位
 
+    // IL2LR5：无边框窗口边缘 resize 转发状态。SAFramelessHelper 的 eventFilter 只装在
+    // mainWindow 上，落在状态栏/ADS dock/系统按钮栏等子控件上的边缘鼠标事件被吞、到不了它。
+    // 这里在 qApp 级 filter 里把命中窗口外缘的按键序列转发回 mainWindow，交回框架既有 resize
+    // 状态机处理（纯 Qt、跨平台，不动 vendored）。m_resizeForwarding 标记一次拖拽进行中，
+    // 保证 press 命中后即便鼠标移出窄命中带，move/release 仍持续转发直到松开。
+    bool m_resizeForwarding = false;
+
     // ---- 4/4 组合根宿主：Workbench 拥有根容器与全部壳服务实例 ----
     // 对位 VSCode `Workbench.initServices()` 建立的 service collection；本仓
     // InstantiationService 只存借用裸指针，故实例所有权归这里、容器只登记指针。

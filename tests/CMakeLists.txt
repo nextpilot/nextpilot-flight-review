@@ -33,6 +33,13 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 
 # W50-2（IL27DG）：QuickPick / IQuickInputService 契约验收（Open With 候选列表地基）。
 # 放公共区：quickinput 属壳平台层，workbench-only 与 full 两种配置都要覆盖。
+# IL2LR5：无边框窗口四边/四角 resize 命中纯函数单测（跨平台、offscreen 稳定）。
+add_executable(ps_test_window_resize test_window_resize.cpp)
+target_include_directories(ps_test_window_resize PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_window_resize PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_window_resize PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_window_resize TEST_PREFIX "window_resize." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration

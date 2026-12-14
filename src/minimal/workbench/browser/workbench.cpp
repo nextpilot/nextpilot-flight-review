@@ -13,6 +13,7 @@
 #include "workbench/services/themes/browser/workbenchThemeService.h"
 #include "workbench/services/views/common/viewsService.h"
 #include "workbench.h"
+#include "workbench/browser/windowResizeHitTest.h"
 #include "workbench/browser/dialogs/qtDialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/services/dialogs/common/dialogService.h"
@@ -2953,7 +2954,49 @@ void Workbench::rebuildKeybindingActions()
 
 bool Workbench::eventFilter(QObject *watched, QEvent *event)
 {
-    Q_UNUSED(watched);
+    // IL2LR5：无边框窗口边缘 resize 转发。SAFramelessHelper 的 filter 只装在 mainWindow，
+    // 落在状态栏/ADS dock/系统按钮栏等子控件上的边缘鼠标事件被吞、到不了框架 resize 状态机。
+    // 这里在 qApp 级 filter 把命中窗口外缘（屏幕坐标口径，同 WM_NCHITTEST）的按键序列转发回
+    // mainWindow（正如 SARibbon 为 ribbon 所做的那样）。纯 Qt、跨平台，不动 vendored SARibbon。
+    //
+    // borderWidth=5 与 SAFramelessHelper 默认一致：转发后框架用自己的 5px 再算具体边，
+    // 命中带口径必须相同，否则多转发的像素框架不认、反而干扰子控件正常点击。
+    {
+        const auto et = event->type();
+        const bool isMouseSequence =
+            et == QEvent::MouseButtonPress || et == QEvent::MouseMove || et == QEvent::MouseButtonRelease;
+        // watched == this 的是我们 sendEvent 转发进来的事件，直接放行避免递归。
+        if (isMouseSequence && watched != this)
+        {
+            auto *me = static_cast<QMouseEvent *>(event);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+            const QPoint screenPos = me->globalPos();
+#else
+            const QPoint screenPos = me->globalPosition().toPoint();
+#endif
+            const QRect frame = frameGeometry(); // 外缘矩形，与 screenPos 同域（屏幕坐标）
+            constexpr int kResizeBorder = 5;
+            using nextpilot::plotscope::workbench::hitTestResizeBorder;
+            using nextpilot::plotscope::workbench::ResizeEdge;
+            const ResizeEdge edge =
+                hitTestResizeBorder(screenPos, frame, kResizeBorder, isMaximized() || isFullScreen());
+            const bool onBorder = edge != ResizeEdge::None;
+
+            if (onBorder && et == QEvent::MouseButtonPress && me->button() == Qt::LeftButton)
+                m_resizeForwarding = true;
+
+            if (m_resizeForwarding)
+            {
+                if (et == QEvent::MouseButtonRelease)
+                    m_resizeForwarding = false;
+                // 交回主窗口，让 SAFramelessHelper 既有的 resize 状态机接管；吞掉原事件，
+                // 避免边缘点击同时触发子控件自身行为（如状态栏项点击）。
+                QApplication::sendEvent(this, event);
+                return true;
+            }
+        }
+    }
+
     // files.autoSave onWindowChange（F13）：窗口失活时保存。
     if (event->type() == QEvent::ApplicationDeactivate && m_autoSave)
         m_autoSave->onWindowDeactivated();
