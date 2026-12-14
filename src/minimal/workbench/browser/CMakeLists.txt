@@ -74,6 +74,9 @@ add_library(ps_workbench_browser OBJECT
     parts/auxiliarybar/auxiliaryBarActions.h
     parts/editor/editorPart.cpp
     parts/editor/editorPart.h
+    # VSCode editorGroupWatermark.ts：空组水印（字标 + 快捷键条目）。
+    parts/editor/watermarkView.cpp
+    parts/editor/watermarkView.h
     # VSCode editorStatus.ts：编辑器活动状态栏项（selection/indent/encoding/EOL/mode/info）。
     parts/editor/editorStatus.cpp
     parts/editor/editorStatus.h

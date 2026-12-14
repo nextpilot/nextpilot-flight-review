@@ -33,6 +33,13 @@
     <file alias="theme_toggle.svg">icons/theme_toggle.svg</file>
     <file alias="search.svg">icons/search.svg</file>
     <file alias="settings.svg">icons/settings.svg</file>
+    <!-- 空组水印字标：基准 `letterpress-light.svg` / `letterpress-dark.svg` 两套，
+         几何取自官方应用标识，仅底色与网格色随主题走（高对比两套不产出，见 theme.h 裁剪）。 -->
+    <file alias="letterpress-light.svg">icons/letterpress-light.svg</file>
+    <file alias="letterpress-dark.svg">icons/letterpress-dark.svg</file>
+    <!-- 水印条目图标：对位 Codicon.listSelection / Codicon.goToFile（显示所有命令、转到文件）。 -->
+    <file alias="listSelection.svg">icons/listSelection.svg</file>
+    <file alias="goToFile.svg">icons/goToFile.svg</file>
     <file alias="info.svg">icons/info.svg</file>
     <file alias="trash.svg">icons/trash.svg</file>
     <file alias="box.svg">icons/box.svg</file>

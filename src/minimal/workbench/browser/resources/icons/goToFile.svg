@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- 对位 VSCode Codicon.goToFile（转到文件）。 -->
+  <g fill="none" stroke="#646A73" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3.6 2.4 L9 2.4 L12.4 5.8 L12.4 13.6 L3.6 13.6 Z"/>
+    <path d="M9 2.4 L9 5.8 L12.4 5.8"/>
+    <line x1="5.4" y1="9.6" x2="10.6" y2="9.6"/>
+    <path d="M9.2 8.2 L10.8 9.6 L9.2 11"/>
+  </g>
+</svg>

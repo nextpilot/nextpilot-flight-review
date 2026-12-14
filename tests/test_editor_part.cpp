@@ -16,6 +16,8 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QLabel>
+#include <QPushButton>
 #include <QMainWindow>
 #include <QTabWidget>
 #include <QToolButton>
@@ -88,17 +90,18 @@ TEST_CASE("test editor part")
     part.attach(&dock);
     part.install();
 
-    // 对齐 VSCode 基准 showTabs=multiple（默认：每个编辑器显示为 tab，即使组内只有一个）
-    // 与 startupEditor=welcomePage（空窗口启动打开 Welcome tab）：首组占位就是"欢迎"tab，
-    // 标签栏从一开始就必须可见——这是用户可见的 "editor 标签栏"，与绘图工作区内部的
-    // Figure 页签是两条不同的栏。
-    check(part.editorDock() != nullptr, "welcome editor dock installed");
-    check(part.editorDock()->windowTitle() == QStringLiteral("欢迎"), "welcome tab title");
+    // 对位 VSCode：空组不渲染页签条（EditorGroupView 的 `.tabs.hidden`），中央露出水印；
+    // 组内出现真实编辑器才显示页签条（showTabs=multiple：单页签也显示）。
+    // 首组的水印页签是"组的容器"，不可关闭、也不挂 titleBarActions —— 后者正是 ADS
+    // 隐藏整条标题栏的必要条件（CDockAreaWidget::updateTitleBarVisibility）。
+    check(part.editorDock() != nullptr, "watermark dock installed");
+    check(part.editorDock()->windowTitle() == QStringLiteral("编辑器"), "watermark dock title");
     ads::CDockAreaWidget *firstArea = part.editorDock()->dockAreaWidget();
     check(firstArea != nullptr && firstArea->titleBar() != nullptr, "central area title bar exists");
     // 用 isHidden() 而非 isVisible()：测试窗口未 show()，整棵树 isVisible() 恒 false，
     // isHidden() 只反映标题栏自身被 setVisible(false/true) 设置的显隐标志。
-    check(firstArea && !firstArea->titleBar()->isHidden(), "welcome tab shows tab bar from startup");
+    check(firstArea && firstArea->titleBar()->isHidden(), "empty group renders no tab bar (tabs.hidden)");
+    check(part.widgets().isEmpty(), "empty group holds no editor input");
 
     // 先开画布：它成为首个中央内容（content() 记住的就是它）。
     auto *canvas = new QWidget;
@@ -118,20 +121,26 @@ TEST_CASE("test editor part")
     check(part.isMultiTabAtFocus(scriptTabs->widget(0)), "focus in script multi-tab");
     // 焦点在首个内容画布时不算多页签。
     check(!part.isMultiTabAtFocus(canvas), "focus in canvas is not multi-tab");
-    // 组内页签一律可关闭，关掉即销毁；首组关空后补占位页签，组本身不回收。
+    // 组内页签一律可关闭，关掉即销毁；首组关空后回落到水印空组，组本身不回收。
     check(part.activateIndex(1) && part.hasClosableTab(), "script tab closable");
     check(part.activateIndex(0) && part.hasClosableTab(), "canvas tab closable");
     check(part.closeCurrent(), "close canvas tab");
     check(part.groupCount() == 1 && part.widgets().size() == 1 && part.widgets().first() == scriptHost,
           "closing canvas leaves the other tab");
     check(part.activateIndex(0) && part.closeCurrent(), "close the last tab of the first group");
-    check(part.groupCount() == 1 && part.widgets().isEmpty(), "first group re-arms a placeholder");
+    check(part.groupCount() == 1 && part.widgets().isEmpty(), "first group falls back to the watermark empty group");
     auto *reopened = new QWidget; // 旧画布控件关闭后已 deleteLater，不能复用
-    check(part.setContent(reopened, QStringLiteral("画布"), QIcon()) != nullptr, "reopen canvas after placeholder");
+    check(part.setContent(reopened, QStringLiteral("画布"), QIcon()) != nullptr, "reopen canvas after watermark");
     check(part.widgets().size() == 1 && part.widgets().first() == reopened, "reopened canvas is the only tab");
-    // 关空后重建页签栏，同样按 showTabs=multiple 显示（不是隐藏）。
-    ads::CDockAreaWidget *rebuiltArea = part.editorDock()->dockAreaWidget();
-    check(rebuiltArea && !rebuiltArea->titleBar()->isHidden(), "rebuilt tab bar visible for single editor");
+    // 关空后仍是同一条 area（骨架没被 ADS 摘掉，这正是塌陷 bug 的回归断言）。
+    // 断言必须比指针本身：firstArea 是关闭前抓的裸指针，若 area 真被 ADS 销毁，
+    // 只断言"非空"就是对悬垂指针求值（UB）且照样"通过"，等于没测。
+    check(part.editorDock() != nullptr && part.editorDock()->dockAreaWidget() == firstArea,
+          "reopened canvas keeps the same central area (pointer identity)");
+    // 空组承接内容后 editorDock() 必须回填：否则 Layout 里按它算比例/归位的依赖全部失明，
+    // applyProportions() 首句就 return，正是"关空后再开内容比例不重算"这条。
+    check(part.editorDock() != nullptr, "editorDock() restored after the empty group takes content");
+    check(firstArea && !firstArea->titleBar()->isHidden(), "tab bar visible for single real editor");
 
     // 中央区多组：分裂出右侧新组，新组有自己的页签；组内唯一页签关闭后回收。
     check(part.splitGroup(), "split right group");
@@ -145,9 +154,9 @@ TEST_CASE("test editor part")
     check(part.setActiveGroup(1) && part.closeCurrent(), "close split group tab");
     check(part.groupCount() == 1, "empty group recycled");
 
-    // 分出来又不开内容：占位页签可关闭，关掉它就把空组回收。
+    // 分出来又不开内容：空组的水印页签可关闭，关掉它就把空组回收。
     check(part.splitGroup() && part.groupCount() == 2, "split empty group");
-    check(part.closeCurrent(), "close empty group placeholder");
+    check(part.closeCurrent(), "close empty group watermark");
     check(part.groupCount() == 1, "empty group recycled on close");
 
     // 打开落点跟随激活组：回到组 0 后不带组下标打开，内容应落在组 0。
@@ -173,7 +182,7 @@ TEST_CASE("test editor part")
         using namespace nextpilot::plotscope::workbench;
         auto model0 = part2.groupModel(0);
         check(model0 != nullptr, "group 0 has an EditorGroupModel");
-        check(model0->count() == 0, "model starts empty (welcome placeholder is not an input)");
+        check(model0->count() == 0, "model starts empty (watermark dock is not an input)");
 
         auto inputA = std::make_shared<TestInput>(QStringLiteral("model-a"));
         auto *dockA = part2.setContent(new QWidget, QStringLiteral("模型A"), QIcon(), -1, inputA);
@@ -363,7 +372,7 @@ TEST_CASE("test dock placement guards")
           "original editor area is not repurposed as a side area");
 
     // 页签 × 的点击路径：ADS 关闭按钮发 closeRequested → DockAreaTabBar → dock->close()。
-    // 这里直接点那个按钮，验证"× 关掉的是这个页签、清空后中央回落到欢迎占位"。
+    // 这里直接点那个按钮，验证"× 关掉的是这个页签、清空后中央回落到水印空组"。
     ads::CDockWidgetTab *tabButton = editorTab->tabWidget();
     check(tabButton != nullptr, "editor tab has a tab widget");
     QAbstractButton *closeButton = tabButton->findChild<QAbstractButton *>(QStringLiteral("tabCloseButton"));
@@ -372,11 +381,11 @@ TEST_CASE("test dock placement guards")
     QCoreApplication::processEvents();
     QCoreApplication::processEvents();
     check(part.groupCount() == 1 && part.widgets().isEmpty(), "close button empties the first group");
-    // 首组关空后补回"欢迎"占位（中央区不消失）——占位由 restoreWelcomePlaceholder 排队重建。
+    // 首组关空后组留着并露出水印（中央区不消失）：主路径是关闭前先插水印页签保位
+    // （area 不空 → ADS 不摘 area → 根分割器方向不被改写），兜底路径才排队重建。
     for (int i = 0; i < 20 && part.widgets().isEmpty(); ++i)
         QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-    // 占位由 restoreWelcomePlaceholder 排队重建（组仍是空组，titles() 不列占位），
-    // 用"再开一个内容仍落回同一组"作为可机械判定的证据。
+    // 组仍是空组（titles() 不列水印页签），用"再开一个内容仍落回同一组"作为可机械判定的证据。
     auto *again = new QWidget;
     check(part.setContent(again, QStringLiteral("再来一页"), QIcon()) != nullptr, "content opens after close button");
     check(part.widgets().size() == 1 && part.widgets().first() == again, "reopened content is the only tab");
@@ -433,7 +442,7 @@ TEST_CASE("editor batch close: Close Others / to the Right / All / Saved (U3)")
     part.install();
     QCoreApplication::processEvents();
 
-    // 首内容替换"欢迎"占位；再开三个页签，组内共 4 个可关闭页签。
+    // 首内容替换水印空组；再开三个页签，组内共 4 个可关闭页签。
     auto i0 = std::make_shared<TestInput>(QStringLiteral("a.txt"));
     auto i1 = std::make_shared<TestInput>(QStringLiteral("b.txt"));
     auto i2 = std::make_shared<TestInput>(QStringLiteral("c.txt"));
@@ -478,8 +487,97 @@ TEST_CASE("editor batch close: Close Others / to the Right / All / Saved (U3)")
     // 脏页签仍是当前唯一页签（其它都关了）。
     check(part.widgets().size() == 1, "dirty tab is the only survivor");
 
-    // Close All：把唯一脏页签也关掉，组回到欢迎占位（widgets 空）。
+    // Close All：把唯一脏页签也关掉，组回到水印空组（widgets 空）。
     check(part.closeAllTabs() == 1, "close-all closes the dirty tab too (Close All ignores dirty)");
     QCoreApplication::processEvents();
     check(part.widgets().isEmpty(), "all tabs closed");
+}
+
+// 空组水印：条目渲染与水印控件的呈现规则（对位 VSCode EditorGroupWatermark）。
+TEST_CASE("watermark view renders entries and respects compact")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    using namespace nextpilot::plotscope::workbench;
+
+    WatermarkView view;
+    view.resize(800, 700);
+    check(view.objectName() == QStringLiteral("ps.editor.watermark"), "watermark view selector");
+
+    // 字标：两套资源按主题切换，缺图时不静默画空（退回应用图标）。
+    view.setScheme(nextpilot::plotscope::theme::ColorScheme::LIGHT);
+    view.setScheme(nextpilot::plotscope::theme::ColorScheme::DARK);
+    auto *brand = view.findChild<QLabel *>(QStringLiteral("ps.editor.watermark.letterpress"));
+    check(brand != nullptr && !brand->pixmap().isNull(), "letterpress has an image for both schemes");
+
+    // 条目：注入几条就画几行；空键位/空文案的行不渲染（基准 filterEntries 的下游保障）。
+    QList<WatermarkEntry> entries;
+    entries.append(WatermarkEntry{QStringLiteral("workbench.action.showCommands"), QStringLiteral("显示所有命令"),
+                                  QIcon(), QStringLiteral("F1")});
+    entries.append(WatermarkEntry{QStringLiteral("workbench.action.quickOpen"), QStringLiteral("转到文件"), QIcon(),
+                                  QStringLiteral("Ctrl+P")});
+    entries.append(WatermarkEntry{QStringLiteral("workbench.action.openSettings"), QString(), QIcon(),
+                                  QStringLiteral("Ctrl+,")}); // 空文案 → 不渲染
+    view.setEntries(entries);
+    const auto rows = view.findChildren<QPushButton *>(QStringLiteral("ps.editor.watermark.entry"));
+    check(rows.size() == 2, "rows are rendered per complete entry");
+
+    // 点击转发：行被点后把命令 id 交给组合根。
+    QString clicked;
+    view.setCommandHandler([&clicked](const QString &id) { clicked = id; });
+    rows.first()->click();
+    check(clicked == QStringLiteral("workbench.action.showCommands"), "entry click forwards the command id");
+
+    // 多组/矮组只留字标：基准 CSS 的 `.shortcuts { display: none }`。
+    auto *shortcuts = view.findChild<QWidget *>(QStringLiteral("ps.editor.watermark.shortcuts"));
+    check(shortcuts != nullptr, "shortcuts container exists");
+    view.setCompact(true);
+    check(shortcuts->isHidden(), "compact group hides the shortcut list");
+    view.setCompact(false);
+    check(!shortcuts->isHidden(), "single group shows the shortcut list again");
+
+    // 条目为空（tips 关闭时的形态）：快捷键区隐藏、字标仍在。
+    view.setEntries({});
+    check(shortcuts->isHidden(), "no entries hides the shortcut list");
+    check(!brand->pixmap().isNull(), "letterpress survives with tips disabled");
+}
+
+// 连续开关同一组：area 骨架不换、组数不变（塌陷回归的重复版）。
+TEST_CASE("empty group survives repeated open-close cycles")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QMainWindow window;
+    ads::CDockManager dock(&window);
+    nextpilot::plotscope::workbench::EditorPart part;
+    part.attach(&dock);
+    part.install();
+    QCoreApplication::processEvents();
+
+    ads::CDockAreaWidget *const area = part.editorDock() ? part.editorDock()->dockAreaWidget() : nullptr;
+    check(area != nullptr, "first group has a central area");
+
+    for (int i = 0; i < 5; ++i)
+    {
+        auto *content = new QWidget;
+        check(part.setContent(content, QStringLiteral("循环%1").arg(i), QIcon()) != nullptr, "open content");
+        check(part.widgets().size() == 1, "single tab while open");
+        check(part.closeCurrent(), "close the only tab");
+        QCoreApplication::processEvents();
+        check(part.groupCount() == 1, "group stays after closing the last tab");
+        check(part.widgets().isEmpty(), "group is empty after closing the last tab");
+        check(part.editorDock() == nullptr, "no editor dock while the group is empty");
+        ads::CDockWidget *watermark = nullptr;
+        for (ads::CDockWidget *candidate : dock.dockWidgetsMap())
+            if (candidate && candidate->objectName().startsWith(QStringLiteral("ps.dock.editor.watermark")))
+                watermark = candidate;
+        check(watermark != nullptr, "empty group is held by a watermark dock");
+        check(watermark && watermark->dockAreaWidget() == area, "watermark keeps the original area");
+    }
 }

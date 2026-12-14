@@ -677,6 +677,46 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 结构性差异（非缺契约）：codicon `$(bell)` 在 QLabel 无解析，降级为 Unicode 铃铛；
 `Promise<boolean>`/浏览器 `matchMedia` 无对位，改同步 bool + 宿主注入系统偏好。
 
+#### 5.3a″ 空组水印：关掉最后一个编辑器后的中央区
+
+对位 `EditorGroupWatermark`（`vs/workbench/browser/parts/editor/editorGroupWatermark.ts`）：
+**编辑器组不随内容消失**，关掉组内最后一个编辑器后组变成"空组"，页签条不渲染、中央显示水印
+（字标 + 快捷键条目）。本仓此前的做法是"补一个『欢迎』占位 tab"，既不 1:1，也没解决关末页签
+之后布局塌陷的问题（资源管理器脱离左侧、中央区缩到中间一条）。
+
+三条决策记录：
+
+1. **空组 = 水印载体 dock。** 水印载体是一条常驻、不可关闭/移动/浮动/钉住的页签
+   （`objectName` 前缀 `ps.dock.editor.watermark`，首组为裸前缀、其余组追加序号保证快照键唯一），
+   内容控件是 `WatermarkView`。它同时充当"组的容器"：ADS 的 area 一旦内容空掉就会被
+   `removeDockArea` 摘除，而 `addDockArea` 在容器只剩一个 area 时会无条件改写根分割器方向
+   （`DockContainerWidget.cpp:1339`），塌陷就是这条链路造成的。空组态下这条页签是 area 里唯一
+   页签，且不挂 `titleBarActions`、area 置 `HideSingleWidgetTitleBar` —— ADS 判据"单 dock 且
+   `titleBarActions` 为空"于是隐藏整条标题栏，等效基准 `.tabs.hidden`。
+   承载差异登记为 `1TO1-EXEMPT:EditorGroupWatermarkDock`（见 `vscode-alignment.md` §3.1）。
+2. **关闭路径先加后删。** 关最后一个编辑器前先把水印页签插入同一 area，再关编辑器页签；打开
+   第一个编辑器时反向：先加真实页签、再摘水印页签。area 全程非空，所以 ADS 既不摘 area、也
+   不重建、更不改根分割器方向。三条关闭路径（`closeCurrent` / `closeTabsWhere` / 页签 × 的
+   `closeRequested`）统一走这一条：ForceClose 不发 `closeRequested`，故前两条在
+   `closeDockWidget()` 之前自己保位。**组状态只在关闭真正发生后切换**（`closed` 分支），保位时
+   不预写 `empty`——预写会让"关闭被拦下"的情形留下一个 `empty` 组，而 `removeEmptyGroups`
+   会跳过 `empty` 组，那个组从此不会被回收；保位因此带延迟一拍的核对：目标页签仍在 area 上即
+   撤销本次保位。
+3. **空组承接内容后必须回填 `editorDock()`。** 空组态 `m_editorDock` 为空（水印页签不是编辑器
+   页签），首个真实内容接管该页签时要把它填回并把 `objectName` 改回 `ps.dock.editor` /
+   `ps.dock.central.tab.N`。否则 `Layout` 里按 `editorDock()` 算比例/归位的依赖全部失明，
+   `applyProportions()` 首句就 `return`，"关空后再开内容比例不重算"会留在原地。
+
+水印内容严格按基准：条目集合 = `workspaceEntries`（Show All Commands；Open Chat 经 owner 裁定
+暂缓）→ 不足 `MINIMUM_ENTRIES = 3` 时从 `otherEntries`（Go to File / Find in Files / Start
+Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过滤三重判据 = 命令已注册
+（`CommandsRegistry::hasHandler`，不得用展示元数据判存，否则出死按钮）→ 有键位绑定 → 上下文
+（本仓候选均无 `when`）。条目不点没有效果，所以每个条目必须真实可执行。字标是两套资源
+（`letterpress-light/dark.svg` 随 `ColorScheme`），高对比两套归入 `theme.h` 已登记的"无高对比
+色表"裁剪。`workbench.tips.enabled`（对位 `editorGroupWatermark.ts:133` 的 `SETTINGS_KEY`）关闭时
+只清空快捷键条目、字标保留——基准 `render()` 早退只 `clearNode(this.shortcuts)`，不碰
+`.letterpress`。图标与字标都随主题重新烘焙，故 `themeChanged` 与键位保存后都要重灌一次水印。
+
 ### 5.3b 设置 = 内置 Settings editor 与中央区判定
 
 **设置是一种编辑器**（照 VSCode，不是"设置页"）：

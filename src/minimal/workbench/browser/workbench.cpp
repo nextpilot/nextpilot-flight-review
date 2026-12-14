@@ -114,6 +114,7 @@
 #include <QInputDialog>
 #include <QPointer>
 #include <QMimeDatabase>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QAction>
@@ -994,6 +995,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         // rebuild() 与装配尾部同一条幂等入口，先铲旧 category 再重建，不会累积。
         m_parts.ribbon->refresh();
         m_layout->applyDockTheme(*m_theme);
+        // 空组水印同一个道理：条目图标按主题 foreground 烘焙成位图，字标是两套资源
+        // （letterpress-light/dark）。只换 QSS 不会重着色，必须按新主题重灌一次。
+        applyEditorWatermark();
         // 语义色的消费由画布自己完成：AxesView 订阅 palette change 后
         // 从 WorkbenchThemeService 取实色重推；换肤经 themeChanged/palette 传播，
         // 工作台不再持有跨画布色表，也不经任何"token 读回服务"重推。
@@ -1566,7 +1570,98 @@ void Workbench::buildCommandLayer()
 
     applyKeybindingConfig();
     rebuildKeybindingActions();
+    // 键位与命令元数据齐了才能装配空组水印（条目的键位文本源自此表）。
+    applyEditorWatermark();
     qApp->installEventFilter(this);
+}
+
+void Workbench::applyEditorWatermark()
+{
+    // 对位 VSCode `EditorGroupWatermark`（editorGroupWatermark.ts:250-330）：
+    //   ① workspaceEntries 按 filterEntries 三重过滤（when 上下文 / 命令已注册 / 有键位）；
+    //   ② 不足 MINIMUM_ENTRIES 时从 otherEntries 过滤后 shuffle 补足；
+    //   ③ 点击走同一条 executeCommand，不另建命令通道；
+    //   ④ `workbench.tips.enabled` 为 false 时 render() 早退：只清空快捷键条目，字标仍在。
+    if (!m_parts.editor || !m_commands || !m_keybindings)
+        return;
+    m_parts.editor->setWatermarkCommandHandler([this](const QString &id) { (void)executeCommand(id); });
+    // 字标两套资源随主题走（基准 CSS 的 letterpress-light/dark）。
+    m_parts.editor->setWatermarkScheme(m_theme ? m_theme->type() : theme::ColorScheme::DARK);
+
+    // 与其它已声明设置项同一读法：经 IConfigurationService::getValue 按声明作用域取
+    // （含默认值），不直连底层键值存储，避免作用域前缀不一致时静默读空。
+    const bool tipsEnabled = m_configurationSpecs
+                                 ? m_configurationSpecs->getValue(QStringLiteral("workbench.tips.enabled")).toBool(true)
+                                 : true;
+    // 开关变化要当场生效（基准订阅 onDidChangeConfiguration + affectsConfiguration）：
+    // 设置页写入与 settings.json 外部重载都经这条通道，只订阅一次。
+    if (m_configurationSpecs && !m_watermarkConfigSubscription)
+    {
+        m_watermarkConfigSubscription =
+            m_configurationSpecs->onDidChangeConfiguration([this](const ConfigurationChangeEvent &event) {
+                if (event.affectsConfiguration(QStringLiteral("workbench.tips.enabled")))
+                    applyEditorWatermark();
+            });
+    }
+
+    struct WatermarkCandidate
+    {
+        QString command;
+        QString label;
+        QString icon;
+    };
+    // 对位基准 baseEntries/workspaceEntries。Open Chat 由 owner 裁定暂缓（按需再加入），
+    // 暂缓项不登记进本表：一旦登记，命令注册后就会自动出现在水印上。
+    const QList<WatermarkCandidate> workspaceEntries = {
+        {QStringLiteral("workbench.action.showCommands"), QStringLiteral("显示所有命令"),
+         QStringLiteral("listSelection")},
+    };
+    // 对位基准 otherEntries：声明顺序即基准顺序，随机性只来自 shuffle，不来自这里的排序。
+    const QList<WatermarkCandidate> otherEntries = {
+        {QStringLiteral("workbench.action.quickOpen"), QStringLiteral("转到文件"), QStringLiteral("goToFile")},
+        {QStringLiteral("workbench.action.findInFiles"), QStringLiteral("在文件中查找"), QStringLiteral("search")},
+        {QStringLiteral("workbench.action.debug.start"), QStringLiteral("开始调试"), QStringLiteral("debug_continue")},
+        {QStringLiteral("workbench.action.terminal.toggleTerminal"), QStringLiteral("切换终端"),
+         QStringLiteral("terminal")},
+        {QStringLiteral("workbench.action.openSettings"), QStringLiteral("打开设置"), QStringLiteral("settings")},
+    };
+
+    // 基准 filterEntries：when 上下文 → `CommandsRegistry.getCommand` → `lookupKeybinding`。
+    // 本仓条目都没有 when（基准里只有 Open Chat/Open File 一类带 when），前一条无输入可判。
+    // 「命令已注册」必须用 hasHandler（= 基准 getCommand 有值）；用展示元数据判存会把
+    // 只声明了 title/icon 的命令当成可执行，水印上出现点不动的死按钮。
+    const auto collect = [this](const QList<WatermarkCandidate> &candidates) {
+        QList<WatermarkEntry> entries;
+        for (const WatermarkCandidate &candidate : candidates)
+        {
+            if (!m_commands->hasHandler(candidate.command))
+                continue;
+            const QString keys = m_keybindings->sequenceFor(candidate.command);
+            if (keys.isEmpty())
+                continue;
+            WatermarkEntry entry;
+            entry.command = candidate.command;
+            entry.label = candidate.label;
+            entry.keybinding = keys;
+            entry.icon = renderThemeIcon({candidate.icon, std::nullopt});
+            entries.append(entry);
+        }
+        return entries;
+    };
+
+    constexpr int kMinimumEntries = 3; // 基准 EditorGroupWatermark.MINIMUM_ENTRIES
+    QList<WatermarkEntry> entries = tipsEnabled ? collect(workspaceEntries) : QList<WatermarkEntry>();
+    if (tipsEnabled && entries.size() < kMinimumEntries)
+    {
+        QList<WatermarkEntry> additional = collect(otherEntries);
+        // 基准 `shuffle(additionalEntries)`：Fisher-Yates，随机源取全局生成器。
+        for (int i = additional.size() - 1; i > 0; --i)
+            additional.swapItemsAt(i, QRandomGenerator::global()->bounded(i + 1));
+        const int need = kMinimumEntries - entries.size();
+        for (int i = 0; i < need && i < additional.size(); ++i)
+            entries.append(additional.at(i));
+    }
+    m_parts.editor->setWatermarkEntries(entries);
 }
 
 bool Workbench::runShellAction(const QString &op, QString *error)
@@ -2869,6 +2964,9 @@ void Workbench::openKeybindingDialog()
     dialog->setSaveHandler([this]() {
         saveKeybindingConfig();
         rebuildKeybindingActions();
+        // 水印条目上的键位文本源自键位表：改键后必须重灌，否则水印继续显示旧键位
+        // （基准 EditorGroupWatermark 订阅 keybindingService.onDidUpdateKeybindings 重渲染）。
+        applyEditorWatermark();
     });
     dialog->exec();
 }

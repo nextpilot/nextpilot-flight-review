@@ -195,6 +195,17 @@ IExtensionContributions settingsContributes()
         codeLens.description = QStringLiteral("控制是否在编辑器中显示代码透镜（Code Lens）。");
         node.properties.append(codeLens);
 
+        // 对位基准 workbench.contribution.ts:846 `workbench.tips.enabled`：空编辑器组的
+        // 水印是否显示快捷键提示。关闭后字标仍在、条目清空（基准 EditorGroupWatermark.render
+        // 早退，只清 .shortcuts）。基准未声明 scope ⇒ 默认 window。
+        IConfigurationPropertySchema tipsEnabled;
+        tipsEnabled.key = QStringLiteral("workbench.tips.enabled");
+        tipsEnabled.type = QStringLiteral("boolean");
+        tipsEnabled.defaultValue = true;
+        tipsEnabled.scope = QStringLiteral("window");
+        tipsEnabled.description = QStringLiteral("启用时，没有打开编辑器时会在空组上显示水印快捷键提示。");
+        node.properties.append(tipsEnabled);
+
         // 对位基准 editor.ts:67 / common/editor.ts:1355 的 DoubleClickTabToToggleEditorGroupSizes：
         // maximize/expand/off，默认 expand。双击已固定页签时按此决定切组尺寸；双击未固定页
         // 一律 pin（与配置无关）。本仓 ADS 无组尺寸概念，切组尺寸分支如实裁剪，见

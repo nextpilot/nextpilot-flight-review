@@ -398,13 +398,14 @@ bool Layout::isDockLayoutHealthy() const
     if (!m_dock)
         return false;
 
-    // 中央编辑器页签 objectName：`ps.dock.editor`（首组占位）与
-    // `ps.dock.central.tab.<n>`（后续页签）。区域面板 dock 是
-    // `ps.dock.<sidebar|panel|auxiliaryBar>.<n>`。健康布局里二者各占自己的
+    // 中央编辑器页签 objectName：`ps.dock.editor`（真实编辑器）与
+    // `ps.dock.central.tab.<n>`（后续页签）、`ps.dock.editor.watermark[.<n>]`（空组水印页签）。
+    // 区域面板 dock 是 `ps.dock.<sidebar|panel|auxiliaryBar>.<n>`。健康布局里二者各占自己的
     // dock area；一旦某个区域面板与中央页签落在同一个 area，就是错乱快照
     // （编辑器被塞进底部面板组），不能落盘固化。
     auto isCentralTab = [](const QString &name) {
-        return name == QLatin1String("ps.dock.editor") || name.startsWith(QLatin1String("ps.dock.central.tab."));
+        return name == QLatin1String("ps.dock.editor") || name.startsWith(QLatin1String("ps.dock.editor.watermark")) ||
+               name.startsWith(QLatin1String("ps.dock.central.tab."));
     };
     auto regionOf = [](const QString &name) -> QString {
         for (const char *prefix : {"ps.dock.sidebar.", "ps.dock.panel.", "ps.dock.auxiliaryBar."})

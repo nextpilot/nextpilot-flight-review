@@ -1,6 +1,7 @@
 #pragma once
 
 #include "workbench/browser/part.h"
+#include "workbench/browser/parts/editor/watermarkView.h"
 #include "workbench/common/editor/editorGroupModel.h"
 #include "workbench/services/editor/common/codeEditor.h"
 
@@ -82,6 +83,29 @@ public:
     void setTabDoubleClickHandler(std::function<void(int tabIndex)> handler)
     {
         m_tabDoubleClickHandler = std::move(handler);
+    }
+
+    // 空组水印的数据源（对位 VSCode `EditorGroupWatermark.entries`）：条目文案/图标/键位
+    // 由组合根按 MenuId.CommandPalette 贡献与 KeybindingsRegistry 组装后注入，壳只呈现。
+    void setWatermarkEntries(const QList<WatermarkEntry> &entries)
+    {
+        m_watermarkEntries = entries;
+        syncWatermarks();
+    }
+    // 水印条目点击后的落点（组合根注入：执行该条目对应的命令）。
+    void setWatermarkCommandHandler(std::function<void(const QString &)> handler)
+    {
+        m_watermarkCommandHandler = std::move(handler);
+        syncWatermarks();
+    }
+    // 字标随主题切换两套资源（基准 CSS `letterpress-light/dark.svg`）：由组合根在装配
+    // 与 themeChanged 时下发，壳只按值选图，不自己判主题。
+    void setWatermarkScheme(theme::ColorScheme scheme)
+    {
+        if (m_watermarkScheme == scheme)
+            return;
+        m_watermarkScheme = scheme;
+        syncWatermarks();
     }
 
     // 往组里放内容：groupIndex < 0 落激活组。组内首内容替换占位，之后并成页签。
@@ -170,6 +194,13 @@ private:
 
     ads::CDockWidget *newDock(QWidget *content, const QString &title, const QIcon &icon, bool closable);
     QWidget *placeholderWidget();
+    // 建水印内容并对齐基准：字标 + 快捷键条目（条目由组合根注入）。
+    WatermarkView *watermarkWidget();
+    // 建一个空组水印页签（基准：空组的容器）。primary 表示首组锚点，占固定 objectName，
+    // 供布局恢复/中央区兜底按名寻址；其余组用水印页签取唯一名，避免同名互相覆盖。
+    ads::CDockWidget *newWatermarkDock(bool primary);
+    // 把水印重灌到所有空组的水印视图上（条目/命令注入、组数变化时同步）。
+    void syncWatermarks();
     void installFirstGroup();
     void adoptGroup(ads::CDockAreaWidget *area, ads::CDockWidget *home, bool empty);
     // 把活树里的 area 绑给某个组建为它的停靠区（组内切页签同步激活组也在这里接线）。
@@ -193,8 +224,15 @@ private:
     // 批量关闭的公共实现：对激活组页签按谓词筛选，逐个走 closeDockWidget()
     // （与 closeCurrent 同一路径，触发 watchTabClose 从组模型移除 input）。
     int closeTabsWhere(const std::function<bool(int, ads::CDockWidget *)> &accept);
-    // 首组被关空后补回"欢迎"占位页签，保证中央区永远不消失（对位 VSCode 的 Welcome 兜底）。
-    void restoreWelcomePlaceholder(int groupId);
+    // 首组被关空后把水印常驻页签补回，保证中央区永远不消失（对位 VSCode 的空组 + watermark）。
+    void restoreWatermark(int groupId);
+    // 关闭组内最后一个页签之前先插一个水印常驻页签占住该 area：
+    // ADS 只在 area 的 ContentsLayout 空掉时才摘 area（DockAreaWidget.cpp removeDockWidget），
+    // 先插水印就不会走到"摘 area → 根分割器方向被改写 → 布局塌陷"这条路径。
+    // closing 是被关闭的那个页签：关闭若被拦下，靠它判定并撤销本次保位。
+    bool holdGroupWithWatermark(int groupIndex, ads::CDockWidget *closing = nullptr);
+    // 中央区归位：容器里没有中央 area 时的插入入口（见实现里的方向改写说明）。
+    ads::CDockAreaWidget *addCentralDock(ads::CDockWidget *dock);
     // 把 input 同步进组的 EditorGroupModel（对位基准 openEditor），并记录 dock→input 映射。
     void syncModelOpen(int groupIndex, ads::CDockWidget *dock, const workbench::EditorInputPtr &input);
     void dropGroupById(int id);
@@ -235,6 +273,10 @@ private:
     std::function<void(const QPoint &screenPos)> m_editorTitleMenuHandler;
     // 页签双击落点（组合根注入：查 pinned 态执行 pin / 组尺寸切换）。
     std::function<void(int tabIndex)> m_tabDoubleClickHandler;
+    // 空组水印条目（组合根注入）与水印条目点击落点。
+    QList<WatermarkEntry> m_watermarkEntries;
+    std::function<void(const QString &)> m_watermarkCommandHandler;
+    theme::ColorScheme m_watermarkScheme = theme::ColorScheme::DARK;
 };
 
 } // namespace nextpilot::plotscope::workbench

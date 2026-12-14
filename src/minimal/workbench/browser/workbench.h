@@ -286,6 +286,9 @@ public:
 
 private:
     void declareViewToggleCommands();
+    // 空组水印条目装配（对位 VSCode editorGroupWatermark.ts 的 entries）：必须在命令
+    // 注册表与键位注册表就绪之后调用，否则拿不到命令元数据与键位文本。
+    void applyEditorWatermark();
     // 停靠体系建立后的通栏拼装：ActivityBarCompositeBar | dock 容器（Workbench 装配）。
     void ensureActivityShell();
     // 页签显隐（视图页逐页开关；联动 Activity 归本层）。
@@ -511,6 +514,9 @@ private:
     // 渲染 toast + 中心列表 + 进度 + 行为按钮；由 toggleNotifications 命令开合。
     std::unique_ptr<NotificationsCenter> m_notificationsCenter;
     settings::ConfigurationService *m_configurationSpecs = nullptr;
+    // 空组水印的配置订阅（workbench.tips.enabled）：dispose 归 Workbench，避免
+    // 服务侧持有回调而 this 已析构。
+    std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_watermarkConfigSubscription;
     bool m_started = false;
 
     // 扩展登记 pending 队列（组合根门面）：startup 前缓冲的外部扩展，Starting 占位后 flush。

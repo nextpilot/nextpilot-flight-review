@@ -67,11 +67,20 @@ namespace nextpilot::plotscope::workbench {
 namespace {
 const QString kEditorDockObjectName = QStringLiteral("ps.dock.editor");
 const QString kCentralTabObjectPrefix = QStringLiteral("ps.dock.central.tab.");
-// 对齐 VSCode 基准 `workbench.startupEditor` 默认 `welcomePage`：空窗口启动也会
-// 打开一个 Welcome 编辑器 tab（startupPage.ts「Always open Welcome page for first-launch」）。
-// 故首组占位不再是隐藏标签栏的 watermark，而是一个可见的"欢迎"tab。
-const QString kPlaceholderText = QStringLiteral("欢迎");
-const QString kWelcomeHint = QStringLiteral("选择 Ribbon 上的命令，或从命令面板开始");
+// 空组水印页签（基准：空组的容器）。按设计约定取固定前缀 `ps.dock.editor.watermark`：
+// 首组用裸前缀，其余组追加序号保证 ADS 快照里的键唯一。
+const QString kWatermarkDockObjectName = QStringLiteral("ps.dock.editor.watermark");
+
+// 中央编辑器区的页签名判定：真实编辑器页签（`ps.dock.editor` / `ps.dock.central.tab.N`）
+// 与水印页签（`ps.dock.editor.watermark[.N]`）都算中央区，布局恢复与兜底据此寻址。
+bool isCentralDockName(const QString &name)
+{
+    return name == kEditorDockObjectName || name.startsWith(kWatermarkDockObjectName) ||
+           name.startsWith(kCentralTabObjectPrefix);
+}
+// 空组水印页签的窗口标题：基准的空组不渲染页签条（`.tabs.hidden`），标题只在 ADS
+// 内部（浮动窗标题、工具提示）可见，取中性的部件名。
+const QString kEditorPartTitle = QStringLiteral("编辑器");
 // F9 页签脏角标：ADS tab 无独立 dirty 槽（第三方底座），在标题文本尾部追加可见圆点，
 // 对位 VSCode multiEditorTabsControl 给 dirty tab 加圆点的语义。原值存 dock property，
 // titles()/currentTitle() 读回时剥离，避免污染 contextKey / 快速访问标题。
@@ -84,6 +93,21 @@ QString cleanTabTitle(const QString &title)
 }
 constexpr int kEditorMinWidth = 320;
 constexpr int kEditorMinHeight = 300;
+
+// 编辑器组的页签条显隐：空组不渲染页签条（对位基准 `.tabs.hidden`），有内容才显示。
+// 1TO1-EXEMPT:WatermarkTitleBarToggle（基准靠 CSS 切换，ADS 需要一次真实旗标变化才重算）。
+// ADS 的 setDockAreaFlag 只在旗标值真正变化时才重算标题栏（setDockAreaFlags 比
+// ChangedFlags），而新建 area 的默认值本身就是 HideSingleWidgetTitleBar=true ——
+// 首组再设同值不会触发重算，标题栏会一直留在屏上。这里先置反再置回，借一次真实变化
+// 逼 ADS 重算（updateTitleBarVisibility 是 protected，没有更直接的口子；两次调用在同一
+// 事件循环内，不会真的闪一次）。
+void syncTitleBarVisibility(ads::CDockAreaWidget *area, bool empty)
+{
+    if (!area)
+        return;
+    area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, !empty);
+    area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, empty);
+}
 } // namespace
 
 EditorPart::EditorPart() : Part(QStringLiteral("workbench.editor")) {}
@@ -100,24 +124,65 @@ void EditorPart::attach(ads::CDockManager *dock)
         m_dock = dock;
 }
 
-QWidget *EditorPart::placeholderWidget()
+WatermarkView *EditorPart::watermarkWidget()
 {
-    // Welcome 起始页：一个居中的引导标签，作为"欢迎"tab 的内容。对标 VSCode 空窗口
-    // 启动打开的 Welcome editor（startupEditor=welcomePage），不引入复杂欢迎页贡献。
-    auto *placeholder = new QWidget;
-    placeholder->setObjectName(QStringLiteral("ps.editor.placeholder"));
-    auto *layout = new QVBoxLayout(placeholder);
-    layout->setContentsMargins(24, 24, 24, 24);
-    layout->setAlignment(Qt::AlignCenter);
-    auto *heading = new QLabel(kPlaceholderText);
-    heading->setAlignment(Qt::AlignCenter);
-    heading->setObjectName(QStringLiteral("ps.editor.placeholder.heading"));
-    auto *hint = new QLabel(kWelcomeHint);
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setObjectName(QStringLiteral("ps.editor.placeholder.hint"));
-    layout->addWidget(heading);
-    layout->addWidget(hint);
-    return placeholder;
+    // 对位 VSCode EditorGroupWatermark（editorGroupWatermark.ts）：空组中央显示字标 +
+    // 快捷键条目，不再是"欢迎"页签——基准里 Welcome 只是 startupEditor 打开的普通可关
+    // 编辑器，关掉最后一个编辑器后组变成空组、页签条隐藏、露出水印。
+    auto *watermark = new WatermarkView;
+    watermark->setEntries(m_watermarkEntries);
+    watermark->setCommandHandler(m_watermarkCommandHandler);
+    watermark->setCompact(m_groups.size() > 1);
+    watermark->setScheme(m_watermarkScheme);
+    return watermark;
+}
+
+ads::CDockWidget *EditorPart::newWatermarkDock(bool primary)
+{
+    WatermarkView *content = watermarkWidget();
+    content->setMinimumWidth(kEditorMinWidth);
+    content->setMinimumHeight(kEditorMinHeight);
+    auto *dock = new ads::CDockWidget(m_dock, kEditorPartTitle);
+    dock->setObjectName(primary ? kWatermarkDockObjectName
+                                : kWatermarkDockObjectName + QStringLiteral(".") + QString::number(m_seq++));
+    dock->setWidget(content);
+    dock->setMinimumWidth(kEditorMinWidth);
+    dock->setMinimumHeight(kEditorMinHeight);
+    // 1TO1-EXEMPT:EditorGroupWatermarkDock（基准水印是空组容器内的 div，ADS 无容器概念）。
+    // 空组的水印页签是"组的容器"：任何一条特性被打开都会让空组消失，或把中央区收进
+    // 自动隐藏容器，布局随即重排。也刻意不挂 titleBarActions —— ADS 的
+    // CDockAreaWidget::updateTitleBarVisibility 只在"单页签且无 titleBarActions"时隐藏
+    // 整条标题栏，这正是空组不渲染页签条（基准 `.tabs.hidden`）的实现抓手。
+    dock->setFeature(ads::CDockWidget::DockWidgetClosable, false);
+    dock->setFeature(ads::CDockWidget::DockWidgetMovable, false);
+    dock->setFeature(ads::CDockWidget::DockWidgetFloatable, false);
+    // 不许钉住（ADS 的 Pinnable 默认开，按钮就是标题栏那个"钉住"图标）：一钉就把中央区
+    // 收进自动隐藏容器，区域停靠区随之重排，左侧/底部出现空白区。
+    dock->setFeature(ads::CDockWidget::DockWidgetPinnable, false);
+    // 明确清空标题栏动作：ADS 的标题栏显隐判据里"titleBarActions 为空"是必要条件。
+    dock->setTitleBarActions({});
+    return dock;
+}
+
+void EditorPart::syncWatermarks()
+{
+    const bool compact = m_groups.size() > 1;
+    for (const EditorGroupView &group : m_groups)
+    {
+        ads::CDockAreaWidget *area = group.area.data();
+        if (!area)
+            continue;
+        for (ads::CDockWidget *dock : area->dockWidgets())
+        {
+            auto *watermark = dock ? qobject_cast<WatermarkView *>(dock->widget()) : nullptr;
+            if (!watermark)
+                continue;
+            watermark->setEntries(m_watermarkEntries);
+            watermark->setCommandHandler(m_watermarkCommandHandler);
+            watermark->setCompact(compact);
+            watermark->setScheme(m_watermarkScheme);
+        }
+    }
 }
 
 ads::CDockWidget *EditorPart::newDock(QWidget *content, const QString &title, const QIcon &icon, bool closable)
@@ -150,10 +215,10 @@ ads::CDockWidget *EditorPart::newDock(QWidget *content, const QString &title, co
 
 void EditorPart::installFirstGroup()
 {
-    QWidget *content = m_content ? m_content : placeholderWidget();
-    // 对齐 VSCode Welcome tab：空窗口启动的占位 tab 标题为"欢迎"。真实内容到达后
-    // setContent() 会把它改写成实际 title。
-    m_editorDock = new ads::CDockWidget(m_dock, m_content ? QStringLiteral("主视图") : kPlaceholderText);
+    QWidget *content = m_content ? m_content : watermarkWidget();
+    // 对位 VSCode：组内有内容时页签条照常显示（showTabs=multiple）；空组不渲染页签条，
+    // 中央露出水印。空组页签的标题只在 ADS 内部可见，取中性部件名。
+    m_editorDock = new ads::CDockWidget(m_dock, m_content ? QStringLiteral("主视图") : kEditorPartTitle);
     m_editorDock->setObjectName(kEditorDockObjectName);
     content->setMinimumWidth(kEditorMinWidth);
     // 编辑器区高度下限：底部面板可拖高，但不能把画布挤成一条缝。
@@ -172,12 +237,12 @@ void EditorPart::installFirstGroup()
     // 中央控件排除在普通 dock 体系之外，与"画布区是一个可停靠区域"的语义不符。
     if (auto *area = m_dock->addDockWidget(ads::CenterDockWidgetArea, m_editorDock))
     {
-        // 对齐 VSCode 基准 `workbench.editor.showTabs: multiple`（默认值：每个编辑器显示为
-        // tab，即使组内只有一个也显示标签栏）与 `workbench.startupEditor: welcomePage`
-        // （空窗口启动打开 Welcome tab）。首组占位本身就是"欢迎"tab，是真实可见的编辑器，
-        // 故标签栏一概显示；ADS 的 HideSingleWidgetTitleBar 会藏掉单 widget 的标签栏，这里
-        // 必须关掉。tab 栏本身由 ADS 停靠系统承载（停靠系统属豁免项）。
-        area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
+        // 对位 VSCode：组内有内容时页签条照常显示（`workbench.editor.showTabs: multiple`
+        // 的默认语义），空组不渲染页签条、中央露水印（基准 `.tabs.hidden`）。
+        // ADS 用 HideSingleWidgetTitleBar 表达"单页签不画标题栏"，正好承载空组态：
+        // 空组只有一个不可关闭的水印页签，且不挂 titleBarActions，旗标即生效。
+        // 首个真实内容到达时由 setContent() 把旗标翻回 false，页签条随之出现。
+        syncTitleBarVisibility(area, m_content == nullptr);
         // 中央区页签只允许拖到其它中央组；侧边栏与浮窗一律拦回。
         area->setAllowedAreas(ads::CenterDockWidgetArea);
         adoptGroup(area, m_editorDock, m_content == nullptr);
@@ -343,7 +408,12 @@ void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
         m_connections.append(
             QObject::connect(tabBar, &ads::CDockAreaTabBar::tabOpened, tabBar, [this]() { ensureNewTabButtonsNow(); }));
     }
-    installEditorTitleActions(area ? area->currentDockWidget() : nullptr);
+    // 空组（水印页签）不挂标题栏动作：ADS 只在"单页签且 titleBarActions 为空"时隐藏
+    // 整条标题栏（CDockAreaWidget::updateTitleBarVisibility），给水印页签挂上动作
+    // 就等于把空组的页签条强行留在屏上，与基准 `.tabs.hidden` 相反。
+    ads::CDockWidget *current = area ? area->currentDockWidget() : nullptr;
+    if (current && !qobject_cast<WatermarkView *>(current->widget()))
+        installEditorTitleActions(current);
 }
 
 void EditorPart::installTabContextMenu(ads::CDockAreaWidget *area)
@@ -507,7 +577,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
     {
         // 组还在、页签栏没了（首组关空或内容关光）：重建一个页签承接内容。
         ads::CDockWidget *dock = newDock(content, title, icon, true);
-        ads::CDockAreaWidget *rebuilt = m_dock->addDockWidget(ads::CenterDockWidgetArea, dock);
+        ads::CDockAreaWidget *rebuilt = addCentralDock(dock);
         if (!rebuilt)
         {
             dock->takeWidget(); // 内容归调用方，删页签不连带删它
@@ -515,7 +585,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
             return nullptr;
         }
         // 重建区承接的是真实内容：按基准 showTabs=multiple 显示标签栏，不隐藏。
-        rebuilt->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
+        syncTitleBarVisibility(rebuilt, false);
         rebuilt->setAllowedAreas(ads::CenterDockWidgetArea);
         group.area = rebuilt;
         group.home = dock;
@@ -552,16 +622,28 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         // 占位换成真实内容：由空态的"隐藏栏"翻成 showTabs=multiple 的"显示栏"。
         // 分裂组的占位被首个内容替换时也走这里，同样翻成显示。
         if (auto *area = dock->dockAreaWidget())
-            area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
+            syncTitleBarVisibility(area, false);
+        // 空组态没挂过标题栏动作（隐藏的标题栏用不上），转成真实页签时补挂：
+        // 否则第一个页签会缺"拆分/更多"这组组级控件，与后续页签不一致。
+        installEditorTitleActions(dock);
         // 组内首个内容与普通页签同权：可关闭、关掉即销毁，也可浮出来成独立窗口。
         // 首组关空后组留着，下次 setContent 重建页签栏。
         dock->setFeature(ads::CDockWidget::DockWidgetClosable, true);
         dock->setFeature(ads::CDockWidget::DockWidgetDeleteOnClose, true);
         dock->setFeature(ads::CDockWidget::DockWidgetMovable, true);
         dock->setFeature(ads::CDockWidget::DockWidgetFloatable, true);
+        // 水印页签承接真实内容后就变回普通编辑器页签：objectName 从水印名改回编辑器名，
+        // ADS 快照与按名寻址（布局恢复/中央区兜底）才认得出它是中央编辑器。
+        dock->setObjectName(index == 0 ? kEditorDockObjectName : kCentralTabObjectPrefix + QString::number(m_seq++));
         group.empty = false;
         if (index == 0)
+        {
+            // 空组态的 m_editorDock 曾被置空（水印页签不是编辑器页签）；承接内容后必须
+            // 回填，否则 editorDock() 恒为 nullptr，Layout 里按它算比例/归位的 6 处全部
+            // 失明，applyProportions() 会直接 return —— 正是"关空后再开内容比例不重算"。
+            m_editorDock = dock;
             m_content = content;
+        }
         // 占位换本体时 titleBar 可能被 ADS 刷新，补装 ＋（幂等）。
         if (auto *area = dock->dockAreaWidget())
             installNewTabButton(area);
@@ -644,20 +726,23 @@ bool EditorPart::splitGroup()
     if (!area)
         return false;
 
-    // 新组先用占位占住 area；内容到达后由 setContent 取走。
-    // 占位页签可关闭：分出来又不开内容时，关掉它就把空组回收。
-    auto *dock = newDock(placeholderWidget(), QStringLiteral("主视图"), QIcon(), true);
-    dock->setFeature(ads::CDockWidget::DockWidgetMovable, false);
+    // 新组先是空组：水印页签占住 area，内容到达后由 setContent 取走（group.empty 分支）。
+    ads::CDockWidget *dock = newWatermarkDock(false);
+    // 分裂出的空组可以整组关掉（对位 VSCode 空组的关闭入口）：关掉它所在的页签即回收该组，
+    // 首组的水印页签则保持不可关闭（首组永不回收）。
+    dock->setFeature(ads::CDockWidget::DockWidgetClosable, true);
+    dock->setFeature(ads::CDockWidget::DockWidgetDeleteOnClose, true);
     auto *newArea = m_dock->addDockWidget(ads::RightDockWidgetArea, dock, area);
     if (!newArea)
     {
         dock->deleteLater();
         return false;
     }
-    newArea->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, true);
+    syncTitleBarVisibility(newArea, true);
     newArea->setAllowedAreas(ads::CenterDockWidgetArea);
     adoptGroup(newArea, dock, true);
-    watchTabClose(dock); // 空组占位页签关掉即回收
+    watchTabClose(dock); // 关掉空组的水印页签 → 该组回收
+    syncWatermarks();
     m_activeGroup = int(m_groups.size()) - 1;
     return true;
 }
@@ -733,6 +818,26 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
             groupId = group.id;
     if (groupId < 0)
         return;
+
+    // 关闭前保位（页签 × 路径）：ADS 在 area 内容空掉时会把该 area 从容器摘掉
+    // （DockAreaWidget.cpp removeDockWidget → removeDockArea），紧接着 addDockArea 的
+    // "只剩一个 area 就改写根分割器方向"会让左侧栏被顶到上方、中央区缩成一条
+    // —— 就是"关掉最后一个文本页签后布局塌陷"的现场。
+    // closeRequested 在 deleteDockWidget() **之前**发出（DockWidget.cpp closeDockWidgetInternal），
+    // 此刻还能往同一个 area 里插页签，于是"关最后一个"从"摘 area"变成"留一个空组"，
+    // 对位 VSCode：组不消失，变空组并露出水印。
+    m_connections.append(QObject::connect(dock, &ads::CDockWidget::closeRequested, dock, [this, dock]() {
+        const int index = groupIndexOf(dock->dockAreaWidget());
+        // 只有首组需要保位：其它组关空就该回收（对位 VSCode 关掉空组的语义），
+        // 若也保位，空组会永久常驻，removeEmptyGroups 因 group.empty 永远扫不掉它。
+        if (index != 0)
+            return;
+        ads::CDockAreaWidget *area = m_groups[size_t(index)].area.data();
+        if (!area || area->dockWidgets().size() > 1)
+            return; // 组里还有别的页签：不是最后一个，不需要保位
+        (void)holdGroupWithWatermark(index, dock);
+    }));
+
     m_connections.append(QObject::connect(dock, &ads::CDockWidget::closed, dock, [this, dock, area, groupId]() {
         if (dock == m_editorDock)
         {
@@ -750,33 +855,141 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
         if (auto input = m_inputByDockName.take(dockName))
             if (workbench::EditorGroupModel *model = m_groups[size_t(index)].model.get())
                 model->closeEditor(input, workbench::EditorCloseContext::Unknown, false);
+        EditorGroupView &group = m_groups[size_t(index)];
         if (area && !area->dockWidgets().isEmpty())
+        {
+            // area 还在：先看剩下的是不是"水印页签"。
+            ads::CDockWidget *watermarkDock = nullptr;
+            for (ads::CDockWidget *rest : area->dockWidgets())
+            {
+                if (rest && rest != dock && qobject_cast<WatermarkView *>(rest->widget()))
+                {
+                    watermarkDock = rest;
+                    break;
+                }
+            }
+            group.area = area;
+            if (!watermarkDock)
+            {
+                // 组里还有真实页签：只是少了一个编辑器，组状态不变（home 若指向被关页签则改指当前页签）。
+                if (!group.home)
+                    group.home = area->currentDockWidget();
+                return;
+            }
+            // 保位成功：area 里剩的就是水印页签。组退化为空组，area 与根分割器方向都不动
+            // （对位 VSCode：空组保位、页签条隐藏、中央露水印）。
+            group.empty = true;
+            group.home = watermarkDock; // 下次 setContent 复用这个页签
+            syncWatermarks();
             return;
+        }
         if (index != 0)
         {
             dropGroupById(groupId);
             return;
         }
-        // 首组不回收（VSCode：组留着）：把状态退化为空组，然后补回"欢迎"占位页签。
-        // 只置空不补占位是不行的：ADS 会把空出来的 area 从容器里摘掉，中央区整块消失，
-        // 且没有任何入口能再建回来（用户点整区关闭或关掉最后一个页签后就是永久空白）。
-        // 这里不能直接往 area 加页签——此刻该 area 正在被 ADS 摘除，等本轮事件循环再补。
-        EditorGroupView &group = m_groups[index];
+        // 兜底路径（保位没赶上：整区关闭、布局恢复后旧 area 已摘除等）：首组不能回收，
+        // 状态退化为空组，等本轮事件循环再补一个水印空组，保证中央区永远有编辑器组。
         group.home = nullptr;
         group.empty = true;
         group.area = nullptr;
         const int firstGroupId = group.id;
         // 以停靠管理器作 context：它先于本 Part 被销毁时，这个延时调用自动作废，
         // 不会回调到已析构的 this。
-        QTimer::singleShot(0, m_dock, [this, firstGroupId]() { restoreWelcomePlaceholder(firstGroupId); });
+        QTimer::singleShot(0, m_dock, [this, firstGroupId]() { restoreWatermark(firstGroupId); });
     }));
 }
 
-void EditorPart::restoreWelcomePlaceholder(int groupId)
+bool EditorPart::holdGroupWithWatermark(int groupIndex, ads::CDockWidget *closing)
 {
-    // 首组关空后的兜底（见 watchTabClose）。对位 VSCode：编辑器区不可关闭，关掉最后一个
-    // 编辑器后中央区仍在（Welcome / watermark 兜底），不会整块消失。这里重建一个不可关闭
-    // 的"欢迎"占位页签，形态与 installFirstGroup() 建的 m_editorDock 一致。
+    // 见 watchTabClose 的 closeRequested 分支：在最后一个页签被销毁之前，先往同一个
+    // area 里塞一个不可关闭的水印页签，area 就不会因为空掉而被 ADS 摘除，根分割器的
+    // 方向也就不会被改写。语义上这正对位 VSCode 的"空组"：组留着，页签条不渲染。
+    if (!m_dock || groupIndex < 0 || groupIndex >= m_groups.size())
+        return false;
+    EditorGroupView &group = m_groups[size_t(groupIndex)];
+    ads::CDockAreaWidget *area = group.area.data();
+    if (!area)
+        return false;
+    // 幂等：area 里已经有水印页签（连续关页签）就不再插。
+    for (ads::CDockWidget *dock : area->dockWidgets())
+        if (dock && qobject_cast<WatermarkView *>(dock->widget()))
+            return true;
+
+    ads::CDockWidget *dock = newWatermarkDock(groupIndex == 0);
+
+    m_dock->addDockWidgetTabToArea(dock, area);
+    // 单页签 + 无 titleBarActions ⇒ ADS 隐藏整条标题栏（DockAreaWidget.cpp
+    // updateTitleBarVisibility）：空组不渲染页签条，与基准 `.tabs.hidden` 一致。
+    syncTitleBarVisibility(area, true);
+    area->setAllowedAreas(ads::CenterDockWidgetArea);
+
+    // 组状态不在这里改：它只在关闭**真正发生**后由 watchTabClose 的 closed 分支切到
+    // "空组"。先改状态会让"关闭被拦下"的情形留下一个 empty 组——而 removeEmptyGroups
+    // 会跳过 empty 组，那个组从此不会被回收，也再没有内容能落到它上面。
+    // 关闭没发生就回滚：ADS 的 closeDockWidget 是"先发 closeRequested、后摘页签"，
+    // DeleteOnClose 还走 deleteLater，调用返回时读不到最终结果；等一拍再看，目标页签
+    // 仍挂在 area 上就说明这次关闭没发生，撤掉刚插的水印页签。
+    if (closing)
+    {
+        QPointer<ads::CDockWidget> target(closing);
+        QPointer<ads::CDockWidget> inserted(dock);
+        QTimer::singleShot(0, m_dock, [this, target, inserted]() {
+            if (!target || !inserted)
+                return; // 目标已销毁（关闭已发生）或水印页签已回收
+            if (!target->dockAreaWidget())
+                return; // 关闭已发生，closed 分支已接管组状态
+            // 组状态从未被改写（保位不预写 empty/home），回滚只需要把页签摘掉、
+            // 让标题栏回到"有内容"的显示态。
+            if (auto *hostArea = inserted->dockAreaWidget())
+            {
+                m_dock->removeDockWidget(inserted);
+                inserted->deleteLater();
+                syncTitleBarVisibility(hostArea, false);
+            }
+        });
+    }
+    return true;
+}
+
+ads::CDockAreaWidget *EditorPart::addCentralDock(ads::CDockWidget *dock)
+{
+    // 中央区归位。容器里已经没有中央 area 时（首组关空、坏快照），直接
+    // addDockWidget(CenterDockWidgetArea) 有方向风险：Center 的插入参数是
+    // (Vertical, append)（ads_globals.cpp dockAreaInsertParameters），而
+    // CDockContainerWidgetPrivate::addDockArea 在 DockAreas.count() <= 1 时会
+    // 无条件把根分割器改成该方向 —— 只剩左侧栏一个 area 时，横排被改成竖排，
+    // 左侧栏被顶到上方、中央区挤成一条（复现过的塌陷）。
+    // 1TO1-EXEMPT:CentralAreaAnchor（基准有中心格子位，ADS 只有插入几何）。
+    // 改用 RightDockWidgetArea + 最左 area 作锚：插入参数是 (Horizontal, append)，
+    // 根分割器保持横向，锚点右邻即中央位（ADS 没有中心区语义，只有插入几何）。
+    if (!m_dock || !dock)
+        return nullptr;
+    ads::CDockAreaWidget *anchor = nullptr;
+    for (int i = 0; i < m_dock->dockAreaCount(); ++i)
+    {
+        ads::CDockAreaWidget *candidate = m_dock->dockArea(i);
+        if (!candidate || !candidate->isVisible())
+            continue;
+        if (!anchor)
+        {
+            anchor = candidate;
+            continue;
+        }
+        const QPoint left = candidate->mapTo(m_dock, QPoint(0, 0));
+        const QPoint base = anchor->mapTo(m_dock, QPoint(0, 0));
+        if (left.x() < base.x() || (left.x() == base.x() && left.y() < base.y()))
+            anchor = candidate;
+    }
+    if (anchor)
+        return m_dock->addDockWidget(ads::RightDockWidgetArea, dock, anchor);
+    return m_dock->addDockWidget(ads::CenterDockWidgetArea, dock);
+}
+
+void EditorPart::restoreWatermark(int groupId)
+{
+    // 首组关空后的兜底（见 watchTabClose 的兜底分支）。对位 VSCode：编辑器区不可关闭，
+    // 关掉最后一个编辑器后组仍在，只是变成空组并露出水印，不会整块消失。
     if (!m_dock || !m_installed)
         return;
     const int index = indexOfGroupId(groupId);
@@ -785,40 +998,25 @@ void EditorPart::restoreWelcomePlaceholder(int groupId)
     EditorGroupView &group = m_groups[size_t(index)];
     if (group.area && !group.area->dockWidgets().isEmpty())
         return;           // 期间已经重建（例如内容先到了）
-    group.area = nullptr; // 旧 area 可能已被 ADS 摘除（布局恢复），指针残留要清掉
+    group.area = nullptr; // 旧 area 已被 ADS 摘除，指针残留要清掉
 
-    QWidget *content = placeholderWidget();
-    content->setMinimumWidth(kEditorMinWidth);
-    content->setMinimumHeight(kEditorMinHeight);
-    auto *dock = new ads::CDockWidget(m_dock, kPlaceholderText);
-    dock->setObjectName(kEditorDockObjectName);
-    dock->setWidget(content);
-    dock->setMinimumWidth(kEditorMinWidth);
-    dock->setMinimumHeight(kEditorMinHeight);
-    // 占位页签不可关闭：这是"中央区永不消失"的最后一道锁。
-    dock->setFeature(ads::CDockWidget::DockWidgetClosable, false);
-    dock->setFeature(ads::CDockWidget::DockWidgetMovable, false);
-    dock->setFeature(ads::CDockWidget::DockWidgetFloatable, false);
-    // 也不许钉住（ADS 的 Pinnable 默认开，按钮就是标题栏那个"钉住"图标）：
-    // 一钉就把中央区收进自动隐藏容器，区域停靠区随之重排，左侧/底部出现空白区。
-    dock->setFeature(ads::CDockWidget::DockWidgetPinnable, false);
-
-    auto *area = m_dock->addDockWidget(ads::CenterDockWidgetArea, dock);
+    // 这里不能再走 holdGroupWithWatermark（它只往既有 area 里插页签）：area 已经没了，
+    // 需要连 area 一起重建。
+    ads::CDockWidget *dock = newWatermarkDock(true);
+    auto *area = addCentralDock(dock);
     if (!area)
     {
         delete dock;
         return;
     }
-    area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
+    syncTitleBarVisibility(area, true);
     area->setAllowedAreas(ads::CenterDockWidgetArea);
-    installEditorTitleActions(dock);
-
     group.area = area;
     group.home = dock;
     group.empty = true;
     m_editorDock = nullptr;
     m_content = nullptr;
-    watchTabClose(dock);
+    syncWatermarks();
 }
 
 void EditorPart::reconcileAfterLayoutRestore()
@@ -835,7 +1033,7 @@ void EditorPart::reconcileAfterLayoutRestore()
     ads::CDockWidget *central = nullptr;
     for (ads::CDockWidget *dock : m_dock->dockWidgetsMap())
     {
-        if (dock && dock->objectName() == kEditorDockObjectName)
+        if (dock && isCentralDockName(dock->objectName()))
         {
             central = dock;
             break;
@@ -859,14 +1057,16 @@ void EditorPart::reconcileAfterLayoutRestore()
     group.area = central->dockAreaWidget();
     QWidget *content = central->widget();
     // 页签内容是占位控件，就仍是"空组"（首个真实内容到达时替换它）。
-    const bool placeholder = !content || content->objectName() == QLatin1String("ps.editor.placeholder");
+    const bool placeholder = !content || qobject_cast<WatermarkView *>(content) != nullptr;
     group.empty = placeholder;
     m_content = placeholder ? nullptr : content;
     if (auto *area = group.area.data())
     {
-        area->setDockAreaFlag(ads::CDockAreaWidget::HideSingleWidgetTitleBar, false);
+        // 空组不渲染页签条（基准 `.tabs.hidden`），非空则照常显示。
+        syncTitleBarVisibility(area, placeholder);
         area->setAllowedAreas(ads::CenterDockWidgetArea);
     }
+    syncWatermarks();
 }
 
 void EditorPart::ensureCentralArea()
@@ -877,14 +1077,14 @@ void EditorPart::ensureCentralArea()
     if (!m_dock || !m_installed)
         return;
     for (ads::CDockWidget *dock : m_dock->dockWidgetsMap())
-        if (dock && dock->objectName() == kEditorDockObjectName)
-            return; // 中央页签还在，无需兜底
+        if (dock && isCentralDockName(dock->objectName()))
+            return; // 中央页签（含水印页签）还在，无需兜底
     if (m_groups.isEmpty())
     {
         installFirstGroup();
         return;
     }
-    restoreWelcomePlaceholder(m_groups[0].id);
+    restoreWatermark(m_groups[0].id);
 }
 
 void EditorPart::dropGroupById(int id)
@@ -1140,6 +1340,10 @@ bool EditorPart::closeCurrent()
     ads::CDockWidget *current = group.area->currentDockWidget();
     if (!current || !current->features().testFlag(ads::CDockWidget::DockWidgetClosable))
         return false;
+    // ForceClose 路径（Ctrl+W / 命令）不发 closeRequested，保位要在这里做：关的若是首组
+    // 最后一个页签，先插水印页签占住 area，避免 ADS 摘 area 后根分割器方向被改写。
+    if (m_activeGroup == 0 && group.area->dockWidgets().size() <= 1)
+        (void)holdGroupWithWatermark(m_activeGroup, current);
     current->closeDockWidget();
     return true;
 }
@@ -1163,6 +1367,9 @@ int EditorPart::closeTabsWhere(const std::function<bool(int, ads::CDockWidget *)
             continue;
         if (!accept(i, dock))
             continue;
+        // 同 closeCurrent：ForceClose 不发 closeRequested，关到首组最后一个页签前先保位。
+        if (m_activeGroup == 0 && group.area && group.area->dockWidgets().size() <= 1)
+            (void)holdGroupWithWatermark(m_activeGroup, dock);
         dock->closeDockWidget();
         ++closed;
     }
