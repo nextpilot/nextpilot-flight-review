@@ -230,7 +230,7 @@ target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug 
                                     ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry ps_markers ps_editor_group_model
                                     ps_contextview ps_language_service
                                     ads::ads SARibbonBar::SARibbonBar
-                                    Qt6::Widgets Qt6::Gui Qt6::Core)
+                                    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg)
 set_target_properties(ps_workbench_browser PROPERTIES AUTOMOC ON AUTORCC ON)
 
 # 工作台链接护栏（契约 §11 链接关 / 验收 6）：函数定义见 cmake/WorkbenchLinkGuard.cmake，

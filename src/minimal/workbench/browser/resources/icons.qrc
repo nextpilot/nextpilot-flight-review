@@ -28,6 +28,19 @@
     <file alias="panelOff.svg">icons/panelOff.svg</file>
     <!-- Layout Controls：配置布局（对位 VSCode Codicon.layout / Configure Layout） -->
     <file alias="layoutConfigure.svg">icons/layoutConfigure.svg</file>
+    <!-- Customize Layout QuickPick 行图标：对位 @vscode/codicons 0.0.36 原始 SVG
+         （layoutActions.ts registerIcon 映射：activity-bar-left/right、statusBar、
+         arrowUp、circle、screenFull、target、eye/eye-closed、discard、close） -->
+    <file alias="eye.svg">icons/eye.svg</file>
+    <file alias="eyeClosed.svg">icons/eyeClosed.svg</file>
+    <file alias="discard.svg">icons/discard.svg</file>
+    <file alias="arrowUp.svg">icons/arrowUp.svg</file>
+    <file alias="circle.svg">icons/circle.svg</file>
+    <file alias="screenFull.svg">icons/screenFull.svg</file>
+    <file alias="target.svg">icons/target.svg</file>
+    <file alias="layoutStatusbar.svg">icons/layoutStatusbar.svg</file>
+    <file alias="layoutActivitybarLeft.svg">icons/layoutActivitybarLeft.svg</file>
+    <file alias="layoutActivitybarRight.svg">icons/layoutActivitybarRight.svg</file>
     <!-- 编辑器标签栏右侧：拆分（splitHorizontal）/ 更多（ellipsis），对位 VSCode codicon -->
     <file alias="editorSplit.svg">icons/editorSplit.svg</file>
     <file alias="ellipsis.svg">icons/ellipsis.svg</file>

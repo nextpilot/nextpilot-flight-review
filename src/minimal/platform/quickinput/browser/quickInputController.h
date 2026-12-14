@@ -75,6 +75,9 @@ private:
     void rebuildList(QuickPick *pick);
     void rebuildChrome(QuickPick *pick); // 标题 / 输入框显隐 / 窗口级按钮行（对位基准 renderInputBox + buttons）
     void positionOverlay();
+    // 对位基准 quickInputList 渲染语义：行内按钮 alwaysVisible=false 时仅悬停/当前行显示
+    // （quickInputUtils.quickInputButtonToAction 的 'always-visible' class 分支）。
+    void updateRowButtons();
 
     QPointer<QWidget> m_overlay;
     QLabel *m_title = nullptr; // 对位基准 ui.title（quickInputController.ts:702）
@@ -83,6 +86,7 @@ private:
     QWidget *m_buttonRow = nullptr; // 窗口级按钮行（对位基准 ui.buttonRow）
     QuickPick *m_current = nullptr; // 当前显示的 pick（QuickPick 非 QObject，裸指针；hide 时置空）
     bool m_centered = false;
+    int m_hoverRow = -1; // 列表悬停行号（对位基准 row:hover 显示行内按钮）
 };
 
 } // namespace nextpilot::plotscope::quickinput

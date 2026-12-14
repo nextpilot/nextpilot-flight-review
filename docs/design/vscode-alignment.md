@@ -526,3 +526,23 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 - **Menu Bar / Layout Density 不挂**：本仓 SARibbon 不是 menu bar 概念、无 Modern UI density 状态——不伪造条目。
 - **Panel Alignment（center/justify/left/right）与 Centered Layout 未实现**：客观理由是 ADS dock 引擎的结构边界——底部区在 splitter 树中横跨侧栏列，`CDockAreaWidget` 无独立位置/宽度控制，编辑器组是相互独立的 ADS dock、无统一"编辑器区域容器"可加居中 margin。强行实现需把面板拆出 dock 体系或替换 dock 引擎，影响面覆盖整个停靠系统与布局快照（v5），超出本 PR，登记为独立课题。
 - **Zen Mode 编辑器区隐藏（基准 zenMode.hideEditor）跟随缺失**：同因（编辑器组无统一容器），Zen Mode 只隐藏外围 Part。
+
+## 18. Customize Layout QuickPick 视觉一比一（2026-12，PR !501）
+
+条目与面板外观对齐基准（证据：`layoutActions.ts` CustomizeLayoutAction.getItems/toQuickPickItem + `quickInput.css` separator/label 样式）。
+
+### 已对齐（视觉）
+
+| 项              | 基准                                                                                                                                                                               | 本仓实现                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 行首 visualIcon | 每行 `$(visualIcon) label`：活动栏/侧栏/辅助栏随侧栏位置取向（isContextualLayoutVisualIcon），面板 layoutPanel、状态栏 layoutStatusbar，option 行 arrowUp/circle/screenFull/target | `$(id)` 标记解析 + codicon 位图内联渲染（`:/icons/<id>.svg`，@vscode/codicons 0.0.36 原始 SVG，`fill=currentColor` 按主题前景重着色） |
+| 行尾状态图标    | toggle 项行内 eye/eyeClosed 按钮（`alwaysVisible:false`，悬停/当前行显示，tooltip 承载 aria）；option 项 active 行尾 `$(check)`                                                    | 同语义：`alwaysVisible=false` 悬停显隐，check 内联图标；去掉了此前的文本 `✓` 与常驻文字按钮                                           |
+| 分组分隔符      | `quick-input-list-separator-as-item`：小号半粗灰字 + 组间 1px 上分隔线（首行无线）                                                                                                 | QFrame 线 + 12px/600 灰字（PlaceholderText 色），对位 quickInput.css:470                                                              |
+| 窗口级按钮      | Restore Defaults（discard）/ Close（close），icon-only + tooltip，标题行右侧                                                                                                       | 按钮行改为 codicon icon-only（此前误用文字按钮）                                                                                      |
+| overlay 定位    | 无 anchor 分支：宽 = min(容器宽×0.62, 600)，top = titleBarOffset（顶栏正下），水平居中                                                                                             | 主窗口 centralWidget 顶沿锚定（SARibbon 正下），居中；高度按列表行高合计封顶 400 自适应                                               |
+| description     | label 后灰色描述（opacity 0.7）                                                                                                                                                    | buildLabelWidget 追加 PlaceholderText 色尾注（openWith picker 的 Active/Default 描述恢复渲染）                                        |
+
+### 修复记录（QuickPick 视觉）
+
+- `QSvgRenderer` 在 DPR>1 pixmap 上无目标矩形渲染会把图放大 DPI 倍裁掉（仅剩左上角）：显式 `render(&p, QRectF(0,0,16,16))`。
+- overlay 高度此前按行数粗估：改为行 sizeHint 合计 + chrome sizeHint（含布局 spacing），滚动条不再在内容恰好放下时出现。

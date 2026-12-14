@@ -1927,29 +1927,33 @@ bool Workbench::runShellAction(const QString &op, QString *error)
 
         // 条目按当前状态实时构建（对位基准 getItems(contextKeyService)：active 态由
         // context 评估；本仓状态源是 Part 显隐 / Layout 侧栏位置 / 窗口态）。
+        // label 组装对位基准 toQuickPickItem：行首 `$(visualIcon)` + 文本；toggle 项行内
+        // eye/eyeClosed 按钮（alwaysVisible=false，悬停显示）；option 项 active 时行尾 `$(check)`。
         auto buildItems = [this, quickInput]() -> std::vector<quickinput::QuickPickInput> {
             using quickinput::IQuickPickItem;
             using quickinput::IQuickPickSeparator;
-            // visibility 项行内按钮：active → eye（"选择以隐藏"）、inactive → eyeClosed
-            // （"选择以显示"），对位基准 CreateToggleLayoutItem 的 activeIcon/ariaLabel。
-            auto toggleItem = [](const QString &id, const QString &label, bool active) {
+            // toggle 项（对位 CreateToggleLayoutItem）：activeIcon=eye / inactiveIcon=eyeClosed，
+            // ariaLabel（本仓按钮 tooltip）= "选择以隐藏/选择以显示"。
+            auto toggleItem = [](const QString &id, const QString &label, const QString &visualIcon, bool active) {
                 IQuickPickItem item;
                 item.id = id;
-                item.label = label;
+                item.label = QStringLiteral("$(%1) %2").arg(visualIcon, label);
                 item.alwaysShow = true;
                 quickinput::IQuickInputButton btn;
-                btn.label = active ? QStringLiteral("选择以隐藏") : QStringLiteral("选择以显示");
+                btn.label = QString(); // 基准行内按钮 icon-only（tooltip 承载 aria 语义）
                 btn.iconClass = active ? QStringLiteral("eye") : QStringLiteral("eyeClosed");
-                btn.tooltip = btn.label;
-                btn.alwaysVisible = true;
+                btn.tooltip = active ? QStringLiteral("选择以隐藏") : QStringLiteral("选择以显示");
+                btn.alwaysVisible = false; // 对位基准 alwaysVisible:false：悬停/当前行显示
                 item.buttons = {btn};
                 return item;
             };
-            // option 项：单选语义，active 的条目带 check 标记（对位基准 label + $(check)）。
-            auto optionItem = [](const QString &id, const QString &label, bool active) {
+            // option 项（对位 CreateOptionLayoutItem）：activeIcon=check、active 时 label 行尾 `$(check)`。
+            auto optionItem = [](const QString &id, const QString &label, const QString &visualIcon, bool active) {
                 IQuickPickItem item;
                 item.id = id;
-                item.label = active ? label + QStringLiteral(" ✓") : label;
+                item.label = QStringLiteral("$(%1) %2").arg(visualIcon, label);
+                if (active)
+                    item.label += QStringLiteral(" $(check)");
                 item.alwaysShow = true;
                 return item;
             };
@@ -1959,36 +1963,47 @@ bool Workbench::runShellAction(const QString &op, QString *error)
                 return sep;
             };
 
+            // 行首 visualIcon 随侧栏位置取向（对位基准 isContextualLayoutVisualIcon：
+            // whenA(sideBar.location=left) ? iconA : iconB）。
+            const bool sidebarLeft = !m_layout || !m_layout->isSidebarRight();
+            const QString iconActivityBar =
+                sidebarLeft ? QStringLiteral("layoutActivitybarLeft") : QStringLiteral("layoutActivitybarRight");
+            const QString iconSideBar =
+                sidebarLeft ? QStringLiteral("layoutSidebarLeft") : QStringLiteral("layoutSidebarRight");
+            const QString iconAuxiliaryBar =
+                sidebarLeft ? QStringLiteral("layoutSidebarRight") : QStringLiteral("layoutSidebarLeft");
+
             std::vector<quickinput::QuickPickInput> items;
             items.push_back(separator(QStringLiteral("可见性"))); // 对位 'toggleVisibility'
             items.push_back(toggleItem(QStringLiteral("workbench.action.toggleActivityBarVisibility"),
-                                       QStringLiteral("活动栏"), isVisible(Parts::Activitybar)));
+                                       QStringLiteral("活动栏"), iconActivityBar, isVisible(Parts::Activitybar)));
             items.push_back(toggleItem(QStringLiteral("workbench.action.toggleSidebarVisibility"),
-                                       QStringLiteral("侧边栏"), isVisible(Parts::Sidebar)));
+                                       QStringLiteral("侧边栏"), iconSideBar, isVisible(Parts::Sidebar)));
             items.push_back(toggleItem(QStringLiteral("workbench.action.toggleAuxiliaryBar"), QStringLiteral("辅助栏"),
-                                       isVisible(Parts::AuxiliaryBar)));
+                                       iconAuxiliaryBar, isVisible(Parts::AuxiliaryBar)));
             items.push_back(toggleItem(QStringLiteral("workbench.action.togglePanel"), QStringLiteral("底部面板"),
-                                       isVisible(Parts::Panel)));
+                                       QStringLiteral("panel"), isVisible(Parts::Panel)));
             items.push_back(toggleItem(QStringLiteral("workbench.action.toggleStatusbarVisibility"),
-                                       QStringLiteral("状态栏"), isVisible(Parts::Statusbar)));
+                                       QStringLiteral("状态栏"), QStringLiteral("layoutStatusbar"),
+                                       isVisible(Parts::Statusbar)));
             if (m_layout)
             {
                 items.push_back(separator(QStringLiteral("主侧栏位置"))); // 'sideBarPosition'
                 items.push_back(optionItem(QStringLiteral("workbench.action.moveSideBarLeft"), QStringLiteral("左侧"),
-                                           !m_layout->isSidebarRight()));
+                                           QStringLiteral("layoutSidebarLeft"), !m_layout->isSidebarRight()));
                 items.push_back(optionItem(QStringLiteral("workbench.action.moveSideBarRight"), QStringLiteral("右侧"),
-                                           m_layout->isSidebarRight()));
+                                           QStringLiteral("layoutSidebarRight"), m_layout->isSidebarRight()));
             }
             items.push_back(separator(QStringLiteral("快速输入位置"))); // 'quickOpen'
             items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputTop"), QStringLiteral("顶部"),
-                                       !quickInput->isCentered()));
+                                       QStringLiteral("arrowUp"), !quickInput->isCentered()));
             items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputCenter"), QStringLiteral("居中"),
-                                       quickInput->isCentered()));
+                                       QStringLiteral("circle"), quickInput->isCentered()));
             items.push_back(separator(QStringLiteral("模式"))); // 'layoutModes'
             items.push_back(optionItem(QStringLiteral("workbench.action.toggleFullScreen"), QStringLiteral("全屏"),
-                                       isFullScreen()));
-            items.push_back(
-                optionItem(QStringLiteral("workbench.action.toggleZenMode"), QStringLiteral("Zen 模式"), m_zenMode));
+                                       QStringLiteral("screenFull"), isFullScreen()));
+            items.push_back(optionItem(QStringLiteral("workbench.action.toggleZenMode"), QStringLiteral("Zen 模式"),
+                                       QStringLiteral("target"), m_zenMode));
             return items;
         };
 

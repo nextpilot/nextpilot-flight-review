@@ -2,22 +2,138 @@
 
 #include "platform/quickinput/browser/quickPick.h"
 
+#include <QApplication>
+#include <QColor>
 #include <QEvent>
+#include <QFile>
+#include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHash>
+#include <QIcon>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMainWindow>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QRect>
 #include <QSignalBlocker>
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QScreen>
+#include <QSvgRenderer>
 #include <QToolButton>
+#include <cstdio>
 #include <QVBoxLayout>
 #include <QWidget>
 
 namespace nextpilot::plotscope::quickinput {
+
+namespace {
+
+// ---- codicon 渲染（对位基准 $() 标记：label 里的 $(id) 由 codicon 字体渲染成内联图标；
+// 本仓用 :/icons/<id>.svg（@vscode/codicons 0.0.36 原始 SVG，fill currentColor）按主题
+// 前景色重着色后渲染为位图，QSS 的 <img> 通道吃不到 palette，故走手工段落拼接）----
+
+struct LabelSeg
+{
+    bool isIcon = false;
+    QString text; // 文本段（原样）或图标 id
+};
+
+std::vector<LabelSeg> parseCodiconLabel(const QString &label)
+{
+    std::vector<LabelSeg> segs;
+    qsizetype pos = 0;
+    while (pos < label.size())
+    {
+        const qsizetype start = label.indexOf(QStringLiteral("$("), pos);
+        if (start < 0)
+        {
+            if (pos < label.size())
+                segs.push_back({false, label.mid(pos)});
+            break;
+        }
+        if (start > pos)
+            segs.push_back({false, label.mid(pos, start - pos)});
+        const qsizetype end = label.indexOf(QLatin1Char(')'), start + 2);
+        if (end < 0)
+        {
+            segs.push_back({false, label.mid(pos)});
+            break;
+        }
+        segs.push_back({true, label.mid(start + 2, end - start - 2)});
+        pos = end + 1;
+    }
+    return segs;
+}
+
+// codicon id -> 按色缓存的 QIcon；资源缺失时返回空 QIcon（行内静默不渲染，与外壳口径一致）。
+QIcon codiconIcon(const QString &id, const QColor &color)
+{
+    static QHash<QString, QIcon> cache;
+    const QString key = id + QLatin1Char('/') + color.name(QColor::HexRgb);
+    const auto it = cache.constFind(key);
+    if (it != cache.constEnd())
+        return it.value();
+    QFile file(QStringLiteral(":/icons/%1.svg").arg(id));
+    if (!file.open(QIODevice::ReadOnly))
+        return QIcon();
+    QByteArray data = file.readAll();
+    data.replace("currentColor", color.name(QColor::HexRgb).toLatin1());
+    QSvgRenderer renderer(data);
+    QPixmap pm(16 * 2, 16 * 2); // 2x 供高 DPI 显示，图标 QLabel 以 16px 呈现
+    pm.setDevicePixelRatio(2.0);
+    pm.fill(Qt::transparent);
+    QPainter painter(&pm);
+    // 显式给目标矩形：DPR pixmap 的 painter 视口按设备像素另乘一次 DPI 会把图放大裁掉
+    // （仅剩左上角），按逻辑 16x16 指定后 QSvgRenderer 精确缩放到 32x32 设备像素。
+    renderer.render(&painter, QRectF(0, 0, 16, 16));
+    const QIcon icon(pm);
+    cache.insert(key, icon);
+    return icon;
+}
+
+// 拼一行的段落控件：文本 QLabel + 内联图标 QLabel（间距对位基准 label 部分的 gap）。
+// description 非空时追加为灰色尾注（对位基准 quick-input-list-label-description，opacity 0.7）。
+QWidget *buildLabelWidget(const QString &label, const QString &description, const QColor &fg, QWidget *parent)
+{
+    QWidget *w = new QWidget(parent);
+    w->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto *lay = new QHBoxLayout(w);
+    lay->setContentsMargins(2, 0, 2, 0);
+    lay->setSpacing(5);
+    for (const LabelSeg &seg : parseCodiconLabel(label))
+    {
+        if (seg.isIcon)
+        {
+            auto *icon = new QLabel(w);
+            icon->setPixmap(codiconIcon(seg.text, fg).pixmap(16, 16));
+            icon->setFixedSize(16, 16);
+            lay->addWidget(icon);
+        }
+        else
+        {
+            if (seg.text.isEmpty())
+                continue;
+            auto *text = new QLabel(seg.text, w);
+            text->setTextInteractionFlags(Qt::NoTextInteraction);
+            lay->addWidget(text);
+        }
+    }
+    if (!description.isEmpty())
+    {
+        auto *desc = new QLabel(description, w);
+        desc->setTextInteractionFlags(Qt::NoTextInteraction);
+        desc->setStyleSheet(QStringLiteral("color: palette(placeholder-text);"));
+        lay->addWidget(desc);
+    }
+    lay->addStretch(1);
+    return w;
+}
+
+} // namespace
 
 std::unique_ptr<IQuickPick> QuickInputController::createQuickPick(bool useSeparators)
 {
@@ -89,7 +205,8 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
 
     m_list = new QListWidget(m_overlay);
     m_list->setObjectName(QStringLiteral("quickInput.list"));
-    m_list->setUniformItemSizes(true);
+    m_list->setUniformItemSizes(false); // 行高不一（分隔符矮、条目带图标），禁统一行高
+    m_list->setMouseTracking(true);     // 悬停显行内按钮（对位基准 row:hover）
     lay->addWidget(m_list);
 
     connect(m_input, &QLineEdit::textChanged, this, &QuickInputController::onTextChanged);
@@ -97,9 +214,20 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
     connect(m_list, &QListWidget::itemActivated, this, &QuickInputController::onItemActivated);
 
     m_overlay->installEventFilter(this);
+    m_list->viewport()->installEventFilter(this); // 悬停跟踪
+    // 对位基准 media/quickInput.css 口径（调色板 token 化）：容器底/边框、标题小字加粗、
+    // 列表无边框高亮行、分组分隔线。
+    m_overlay->setStyleSheet(QStringLiteral(
+        "QWidget#quickInput.overlay { background: palette(window); border: 1px solid palette(mid); }"
+        "QLabel#quickInput.title { color: palette(text); font-size: 12px; font-weight: bold; padding: 2px 4px; }"
+        "QWidget#quickInput.buttonRow { padding: 0 2px; }"
+        "QListWidget#quickInput.list { border: 0; background: palette(base); color: palette(text);"
+        " font-size: 12px; outline: 0; }"
+        "QListWidget#quickInput.list::item:selected { background: palette(highlight);"
+        " color: palette(highlighted-text); }"
+        "QFrame#quickInput.separatorLine { border: 0; border-top: 1px solid palette(mid); background: transparent; }"));
     m_overlay->hide();
 }
-
 QuickInputController::~QuickInputController()
 {
     if (m_overlay)
@@ -108,6 +236,31 @@ QuickInputController::~QuickInputController()
 
 bool QuickInputController::eventFilter(QObject *watched, QEvent *event)
 {
+    // 列表视口悬停跟踪：MouseMove/Enter 换算行号，Leave 清除——驱动行内按钮显隐
+    // （对位基准 quickInputList row:hover 的 always-visible 分支）。
+    if (m_list && watched == m_list->viewport())
+    {
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::Enter)
+        {
+            const auto *mouse = static_cast<QMouseEvent *>(event);
+            const QListWidgetItem *item = m_list->itemAt(mouse->position().toPoint());
+            const int row = item ? m_list->row(item) : -1;
+            if (row != m_hoverRow)
+            {
+                m_hoverRow = row;
+                updateRowButtons();
+            }
+        }
+        else if (event->type() == QEvent::Leave)
+        {
+            if (m_hoverRow != -1)
+            {
+                m_hoverRow = -1;
+                updateRowButtons();
+            }
+        }
+        return QObject::eventFilter(watched, event);
+    }
     if (watched != m_overlay || event->type() != QEvent::KeyPress)
         return QObject::eventFilter(watched, event);
     auto *key = static_cast<QKeyEvent *>(event);
@@ -169,14 +322,19 @@ void QuickInputController::rebuildChrome(QuickPick *pick)
     {
         auto *btn = new QToolButton(m_buttonRow);
         btn->setObjectName(QStringLiteral("quickInput.button.%1").arg(button.iconClass));
-        if (!button.label.isEmpty())
-            btn->setText(button.label);
+        // 对位基准窗口级按钮渲染（quickPick buttons → title 行右侧 action）：icon-only
+        // codicon + tooltip，无文字。
         if (!button.iconClass.isEmpty())
-            btn->setToolTip(button.iconClass);
+        {
+            btn->setIcon(codiconIcon(button.iconClass, m_overlay->palette().color(QPalette::WindowText)));
+            btn->setToolTip(button.tooltip.isEmpty() ? button.iconClass : button.tooltip);
+        }
+        else if (!button.label.isEmpty())
+        {
+            btn->setText(button.label);
+        }
         btn->setAutoRaise(true);
-        const QString tooltip = button.tooltip;
-        connect(btn, &QToolButton::clicked, this, [this, button, tooltip]() {
-            Q_UNUSED(tooltip);
+        connect(btn, &QToolButton::clicked, this, [this, button]() {
             if (m_current)
                 m_current->triggerButton(button);
         });
@@ -208,6 +366,7 @@ void QuickInputController::onQuickPickChanged(QuickPick *pick)
 void QuickInputController::rebuildList(QuickPick *pick)
 {
     QSignalBlocker block(m_list);
+    m_hoverRow = -1;
     m_list->clear();
     const auto vis = pick->visibleItems();
     const IQuickPickItem *active = pick->activeItem();
@@ -218,66 +377,143 @@ void QuickInputController::rebuildList(QuickPick *pick)
         auto *item = new QListWidgetItem(m_list);
         if (const auto *sep = std::get_if<IQuickPickSeparator>(&entry))
         {
-            item->setText(sep->label.isEmpty() ? QStringLiteral("────────") : sep->label);
+            // 对位基准 quick-input-list-separator-as-item（quickInput.css:470）：分组标签
+            // 12px 半粗灰字；组间 1px 上分隔线（首行无线，同 CSS data-index="0" 分支）。
+            QWidget *sepWidget = new QWidget(m_list);
+            sepWidget->setAttribute(Qt::WA_TransparentForMouseEvents);
+            auto *sepLay = new QVBoxLayout(sepWidget);
+            sepLay->setContentsMargins(0, 0, 0, 0);
+            sepLay->setSpacing(0);
+            if (row != 0)
+            {
+                auto *line = new QFrame(sepWidget);
+                line->setFrameShape(QFrame::HLine);
+                line->setObjectName(QStringLiteral("quickInput.separatorLine"));
+                sepLay->addWidget(line);
+            }
+            auto *labelWidget = buildLabelWidget(sep->label, QString(),
+                                                 m_overlay->palette().color(QPalette::PlaceholderText), sepWidget);
+            labelWidget->setStyleSheet(QStringLiteral("font-size:12px;font-weight:600;"));
+            sepLay->addWidget(labelWidget);
             item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
+            item->setSizeHint(QSize(m_list->viewport()->width(), row == 0 ? 20 : 22));
+            m_list->setItemWidget(item, sepWidget);
             ++row;
             continue;
         }
         const auto &pickItem = std::get<IQuickPickItem>(entry);
-        QString text = pickItem.label;
-        if (!pickItem.description.isEmpty())
-            text += QStringLiteral("  ") + pickItem.description;
-        item->setText(text);
-        item->setData(Qt::UserRole, pickItem.id);
-        item->setData(Qt::UserRole + 1, row); // 行号 → visibleItems 索引，供按钮点击回查
+        item->setData(Qt::UserRole + 1, row); // 行号 → visibleItems 索引，供键盘/激活路径回查
+        // 对位基准 toQuickPickItem：label 里 $(icon) 段落渲染 + 行内按钮（hover 显示）。
+        QWidget *rowWidget = new QWidget(m_list);
+        auto *rowLay = new QHBoxLayout(rowWidget);
+        rowLay->setContentsMargins(4, 0, 2, 0);
+        rowLay->setSpacing(0);
+        rowLay->addWidget(buildLabelWidget(pickItem.label, pickItem.description,
+                                           m_overlay->palette().color(QPalette::WindowText), rowWidget),
+                          1);
         if (!pickItem.buttons.empty())
         {
-            item->setData(Qt::UserRole + 2, int(pickItem.buttons.size()));
-            // 对位基准 QuickPickList 的行内按钮（quickInputList.ts renderButton）：
-            // visibility 项的 eye/check 按钮常驻行尾，点击走 triggerItemButton 且不关面板。
-            auto *rowWidget = new QWidget(m_list);
-            auto *rowLay = new QHBoxLayout(rowWidget);
-            rowLay->setContentsMargins(2, 0, 2, 0);
-            rowLay->setSpacing(4);
-            auto *label = new QLabel(text, rowWidget);
-            label->setTextInteractionFlags(Qt::NoTextInteraction);
-            rowLay->addWidget(label, 1);
             for (int b = 0; b < int(pickItem.buttons.size()); ++b)
             {
                 const IQuickInputButton &qb = pickItem.buttons[b];
                 auto *btn = new QToolButton(rowWidget);
                 btn->setObjectName(QStringLiteral("quickInput.itemButton.%1").arg(qb.iconClass));
-                btn->setText(qb.label.isEmpty() ? qb.iconClass : qb.label);
-                btn->setToolTip(qb.tooltip);
+                if (!qb.iconClass.isEmpty())
+                {
+                    btn->setIcon(codiconIcon(qb.iconClass, m_overlay->palette().color(QPalette::WindowText)));
+                    btn->setToolTip(qb.tooltip.isEmpty() ? qb.iconClass : qb.tooltip);
+                }
+                if (!qb.label.isEmpty())
+                    btn->setText(qb.label);
                 btn->setAutoRaise(true);
-                btn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+                btn->setToolButtonStyle(qb.iconClass.isEmpty() ? Qt::ToolButtonTextOnly : Qt::ToolButtonIconOnly);
+                // 对位基准 always-visible 分支：非 alwaysVisible 的按钮仅悬停/当前行显示。
+                btn->setProperty("psRow", row);
+                btn->setProperty("psAlways", qb.alwaysVisible);
                 connect(btn, &QToolButton::clicked, this, [this, row, b]() { onItemButtonClicked(row, b); });
                 rowLay->addWidget(btn);
             }
             rowWidget->setAutoFillBackground(true);
-            item->setSizeHint(QSize(rowWidget->sizeHint().width(), qMax(24, rowWidget->sizeHint().height())));
-            m_list->setItemWidget(item, rowWidget);
         }
+        item->setSizeHint(QSize(m_list->viewport()->width(), qMax(24, rowWidget->sizeHint().height())));
+        m_list->setItemWidget(item, rowWidget);
         if (active && pickItem.id == active->id)
             activeRow = row;
         ++row;
     }
     if (activeRow >= 0)
         m_list->setCurrentRow(activeRow);
+    updateRowButtons();
+}
+
+void QuickInputController::updateRowButtons()
+{
+    // 对位基准 quickInputUtils.quickInputButtonToAction 的 always-visible 分支：
+    // alwaysVisible=false 的行内按钮仅悬停行/当前行显示，其余隐藏。
+    const int current = m_list->currentRow();
+    for (auto *btn : m_list->findChildren<QToolButton *>())
+    {
+        const QVariant rowVar = btn->property("psRow");
+        if (!rowVar.isValid())
+            continue;
+        const bool always = btn->property("psAlways").toBool();
+        const int row = rowVar.toInt();
+        btn->setVisible(always || row == m_hoverRow || row == current);
+    }
 }
 
 void QuickInputController::positionOverlay()
 {
-    // 对位基准 layout()：顶部居中，宽 600（本仓按屏宽取 min）。不进布局树，是工具窗口。
+    // 对位基准 quickInputController.updateLayout()（无 anchor 分支）：
+    // 宽 = min(工作台宽 * 0.62 golden cut, 600)；Top 模式 top = titleBarOffset（顶栏正下方，
+    // 本仓顶栏是 SARibbon，取主窗口 centralWidget 顶沿），水平居中；Center 模式在内容区垂直居中。
     QScreen *screen = m_overlay->screen() ? m_overlay->screen() : QGuiApplication::primaryScreen();
     if (!screen)
         return;
     const QRect avail = screen->availableGeometry();
-    const int width = qMin(600, avail.width() - 40);
-    const int height = qMin(400, avail.height() / 2);
-    const int x = avail.center().x() - width / 2;
-    // 对位基准 quickInput.alignment：Top（默认，窗口上沿 1/6 处）或 Center（垂直居中）。
-    const int y = m_centered ? avail.top() + (avail.height() - height) / 2 : avail.top() + avail.height() / 6;
+
+    // 主窗口宿主：overlay 是独立 Qt::Tool 窗口，无父；对位基准的 dimension=工作台容器。
+    QMainWindow *host = nullptr;
+    for (QWidget *w : QApplication::topLevelWidgets())
+        if (auto *mw = qobject_cast<QMainWindow *>(w); mw && mw->isVisible())
+        {
+            host = mw;
+            break;
+        }
+
+    const int width = host ? qMin(int(host->width() * 0.62), 600) : qMin(600, avail.width() - 40);
+    // 高度按列表内容自适应（对位基准 listHeight 估计：行高合计封顶 400，chrome 另计；
+    // +2 冗余抵消取整偏差，避免 AsNeeded 滚动条在内容恰好放下时仍出现）。
+    int listH = 0;
+    for (int i = 0; i < m_list->count(); ++i)
+        listH += m_list->item(i)->sizeHint().height();
+    listH = qMin(listH + 2, 400);
+    int chrome = m_overlay->contentsMargins().top() + m_overlay->contentsMargins().bottom();
+    // 首次显示前 isVisible() 全为 false，按 pick 数据判断 chrome 各行是否在场。
+    if (m_current && !m_current->title().isEmpty())
+        chrome += m_title->sizeHint().height() + 2;
+    if (m_current && !m_current->buttons().empty())
+        chrome += m_buttonRow->sizeHint().height() + 2;
+    if (m_current && !m_current->hideInput())
+        chrome += m_input->sizeHint().height() + 2;
+    // 布局 spacing：在场的行间距（最多 title/buttonRow/input/list 四行三隙）。
+    chrome += 2 * 3;
+    const int height = listH + chrome;
+    if (!host)
+    {
+        // 无宿主（单测/headless）：退回屏幕口径。
+        const int x = avail.center().x() - width / 2;
+        const int y = m_centered ? avail.top() + (avail.height() - height) / 2 : avail.top() + avail.height() / 6;
+        m_overlay->setGeometry(x, y, width, height);
+        return;
+    }
+
+    // 顶栏正下沿（对位基准 top = titleBarOffset）与内容区矩形。
+    const QWidget *content = host->centralWidget() ? host->centralWidget() : host;
+    const QRect contentGlobal(content->mapToGlobal(QPoint(0, 0)), content->size());
+    const int x = host->frameGeometry().left() + (host->frameGeometry().width() - width) / 2;
+    const int y =
+        m_centered ? contentGlobal.top() + qMax(0, (contentGlobal.height() - height) / 2) : contentGlobal.top();
     m_overlay->setGeometry(x, y, width, height);
 }
 
@@ -289,6 +525,7 @@ void QuickInputController::onTextChanged(const QString &text)
 
 void QuickInputController::onCurrentRowChanged(int row)
 {
+    updateRowButtons();
     if (!m_current || row < 0)
         return;
     const auto vis = m_current->visibleItems();
