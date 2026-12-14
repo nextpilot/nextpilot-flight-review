@@ -1,6 +1,6 @@
 # Editor 本体路线：vendored Scintilla 承载（editor-qt-parity）
 
-> 状态：决策记录 + 差距盘点 + 分期路线｜基线 `microsoft/vscode` tag `1.148.0`（`661626d0e72f97806550790a98fb87116c9db825`）｜关联 Issue IL2SDB（CLI 层）、`vscode-alignment.md`（A/W 表）、`architecture.md` §目录归属
+> 状态：决策记录（已定案）＋差距盘点存档（**非当期排期**——owner 2026-12-15 确认：现有 editor 功能已够用，C1–C3 缺项不着急，作为后续按需拉起的底账保留）｜基线 `microsoft/vscode` tag `1.148.0`（`661626d0e72f97806550790a98fb87116c9db825`）｜关联 Issue IL2SDB（CLI 层）、`vscode-alignment.md`（A/W 表）、`architecture.md` §目录归属
 
 ## 0. 战略决策（owner 确认）
 
@@ -44,7 +44,9 @@ find（`ScintillaFindWidget`，四开关对位）、documentSymbols/outline（`o
 - `browser/services`：基准 9 文件，本仓仅 `contribution.h` 1 个——codeEditorService 等缺；
 - `common/languages`：基准 20 文件，本仓 `languageService` + supports 子集。
 
-## 3. 分期路线（ contrib 逐个移植，同 driver 模式）
+## 3. 分期路线（存档，非当期排期）
+
+> 本节仅作为将来按需拉起时的排序参考，当前不投入；触发条件由 owner 届时指定。
 
 - **E0 契约补全（无 GUI，可随时开工）**：`common/services`（34 对位：model service、language service、resolver 等）+ `common/core` 补差集。headless 单测逐字断言。
 - **E1 contrib 铺开（C1 档 ~145 文件，23 单元）**：按依赖序逐个移植，单元独立、验收独立：zoneWidget/peekView（浮层设施，多单元的地基）→ folding → gotoSymbol/gotoError → bracketMatching 补全 → linesOperations/wordOperations/cursorUndo/comment/indentation/format（纯消息级，量小先行）→ hover → parameterHints → suggest → rename → codeAction → links/linkedEditing → quickAccess。每个单元：同名同路径 + ctest + `--shot` 截图回归（复用 `--shot`/`BrowserWindowDriver`）。
