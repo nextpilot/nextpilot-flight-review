@@ -77,7 +77,23 @@ QList<QAction *> ViewPane::titleActions(QWidget *parent, const QString &viewId)
 
     if (!actions.isEmpty())
         m_titleActions.insert(viewId, actions);
+    // 视图自报的动作（contrib 侧 addViewTitleAction 登记）排在声明条目之后：VSCode 里
+    // 这类 `menuActions.push()` 的动作在标题栏右侧，与 contributes.menus 的条目同栏。
+    for (QAction *extra : m_viewTitleActions.value(viewId))
+    {
+        if (extra && !actions.contains(extra))
+            actions << extra;
+    }
+    if (!actions.isEmpty())
+        m_titleActions.insert(viewId, actions);
     return actions;
+}
+
+void ViewPane::addViewTitleAction(const QString &viewId, QAction *action)
+{
+    if (viewId.isEmpty() || !action)
+        return;
+    m_viewTitleActions[viewId].append(action);
 }
 
 } // namespace nextpilot::plotscope::workbench

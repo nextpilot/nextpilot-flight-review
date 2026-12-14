@@ -263,6 +263,9 @@ public:
     nextpilot::plotscope::workbench::IEditorService *editorService() const { return m_editorService; }
     // 产品声明的默认工作区文件夹；空 = 未指定。
     QString workspaceFolder() const { return m_spec.workspaceFolder; }
+    // 视图标题栏动作（VSCode `viewPane.menuActions.push()`）：contrib 侧给某视图直接挂一个
+    // QAction，不走 contributes.menus 声明。dock 已建时立即重挂，否则随下次 addDock 生效。
+    void addViewTitleAction(const QString &viewId, QAction *action);
     // 状态栏写入面（`IStatusbarService` 工作台内实现）：工作台外不再直接摸 QStatusBar。
     StatusbarPart *statusbar() const { return m_parts.statusbar.get(); }
     WorkbenchThemeService *themeManager() const { return m_theme; }

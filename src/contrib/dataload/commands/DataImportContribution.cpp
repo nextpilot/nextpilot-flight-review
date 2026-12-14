@@ -159,10 +159,10 @@ void DataImportContribution::registerCommands()
             recentArgs.insert(QStringLiteral("path"), path);
             m_commands->executeCommand(QString::fromLatin1(kCmdRecent), recentArgs);
         }
+        // 成功后清空条目（空闲不占位）；失败留提示，下次载入时覆盖。
         if (m_statusbar)
-            m_statusbar->updateEntry(QStringLiteral("data.load.progress"), id == dataset::kInvalidDataset
-                                                                               ? QStringLiteral("加载失败")
-                                                                               : QStringLiteral("就绪"));
+            m_statusbar->updateEntry(QStringLiteral("data.load.progress"),
+                                     id == dataset::kInvalidDataset ? QStringLiteral("加载失败") : QString());
         return QVariant(static_cast<qlonglong>(id));
     };
     auto loadToken =
@@ -255,7 +255,9 @@ void DataImportContribution::registerProgressStatusbar()
         return;
     workbench::IStatusbarEntry entry;
     entry.name = QStringLiteral("Data Load Progress");
-    entry.text = QStringLiteral("就绪");
+    // 空闲时不占位：进度条目只在载入过程中出现（VSCode 的状态栏也没有常驻「就绪」，
+    // 常驻一条会和启动消息重复显示）。
+    entry.text = QString();
     entry.ariaLabel = QStringLiteral("数据加载进度");
     entry.tooltip = QStringLiteral("数据文件载入状态");
     entry.extensionId = QStringLiteral("data");

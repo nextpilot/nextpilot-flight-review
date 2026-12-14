@@ -4,11 +4,10 @@
 #include "log/common/logService.h"
 #include "workbenchThemeService.h"
 
+#include <QAction>
 #include <QDateTime>
 #include <QFont>
-#include <QHBoxLayout>
 #include <QPlainTextEdit>
-#include <QPushButton>
 #include <QVBoxLayout>
 
 namespace nextpilot::plotscope::workbench {
@@ -25,14 +24,13 @@ Repl::Repl(Workbench &workbench, QWidget *parent) : QWidget(parent), m_workbench
     layout->setContentsMargins(6, 4, 6, 4);
     layout->setSpacing(4);
 
-    auto *bar = new QHBoxLayout();
-    bar->setSpacing(6);
-    auto *clearBtn = new QPushButton(QStringLiteral("清空"), this);
-    clearBtn->setToolTip(QStringLiteral("清空调试事件（共享消息流同步清空）"));
-    connect(clearBtn, &QPushButton::clicked, this, &Repl::clearConsole);
-    bar->addStretch(1);
-    bar->addWidget(clearBtn);
-    layout->addLayout(bar);
+    // 清空对位 VSCode `workbench.debug.console.clearConsole`：挂视图标题栏右侧
+    // （view/title），内容区不再单独占一条工具条。
+    auto *clearAction =
+        new QAction(WorkbenchThemeService::iconFor({QStringLiteral("trash")}), QStringLiteral("清空调试控制台"), this);
+    clearAction->setToolTip(QStringLiteral("清空调试事件（共享消息流同步清空）"));
+    connect(clearAction, &QAction::triggered, this, &Repl::clearConsole);
+    workbench.addViewTitleAction(QStringLiteral("workbench.panel.repl"), clearAction);
 
     m_view = new QPlainTextEdit(this);
     m_view->setReadOnly(true);

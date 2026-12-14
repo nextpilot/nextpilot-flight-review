@@ -3,12 +3,12 @@
 #include "workbench.h"
 #include "workbenchThemeService.h"
 
+#include <QAction>
 #include <QBrush>
 #include <QColor>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
-#include <QPushButton>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -50,11 +50,15 @@ MarkersView::MarkersView(Workbench &workbench, QWidget *parent) : QWidget(parent
     m_summary = new QLabel(this);
     bar->addWidget(m_summary);
     bar->addStretch(1);
-    auto *clearBtn = new QPushButton(QStringLiteral("清空"), this);
-    clearBtn->setToolTip(QStringLiteral("清空问题（IMarkerService.clear）"));
-    connect(clearBtn, &QPushButton::clicked, this, &MarkersView::clearProblems);
-    bar->addWidget(clearBtn);
     layout->addLayout(bar);
+
+    // 清空对位 VSCode `workbench.actions.view.problems.clear`：挂在视图标题栏右侧
+    // （view/title），不再在内容区第一行单独占一条工具条。
+    auto *clearAction =
+        new QAction(WorkbenchThemeService::iconFor({QStringLiteral("trash")}), QStringLiteral("清空问题"), this);
+    clearAction->setToolTip(QStringLiteral("清空问题（IMarkerService.clear）"));
+    connect(clearAction, &QAction::triggered, this, &MarkersView::clearProblems);
+    workbench.addViewTitleAction(QStringLiteral("workbench.panel.markers"), clearAction);
 
     m_table = new QTableWidget(this);
     m_table->setColumnCount(4);

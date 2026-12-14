@@ -237,6 +237,9 @@ private:
     QStatusBar *m_bar = nullptr;
     nextpilot::plotscope::statusbar::StatusbarService *m_service = nullptr;
     QHash<QString, StatusbarEntryLabel *> m_labels;
+    // 临时消息条目（基准 status.message）：参与 LEFT 排布，不用 QStatusBar::showMessage，
+    // 后者把文本直接画在 item 之上，会和常驻项叠在一起。
+    QLabel *m_messageLabel = nullptr;
     WhenEvaluator m_whenEvaluator;
     CommandExecutor m_commandExecutor;
 };

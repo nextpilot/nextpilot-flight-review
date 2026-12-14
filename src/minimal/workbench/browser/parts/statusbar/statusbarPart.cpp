@@ -8,6 +8,7 @@
 #include <QPainter>
 #include <QPolygon>
 #include <QStatusBar>
+#include <QTimer>
 #include <QWidget>
 #include <Qt>
 
@@ -62,8 +63,17 @@ StatusbarPart::StatusbarPart() : Part(QStringLiteral("workbench.statusbar")) {}
 
 void StatusbarPart::attach(QStatusBar *bar)
 {
-    if (bar)
-        m_bar = bar;
+    if (!bar)
+        return;
+    m_bar = bar;
+    // 消息条目：基准 statusbar 把临时消息当成一个 LEFT 条目（status.message）参与排布。
+    // QStatusBar::showMessage 不参与 item 布局，会直接盖在常驻项上，所以这里自建条目。
+    if (!m_messageLabel)
+    {
+        m_messageLabel = new StatusbarEntryLabel(m_bar);
+        m_messageLabel->setObjectName(QStringLiteral("status.message"));
+        m_messageLabel->hide();
+    }
 }
 
 void StatusbarPart::watch(statusbar::StatusbarService *service)
@@ -177,6 +187,8 @@ void StatusbarPart::relayout()
         return;
     for (QLabel *label : m_labels)
         m_bar->removeWidget(label);
+    if (m_messageLabel)
+        m_bar->removeWidget(m_messageLabel);
     QList<QLabel *> left;
     QList<QLabel *> right;
     for (const workbench::ContributedStatus &spec : m_service->specs())
@@ -186,6 +198,10 @@ void StatusbarPart::relayout()
         QLabel *label = m_labels.value(spec.id, nullptr);
         if (!label)
             continue;
+        // 空文案且无图标的条目不占位：进度类条目空闲时按空文本表达「无内容」
+        // （VSCode 同语义）。铃铛这类纯图标项 text 为空但必须有位，不能一起跳过。
+        if (label->text().isEmpty() && label->pixmap(Qt::ReturnByValue).isNull())
+            continue;
         (spec.alignment == workbench::StatusbarAlignment::LEFT ? left : right).append(label);
     }
     auto priorityOf = [this](const QLabel *label) {
@@ -194,15 +210,27 @@ void StatusbarPart::relayout()
                 return s.priority;
         return 0;
     };
-    auto less = [&](QLabel *a, QLabel *b) { return priorityOf(a) < priorityOf(b); };
-    std::sort(left.begin(), left.end(), less);
-    std::sort(right.begin(), right.end(), less);
+    // priority 语义对位基准（statusbar.ts 的两段排序）：LEFT 侧升序，priority 越大越靠右；
+    // RIGHT 侧降序，priority 越大越靠左。notificationsStatus.ts 的铃铛声明
+    // RIGHT + NEGATIVE_INFINITY，靠降序自然落到最右；用升序则排到右组最左。
+    auto lessLeft = [&](QLabel *a, QLabel *b) { return priorityOf(a) < priorityOf(b); };
+    auto lessRight = [&](QLabel *a, QLabel *b) { return priorityOf(b) < priorityOf(a); };
+    std::sort(left.begin(), left.end(), lessLeft);
+    std::sort(right.begin(), right.end(), lessRight);
     // 声明可发生在状态栏尚未显示时（Ready 阶段 build 之前）：QStatusBar::removeWidget 会 hide
     // 部件，而 addWidget/addPermanentWidget 在 bar 隐藏时不会重新 show，导致窗口显示后条目仍
     // 隐形（状态栏空白）。显式 show 一次，让条目随 bar 一并可见（对位基准 addEntry 即登记显示）。
+    // 消息条目排最左（基准 status.message 在 LEFT 首位），有内容才占位。
+    // 左组一律 stretch=0：条目按自身宽度紧排在最左，剩余空间留在中间——
+    // 同 VSCode；stretch=1 会让几个左项平分整条栏，「就绪」被推到栏中间。
+    if (m_messageLabel && !m_messageLabel->text().isEmpty())
+    {
+        m_bar->addWidget(m_messageLabel, 0);
+        m_messageLabel->show();
+    }
     for (QLabel *label : left)
     {
-        m_bar->addWidget(label, 1);
+        m_bar->addWidget(label, 0);
         label->show();
     }
     for (QLabel *label : right)
@@ -229,12 +257,28 @@ QWidget *StatusbarPart::createContent(QWidget *parent)
 
 void StatusbarPart::showMessage(const QString &text, int timeoutMs)
 {
-    if (m_bar)
+    if (!m_bar)
+        return;
+    if (!m_messageLabel)
+    {
         m_bar->showMessage(text, timeoutMs);
+        return;
+    }
+    // 走条目而不是 QStatusBar::showMessage：后者把文本画在 item 之上，会与常驻项重叠。
+    m_messageLabel->setText(text);
+    relayout();
+    if (timeoutMs > 0)
+        QTimer::singleShot(timeoutMs, m_messageLabel, [this]() { clearMessage(); });
 }
 
 void StatusbarPart::clearMessage()
 {
+    if (m_messageLabel)
+    {
+        m_messageLabel->clear();
+        relayout();
+        return;
+    }
     if (m_bar)
         m_bar->clearMessage();
 }

@@ -35,6 +35,10 @@ public:
     QList<QAction *> titleActions(QWidget *parent, const QString &viewId);
     int titleActionCount(const QString &viewId) const { return m_titleActions.value(viewId).size(); }
 
+    // 视图自报的标题栏动作（VSCode 里是 `viewPane.menuActions` 直接 push，不经过
+    // contributes.menus）。与 MenuRegistry 的 view/title 条目合并，排在声明条目之后（更靠右）。
+    void addViewTitleAction(const QString &viewId, QAction *action);
+
 private:
     workbench::MenuRegistry *m_menus = nullptr;
     commands::CommandsRegistry *m_commands = nullptr;
@@ -42,6 +46,7 @@ private:
     // 的 QAction 账本；按 viewId 分栏，重复 titleActions(viewId) 时先 dispose 该栏再重建。
     QHash<QString, base::ActionBar *> m_titleActionBars;
     QHash<QString, QList<QAction *>> m_titleActions;
+    QHash<QString, QList<QAction *>> m_viewTitleActions;
 };
 
 } // namespace nextpilot::plotscope::workbench

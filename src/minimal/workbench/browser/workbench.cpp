@@ -3319,6 +3319,23 @@ bool Workbench::setDockPageVisible(const QString &pageKey, bool visible)
     return m_layout->setPageVisible(pageKey, visible);
 }
 
+void Workbench::addViewTitleAction(const QString &viewId, QAction *action)
+{
+    if (viewId.isEmpty() || !action)
+        return;
+    // 对位 VSCode `viewPane.menuActions.push()`：动作先记进 ViewPane 的账本，再由
+    // TitleActionsProvider 在 addDock 时取用；dock 已建则立即重挂一次。
+    if (m_parts.viewPane)
+        m_parts.viewPane->addViewTitleAction(viewId, action);
+    ads::CDockWidget *dock = m_layout ? m_layout->pageDock(viewId) : nullptr;
+    if (!dock)
+        return;
+    QList<QAction *> actions = dock->titleBarActions();
+    if (!actions.contains(action))
+        actions.append(action);
+    dock->setTitleBarActions(actions);
+}
+
 bool Workbench::dispatchAction(const QString &actionId, const QString &commandId, const QString &data)
 {
     // ribbon 上有同名按钮时走同一条 QAction 路径；纯 op 动作直接进意图调度。
