@@ -12,6 +12,8 @@ std::unique_ptr<IQuickPick> QuickInputService::createQuickPick(bool useSeparator
     return m_controller ? m_controller->createQuickPick(useSeparators) : nullptr;
 }
 
+void QuickInputService::setCentered(bool on) { m_controller->setCentered(on); }
+
 // 对位基准 quickInputService.ts:163 —— 委托给 controller.pick(picks, options)。
 std::vector<IQuickPickItem> QuickInputService::pick(const std::vector<QuickPickInput> &picks,
                                                     const PickOptions &options)

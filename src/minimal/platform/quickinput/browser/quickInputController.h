@@ -15,6 +15,8 @@
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
+class QLabel;
+class QToolButton;
 class QWidget;
 class QVBoxLayout;
 
@@ -51,8 +53,18 @@ public:
     // 键盘路由：Up/Down 移动、Enter 接受、Esc 关闭（对位基准 controller.onKeyDown）。
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    // 项内按钮点击转发（供 delegate/测试触发，非 GUI 布局依赖）。
-    void onItemButtonClicked(int row);
+    // 项内按钮点击转发（供 delegate/测试触发，非 GUI 布局依赖）。buttonIdx 对应该项
+    // buttons 序列下标（对位基准 IQuickPickItemButtonEvent 携带具体按钮）。
+    void onItemButtonClicked(int row, int buttonIdx);
+
+    // 对位基准 config.quickInput.alignment（Top 默认 / Center）：overlay 纵向落点。
+    void setCentered(bool on)
+    {
+        m_centered = on;
+        if (m_current)
+            positionOverlay();
+    }
+    bool isCentered() const { return m_centered; }
 
 private slots:
     void onTextChanged(const QString &text);
@@ -61,12 +73,16 @@ private slots:
 
 private:
     void rebuildList(QuickPick *pick);
+    void rebuildChrome(QuickPick *pick); // 标题 / 输入框显隐 / 窗口级按钮行（对位基准 renderInputBox + buttons）
     void positionOverlay();
 
     QPointer<QWidget> m_overlay;
+    QLabel *m_title = nullptr; // 对位基准 ui.title（quickInputController.ts:702）
     QLineEdit *m_input = nullptr;
     QListWidget *m_list = nullptr;
+    QWidget *m_buttonRow = nullptr; // 窗口级按钮行（对位基准 ui.buttonRow）
     QuickPick *m_current = nullptr; // 当前显示的 pick（QuickPick 非 QObject，裸指针；hide 时置空）
+    bool m_centered = false;
 };
 
 } // namespace nextpilot::plotscope::quickinput

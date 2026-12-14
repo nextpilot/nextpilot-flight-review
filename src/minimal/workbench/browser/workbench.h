@@ -9,6 +9,7 @@
 #include "workbench/common/contributions.h"
 
 #include "platform/quickinput/browser/commandsQuickAccess.h"
+#include "platform/quickinput/common/quickInput.h"
 #include "platform/quickinput/common/quickAccess.h"
 #include "platform/configuration/common/configuration.h"
 #include "log/common/logService.h"
@@ -245,6 +246,11 @@ public:
     bool setPartHidden(bool hidden, Parts part) override;
     bool togglePart(Parts part) override;
 
+    // 对位基准 zenMode（layoutState ZEN_MODE_ACTIVE）：进入时记录各外围 Part 的前态，
+    // 退出按记录恢复。窗口级状态归 Workbench（与 toggleFullScreen 同层）。
+    bool toggleZenMode();
+    bool isZenMode() const { return m_zenMode; }
+
     // 诊断/测试用：工作台布局与各部件（VSCode Workbench 持 Part 的形状）。
     Layout *layout() const { return m_layout.get(); }
     BrowserTitlebarPart *titlebarPart() const { return m_parts.ribbon.get(); }
@@ -410,6 +416,23 @@ private:
     CommandsRegistry *m_commands = nullptr;
     std::unique_ptr<KeybindingsRegistry> m_keybindings;
     CommandPalette *m_commandPalette = nullptr;
+
+    // 对位基准 zenMode 状态（LayoutStateKeys.ZEN_MODE_ACTIVE）：true 时记录进入前的
+    // 外围 Part 显隐，退出按记录恢复——ZenMode 期间显隐态不持久化（基准 zenModeIgnore）。
+    bool m_zenMode = false;
+    struct
+    {
+        bool sidebar = false;
+        bool panel = false;
+        bool auxiliaryBar = false;
+        bool activityBar = false;
+        bool statusBar = false;
+    } m_zenRestore;
+    // 对位基准 IsMainEditorCenteredLayoutContext（layoutState EDITOR_CENTERED_LAYOUT）。
+    bool m_centeredLayout = false;
+
+    // 对位基准 CustomizeLayoutAction._currentQuickPick：面板打开期间保活（toggle 再点=关闭）。
+    std::shared_ptr<quickinput::IQuickPick> m_customizeLayoutPick;
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号 /
     // "@" 符号 / "#" 工作区符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
     std::unique_ptr<IQuickAccessProvider> m_defaultProvider;

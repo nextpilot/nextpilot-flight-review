@@ -1338,10 +1338,15 @@ bool Workbench::isVisible(Parts part) const
         case Parts::Panel: return m_parts.panel ? m_parts.panel->bottomPanelVisible() : false;
         case Parts::AuxiliaryBar: return m_parts.auxiliaryBar ? m_parts.auxiliaryBar->isVisible() : false;
         case Parts::Activitybar:
-        case Parts::Editor:
+            // 活动栏载体是 activity shell 通栏（ensureActivityShell 建的 shellFrame）；
+            // 未建（空壳）时与 VSCode 空工作台一致按不可见报。
+            return m_parts.activitybar && m_parts.activitybar->shellFrame() &&
+                   m_parts.activitybar->shellFrame()->isVisible();
+        case Parts::Editor: return true; // 编辑器区恒在（基准 isEditorHidden 仅 ZenMode/空壳语义，本仓未做隐藏）。
         case Parts::Statusbar:
-            // 本仓这些 Part 暂无独立显隐开关（VSCode 有，属未实现能力，不谎报）。
-            return false;
+            // QMainWindow statusBar() 在装配时已由 StatusbarPart::attach(statusBar()) 懒建，
+            // 这里不会再触发创建；真实读数（对位基准 statusBar.visible context）。
+            return statusBar()->isVisible();
     }
     return false;
 }
@@ -1357,6 +1362,16 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
         case Parts::Sidebar:
             if (m_parts.sidebar)
                 m_parts.sidebar->setVisible(target);
+            break;
+        case Parts::Activitybar:
+            // 对位基准 toggleActivityBarVisibility：活动栏通栏整体显隐。
+            if (!m_parts.activitybar || !m_parts.activitybar->shellFrame())
+                return false;
+            m_parts.activitybar->shellFrame()->setVisible(target);
+            break;
+        case Parts::Statusbar:
+            // 对位基准 toggleStatusbarVisibility：QMainWindow 状态栏显隐。
+            statusBar()->setVisible(target);
             break;
         case Parts::Panel: {
             // VSCode 底部面板默认含 问题/输出/调试控制台 三个 tab（对位
@@ -1407,6 +1422,8 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
         const char *label = part == Parts::Sidebar        ? "侧栏"
                             : part == Parts::Panel        ? "底部面板"
                             : part == Parts::AuxiliaryBar ? "辅助栏"
+                            : part == Parts::Activitybar  ? "活动栏"
+                            : part == Parts::Statusbar    ? "状态栏"
                                                           : nullptr;
         if (label)
             // label 是 UTF-8 中文字面量：fromLatin1 会出乱码，必须 fromUtf8。
@@ -1417,6 +1434,39 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
 }
 
 bool Workbench::togglePart(Parts part) { return setPartHidden(isVisible(part), part); }
+
+bool Workbench::toggleZenMode()
+{
+    // 对位基准 zenMode（ZenModeService / layoutState ZEN_MODE_ACTIVE）：进入时隐藏全部
+    // 外围 Part、只留编辑器区；退出按进入前记录恢复。基准 zenMode 期间的状态变更不写盘
+    // （zenModeIgnore），本仓显隐态走 Part 内存态，天然满足；编辑器区隐藏（基准
+    // zenMode.hideEditor）依赖统一编辑器容器，本仓编辑器组是独立 ADS dock，不跟随隐藏。
+    if (!m_zenMode)
+    {
+        m_zenRestore.sidebar = isVisible(Parts::Sidebar);
+        m_zenRestore.panel = isVisible(Parts::Panel);
+        m_zenRestore.auxiliaryBar = isVisible(Parts::AuxiliaryBar);
+        m_zenRestore.activityBar = isVisible(Parts::Activitybar);
+        m_zenRestore.statusBar = isVisible(Parts::Statusbar);
+        (void)setPartHidden(true, Parts::Sidebar);
+        (void)setPartHidden(true, Parts::Panel);
+        (void)setPartHidden(true, Parts::AuxiliaryBar);
+        (void)setPartHidden(true, Parts::Activitybar);
+        (void)setPartHidden(true, Parts::Statusbar);
+    }
+    else
+    {
+        (void)setPartHidden(!m_zenRestore.sidebar, Parts::Sidebar);
+        (void)setPartHidden(!m_zenRestore.panel, Parts::Panel);
+        (void)setPartHidden(!m_zenRestore.auxiliaryBar, Parts::AuxiliaryBar);
+        (void)setPartHidden(!m_zenRestore.activityBar, Parts::Activitybar);
+        (void)setPartHidden(!m_zenRestore.statusBar, Parts::Statusbar);
+    }
+    m_zenMode = !m_zenMode;
+    if (m_parts.statusbar && !m_zenMode)
+        m_parts.statusbar->showMessage(QStringLiteral("Zen 模式已退出"));
+    return true;
+}
 
 void Workbench::buildCommandLayer()
 {
@@ -1823,36 +1873,173 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         }
         return all;
     }
+    if (op == QStringLiteral("workbench.action.toggleFullScreen"))
+    {
+        // 对位基准 workbenchActions.ts toggleFullScreen：hostService.toggleFullScreen——
+        // 窗口宿主层动作。本仓 Workbench 即 QMainWindow，直接走 Qt 全屏 API；
+        // 状态读数由 Customize Layout 的 Full Screen 条目按 isFullScreen() 取。
+        if (isFullScreen())
+            showNormal();
+        else
+            showFullScreen();
+        return true;
+    }
+    if (op == QStringLiteral("workbench.action.toggleZenMode"))
+    {
+        (void)toggleZenMode();
+        return true;
+    }
+    if (op == QStringLiteral("workbench.action.moveSideBarLeft") ||
+        op == QStringLiteral("workbench.action.moveSideBarRight"))
+    {
+        // 对位基准 MoveSidebarLeftAction / MoveSidebarRightAction（layoutActions.ts:123/131）：
+        // 已在目标侧是幂等空操作（Layout::moveSidebar 内部判定）。
+        if (!m_layout)
+            return false;
+        return m_layout->moveSidebar(op == QStringLiteral("workbench.action.moveSideBarLeft"));
+    }
+    if (op == QStringLiteral("workbench.action.alignQuickInputTop") ||
+        op == QStringLiteral("workbench.action.alignQuickInputCenter"))
+    {
+        // 对位基准 alignQuickInputTop/Center（layoutActions.ts:1343/1359）：改 quickInput.alignment。
+        auto *quickInput = m_services ? m_services->accessor().get(quickinput::Extensions::QuickInputService) : nullptr;
+        if (!quickInput)
+            return false;
+        quickInput->setCentered(op == QStringLiteral("workbench.action.alignQuickInputCenter"));
+        return true;
+    }
     if (op == QStringLiteral("workbench.action.customizeLayout"))
     {
-        // 对位 VSCode layoutActions.ts CustomizeLayoutAction：点标题栏布局图标弹一个
-        // "Customize Layout" 快速选择。本仓 QuickPick 服务是 headless 契约、未装进窗口，
-        // 故以 QMenu 承载（AGENTS 承载差异）；分组标题照基准，条目只挂本仓真实布局命令，
-        // 不自造 VSCode 有而本仓无状态的项（Layout Density / Panel Alignment / Modes 等）。
-        QMenu menu(this);
-        menu.setTitle(QStringLiteral("自定义布局"));
-        QAction *visibility = menu.addAction(QStringLiteral("可见性"));
-        visibility->setEnabled(false); // 分组标题（对位 separator label）
-        struct LayoutItem
+        // 对位 VSCode layoutActions.ts CustomizeLayoutAction.run：点标题栏布局图标弹
+        // "Customize Layout" QuickPick——title + hideInput + Restore Defaults/Close 按钮；
+        // 分组条目一比一（Visibility 5 项带行内 eye 按钮 / Primary Side Bar Position /
+        // Quick Input Position / Modes）。Menu Bar（本仓无菜单栏概念）、Panel Alignment 与
+        // Layout Density（ADS 面板区宽度无独立控制、无 Modern UI density 状态）不挂，
+        // 承载差异记录在 PR。面板已开时再点是关闭（对位 _currentQuickPick → hide）。
+        auto *quickInput = m_services ? m_services->accessor().get(quickinput::Extensions::QuickInputService) : nullptr;
+        if (!quickInput)
+            return false;
+        if (m_customizeLayoutPick)
         {
-            const char *label;
-            const char *command;
-            bool visible;
-        };
-        const LayoutItem items[] = {
-            {"显示/隐藏侧边栏", "workbench.action.toggleSidebarVisibility", isVisible(Parts::Sidebar)},
-            {"显示/隐藏底部面板", "workbench.action.togglePanel", isVisible(Parts::Panel)},
-            {"显示/隐藏辅助栏", "workbench.action.toggleAuxiliaryBar", isVisible(Parts::AuxiliaryBar)},
-        };
-        for (const LayoutItem &item : items)
-        {
-            QAction *act = menu.addAction(QString::fromUtf8(item.label));
-            act->setCheckable(true);
-            act->setChecked(item.visible);
-            const QString command = QLatin1String(item.command);
-            connect(act, &QAction::triggered, act, [this, command]() { (void)executeCommand(command); });
+            m_customizeLayoutPick->hide(); // onDidHide 回调里释放成员
+            return true;
         }
-        menu.exec(QCursor::pos());
+
+        // 条目按当前状态实时构建（对位基准 getItems(contextKeyService)：active 态由
+        // context 评估；本仓状态源是 Part 显隐 / Layout 侧栏位置 / 窗口态）。
+        auto buildItems = [this, quickInput]() -> std::vector<quickinput::QuickPickInput> {
+            using quickinput::IQuickPickItem;
+            using quickinput::IQuickPickSeparator;
+            // visibility 项行内按钮：active → eye（"选择以隐藏"）、inactive → eyeClosed
+            // （"选择以显示"），对位基准 CreateToggleLayoutItem 的 activeIcon/ariaLabel。
+            auto toggleItem = [](const QString &id, const QString &label, bool active) {
+                IQuickPickItem item;
+                item.id = id;
+                item.label = label;
+                item.alwaysShow = true;
+                quickinput::IQuickInputButton btn;
+                btn.label = active ? QStringLiteral("选择以隐藏") : QStringLiteral("选择以显示");
+                btn.iconClass = active ? QStringLiteral("eye") : QStringLiteral("eyeClosed");
+                btn.tooltip = btn.label;
+                btn.alwaysVisible = true;
+                item.buttons = {btn};
+                return item;
+            };
+            // option 项：单选语义，active 的条目带 check 标记（对位基准 label + $(check)）。
+            auto optionItem = [](const QString &id, const QString &label, bool active) {
+                IQuickPickItem item;
+                item.id = id;
+                item.label = active ? label + QStringLiteral(" ✓") : label;
+                item.alwaysShow = true;
+                return item;
+            };
+            auto separator = [](const QString &label) {
+                IQuickPickSeparator sep;
+                sep.label = label;
+                return sep;
+            };
+
+            std::vector<quickinput::QuickPickInput> items;
+            items.push_back(separator(QStringLiteral("可见性"))); // 对位 'toggleVisibility'
+            items.push_back(toggleItem(QStringLiteral("workbench.action.toggleActivityBarVisibility"),
+                                       QStringLiteral("活动栏"), isVisible(Parts::Activitybar)));
+            items.push_back(toggleItem(QStringLiteral("workbench.action.toggleSidebarVisibility"),
+                                       QStringLiteral("侧边栏"), isVisible(Parts::Sidebar)));
+            items.push_back(toggleItem(QStringLiteral("workbench.action.toggleAuxiliaryBar"), QStringLiteral("辅助栏"),
+                                       isVisible(Parts::AuxiliaryBar)));
+            items.push_back(toggleItem(QStringLiteral("workbench.action.togglePanel"), QStringLiteral("底部面板"),
+                                       isVisible(Parts::Panel)));
+            items.push_back(toggleItem(QStringLiteral("workbench.action.toggleStatusbarVisibility"),
+                                       QStringLiteral("状态栏"), isVisible(Parts::Statusbar)));
+            if (m_layout)
+            {
+                items.push_back(separator(QStringLiteral("主侧栏位置"))); // 'sideBarPosition'
+                items.push_back(optionItem(QStringLiteral("workbench.action.moveSideBarLeft"), QStringLiteral("左侧"),
+                                           !m_layout->isSidebarRight()));
+                items.push_back(optionItem(QStringLiteral("workbench.action.moveSideBarRight"), QStringLiteral("右侧"),
+                                           m_layout->isSidebarRight()));
+            }
+            items.push_back(separator(QStringLiteral("快速输入位置"))); // 'quickOpen'
+            items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputTop"), QStringLiteral("顶部"),
+                                       !quickInput->isCentered()));
+            items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputCenter"), QStringLiteral("居中"),
+                                       quickInput->isCentered()));
+            items.push_back(separator(QStringLiteral("模式"))); // 'layoutModes'
+            items.push_back(optionItem(QStringLiteral("workbench.action.toggleFullScreen"), QStringLiteral("全屏"),
+                                       isFullScreen()));
+            items.push_back(
+                optionItem(QStringLiteral("workbench.action.toggleZenMode"), QStringLiteral("Zen 模式"), m_zenMode));
+            return items;
+        };
+
+        const quickinput::IQuickInputButton resetButton{QStringLiteral("discard"), QStringLiteral("恢复默认布局"),
+                                                        QString(), true};
+        const quickinput::IQuickInputButton closeButton{QStringLiteral("close"), QStringLiteral("关闭"), QString(),
+                                                        true};
+
+        // shared_ptr 保活（同 interactivePick 口径）：成员持有、onDidHide 释放。
+        std::shared_ptr<quickinput::IQuickPick> pick(quickInput->createQuickPick(true));
+        pick->setItems(buildItems());
+        pick->setHideInput(true); // 对位基准 quickPick.hideInput：面板即菜单，无过滤语义
+        pick->setTitle(QStringLiteral("Customize Layout"));
+        pick->setButtons({resetButton, closeButton});
+
+        // 点行/Enter = accept：执行命令后面板关闭（基准 canAcceptInBackground=false 同语义）。
+        pick->onDidAccept()([this](const quickinput::IQuickPickItem &item) {
+            QString error;
+            (void)executeCommand(item.id, &error);
+        });
+        // 行内 eye 按钮：执行命令且面板保持打开，条目按新状态重建
+        // （对位基准 onDidTriggerItemButton + onDidChangeContext 刷新）。
+        pick->onDidTriggerItemButton()([this, pick, buildItems](const quickinput::IQuickPickItemButtonEvent &event) {
+            QString error;
+            (void)executeCommand(event.item.id, &error);
+            pick->setItems(buildItems());
+        });
+        // 窗口级按钮：Restore Defaults / Close（对位基准 onDidTriggerButton）。
+        // 恢复序列对位基准 resetSetting 列表：活动栏/状态栏/面板显隐复位、侧栏回左、
+        // 快速输入回顶部；alignPanelCenter 本仓无承载（跳过），menuBar/density 不适用。
+        pick->onDidTriggerButton()([this, pick, buildItems, resetButton](const quickinput::IQuickInputButton &button) {
+            if (button.iconClass != resetButton.iconClass)
+            {
+                pick->hide(); // close
+                return;
+            }
+            if (!isVisible(Parts::Activitybar))
+                (void)setPartHidden(false, Parts::Activitybar);
+            if (!isVisible(Parts::Statusbar))
+                (void)setPartHidden(false, Parts::Statusbar);
+            if (!isVisible(Parts::Panel))
+                (void)setPartHidden(false, Parts::Panel);
+            if (m_layout && m_layout->isSidebarRight())
+                (void)m_layout->moveSidebar(true);
+            (void)executeCommand(QStringLiteral("workbench.action.alignQuickInputTop"));
+            pick->setItems(buildItems());
+        });
+        pick->onDidHide()([this]() { m_customizeLayoutPick.reset(); });
+
+        m_customizeLayoutPick = std::move(pick);
+        m_customizeLayoutPick->show();
         return true;
     }
     if (op == QStringLiteral("workbench.action.showCommands"))

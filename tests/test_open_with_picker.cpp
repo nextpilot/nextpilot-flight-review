@@ -57,6 +57,9 @@ public:
     void setCanAcceptInBackground(bool b) override { m_bg = b; }
     void setMatchOnDescription(bool b) override { m_match = b; }
     void setUseSeparators(bool b) override { m_sep = b; }
+    void setTitle(const QString &) override {}
+    void setHideInput(bool) override {}
+    void setButtons(const std::vector<qi::IQuickInputButton> &) override {}
 
     std::vector<qi::QuickPickInput> items() const override { return m_items; }
     QString value() const override { return m_value; }
@@ -66,12 +69,16 @@ public:
     bool matchOnDescription() const override { return m_match; }
     bool useSeparators() const override { return m_sep; }
     bool isVisible() const override { return m_visible; }
+    QString title() const override { return {}; }
+    bool hideInput() const override { return false; }
+    std::vector<qi::IQuickInputButton> buttons() const override { return {}; }
 
     foundation::Event<qi::IQuickPickItem> onDidAccept() override { return m_accept.event(); }
     foundation::Event<void> onDidHide() override { return m_hide.event(); }
     foundation::Event<QString> onDidChangeValue() override { return m_changeValue.event(); }
     foundation::Event<std::vector<qi::IQuickPickItem>> onDidChangeActive() override { return m_active.event(); }
     foundation::Event<qi::IQuickPickItemButtonEvent> onDidTriggerItemButton() override { return m_button.event(); }
+    foundation::Event<qi::IQuickInputButton> onDidTriggerButton() override { return m_windowButton.event(); }
 
     void show() override
     {
@@ -97,6 +104,7 @@ public:
     foundation::Emitter<QString> m_changeValue;
     foundation::Emitter<std::vector<qi::IQuickPickItem>> m_active;
     foundation::Emitter<qi::IQuickPickItemButtonEvent> m_button;
+    foundation::Emitter<qi::IQuickInputButton> m_windowButton;
 
 private:
     std::vector<qi::QuickPickInput> m_items;

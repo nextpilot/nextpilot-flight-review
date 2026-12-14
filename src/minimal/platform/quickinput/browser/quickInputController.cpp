@@ -6,12 +6,14 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QRect>
 #include <QSignalBlocker>
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QScreen>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -65,6 +67,21 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
     lay->setContentsMargins(4, 4, 4, 4);
     lay->setSpacing(2);
 
+    // 对位基准 ui.title（quickInputController.ts:702）：标题行 + 行尾窗口级按钮区。
+    m_title = new QLabel(m_overlay);
+    m_title->setObjectName(QStringLiteral("quickInput.title"));
+    m_title->hide();
+    lay->addWidget(m_title);
+
+    // 对位基准 ui.buttonRow：窗口级按钮（title 有内容或 pick 有 buttons 时显示）。
+    m_buttonRow = new QWidget(m_overlay);
+    m_buttonRow->setObjectName(QStringLiteral("quickInput.buttonRow"));
+    auto *buttonLay = new QHBoxLayout(m_buttonRow);
+    buttonLay->setContentsMargins(0, 0, 0, 0);
+    buttonLay->addStretch(1);
+    m_buttonRow->hide();
+    lay->addWidget(m_buttonRow);
+
     m_input = new QLineEdit(m_overlay);
     m_input->setObjectName(QStringLiteral("quickInput.input"));
     m_input->setClearButtonEnabled(true); // 对位 clearInputAction
@@ -116,6 +133,7 @@ bool QuickInputController::eventFilter(QObject *watched, QEvent *event)
 void QuickInputController::showQuickPick(QuickPick *pick)
 {
     m_current = pick;
+    rebuildChrome(pick);
     m_input->blockSignals(true);
     m_input->setText(pick->value());
     m_input->setPlaceholderText(pick->placeholder());
@@ -124,7 +142,47 @@ void QuickInputController::showQuickPick(QuickPick *pick)
     positionOverlay();
     m_overlay->show();
     m_overlay->raise();
-    m_input->setFocus();
+    // hideInput=true 时无过滤语义（对位基准 hideInput）：焦点给列表，键盘 Up/Down 直达。
+    QWidget *focusTarget = pick->hideInput() ? static_cast<QWidget *>(m_list) : static_cast<QWidget *>(m_input);
+    focusTarget->setFocus();
+}
+
+void QuickInputController::rebuildChrome(QuickPick *pick)
+{
+    // 对位基准 QuickPick.render()：title 非空显示标题行；hideInput 隐藏输入框；
+    // buttons 非空重建按钮行（清旧、按序造 ToolButton，点击经 triggerButton 上抛）。
+    m_title->setText(pick->title());
+    m_title->setVisible(!pick->title().isEmpty());
+
+    m_input->setVisible(!pick->hideInput());
+
+    // 重建按钮行：销毁旧的按钮（stretch 之外的），按当前 buttons 重新生成。
+    auto *buttonLay = m_buttonRow->findChild<QHBoxLayout *>();
+    QLayoutItem *child = nullptr;
+    while ((child = buttonLay->takeAt(1)) != nullptr)
+    {
+        if (child->widget())
+            child->widget()->deleteLater();
+        delete child;
+    }
+    for (const IQuickInputButton &button : pick->buttons())
+    {
+        auto *btn = new QToolButton(m_buttonRow);
+        btn->setObjectName(QStringLiteral("quickInput.button.%1").arg(button.iconClass));
+        if (!button.label.isEmpty())
+            btn->setText(button.label);
+        if (!button.iconClass.isEmpty())
+            btn->setToolTip(button.iconClass);
+        btn->setAutoRaise(true);
+        const QString tooltip = button.tooltip;
+        connect(btn, &QToolButton::clicked, this, [this, button, tooltip]() {
+            Q_UNUSED(tooltip);
+            if (m_current)
+                m_current->triggerButton(button);
+        });
+        buttonLay->addWidget(btn);
+    }
+    m_buttonRow->setVisible(!pick->buttons().empty());
 }
 
 void QuickInputController::hideQuickPick(QuickPick *pick)
@@ -143,6 +201,7 @@ void QuickInputController::onQuickPickChanged(QuickPick *pick)
 {
     if (m_current != pick)
         return;
+    rebuildChrome(pick);
     rebuildList(pick);
 }
 
@@ -171,8 +230,34 @@ void QuickInputController::rebuildList(QuickPick *pick)
         item->setText(text);
         item->setData(Qt::UserRole, pickItem.id);
         item->setData(Qt::UserRole + 1, row); // 行号 → visibleItems 索引，供按钮点击回查
-        if (!pickItem.iconClass.isEmpty())
-            item->setToolTip(pickItem.iconClass); // 按钮图标名（delegate 渲染用，最小面）
+        if (!pickItem.buttons.empty())
+        {
+            item->setData(Qt::UserRole + 2, int(pickItem.buttons.size()));
+            // 对位基准 QuickPickList 的行内按钮（quickInputList.ts renderButton）：
+            // visibility 项的 eye/check 按钮常驻行尾，点击走 triggerItemButton 且不关面板。
+            auto *rowWidget = new QWidget(m_list);
+            auto *rowLay = new QHBoxLayout(rowWidget);
+            rowLay->setContentsMargins(2, 0, 2, 0);
+            rowLay->setSpacing(4);
+            auto *label = new QLabel(text, rowWidget);
+            label->setTextInteractionFlags(Qt::NoTextInteraction);
+            rowLay->addWidget(label, 1);
+            for (int b = 0; b < int(pickItem.buttons.size()); ++b)
+            {
+                const IQuickInputButton &qb = pickItem.buttons[b];
+                auto *btn = new QToolButton(rowWidget);
+                btn->setObjectName(QStringLiteral("quickInput.itemButton.%1").arg(qb.iconClass));
+                btn->setText(qb.label.isEmpty() ? qb.iconClass : qb.label);
+                btn->setToolTip(qb.tooltip);
+                btn->setAutoRaise(true);
+                btn->setToolButtonStyle(Qt::ToolButtonTextOnly);
+                connect(btn, &QToolButton::clicked, this, [this, row, b]() { onItemButtonClicked(row, b); });
+                rowLay->addWidget(btn);
+            }
+            rowWidget->setAutoFillBackground(true);
+            item->setSizeHint(QSize(rowWidget->sizeHint().width(), qMax(24, rowWidget->sizeHint().height())));
+            m_list->setItemWidget(item, rowWidget);
+        }
         if (active && pickItem.id == active->id)
             activeRow = row;
         ++row;
@@ -191,7 +276,8 @@ void QuickInputController::positionOverlay()
     const int width = qMin(600, avail.width() - 40);
     const int height = qMin(400, avail.height() / 2);
     const int x = avail.center().x() - width / 2;
-    const int y = avail.top() + avail.height() / 6;
+    // 对位基准 quickInput.alignment：Top（默认，窗口上沿 1/6 处）或 Center（垂直居中）。
+    const int y = m_centered ? avail.top() + (avail.height() - height) / 2 : avail.top() + avail.height() / 6;
     m_overlay->setGeometry(x, y, width, height);
 }
 
@@ -224,7 +310,7 @@ void QuickInputController::onItemActivated(QListWidgetItem *item)
     m_current->accept();
 }
 
-void QuickInputController::onItemButtonClicked(int row)
+void QuickInputController::onItemButtonClicked(int row, int buttonIdx)
 {
     if (!m_current)
         return;
@@ -232,8 +318,8 @@ void QuickInputController::onItemButtonClicked(int row)
     if (row < 0 || row >= static_cast<int>(vis.size()))
         return;
     if (const auto *item = std::get_if<IQuickPickItem>(&vis[row]))
-        if (!item->buttons.empty())
-            m_current->triggerItemButton(*item, item->buttons.front());
+        if (buttonIdx >= 0 && buttonIdx < int(item->buttons.size()))
+            m_current->triggerItemButton(*item, item->buttons[buttonIdx]);
 }
 
 } // namespace nextpilot::plotscope::quickinput

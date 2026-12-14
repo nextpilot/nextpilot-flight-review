@@ -21,6 +21,9 @@ public:
     ~QuickInputService() override;
 
     std::unique_ptr<IQuickPick> createQuickPick(bool useSeparators = false) override;
+    // 对位基准 config.quickInput.alignment：转发 controller 的 overlay 位置。
+    void setCentered(bool on) override;
+    bool isCentered() const override { return m_controller->isCentered(); }
     std::vector<IQuickPickItem> pick(const std::vector<QuickPickInput> &picks, const PickOptions &options) override;
     std::vector<IQuickPickItem> pick(const std::vector<QuickPickInput> &picks) { return pick(picks, PickOptions{}); }
 

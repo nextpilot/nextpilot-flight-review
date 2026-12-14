@@ -196,6 +196,21 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
     declareShell(QStringLiteral("workbench.action.splitEditor"), QStringLiteral("拆分编辑器组"), QStringLiteral("视图"),
                  QStringLiteral("Ctrl+\\"), QString());
     // 对位 VSCode layoutActions.ts CustomizeLayoutAction（标题栏布局图标点击）。
+    // 对位基准 workbenchActions.ts toggleFullScreen（hostService 层，F11）。
+    declareShell(QStringLiteral("workbench.action.toggleFullScreen"), QStringLiteral("切换全屏"),
+                 QStringLiteral("视图"), QStringLiteral("F11"), QString());
+    // 对位基准 layoutActions.ts：toggleZenMode（Zen Mode）、MoveSidebarLeft/RightAction、
+    // alignQuickInputTop/Center。alignPanel* / toggleCenteredLayout 本仓 ADS 承载见 PR 差异记录。
+    declareShell(QStringLiteral("workbench.action.toggleZenMode"), QStringLiteral("切换 Zen 模式"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.moveSideBarLeft"), QStringLiteral("主侧栏移到左侧"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.moveSideBarRight"), QStringLiteral("主侧栏移到右侧"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.alignQuickInputTop"), QStringLiteral("快速输入置于顶部"),
+                 QStringLiteral("视图"), QString(), QString());
+    declareShell(QStringLiteral("workbench.action.alignQuickInputCenter"), QStringLiteral("快速输入垂直居中"),
+                 QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.customizeLayout"), QStringLiteral("自定义布局..."),
                  QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.openGlobalKeybindings"), QStringLiteral("快捷键设置"),

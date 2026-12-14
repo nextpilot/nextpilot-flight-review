@@ -101,6 +101,12 @@ public:
     // 按视图 id 聚焦（启动默认面板走 defaultPanels[].viewId，不按业务标题猜）。
     bool focusByViewId(const QString &viewId);
 
+    // 对位基准 getSideBarPosition / MoveSidebar{Left,Right}Action（layoutActions.ts:123/131）：
+    // 主侧栏（Primary Side Bar）整体在左/右 dock 区之间搬移。已在目标侧是幂等空操作。
+    // 返回 false 表示未发生搬移（空侧栏或 ADS 搬移失败）。
+    bool moveSidebar(bool toLeft);
+    bool isSidebarRight() const { return m_sidebarRight; }
+
     // QPointer：ADS 在 restoreState()/布局重建时会 deleteLater() 整棵 area 树，
     // 裸指针缓存会悬垂；QPointer 在对象销毁时自动置 null，addDock 据此重建 area。
     using AreaMap = QHash<nextpilot::plotscope::workbench::ViewContainerLocation, QPointer<ads::CDockAreaWidget>>;
@@ -179,6 +185,8 @@ private:
     AreaMap m_lastArea;        // location -> 该侧最后一个 DockArea
     PanelMap m_panels;         // location -> 该侧主 dock
     DockListMap m_docksByArea; // location -> 全部页签（按放置顺序）
+    // 对位基准 config.workbench.sideBar.location 的运行时真源（默认 left）。
+    bool m_sidebarRight = false;
     // pageKey（面板类型 id）-> dock 页签：视图页逐页开关按钮的定位表。
     QHash<QString, ads::CDockWidget *> m_dockByKey;
     // 面板内容 widget -> 持有它的 dock 页签（raisePanel 置前用）。

@@ -32,6 +32,9 @@ public:
     void setCanAcceptInBackground(bool can) override;
     void setMatchOnDescription(bool on) override;
     void setUseSeparators(bool on) override;
+    void setTitle(const QString &title) override;
+    void setHideInput(bool hide) override;
+    void setButtons(const std::vector<IQuickInputButton> &buttons) override;
 
     // IQuickPick —— 属性读
     std::vector<QuickPickInput> items() const override { return m_items; }
@@ -42,6 +45,9 @@ public:
     bool matchOnDescription() const override { return m_matchOnDescription; }
     bool useSeparators() const override { return m_useSeparators; }
     bool isVisible() const override;
+    QString title() const override { return m_title; }
+    bool hideInput() const override { return m_hideInput; }
+    std::vector<IQuickInputButton> buttons() const override { return m_buttons; }
 
     // IQuickPick —— 事件
     foundation::Event<IQuickPickItem> onDidAccept() override { return m_onDidAccept.event(); }
@@ -52,6 +58,7 @@ public:
     {
         return m_onDidTriggerItemButton.event();
     }
+    foundation::Event<IQuickInputButton> onDidTriggerButton() override { return m_onDidTriggerButton.event(); }
 
     // IQuickPick —— 生命周期
     void show() override;
@@ -68,6 +75,8 @@ public:
     const IQuickPickItem *activeItem() const;
     // 触发项内按钮（controller 的按钮点击回调进来）。
     void triggerItemButton(const IQuickPickItem &item, const IQuickInputButton &button);
+    // 触发窗口级按钮（controller 的标题行按钮点击进来）——fire onDidTriggerButton。
+    void triggerButton(const IQuickInputButton &button);
     // accept：先发 onDidAccept（活动项或选中项），再 hide()（onDidHide）——对位基准时序。
     void accept(bool inBackground = false);
     // 由 controller 在 value 被编辑时调用（保持与 setValue 同一事件语义）。
@@ -87,12 +96,16 @@ private:
     std::vector<IQuickPickItem> m_activeItems;
     bool m_canAcceptInBackground = false;
     bool m_matchOnDescription = false;
+    QString m_title;
+    bool m_hideInput = false;
+    std::vector<IQuickInputButton> m_buttons;
 
     foundation::Emitter<IQuickPickItem> m_onDidAccept;
     foundation::Emitter<void> m_onDidHide;
     foundation::Emitter<QString> m_onDidChangeValue;
     foundation::Emitter<std::vector<IQuickPickItem>> m_onDidChangeActive;
     foundation::Emitter<IQuickPickItemButtonEvent> m_onDidTriggerItemButton;
+    foundation::Emitter<IQuickInputButton> m_onDidTriggerButton;
 };
 
 // 大小写不敏感的过滤谓词（可独立单测）：对位基准 QuickPick 的默认 filterValue。

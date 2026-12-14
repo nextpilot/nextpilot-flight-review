@@ -812,6 +812,49 @@ bool Layout::focusByTitle(nextpilot::plotscope::workbench::ViewContainerLocation
     return false;
 }
 
+bool Layout::moveSidebar(bool toLeft)
+{
+    // 对位基准 MoveSidebar{Left,Right}Action（layoutActions.ts:123/131）：主侧栏整体在
+    // 左/右 dock 区之间搬移。基准 run 先查 getSideBarPosition()，已在目标侧直接返回——
+    // 幂等空操作；本仓位置真源是 m_sidebarRight。
+    using nextpilot::plotscope::workbench::ViewContainerLocation;
+    if (m_sidebarRight == !toLeft)
+        return true;
+    QList<ads::CDockWidget *> docks = m_docksByArea.value(ViewContainerLocation::Sidebar);
+    docks.removeAll(nullptr);
+    if (docks.isEmpty() || !m_dock)
+        return false;
+
+    // 记录根分割器尺寸与侧栏宽度：搬移后原样复位，不允许 ADS 重排把比例拉乱。
+    ads::CDockSplitter *rootHSplit = rootHorizontalSplitter();
+    const QList<int> rootHSizes = rootHSplit ? rootHSplit->sizes() : QList<int>();
+    const int sidebarWidth = docks.first()->dockAreaWidget() ? docks.first()->dockAreaWidget()->width() : 0;
+
+    // removeDockWidget 只把 dock 移出停靠系统、不销毁 widget（DockManager.h:899 注释），
+    // 随后 addDockWidget 重挂到目标侧即可。先全部摘下再统一挂，避免半搬状态。
+    for (ads::CDockWidget *dock : docks)
+        m_dock->removeDockWidget(dock);
+    ads::CDockAreaWidget *newArea = nullptr;
+    for (ads::CDockWidget *dock : docks)
+    {
+        ads::CDockAreaWidget *area = newArea;
+        if (area)
+            newArea = m_dock->addDockWidgetTabToArea(dock, area);
+        else
+            newArea = m_dock->addDockWidget(toLeft ? ads::LeftDockWidgetArea : ads::RightDockWidgetArea, dock);
+        if (!newArea)
+            return false;
+    }
+    m_lastArea.insert(ViewContainerLocation::Sidebar, newArea);
+    m_sidebarRight = !toLeft;
+    if (rootHSplit && !rootHSizes.isEmpty())
+        rootHSplit->setSizes(rootHSizes);
+    // 侧栏宽度是视觉锚点：换侧后保持同一列宽（对位基准拖栏换侧宽度跟随的观感）。
+    if (newArea && sidebarWidth > 0)
+        newArea->setFixedWidth(sidebarWidth);
+    return true;
+}
+
 void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation location, const QString &title,
                      QWidget *content, const QString &icon, const QString &pageKey)
 {

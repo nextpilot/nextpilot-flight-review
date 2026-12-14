@@ -51,6 +51,57 @@ void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &m
     // VSCode 末尾：registerAction2(ToggleSidebarVisibilityAction)。
     static ToggleSidebarVisibilityAction action;
     (void)registerAction2(&action, commands, menus, keybindings);
+    static ToggleStatusbarVisibilityAction statusbarAction;
+    (void)registerAction2(&statusbarAction, commands, menus, keybindings);
+    static ToggleActivityBarVisibilityAction activityBarAction;
+    (void)registerAction2(&activityBarAction, commands, menus, keybindings);
+}
+
+// ---- 共用：显隐开关类命令的 run 骨架（对位基准 isVisible → setPartHidden）----
+static QVariant togglePartViaLayout(const instantiation::ServicesAccessor &accessor, Parts part)
+{
+    auto *layout = accessor.get(Extensions::LayoutService);
+    if (!layout)
+        throw std::runtime_error("IWorkbenchLayoutService unavailable");
+    const bool visible = layout->isVisible(part);
+    layout->setPartHidden(visible, part);
+    return QVariant(!visible);
+}
+
+const IAction2Options &ToggleStatusbarVisibilityAction::descriptor() const
+{
+    if (m_desc.id.isEmpty())
+    {
+        // 对位 layoutActions.ts:456 ToggleStatusbarVisibilityAction。
+        m_desc.id = QStringLiteral("workbench.action.toggleStatusbarVisibility");
+        m_desc.title = QStringLiteral("显示/隐藏状态栏");
+        m_desc.category = QStringLiteral("视图");
+        m_desc.f1 = true;
+    }
+    return m_desc;
+}
+
+QVariant ToggleStatusbarVisibilityAction::run(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
+{
+    return togglePartViaLayout(accessor, Parts::Statusbar);
+}
+
+const IAction2Options &ToggleActivityBarVisibilityAction::descriptor() const
+{
+    if (m_desc.id.isEmpty())
+    {
+        // 对位 layoutActions.ts:64 ToggleActivityBarVisibilityActionId。
+        m_desc.id = QStringLiteral("workbench.action.toggleActivityBarVisibility");
+        m_desc.title = QStringLiteral("显示/隐藏活动栏");
+        m_desc.category = QStringLiteral("视图");
+        m_desc.f1 = true;
+    }
+    return m_desc;
+}
+
+QVariant ToggleActivityBarVisibilityAction::run(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
+{
+    return togglePartViaLayout(accessor, Parts::Activitybar);
 }
 
 } // namespace nextpilot::plotscope::workbench

@@ -86,6 +86,14 @@ public:
     virtual void setCanAcceptInBackground(bool can) = 0;
     virtual void setMatchOnDescription(bool on) = 0;
     virtual void setUseSeparators(bool on) = 0;
+    // 对位基准 QuickPick.title（quickPick.ts:774）：QuickPick 面板标题行，空串不显示。
+    virtual void setTitle(const QString &title) = 0;
+    // 对位基准 QuickPick.hideInput（quickPick.ts:731）：隐藏输入框——Customize Layout
+    // 这类"面板即菜单"的 QuickPick 无过滤语义，基准固定 hideInput=true。
+    virtual void setHideInput(bool hide) = 0;
+    // 对位基准 QuickPick.buttons（quickPick.ts:761）：窗口级按钮行（标题行右侧），
+    // 与项内 buttons 不同；点击经 onDidTriggerButton 上抛（quickPick.ts:460）。
+    virtual void setButtons(const std::vector<IQuickInputButton> &buttons) = 0;
 
     // ---- 只读回（测试/消费方）----
     virtual std::vector<QuickPickInput> items() const = 0;
@@ -96,6 +104,9 @@ public:
     virtual bool matchOnDescription() const = 0;
     virtual bool useSeparators() const = 0;
     virtual bool isVisible() const = 0;
+    virtual QString title() const = 0;
+    virtual bool hideInput() const = 0;
+    virtual std::vector<IQuickInputButton> buttons() const = 0;
 
     // ---- 事件（对位基准 Event<T> 同名字段）----
     virtual foundation::Event<IQuickPickItem> onDidAccept() = 0;
@@ -103,6 +114,8 @@ public:
     virtual foundation::Event<QString> onDidChangeValue() = 0;
     virtual foundation::Event<std::vector<IQuickPickItem>> onDidChangeActive() = 0;
     virtual foundation::Event<IQuickPickItemButtonEvent> onDidTriggerItemButton() = 0;
+    // 对位基准 QuickPick.onDidTriggerButton（quickPick.ts:345）：窗口级按钮点击。
+    virtual foundation::Event<IQuickInputButton> onDidTriggerButton() = 0;
 
     // ---- 生命周期 ----
     virtual void show() = 0;
@@ -119,6 +132,11 @@ public:
 
     // createQuickPick(options?: { useSeparators: boolean })：对位基准 1017-1018 重载。
     virtual std::unique_ptr<IQuickPick> createQuickPick(bool useSeparators = false) = 0;
+
+    // 对位基准 config.quickInput.alignment（quickInputActions.ts alignQuickInputTop/Center
+    // 改写配置）：QuickPick overlay 显示位置 Top（默认）或 Center。状态归 service。
+    virtual void setCentered(bool on) = 0;
+    virtual bool isCentered() const = 0;
 
     // pick(picks, options?)：对位基准 IPickOptions 的 placeHolder / title / canPickMany / matchOnDescription。
     // canPickMany=true 时返回全部选中项；用户取消返回空。

@@ -22,6 +22,29 @@ private:
     mutable IAction2Options m_desc; // 首次 descriptor() 惰性填充（含菜单位置）
 };
 
+// 对位 layoutActions.ts:456 ToggleStatusbarVisibilityAction（id: workbench.action.toggleStatusbarVisibility）。
+class ToggleStatusbarVisibilityAction final : public Action2
+{
+public:
+    const IAction2Options &descriptor() const override;
+    QVariant run(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
+
+private:
+    mutable IAction2Options m_desc;
+};
+
+// 对位基准 ToggleActivityBarVisibilityActionId = 'workbench.action.toggleActivityBarVisibility'
+// （layoutActions.ts:64，动作本体在同文件 ToggleActivityBarVisibilityAction）。
+class ToggleActivityBarVisibilityAction final : public Action2
+{
+public:
+    const IAction2Options &descriptor() const override;
+    QVariant run(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
+
+private:
+    mutable IAction2Options m_desc;
+};
+
 // 注册本文件所有 Action2（对位 layoutActions.ts 末尾的 registerAction2 调用）。
 void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &menus,
                            commands::KeybindingsRegistry &keybindings);

@@ -503,3 +503,26 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 - SARibbon 顶部栏（既有控件豁免）、自绘 minimap、语法高亮语言覆盖有限、页签/行号底色样式、状态栏右侧条目顺序。
 - A7 文件搜索排序（已修）：`scoreFuzzy` 对精确名打分本身正确（CMakeLists.txt=103/145，CMakeCache.txt=-1），但 `SearchService::collectFiles` 在遍历中按 `maxResults=500` 截断，QDirIterator 深度优先让 build-* 子目录先塞满配额，根目录 `CMakeLists.txt` 根本进不了候选。改为收集全部后按「路径深度升序→字典序」排序再取 limit，浅层文件优先入候选，精确名自然排首位（实机 `Ctrl+P` 输 CMakeLists，首项现为 `文件: CMakeLists.txt`）。
+
+## 17. Customize Layout 一比一补齐（2026-12，PR !501）
+
+实机对比发现标题栏布局控制与基准不符，逐项对齐（证据：官方文档 custom-layout "The rightmost button brings up the Customize Layout dropdown" + 官方截图 `toggle-UI-visibility.png`）。
+
+### 已对齐
+
+| 项                        | 基准                                                                                                                 | 本仓实现                                                                                                                                                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 标题栏布局按钮顺序        | Sidebar → Panel → Auxiliary → **Customize Layout（最右）**                                                           | `titlebarPart.cpp` kSpecs 重排；三对 `*Off` codicon 双态图元自绘（`QPainterPath` OddEvenFill 复刻 evenodd 剖空，逐点对位 `@vscode/codicons 0.0.36` 原始 SVG）                                                                                        |
+| Customize Layout 承载     | QuickPick：title、hideInput、Restore Defaults/Close 窗口级按钮、条目按 context 实时刷新                              | `IQuickPick` 契约补 `title/hideInput/buttons/onDidTriggerButton`（对位 quickPick.ts:345/761/774/731）；QuickInputController 渲染标题行/隐藏输入框/窗口按钮行/行内按钮（对位 quickInputList renderButton）                                            |
+| Visibility 组             | Activity Bar / Primary Side Bar / Secondary Side Bar / Panel / Status Bar，行尾 eye/eyeClosed 按钮切换且面板保持打开 | 5 条真实命令；`toggleStatusbarVisibility`/`toggleActivityBarVisibility` 走 Action2 + `IWorkbenchLayoutService`（对位基准 layoutService.setPartHidden），`isVisible` 对 Statusbar/Activitybar 真实读数（QMainWindow statusBar / activity shellFrame） |
+| Primary Side Bar Position | Left / Right（`MoveSidebarLeft/RightAction`，已在目标侧幂等空操作）                                                  | `Layout::moveSidebar`：ADS `removeDockWidget`（移出不销毁，DockManager.h:899）+ 目标区重挂，根分割器尺寸与列宽复位，`m_sidebarRight` 真源                                                                                                            |
+| Quick Input Position      | Top / Center（`alignQuickInputTop/Center` 改 quickInput.alignment）                                                  | `IQuickInputService::setCentered/isCentered` 契约 + controller overlay 落点分支                                                                                                                                                                      |
+| Modes                     | Full Screen / Zen Mode                                                                                               | Full Screen 走窗口宿主层（对位 hostService.toggleFullScreen，QMainWindow showFullScreen）；Zen Mode 记录各外围 Part 前态、退出恢复（对位 ZEN_MODE_ACTIVE 状态机）                                                                                    |
+
+交互语义对位：visibility 项点行内按钮 = 执行 + 面板保持 + 条目重建（对位 onDidTriggerItemButton + onDidChangeContext 刷新）；点行 = accept = 执行 + 面板关闭（基准 canAcceptInBackground=false 同语义）；面板打开时再点布局按钮 = 关闭（对位 `_currentQuickPick → hide()`）。
+
+### 差异登记（不标 ✅）
+
+- **Menu Bar / Layout Density 不挂**：本仓 SARibbon 不是 menu bar 概念、无 Modern UI density 状态——不伪造条目。
+- **Panel Alignment（center/justify/left/right）与 Centered Layout 未实现**：客观理由是 ADS dock 引擎的结构边界——底部区在 splitter 树中横跨侧栏列，`CDockAreaWidget` 无独立位置/宽度控制，编辑器组是相互独立的 ADS dock、无统一"编辑器区域容器"可加居中 margin。强行实现需把面板拆出 dock 体系或替换 dock 引擎，影响面覆盖整个停靠系统与布局快照（v5），超出本 PR，登记为独立课题。
+- **Zen Mode 编辑器区隐藏（基准 zenMode.hideEditor）跟随缺失**：同因（编辑器组无统一容器），Zen Mode 只隐藏外围 Part。

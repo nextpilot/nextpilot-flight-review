@@ -86,7 +86,13 @@ void QuickPick::setValue(const QString &value)
     refreshController();
 }
 
-void QuickPick::setValueFromInput(const QString &value) { setValue(value); }
+void QuickPick::setValueFromInput(const QString &value)
+{
+    // hideInput=true 时无输入语义（对位基准：input 框不渲染，不接受过滤值）。
+    if (m_hideInput)
+        return;
+    setValue(value);
+}
 
 void QuickPick::setSelectedItems(const std::vector<IQuickPickItem> &items)
 {
@@ -105,6 +111,26 @@ void QuickPick::setMatchOnDescription(bool on)
 void QuickPick::setUseSeparators(bool on)
 {
     m_useSeparators = on;
+    refreshController();
+}
+void QuickPick::setTitle(const QString &title)
+{
+    // 对位基准 QuickPick.title setter（quickPick.ts:774）：写属性 + 刷新 UI。
+    m_title = title;
+    refreshController();
+}
+void QuickPick::setHideInput(bool hide)
+{
+    // 对位基准 QuickPick.hideInput setter：hideInput=true 时输入框不显示、value 恒空。
+    m_hideInput = hide;
+    if (hide && !m_value.isEmpty())
+        m_value.clear();
+    refreshController();
+}
+void QuickPick::setButtons(const std::vector<IQuickInputButton> &buttons)
+{
+    // 对位基准 QuickPick.buttons setter（quickPick.ts:761）。
+    m_buttons = buttons;
     refreshController();
 }
 
@@ -173,6 +199,12 @@ const IQuickPickItem *QuickPick::moveActive(int delta)
 void QuickPick::triggerItemButton(const IQuickPickItem &item, const IQuickInputButton &button)
 {
     m_onDidTriggerItemButton.fire(IQuickPickItemButtonEvent{button, item});
+}
+
+void QuickPick::triggerButton(const IQuickInputButton &button)
+{
+    // 对位基准 quickPick.ts onDidTriggerButton fire：窗口级按钮（Restore Defaults / Close）。
+    m_onDidTriggerButton.fire(button);
 }
 
 void QuickPick::accept(bool inBackground)
