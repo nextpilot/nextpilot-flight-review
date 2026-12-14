@@ -16,6 +16,7 @@
 
 #include <QAbstractProxyModel>
 #include <QApplication>
+#include <QStandardItemModel>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
@@ -602,7 +603,29 @@ TEST_CASE("test file explorer")
 TEST_CASE("explorer indentGuides onHover contract")
 {
     using nextpilot::plotscope::workbench::files::explorerIndentGuideSegments;
+    using nextpilot::plotscope::workbench::files::explorerViewDepth;
     using nextpilot::plotscope::workbench::files::kExplorerIndentGuideTwistieGapHalf;
+
+    // 层级口径守卫：与 QTreeView branch 几何同口径（rootIndex 的直接子节点为 0）。
+    // 回归背景：曾按 isValid() 数到模型根，被 setRootIndex 隐藏的根也 valid，
+    // 可见层级整体多算一层，导引线相对 twistie 错位一列（穿透展开箭头）。
+    QStandardItemModel model;
+    // 用真实根 item（index 有效）模拟 setRootIndex 隐藏根的形态；
+    // invisibleRootItem() 的 index 是无效的，构造不出该场景。
+    auto *hiddenRoot = new QStandardItem("hidden-root");
+    model.appendRow(hiddenRoot);
+    auto *top = new QStandardItem("top");
+    hiddenRoot->appendRow(top);
+    auto *child = new QStandardItem("child");
+    top->appendRow(child);
+    const QModelIndex rootIdx = hiddenRoot->index();
+    const QModelIndex topIdx = top->index();
+    const QModelIndex childIdx = child->index();
+    CHECK(explorerViewDepth(topIdx, rootIdx) == 0);       // 可见第一层 = 0
+    CHECK(explorerViewDepth(childIdx, rootIdx) == 1);     // 可见第二层 = 1
+    CHECK(explorerViewDepth(topIdx, QModelIndex()) == 1); // 无 rootIndex 时按模型根数
+    CHECK(explorerViewDepth(childIdx, QModelIndex()) == 2);
+    CHECK(explorerViewDepth(QModelIndex(), rootIdx) == 0); // 无效 index 安全
 
     // 无悬停：任何行都不画（VSCode onHover：离开树后导引线全部消失）。
     CHECK(explorerIndentGuideSegments(3, -1, true, 20).empty());

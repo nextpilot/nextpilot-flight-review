@@ -7,7 +7,21 @@
 
 #include <vector>
 
+#include <QModelIndex>
+
 namespace nextpilot::plotscope::workbench::files {
+
+// 行的可见层级，与 QTreeView 的 branch 几何同口径：从 rootIndex 起算，rootIndex 的
+// 直接子节点为 0。不能按 parent().isValid() 一路数到模型根——文件树用 setRootIndex
+// 隐藏了根，隐藏根也是 valid 的，多算这一层会让所有导引线相对 twistie 错位一列
+// （穿透展开箭头、连接段落到错误缩进列）。
+inline int explorerViewDepth(const QModelIndex &index, const QModelIndex &rootIndex)
+{
+    int depth = 0;
+    for (QModelIndex p = index.parent(); p.isValid() && p != rootIndex; p = p.parent())
+        ++depth;
+    return depth;
+}
 
 // 一条参考线段：level 为缩进列序号（0 = 最外层），[top, bottom] 为行内像素区间（含两端）。
 struct ExplorerIndentGuideSegment

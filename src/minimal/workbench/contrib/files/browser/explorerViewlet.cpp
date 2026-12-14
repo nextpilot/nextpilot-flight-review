@@ -53,13 +53,11 @@ protected:
         if (!index.isValid() || !m_hoverIndex.isValid())
             return;
 
-        // 行层级（根下第一层为 0）与悬停行层级；VSCode 不画根层 guide。
-        int depth = 0;
-        for (QModelIndex p = index.parent(); p.isValid(); p = p.parent())
-            ++depth;
-        int hoverDepth = 0;
-        for (QModelIndex p = m_hoverIndex.parent(); p.isValid(); p = p.parent())
-            ++hoverDepth;
+        // 行可见层级（与 QTreeView branch 几何同口径，从 rootIndex 起算）；
+        // VSCode 不画根层 guide。
+        const QModelIndex root = rootIndex();
+        const int depth = explorerViewDepth(index, root);
+        const int hoverDepth = explorerViewDepth(m_hoverIndex, root);
         bool onHoverChain = false;
         for (QModelIndex p = m_hoverIndex; p.isValid(); p = p.parent())
         {
