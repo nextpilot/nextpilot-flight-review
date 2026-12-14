@@ -344,6 +344,17 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
         add_test(NAME plotscope-minimal_smoke COMMAND plotscope-minimal --smoke)
         set_tests_properties(plotscope-minimal_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     endif()
+    # 工作台驱动冒烟（对位基准 smoketest，见 src/minimal/workbench/services/driver/）：
+    # 起窗 → 初始态/customizeLayout/togglePanel 三张 capturePage → terminate。
+    # 任一 op 失败退出码非零即红；GUI 类串行锁与 ps_test_* 同一套。
+    if(TARGET plotscope-minimal)
+        add_test(NAME driver_workbench_demo
+            COMMAND plotscope-minimal --enable-smoke-test-driver
+                    --driver-script ${CMAKE_CURRENT_SOURCE_DIR}/automation/workbench-demo.json
+                    --driver-out-dir ${CMAKE_CURRENT_BINARY_DIR}/driver-out)
+        set_tests_properties(driver_workbench_demo PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+            RESOURCE_LOCK ps_workbench_browser)
+    endif()
     if(TARGET plotscope-minimal-cli)
         add_test(NAME plotscope-minimal-cli_version COMMAND plotscope-minimal-cli --version)
         add_test(NAME plotscope-minimal-cli_help COMMAND plotscope-minimal-cli --help)

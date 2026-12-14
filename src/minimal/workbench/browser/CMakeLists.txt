@@ -110,6 +110,9 @@ add_library(ps_workbench_browser OBJECT
     ../services/views/browser/viewsService.cpp
     ../services/views/browser/viewsService.h
     ../services/views/common/viewsService.h
+    # services/driver：对位基准 src/vs/workbench/services/driver/（工作台自动化与截图驱动）
+    ../services/driver/browser/driver.cpp
+    ../services/driver/browser/driver.h
     # --- 内置 Settings 贡献（VSCode workbench/contrib/preferences 对位）---
     ../contrib/preferences/browser/settingsWidgets.cpp
     ../contrib/preferences/browser/settingsWidgets.h
@@ -213,6 +216,7 @@ target_include_directories(ps_workbench_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/parts/views
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/editor/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../services/driver/common
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/browser
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/extensions/common
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/preferences/browser

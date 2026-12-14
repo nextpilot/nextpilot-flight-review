@@ -11,6 +11,10 @@
 // --mcp：入口只经 headless command 能力面触发 stdio 循环，不 include 任何 contrib 头；
 // 零业务壳（未链 mcp contribution）查不到该命令时优雅降级，仍能独立构建。
 #include "platform/commands/common/commands.h"
+// 对位基准 electron-main 收到 enable-smoke-test-driver 后挂 DriverService：驱动契约与
+// Qt 实现见 workbench/services/driver/（common/driver.h 对位 common/driver.ts 的
+// IWindowDriver；browser/driver 对位 browser/driver.ts 的 BrowserWindowDriver）。
+#include "workbench/services/driver/browser/driver.h"
 // 对位 VSCode cli.ts：GUI 与 CLI 消费同一份参数解析与进程诊断，不再各写一套命令行。
 #include "code/node/cliArgs.h"
 #include "code/node/cliProcessMain.h"
@@ -18,6 +22,10 @@
 #include "windowsConsole.h"
 #include <QApplication>
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QScreen>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTimer>
@@ -186,6 +194,63 @@ int main(int argc, char *argv[])
 
     // 首次启动最大化、有几何快照沿用上次：判断与显示都归组合根宿主，入口只转发一句。
     window->showWindow();
+
+    // --shot：起窗（可选先执行 --shot-command）→ 全屏截图落盘 → 退出。基准没有对应
+    // 参数（基准截图走 smoketest driver 的 capturePage，见 ui-driver），这是本地实用
+    // 工具：CI workbench 分支与日常截图验证一条命令出图。
+    if (!args.shot.isEmpty())
+    {
+        QTimer::singleShot(1800, window, [window, args]() {
+            if (!args.shotCommand.isEmpty())
+            {
+                QString err;
+                const QVariant rc =
+                    nextpilot::plotscope::commands::commandsRegistry().executeById(args.shotCommand, {}, &err);
+                if (!rc.isValid())
+                    std::fprintf(stderr, "--shot-command %s 失败：%s\n", args.shotCommand.toUtf8().constData(),
+                                 err.toUtf8().constData());
+            }
+            QTimer::singleShot(600, window, [args]() {
+                const QPixmap pm = QGuiApplication::primaryScreen()->grabWindow(0);
+                if (!pm.save(args.shot))
+                    std::fprintf(stderr, "--shot 落盘失败：%s\n", args.shot.toUtf8().constData());
+                QCoreApplication::exit(pm.isNull() ? 3 : 0);
+            });
+        });
+    }
+
+    // --enable-smoke-test-driver：起窗后把工作台交给驱动脚本（对位基准 app.ts 挂
+    // DriverService；脚本词表见 BrowserWindowDriver::runScript 注释）。任一 op 失败不中断，
+    // 全部步骤结束后按失败数定退出码（CI 可直接当冒烟断言用）。
+    if (args.enableSmokeTestDriver)
+    {
+        if (args.driverScript.isEmpty())
+        {
+            std::fprintf(stderr, "--enable-smoke-test-driver 需要 --driver-script <json>\n");
+            return 2;
+        }
+        QFile scriptFile(args.driverScript);
+        if (!scriptFile.open(QIODevice::ReadOnly))
+        {
+            std::fprintf(stderr, "无法打开驱动脚本：%s\n", args.driverScript.toUtf8().constData());
+            return 2;
+        }
+        const QJsonArray steps =
+            QJsonDocument::fromJson(scriptFile.readAll()).object().value(QStringLiteral("steps")).toArray();
+        std::vector<nextpilot::plotscope::workbench::DriverStep> driverSteps;
+        for (const auto &v : steps)
+        {
+            const QJsonObject o = v.toObject();
+            nextpilot::plotscope::workbench::DriverStep step;
+            step.op = o.value(QStringLiteral("op")).toString();
+            step.params = o.value(QStringLiteral("params")).toObject().toVariantMap();
+            driverSteps.push_back(step);
+        }
+        const QString outDir = args.driverOutDir.isEmpty() ? QStringLiteral("driver-out") : args.driverOutDir;
+        QDir().mkpath(outDir);
+        auto *driver = new nextpilot::plotscope::workbench::BrowserWindowDriver(window);
+        driver->runScript(driverSteps, outDir, [](int code) { QCoreApplication::exit(code); });
+    }
 
     if (smoke)
     {

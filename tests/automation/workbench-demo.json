@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "op": "settle", "params": { "ms": 500 } },
+    { "op": "capturePage", "params": { "out": "workbench-idle.png" } },
+    { "op": "command", "params": { "id": "workbench.action.customizeLayout" } },
+    { "op": "settle", "params": { "ms": 400 } },
+    { "op": "capturePage", "params": { "out": "customize-layout.png" } },
+    { "op": "command", "params": { "id": "workbench.action.togglePanel" } },
+    { "op": "settle", "params": { "ms": 400 } },
+    { "op": "capturePage", "params": { "out": "panel-shown.png" } },
+    { "op": "terminate" }
+  ]
+}

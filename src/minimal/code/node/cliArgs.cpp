@@ -23,6 +23,46 @@ CliArgs parseCliArgs(const QStringList &arguments)
             args.contributions = true;
         else if (arg == QStringLiteral("--smoke"))
             args.smoke = true;
+        else if (arg == QStringLiteral("--shot"))
+        {
+            // 截图模式的落盘路径必填：无值时提前报错，避免静默不产出图。
+            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
+            {
+                args.error = QStringLiteral("--shot 缺少落盘路径参数");
+                return args;
+            }
+            args.shot = arguments.at(++i);
+        }
+        else if (arg == QStringLiteral("--shot-command"))
+        {
+            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
+            {
+                args.error = QStringLiteral("--shot-command 缺少命令 id 参数");
+                return args;
+            }
+            args.shotCommand = arguments.at(++i);
+        }
+        else if (arg == QStringLiteral("--enable-smoke-test-driver"))
+            // 对位基准 NativeParsedArgs 'enable-smoke-test-driver'：起窗后挂工作台驱动。
+            args.enableSmokeTestDriver = true;
+        else if (arg == QStringLiteral("--driver-script"))
+        {
+            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
+            {
+                args.error = QStringLiteral("--driver-script 缺少脚本路径参数");
+                return args;
+            }
+            args.driverScript = arguments.at(++i);
+        }
+        else if (arg == QStringLiteral("--driver-out-dir"))
+        {
+            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
+            {
+                args.error = QStringLiteral("--driver-out-dir 缺少目录参数");
+                return args;
+            }
+            args.driverOutDir = arguments.at(++i);
+        }
         else if (arg == QStringLiteral("--mcp"))
             args.mcp = true;
         else if (arg == QStringLiteral("--verbose"))
@@ -73,6 +113,11 @@ void printCliHelp(QTextStream &out)
         << "GUI 选项:\n"
         << "  --extensions-dir <dir>     指定/扫描扩展目录\n"
         << "  --smoke                    建窗跑一轮事件循环后退出（warning/critical 即非零）\n"
+        << "  --shot <path>              起窗后全屏截图落盘并退出（工作台截图验证）\n"
+        << "  --shot-command <id>        --shot 截图前先执行的命令 id（缺省截初始态）\n"
+        << "  --enable-smoke-test-driver 起窗后挂工作台驱动执行脚本（对位基准 smoketest driver）\n"
+        << "  --driver-script <json>     驱动步骤脚本（与 --enable-smoke-test-driver 配套）\n"
+        << "  --driver-out-dir <dir>     capturePage 落盘目录（缺省 ./driver-out）\n"
         << "  --mcp                      MCP server（stdio JSON-RPC，startup 后进入循环、不起窗）\n\n";
 
     // 贡献命令（随链接面增长：链了哪个 contrib 就多哪几条，本地扩展）。
