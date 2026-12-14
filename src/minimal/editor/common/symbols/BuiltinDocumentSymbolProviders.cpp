@@ -35,8 +35,10 @@ public:
                 {QRegularExpression(QStringLiteral(R"(^\s*enum(?:\s+class)?\s+([A-Za-z_]\w*))")), SymbolKind::Enum},
                 {QRegularExpression(QStringLiteral(R"(^\s*(?:class|struct|union)\s+([A-Za-z_]\w*))")),
                  SymbolKind::Class},
+                // 函数声明：C++ 常见风格是签名行 + 下一行 '{'，故不强制本行有 '{'；
+                // 用负向断言排除 if/for/while 等控制流，用行尾可选 '{'/';' 收口整行。
                 {QRegularExpression(QStringLiteral(
-                     R"(^\s*(?:template\s*<[^>]*>\s*)?(?:[\w:<>,\s\*&]+?\s+)?([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{)")),
+                     R"(^\s*(?!(?:if|for|while|switch|catch|return|sizeof|delete|new)\b)(?![A-Za-z_]\w*\s*\()[\w:<>,\s\*&]+?\s+([A-Za-z_]\w*)\s*\([^;{}]*\).*$)")),
                  SymbolKind::Function},
             });
     }
@@ -49,12 +51,13 @@ public:
     QStringList languageIds() const override { return {QStringLiteral("python")}; }
     QList<DocumentSymbol> provideDocumentSymbols(const OutlineTarget &target) override
     {
-        return scanLineSymbols(
-            target.source,
-            {
-                {QRegularExpression(QStringLiteral(R"(^\s*class\s+([A-Za-z_]\w*))")), SymbolKind::Class},
-                {QRegularExpression(QStringLiteral(R"(^\s*(?:async\s+)?def\s+([A-Za-z_]\w*))")), SymbolKind::Function},
-            });
+        return scanLineSymbols(target.source,
+                               {
+                                   {QRegularExpression(QStringLiteral(R"(^\s*class\s+([A-Za-z_]\w*))")),
+                                    SymbolKind::Class, SymbolScopeStyle::Indentation},
+                                   {QRegularExpression(QStringLiteral(R"(^\s*(?:async\s+)?def\s+([A-Za-z_]\w*))")),
+                                    SymbolKind::Function, SymbolScopeStyle::Indentation},
+                               });
     }
 };
 

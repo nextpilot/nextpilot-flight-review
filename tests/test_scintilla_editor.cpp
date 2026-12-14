@@ -7,6 +7,8 @@
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languageService.h"
+#include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
+#include "editor/common/outlineModel.h"
 #include "editor/common/codeLensModel.h"
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/commands/common/commands.h"
@@ -1500,6 +1502,68 @@ TEST_CASE("scintilla editor: code lens model ordering/registry")
     reg.unregisterProvider(&q);
     reg.unregisterProvider(&other);
     CHECK(reg.all().size() == before);
+}
+
+// F3b：真实 cpp 符号扫描 → 面包屑路径（回归：range 必须覆盖函数体、函数签名可跨行、
+// 顶层 namespace/function 建立父子层级）。此前扫描器给符号单行 range 且函数正则要求
+// 同行 '{'，导致符号段完全出不来（真实应用里 .cpp 面包屑只有文件名）。
+TEST_CASE("scintilla editor: real cpp scan feeds breadcrumb path")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    using ::nextpilot::plotscope::editor::DocumentSymbol;
+    using ::nextpilot::plotscope::editor::DocumentSymbolProviderRegistry;
+    using ::nextpilot::plotscope::editor::OutlineTarget;
+    using ::nextpilot::plotscope::editor::registerBuiltinDocumentSymbolProviders;
+    using ::nextpilot::plotscope::editor::SymbolKind;
+
+    registerBuiltinDocumentSymbolProviders();
+    const auto providers = DocumentSymbolProviderRegistry::instance().ordered(QStringLiteral("cpp"));
+    REQUIRE(!providers.isEmpty());
+
+    // C++ 风格：签名行 + 下一行 '{'；namespace 内嵌函数。
+    const QByteArray src = "namespace nextpilot {\n"             // 1
+                           "\n"                                  // 2
+                           "void appendFlat(int n)\n"            // 3 签名行无 '{'
+                           "{\n"                                 // 4 函数体左括号单独一行
+                           "    for (int i = 0; i < n; ++i) {\n" // 5
+                           "        sink(i);\n"                  // 6
+                           "    }\n"                             // 7
+                           "}\n"                                 // 8 函数体右括号
+                           "\n"                                  // 9
+                           "int top()\n"                         // 10 第二个函数，签名 + 下一行 '{'
+                           "{\n"                                 // 11
+                           "    return 1;\n"                     // 12
+                           "}\n"                                 // 13
+                           "} // namespace\n";                   // 14 namespace 闭合
+    OutlineTarget target;
+    target.uri = QStringLiteral("file:///app.sample.cpp");
+    target.languageId = QStringLiteral("cpp");
+    target.source = src;
+    QList<DocumentSymbol> roots;
+    for (auto *provider : providers)
+        for (const auto &s : provider->provideDocumentSymbols(target))
+            roots.append(s);
+    REQUIRE(roots.size() == 1);
+    const DocumentSymbol &ns = roots.first();
+    CHECK(ns.name == QStringLiteral("nextpilot"));
+    CHECK(ns.kind == SymbolKind::Namespace);
+    CHECK(ns.range.startLineNumber == 1);
+    CHECK(ns.range.endLineNumber == 14); // range 覆盖整个 namespace 作用域
+    // 两个函数成为 namespace 的 children（层级建立），且控制流 if/for 未被误收。
+    REQUIRE(ns.children.size() == 2);
+    CHECK(ns.children[0].name == QStringLiteral("appendFlat"));
+    CHECK(ns.children[0].range.startLineNumber == 3);
+    CHECK(ns.children[0].range.endLineNumber == 8); // 签名行跨行的函数体闭合
+    CHECK(ns.children[1].name == QStringLiteral("top"));
+
+    // 光标在函数体第6行 → nextpilot › appendFlat（getBreadcrumbPath 自定义配置缺省全开）。
+    const QList<BreadcrumbSymbol> path = findBreadcrumbPath(roots, 6);
+    REQUIRE(path.size() == 2);
+    CHECK(path[0].name == QStringLiteral("nextpilot"));
+    CHECK(path[1].name == QStringLiteral("appendFlat"));
+    CHECK(path[1].line == 3);
+    // picker 子树：appendFlat 段携带其 children（供弹层列候选）。
+    CHECK(path[0].children.size() == 2);
 }
 
 // F14：Code Lens widget 反假 UI —— 用真实文档符号 provider 产 lens，annotation 文本非空，开关生效。
