@@ -777,7 +777,7 @@ QStringList wrapText(const QString &text, int columns)
     QString rest = text;
     while (!rest.isEmpty())
     {
-        int index;
+        int index = 0;
         if (rest.length() < columns)
             index = static_cast<int>(rest.length());
         else
@@ -904,7 +904,7 @@ QString buildHelpMessage(const QString &productName, const QString &executableNa
             continue;
         for (auto &cat : categories)
         {
-            if (cat.key == *entry.option.cat)
+            if (cat.key == entry.option.cat.value())
             {
                 cat.entries.emplace_back(key, entry.option);
                 break;

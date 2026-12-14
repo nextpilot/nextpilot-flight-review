@@ -2,6 +2,7 @@
 // 覆盖 argv.ts 的 OPTIONS 全表、parseArgs 六阶段语义、buildHelpMessage 形态、
 // buildVersionMessage 三行，以及客观无载体 flag 的如实登记。
 
+#include "cli_baseline_option_keys.h"
 #include "platform/environment/common/argv.h"
 #include "platform/environment/node/argv.h"
 
@@ -10,52 +11,26 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 using namespace nextpilot::plotscope::environment;
 using namespace nextpilot::plotscope::environment::argv;
 
-TEST_CASE("argv: OPTIONS 全表逐字登记（基准 ~90 键 + 4 子命令）")
+TEST_CASE("argv: OPTIONS 键集合 == 基准 146 键（逐字，差集为空）")
 {
     const auto &table = options();
-    // 抽查基准 argv.ts 各分类代表键，拼写逐字
-    const QStringList mustHave = {
-        QStringLiteral("diff"),
-        QStringLiteral("merge"),
-        QStringLiteral("goto"),
-        QStringLiteral("wait"),
-        QStringLiteral("list-extensions"),
-        QStringLiteral("install-extension"),
-        QStringLiteral("uninstall-extension"),
-        QStringLiteral("update-extensions"),
-        QStringLiteral("locate-extension"),
-        QStringLiteral("add-mcp"),
-        QStringLiteral("show-versions"),
-        QStringLiteral("category"),
-        QStringLiteral("file-write"),
-        QStringLiteral("file-chmod"),
-        QStringLiteral("locate-shell-integration-path"),
-        QStringLiteral("disable-gpu"),
-        QStringLiteral("no-sandbox"),
-        QStringLiteral("proxy-server"),
-        QStringLiteral("ozone-platform"),
-        QStringLiteral("telemetry"),
-        QStringLiteral("transient"),
-        QStringLiteral("chat"),
-        QStringLiteral("serve-web"),
-        QStringLiteral("agent"),
-        QStringLiteral("tunnel"),
-    };
-    for (const QString &key : mustHave)
-    {
-        bool found = false;
-        for (const auto &[k, entry] : table)
-            if (k == key)
-            {
-                found = true;
-                break;
-            }
-        CHECK(found);
-    }
-    CHECK(table.size() > 90); // 全表规模
+    const QStringList baseline = baselineOptionKeys();
+    QStringList implKeys;
+    for (const auto &[k, entry] : table)
+        implKeys.append(k);
+
+    CHECK(implKeys.size() == baseline.size());
+    // 基准有、本仓无
+    for (const QString &key : baseline)
+        CHECK(implKeys.contains(key));
+    // 本仓有、基准无
+    for (const QString &key : implKeys)
+        CHECK(baseline.contains(key));
 }
 
 TEST_CASE("argv: parseArgs boolean / string / string[]")
@@ -64,9 +39,9 @@ TEST_CASE("argv: parseArgs boolean / string / string[]")
         {QStringLiteral("plotscope"), QStringLiteral("--verbose"), QStringLiteral("--locale"), QStringLiteral("zh-TW"),
          QStringLiteral("--log"), QStringLiteral("info"), QStringLiteral("--log"), QStringLiteral("debug")});
     CHECK(a.verbose.has_value());
-    CHECK(a.verbose.value() == true);
+    CHECK(a.verbose == std::optional<bool>(true));
     CHECK(a.locale.has_value());
-    CHECK(a.locale.value() == QStringLiteral("zh-TW"));
+    CHECK(a.locale == std::optional<QString>(QStringLiteral("zh-TW")));
     CHECK(a.log.size() == 2);
     CHECK(a.log.at(0) == QStringLiteral("info"));
     CHECK(a.log.at(1) == QStringLiteral("debug"));
@@ -76,10 +51,10 @@ TEST_CASE("argv: parseArgs alias 短名（-v / -h / -s）")
 {
     NativeParsedArgs v = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("-v")});
     CHECK(v.version.has_value());
-    CHECK(v.version.value() == true);
+    CHECK(v.version == std::optional<bool>(true));
     NativeParsedArgs s = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("-s")});
     CHECK(s.status.has_value());
-    CHECK(s.status.value() == true);
+    CHECK(s.status == std::optional<bool>(true));
     CHECK_FALSE(v.status.has_value());
 }
 
@@ -88,7 +63,7 @@ TEST_CASE("argv: parseArgs --flag=value 与位置参数（对位 _）")
     NativeParsedArgs a = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("--locale=zh-TW"),
                                               QStringLiteral("folder1"), QStringLiteral("file.cpp")});
     CHECK(a.locale.has_value());
-    CHECK(a.locale.value() == QStringLiteral("zh-TW"));
+    CHECK(a.locale == std::optional<QString>(QStringLiteral("zh-TW")));
     CHECK(a._.size() == 2);
     CHECK(a._.at(0) == QStringLiteral("folder1"));
     CHECK(a._.at(1) == QStringLiteral("file.cpp"));
@@ -99,7 +74,7 @@ TEST_CASE("argv: parseArgs --no-KEY 复原（基准 :330-353）")
     // 基准只对声明为 boolean 的 no-KEY 生效；sandbox 是声明的 boolean
     NativeParsedArgs a = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("--no-sandbox")});
     CHECK(a.no_sandbox.has_value());
-    CHECK(a.no_sandbox.value() == true);
+    CHECK(a.no_sandbox == std::optional<bool>(true));
 }
 
 TEST_CASE("argv: ErrorReporter 四类上报（unknown / empty / multiple / deprecated）")
@@ -165,11 +140,11 @@ TEST_CASE("argv: 客观无载体 flag 逐字登记，字段可解析（如实标
                                               QStringLiteral("--proxy-server"), QStringLiteral("http://x"),
                                               QStringLiteral("--ozone-platform"), QStringLiteral("wayland")});
     CHECK(a.disable_gpu.has_value());
-    CHECK(a.disable_gpu.value() == true);
+    CHECK(a.disable_gpu == std::optional<bool>(true));
     CHECK(a.proxy_server.has_value());
-    CHECK(a.proxy_server.value() == QStringLiteral("http://x"));
+    CHECK(a.proxy_server == std::optional<QString>(QStringLiteral("http://x")));
     CHECK(a.ozone_platform.has_value());
-    CHECK(a.ozone_platform.value() == QStringLiteral("wayland"));
+    CHECK(a.ozone_platform == std::optional<QString>(QStringLiteral("wayland")));
 }
 
 TEST_CASE("argv: 扩展管理 5 命令字段逐字解析（对位 cliProcessMain.ts doRun）")
@@ -193,13 +168,13 @@ TEST_CASE("argv: 扩展管理 5 命令字段逐字解析（对位 cliProcessMain
     CHECK(a.install_extension.first() == QStringLiteral("pub.ext"));
     CHECK(a.uninstall_extension.first() == QStringLiteral("old.ext"));
     CHECK(a.update_extensions.has_value());
-    CHECK(a.update_extensions.value() == true);
+    CHECK(a.update_extensions == std::optional<bool>(true));
     CHECK(a.locate_extension.first() == QStringLiteral("pub.ext"));
     CHECK(a.show_versions.has_value());
-    CHECK(a.show_versions.value() == true);
-    CHECK(a.category.value() == QStringLiteral("lint"));
-    CHECK(a.force.value() == true);
-    CHECK(a.pre_release.value() == true);
+    CHECK(a.show_versions == std::optional<bool>(true));
+    CHECK(a.category == std::optional<QString>(QStringLiteral("lint")));
+    CHECK(a.force == std::optional<bool>(true));
+    CHECK(a.pre_release == std::optional<bool>(true));
 }
 
 TEST_CASE("argv: --file-write / --file-chmod 字段解析（对位 cli.ts:148-220）")
@@ -207,9 +182,9 @@ TEST_CASE("argv: --file-write / --file-chmod 字段解析（对位 cli.ts:148-22
     NativeParsedArgs a = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("--file-write"),
                                               QStringLiteral("--file-chmod"), QStringLiteral("/tmp/args.json")});
     CHECK(a.file_write.has_value());
-    CHECK(a.file_write.value() == true);
+    CHECK(a.file_write == std::optional<bool>(true));
     CHECK(a.file_chmod.has_value());
-    CHECK(a.file_chmod.value() == true);
+    CHECK(a.file_chmod == std::optional<bool>(true));
     CHECK(a._.size() == 1);
     CHECK(a._.first() == QStringLiteral("/tmp/args.json"));
 }
