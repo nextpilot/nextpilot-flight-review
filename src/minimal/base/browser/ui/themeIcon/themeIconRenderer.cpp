@@ -23,7 +23,11 @@ QIcon renderThemeIcon(const ThemeIcon &icon, const QColor &color)
     QIcon rendered;
     for (const int size : {16, 20, 24, 32})
     {
-        QImage image = source.pixmap(size, size).toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        // pixmap 在缩放屏幕上按 devicePixelRatio 放大（16 逻辑 → 20 物理），
+        // 这个比例必须带到输出上：fromImage 出来的 pixmap 默认 1.0，QIcon 会把
+        // 20×20 当成 20 逻辑像素的图标，绘制到 16×16 区域时右下被裁（图标底边消失）。
+        const QPixmap sourcePixmap = source.pixmap(QSize(size, size));
+        QImage image = sourcePixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
         if (image.isNull())
             continue;
         QPainter painter(&image);
@@ -31,7 +35,9 @@ QIcon renderThemeIcon(const ThemeIcon &icon, const QColor &color)
         painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
         painter.fillRect(image.rect(), color);
         painter.end();
-        rendered.addPixmap(QPixmap::fromImage(image));
+        QPixmap out = QPixmap::fromImage(image);
+        out.setDevicePixelRatio(sourcePixmap.devicePixelRatio());
+        rendered.addPixmap(out);
     }
     return rendered;
 }

@@ -22,6 +22,10 @@
     <file alias="layoutSidebarRight.svg">icons/layoutSidebarRight.svg</file>
     <!-- Layout Controls：左栏显隐（对位 VSCode Codicon.layoutSidebarLeft） -->
     <file alias="layoutSidebarLeft.svg">icons/layoutSidebarLeft.svg</file>
+    <!-- Layout Controls：隐藏态（对位 VSCode Codicon.layoutSidebarLeftOff 等 *-off 变体） -->
+    <file alias="layoutSidebarLeftOff.svg">icons/layoutSidebarLeftOff.svg</file>
+    <file alias="layoutSidebarRightOff.svg">icons/layoutSidebarRightOff.svg</file>
+    <file alias="panelOff.svg">icons/panelOff.svg</file>
     <!-- Layout Controls：配置布局（对位 VSCode Codicon.layout / Configure Layout） -->
     <file alias="layoutConfigure.svg">icons/layoutConfigure.svg</file>
     <!-- 编辑器标签栏右侧：拆分（splitHorizontal）/ 更多（ellipsis），对位 VSCode codicon -->

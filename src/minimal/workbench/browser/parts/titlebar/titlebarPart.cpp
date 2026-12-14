@@ -43,21 +43,104 @@ namespace {
 // ribbon 按钮图标同样走 ThemeIcon + token：否则深色主题下图标仍是浅色主题的灰（[W5]）。
 QIcon iconFor(const QString &name) { return WorkbenchThemeService::iconFor({name}); }
 
-// VSCode Layout Controls 的四个 codicon 图元。
-// 资源已在仓库里（:/icons/layoutSidebarLeft|layoutConfigure|panel|layoutSidebarRight.svg），
-// 走 ThemeIcon 着色后交给 QToolButton 渲染，不自绘。
-// 此前是自绘版：用 mapFromGlobal 把图元框中心对齐系统按钮，图元框越出按钮边界被裁，
-// 四个按钮只剩零星边角（截图里的方块）。坐标系由控件自己算更稳。
+// VSCode Layout Controls 的四个 codicon 图元，按 16×16 逻辑网格直接绘制。
+// 走位图（QIcon / QSvgRenderer）在 1.25 缩放下会出现图元底边丢失，
+// 直接画路径可保证任意 dpr 下边框闭合。
+// 三个显隐按钮按 dock 当前状态切换「开 / 关」两套图元，
+// 语义对位 VSCode 的 layoutSidebarLeft / layoutSidebarLeftOff 这一对。
+void paintLayoutGlyph(QPainter &painter, const QRectF &rect, const QString &name, const QColor &color)
+{
+    const qreal k = rect.width() / 16.0;
+    const auto px = [&](qreal v) { return rect.left() + v * k; };
+    const auto py = [&](qreal v) { return rect.top() + v * k; };
+
+    // 外框：所有图元共用。
+    QPen frame(color);
+    frame.setWidthF(qMax(1.0, k));
+    frame.setJoinStyle(Qt::RoundJoin);
+    painter.setPen(frame);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawRoundedRect(QRectF(px(1.5), py(1.5), 13 * k, 13 * k), 1.5 * k, 1.5 * k);
+
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+
+    const bool off = name.endsWith(QLatin1String("Off"));
+    const QString base = off ? name.left(name.size() - 3) : name;
+
+    if (off)
+    {
+        // 关闭态：外框 + 区域分隔线 + 45° 斜线（VSCode codicon *Off 的形态）。
+        // 分隔线让三个关闭态彼此可区分：左栏竖分、底栏横分、右栏竖分。
+        QPen divider(color);
+        divider.setWidthF(qMax(0.8, k * 0.8));
+        painter.setPen(divider);
+        if (base == QLatin1String("layoutSidebarLeft"))
+            painter.drawLine(QPointF(px(6.5), py(3)), QPointF(px(6.5), py(13)));
+        else if (base == QLatin1String("layoutSidebarRight"))
+            painter.drawLine(QPointF(px(9.5), py(3)), QPointF(px(9.5), py(13)));
+        else if (base == QLatin1String("panel"))
+            painter.drawLine(QPointF(px(3), py(10.5)), QPointF(px(13), py(10.5)));
+
+        QPen slash(color);
+        slash.setWidthF(qMax(1.0, k));
+        painter.setPen(slash);
+        painter.drawLine(QPointF(px(3.0), py(13.0)), QPointF(px(13.0), py(3.0)));
+        return;
+    }
+
+    if (base == QLatin1String("layoutSidebarLeft"))
+        painter.drawRect(QRectF(px(3), py(3), 3.5 * k, 10 * k));
+    else if (base == QLatin1String("layoutSidebarRight"))
+        painter.drawRect(QRectF(px(9.5), py(3), 3.5 * k, 10 * k));
+    else if (base == QLatin1String("panel"))
+        painter.drawRect(QRectF(px(3), py(10.5), 10 * k, 3 * k));
+    else if (base == QLatin1String("layoutConfigure"))
+    {
+        painter.drawRect(QRectF(px(3), py(3), 3.5 * k, 10 * k));
+        painter.drawRect(QRectF(px(8.5), py(3), 5 * k, 4.5 * k));
+        painter.drawRect(QRectF(px(8.5), py(8.5), 5 * k, 4.5 * k));
+    }
+}
+
 class LayoutGlyphButton : public QToolButton
 {
 public:
-    explicit LayoutGlyphButton(const QString &iconName, QWidget *parent) : QToolButton(parent)
+    LayoutGlyphButton(const QString &onIcon, const QString &offIcon, QWidget *parent)
+        : QToolButton(parent), m_onName(onIcon), m_offName(offIcon)
     {
         setAutoRaise(true);
-        setToolButtonStyle(Qt::ToolButtonIconOnly);
-        setIconSize(QSize(16, 16));
-        setIcon(iconFor(iconName));
+        setCursor(Qt::ArrowCursor);
     }
+
+    // 关闭态图标为空表示这是瞬时按钮（如「自定义布局」），不随状态换图。
+    void setOn(bool on)
+    {
+        if (m_offName.isEmpty() || on == m_on)
+            return;
+        m_on = on;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override
+    {
+        // 先让样式画 hover / pressed / checked 背景。
+        QToolButton::paintEvent(event);
+
+        const QString &name = (m_on || m_offName.isEmpty()) ? m_onName : m_offName;
+        if (name.isEmpty())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QRectF box((width() - 16) / 2.0, (height() - 16) / 2.0, 16, 16);
+        paintLayoutGlyph(painter, box, name, WorkbenchThemeService::themeColor(QStringLiteral("foreground")));
+    }
+
+private:
+    QString m_onName;
+    QString m_offName;
+    bool m_on = true;
 };
 
 // 图库（SARibbonGalleryGroup 是 QListView）的底色吃 palette Base：不灌就会露出
@@ -277,10 +360,10 @@ void BrowserTitlebarPart::installLayoutControls()
     if (!sysbar)
         return;
 
-    // 系统按钮栏会随标题栏高度变化；按钮高度跟随它，图元尺寸由 LayoutGlyphButton 自绘、
-    // 用与系统按钮完全相同的公式（rect.center + min(w,h)*0.36 + 1px），保证 4 个布局按钮
-    // 与系统按钮中线、大小、线宽、深浅逐像素一致。标题带恢复 30px 后，系统按钮栏高度
-    // 随之等于 titleBarHeight()；qMax(20,...) 是 SARibbon sizeHint 的兜底下限。
+    // 系统按钮栏会随标题栏高度变化；标题带恢复 30px 后，系统按钮栏高度随之等于
+    // titleBarHeight()，qMax(20,...) 是 SARibbon sizeHint 的兜底下限。按钮高度**不**按它
+    // 固定：SARibbonButtonGroupWidget 是 QToolBar，只有放开高度它才会把成员撑满按钮栏，
+    // 固定高度会溢出工具栏、底部被裁掉（图元缺底边的根因之一）。
     const int barHeight = qMax(20, sysbar->windowTitleHeight());
 
     struct ControlSpec
@@ -288,26 +371,32 @@ void BrowserTitlebarPart::installLayoutControls()
         const char *partKey;
         const char *commandId;
         const char *iconName;
+        const char *iconNameOff; // 关闭态图标；空表示瞬时按钮，不随状态换图
         const char *tooltip;
     };
     // 顺序严格照 VSCode 截图 + layoutActions.ts 的 group:navigation order：
     //   Primary Side Bar → Configure Layout → Panel → Secondary Side Bar。
+    // 三个显隐按钮各带一对「开 / 关」图标，对位 VSCode 的 *Off codicon 变体。
     static const ControlSpec kSpecs[] = {
-        {"Sidebar", "workbench.action.toggleSidebarVisibility", "layoutSidebarLeft", "显示/隐藏侧边栏"},
-        {"ConfigureLayout", "workbench.action.customizeLayout", "layoutConfigure", "自定义布局..."},
-        {"Panel", "workbench.action.togglePanel", "panel", "显示/隐藏底部面板"},
-        {"AuxiliaryBar", "workbench.action.toggleAuxiliaryBar", "layoutSidebarRight", "显示/隐藏辅助栏"},
+        {"Sidebar", "workbench.action.toggleSidebarVisibility", "layoutSidebarLeft", "layoutSidebarLeftOff",
+         "显示/隐藏侧边栏"},
+        {"ConfigureLayout", "workbench.action.customizeLayout", "layoutConfigure", "", "自定义布局..."},
+        {"Panel", "workbench.action.togglePanel", "panel", "panelOff", "显示/隐藏底部面板"},
+        {"AuxiliaryBar", "workbench.action.toggleAuxiliaryBar", "layoutSidebarRight", "layoutSidebarRightOff",
+         "显示/隐藏辅助栏"},
     };
 
     for (const ControlSpec &spec : kSpecs)
     {
-        auto *button = new LayoutGlyphButton(QLatin1String(spec.iconName), sysbar);
+        auto *button = new LayoutGlyphButton(QLatin1String(spec.iconName), QLatin1String(spec.iconNameOff), sysbar);
         button->setObjectName(QStringLiteral("ps.layoutControl.%1").arg(QLatin1String(spec.partKey)));
         // tooltip 是 UTF-8 中文字面量：QLatin1String 按 Latin-1 逐字节解读会乱码（IL2LR3）。
         button->setToolTip(QString::fromUtf8(spec.tooltip));
-        // 宽度与系统按钮同口径（windowButtonWidth），高度撑满标题栏——VSCode 里布局按钮与
-        // 窗口按钮等高、同宽，只是图元不同。
-        button->setFixedSize(sysbar->windowButtonWidth(), barHeight);
+        // 宽度与系统按钮同口径（windowButtonWidth）；高度**不**固定：SARibbonButtonGroupWidget
+        // 是 QToolBar，只有放开高度它才会把成员撑满按钮栏，固定高度会溢出工具栏被裁掉。
+        button->setFixedWidth(sysbar->windowButtonWidth());
+        button->setMinimumHeight(16);
+        button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
         const QString partKey = QLatin1String(spec.partKey);
         const QString commandId = QLatin1String(spec.commandId);
         QObject::connect(button, &QToolButton::clicked, button, [this, partKey, commandId]() {
@@ -340,6 +429,9 @@ void BrowserTitlebarPart::syncLayoutControls()
         const bool visible = m_layoutVisibility ? m_layoutVisibility(it.key()) : false;
         if (button->isChecked() != visible)
             button->setChecked(visible);
+        // 按下态之外再换图：dock 可见用实心图元，隐藏用 *Off 变体。
+        // m_layoutToggles 只装本文件创建的 LayoutGlyphButton，故直接转型（无 Q_OBJECT）。
+        static_cast<LayoutGlyphButton *>(button)->setOn(visible);
     }
 }
 
