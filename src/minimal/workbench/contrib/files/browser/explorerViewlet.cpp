@@ -1,3 +1,4 @@
+#include "explorerIndentGuides.h"
 #include "platform/notification/common/notification.h"
 #include "explorerViewlet.h"
 #include "explorerFileContrib.h"
@@ -20,6 +21,7 @@
 #include <QIdentityProxyModel>
 #include <QMimeDatabase>
 #include <QMimeType>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QTreeView>
 #include <QVBoxLayout>
@@ -29,48 +31,93 @@ namespace nextpilot::plotscope::workbench::files {
 
 namespace {
 
-// 文件树缩进参考线（对位 VSCode tree.indentGuides / workbench.files 的 renderIndentGuides）。
-// 继承 QTreeView 重写 drawBranches：基类画完展开三角后，按层级在每条缩进列画一条竖线，
-// 颜色取主题 token tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）。
+// 文件树缩进参考线（对位 VSCode vs/base/browser/ui/tree/abstractTree.ts 的
+// IndentGuidesRenderer，renderIndentGuides 默认 onHover）：
+// - 悬停才显：只画悬停行祖先链上的线，离开即消失（mouse tracking + 全视口重绘）；
+// - 1px 细线：颜色取主题 token tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）；
+// - 不遮挡折叠：祖先行上通向悬停行的连接段在 twistie（展开箭头）处上下断开。
+// 段的几何裁决全部在 explorerIndentGuides.h（纯函数），本类只做 level→x 映射与落笔。
 class ExplorerTreeView final : public QTreeView
 {
 public:
-    using QTreeView::QTreeView;
+    explicit ExplorerTreeView(QWidget *parent = nullptr) : QTreeView(parent)
+    {
+        // onHover 需要无按键也收到 move 事件，否则导引线只有按下时才亮。
+        setMouseTracking(true);
+    }
 
 protected:
     void drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const override
     {
         QTreeView::drawBranches(painter, rect, index);
-        if (!index.isValid())
+        if (!index.isValid() || !m_hoverIndex.isValid())
+            return;
+
+        // 行层级（根下第一层为 0）与悬停行层级；VSCode 不画根层 guide。
+        int depth = 0;
+        for (QModelIndex p = index.parent(); p.isValid(); p = p.parent())
+            ++depth;
+        int hoverDepth = 0;
+        for (QModelIndex p = m_hoverIndex.parent(); p.isValid(); p = p.parent())
+            ++hoverDepth;
+        bool onHoverChain = false;
+        for (QModelIndex p = m_hoverIndex; p.isValid(); p = p.parent())
+        {
+            if (p == index)
+            {
+                onHoverChain = true;
+                break;
+            }
+        }
+
+        const auto segments = explorerIndentGuideSegments(depth, hoverDepth, onHoverChain, rect.height());
+        if (segments.empty())
             return;
 
         const QColor guide = WorkbenchThemeService::themeColor(QStringLiteral("tree.indentGuidesStroke"));
         if (!guide.isValid())
             return;
 
-        // depth：根下第一层为 0，不画；从第二层起每层一条竖线（VSCode 不画根层 guide）。
-        int depth = 0;
-        for (QModelIndex p = index.parent(); p.isValid(); p = p.parent())
-            ++depth;
-        if (depth <= 0)
-            return;
-
         painter->save();
         QPen pen(guide);
         pen.setWidth(1);
         painter->setPen(pen);
-        // rect 覆盖该 item 的全部祖先缩进列；每个祖先列中心画一条竖线。
-        // level 0..depth-1 对应从外到内的缩进列，与 VSCode 每层一条 guide 对齐。
+        // rect 覆盖该 item 的全部祖先缩进列；level L 的竖线画在第 L 列中心。
         const int indent = indentation();
-        for (int level = 0; level < depth; ++level)
+        for (const auto &segment : segments)
         {
-            const int gx = rect.left() + level * indent + indent / 2;
+            const int gx = rect.left() + segment.level * indent + indent / 2;
             if (gx >= rect.right())
                 break;
-            painter->drawLine(gx, rect.top(), gx, rect.bottom());
+            painter->drawLine(gx, rect.top() + segment.top, gx, rect.top() + segment.bottom);
         }
         painter->restore();
     }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        QTreeView::mouseMoveEvent(event);
+        const QModelIndex hovered = indexAt(event->position().toPoint());
+        if (m_hoverIndex == hovered)
+            return;
+        m_hoverIndex = hovered;
+        // 导引线跨行连续，悬停行变化时相邻行都要重画。
+        viewport()->update();
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        QTreeView::leaveEvent(event);
+        if (m_hoverIndex.isValid())
+        {
+            m_hoverIndex = QPersistentModelIndex();
+            viewport()->update();
+        }
+    }
+
+private:
+    // 悬停行（QPersistentModelIndex：悬停期间树刷新也不失效）。
+    QPersistentModelIndex m_hoverIndex;
 };
 
 // 文件树 Seti 图标（对位 VSCode getIconClasses → fileIconTheme 的 DecorationRole）：
