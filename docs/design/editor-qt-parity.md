@@ -21,25 +21,33 @@
 - **内核没有的能力宿主自绘**：minimap 经 `SCI_GETSTYLEDTEXT` 自绘缩略图、sticky scroll 自绘（对位基准 viewParts），语义与基准一致；
 - **承载差异如实登记**：JS RegExp→Scintilla POSIX 正则、多选区→单区间、encoding 固定 UTF-8（未接入保存编码转换——记未实现不虚标）。
 
-## 2. 差距盘点（1.148.0 vs 本仓）
+## 2. 差距盘点（2026-12-15 逐单元审计，1.148.0 vs 本仓）
 
-基准 `src/vs/editor`（生产代码 ≈725 文件）：core 35 / model 43 / languages 20 / services 34 / browser 154（widget 41）/ contrib 342 / standalone ~29。本仓 `src/minimal/editor` 现有 53 文件：
+基准 `src/vs/editor`（生产代码 ≈725 文件）：core 35 / model 43 / languages 20 / services 34 / browser 154（widget 41）/ contrib 60 单元 342 文件 / standalone ~29。本仓 `src/minimal/editor` 现有 53 文件。**Scintilla 内核承载引擎层（文本缓冲 / undo-redo / 正则查找 / lexer 高亮），不需自研；外围机制层逐单元对位。**
 
-| 本仓现有 | 对位基准 |
-| --- | --- |
-| `common/core`（position/range/selection/dimension） | `editor/common/core` 35 文件（子集，语义已对位） |
-| `common/model.h` + `ScintillaTextModel` | `editor/common/model`（内核承载 + 契约层） |
-| `common/cursor*`、`cursorMoveCommands` | `editor/common/cursor`（子集） |
-| `common/symbols`、codeLensModel、outlineModel、Builtin*Provider | `contrib/documentSymbols`、`codeLens`（按需子集） |
-| `widget/scintilla`：EditorWidget/FindWidget/Minimap/StickyScroll/Breadcrumbs/ViewModel/LexerFactory | `browser/widget` 41 + `contrib/find`、`minimap`、`stickyScroll`、`breadcrumbs` |
-| `contrib/scintilla`：Contribution + Provider | `workbench/contrib/codeEditor/browser`（注册面） |
+### 2.1 已对位（7 单元，真实功能）
 
-**结构性空缺**（基准有、本仓无）：suggest/hover/goto-definition/rename、folding、bracket matching（高亮有色化已起步）、inlay hints、diff editor、multi-cursor、snippet、format on type、parameter hints、content widgets/zone widgets 通用设施、`common/services` 服务层（model service/language feature service 等对位）。
+find（`ScintillaFindWidget`，四开关对位）、documentSymbols/outline（`outlineModel` + `BuiltinDocumentSymbolProviders`）、codeLens（`codeLensModel` + `BuiltinCodeLensProvider`）、stickyScroll（`StickyScrollWidget`）、breadcrumbs（`BreadcrumbsWidget`/Picker）、tokenization（`languages/supports` 子集 + `LineSymbolScanner`）、core/cursor 子集（position/range/selection/dimension/`cursorMoveCommands`）。
+
+### 2.2 缺项（≈54/60 单元，四档）
+
+| 档 | 单元数 | 内容（括号为基准文件数） | ≈文件数 |
+| --- | ---: | --- | ---: |
+| **C1 产品需要，应排期** | 23 | folding(13)、hover(26)、suggest(24)、codeAction(12)、gotoSymbol(10)、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation(5)、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2)、links(2)、linkedEditing(2)、bracketMatching 补全（现仅 bracketColorization 着色）、zoneWidget(1)+peekView(1)（浮层设施）、clipboard 对位补全(1) | ~145 |
+| **C2 按需/低优先** | 26 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、contextmenu(1)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1) | ~73 |
+| **C3 大型独立工程** | 3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23) | ~97 |
+| **C4 载体差异不适用** | 2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层) | 3 |
+
+### 2.3 非 contrib 层结构性缺口
+
+- `common/services`：基准 34 文件，本仓仅 `resolverService.h` 1 个——model service / language service / marker service 等全缺；
+- `browser/services`：基准 9 文件，本仓仅 `contribution.h` 1 个——codeEditorService 等缺；
+- `common/languages`：基准 20 文件，本仓 `languageService` + supports 子集。
 
 ## 3. 分期路线（ contrib 逐个移植，同 driver 模式）
 
 - **E0 契约补全（无 GUI，可随时开工）**：`common/services`（34 对位：model service、language service、resolver 等）+ `common/core` 补差集。headless 单测逐字断言。
-- **E1 contrib 铺开**：按产品优先级逐个移植，单元独立、验收独立：folding → goto-definition → bracket matching 补全 → hover → suggest → rename。每个单元：同名同路径 + ctest + `--shot` 截图回归（复用 `--shot`/`BrowserWindowDriver`）。
+- **E1 contrib 铺开（C1 档 ~145 文件，23 单元）**：按依赖序逐个移植，单元独立、验收独立：zoneWidget/peekView（浮层设施，多单元的地基）→ folding → gotoSymbol/gotoError → bracketMatching 补全 → linesOperations/wordOperations/cursorUndo/comment/indentation/format（纯消息级，量小先行）→ hover → parameterHints → suggest → rename → codeAction → links/linkedEditing → quickAccess。每个单元：同名同路径 + ctest + `--shot` 截图回归（复用 `--shot`/`BrowserWindowDriver`）。
 - **E2 diff editor**：Scintilla 双窗格承载基准 `diffEditor`（对位 `contrib/diffEditor`），依赖 E1 的选区/滚动机制成熟。
 - **E3 语言生态**：Lexilla lexer 覆盖面扩展 + `common/languages` 契约对位（20），随产品语言需要拉起。
 
