@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
@@ -120,6 +121,75 @@ class LazyLoadTest(unittest.TestCase):
             [sys.executable, str(SETUP / "setup.py"), "--help"], capture_output=True, text=True, timeout=30
         )
         self.assertEqual(r.returncode, 0)
+
+
+class CcacheConfTest(unittest.TestCase):
+    """ccache.conf 平台化模板与迁移规则（IL2L1I：depend_mode 不得无条件下发 MSVC）。"""
+
+    def setUp(self):
+        # write_conf 经 EnvPathLayout 读 CCACHE_DIR；钉到临时目录，不碰用户真实缓存
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_env = os.environ.get("CCACHE_DIR")
+        os.environ["CCACHE_DIR"] = self._tmp.name
+        self.addCleanup(self._cleanup_env)
+
+    def _cleanup_env(self):
+        if self._old_env is None:
+            os.environ.pop("CCACHE_DIR", None)
+        else:
+            os.environ["CCACHE_DIR"] = self._old_env
+        self._tmp.cleanup()
+
+    def _conf_path(self) -> Path:
+        layout = ps.EnvPathLayout(Path(tempfile.gettempdir()))
+        return layout.ccache_conf_dir / "ccache.conf"
+
+    def test_conf_body_posix_keeps_depend_mode_true(self):
+        body = ps.CcacheTool.conf_body(False)
+        self.assertIn("depend_mode = true", body)
+        self.assertNotIn("depend_mode = false", body)
+
+    def test_conf_body_windows_disables_depend_mode(self):
+        body = ps.CcacheTool.conf_body(True)
+        self.assertIn("depend_mode = false", body)
+        self.assertNotIn("depend_mode = true", body)
+
+    def test_windows_template_disables_depend_mode(self):
+        # IL2L1I 核心断言：MSVC 下模板必须显式关掉 depend_mode
+        conf = ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=True)
+        text = conf.read_text(encoding="utf-8")
+        self.assertIn("depend_mode = false", text)
+        self.assertNotIn("depend_mode = true", text)
+
+    def test_posix_template_keeps_depend_mode_true(self):
+        conf = ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=False)
+        text = conf.read_text(encoding="utf-8")
+        self.assertIn("depend_mode = true", text)
+
+    def test_legacy_template_is_migrated_on_windows(self):
+        # 旧模板产物 ≠ 手工定制：必须自动迁移到平台化新模板，否则老机器永不升级
+        conf = self._conf_path()
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text(ps.CcacheTool.CONF_BODY_LEGACY, encoding="utf-8")
+        ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=True)
+        text = conf.read_text(encoding="utf-8")
+        self.assertIn("depend_mode = false", text)
+        self.assertNotIn("depend_mode = true", text)
+
+    def test_custom_conf_is_preserved(self):
+        # 与两代模板都不同 → 手工定制，保留不动（既有保护语义）
+        conf = self._conf_path()
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text("max_size = 99G\n", encoding="utf-8")
+        ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=True)
+        self.assertEqual(conf.read_text(encoding="utf-8"), "max_size = 99G\n")
+
+    def test_idempotent_write(self):
+        # 与目标模板一致 → 不动（重复执行幂等）
+        conf = ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=False)
+        before = conf.read_text(encoding="utf-8")
+        ps.CcacheTool.write_conf(Path(tempfile.gettempdir()), is_windows=False)
+        self.assertEqual(conf.read_text(encoding="utf-8"), before)
 
 
 if __name__ == "__main__":

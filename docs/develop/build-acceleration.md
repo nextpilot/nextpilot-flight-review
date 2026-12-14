@@ -103,18 +103,24 @@ ccache 的配置**不要堆在 shell 环境变量里**。环境变量优先级�
 “这次构建”，会检查解析出的 `CCACHE_DIR` 是否存在且可写、`CCACHE_DISABLE` 是否关闭，并用生成器最终
 选中的编译器实编两次验证命中；Linux 本地 `PS_REQUIRE_CCACHE` 默认 ON，不通过直接失败。
 
-内核写的 `ccache.conf`（`install` 时确保它存在）：
+内核写的 `ccache.conf`（`install` 时确保它存在；**`depend_mode` 按平台区分，IL2L1I**）：
 
 ```ini
 max_size = 5G
-depend_mode = true    # 用编译器 -MD 依赖信息判命中，跳过完整预处理
+# POSIX（GCC/Clang）——CMake 默认给 CXX 加 -MD -MT，编译器把依赖写进 .d：
+depend_mode = true    # 用编译器依赖信息判命中，跳过完整预处理
+# Windows/MSVC——依赖信息走 /showIncludes（stdout 文本），不是 -MD/.d：
+depend_mode = false   # 实测 direct hit 可能不回放包含链，Ninja depfile 缺头文件依赖
 hash_dir = false      # 工作目录不进哈希（本项目不用 __FILE__，无正确性风险）
 sloppiness = pch_defines,time_macros
 ```
 
-**为什么 `depend_mode` 值得开**：8 文件最小工程实测，二次全命中从 90ms 降到
-65ms（命中判断不再跑完整预处理）；GCC 支持，CMake 默认给 CXX 加 `-MD -MT`，
-无需额外参数。
+**为什么 `depend_mode` 按平台区分**：POSIX 下它是纯收益（8 文件最小工程实测，
+二次全命中从 90ms 降到 65ms，命中判断不再跑完整预处理）。但 MSVC 的依赖信息
+走 `/showIncludes`（stdout 文本解析）而非 `-MD/.d`，实测 ccache direct hit 命中时
+可能不回放包含链，CMake/Ninja 的头文件依赖缺项——**改接口头文件不触发重编，
+陈旧 TU 虚表槽位错位直接崩溃**（IL2K1T，见下文变体二）。正确性优先于命中速度，
+Windows 下显式关闭；老机器上按旧模板生成的 conf 会被 `write_conf` 自动迁移。
 
 **为什么 `base_dir` 不进 conf**：它与 checkout 的绝对路径绑定，写死在
 `$CCACHE_DIR/ccache.conf`（本地、跨仓库共享）会串味。放进 preset 用 `${sourceDir}`
@@ -324,15 +330,19 @@ cmake --preset default && cmake --build --preset default
 
 现象特征（与字段错位变体一致）：
 
-| 现象                                                              | 干净重建后         |
-| ----------------------------------------------------------------- | ------------------ |
-| 双击**任意**文件（含本不该崩的 `.txt`）1~2s 内进程消失，`0xc0000005` | 全部正常           |
-| 故障地址恒定 `exe+0x1d4124`                                       | 不再出现           |
-| Windows 本地陈旧 `build-local` 崩；CI / Linux 干净构建 40 次压力跑零崩溃 | 一致通过           |
+| 现象                                                                     | 干净重建后 |
+| ------------------------------------------------------------------------ | ---------- |
+| 双击**任意**文件（含本不该崩的 `.txt`）1~2s 内进程消失，`0xc0000005`     | 全部正常   |
+| 故障地址恒定 `exe+0x1d4124`                                              | 不再出现   |
+| Windows 本地陈旧 `build-local` 崩；CI / Linux 干净构建 40 次压力跑零崩溃 | 一致通过   |
 
 为什么头的改动没触发重编：本机 `ccache` 包装 `cl.exe`，direct hit 命中时不重新产出
 `/showIncludes` 的包含链，CMake/Ninja 的头文件依赖因此缺项，`ninja -n` 显示"无需重编"，
 旧 TU 就被一直复用。这是**构建缓存与本仓增量依赖的耦合**，不是 openEditor 的代码缺陷。
+
+配置层根治（issue IL2L1I）：`tools/setup/setup.py` 的 ccache 模板已按平台拆分——
+Windows/MSVC 下显式 `depend_mode = false`（正确性优先于命中速度），POSIX 保持 `true`；
+老机器上按旧模板生成的 conf 属模板产物，`write_conf` 会自动迁移，真手工定制仍保留。
 
 取证与处置（issue IL2K1T §⑤）：
 

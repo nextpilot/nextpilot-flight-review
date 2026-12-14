@@ -1413,13 +1413,27 @@ class CcacheTool(ToolBase):
 
     # ccache 的纯策略正文。用户可能手工改过（比如调 max_size），所以只有"内容与模板一致"
     # 时才重写；改过就保留，绝不静默覆盖。
-    CONF_BODY = (
+    # depend_mode 按平台区分（IL2L1I）：MSVC 的依赖信息走 /showIncludes（stdout 文本），
+    # 不是 GCC 的 -MD/.d；实测 direct hit 可能不回放包含链，Ninja depfile 缺头文件依赖，
+    # 改接口头文件不触发重编 → 陈旧 TU 虚表槽位错位崩溃（IL2K1T）。正确性优先于命中速度。
+    _CONF_COMMON_HEAD = (
         "# 由 tools/setup/setup.py 生成；纯策略，与路径无关。\n"
         "# 改这里对命令行 / IDE / CI 同时生效（不要用 shell export 覆盖）。\n"
         "max_size = 5G\n"
+    )
+    _CONF_DEPEND_GCC = (
         "# depend mode：用编译器 -MD 依赖信息判命中，跳过完整预处理（实测命中路径 90ms→65ms）。\n"
         "# GCC 支持；CMake 默认给 CXX 加 -MD -MT，无需额外参数。\n"
         "depend_mode = true\n"
+    )
+    _CONF_DEPEND_MSVC = (
+        "# depend mode：MSVC 依赖信息走 /showIncludes（stdout 文本），不是 GCC 的 -MD/.d；\n"
+        "# 实测该组合下 direct hit 可能不回放包含链：Ninja depfile 缺头文件依赖，\n"
+        "# 改接口头文件不触发重编 → 陈旧 TU 虚表槽位错位崩溃（IL2K1T）。\n"
+        "# 正确性优先于命中速度，Windows/MSVC 下显式关闭。\n"
+        "depend_mode = false\n"
+    )
+    _CONF_COMMON_TAIL = (
         "# hash_dir=false：工作目录不进哈希。仅当源码用相对路径的 __FILE__ 时才有意义，\n"
         "# 本项目不用 __FILE__（已核查），设为 false 可让不同 CWD 的构建共享缓存。\n"
         "hash_dir = false\n"
@@ -1430,21 +1444,41 @@ class CcacheTool(ToolBase):
         "compression = true\n"
         "compression_level = 5\n"
     )
+    # 平台化前的旧模板。已按它落盘的 conf 属于模板产物而非手工定制，
+    # write_conf 据此自动迁移到新模板（否则老机器永远停在 depend_mode=true）。
+    CONF_BODY_LEGACY = _CONF_COMMON_HEAD + _CONF_DEPEND_GCC + _CONF_COMMON_TAIL
 
     @staticmethod
-    def write_conf(root: Path) -> Path:
+    def conf_body(is_windows: bool) -> str:
+        """按平台返回 ccache.conf 模板正文。is_windows 显式传参以便单测覆盖两分支。"""
+        depend = CcacheTool._CONF_DEPEND_MSVC if is_windows else CcacheTool._CONF_DEPEND_GCC
+        return CcacheTool._CONF_COMMON_HEAD + depend + CcacheTool._CONF_COMMON_TAIL
+
+    @staticmethod
+    def write_conf(root: Path, is_windows: bool | None = None) -> Path:
         """把纯策略写进 $CCACHE_DIR/ccache.conf（与路径无关、持久、所有入口共享）。
         与 shell 环境变量的分工：conf 承载 max_size/depend_mode/hash_dir/sloppiness 纯策略，
-        shell 只暴露 CCACHE_DIR 物理位置；conf 优先级低于环境变量，shell 里绝不能 export 策略。"""
+        shell 只暴露 CCACHE_DIR 物理位置；conf 优先级低于环境变量，shell 里绝不能 export 策略。
+        is_windows 缺省取运行平台；测试显式传入以覆盖两分支。
+        迁移规则：与目标模板一致 → 不动；与旧模板（CONF_BODY_LEGACY）一致 → 视为模板
+        产物，重写为当前平台模板；与两代模板都不同 → 手工定制，保留不动。"""
+        if is_windows is None:
+            is_windows = PLATFORM.is_windows
+        target = CcacheTool.conf_body(is_windows)
         d = EnvPathLayout(root).ccache_conf_dir
         conf = d / "ccache.conf"
         d.mkdir(parents=True, exist_ok=True)
         if conf.is_file():
             old = conf.read_text(encoding="utf-8", errors="ignore")
-            if old.strip() != CcacheTool.CONF_BODY.strip():
-                Utils.log(f"保留已有 ccache 策略（与模板不同，视为手工定制）：{conf}")
+            if old.strip() == target.strip():
                 return conf
-        conf.write_text(CcacheTool.CONF_BODY, encoding="utf-8")
+            if old.strip() == CcacheTool.CONF_BODY_LEGACY.strip():
+                conf.write_text(target, encoding="utf-8")
+                Utils.log(f"ccache 策略随模板升级迁移（depend_mode 已平台化，IL2L1I）：{conf}")
+                return conf
+            Utils.log(f"保留已有 ccache 策略（与模板不同，视为手工定制）：{conf}")
+            return conf
+        conf.write_text(target, encoding="utf-8")
         Utils.log(f"已写入 ccache 策略 {conf}")
         return conf
 
