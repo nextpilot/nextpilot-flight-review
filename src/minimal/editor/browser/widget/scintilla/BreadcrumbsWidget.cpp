@@ -3,9 +3,11 @@
 #include "base/common/themables.h"
 #include "platform/theme/common/themeService.h"
 
+#include <QContextMenuEvent>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QMenu>
 #include <QPushButton>
 #include <QSizePolicy>
 
@@ -21,6 +23,14 @@ BreadcrumbsWidget::BreadcrumbsWidget(QWidget *parent) : QWidget(parent)
     m_layout->setSpacing(2);
     m_layout->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     hide();
+}
+
+void BreadcrumbsWidget::contextMenuEvent(QContextMenuEvent *event)
+{
+    QMenu menu(this);
+    QAction *copy = menu.addAction(QStringLiteral("复制符号路径"));
+    if (menu.exec(event->globalPos()) == copy)
+        emit copyPathRequested();
 }
 
 void BreadcrumbsWidget::clearSegments()

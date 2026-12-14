@@ -5,6 +5,7 @@
 #include "base/common/uri.h"
 #include "editor/common/languageService.h"
 #include "platform/files/common/files.h"
+#include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick 走 quickAccess
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
 #include "platform/configuration/common/configuration.h" // IConfigurationService.reloadConfiguration（settings.json 保存后刷新）
@@ -242,9 +243,10 @@ ScintillaEditorProvider::ScintillaEditorProvider(workbench::IThemeService *theme
                                                  workbench::IDebugService *debug, files::IFileService *fileService,
                                                  workbench::ILanguageService *languages,
                                                  workbench::IConfigurationService *configuration,
-                                                 std::function<void(const QPoint &screenPos)> contextMenuHandler)
+                                                 std::function<void(const QPoint &screenPos)> contextMenuHandler,
+                                                 quickinput::IQuickInputService *quickInput)
     : m_theme(theme), m_statusbar(statusbar), m_debug(debug), m_fileService(fileService), m_languages(languages),
-      m_configuration(configuration), m_contextMenuHandler(std::move(contextMenuHandler))
+      m_configuration(configuration), m_contextMenuHandler(std::move(contextMenuHandler)), m_quickInput(quickInput)
 {
     // 跨视图同步防抖（对位基准 TextFileWorkingCopy）：连续输入只对齐一次，避免逐键 O(N) 拷贝。
     m_syncTimer.setSingleShot(true);
@@ -307,6 +309,26 @@ QWidget *ScintillaEditorProvider::createView(const std::shared_ptr<workbench::Ed
     // 对位 VSCode editor.onContextMenu：把工作台注入的右键 handler 下发到每个视图，
     // 正文右键按 MenuId.EditorContext 弹菜单（与旧 TextEditorProvider 下发 handler 同构）。
     editor->setContextMenuHandler(m_contextMenuHandler);
+    // 对位 VSCode breadcrumbs.useQuickPick=true：装配层注入 IQuickInputService，editor 用它弹 quickAccess。
+    if (m_quickInput)
+    {
+        quickinput::IQuickInputService *quickInput = m_quickInput;
+        editor->setBreadcrumbQuickPickHandler([quickInput](const QStringList &labels, std::function<void(int)> onPick) {
+            std::vector<quickinput::QuickPickInput> picks;
+            for (int i = 0; i < labels.size(); ++i)
+            {
+                quickinput::IQuickPickItem item;
+                item.id = QString::number(i);
+                item.label = labels[i];
+                picks.push_back(std::move(item));
+            }
+            quickinput::IQuickInputService::PickOptions options;
+            options.placeHolder = QStringLiteral("选择符号");
+            const auto chosen = quickInput->pick(picks, options);
+            const int index = chosen.empty() ? -1 : chosen.front().id.toInt();
+            onPick(index);
+        });
+    }
     // 对位 VSCode BreakpointEditorContribution 注入 IDebugService：断点 decoration 由 DebugModel 驱动。
     editor->setDebugService(m_debug);
     // 对位 VSCode TextFileEditor：外部变更监听经 IFileService.watch/onDidFilesChange（老自管 watcher 退役）。

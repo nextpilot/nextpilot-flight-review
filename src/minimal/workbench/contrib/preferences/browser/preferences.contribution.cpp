@@ -355,7 +355,8 @@ IExtensionContributions settingsContributes()
         IConfigurationPropertySchema showEditorType;
         showEditorType.key = QStringLiteral("breadcrumbs.showEditorType");
         showEditorType.type = QStringLiteral("boolean");
-        showEditorType.defaultValue = false;
+        // 默认值对位基准 breadcrumbs.ts:211（true）；本仓无多编辑器切换，行为仍固定不显示下拉。
+        showEditorType.defaultValue = true;
         showEditorType.scope = QStringLiteral("window");
         showEditorType.description = QStringLiteral("控制是否显示切换打开当前文件的编辑器类型的下拉。");
         node.properties.append(showEditorType);

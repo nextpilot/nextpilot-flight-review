@@ -19,6 +19,9 @@ class IConfigurationService;
 namespace nextpilot::plotscope::files {
 class IFileService;
 }
+namespace nextpilot::plotscope::quickinput {
+class IQuickInputService;
+}
 
 namespace nextpilot::plotscope::scintillaeditor {
 
@@ -37,7 +40,8 @@ public:
                                      nextpilot::plotscope::files::IFileService *fileService = nullptr,
                                      nextpilot::plotscope::workbench::ILanguageService *languages = nullptr,
                                      nextpilot::plotscope::workbench::IConfigurationService *configuration = nullptr,
-                                     std::function<void(const QPoint &screenPos)> contextMenuHandler = {});
+                                     std::function<void(const QPoint &screenPos)> contextMenuHandler = {},
+                                     nextpilot::plotscope::quickinput::IQuickInputService *quickInput = nullptr);
 
     bool canOpen(const nextpilot::plotscope::workbench::IResourceEditorInput &ref) const override;
     QWidget *createEditor(const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent) override;
@@ -77,6 +81,8 @@ private:
     nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
     // 编辑区右键落点（对位 VSCode editor.onContextMenu → EditorContext）：createView 下发各 widget。
     std::function<void(const QPoint &screenPos)> m_contextMenuHandler;
+    // quickAccess 服务（对位 VSCode breadcrumbs.useQuickPick=true 走 quickAccess）：createView 注入 handler。
+    nextpilot::plotscope::quickinput::IQuickInputService *m_quickInput = nullptr;
     // 资源键（resource + mime）→ 共享输入 + 视图（同资源多组视图共用一份模型）。
     QHash<QString, std::shared_ptr<nextpilot::plotscope::workbench::EditorInput>> m_inputs;
     QHash<QString, QList<QPointer<ScintillaEditorWidget>>> m_widgets;

@@ -8,6 +8,7 @@
 #include "platform/contextview/common/contextView.h" // IContextMenuMenuDelegate / Extensions::ContextMenuService
 #include "platform/configuration/common/configurationService.h"
 #include "platform/files/common/files.h"
+#include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick → quickAccess
 #include "editor/common/languageService.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"
@@ -160,8 +161,11 @@ ScintillaEditorContribution::ScintillaEditorContribution(
             ctxMenuSvc->showContextMenu(delegate);
         };
     }
+    // 对位 VSCode breadcrumbs.useQuickPick=true：quickAccess 服务注入 provider，后者下发各视图。
+    auto *quickInput = accessor.get(quickinput::Extensions::QuickInputService);
     m_provider = std::make_unique<ScintillaEditorProvider>(theme, m_statusbar, debug, accessor.get(files::kFileService),
-                                                           m_languages, configuration, std::move(contextMenuHandler));
+                                                           m_languages, configuration, std::move(contextMenuHandler),
+                                                           quickInput);
     m_registration = m_registry->registerEditor(editor, m_provider.get());
 
     // 对位 VSCode `editor.action.toggleWordWrap`（workbench/contrib/codeEditor/browser/toggleWordWrap.ts:55）：

@@ -2,6 +2,7 @@
 #include "ScintillaEditorContribution.h"
 #include "ScintillaEditorProvider.h"
 #include "ScintillaEditorWidget.h"
+#include "BreadcrumbsPickerWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/common/editorCommon.h"
@@ -1339,6 +1340,12 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     CHECK(breadcrumbSymbolIconId(SymbolKind::Class) == QStringLiteral("symbolClass"));
     CHECK(breadcrumbSymbolIconId(SymbolKind::Function) == QStringLiteral("symbolMethod"));
     CHECK(breadcrumbSymbolIconId(SymbolKind::Number) == QStringLiteral("symbolNumeric"));
+    // 基准 symbolModule/Package/Namespace/Object 共用 0xea8b 字形（非 symbolMisc 0xeb63）。
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Module) == QStringLiteral("symbolModule"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Package) == QStringLiteral("symbolModule"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Namespace) == QStringLiteral("symbolModule"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Object) == QStringLiteral("symbolModule"));
+    CHECK(breadcrumbSymbolIconId(SymbolKind::Module) != QStringLiteral("symbolMisc"));
     // 26 项配置名一一对应。
     CHECK(breadcrumbKindConfigName(SymbolKind::File) == QStringLiteral("showFiles"));
     CHECK(breadcrumbKindConfigName(SymbolKind::TypeParameter) == QStringLiteral("showTypeParameters"));
@@ -1542,4 +1549,74 @@ TEST_CASE("scintilla editor: code lens annotation real data")
     QByteArray buf3(512, '\0');
     const auto len3 = editor.send(SCI_ANNOTATIONGETTEXT, 0, reinterpret_cast<sptr_t>(buf3.data()));
     CHECK(len3 > 0);
+}
+
+TEST_CASE("scintilla editor: breadcrumb picker 排序与点击 reveal")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    using namespace nextpilot::plotscope::scintillaeditor;
+
+    // 根 Outer 带两个子符号：zeta(行9, Function) 与 alpha(行3, Class)。
+    BreadcrumbSymbol root;
+    root.name = QStringLiteral("Outer");
+    root.kind = ::nextpilot::plotscope::editor::SymbolKind::Class;
+    root.line = 1;
+    BreadcrumbSymbol zeta;
+    zeta.name = QStringLiteral("zeta");
+    zeta.kind = ::nextpilot::plotscope::editor::SymbolKind::Function;
+    zeta.line = 9;
+    BreadcrumbSymbol alpha;
+    alpha.name = QStringLiteral("alpha");
+    alpha.kind = ::nextpilot::plotscope::editor::SymbolKind::Class;
+    alpha.line = 3;
+    root.children = {zeta, alpha};
+
+    // position：按行序 alpha(3) → zeta(9)。
+    {
+        BreadcrumbsPickerWidget picker;
+        picker.setInput(root, QStringLiteral("position"));
+        REQUIRE(picker.topLevelItemCount() == 2);
+        CHECK(picker.topLevelItem(0)->text(0) == QStringLiteral("alpha"));
+        CHECK(picker.topLevelItem(1)->text(0) == QStringLiteral("zeta"));
+    }
+    // name：按名称序 alpha → zeta。
+    {
+        BreadcrumbsPickerWidget picker;
+        picker.setInput(root, QStringLiteral("name"));
+        REQUIRE(picker.topLevelItemCount() == 2);
+        CHECK(picker.topLevelItem(0)->text(0) == QStringLiteral("alpha"));
+        CHECK(picker.topLevelItem(1)->text(0) == QStringLiteral("zeta"));
+    }
+    // type：按 kind 序 Class(alpha) → Function(zeta)，与 position 一致（本样例）。
+    {
+        BreadcrumbsPickerWidget picker;
+        picker.setInput(root, QStringLiteral("type"));
+        REQUIRE(picker.topLevelItemCount() == 2);
+        CHECK(picker.topLevelItem(0)->text(0) == QStringLiteral("alpha"));
+    }
+    // 点击候选项 → picked(line) 信号（对位 VSCode tree.onDidOpen）：审计要求补的鼠标点击接线。
+    // 用堆对象（产品实际分配方式）：WA_DeleteOnClose 与 closeSafely 的延迟 delete 在堆对象上安全。
+    {
+        auto *picker = new BreadcrumbsPickerWidget();
+        picker->setInput(root, QStringLiteral("position"));
+        REQUIRE(picker->topLevelItemCount() == 2);
+        int pickedLine = -1;
+        QObject::connect(picker, &BreadcrumbsPickerWidget::picked, picker, [&](int line) { pickedLine = line; });
+        // 直接发 itemClicked（等价于用户单击），验证接线与携带行号。
+        Q_EMIT picker->itemClicked(picker->topLevelItem(0), 0);
+        CHECK(pickedLine == 3); // alpha 在行 3
+    }
+    // 叶子符号（无 children）：setInput 后 topLevelItemCount==0，不弹（上层对位直接 reveal）。
+    {
+        BreadcrumbSymbol leaf;
+        leaf.name = QStringLiteral("solo");
+        leaf.line = 5;
+        BreadcrumbsPickerWidget picker;
+        picker.setInput(leaf, QStringLiteral("position"));
+        CHECK(picker.topLevelItemCount() == 0);
+    }
 }

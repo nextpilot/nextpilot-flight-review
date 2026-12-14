@@ -32,6 +32,11 @@ public:
 signals:
     // 某段被点击：kindIndex 为符号链下标，file=true 表示文件段；pos 为段全局坐标，供上层定位弹层。
     void segmentPicked(int kindIndex, bool file, const QPoint &pos);
+    // 右键"复制符号路径"：对位 VSCode breadcrumbs.copyPath（用 symbolPathSeparator 拼接）。
+    void copyPathRequested();
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void clearSegments();

@@ -172,6 +172,8 @@ public:
         return m_breadcrumbKindConfig.value(configName, true);
     }
     QString breadcrumbSymbolPathSeparator() const { return m_breadcrumbSymbolPathSeparator; }
+    // 对位 VSCode breadcrumbs.copyPath：用 symbolPathSeparator 拼接当前路径写入剪贴板。
+    void copyBreadcrumbPath();
     // 光标/内容变化后重算符号路径。
     void refreshBreadcrumbs();
 

@@ -3,7 +3,6 @@
 #include "breadcrumbModel.h"
 
 #include <QList>
-#include <QPointer>
 #include <QTreeWidget>
 
 namespace nextpilot::plotscope::scintillaeditor {
@@ -27,8 +26,8 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    void activateCurrent();
-    QPointer<QWidget> m_anchor;
+    void activate(QTreeWidgetItem *item);
+    void closeSafely();
 };
 
 } // namespace nextpilot::plotscope::scintillaeditor

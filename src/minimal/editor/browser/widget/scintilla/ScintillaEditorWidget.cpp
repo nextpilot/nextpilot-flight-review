@@ -16,9 +16,11 @@
 #include "workbench/contrib/debug/common/debugModel.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 
+#include <QClipboard>
 #include <QColor>
 #include <QContextMenuEvent>
 #include <QFile>
+#include <QGuiApplication>
 #include <QFileSystemWatcher>
 #include <QFileInfo>
 #include <QKeyEvent>
@@ -1854,6 +1856,7 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
         m_breadcrumbs = new BreadcrumbsWidget(this);
         m_breadcrumbs->setGeometry(0, 0, width(), 24);
         connect(m_breadcrumbs, &BreadcrumbsWidget::segmentPicked, this, &ScintillaEditorWidget::onBreadcrumbPicked);
+        connect(m_breadcrumbs, &BreadcrumbsWidget::copyPathRequested, this, &ScintillaEditorWidget::copyBreadcrumbPath);
     }
     // 对位 breadcrumbs.filePath / symbolPath：off 隐藏该段，last 只保留末段。
     const QString fileName =
@@ -1929,6 +1932,22 @@ void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const Q
         m_breadcrumbPicker->show();
         m_breadcrumbPicker->setFocus();
     }
+}
+
+void ScintillaEditorWidget::copyBreadcrumbPath()
+{
+    // 对位 VSCode breadcrumbsControl.ts:1191 copyPath：labels.join(symbolPathSeparator) → clipboard。
+    if (!m_breadcrumbs)
+        return;
+    QStringList labels;
+    const QString file = m_breadcrumbs->fileName();
+    if (!file.isEmpty())
+        labels.append(file);
+    for (const BreadcrumbSymbol &symbol : m_breadcrumbs->symbols())
+        labels.append(symbol.name);
+    if (labels.isEmpty())
+        return;
+    QGuiApplication::clipboard()->setText(labels.join(m_breadcrumbSymbolPathSeparator));
 }
 
 void ScintillaEditorWidget::applyCodeLensConfig()

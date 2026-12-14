@@ -63,10 +63,12 @@ inline QString breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind
     switch (kind)
     {
         case SymbolKind::File: return QStringLiteral("symbolFile");
+        // 基准 Codicon.symbolModule/Package/Namespace/Object 同为字形 0xea8b（字体 glyph 名
+        // symbol-namespace），不是 symbolMisc(0xeb63，个人像字形)。
         case SymbolKind::Module:
         case SymbolKind::Package:
         case SymbolKind::Namespace:
-        case SymbolKind::Object: return QStringLiteral("symbolMisc");
+        case SymbolKind::Object: return QStringLiteral("symbolModule");
         case SymbolKind::Class: return QStringLiteral("symbolClass");
         case SymbolKind::Method:
         case SymbolKind::Function:
