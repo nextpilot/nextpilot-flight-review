@@ -9,3 +9,4 @@
 - [画布 Overlay 契约](plot-overlay-contract.md)：绘制分层、脏标记与性能不变量。
 - [绘图后端对比](plot-backends-benchmark.md)：自绘、QCustomPlot、Qwt 等方案的性能与功能结论。
 - [data-workbench Ribbon/ADS 学习](data-workbench-ribbon-ads-study.md)：SARibbon 作者对 Ribbon 风格/图标/分区与 ADS 中央区/停靠/嵌套的实践范式，及与本项目的对照。
+- [Editor 本体路线](editor-qt-parity.md)：Scintilla 承载决策、对位口径与分期路线。
