@@ -900,11 +900,12 @@ QString buildHelpMessage(const QString &productName, const QString &executableNa
                 subcommands.emplace_back(key, *entry.subcommand.description);
             continue;
         }
-        if (!entry.option.description || !entry.option.cat)
+        if (!entry.option.description || !entry.option.cat.has_value())
             continue;
+        const char catKey = *entry.option.cat;
         for (auto &cat : categories)
         {
-            if (cat.key == entry.option.cat.value())
+            if (cat.key == catKey)
             {
                 cat.entries.emplace_back(key, entry.option);
                 break;
