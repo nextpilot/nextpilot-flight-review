@@ -112,6 +112,7 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/preferences/browser/settingsWidgets.h
     ../contrib/preferences/browser/settingsEditor2.cpp
     ../contrib/preferences/browser/settingsEditor2.h
+    ../contrib/preferences/browser/settingsEditor2Input.h
     ../contrib/preferences/browser/preferences.contribution.cpp
     ../contrib/preferences/browser/preferences.contribution.h
     # --- 内置 File Explorer（VSCode workbench/contrib/files 对位）---

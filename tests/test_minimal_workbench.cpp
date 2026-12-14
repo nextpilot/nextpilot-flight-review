@@ -10,6 +10,7 @@
 #include "platform/configuration/common/configurationService.h"
 #include "platform/configuration/common/configurationRegistry.h" // E9：ConfigurationScope 7 值契约
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
+#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 #include "base/common/fuzzyScorer.h"
 #include "workbench/common/views.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
@@ -230,13 +231,14 @@ TEST_CASE("test minimal workbench")
         QString error;
         CHECK(window->invokeCommand(QStringLiteral("workbench.action.openSettings"), &error));
 
-        IResourceEditorInput ref{QStringLiteral("settings:"), QStringLiteral("application/json"),
-                                 QStringLiteral("设置")};
-        auto *page = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
+        // 设置页统一经独立输入类 SettingsEditor2Input 打开（对位基准 openSettings2 传 typed input）。
+        auto settingsInput = std::make_shared<settings::SettingsEditor2Input>();
+        auto *page = window->editorService()->openEditor(settingsInput);
         CHECK(page != nullptr);
-        CHECK(page == gearPage);
-        auto *pageAgain = window->editorService()->openEditor(QStringLiteral("workbench.editor.settings2"), ref);
-        CHECK(pageAgain == page); // 同一 IResourceEditorInput 必须复用页签，不新建
+        CHECK(page == gearPage); // typed input 与齿轮命令路径共用同一资源键，复用页签
+        auto settingsInputAgain = std::make_shared<settings::SettingsEditor2Input>();
+        auto *pageAgain = window->editorService()->openEditor(settingsInputAgain);
+        CHECK(pageAgain == page); // 同类输入（matches 单例语义）必须复用页签，不新建
 
         settings::SettingsEditorWidget *editor = nullptr;
         editor = qobject_cast<settings::SettingsEditorWidget *>(page);

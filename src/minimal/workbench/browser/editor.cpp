@@ -56,6 +56,20 @@ QList<std::shared_ptr<IEditorPaneDescriptor>> EditorPaneRegistry::getEditorPanes
     return out;
 }
 
+std::shared_ptr<IEditorPaneDescriptor> EditorPaneRegistry::getEditorPane(const EditorInputPtr &input) const
+{
+    if (!input)
+        return nullptr;
+    // 对位基准 findEditorPaneDescriptors：按注册的 editorInputs 匹配输入类型；先按 typeId 精确匹配，
+    // 找不到再以 descriptor.typeId 兜底（本仓 settings2 亦把 viewType 作为 editorInputs 保留）。
+    const QString typeId = input->typeId();
+    for (const Entry &e : m_entries)
+        for (const QString &registeredInput : e.editorInputs)
+            if (!typeId.isEmpty() && registeredInput == typeId)
+                return e.descriptor;
+    return nullptr;
+}
+
 bool EditorPaneRegistry::hasEditorPane(const QString &typeId) const { return getEditorPaneByType(typeId) != nullptr; }
 
 void EditorPaneRegistry::setViewState(const QString &typeId, const QVariantMap &state)

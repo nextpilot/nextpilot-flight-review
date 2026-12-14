@@ -79,6 +79,21 @@ class EditorInput
 public:
     virtual ~EditorInput() = default;
 
+    // ---- 输入身份契约（对位基准 editorInput.ts:61-188）----
+    // typeId：输入类的唯一类型标识（基准 abstract get typeId，:101）。本仓为兼容既有只实现
+    //   resource() 的派生类（PlotDocumentInput）给默认空实现；真正的 typed input 必须覆盖。
+    virtual QString typeId() const { return {}; }
+    // editorId：该输入想用的编辑器 id（基准 get editorId，:121 默认 undefined）。SettingsEditor2Input
+    //   不经此口绑定（基准同样靠 registry 的 input→pane 映射），保留以对位契约。
+    virtual QString editorId() const { return {}; }
+    // getName：显示名（基准 :150 默认 `Editor <typeId>`）。
+    virtual QString getName() const { return QStringLiteral("Editor ") + typeId(); }
+    // getIcon：页签图标名（基准 ThemeIcon，本仓以 QString 图标名承载；默认空=用文件图标）。
+    virtual QString getIcon() const { return {}; }
+    // matches：同一性（基准 :328 typed 用 ===、untyped 比对 editorId+resource）。C++ typed input
+    //   以 shared_ptr 身份判等；默认按指针相等，独立 input 类可覆盖为"同类即同一"（单例输入）。
+    virtual bool matches(const EditorInput *other) const { return this == other; }
+
     // 资源身份（resource + mime）；label 只用于页签显示，不参与同一性。
     virtual IResourceEditorInput resource() const = 0;
 

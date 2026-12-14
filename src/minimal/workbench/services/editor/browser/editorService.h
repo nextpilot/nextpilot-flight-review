@@ -43,6 +43,7 @@ public:
     nextpilot::plotscope::workbench::CustomTextEditorProvider *providerFor(const QString &viewType) const override;
     QWidget *openEditor(const QString &viewType,
                         const nextpilot::plotscope::workbench::IResourceEditorInput &ref) override;
+    QWidget *openEditor(const nextpilot::plotscope::workbench::EditorInputPtr &input) override;
     bool refForView(QWidget *view, QString *viewType,
                     nextpilot::plotscope::workbench::IResourceEditorInput *ref) const override;
     QList<nextpilot::plotscope::workbench::OpenedEditor> openedEditors() const override;
@@ -71,8 +72,8 @@ private:
 private:
     nextpilot::plotscope::workbench::IEditorResolverService &m_resolver;
     Layout *m_layout = nullptr;
-    EditorPart *m_editor = nullptr;  // 借用
-    QMainWindow *m_window = nullptr; // 借用
+    EditorPart *m_editor = nullptr;                                                 // 借用
+    QMainWindow *m_window = nullptr;                                                // 借用
     nextpilot::plotscope::notification::INotificationService *m_notifier = nullptr; // 借用，可空
     nextpilot::plotscope::storage::IStorageService *m_storage = nullptr;            // 借用，可空
 

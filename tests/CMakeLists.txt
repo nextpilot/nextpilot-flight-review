@@ -206,6 +206,11 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_tree_model PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_tree_model COMMAND ps_test_settings_tree_model)
 
+    # W53 组4-G 补正：SettingsEditor2Input 独立输入类契约（header-only，headless）。
+    add_executable(ps_test_settings_editor_input test_settings_editor_input.cpp)
+    target_link_libraries(ps_test_settings_editor_input PRIVATE ps_test_main ps_configuration Qt6::Core)
+    add_test(NAME ps_test_settings_editor_input COMMAND ps_test_settings_editor_input)
+
     # W53 组4-G：EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser）。
     add_executable(ps_test_editor_pane_registry test_editor_pane_registry.cpp)
     target_link_libraries(ps_test_editor_pane_registry PRIVATE

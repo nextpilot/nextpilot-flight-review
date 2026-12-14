@@ -50,6 +50,12 @@ public:
     // createEditor 转发与中央区摆放；viewType 未注册或 provider 拒开返回 nullptr。
     virtual QWidget *openEditor(const QString &viewType, const workbench::IResourceEditorInput &ref) = 0;
 
+    // 打开一个**类型化输入**（对位基准 `IEditorService.openEditor(editor: EditorInput, options, group)`）：
+    // 经 EditorPaneRegistry 按 input 反查 pane，并把该 input 作为视图的共享输入登记。
+    // 默认实现返回 nullptr，供不需要 typed 路径的测试替身满足接口；生产 EditorService override
+    // 提供真实实现。设置页（SettingsEditor2Input）走此路径，对位基准 openSettings2 传 typed input。
+    virtual QWidget *openEditor(const workbench::EditorInputPtr &) { return nullptr; }
+
     // 视图 → 资源输入反查（对位基准 IEditorService.getEditors 的读回面）：
     // 供导航历史在编辑器关闭时记录最后资源；未持有返回 false。
     // C++ 承载形式差异：基准由 editor group model 的 onDidCloseEditor 事件直接带出资源，

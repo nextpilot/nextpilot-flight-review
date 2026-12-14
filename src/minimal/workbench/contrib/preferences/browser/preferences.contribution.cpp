@@ -4,6 +4,7 @@
 
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
+#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 #include "workbench/contrib/preferences/browser/settingsCommands.h"
 #include "base/common/errors.h"
@@ -382,8 +383,10 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
                                                 [pane](QWidget *parent, const workbench::IResourceEditorInput &ref) {
                                                     return pane->createEditor(ref, parent);
                                                 });
+    // 对位基准 registerEditorPane(descriptor, [new SyncDescriptor(SettingsEditor2Input)])：
+    // 第二参是**输入 typeId 列表**（非 pane viewType），供 editorService 按 typed input 反查 pane。
     m_providerRegistration =
-        workbench::EditorPaneRegistry::instance().registerEditorPane(descriptor, {SettingsEditor2::viewType()});
+        workbench::EditorPaneRegistry::instance().registerEditorPane(descriptor, {SettingsEditor2Input::ID()});
     if (!m_providerRegistration)
     {
         // 注册失败不能留下已 declare 的半套状态；回滚声明后不再注册命令。
@@ -461,10 +464,11 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
             }
 
             // UI 命令（openSettings/openSettings2/openGlobalSettings/openWorkspaceSettings）：
-            // 打开设置页并按命令设定写入层（对位 openUserSettings/openWorkspaceSettings 的 target）。
-            IResourceEditorInput ref{QStringLiteral("settings:"), QStringLiteral("application/json"),
-                                     QStringLiteral("设置")};
-            QWidget *page = editors->openEditor(SettingsEditor2::viewType(), ref);
+            // 对位基准 preferencesService.openSettings2()：构造独立 SettingsEditor2Input（typed input）
+            // 经 IEditorService.openEditor(input) 打开，再按命令设定写入层（openUser/WorkspaceSettings target）。
+            // 不再用裸 IResourceEditorInput + viewType 直开（那是被纠正的旧形态差异）。
+            auto input = std::make_shared<SettingsEditor2Input>();
+            QWidget *page = editors->openEditor(input);
             if (!page)
                 throw std::runtime_error("settings editor could not open");
             auto *settingsWidget = qobject_cast<SettingsEditorWidget *>(page);

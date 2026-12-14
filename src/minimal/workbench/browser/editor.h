@@ -93,6 +93,9 @@ public:
     virtual std::unique_ptr<base::IDisposable>
     registerEditorPane(const std::shared_ptr<IEditorPaneDescriptor> &descriptor, const QStringList &editorInputs) = 0;
     virtual std::shared_ptr<IEditorPaneDescriptor> getEditorPaneByType(const QString &typeId) const = 0;
+    // 对位基准 IEditorPaneRegistry.getEditorPane(editor: EditorInput)：按输入反查 pane descriptor。
+    // 基准以 SyncDescriptor.ctor 的构造器身份反查；本仓以 EditorInput.typeId 字符串承载同一语义。
+    virtual std::shared_ptr<IEditorPaneDescriptor> getEditorPane(const EditorInputPtr &input) const = 0;
     virtual QList<std::shared_ptr<IEditorPaneDescriptor>> getEditorPanes() const = 0;
     virtual bool hasEditorPane(const QString &typeId) const = 0;
     // viewState 缓存（对位基准编辑器 viewState 工作区存储）：页签关闭再开可恢复。
@@ -110,6 +113,7 @@ public:
     std::unique_ptr<base::IDisposable> registerEditorPane(const std::shared_ptr<IEditorPaneDescriptor> &descriptor,
                                                           const QStringList &editorInputs) override;
     std::shared_ptr<IEditorPaneDescriptor> getEditorPaneByType(const QString &typeId) const override;
+    std::shared_ptr<IEditorPaneDescriptor> getEditorPane(const EditorInputPtr &input) const override;
     QList<std::shared_ptr<IEditorPaneDescriptor>> getEditorPanes() const override;
     bool hasEditorPane(const QString &typeId) const override;
     void setViewState(const QString &typeId, const QVariantMap &state) override;

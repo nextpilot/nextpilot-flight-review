@@ -680,6 +680,13 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
   先查 EditorPane 面再回退 customEditor 面（对位基准把 EditorPane 与 customEditor 分开，
   md 预览等仍走 customEditor，两套契约并存各自迁移另立项）。这是工作台内对设置页的
   唯一身份特判点（按 viewType 命中 EditorPane 面），其余编辑器无 id 特判。
+- **独立输入类** `SettingsEditor2Input`（`contrib/preferences/browser/settingsEditor2Input.h`，对位基准
+  `preferencesEditorInput.ts:21-64`）：`SettingsEditor2Input : EditorInput`，typeId
+  `workbench.input.settings2`、合成资源 `vscode-settings:settingseditor`、name `Settings`，
+  持有已解析的 `Settings2EditorModel` 句柄（本仓视图直接读 Workbench 注入的 IConfigurationService，
+  不重复持有服务）。设置命令族 UI 路径构造该 typed input 经 `IEditorService.openEditor(input)` 打开；
+  `EditorPaneRegistry::getEditorPane(input)` 按输入 typeId 反查 pane（对位基准按 input 类反查），
+  `registerEditorPane` 第二参为输入 typeId。不再用裸 `IResourceEditorInput` + viewType 直开设置页。
 - **配置外部变更监听**：`SettingsEditorWidget` 构造时订阅 `onDidChangeConfiguration`
   （`changed` + 配置服务 reload 广播的全量变更），`settings.json` 由 `ScintillaEditorProvider`
   保存监听器识别 basename 后触发 `reloadConfiguration()`，设置页随变更 `refresh()`——

@@ -130,6 +130,27 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
     return widget;
 }
 
+QWidget *EditorService::openEditor(const EditorInputPtr &input)
+{
+    if (!input)
+        return nullptr;
+    // 对位基准 editorService.openEditor(editor: EditorInput, ...)：先经 EditorPaneRegistry 按输入
+    // 反查 pane descriptor（基准 getEditorPane(editor) 按构造器类反查，本仓按 input.typeId）。
+    auto descriptor = EditorPaneRegistry::instance().getEditorPane(input);
+    if (!descriptor)
+        return nullptr;
+    const QString viewType = descriptor->typeId();
+    const IResourceEditorInput ref = input->resource();
+    const QString refKey = viewType + QLatin1Char('\n') + ref.resource + QLatin1Char('\n') + ref.mime;
+    // 预置共享输入：让本视图与后续跨组再开共享同一 typed input（对位基准 editor group 持有输入）。
+    if (!m_inputByRef.contains(refKey))
+        m_inputByRef.insert(refKey, input);
+    QWidget *widget = openEditor(viewType, ref);
+    if (!widget)
+        m_inputByRef.remove(refKey);
+    return widget;
+}
+
 void EditorService::handleConflictingDefault(const IResourceEditorInput &ref, const QString &viewType)
 {
     // 对位基准 doHandleConflictingDefaults（editorResolverService.ts:960-996）：

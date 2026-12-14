@@ -1,10 +1,12 @@
 // W53 组4-G：EditorPane 注册表契约验收（headless）。
 // 对位 VSCode 1.148.0 vs/workbench/browser/editor.ts:89-153 EditorPaneRegistry。
 #include "workbench/browser/editor.h"
+#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::workbench;
+using namespace nextpilot::plotscope::workbench::settings;
 
 TEST_CASE("editorPane.registryContract")
 {
@@ -65,4 +67,36 @@ TEST_CASE("editorPane.viewStatePreserved")
 
     reg.clearForTest();
     CHECK(reg.viewState(QStringLiteral("workbench.editor.settings2")).isEmpty());
+}
+
+// 对位基准 IEditorPaneRegistry.getEditorPane(editor)：按输入反查 pane descriptor。
+// 这是 SettingsEditor2Input 能驱动 editorService 打开设置页的关键环节。
+TEST_CASE("editorPane.lookupByTypedInput")
+{
+    auto &reg = EditorPaneRegistry::instance();
+    reg.clearForTest();
+
+    auto desc =
+        EditorPaneDescriptor::create(QStringLiteral("workbench.editor.settings2"), QStringLiteral("设置"),
+                                     [](QWidget *, const IResourceEditorInput &) -> QWidget * { return nullptr; });
+    // 第二参是输入 typeId（对位基准 SyncDescriptor(SettingsEditor2Input)）。
+    auto d = reg.registerEditorPane(desc, {SettingsEditor2Input::ID()});
+    REQUIRE(d != nullptr);
+
+    auto input = std::make_shared<SettingsEditor2Input>();
+    CHECK(reg.getEditorPane(input) == desc); // 按 typed input 反查命中
+    CHECK(reg.getEditorPane(nullptr) == nullptr);
+
+    // 不同 typeId 的输入不命中（对位基准 findEditorPaneDescriptors 无匹配返回 undefined）。
+    struct OtherInput final : EditorInput
+    {
+        QString typeId() const override { return QStringLiteral("workbench.input.other"); }
+        IResourceEditorInput resource() const override { return {}; }
+    };
+    auto other = std::make_shared<OtherInput>();
+    CHECK(reg.getEditorPane(other) == nullptr);
+
+    d->dispose();
+    CHECK(reg.getEditorPane(input) == nullptr);
+    reg.clearForTest();
 }

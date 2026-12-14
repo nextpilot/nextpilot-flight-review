@@ -42,6 +42,7 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 - `minimal/workbench/contrib/preferences/browser/`：
   `preferences.contribution.{h,cpp}`（命令族 + EditorPane 注册）、
   `settingsEditor2.{h,cpp}`（EditorPane 身份 + viewState）、
+  `settingsEditor2Input.h`（独立输入类，对位 `SettingsEditor2Input`）、
   `settingsWidgets.{h,cpp}`（校验/搜索/TOC/虚拟化渲染/默认值）、
   `settingsCommands.h`（命令族纯逻辑）、
   `settingsSearchQuery.h`（检索语法 tokenizer）、
