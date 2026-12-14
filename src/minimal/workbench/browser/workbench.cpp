@@ -14,6 +14,7 @@
 #include "workbench/services/views/common/viewsService.h"
 #include "workbench.h"
 #include "workbench/browser/windowResizeHitTest.h"
+#include "workbench/browser/windowBorder.h"
 #include "workbench/browser/dialogs/qtDialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/services/dialogs/common/dialogService.h"
@@ -121,6 +122,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStyle>
+#include <QPainter>
 #include <QResource>
 #include <QSaveFile>
 #include <QShowEvent>
@@ -233,6 +235,11 @@ Workbench::Workbench(const product::IProductConfiguration &spec, const QString &
       m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir)
 {
     initSaribbonResources();
+
+    // [B4c] 无边框窗口 1px 外沿描边：把布局整体内缩 1px，让窗口 paintEvent 画的
+    // window.border 线不被 central/statusbar/menuWidget 槽盖住（QMainWindowLayout
+    // 从 contentsRect 摆子件）。描边本体在 paintEvent。
+    setContentsMargins(1, 1, 1, 1);
 
     // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
     setWindowTitle(m_spec.displayName);
@@ -3095,6 +3102,34 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
     }
 
     return SARibbonMainWindow::eventFilter(watched, event);
+}
+
+// [B4c] 无边框窗口 1px 外沿描边：基准 layout.ts updateWindowBorder 的 Qt 等效层。
+// 本仓 Qt frameless 没有 DWM/原生窗口描边，浅色主题下整窗白色与桌面背景融合；
+// 布局已在构造时 contentsMargins 内缩 1px，这里沿外沿画 1px 线即可露出不被子件盖住。
+// 取色判定（fullscreen 排除 / 激活-失焦两 token / inactive 缺省回退 active）在
+// windowBorder.h 纯函数，配单测；颜色本体 token 登记在 miscColors.cpp。
+void Workbench::paintEvent(QPaintEvent *event)
+{
+    SARibbonMainWindow::paintEvent(event);
+    using nextpilot::plotscope::workbench::windowBorderColor;
+    const std::optional<QColor> border = windowBorderColor(
+        isFullScreen(), isActiveWindow(), WorkbenchThemeService::themeColor(QStringLiteral("window.activeBorder")),
+        WorkbenchThemeService::themeColor(QStringLiteral("window.inactiveBorder")));
+    if (!border)
+        return;
+    QPainter painter(this);
+    painter.setPen(*border); // 1 逻辑像素，对位基准 CSS `border: 1px solid`
+    painter.drawRect(rect().adjusted(0, 0, -1, -1));
+}
+
+// 激活/失焦切换时重绘：描边色在 active/inactive 两 token 间切换（基准
+// activeContainer class 切换），不重绘就会停留在旧色上。
+void Workbench::changeEvent(QEvent *event)
+{
+    SARibbonMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ActivationChange)
+        update();
 }
 
 storage::IStorageService *Workbench::storage() const

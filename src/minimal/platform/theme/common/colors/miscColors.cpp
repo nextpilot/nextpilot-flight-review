@@ -40,6 +40,19 @@ void registerMiscColors()
     registerColor("tree.inactiveIndentGuidesStroke", four("#a9a9a966", "#58585866"),
                   "Tree stroke color for the indentation guides that are not active.");
 
+    // window.activeBorder / window.inactiveBorder (workbench/common/theme.ts:916/923)
+    // 基准 light/dark 默认 null：Windows/macOS 有 DWM/原生窗口描边兜底。本仓 Workbench 是
+    // Qt frameless（SARibbon UseRibbonFrame，无 DWM 等效层），浅色主题下整窗与桌面背景
+    // 融合（[B4c]），故补默认色（等效 DWM 描边灰）；基准 hc 口径为 contrastBorder，本仓
+    // 无 hc 主题不展开。基准语义见 layout.ts:795-820：激活用 active、失焦用 inactive
+    // （missing 时回退 active）、fullscreen 不画。
+    registerColor("window.activeBorder", four("#c8c8c8", "#444444"),
+                  "The color used for the border of the window when it is active on macOS or Linux. Requires custom "
+                  "title bar style and custom or hidden window controls on Linux.");
+    registerColor("window.inactiveBorder", four("#c8c8c8", "#444444"),
+                  "The color used for the border of the window when it is inactive on macOS or Linux. Requires custom "
+                  "title bar style and custom or hidden window controls on Linux.");
+
     // TextMate token scope 色（对位 VSCode Dark+/Light+ 内置 theme 的 tokenColors）。
     // scope 名 keyword/string/comment/... 是基准 TextMate scope 原名，色值为基准内置主题色。
     registerColor("keyword", four("#0000FF", "#569CD6"), "keyword scope (Dark+/Light+).");

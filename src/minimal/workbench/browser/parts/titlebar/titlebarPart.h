@@ -166,7 +166,10 @@ private:
 
     // 标题栏右侧 Layout Controls（装一次，不随 rebuild 销毁）：
     // partKey -> 开关 QToolButton（partKey = Sidebar / Panel / AuxiliaryBar）。
-    QHash<QString, QToolButton *> m_layoutToggles;
+    // QPointer：按钮挂 SARibbon 系统按钮栏下，窗口 hide→focusChanged 会回调
+    // syncLayoutControls；SARibbon 布局重排可能销毁按钮，裸指针在回访时悬垂
+    // （offscreen 探针实测 SIGSEGV in QAbstractButton::isChecked）。
+    QHash<QString, QPointer<QToolButton>> m_layoutToggles;
     LayoutVisibilityProvider m_layoutVisibility;
     // 布局控件所在按钮组：SARibbon 系统按钮栏自带的 SASystemButtonGroup（最小化按钮左侧）。
     // 按钮直接 addWidget 进去，与最小/最大/关闭同一行、同高——不再用事件过滤器挪位置。

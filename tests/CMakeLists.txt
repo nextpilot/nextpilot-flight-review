@@ -40,6 +40,13 @@ target_link_libraries(ps_test_window_resize PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_window_resize PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_resize TEST_PREFIX "window_resize." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# [B4c] 无边框窗口 1px 外沿描边取色纯函数单测（fullscreen 排除 / 激活-失焦两色 / 回退）。
+add_executable(ps_test_window_border test_window_border.cpp)
+target_include_directories(ps_test_window_border PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_window_border PRIVATE ps_test_main Qt6::Core Qt6::Gui)
+set_target_properties(ps_test_window_border PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_window_border TEST_PREFIX "window_border." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
