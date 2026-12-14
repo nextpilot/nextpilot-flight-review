@@ -69,18 +69,21 @@ const QString kEditorDockObjectName = QStringLiteral("ps.dock.editor");
 const QString kCentralTabObjectPrefix = QStringLiteral("ps.dock.central.tab.");
 // 空组水印页签（基准：空组的容器）。按设计约定取固定前缀 `ps.dock.editor.watermark`：
 // 首组用裸前缀，其余组追加序号保证 ADS 快照里的键唯一。
-const QString kWatermarkDockObjectName = QStringLiteral("ps.dock.editor.watermark");
+// 用 `constexpr char[]` 而不是 `const QString = QStringLiteral(...)`：QString 的构造在静态
+// 初始化期可能抛异常（clang-tidy bugprone-throwing-static-initialization），字面量数组不会。
+constexpr char kWatermarkDockObjectName[] = "ps.dock.editor.watermark";
 
 // 中央编辑器区的页签名判定：真实编辑器页签（`ps.dock.editor` / `ps.dock.central.tab.N`）
 // 与水印页签（`ps.dock.editor.watermark[.N]`）都算中央区，布局恢复与兜底据此寻址。
 bool isCentralDockName(const QString &name)
 {
-    return name == kEditorDockObjectName || name.startsWith(kWatermarkDockObjectName) ||
+    return name == kEditorDockObjectName || name.startsWith(QLatin1String(kWatermarkDockObjectName)) ||
            name.startsWith(kCentralTabObjectPrefix);
 }
 // 空组水印页签的窗口标题：基准的空组不渲染页签条（`.tabs.hidden`），标题只在 ADS
-// 内部（浮动窗标题、工具提示）可见，取中性的部件名。
-const QString kEditorPartTitle = QStringLiteral("编辑器");
+// 内部（浮动窗标题、工具提示）可见，取中性的部件名。同样是字面量数组，避免静态初始化抛异常；
+// 标题含中文，取用时显式 `QString::fromUtf8`。
+constexpr char kEditorPartTitle[] = "编辑器";
 // F9 页签脏角标：ADS tab 无独立 dirty 槽（第三方底座），在标题文本尾部追加可见圆点，
 // 对位 VSCode multiEditorTabsControl 给 dirty tab 加圆点的语义。原值存 dock property，
 // titles()/currentTitle() 读回时剥离，避免污染 contextKey / 快速访问标题。
@@ -142,9 +145,10 @@ ads::CDockWidget *EditorPart::newWatermarkDock(bool primary)
     WatermarkView *content = watermarkWidget();
     content->setMinimumWidth(kEditorMinWidth);
     content->setMinimumHeight(kEditorMinHeight);
-    auto *dock = new ads::CDockWidget(m_dock, kEditorPartTitle);
-    dock->setObjectName(primary ? kWatermarkDockObjectName
-                                : kWatermarkDockObjectName + QStringLiteral(".") + QString::number(m_seq++));
+    auto *dock = new ads::CDockWidget(m_dock, QString::fromUtf8(kEditorPartTitle));
+    dock->setObjectName(primary ? QString::fromLatin1(kWatermarkDockObjectName)
+                                : QString::fromLatin1(kWatermarkDockObjectName) + QStringLiteral(".") +
+                                      QString::number(m_seq++));
     dock->setWidget(content);
     dock->setMinimumWidth(kEditorMinWidth);
     dock->setMinimumHeight(kEditorMinHeight);
@@ -218,7 +222,8 @@ void EditorPart::installFirstGroup()
     QWidget *content = m_content ? m_content : watermarkWidget();
     // 对位 VSCode：组内有内容时页签条照常显示（showTabs=multiple）；空组不渲染页签条，
     // 中央露出水印。空组页签的标题只在 ADS 内部可见，取中性部件名。
-    m_editorDock = new ads::CDockWidget(m_dock, m_content ? QStringLiteral("主视图") : kEditorPartTitle);
+    m_editorDock =
+        new ads::CDockWidget(m_dock, m_content ? QStringLiteral("主视图") : QString::fromUtf8(kEditorPartTitle));
     m_editorDock->setObjectName(kEditorDockObjectName);
     content->setMinimumWidth(kEditorMinWidth);
     // 编辑器区高度下限：底部面板可拖高，但不能把画布挤成一条缝。

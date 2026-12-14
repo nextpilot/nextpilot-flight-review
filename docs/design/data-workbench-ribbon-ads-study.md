@@ -58,7 +58,7 @@ setWindowIcon(icon);   // SARibbonBar 连接父窗口 windowIconChanged → titl
 
 `buildRibbon()` 顺序：
 
-```
+```text
 buildRibbonMainCategory → Data → View → Figure → Agent
 → buildRibbonQuickAccessBar
 → buildContextCategoryTable / Workflow / Chart / Stats
