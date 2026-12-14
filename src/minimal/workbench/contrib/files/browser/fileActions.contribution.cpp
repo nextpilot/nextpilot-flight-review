@@ -74,10 +74,6 @@ const QString kEditorRedo = QStringLiteral("redo");
 
 const QString kCopySourceKey =
     QStringLiteral("explorerResourceCopied"); // 本仓剪贴板源（无 VSCode 对位：进程内路径暂存）
-const QString kCutFlagKey =
-    QStringLiteral("explorerResourceCopiedIsCut"); // 暂存源是否为剪切（对位基准 FileCopiedContext.CUT）
-const QString kRootKey =
-    QStringLiteral("explorerResourceRoot"); // 树根目录（copyRelativeFilePath 的相对基，本仓无多根工作区）
 
 // 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
 // 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
@@ -220,12 +216,12 @@ void FileActionsContribution::registerCommands()
     // 对位基准 FileCopiedContext：CUT/COPY 是两个取值——cut 另存 isCut 标志，paste 据此区分移动/复制。
     reg(m_commands->registerCommand(kCut, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
-        m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, true);
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), true);
         return QVariant();
     }));
     reg(m_commands->registerCommand(kCopy, [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, focusedPath(m_contextKeys));
-        m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, false);
+        m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), false);
         return QVariant();
     }));
     // Paste（pasteFileHandler）：把暂存路径复制/移动到当前目录。
@@ -235,7 +231,7 @@ void FileActionsContribution::registerCommands()
     //   ③ 目录粘贴 → 递归复制/移动；粘贴进自身子树被拒绝（对位 moveIntoSelf 防护）。
     reg(m_commands->registerCommand(kPaste, [this](const QVariantMap &) {
         const QString src = m_contextKeys->getValue(kCopySourceKey).toString();
-        const bool cut = m_contextKeys->getValue(kCutFlagKey).toBool();
+        const bool cut = m_contextKeys->getValue(QStringLiteral("explorerResourceCopiedIsCut")).toBool();
         const QString destDir = currentParent();
         if (src.isEmpty() || destDir.isEmpty())
             return QVariant();
@@ -268,7 +264,7 @@ void FileActionsContribution::registerCommands()
             if (ok) // 剪切源已消费：清暂存（对位基准 pasteFileHandler 清 cut 状态）
             {
                 m_contextKeys->set(ci::ContextKeyScope::View, kCopySourceKey, QString());
-                m_contextKeys->set(ci::ContextKeyScope::View, kCutFlagKey, false);
+                m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCopiedIsCut"), false);
             }
         }
         else
@@ -290,7 +286,7 @@ void FileActionsContribution::registerCommands()
         if (!p.isEmpty())
         {
             // 对位基准 copyPath(relative=true)：相对 workspace folder（本仓=树根）路径。
-            const QString root = m_contextKeys->getValue(kRootKey).toString();
+            const QString root = m_contextKeys->getValue(QStringLiteral("explorerResourceRoot")).toString();
             QGuiApplication::clipboard()->setText(relativePathForCopy(QFileInfo(p).absoluteFilePath(), root));
         }
         return QVariant();
