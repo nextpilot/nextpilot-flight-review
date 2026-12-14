@@ -25,6 +25,22 @@ enum class AnchorAlignment
     RIGHT,
 };
 
+// ---- 菜单位置收敛（对位 VSCode src/vs/base/common/layout.ts:108 layout2d）----
+// 纯几何、无 QWidget/屏幕依赖，便于单测：给定锚点（全局坐标矩形）、菜单尺寸、屏幕可视区
+// 与期望对齐，算出菜单左上角，保证菜单完整落在可视区。基准 layout2d 对 X/Y 两轴都做
+// 「先按期望方向摆 → 越界则翻到锚点另一侧（flipped）→ 仍越界则夹到可视区边缘（clamp）」，
+// 本函数逐条对位该语义。IL2K1V：此前 showAt 只翻 Y、X 直接 move，编辑器最大化时 ⋮ 锚点
+// 贴屏幕右缘，菜单向右展开整个飞出屏幕——即缺失此处的水平收敛。
+struct MenuLayoutResult
+{
+    QPoint topLeft;           // 收敛后的菜单左上角（屏幕全局坐标）
+    bool flippedHorizontally; // 是否翻到了锚点水平另一侧（LEFT↔RIGHT）
+    bool flippedVertically;   // 是否翻到了锚点垂直另一侧（下方↔上方）
+};
+
+MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, const QRect &screenAvailable,
+                                    AnchorAlignment alignment);
+
 // 对位基准 IContextMenuDelegate（base/browser/contextmenu.ts:28）——只取 C++ 能承载的核心面：
 //   getAnchor / getActions(IAction[]) / onHide(didCancel) / anchorAlignment / blockMouse / autoSelectItem。
 //   DOM 专属的 onDOMEvent / getActionViewItem / domForShadowRoot 无法在 Qt 承载，不搬（C 类差异）。

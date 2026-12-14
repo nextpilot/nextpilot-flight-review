@@ -64,6 +64,7 @@ private:
 
     base::ActionBar *m_actions = nullptr;
     QVBoxLayout *m_layout = nullptr;
+    AnchorAlignment m_alignment = AnchorAlignment::LEFT; // render() 传入，showAt() 定位用
     bool m_cancelled = true;
     ContextViewWidget *m_root = nullptr;   // 根视图（自己为 nullptr 时即根）
     QPointer<ContextViewWidget> m_subView; // 当前展开的子菜单（层层递归由子视图持有自己的）

@@ -4,6 +4,8 @@
 #include "platform/contextkey/browser/contextKeyService.h" // ContextKeyService
 #include "platform/commands/common/commands.h"             // ICommandService（action.trigger 执行命令）
 
+#include <algorithm>
+
 #include <QAction>
 #include <QApplication>
 #include <QEvent>
@@ -16,6 +18,72 @@
 #include <QVBoxLayout>
 
 namespace nextpilot::plotscope::workbench {
+
+namespace {
+// 逐条对位 VSCode src/vs/base/common/layout.ts:54 layout() 的一维布局：把菜单沿某轴
+// 贴近锚点，越界则翻到锚点另一侧（flipped），两向都放不下则贴可视区边缘（overlap）。
+// mode=Align 时锚点退化为一条线（水平对齐用），Avoid 时用锚点矩形本身。
+enum class AxisPosition
+{
+    Before, // 菜单在锚点之后（右/下）：从左/上缘起展开
+    After,  // 菜单在锚点之前（左/上）：从右/下缘起展开
+};
+enum class AxisMode
+{
+    Avoid,
+    Align,
+};
+
+struct AxisResult
+{
+    int position; // 相对可视区起点的偏移
+    bool flipped;
+};
+
+AxisResult layoutAxis(int viewportSize, int viewSize, int anchorOffset, int anchorSize, AxisPosition position,
+                      AxisMode mode)
+{
+    const int afterBoundary = (mode == AxisMode::Align) ? anchorOffset : anchorOffset + anchorSize;
+    const int beforeBoundary = (mode == AxisMode::Align) ? anchorOffset + anchorSize : anchorOffset;
+
+    if (position == AxisPosition::Before)
+    {
+        if (viewSize <= viewportSize - afterBoundary)
+            return {afterBoundary, false}; // 期望方向空间够
+        if (viewSize <= beforeBoundary)
+            return {beforeBoundary - viewSize, true};         // 翻到锚点另一侧
+        return {std::max(viewportSize - viewSize, 0), false}; // 超大：贴可视区末端
+    }
+    if (viewSize <= beforeBoundary)
+        return {beforeBoundary - viewSize, false}; // 期望方向（左/上）空间够
+    if (viewSize <= viewportSize - afterBoundary && beforeBoundary < viewSize / 2)
+        return {afterBoundary, true}; // 翻到锚点另一侧
+    return {0, false};                // 超大：贴可视区起点
+}
+} // namespace
+
+MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, const QRect &screenAvailable,
+                                    AnchorAlignment alignment)
+{
+    MenuLayoutResult result{anchor.topLeft(), false, false};
+    if (menuSize.isEmpty() || screenAvailable.isEmpty())
+        return result;
+
+    // 水平：对位 layout2d 的 horizontalAnchor = {anchor.left, anchor.width, mode:Align}。
+    //   LEFT → position:Before（左缘贴锚点左缘向右展开）；RIGHT → After（右缘贴锚点右缘向左展开）。
+    // 垂直：对位 verticalAnchor = {anchor.top, anchor.height, position:Before(BELOW)}，
+    //   菜单固定向下展开，下方不够则翻到锚点上方。
+    const AxisResult h =
+        layoutAxis(screenAvailable.width(), menuSize.width(), anchor.left() - screenAvailable.left(), anchor.width(),
+                   alignment == AnchorAlignment::LEFT ? AxisPosition::Before : AxisPosition::After, AxisMode::Align);
+    const AxisResult v = layoutAxis(screenAvailable.height(), menuSize.height(), anchor.top() - screenAvailable.top(),
+                                    anchor.height(), AxisPosition::Before, AxisMode::Avoid);
+
+    result.topLeft = QPoint(screenAvailable.left() + h.position, screenAvailable.top() + v.position);
+    result.flippedHorizontally = h.flipped;
+    result.flippedVertically = v.flipped;
+    return result;
+}
 
 // ---- ContextViewWidget：对位基准 ContextView DOM 浮层（contextView.ts）----
 // 独立 QWidget（Qt::Popup 对位 DOM 浮层），内部用 ActionBar 渲染 delegate.getActions()
@@ -97,6 +165,7 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
             });
         }
     }
+    m_alignment = alignment;
     if (alignment == AnchorAlignment::RIGHT)
         setLayoutDirection(Qt::RightToLeft);
 }
@@ -127,12 +196,16 @@ void ContextViewWidget::closeSubView()
 
 void ContextViewWidget::showAt(const QRect &anchor)
 {
-    QPoint pos = anchor.topLeft();
-    pos.setY(anchor.bottom());
-    QScreen *screen = QGuiApplication::primaryScreen();
-    if (screen && pos.y() + sizeHint().height() > screen->availableGeometry().bottom())
-        pos.setY(anchor.top() - sizeHint().height());
-    move(pos);
+    // 对位基准 ContextView._reposition → layout2d：用锚点所在屏幕的可视区（对位基准
+    // containerWindow），对 X/Y 双轴收敛。IL2K1V：此前只翻 Y、X 直接 move，编辑器
+    // 最大化时 ⋮ 锚点贴屏幕右缘 → 菜单整体飞出屏幕；此处交给 layoutMenuInScreen。
+    QScreen *screen = QGuiApplication::screenAt(anchor.center());
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    const QRect available = screen ? screen->availableGeometry() : QRect();
+
+    const MenuLayoutResult layout = layoutMenuInScreen(anchor, sizeHint(), available, m_alignment);
+    move(layout.topLeft);
     show();
     raise();
     activateWindow();

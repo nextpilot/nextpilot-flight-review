@@ -283,8 +283,20 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                                 if (!m_editorTitleMenuHandler)
                                     return;
                                 // "..." 作用于当前已激活页签/组，不改变激活项；把按钮屏幕坐标
-                                // 交给组合根弹 EditorTitle 菜单。
-                                const QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, dock->y() + 24));
+                                // 交给组合根弹 EditorTitle 菜单。锚点取 ⋮ 按钮的真实全局位置
+                                // （对位基准 DropdownMenuActionViewItem 以按钮为锚）：此前用
+                                // dock->mapToGlobal(QPoint(dock->width()-8, dock->y()+24))，
+                                // dock->y() 是相对父 widget 的坐标，混进全局映射会使 y 偏移，
+                                // 且 dock 右缘并非按钮位置。收敛由 layoutMenuInScreen 负责。
+                                QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, 12));
+                                ads::CDockAreaWidget *area = dock->dockAreaWidget();
+                                ads::CDockAreaTitleBar *titleBar = area ? area->titleBar() : nullptr;
+                                QToolButton *button =
+                                    titleBar
+                                        ? titleBar->findChild<QToolButton *>(QStringLiteral("ps.editor.moreButton"))
+                                        : nullptr;
+                                if (button)
+                                    pos = button->mapToGlobal(QPoint(0, button->height()));
                                 m_editorTitleMenuHandler(pos);
                             });
     dock->setTitleBarActions(QList<QAction *>{split, more});

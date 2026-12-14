@@ -353,3 +353,133 @@ TEST_CASE("contextMenu.submenuRenders: submenu 渲染为可展开项（对位 me
     view.render(actions, AnchorAlignment::LEFT);
     CHECK(view.actionCount() == 2);
 }
+
+// ---- IL2K1V：菜单弹出位置收敛（对位 VSCode base/common/layout.ts:layout2d）----
+// 纯几何测试，不依赖真桌面。锚点为全局矩形；screenAvailable 为屏幕可视区。
+TEST_CASE("contextMenu.layoutInScreen: 锚点贴右缘→菜单翻到左侧（IL2K1V 最大化 ⋮ 出屏）")
+{
+    (void)app();
+    const QRect screen(0, 0, 1024, 768);
+    const QSize menu(200, 300);
+    // ⋮ 按钮在屏幕右缘：锚点 x=1003（1px 宽点锚），y=24（页签栏高度）。
+    const QRect anchor(1003, 24, 1, 22);
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::LEFT);
+
+    // 向左翻：菜单右缘贴锚点右缘（锚点 x=1003 宽 1 → 右缘 1004）→ x = 1004 - 200 = 804，
+    // 必须完整落在屏幕内。（对位 layout2d 的 Align 模式，翻转右对齐到锚点右缘。）
+    CHECK(r.flippedHorizontally);
+    CHECK_FALSE(r.flippedVertically);
+    CHECK(r.topLeft.x() == 804);
+    CHECK(r.topLeft.x() >= screen.left());
+    CHECK(r.topLeft.x() + menu.width() <= screen.right());
+    // Y 向下展开：上缘贴锚点下缘 = 24+22 = 46。
+    CHECK(r.topLeft.y() == 46);
+}
+
+TEST_CASE("contextMenu.layoutInScreen: 锚点居中且空间充足→不翻转，原位向下展开")
+{
+    (void)app();
+    const QRect screen(0, 0, 1024, 768);
+    const QSize menu(200, 300);
+    const QRect anchor(300, 100, 1, 22);
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::LEFT);
+
+    CHECK_FALSE(r.flippedHorizontally);
+    CHECK_FALSE(r.flippedVertically);
+    CHECK(r.topLeft.x() == 300);
+    CHECK(r.topLeft.y() == 122);
+}
+
+TEST_CASE("contextMenu.layoutInScreen: 锚点贴底→菜单翻到锚点上方（对位 layout2d 垂直 flip）")
+{
+    (void)app();
+    const QRect screen(0, 0, 1024, 768);
+    const QSize menu(200, 300);
+    // 锚点在屏幕底部：向下 300 会越界 → 翻到上方。
+    const QRect anchor(300, 700, 1, 22);
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::LEFT);
+
+    CHECK_FALSE(r.flippedHorizontally);
+    CHECK(r.flippedVertically);
+    // 翻到上方：菜单下缘贴锚点上缘 → y = 700 - 300 = 400。
+    CHECK(r.topLeft.y() == 400);
+    CHECK(r.topLeft.y() >= screen.top());
+    CHECK(r.topLeft.y() + menu.height() <= screen.bottom());
+}
+
+TEST_CASE("contextMenu.layoutInScreen: RIGHT 对齐贴左缘→翻到右侧")
+{
+    (void)app();
+    const QRect screen(0, 0, 1024, 768);
+    const QSize menu(200, 300);
+    // RIGHT 对齐期望菜单右缘贴锚点右缘、向左展开；锚点贴左缘→左侧空间不够→翻到右侧。
+    const QRect anchor(10, 100, 1, 22);
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::RIGHT);
+
+    CHECK(r.flippedHorizontally);
+    CHECK(r.topLeft.x() == 10); // 翻到锚点右缘向右展开
+    CHECK(r.topLeft.x() >= screen.left());
+    CHECK(r.topLeft.x() + menu.width() <= screen.right());
+}
+
+TEST_CASE("contextMenu.layoutInScreen: 菜单比可视区还大→夹到可视区起点，不越界")
+{
+    (void)app();
+    const QRect screen(0, 0, 1024, 768);
+    const QSize menu(2000, 2000); // 比屏幕还大
+    const QRect anchor(900, 700, 1, 22);
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::LEFT);
+
+    // 两向都放不下：夹到可视区左上角（left/top = 0），起点不越界。
+    CHECK(r.topLeft.x() >= screen.left());
+    CHECK(r.topLeft.y() >= screen.top());
+}
+
+TEST_CASE("contextMenu.layoutInScreen: 多显示器——锚点所在屏非主屏时用该屏可视区")
+{
+    (void)app();
+    // 副屏在 x=-1920（主屏左侧），可视区 [-1920,-1]x[0,1080]。
+    const QRect screen(-1920, 0, 1920, 1080);
+    const QSize menu(200, 300);
+    const QRect anchor(-50, 100, 1, 22); // 副屏右缘附近
+
+    const MenuLayoutResult r = layoutMenuInScreen(anchor, menu, screen, AnchorAlignment::LEFT);
+
+    // 贴副屏右缘 → 向左翻，结果落在副屏可视区内（x 为负但 >= -1920）。
+    CHECK(r.flippedHorizontally);
+    CHECK(r.topLeft.x() >= screen.left());
+    CHECK(r.topLeft.x() + menu.width() <= screen.right());
+}
+
+TEST_CASE("contextMenu.showAtIntegrates: showAt 贴右缘锚点→菜单实际 geometry 落在屏幕内（IL2K1V 集成）")
+{
+    auto &a = app();
+    (void)a;
+    QScreen *screen = QGuiApplication::primaryScreen();
+    REQUIRE(screen != nullptr);
+    const QRect avail = screen->availableGeometry();
+
+    std::vector<base::IAction> actions;
+    base::IAction item;
+    item.id = QStringLiteral("cmd.integ");
+    item.text = QStringLiteral("集成项");
+    actions.push_back(item);
+
+    ContextViewWidget view;
+    view.render(actions, AnchorAlignment::LEFT);
+    // 锚点贴屏幕右缘（即便 offscreen 也有 primaryScreen 几何），菜单必然向右放不下。
+    const QRect anchor(avail.right() - 2, avail.top() + 40, 1, 22);
+    view.showAt(anchor);
+
+    const QRect g = view.geometry();
+    CHECK(g.left() >= avail.left());
+    CHECK(g.right() <= avail.right());
+    CHECK(g.top() >= avail.top());
+    // 贴右缘锚点应触发水平翻转：菜单右缘靠锚点左侧，而非从锚点向右溢出。
+    CHECK(g.right() <= anchor.left() + 1);
+}
