@@ -354,7 +354,8 @@ void BrowserTitlebarPart::installLayoutControls()
     {
         auto *button = new LayoutGlyphButton(spec.glyph, sysbar);
         button->setObjectName(QStringLiteral("ps.layoutControl.%1").arg(QLatin1String(spec.partKey)));
-        button->setToolTip(QLatin1String(spec.tooltip));
+        // tooltip 是 UTF-8 中文字面量：QLatin1String 按 Latin-1 逐字节解读会乱码（IL2LR3）。
+        button->setToolTip(QString::fromUtf8(spec.tooltip));
         // 宽度与系统按钮同口径（windowButtonWidth），高度撑满标题栏——VSCode 里布局按钮与
         // 窗口按钮等高、同宽，只是图元不同。
         button->setFixedSize(sysbar->windowButtonWidth(), barHeight);
