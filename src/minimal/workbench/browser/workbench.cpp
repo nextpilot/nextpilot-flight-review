@@ -1712,7 +1712,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         };
         for (const LayoutItem &item : items)
         {
-            QAction *act = menu.addAction(QLatin1String(item.label));
+            QAction *act = menu.addAction(QString::fromUtf8(item.label));
             act->setCheckable(true);
             act->setChecked(item.visible);
             const QString command = QLatin1String(item.command);
