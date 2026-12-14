@@ -68,7 +68,7 @@ if(PS_BUILD_MINIMAL)
     # 无兜底。裸壳不链会退化成"无文本编辑器"，与 owner 裁定（只有一份编辑器）相悖。
     target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core ps_editor_scintilla)
     # 对位 VSCode Code.exe：GUI 子系统，双击不挂控制台窗口；终端输出由入口首行的
-    # attachParentConsole() 接回父控制台。headless 命令行归 plotscope-minimal-cli。
+    # routeStdioToConsole(false) 接回父控制台。headless 命令行归 plotscope-minimal-cli。
     set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON WIN32_EXECUTABLE TRUE)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)

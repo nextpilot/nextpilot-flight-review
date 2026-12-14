@@ -1661,6 +1661,8 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | 禁放什么 | 业务逻辑、格式分支、具体 UI 构建                                                                                                      |
 | 可依赖   | 全部下层；`plotscope-minimal` 只链 `ps_minimal` + 外壳库，业务包一个都不许进闭包；`plotscope` 复用同一入口并链 `ps_contrib_scripting` |
 
+Windows 上两个 GUI 产物是 GUI 子系统（`WIN32_EXECUTABLE`，对位 VSCode `Code.exe`）：双击不挂控制台窗口；从终端启动时入口首行 `routeStdioToConsole(false)` 接回父控制台（对位 Electron `electron_main_win.cc` 调 Chromium `base::RouteStdioToConsole`）。stdout/stderr 已被重定向时保持原重定向（ctest 依赖），`PS_NO_ATTACH_CONSOLE=1` 豁免；headless CLI 产物是控制台子系统，不走这条路径。
+
 ### UI 归属与装载契约（扩展如何写 UI）
 
 **素材物理聚合，编译期分离**：一个扩展的全部素材（headless 逻辑、专属面板、对话框、模型）放在自己的包里，靠 CMake 拆两个 target：

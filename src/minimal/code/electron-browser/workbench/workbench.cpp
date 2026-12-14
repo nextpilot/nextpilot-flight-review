@@ -62,8 +62,12 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
 int main(int argc, char *argv[])
 {
     // 必须在 QApplication 与任何 QTextStream(stdout) 之前：先决定这次启动是"终端里跑"
-    // 还是"双击跑"，后面所有输出才落对地方。对位 VSCode 入口的启动期控制台接回。
-    nextpilot::plotscope::code::workbench::attachParentConsole();
+    // 还是"双击跑"，后面所有输出才落对地方。对位 Electron wWinMain 调
+    // base::RouteStdioToConsole(false)；PS_NO_ATTACH_CONSOLE 对位 ELECTRON_NO_ATTACH_CONSOLE。
+    if (!qEnvironmentVariableIsSet("PS_NO_ATTACH_CONSOLE"))
+    {
+        nextpilot::plotscope::code::workbench::routeStdioToConsole(false);
+    }
 
     QApplication app(argc, argv);
 

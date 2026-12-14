@@ -345,7 +345,7 @@ if(TARGET ps_contrib_scripting)
         PS_PRODUCT_NAME="plotscope"
     )
     # 对位 VSCode Code.exe：GUI 子系统，双击不挂控制台窗口。终端里的 --version/--help
-    # 由入口首行的 attachParentConsole() 接回父控制台；命令行能力本身归 plotscope-cli。
+    # 由入口首行的 routeStdioToConsole(false) 接回父控制台；命令行能力本身归 plotscope-cli。
     set_target_properties(plotscope PROPERTIES WIN32_EXECUTABLE TRUE)
     # ps_parsers_builtin 是 OBJECT 库：内置解析器的 PS_REGISTER_PARSER 自注册 TU
     # 必须显式链进最终二进制（OBJECT 库经另一 OBJECT 库传递不会自动进 exe）。

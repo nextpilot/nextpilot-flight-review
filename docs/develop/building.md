@@ -229,7 +229,7 @@ ccache、PCH、Ninja 的默认值和取舍见[构建加速](build-acceleration.m
 ./build/src/minimal/code/plotscope-minimal-cli --help
 ```
 
-Windows 上两个 GUI 产物链的是 GUI 子系统（`WIN32_EXECUTABLE`），双击不挂控制台窗口；从终端启动时入口首行 `AttachConsole(ATTACH_PARENT_PROCESS)` 接回父控制台，`--version` / `--help` 因此显示在当前终端而不是被丢掉。stdout/stderr 已被重定向到文件或管道时保持原重定向（ctest 抓输出依赖这一点）。命令行能力仍以 `plotscope-cli` / `plotscope-minimal-cli` 为准。Linux / macOS 没有子系统这一层，行为不变。
+Windows 上两个 GUI 产物链的是 GUI 子系统（`WIN32_EXECUTABLE`），双击不挂控制台窗口；从终端启动时入口首行调 `routeStdioToConsole(false)` 接回父控制台（逐条对位 Chromium `base::RouteStdioToConsole`，Electron 在 `wWinMain` 里同样以 false 调用），`--version` / `--help` 因此显示在当前终端而不是被丢掉。stdout/stderr 已被重定向到文件或管道时保持原重定向（ctest 抓输出依赖这一点）；设 `PS_NO_ATTACH_CONSOLE=1` 可跳过接回（对位 Electron 的 `ELECTRON_NO_ATTACH_CONSOLE`）。命令行能力仍以 `plotscope-cli` / `plotscope-minimal-cli` 为准。Linux / macOS 没有子系统这一层，行为不变。
 
 无显示器环境跑 GUI 冒烟：
 
