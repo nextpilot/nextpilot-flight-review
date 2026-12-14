@@ -284,8 +284,10 @@ jobs:
         run: |
           $cli = "$env:ProgramFiles\PlotScope\bin\plotscope.exe"
           if (-not (Test-Path $cli)) { throw "Could not find $cli" }
-          & $cli --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Installed CLI smoke test failed (exit $LASTEXITCODE)" }
+          # plotscope.exe 是 GUI 子系统（WIN32_EXECUTABLE）：pwsh 不等待 GUI 进程，
+          # & 调用立即返回、$LASTEXITCODE 是残值，必须 Start-Process -Wait。
+          $proc = Start-Process -FilePath $cli -ArgumentList "--help" -NoNewWindow -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installed CLI smoke test failed (exit $($proc.ExitCode))" }
           "Installed CLI smoke test passed"
 
       - name: Smoke test - installed GUI (headless)
@@ -297,8 +299,9 @@ jobs:
           # 没有就让 Qt 自己挑 windows 插件——这一步本身就是在验平台插件部署齐不齐。
           $bin = "$env:ProgramFiles\PlotScope\bin"
           if (Test-Path (Join-Path $bin "platforms\qoffscreen.dll")) { $env:QT_QPA_PLATFORM = "offscreen" }
-          & $gui --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Packaged GUI failed to start (exit $LASTEXITCODE)" }
+          # 同上：GUI 子系统进程 pwsh 不等待，Start-Process -Wait 拿真实退出码。
+          $proc = Start-Process -FilePath $gui -ArgumentList "--help" -NoNewWindow -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Packaged GUI failed to start (exit $($proc.ExitCode))" }
           "Installed GUI smoke test passed"
 
       - name: Smoke test - portable ZIP contents

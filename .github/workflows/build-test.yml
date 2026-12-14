@@ -754,8 +754,13 @@ jobs:
             $bin = ".\build\src\minimal\code\plotscope-minimal.exe"
             if (-not (Test-Path $bin)) { throw "no GUI binary built: $bin" }
             $env:QT_QPA_PLATFORM = "offscreen"
-            & $bin --smoke
-            if ($LASTEXITCODE -ne 0) { throw "$bin --smoke exited with $LASTEXITCODE" }
+            # WIN32_EXECUTABLE 后 minimal 产物是 GUI 子系统：pwsh 对 GUI 子系统进程
+            # 不等待（console 子系统才等），& 调用立即返回且 $LASTEXITCODE 是上一条
+            # 命令的残值——实测 run 49205992237：异常先抛、冒烟输出后到。必须
+            # Start-Process -Wait 拿真实退出码；产物内部经 AttachConsole 接回父
+            # 控制台，输出照常进日志。
+            $proc = Start-Process -FilePath $bin -ArgumentList "--smoke" -NoNewWindow -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "$bin --smoke exited with $($proc.ExitCode)" }
             exit 0
           }
           $out = Join-Path $env:RUNNER_TEMP "ui-driver"
