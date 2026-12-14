@@ -118,12 +118,10 @@ void StickyScrollController::refresh(int topOffset)
         const sptr_t len = m_editor->send(SCI_GETLINE, static_cast<unsigned int>(line), 0);
         QByteArray buf(static_cast<int>(len), Qt::Uninitialized);
         if (len > 0)
-            m_editor->send(SCI_GETLINE, static_cast<unsigned int>(line),
-                           reinterpret_cast<sptr_t>(buf.data()));
+            m_editor->send(SCI_GETLINE, static_cast<unsigned int>(line), reinterpret_cast<sptr_t>(buf.data()));
         texts.append(QString::fromUtf8(buf.trimmed()));
     }
-    m_stickyScroll->setLines(lines, texts,
-                             [this](int oneBasedLine) { m_editor->revealLine(oneBasedLine); });
+    m_stickyScroll->setLines(lines, texts, [this](int oneBasedLine) { m_editor->revealLine(oneBasedLine); });
 }
 
 } // namespace nextpilot::plotscope::editor

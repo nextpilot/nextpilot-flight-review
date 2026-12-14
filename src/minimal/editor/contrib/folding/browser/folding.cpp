@@ -31,8 +31,7 @@ void FoldingController::configure()
     // 计算层级（LexerLua::Fold 已实现）。老式 `fold` 属性只对基于 LexerBase 的 lexer
     // 生效，对继承 DefaultLexer 的 LexerLua 无效，故不下发该属性。
     for (int i = 0; i < foldMarkerCount(); ++i)
-        m_editor->send(SCI_MARKERDEFINE, static_cast<uptr_t>(kFoldMarkers[i]),
-                       static_cast<sptr_t>(kFoldSymbols[i]));
+        m_editor->send(SCI_MARKERDEFINE, static_cast<uptr_t>(kFoldMarkers[i]), static_cast<sptr_t>(kFoldSymbols[i]));
     m_editor->send(SCI_SETFOLDFLAGS, SC_FOLDFLAG_LINEBEFORE_EXPANDED | SC_FOLDFLAG_LINEAFTER_EXPANDED, 0);
     // 强制一次全文着色，触发 lexer 计算折叠层级（否则首屏前 marker 为空）。
     m_editor->send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
@@ -49,9 +48,6 @@ const int *FoldingController::foldMarkers() { return kFoldMarkers; }
 
 const int *FoldingController::foldSymbols() { return kFoldSymbols; }
 
-int FoldingController::foldMarkerCount()
-{
-    return static_cast<int>(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0]));
-}
+int FoldingController::foldMarkerCount() { return static_cast<int>(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0])); }
 
 } // namespace nextpilot::plotscope::editor

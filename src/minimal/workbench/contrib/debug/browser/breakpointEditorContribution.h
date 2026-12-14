@@ -15,9 +15,9 @@ namespace nextpilot::plotscope::workbench {
 
 // Scintilla marker 槽位：与折叠槽位（SC_MARKNUM_FOLDER* = 25..31）分离，用低编号。
 // 对位基准 BreakpointEditorContribution 的 glyph decoration 承载（本仓走 Scintilla marker）。
-inline constexpr int kBreakpointMarker = 0;  // SC_MARK_CIRCLE
-inline constexpr int kDebugLineMarker = 1;   // SC_MARK_ARROW / SC_MARK_BACKGROUND
-inline constexpr int kBreakpointMargin = 2;  // 行号(0) / 折叠(1) 之后
+inline constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
+inline constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW / SC_MARK_BACKGROUND
+inline constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
 
 // 断点编辑器贡献：对位 VSCode
 // `workbench/contrib/debug/browser/breakpointEditorContribution.ts` 的 BreakpointEditorContribution
@@ -32,8 +32,7 @@ class BreakpointEditorContribution final : public QObject
     Q_OBJECT
 
 public:
-    explicit BreakpointEditorContribution(scintillaeditor::ScintillaEditorWidget *editor,
-                                          QObject *parent = nullptr);
+    explicit BreakpointEditorContribution(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~BreakpointEditorContribution() override;
 
     // 注入 IDebugService（对位基准依赖注入）；切换时重挂监听并立即重画。

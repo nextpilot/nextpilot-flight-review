@@ -30,12 +30,10 @@ void BreakpointEditorContribution::attach(IDebugService *debug)
     m_debug = debug;
     if (m_debug)
     {
-        m_breakpointsConnection =
-            QObject::connect(&m_debug->getModel(), &DebugModel::didChangeBreakpoints, this,
-                             &BreakpointEditorContribution::refreshBreakpoints);
-        m_debugLineConnection =
-            QObject::connect(&m_debug->getModel(), &DebugModel::didChangeDebugLine, this,
-                             &BreakpointEditorContribution::refreshDebugLine);
+        m_breakpointsConnection = QObject::connect(&m_debug->getModel(), &DebugModel::didChangeBreakpoints, this,
+                                                   &BreakpointEditorContribution::refreshBreakpoints);
+        m_debugLineConnection = QObject::connect(&m_debug->getModel(), &DebugModel::didChangeDebugLine, this,
+                                                 &BreakpointEditorContribution::refreshDebugLine);
     }
     refreshBreakpoints();
     refreshDebugLine();
@@ -52,8 +50,7 @@ void BreakpointEditorContribution::refreshBreakpoints()
     {
         const int scLine = bp.lineNumber - 1; // DebugModel 1 基 → Scintilla 0 基
         if (scLine >= 0)
-            m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(scLine),
-                           static_cast<sptr_t>(kBreakpointMarker));
+            m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(scLine), static_cast<sptr_t>(kBreakpointMarker));
     }
 }
 
@@ -66,8 +63,7 @@ void BreakpointEditorContribution::refreshDebugLine()
         return;
     const int line = m_debug->getModel().debugLine(m_editor->modelUri());
     if (line > 0)
-        m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(line - 1),
-                       static_cast<sptr_t>(kDebugLineMarker));
+        m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(line - 1), static_cast<sptr_t>(kDebugLineMarker));
 }
 
 bool BreakpointEditorContribution::handleMarginClick(int margin, int line0)

@@ -1044,15 +1044,9 @@ void ScintillaEditorWidget::setDebugService(nextpilot::plotscope::workbench::IDe
     m_breakpointContribution->attach(debug);
 }
 
-void ScintillaEditorWidget::refreshBreakpoints()
-{
-    m_breakpointContribution->refreshBreakpoints();
-}
+void ScintillaEditorWidget::refreshBreakpoints() { m_breakpointContribution->refreshBreakpoints(); }
 
-void ScintillaEditorWidget::refreshDebugLine()
-{
-    m_breakpointContribution->refreshDebugLine();
-}
+void ScintillaEditorWidget::refreshDebugLine() { m_breakpointContribution->refreshDebugLine(); }
 
 void ScintillaEditorWidget::onCharAdded(int ch)
 {
@@ -1200,7 +1194,8 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_STYLESETBACK, STYLE_LINENUMBER, colorToScintilla(bg));
     send(SCI_STYLESETFORE, STYLE_LINENUMBER, colorToScintilla(colorOr("editorLineNumber.foreground", "#858585")));
     // 断点/暂停 marker 用已登记 token：断点取错误色，暂停行取选区色。
-    send(SCI_MARKERSETFORE, workbench::kBreakpointMarker, colorToScintilla(colorOr("editorError.foreground", "#F44747")));
+    send(SCI_MARKERSETFORE, workbench::kBreakpointMarker,
+         colorToScintilla(colorOr("editorError.foreground", "#F44747")));
     send(SCI_MARKERSETBACK, workbench::kBreakpointMarker, colorToScintilla(bg));
     send(SCI_MARKERSETFORE, workbench::kDebugLineMarker,
          colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
@@ -1601,10 +1596,7 @@ void ScintillaEditorWidget::setBracketColorization(bool enabled, bool independen
     refreshBracketColorization();
 }
 
-bool ScintillaEditorWidget::isBracketColorizationEnabled() const
-{
-    return m_bracketColorizationProvider->isEnabled();
-}
+bool ScintillaEditorWidget::isBracketColorizationEnabled() const { return m_bracketColorizationProvider->isEnabled(); }
 
 bool ScintillaEditorWidget::isBracketIndependentPool() const
 {
@@ -1643,10 +1635,7 @@ void ScintillaEditorWidget::setStickyScroll(bool enabled, int maxLineCount)
     m_stickyController->setEnabled(enabled, maxLineCount);
 }
 
-void ScintillaEditorWidget::setStickyModel(const QString &model)
-{
-    m_stickyController->setModel(model);
-}
+void ScintillaEditorWidget::setStickyModel(const QString &model) { m_stickyController->setModel(model); }
 
 void ScintillaEditorWidget::refreshStickyScroll()
 {
@@ -1822,35 +1811,17 @@ void ScintillaEditorWidget::copyBreadcrumbPath()
     QGuiApplication::clipboard()->setText(labels.join(m_breadcrumbSymbolPathSeparator));
 }
 
-void ScintillaEditorWidget::setCodeLens(bool enabled)
-{
-    m_codeLensContribution->setEnabled(enabled);
-}
+void ScintillaEditorWidget::setCodeLens(bool enabled) { m_codeLensContribution->setEnabled(enabled); }
 
-void ScintillaEditorWidget::refreshCodeLens()
-{
-    m_codeLensContribution->refresh();
-}
+void ScintillaEditorWidget::refreshCodeLens() { m_codeLensContribution->refresh(); }
 
-bool ScintillaEditorWidget::isCodeLensEnabled() const
-{
-    return m_codeLensContribution->isEnabled();
-}
+bool ScintillaEditorWidget::isCodeLensEnabled() const { return m_codeLensContribution->isEnabled(); }
 
-bool ScintillaEditorWidget::isStickyScrollEnabled() const
-{
-    return m_stickyController->isEnabled();
-}
+bool ScintillaEditorWidget::isStickyScrollEnabled() const { return m_stickyController->isEnabled(); }
 
-int ScintillaEditorWidget::stickyScrollMaxLineCount() const
-{
-    return m_stickyController->maxLineCount();
-}
+int ScintillaEditorWidget::stickyScrollMaxLineCount() const { return m_stickyController->maxLineCount(); }
 
-QString ScintillaEditorWidget::stickyModel() const
-{
-    return m_stickyController->model();
-}
+QString ScintillaEditorWidget::stickyModel() const { return m_stickyController->model(); }
 
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
 {
