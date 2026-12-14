@@ -236,6 +236,26 @@ Workbench::Workbench(const product::IProductConfiguration &spec, const QString &
 {
     initSaribbonResources();
 
+#ifdef Q_OS_WIN
+    // Windows：切到 saribbon 内置的原生 frameless 路径，恢复拖拽贴边自动分屏（Aero Snap）。
+    //
+    // 根因：SARibbonMainWindow 构造时装的 SAFramelessHelper 会加 Qt::FramelessWindowHint，
+    // 带该 hint 时标题栏拖拽是 helper 用 QWidget::move() 纯模拟的——系统不知道窗口在被
+    // 拖动，DWM 不可能出贴边 Snap 预览/半屏/最大化分屏。
+    //
+    // 本仓构建宏 SARIBBON_USE_3RDPARTY_FRAMELESSHELPER=0，saribbon 的 Windows 非 QWK
+    // 原生路径（SARibbonMainWindow.cpp nativeEvent：WM_NCCALCSIZE 客户区铺满 +
+    // WM_NCHITTEST 标题栏 HTCAPTION + WM_NCACTIVATE 防白边）已编译进来，只是从未启用。
+    // 这里去掉 hint 并 setFrameShadowEnabled(true)（show 时自动补 WS_THICKFRAME +
+    // DwmExtendFrameIntoClientArea）后：
+    //   - 标题栏拖拽 → 系统 move loop → 贴边 Snap 预览/自动分屏/Aero Shake 全免费；
+    //   - 标题栏双击最大化由系统处理（helper 的模拟双击收不到事件，自然退位）；
+    //   - 边缘 resize 仍走 SAFramelessHelper 模拟路径（边缘是 HTCLIENT，事件可达），
+    //     IL2LR5 的子件边缘转发逻辑不变。
+    setWindowFlags(windowFlags() & ~Qt::FramelessWindowHint);
+    setFrameShadowEnabled(true);
+#endif
+
     // [B4c] 无边框窗口 1px 外沿描边：把布局整体内缩 1px，让窗口 paintEvent 画的
     // window.border 线不被 central/statusbar/menuWidget 槽盖住（QMainWindowLayout
     // 从 contentsRect 摆子件）。描边本体在 paintEvent。
