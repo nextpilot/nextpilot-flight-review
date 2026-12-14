@@ -40,8 +40,9 @@ namespace {
 //   tree.indentGuidesStroke；其余 guide 用 tree.inactiveIndentGuidesStroke
 //   （基准 = transparent(active, 0.4)，activity 无关 hover）；
 // - 1px 细线：cosmetic pen，1 物理像素（不随 DPI 缩放变粗）；
-// - 不遮挡折叠：基准 guide 画在缩进列左缘（.indent-guide 的 border-left），
-//   twistie 在列内偏右，水平天然错开——不做纵向断孔。
+// - 与 twistie 同列、纵向避开三角形：guide 画在缩进列**中心**（即三角形所在列）；
+//   本行自己的 twistie 在最内层（level == depth-1）且行有子时，该层 guide 从
+//   三角形**下缘**起画（不与图标重叠），其余层整行贯通。
 // 几何裁决（depth 口径 / guide 归属）在 explorerIndentGuides.h 纯函数，可单测。
 class ExplorerTreeView final : public QTreeView
 {
@@ -97,18 +98,24 @@ protected:
             inactiveCol = activeCol; // token 未登记时兜底为 active 色
 
         painter->save();
-        // rect 覆盖该行的全部祖先缩进列；第 level 条 guide 画在列左缘（基准 border-left）。
+        // rect 覆盖该行的全部祖先缩进列；第 level 条 guide 画在列中心（与三角形同列）。
         const int indent = indentation();
+        const int twistieX = indent / 2;                     // PE_IndicatorBranch 在格内水平居中
+        const bool ownTwistie = model()->hasChildren(index); // 本行最内层格是否显示三角形
+        const int twistieBottom = rect.center().y() + 5;     // 居中 9px 图标的下缘 + 1px 间隙
         for (int level = 0; level < depth; ++level)
         {
-            const int gx = rect.left() + level * indent;
+            const int gx = rect.left() + level * indent + twistieX;
             if (gx > rect.right())
                 break;
+            // 本行自己的 twistie（level == depth-1 且有子）：guide 从三角形下缘起画；
+            // 其余层整行贯通。
+            const int y0 = (ownTwistie && level == depth - 1) ? twistieBottom : rect.top();
             QPen pen(isActiveGuideNode(explorerGuideOwner(index, level, root)) ? activeCol : inactiveCol);
             pen.setWidth(1);
             pen.setCosmetic(true); // 1 物理像素：高 DPI 下不放大，对位 VSCode 细线
             painter->setPen(pen);
-            painter->drawLine(gx, rect.top(), gx, rect.bottom());
+            painter->drawLine(gx, y0, gx, rect.bottom());
         }
         painter->restore();
     }
