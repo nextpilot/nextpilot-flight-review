@@ -47,6 +47,13 @@ target_link_libraries(ps_test_window_border PRIVATE ps_test_main Qt6::Core Qt6::
 set_target_properties(ps_test_window_border PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_border TEST_PREFIX "window_border." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# [Linux 拖拽贴边分屏] 标题栏可拖区命中判定纯函数单测（排除控件 / 全屏排除 / 最大化放行）。
+add_executable(ps_test_window_drag test_window_drag.cpp)
+target_include_directories(ps_test_window_drag PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_window_drag PRIVATE ps_test_main Qt6::Core Qt6::Gui)
+set_target_properties(ps_test_window_drag PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_window_drag TEST_PREFIX "window_drag." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration

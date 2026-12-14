@@ -14,6 +14,10 @@
 #include "workbench/services/views/common/viewsService.h"
 #include "workbench.h"
 #include "workbench/browser/windowResizeHitTest.h"
+#ifdef Q_OS_LINUX
+#include "workbench/browser/windowDragHitTest.h"
+#include <QWindow>
+#endif
 #include "workbench/browser/windowBorder.h"
 #include "workbench/browser/dialogs/qtDialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
@@ -48,6 +52,13 @@
 
 #include <DockManager.h>
 #include "SARibbonBar.h"
+#ifdef Q_OS_LINUX
+#include "SARibbonSystemButtonBar.h"
+#include "SARibbonQuickAccessBar.h"
+#include "SARibbonButtonGroupWidget.h"
+#include "SARibbonTitleIconWidget.h"
+#include "SARibbonTabBar.h"
+#endif
 #include "parts/activitybar/activitybarPart.h"
 #include "parts/editor/editorPart.h"
 #include "workbench/common/editor/tabDoubleClickModel.h"
@@ -2979,6 +2990,31 @@ void Workbench::rebuildKeybindingActions()
     }
 }
 
+#ifdef Q_OS_LINUX
+// Linux 拖拽贴边分屏：按下点是否属于标题栏可拖区（排除交互控件，口径见
+// windowDragHitTest.h 头注）。返回 true 时事件被吞、交给 startSystemMove。
+bool Workbench::isTitleBarDragTarget(const QPoint &globalPos) const
+{
+    const QWidget *candidates[] = {
+        windowButtonBar(),
+        ribbonBar() ? static_cast<const QWidget *>(ribbonBar()->quickAccessBar()) : nullptr,
+        ribbonBar() ? static_cast<const QWidget *>(ribbonBar()->rightButtonGroup()) : nullptr,
+        ribbonBar() ? static_cast<const QWidget *>(ribbonBar()->applicationButton()) : nullptr,
+        ribbonBar() ? static_cast<const QWidget *>(ribbonBar()->titleIconWidget()) : nullptr,
+        ribbonBar() ? static_cast<const QWidget *>(ribbonBar()->ribbonTabBar()) : nullptr,
+    };
+    QList<QRect> excluded;
+    for (const QWidget *w : candidates)
+    {
+        if (w && w->isVisible())
+            excluded.append(QRect(mapFromGlobal(w->mapToGlobal(QPoint(0, 0))), w->rect().size()));
+    }
+    const int titleHeight = ribbonBar() ? ribbonBar()->titleBarHeight() : 0;
+    return nextpilot::plotscope::workbench::hitTitleBarDragRegion(mapFromGlobal(globalPos), rect(), titleHeight,
+                                                                  excluded, isFullScreen());
+}
+#endif
+
 bool Workbench::eventFilter(QObject *watched, QEvent *event)
 {
     // IL2LR5：无边框窗口边缘 resize 转发。SAFramelessHelper 的 filter 只装在 mainWindow，
@@ -3023,6 +3059,49 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
             }
         }
     }
+
+#ifdef Q_OS_LINUX
+    // Linux 拖拽贴边分屏：标题栏左键按下切 QWindow::startSystemMove() 把拖动还给
+    // WM——Mutter/KWin 的贴边半屏预览/四角分屏只对 WM 接管的拖动生效，SAFramelessHelper
+    // 的 QWidget::move() 模拟拖拽 WM 看不见。命中判定与排除控件清单口径同 saribbon
+    // Windows nativeEvent 的 HTCAPTION（纯函数 hitTitleBarDragRegion，可单测）。
+    // 系统接管成功则吞掉 press；失败（offscreen 等无 WM 的平台）不吞，模拟拖拽兜底。
+    if (event->type() == QEvent::MouseButtonPress && watched != this)
+    {
+        auto *me = static_cast<QMouseEvent *>(event);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+        const QPoint globalPos = me->globalPos();
+#else
+        const QPoint globalPos = me->globalPosition().toPoint();
+#endif
+        if (me->button() == Qt::LeftButton && isTitleBarDragTarget(globalPos))
+        {
+            const QPoint local = mapFromGlobal(globalPos);
+            // 双击最大化/还原：系统接管后 Qt 收不到 DblClick，这里自己判定
+            // （间隔与位置口径同 Qt：doubleClickInterval + 4px 拖拽启动距离）。
+            if (m_titlePressValid && m_titlePressTimer.elapsed() <= QApplication::doubleClickInterval() &&
+                qAbs(local.x() - m_titlePressPos.x()) <= 4 && qAbs(local.y() - m_titlePressPos.y()) <= 4)
+            {
+                m_titlePressValid = false;
+                if (windowFlags() & Qt::WindowMaximizeButtonHint)
+                {
+                    if (isMaximized())
+                        showNormal();
+                    else
+                        showMaximized();
+                }
+                return true;
+            }
+            m_titlePressTimer.restart();
+            m_titlePressPos = local;
+            m_titlePressValid = true;
+
+            if (QWindow *w = windowHandle(); w && w->startSystemMove())
+                return true;
+            // startSystemMove 失败：落入下方既有流程，SAFramelessHelper 模拟拖拽兜底。
+        }
+    }
+#endif
 
     // files.autoSave onWindowChange（F13）：窗口失活时保存。
     if (event->type() == QEvent::ApplicationDeactivate && m_autoSave)

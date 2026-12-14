@@ -23,6 +23,9 @@
 #include "workbench/services/layout/browser/layoutService.h"
 #include "editor/common/outlineModel.h" // OutlineModelService（@ 符号的唯一数据源）
 #include <QJsonObject>
+#ifdef Q_OS_LINUX
+#include <QElapsedTimer>
+#endif
 #include <QHash>
 #include <QStringList>
 
@@ -467,6 +470,18 @@ private:
     // 状态机处理（纯 Qt、跨平台，不动 vendored）。m_resizeForwarding 标记一次拖拽进行中，
     // 保证 press 命中后即便鼠标移出窄命中带，move/release 仍持续转发直到松开。
     bool m_resizeForwarding = false;
+
+#ifdef Q_OS_LINUX
+    // Linux 拖拽贴边分屏：标题栏左键按下切 QWindow::startSystemMove() 把拖动还给
+    // WM（Mutter/KWin 的贴边半屏预览/四角分屏只对 WM 接管的拖动生效），系统接管
+    // 后 Qt 收不到后续事件，双击最大化由这里自己判定（对齐 SAFramelessHelper 的
+    // 语义：快速二连按同位置 → 最大化/还原切换）。startSystemMove 失败（如
+    // offscreen 平台）不吞事件，SAFramelessHelper 模拟拖拽兜底，行为不变。
+    bool isTitleBarDragTarget(const QPoint &globalPos) const;
+    QElapsedTimer m_titlePressTimer; // 上次标题栏按下时刻（双击判定）
+    QPoint m_titlePressPos;          // 上次标题栏按下位置（窗口本地逻辑坐标）
+    bool m_titlePressValid = false;
+#endif
 
     // ---- 4/4 组合根宿主：Workbench 拥有根容器与全部壳服务实例 ----
     // 对位 VSCode `Workbench.initServices()` 建立的 service collection；本仓
