@@ -12,11 +12,11 @@ description: W54 任务交接：文件树缩进参考线 onHover 对齐 VSCode�
 
 三个 commit 已完成实现与单测：
 
-| commit | 内容 |
-| --- | --- |
-| 2729676e | onHover 显隐（mouse tracking）/ 1px pen / twistie 断开 |
+| commit   | 内容                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| 2729676e | onHover 显隐（mouse tracking）/ 1px pen / twistie 断开                                          |
 | 16868350 | 层级口径修复：explorerViewDepth 从 rootIndex 起算（隐藏根也 valid，老口径多算一层全线错位一列） |
-| 9117454f | 贯通规则 + pen.setCosmetic(true) 1 物理像素 + twistie 孔 18px |
+| 9117454f | 贯通规则 + pen.setCosmetic(true) 1 物理像素 + twistie 孔 18px                                   |
 
 改动文件：`src/minimal/workbench/contrib/files/browser/explorerIndentGuides.h`（新增，纯函数）、`explorerViewlet.cpp`（ExplorerTreeView）、`tests/test_file_explorer.cpp`（契约用例）。
 
