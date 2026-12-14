@@ -23,6 +23,9 @@
 #include <QMimeType>
 #include <QMouseEvent>
 #include <QPainter>
+
+#include <algorithm>
+#include <vector>
 #include <QTreeView>
 #include <QVBoxLayout>
 #include <QScrollBar>
@@ -33,10 +36,13 @@ namespace {
 
 // 文件树缩进参考线（对位 VSCode vs/base/browser/ui/tree/abstractTree.ts 的
 // IndentGuidesRenderer，renderIndentGuides 默认 onHover）：
-// - 悬停才显：只画悬停行祖先链上的线，离开即消失（mouse tracking + 全视口重绘）；
-// - 1px 细线：颜色取主题 token tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）；
-// - 不遮挡折叠：祖先行上通向悬停行的连接段在 twistie（展开箭头）处上下断开。
-// 段的几何裁决全部在 explorerIndentGuides.h（纯函数），本类只做 level→x 映射与落笔。
+// - 悬停才显：只亮悬停路径穿过的缩进列，离开即消失（mouse tracking + 全视口重绘）；
+// - 贯通：列 i 在行 R 上亮，当且仅当 R 深度 > i 且 R 在深度 i+1 的祖先节点在悬停路径上
+//   ——同列贯通过同块的所有行（含兄弟行），不是只在链上几行里断续；
+// - 1px 细线：cosmetic pen，1 物理像素（不随 DPI 缩放变粗），颜色取主题 token
+//   tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）；
+// - 不遮挡折叠：路径行往子层的连接段在 twistie（展开箭头）处上下断开。
+// 段的几何裁决在 explorerIndentGuides.h（纯函数），本类做列筛选、level→x 映射与落笔。
 class ExplorerTreeView final : public QTreeView
 {
 public:
@@ -53,25 +59,43 @@ protected:
         if (!index.isValid() || !m_hoverIndex.isValid())
             return;
 
-        // 行可见层级（与 QTreeView branch 几何同口径，从 rootIndex 起算）；
-        // VSCode 不画根层 guide。
+        // 行可见层级（与 QTreeView branch 几何同口径，从 rootIndex 起算）。
+        // 根层不画（VSCode 不给根层 guide）；悬停在根层时全树无线。
         const QModelIndex root = rootIndex();
         const int depth = explorerViewDepth(index, root);
         const int hoverDepth = explorerViewDepth(m_hoverIndex, root);
-        bool onHoverChain = false;
-        for (QModelIndex p = m_hoverIndex; p.isValid(); p = p.parent())
-        {
-            if (p == index)
-            {
-                onHoverChain = true;
-                break;
-            }
-        }
-
-        const auto segments = explorerIndentGuideSegments(depth, hoverDepth, onHoverChain, rect.height());
-        if (segments.empty())
+        if (depth <= 0 || hoverDepth <= 0)
             return;
 
+        // 悬停路径（悬停行及其全部祖先）。
+        const std::vector<QPersistentModelIndex> hoveredPath = [&] {
+            std::vector<QPersistentModelIndex> path;
+            for (QModelIndex p = m_hoverIndex; p.isValid(); p = p.parent())
+                path.push_back(p);
+            return path;
+        }();
+        const auto onPath = [&hoveredPath](const QModelIndex &idx) {
+            return std::any_of(hoveredPath.begin(), hoveredPath.end(),
+                               [&idx](const QPersistentModelIndex &p) { return p == idx; });
+        };
+
+        // 列筛选：level i 的归属节点 = 本行在深度 i+1 的祖先，在悬停路径上才亮。
+        std::vector<int> levels;
+        QModelIndex owner = index;
+        for (int level = depth - 1; level >= 0; --level)
+        {
+            if (onPath(owner))
+                levels.push_back(level);
+            owner = owner.parent();
+            if (!owner.isValid())
+                break;
+        }
+        // 连接段：本行在路径上且悬停行更深 → 从本行往子层引线（twistie 处断开）。
+        const int connectingLevel = (onPath(index) && depth < hoverDepth) ? depth : -1;
+        if (levels.empty() && connectingLevel < 0)
+            return;
+
+        const auto segments = explorerGuideSegments(levels, connectingLevel, rect.height());
         const QColor guide = WorkbenchThemeService::themeColor(QStringLiteral("tree.indentGuidesStroke"));
         if (!guide.isValid())
             return;
@@ -79,6 +103,7 @@ protected:
         painter->save();
         QPen pen(guide);
         pen.setWidth(1);
+        pen.setCosmetic(true); // 1 物理像素：高 DPI 下不放大，对位 VSCode 细线
         painter->setPen(pen);
         // rect 覆盖该 item 的全部祖先缩进列；level L 的竖线画在第 L 列中心。
         const int indent = indentation();

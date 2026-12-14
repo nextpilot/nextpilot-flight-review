@@ -602,7 +602,7 @@ TEST_CASE("test file explorer")
 // renderIndentGuides 默认 onHover）。纯几何裁决，不依赖真渲染。
 TEST_CASE("explorer indentGuides onHover contract")
 {
-    using nextpilot::plotscope::workbench::files::explorerIndentGuideSegments;
+    using nextpilot::plotscope::workbench::files::explorerGuideSegments;
     using nextpilot::plotscope::workbench::files::explorerViewDepth;
     using nextpilot::plotscope::workbench::files::kExplorerIndentGuideTwistieGapHalf;
 
@@ -627,39 +627,29 @@ TEST_CASE("explorer indentGuides onHover contract")
     CHECK(explorerViewDepth(childIdx, QModelIndex()) == 2);
     CHECK(explorerViewDepth(QModelIndex(), rootIdx) == 0); // 无效 index 安全
 
-    // 无悬停：任何行都不画（VSCode onHover：离开树后导引线全部消失）。
-    CHECK(explorerIndentGuideSegments(3, -1, true, 20).empty());
-    CHECK(explorerIndentGuideSegments(1, -1, true, 20).empty());
+    // 段构造：亮列整行高（贯通观感）。
+    const auto plain = explorerGuideSegments({0, 2}, -1, 20);
+    REQUIRE(plain.size() == 2);
+    CHECK(plain[0].level == 0);
+    CHECK(plain[0].top == 0);
+    CHECK(plain[0].bottom == 19); // 行高 20 → 全段含两端
+    CHECK(plain[1].level == 2);
 
-    // 不在悬停行祖先链上：不画（只有链亮，兄弟行无线）。
-    CHECK(explorerIndentGuideSegments(2, 4, false, 20).empty());
-    CHECK(explorerIndentGuideSegments(3, 3, false, 20).empty());
+    // 空列且无连接段 → 不画。
+    CHECK(explorerGuideSegments({}, -1, 20).empty());
 
-    // 根层（VSCode 不给根层 guide）。
-    CHECK(explorerIndentGuideSegments(0, 3, true, 20).empty());
-
-    // 悬停行自身（depth == hoverDepth）：0..hoverDepth-1 全高整段。
-    const auto hovered = explorerIndentGuideSegments(3, 3, true, 20);
-    REQUIRE(hovered.size() == 3);
-    CHECK(hovered[0].level == 0);
-    CHECK(hovered[1].level == 1);
-    CHECK(hovered[2].level == 2);
-    CHECK(hovered[0].top == 0);
-    CHECK(hovered[0].bottom == 19); // 行高 20 → 全段含两端
-
-    // 严格祖先行（depth=1 < hoverDepth=4）：自己的 0 列整段 + level=1 连接段在 twistie 处断开。
-    const auto ancestor = explorerIndentGuideSegments(1, 4, true, 20);
-    REQUIRE(ancestor.size() == 3);
-    CHECK(ancestor[0].level == 0);
-    CHECK(ancestor[0].top == 0);
-    CHECK(ancestor[0].bottom == 19);
-    CHECK(ancestor[1].level == 1); // 连接段上半：到 twistie 上沿为止
-    CHECK(ancestor[1].top == 0);
-    CHECK(ancestor[1].bottom == 10 - kExplorerIndentGuideTwistieGapHalf);
-    CHECK(ancestor[2].level == 1); // 连接段下半：从 twistie 下沿到行底
-    CHECK(ancestor[2].top == 10 + kExplorerIndentGuideTwistieGapHalf);
-    CHECK(ancestor[2].bottom == 19);
-
-    // 断开的上下两段不遮箭头：间隙至少容纳 twistie 中线 ±7px。
-    CHECK(ancestor[1].bottom < ancestor[2].top);
+    // 连接段：level=1 引向子层，在 twistie 处断开（孔 2*kGapHalf = 18px，完整让开 16px 箭头）。
+    const auto withConn = explorerGuideSegments({0}, 1, 24);
+    REQUIRE(withConn.size() == 3);
+    CHECK(withConn[0].level == 0);
+    CHECK(withConn[0].top == 0);
+    CHECK(withConn[0].bottom == 23);
+    CHECK(withConn[1].level == 1); // 连接段上半
+    CHECK(withConn[1].top == 0);
+    CHECK(withConn[1].bottom == 12 - kExplorerIndentGuideTwistieGapHalf);
+    CHECK(withConn[2].level == 1); // 连接段下半
+    CHECK(withConn[2].top == 12 + kExplorerIndentGuideTwistieGapHalf);
+    CHECK(withConn[2].bottom == 23);
+    // 上下段之间的孔 ≥ 16px（Qt6 箭头高度），不遮挡折叠。
+    CHECK(withConn[2].top - withConn[1].bottom - 1 >= 16);
 }
