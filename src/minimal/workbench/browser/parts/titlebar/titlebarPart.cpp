@@ -351,9 +351,9 @@ void BrowserTitlebarPart::createRibbon(SARibbonBar *ribbon)
 
 void BrowserTitlebarPart::installLayoutControls()
 {
-    // 对位 VSCode 1.148 `workbench.layoutControl.type=both` 的标题栏右侧 4 项
-    // （LayoutControlMenu.group:navigation，按 order）：
-    //   0 Toggle Primary Side Bar → 1 Configure Layout → 2 Toggle Panel → 3 Toggle Secondary Side Bar。
+    // 对位 VSCode 1.148 `workbench.layoutControl.type=both` 的标题栏右侧 4 项：
+    //   Toggle Primary Side Bar → Toggle Panel → Toggle Secondary Side Bar → Customize Layout（最右，
+    //   下拉）。前三个是 LayoutControlMenu group:navigation 的显隐开关（order 0/1/2）。
     // 承载：SARibbon 系统按钮栏 SASystemButtonBar 自带 SASystemButtonGroup（最小化按钮左侧、
     // 高度等于整条标题栏）。把按钮 addWidget 进这块 group，就与最小/最大/关闭**同一行、同高**，
     // 这正是 VSCode layout control 与 window control 同处标题栏的布局——不再用事件过滤器挪
@@ -381,16 +381,18 @@ void BrowserTitlebarPart::installLayoutControls()
         const char *iconNameOff; // 关闭态图标；空表示瞬时按钮，不随状态换图
         const char *tooltip;
     };
-    // 顺序严格照 VSCode 截图 + layoutActions.ts 的 group:navigation order：
-    //   Primary Side Bar → Configure Layout → Panel → Secondary Side Bar。
-    // 三个显隐按钮各带一对「开 / 关」图标，对位 VSCode 的 *Off codicon 变体。
+    // 顺序照官方基准：三个显隐按钮在前（LayoutControlMenu group:navigation 的 order
+    // 0/1/2），Customize Layout 固定**最右**——VSCode 官方文档 custom-layout 明确
+    // "The rightmost button brings up the Customize Layout dropdown"，官方截图
+    // toggle-UI-visibility.png 同序。三个显隐按钮各带一对「开 / 关」图标，
+    // 对位 VSCode 的 *Off codicon 变体。
     static const ControlSpec kSpecs[] = {
         {"Sidebar", "workbench.action.toggleSidebarVisibility", "layoutSidebarLeft", "layoutSidebarLeftOff",
          "显示/隐藏侧边栏"},
-        {"ConfigureLayout", "workbench.action.customizeLayout", "layoutConfigure", "", "自定义布局..."},
         {"Panel", "workbench.action.togglePanel", "panel", "panelOff", "显示/隐藏底部面板"},
         {"AuxiliaryBar", "workbench.action.toggleAuxiliaryBar", "layoutSidebarRight", "layoutSidebarRightOff",
          "显示/隐藏辅助栏"},
+        {"ConfigureLayout", "workbench.action.customizeLayout", "layoutConfigure", "", "自定义布局..."},
     };
 
     for (const ControlSpec &spec : kSpecs)
