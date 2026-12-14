@@ -59,6 +59,19 @@ void registerEditorColors()
     // unexpectedBracket：基准 dark/light rgba(255,18,18,0.8) → #CCF21212（alpha 0.8≈204=CC，Qt #AARRGGBB）。
     registerColor("editorBracketHighlight.unexpectedBracket.foreground", four("#CCF21212", "#CCF21212"),
                   "Foreground color of unexpected brackets.");
+
+    // 面包屑：1:1 照抄 editorColorRegistry.ts:365-378 的 ColorId 与派生结果。
+    // 基准 foreground = { light:#616161, dark:#CCCCCC }（baseColors.ts:13，本仓同值）。
+    // breadcrumb.foreground = transparent(foreground, 0.8) → #CC616161 / #CCCCCCCC。
+    registerColor("breadcrumb.foreground", four("#CC616161", "#CCCCCCCC"), "Color of breadcrumb items.");
+    // breadcrumb.background = editorBackground → #ffffff / #1E1E1E。
+    registerColor("breadcrumb.background", four("#ffffff", "#1E1E1E"), "Background color of breadcrumb items.");
+    // breadcrumb.focusForeground = { light: darken(foreground,0.2), dark: lighten(foreground,0.1) }。
+    // Color.darken/lighten 走 HSL：darken= L*(1-0.2)、lighten= L*(1+0.1)，
+    // 对 #616161/#CCCCCC 求值 → #4E4E4E / #E0E0E0。
+    registerColor("breadcrumb.focusForeground", four("#4E4E4E", "#E0E0E0"), "Color of focused breadcrumb items.");
+    registerColor("breadcrumb.activeSelectionForeground", four("#4E4E4E", "#E0E0E0"),
+                  "Color of selected breadcrumb items.");
 }
 
 } // namespace nextpilot::plotscope::theme::colors

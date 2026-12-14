@@ -1295,6 +1295,9 @@ void ScintillaEditorWidget::applyTheme()
     // 真正的启用/刷新由后者接手；主题运行期切换则就地重设并重绘。
     setupBracketIndicators();
     refreshBracketColorization();
+    // 面包屑各段按 breadcrumb.* token 重取色（对位 registerThemingParticipant）。
+    if (m_breadcrumbs)
+        m_breadcrumbs->refreshTheme();
 }
 
 void ScintillaEditorWidget::updateCursorStatus()
@@ -1769,7 +1772,8 @@ void ScintillaEditorWidget::refreshStickyScroll()
     if (!m_stickyScroll)
         m_stickyScroll = new StickyScrollWidget(this);
     // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
-    const int stickyTop = (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? 24 : 0;
+    const int stickyTop =
+        (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
     m_stickyScroll->setGeometry(0, stickyTop, width(), 20);
     QStringList texts;
     for (int oneBased : lines)
@@ -1853,8 +1857,8 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
         path = findBreadcrumbPath(model->roots(), currentLine(), m_breadcrumbKindConfig);
     if (!m_breadcrumbs)
     {
-        m_breadcrumbs = new BreadcrumbsWidget(this);
-        m_breadcrumbs->setGeometry(0, 0, width(), 24);
+        m_breadcrumbs = new BreadcrumbsWidget(this, m_theme);
+        m_breadcrumbs->setGeometry(0, 0, width(), kBreadcrumbsHeight);
         connect(m_breadcrumbs, &BreadcrumbsWidget::segmentPicked, this, &ScintillaEditorWidget::onBreadcrumbPicked);
         connect(m_breadcrumbs, &BreadcrumbsWidget::copyPathRequested, this, &ScintillaEditorWidget::copyBreadcrumbPath);
     }
@@ -2054,7 +2058,7 @@ void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
     // sticky scroll 位于面包屑下方，横向铺满。
     if (m_stickyScroll)
     {
-        const int stickyTop = (m_breadcrumbs && m_breadcrumbs->isVisible()) ? 24 : 0;
+        const int stickyTop = (m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
         m_stickyScroll->setGeometry(0, stickyTop, width(), m_stickyScroll->height());
     }
 }

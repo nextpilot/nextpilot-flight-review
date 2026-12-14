@@ -3,6 +3,7 @@
 #include "ScintillaEditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "BreadcrumbsPickerWidget.h"
+#include "BreadcrumbsWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/common/editorCommon.h"
@@ -35,6 +36,8 @@
 #include <QThread>
 #include <QHash>
 #include <QKeyEvent>
+#include <QLabel>
+#include <QPushButton>
 #include <QTimer>
 #include <QTemporaryDir>
 #include <QWidget>
@@ -70,6 +73,11 @@ public:
             return dark ? QColor(QStringLiteral("#f14c4c")) : QColor(QStringLiteral("#e51400"));
         if (token == QStringLiteral("tree.indentGuidesStroke"))
             return dark ? QColor(QStringLiteral("#585858")) : QColor(QStringLiteral("#a9a9a9"));
+        // 面包屑 token（对位 editorColorRegistry.ts:365-378）。
+        if (token == QStringLiteral("breadcrumb.foreground"))
+            return dark ? QColor(QStringLiteral("#cccccccc")) : QColor(QStringLiteral("#cc616161"));
+        if (token == QStringLiteral("breadcrumb.focusForeground"))
+            return dark ? QColor(QStringLiteral("#e0e0e0")) : QColor(QStringLiteral("#4e4e4e"));
         // 与真实 WorkbenchThemeService 一致：未知 token → 洋红哨兵（而非无效色），
         // 这样 widget 若误用未登记 token，测试能当场发现。
         return QColor(QStringLiteral("#ff00ff"));
@@ -1403,6 +1411,60 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     editor.setBreadcrumbKindVisible(QStringLiteral("showClasses"), false);
     CHECK(!editor.breadcrumbKindVisible(QStringLiteral("showClasses")));
     CHECK(editor.breadcrumbSymbolPathSeparator() == QStringLiteral("/"));
+}
+
+// F3 外观一比一：面包屑段走 QLabel（无 QPushButton 边框），高度 22，段/分隔符样式对位
+// VSCode breadcrumbsWidget.css / breadcrumbscontrol.css（无 border/background、色取 breadcrumb.* token）。
+TEST_CASE("scintilla editor: breadcrumb appearance matches VSCode")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString pathFile = dir.path() + QStringLiteral("/crumb.cpp");
+    {
+        QFile f(pathFile);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("namespace nextpilot {\nclass Widget {\nvoid render() {\n}\n};\n}\n");
+    }
+    FakeThemeService theme;
+    // 直接构造裸 widget 推入路径，隔离验证外观（不依赖 editor 的 model/配置装配）。
+    scintillaeditor::BreadcrumbsWidget crumbs(nullptr, &theme);
+    QList<scintillaeditor::BreadcrumbSymbol> path;
+    scintillaeditor::BreadcrumbSymbol fn;
+    fn.name = QStringLiteral("render");
+    fn.kind = ::nextpilot::plotscope::editor::SymbolKind::Function;
+    path.append(fn);
+    crumbs.setPath(QStringLiteral("crumb.cpp"), path, true, QStringLiteral("position"), {});
+
+    CHECK(crumbs.segmentCount() == 3); // 文件段 + 分隔符 + 符号段。
+    CHECK(crumbs.height() == scintillaeditor::kBreadcrumbsHeight);
+    CHECK(scintillaeditor::kBreadcrumbsHeight == 22); // VSCode BreadcrumbsControl.HEIGHT = 22。
+
+    // 段是 QWidget（不是 QPushButton）：无按钮边框/立体感；内部图标 + 文字共存。
+    const QList<QWidget *> items =
+        crumbs.findChildren<QWidget *>(QStringLiteral("editor.scintilla.breadcrumb.item"), Qt::FindDirectChildrenOnly);
+    CHECK(items.size() >= 2); // 文件段 + 至少一个符号段。
+    for (QWidget *item : items)
+    {
+        CHECK(qobject_cast<QPushButton *>(item) == nullptr);
+        // 图标与文字两个子标签都在（QLabel 同时 setPixmap+setText 会吞文字，故拆分）。
+        CHECK(item->findChild<QLabel *>(QStringLiteral("editor.scintilla.breadcrumb.icon")) != nullptr);
+        QLabel *text = item->findChild<QLabel *>(QStringLiteral("editor.scintilla.breadcrumb.text"));
+        REQUIRE(text != nullptr);
+        CHECK(!text->text().isEmpty());
+        // 文字色取 breadcrumb.* token（FakeThemeService dark=#cccccccc），无边框/背景。
+        const QString ss = text->styleSheet();
+        CHECK(ss.contains(QStringLiteral("color: #cccccc")));
+        CHECK(!ss.contains(QStringLiteral("border")));
+        CHECK(!ss.contains(QStringLiteral("background")));
+    }
+    // 分隔符 chevronRight 段存在且独立着色。
+    const QList<QLabel *> seps = crumbs.findChildren<QLabel *>(QStringLiteral("editor.scintilla.breadcrumb.separator"),
+                                                               Qt::FindDirectChildrenOnly);
+    CHECK(seps.size() >= 1);
 }
 
 // F14：Code Lens 纯逻辑层（对位 VSCode codelens.ts getCodeLensModel 排序 + registry ordered）。
