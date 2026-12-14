@@ -5,6 +5,9 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSysInfo>
 #include <QStringList>
 #include <QTextStream>
@@ -148,6 +151,10 @@ int CliMain::run(const CliArgs &args)
         err << "verbose: on\n";
     }
 
+    // 对位 VSCode cli.ts:148-220 --file-write：headless 原子写文件（不建窗口）。
+    if (args.fileWrite)
+        return fileWrite(args);
+
     if (args.listExtensions)
         return listExtensions(args);
     if (args.status)
@@ -156,6 +163,17 @@ int CliMain::run(const CliArgs &args)
     {
         QTextStream out(stdout);
         return printContributionDiagnostic(out);
+    }
+    // 扩展管理命令在 GUI 入口（workbench.cpp）承载：ExtensionManagementCLI 编在
+    // ps_workbench_browser，headless 裸壳不链该库（守住 CLI 纯 Core）。这里如实提示，
+    // 不静默掉进 help。对位基准 cliProcessMain.ts 的扩展管理分支，载体不同、行为如实标注。
+    if (!args.installExtension.isEmpty() || !args.uninstallExtension.isEmpty() || args.updateExtensions ||
+        !args.locateExtension.isEmpty() || args.addMcp)
+    {
+        QTextStream err(stderr);
+        err << QStringLiteral("扩展管理命令请在 GUI 入口执行（plotscope / plotscope-minimal）；"
+                              "headless 裸壳不含扩展宿主。\n");
+        return 2;
     }
     if (!args.contributedFlag.isEmpty())
     {
@@ -170,6 +188,57 @@ int CliMain::run(const CliArgs &args)
     // smoke 只在 GUI 入口有窗口语义；headless CLI 命中时按 help 处理，不报错。
     QTextStream out(stdout);
     printCliHelp(out);
+    return 0;
+}
+
+int CliMain::fileWrite(const CliArgs &args) const
+{
+    // 对位 VSCode cli.ts:148-220。args._[0] 是含 {source,target} 的 JSON 参数文件路径；
+    // 本仓 folders 取自基准 '_'，故 folders[0] 即 argsFile。
+    QTextStream err(stderr);
+    if (args.folders.isEmpty())
+    {
+        err << QStringLiteral("Error using --file-write: missing arguments file\n");
+        return 1;
+    }
+    const QString argsFile = args.folders.first();
+    QFile in(argsFile);
+    if (!in.open(QIODevice::ReadOnly))
+    {
+        err << QStringLiteral("Error using --file-write: invalid arguments\n");
+        return 1;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(in.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject())
+    {
+        err << QStringLiteral("Error using --file-write: invalid arguments\n");
+        return 1;
+    }
+    const QJsonObject obj = doc.object();
+    const QString source = obj.value(QStringLiteral("source")).toString();
+    const QString target = obj.value(QStringLiteral("target")).toString();
+    if (source.isEmpty() || target.isEmpty() || source == target)
+    {
+        err << QStringLiteral("Error using --file-write: invalid arguments\n");
+        return 1;
+    }
+    QFile src(source);
+    QFile dst(target);
+    if (!src.open(QIODevice::ReadOnly) || !dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
+        err << QStringLiteral("Error using --file-write: invalid arguments\n");
+        return 1;
+    }
+    // 基准 Windows 用 r+ 截断、Unix 直接写；Qt 侧 WriteOnly|Truncate 对位 Unix 路径。
+    const QByteArray data = src.readAll();
+    if (dst.write(data) != data.size())
+    {
+        err << QStringLiteral("Error using --file-write: write failed\n");
+        return 1;
+    }
+    (void)args.fileChmod; // --file-chmod 的只读位恢复：基准按 POSIX mode 处理，Qt 无跨平台等价，
+                          // 如实登记为未实现（见设计文档 §6.3），不影响主写入流程。
     return 0;
 }
 

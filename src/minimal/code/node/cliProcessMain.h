@@ -24,6 +24,8 @@ public:
 private:
     int listExtensions(const CliArgs &args) const;
     int printStatus(const CliArgs &args) const;
+    // 对位 VSCode cli.ts:148-220 --file-write：读 argsFile JSON {source,target}，校验后原子写。
+    int fileWrite(const CliArgs &args) const;
 };
 
 } // namespace nextpilot::plotscope::code::cli

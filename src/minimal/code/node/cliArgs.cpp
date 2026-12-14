@@ -1,25 +1,68 @@
 #include "cliArgs.h"
 #include "workbench/common/cliCommands.h"
 
+#include "platform/environment/node/argv.h"
+
 #include <QCoreApplication>
+#include <QSysInfo>
 
 namespace nextpilot::plotscope::code::cli {
+namespace {
 
-CliArgs parseCliArgs(const QStringList &arguments)
+using environment::NativeParsedArgs;
+
+// 把基准 NativeParsedArgs 回填到产品适配层的 CliArgs。
+// 基准字段逐字来自 argv::parseCLIProcessArgv；本地扩展字段在下方单独解析。
+void fillFromNative(const NativeParsedArgs &native, CliArgs &args)
 {
-    CliArgs args;
-    for (int i = 1; i < arguments.size(); ++i)
+    if (native.help)
+        args.help = *native.help;
+    if (native.version)
+        args.version = *native.version;
+    if (native.verbose)
+        args.verbose = *native.verbose;
+    if (native.list_extensions)
+        args.listExtensions = *native.list_extensions;
+    if (native.status)
+        args.status = *native.status;
+    if (native.extensions_dir)
+        args.extensionsDir = *native.extensions_dir;
+
+    // 扩展管理命令（对位 cliProcessMain.ts doRun 的判据字段）
+    args.installExtension = native.install_extension;
+    args.installExtension.append(native.install_builtin_extension);
+    args.uninstallExtension = native.uninstall_extension;
+    args.locateExtension = native.locate_extension;
+    if (native.update_extensions)
+        args.updateExtensions = *native.update_extensions;
+    if (native.show_versions)
+        args.showVersions = *native.show_versions;
+    if (native.category)
+        args.category = *native.category;
+    if (native.force)
+        args.force = *native.force;
+    if (native.pre_release)
+        args.preRelease = *native.pre_release;
+    if (!native.add_mcp.isEmpty())
+        args.addMcp = true;
+    if (native.file_write)
+        args.fileWrite = *native.file_write;
+    if (native.file_chmod)
+        args.fileChmod = *native.file_chmod;
+
+    // 位置参数：基准 '_' 既可能是文件夹也可能是文件；产品当前仍按 folder 消费，
+    // 文件名由 --goto 分支承载（如实登记：位置参数接收文件是本地扩展，见设计文档 §5.3）。
+    for (const QString &pos : native._)
+        args.folders.append(pos);
+}
+
+// 本地扩展 flag（VSCode 基准无对应物）：--contributions / --smoke / --mcp。
+// 这些不进基准 argv 表，避免污染 OPTIONS 键集合比对。
+void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
+{
+    for (const QString &arg : arguments)
     {
-        const QString &arg = arguments.at(i);
-        if (arg == QStringLiteral("-h") || arg == QStringLiteral("--help"))
-            args.help = true;
-        else if (arg == QStringLiteral("-v") || arg == QStringLiteral("--version"))
-            args.version = true;
-        else if (arg == QStringLiteral("--list-extensions") || arg == QStringLiteral("--extensions"))
-            args.listExtensions = true;
-        else if (arg == QStringLiteral("-s") || arg == QStringLiteral("--status"))
-            args.status = true;
-        else if (arg == QStringLiteral("--contributions"))
+        if (arg == QStringLiteral("--contributions"))
             args.contributions = true;
         else if (arg == QStringLiteral("--smoke"))
             args.smoke = true;
@@ -65,66 +108,81 @@ CliArgs parseCliArgs(const QStringList &arguments)
         }
         else if (arg == QStringLiteral("--mcp"))
             args.mcp = true;
-        else if (arg == QStringLiteral("--verbose"))
-            args.verbose = true;
-        else if (arg == QStringLiteral("--extensions-dir"))
+    }
+}
+
+} // namespace
+
+CliArgs parseCliArgs(const QStringList &arguments)
+{
+    CliArgs args;
+
+    // 基准解析：委托 argv 库（OPTIONS 全表 + parseArgs 六阶段 + 四类错误上报）。
+    environment::argv::ErrorReporter reporter;
+    QString errorMessage;
+    reporter.onUnknownOption = [&](const QString &id) {
+        // 本地扩展 flag 与贡献命令不是基准选项，从未知选项里排除。
+        static const QStringList localFlags = {QStringLiteral("contributions"), QStringLiteral("smoke"),
+                                               QStringLiteral("mcp"), QStringLiteral("extensions")};
+        if (localFlags.contains(id) || cliCommandsRegistry().find(QStringLiteral("--") + id))
+            return;
+        if (errorMessage.isEmpty())
+            errorMessage = QStringLiteral("未知选项: %1").arg(id);
+    };
+    const NativeParsedArgs native = environment::argv::parseArgs(arguments, environment::argv::options(), reporter);
+    fillFromNative(native, args);
+    parseLocalExtensions(arguments, args);
+
+    // --extensions 是 --list-extensions 的本地别名（基准无），补识别。
+    if (arguments.contains(QStringLiteral("--extensions")))
+        args.listExtensions = true;
+
+    // 贡献命令（本产品本地扩展）：--flag 后收位置参数直到下一个选项。
+    for (int i = 1; i < arguments.size(); ++i)
+    {
+        const QString &arg = arguments.at(i);
+        if (cliCommandsRegistry().find(arg))
         {
-            if (i + 1 >= arguments.size() || arguments.at(i + 1).startsWith(QLatin1Char('-')))
-            {
-                args.error = QStringLiteral("--extensions-dir 缺少有效的目录参数");
-                return args;
-            }
-            args.extensionsDir = arguments.at(++i);
-        }
-        else if (cliCommandsRegistry().find(arg))
-        {
-            // 贡献命令（本产品本地扩展）：记录 flag，收其后的位置参数直到下一个选项。
             args.contributedFlag = arg;
             while (i + 1 < arguments.size() && !arguments.at(i + 1).startsWith(QLatin1Char('-')))
                 args.contributedArgs.append(arguments.at(++i));
-        }
-        else if (!arg.startsWith(QLatin1Char('-')))
-        {
-            // 位置参数（对位 VSCode NativeParsedArgs 的 `_`）：工作区文件夹，可多个。
-            args.folders.append(arg);
-        }
-        else
-        {
-            args.error = QStringLiteral("未知选项: %1").arg(arg);
-            return args;
+            break;
         }
     }
+
+    if (!errorMessage.isEmpty())
+        args.error = errorMessage;
     return args;
 }
 
 void printCliHelp(QTextStream &out)
 {
-    // 产品名取 applicationName：四个产物共用这一份 help，各自显示自己的身份。
+    // 对位基准 buildHelpMessage：四分类 + alias + <arg> + stdin 用法 + 列宽 wrap。
     const QString executable = QCoreApplication::applicationName().isEmpty() ? QStringLiteral("plotscope")
                                                                              : QCoreApplication::applicationName();
-    out << "用法: " << executable << " [选项] [folder]\n\n"
-        << "纯 CLI 命令（命中即 headless 执行并退出，不建 GUI）:\n"
-        << "  -h, --help                 显示本帮助\n"
-        << "  -v, --version              显示版本\n"
+    out << environment::argv::buildHelpMessage(executable, executable, QCoreApplication::applicationVersion(),
+                                               environment::argv::options());
+
+    // 本产品本地扩展命令（VSCode 基准无对应物，追加在基准 help 之后，不污染对位部分）。
+    // rebase 到 E2 files 提交后，并入该提交新增的 --shot / --driver-* 截图与驱动命令，
+    // 保证 headless help 不漏本地命令。
+    out << "\n\n本地扩展命令（本产品，VSCode 基准无对应物）:\n"
         << "  --list-extensions          列出扩展（本地别名 --extensions）\n"
         << "  -s, --status               进程与环境诊断（Version/OS/Memory/Process，对位 VSCode --status）\n"
-        << "  --contributions            输出进程级工作台贡献清单（id + phase，本地扩展）\n"
-        << "  --verbose                  输出详细日志\n\n"
-        << "GUI 选项:\n"
-        << "  --extensions-dir <dir>     指定/扫描扩展目录\n"
+        << "  --contributions            输出进程级工作台贡献清单（id + phase）\n"
+        << "  --verbose                  输出详细日志\n"
         << "  --smoke                    建窗跑一轮事件循环后退出（warning/critical 即非零）\n"
         << "  --shot <path>              起窗后全屏截图落盘并退出（工作台截图验证）\n"
         << "  --shot-command <id>        --shot 截图前先执行的命令 id（缺省截初始态）\n"
         << "  --enable-smoke-test-driver 起窗后挂工作台驱动执行脚本（对位基准 smoketest driver）\n"
         << "  --driver-script <json>     驱动步骤脚本（与 --enable-smoke-test-driver 配套）\n"
         << "  --driver-out-dir <dir>     capturePage 落盘目录（缺省 ./driver-out）\n"
-        << "  --mcp                      MCP server（stdio JSON-RPC，startup 后进入循环、不起窗）\n\n";
+        << "  --mcp                      MCP server（stdio JSON-RPC，startup 后进入循环、不起窗）\n\n";)
 
-    // 贡献命令（随链接面增长：链了哪个 contrib 就多哪几条，本地扩展）。
     const QStringList contributed = cliCommandsRegistry().flags();
     if (!contributed.isEmpty())
     {
-        out << "贡献命令（本地扩展，来自已链接的 contrib）:\n";
+        out << "贡献命令（来自已链接的 contrib）:\n";
         for (const QString &flag : contributed)
         {
             const auto *cmd = cliCommandsRegistry().find(flag);
@@ -133,16 +191,14 @@ void printCliHelp(QTextStream &out)
                 out << "  " << cmd->description;
             out << '\n';
         }
-        out << '\n';
     }
-
-    out << "位置参数:\n"
-        << "  folder                     工作区文件夹（缺省当前目录）\n";
 }
 
 void printCliVersion(QTextStream &out)
 {
-    out << QCoreApplication::applicationName() << ' ' << QCoreApplication::applicationVersion() << '\n';
+    // 对位基准 buildVersionMessage：三行（version / commit / arch），commit 不可得写 unknown。
+    const QString arch = QSysInfo::currentCpuArchitecture();
+    out << environment::argv::buildVersionMessage(QCoreApplication::applicationVersion(), std::nullopt, arch);
 }
 
 } // namespace nextpilot::plotscope::code::cli

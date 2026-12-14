@@ -1,7 +1,15 @@
 #pragma once
 
-// CLI 参数解析：对位 VSCode `NativeParsedArgs` / `parseCLIProcessArgv`。
-// 选项声明集中在这里，`cli_main.cpp` 只消费解析结果，不维护选项分支。
+// CLI 参数解析的产品适配层：基准能力（OPTIONS 全表 / parseArgs / help / version）
+// 已逐字对位到 `platform/environment/{common,node}/argv.*`；这里保留本产品特有的
+// 本地命令（--contributions / --smoke / --mcp / 贡献命令 --flag），这些在 VSCode
+// 基准中无对应物，不能塞进逐字对齐的 argv 表（否则污染 OPTIONS 键集合比对）。
+//
+// 因此本层职责：把 QCoreApplication::arguments() 交给 argv::parseCLIProcessArgv，
+// 再把 NativeParsedArgs 回填到 CliArgs（产品本地扩展字段单独解析）。GUI 与 CLI
+// 两个入口共用这份适配层，命令集天然一致。
+
+#include "platform/environment/common/argv.h"
 
 #include <QString>
 #include <QStringList>
@@ -33,6 +41,20 @@ struct CliArgs
     QStringList folders;         // 位置参数：工作区文件夹（缺省当前目录）
     QString contributedFlag;     // 命中贡献命令时记录的 --flag（见 workbench/common/cliCommands.h）
     QStringList contributedArgs; // 贡献命令 --flag 之后、下一个 --option 之前的位置参数
+
+    // 基准 cliProcessMain.ts doRun 分发的扩展管理命令（对位 argv.ts OPTIONS 键名）
+    QStringList installExtension;   // --install-extension / --install-builtin-extension
+    QStringList uninstallExtension; // --uninstall-extension
+    QStringList locateExtension;    // --locate-extension
+    bool updateExtensions = false;  // --update-extensions
+    bool showVersions = false;      // --show-versions
+    QString category;               // --category
+    bool force = false;             // --force
+    bool preRelease = false;        // --pre-release
+    bool addMcp = false;            // --add-mcp（定义落库，由 mcp contribution 承载）
+    bool fileWrite = false;         // --file-write（argsFile 路径在 folders[0]）
+    bool fileChmod = false;         // --file-chmod
+
     QString error;
 };
 

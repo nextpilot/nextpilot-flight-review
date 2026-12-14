@@ -365,6 +365,11 @@ if(TARGET ps_contrib_scripting)
     add_test(NAME plotscope-cli_status COMMAND plotscope-cli --status)
     set_tests_properties(plotscope-cli_status PROPERTIES
         PASS_REGULAR_EXPRESSION "Version:.*\nOS Version:")
+    # --file-write 端到端（对位 cli.ts:148-220）：cmake -P 生成 argsFile → 跑 CLI → 比对目标文件。
+    add_test(NAME plotscope-cli_file_write
+        COMMAND ${CMAKE_COMMAND}
+            -DCLI=$<TARGET_FILE:plotscope-cli>
+            -P ${CMAKE_SOURCE_DIR}/tests/cli_file_write_test.cmake)
     # 贡献命令随链接面增长：--plot-types 只在链了 ps_contrib_plot 的 contrib 产物存在。
     add_test(NAME plotscope-cli_plot_types COMMAND plotscope-cli --plot-types)
     set_tests_properties(plotscope-cli_plot_types PROPERTIES

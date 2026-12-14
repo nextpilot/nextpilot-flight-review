@@ -135,7 +135,50 @@ int main(int argc, char *argv[])
             std::fprintf(stderr, "--list-extensions 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
             return 2;
         }
-        return nextpilot::plotscope::workbench::ExtensionManagementCLI::listExtensions(extRoot, true);
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::listExtensions(extRoot, args.showVersions,
+                                                                                       args.category);
+    }
+    // 对位 VSCode cliProcessMain.ts doRun：install/uninstall/update/locate 四条命令。
+    // 落在本入口（而非 headless CliMain）是载体差异：ExtensionManagementCLI 编在
+    // ps_workbench_browser，headless CLI 不能链它（会污染 CLI 纯 Core），故 GUI 入口承载。
+    if (!args.installExtension.isEmpty())
+    {
+        if (extRoot.isEmpty())
+        {
+            std::fprintf(stderr, "--install-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
+            return 2;
+        }
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::installExtensions(
+            extRoot, args.installExtension, args.force);
+    }
+    if (!args.uninstallExtension.isEmpty())
+    {
+        if (extRoot.isEmpty())
+        {
+            std::fprintf(stderr, "--uninstall-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
+            return 2;
+        }
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::uninstallExtensions(
+            extRoot, args.uninstallExtension, args.force);
+    }
+    if (args.updateExtensions)
+    {
+        if (extRoot.isEmpty())
+        {
+            std::fprintf(stderr, "--update-extensions 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
+            return 2;
+        }
+        // 基准 updateExtensions 从已安装扩展的 gallery 源升级；本仓以 extRoot 下同名 VSIX 为候选源。
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::updateExtensions(extRoot, {extRoot});
+    }
+    if (!args.locateExtension.isEmpty())
+    {
+        if (extRoot.isEmpty())
+        {
+            std::fprintf(stderr, "--locate-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
+            return 2;
+        }
+        return nextpilot::plotscope::workbench::ExtensionManagementCLI::locateExtension(extRoot, args.locateExtension);
     }
     if (args.contributions)
     {

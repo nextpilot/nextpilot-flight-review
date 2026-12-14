@@ -20,7 +20,7 @@ target_include_directories(ps_cli_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/node
     ${CMAKE_SOURCE_DIR}/src/minimal
 )
-target_link_libraries(ps_cli_core PUBLIC ps_contributions Qt6::Core)
+target_link_libraries(ps_cli_core PUBLIC ps_contributions ps_environment Qt6::Core)
 target_compile_features(ps_cli_core PUBLIC cxx_std_17)
 
 # ps_headless_services —— headless command 入口的纯 Core service 装配（initHeadlessServices）。

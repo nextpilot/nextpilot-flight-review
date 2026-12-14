@@ -159,6 +159,12 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_command PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_command TEST_PREFIX "command.")
 
+    # ps_test_cli_argv：CLI 参数层 VSCode 1.148.0 逐字对齐（OPTIONS / parseArgs / help / version）。
+    add_executable(ps_test_cli_argv test_cli_argv.cpp)
+    target_link_libraries(ps_test_cli_argv PRIVATE ps_environment Qt6::Core ps_test_main)
+    set_target_properties(ps_test_cli_argv PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_cli_argv TEST_PREFIX "cli.argv.")
+
     # 贡献解析 + 注册表机制：均为 ps_actions/ps_contributions/ps_views 纯解析闭包，
     # 合并进一个 doctest exe（按 case 注册），减少可执行目标。
     add_executable(ps_test_contribution_parser
