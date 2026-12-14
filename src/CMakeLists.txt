@@ -337,11 +337,16 @@ add_subdirectory(minimal/code)
 # 产品目标：复用 minimal 的唯一入口 workbench.cpp，只多链接 contribution。
 # 不新增 main、不新增组合根；入口的产品身份仍是 minimal spec，产品差异只在链接面。
 if(TARGET ps_contrib_scripting)
-    add_executable(plotscope ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/workbench.cpp)
+    add_executable(plotscope
+        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/workbench.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/windowsConsole.cpp)
     # 应用身份 = 产品名，决定 settings.json 落盘目录（%LOCALAPPDATA%\plotscope）。
     target_compile_definitions(plotscope PRIVATE
         PS_PRODUCT_NAME="plotscope"
     )
+    # 对位 VSCode Code.exe：GUI 子系统，双击不挂控制台窗口。终端里的 --version/--help
+    # 由入口首行的 attachParentConsole() 接回父控制台；命令行能力本身归 plotscope-cli。
+    set_target_properties(plotscope PROPERTIES WIN32_EXECUTABLE TRUE)
     # ps_parsers_builtin 是 OBJECT 库：内置解析器的 PS_REGISTER_PARSER 自注册 TU
     # 必须显式链进最终二进制（OBJECT 库经另一 OBJECT 库传递不会自动进 exe）。
     target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_editor_scintilla ps_contrib_dataload ps_contrib_mcp ps_parsers_builtin ps_headless_services ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)

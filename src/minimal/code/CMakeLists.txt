@@ -53,7 +53,9 @@ function(ps_add_cli_target _target _product_name)
 endfunction()
 
 if(PS_BUILD_MINIMAL)
-    add_executable(plotscope-minimal electron-browser/workbench/workbench.cpp)
+    add_executable(plotscope-minimal
+        electron-browser/workbench/workbench.cpp
+        electron-browser/workbench/windowsConsole.cpp)
 
     # 应用身份 = 配置目录名（AppConfigLocation）。开发壳与产品目标分开命名，
     # 两份配置互不覆盖（对位 VSCode 稳定版/Insiders 分目录）。
@@ -65,7 +67,9 @@ if(PS_BUILD_MINIMAL)
     # A 编辑器收口：裸壳与产品同构，也链 ps_editor_scintilla —— Scintilla 是本仓唯一文本编辑器，
     # 无兜底。裸壳不链会退化成"无文本编辑器"，与 owner 裁定（只有一份编辑器）相悖。
     target_link_libraries(plotscope-minimal PRIVATE ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core ps_editor_scintilla)
-    set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON)
+    # 对位 VSCode Code.exe：GUI 子系统，双击不挂控制台窗口；终端输出由入口首行的
+    # attachParentConsole() 接回父控制台。headless 命令行归 plotscope-minimal-cli。
+    set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON WIN32_EXECUTABLE TRUE)
 
     include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
     ps_guard_shell_links(plotscope-minimal)

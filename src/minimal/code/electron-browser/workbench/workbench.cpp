@@ -14,6 +14,8 @@
 // 对位 VSCode cli.ts：GUI 与 CLI 消费同一份参数解析与进程诊断，不再各写一套命令行。
 #include "code/node/cliArgs.h"
 #include "code/node/cliProcessMain.h"
+// GUI 子系统产物没有控制台：从终端启动时接回父控制台，--version/--help 才有输出。
+#include "windowsConsole.h"
 #include <QApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -59,6 +61,10 @@ void smokeMessageHandler(QtMsgType type, const QMessageLogContext &, const QStri
 
 int main(int argc, char *argv[])
 {
+    // 必须在 QApplication 与任何 QTextStream(stdout) 之前：先决定这次启动是"终端里跑"
+    // 还是"双击跑"，后面所有输出才落对地方。对位 VSCode 入口的启动期控制台接回。
+    nextpilot::plotscope::code::workbench::attachParentConsole();
+
     QApplication app(argc, argv);
 
     // SARibbonBar 以静态库形式链接，AUTORCC 生成的资源初始化符号不会被链接器自动保留：
