@@ -8,3 +8,4 @@
 - [Plot 恢复模型](plot-restore-model.md)：存档语义、恢复链和晚到绑定。
 - [画布 Overlay 契约](plot-overlay-contract.md)：绘制分层、脏标记与性能不变量。
 - [绘图后端对比](plot-backends-benchmark.md)：自绘、QCustomPlot、Qwt 等方案的性能与功能结论。
+- [data-workbench Ribbon/ADS 学习](data-workbench-ribbon-ads-study.md)：SARibbon 作者对 Ribbon 风格/图标/分区与 ADS 中央区/停靠/嵌套的实践范式，及与本项目的对照。

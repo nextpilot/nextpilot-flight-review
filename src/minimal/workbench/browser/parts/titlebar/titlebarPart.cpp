@@ -20,6 +20,7 @@
 #include "SARibbonPanel.h"
 #include "SARibbonTabBar.h"
 #include "SARibbonToolButton.h"
+#include "SARibbonTitleIconWidget.h"
 
 #include <QAction>
 #include <QEvent>
@@ -283,15 +284,17 @@ void BrowserTitlebarPart::createRibbon(SARibbonBar *ribbon)
         return;
     attach(ribbon);
     // 结构层交给 SARibbon：页签溢出、键盘导航、面板布局都是它的事。
-    ribbon->setRibbonStyle(SARibbonBar::RibbonStyleLooseSingleRow);
-    // IL2LR5/对位 VSCode：标题栏做成一条可见 title bar（30px，对位 VSCode
-    // 无 command center 的 DEFAULT_CUSTOM_TITLEBAR_HEIGHT），显示窗口标题；
-    // 页签行紧随其下，对位 VSCode 的 title bar + editor tab 两条结构。
-    // 标题带不能压 0：Windows 下 SARibbonMainWindow::nativeEvent 的 HTCAPTION
-    // 判定实时读 ribbonBar()->titleBarHeight()，压 0 会让 SA::isTitleBarDragArea
-    // 恒不命中，标题栏就无法拖拽移动窗口。保持在默认的 30 即回归 SARibbon 官方
-    // 用法——构造期 setRibbonBar 已据此把 framelessHelper 的 titleHeight 设为 30。
-    ribbon->setTitleVisible(true);
+    // 紧凑单行风格（作者 czyt1988/SARibbon 主推，见 docs/use-guide/layout-of-SARibbon）：
+    // setRibbonStyle(Compact) 内部会自动 setTabOnTitle(isCompactStyle())=true，
+    // 页签画进标题行、与拖拽带共用一条，不再单独占一行。应用名文字用
+    // setTitleVisible(false) 关掉（对位 VSCode 无独立应用名行）。
+    ribbon->setRibbonStyle(SARibbonBar::RibbonStyleCompactSingleRow);
+    // IL2LR5/对位 VSCode：title bar 保持一条 30px（对位 VSCode 无 command center
+    // 的 DEFAULT_CUSTOM_TITLEBAR_HEIGHT）。titleBarHeight 必须保持非 0：Windows
+    // nativeEvent 的 WM_NCHITTEST 在 <=0 时恒不返回 HTCAPTION，Linux SAFramelessHelper
+    // 用 eventPosY<titleHeight 判定拖拽；setTitleVisible(false) 只关标题文字绘制、
+    // 不动高度，故拖拽/双击最大化不受影响。
+    ribbon->setTitleVisible(false);
     ribbon->setTitleBarHeight(30, true);
     ribbon->setTabBarHeight(26);
     // 收缩能力：双击页签可把面板收起只留页签行。
@@ -309,6 +312,20 @@ void BrowserTitlebarPart::createRibbon(SARibbonBar *ribbon)
     // 左上角默认带一个空 application button，留白很难看——藏掉。
     if (auto *ab = ribbon->applicationButton())
         ab->hide();
+
+    // 标题栏左上角应用图标（对位 VSCode 窗口图标 / SARibbon 原生 titleIconWidget）：
+    // 用官方 logo，走 SARibbon 原生图标位——布局时它在最左侧、与页签/系统按钮同一
+    // 标题行、高度按 titleBarHeight 缩放，且被排除在拖拽判定之外（点图标不拖动窗口）。
+    // 同时设到窗口本身，让任务栏/Alt+Tab 也用同一图标。
+    const QIcon appIcon(QStringLiteral(":/icons/appicon.png"));
+    if (!appIcon.isNull())
+    {
+        ribbon->setTitleIconVisible(true);
+        if (auto *titleIcon = ribbon->titleIconWidget())
+            titleIcon->setIcon(appIcon);
+        if (QWidget *win = ribbon->window())
+            win->setWindowIcon(appIcon);
+    }
 
     // 标题栏右侧 Layout Controls（VSCode workbench.layoutControl.type=both）：
     // 左栏/底面板/右栏显隐开关 + 布局下拉。装在 rightButtonGroup（tab 行右端），

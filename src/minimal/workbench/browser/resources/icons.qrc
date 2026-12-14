@@ -1,6 +1,9 @@
 <RCC>
   <!-- 图标资源：外壳（Layout）把动作的 icon 字段解析成这里的 QIcon。 -->
   <qresource prefix="/icons">
+    <!-- 应用图标（标题栏左上角，对位 VSCode 窗口图标 / SARibbon titleIconWidget）。
+         官方 logo packaging/linux/plotscope.png，非 codicon、不参与主题着色。 -->
+    <file alias="appicon.png">icons/appicon.png</file>
     <file alias="plot_refresh.svg">icons/plot_refresh.svg</file>
     <file alias="chart_timeseries.svg">icons/chart_timeseries.svg</file>
     <file alias="chart_xy.svg">icons/chart_xy.svg</file>
