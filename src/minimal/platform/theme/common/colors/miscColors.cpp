@@ -33,8 +33,12 @@ void registerMiscColors()
     // list.activeSelectionForeground (:37) { white }
     registerColor("list.activeSelectionForeground", four("#ffffff", "#ffffff"),
                   "List/Tree foreground for the selected item when active.");
-    // tree.indentGuidesStroke (:130) { dark:#585858, light:#a9a9a9 }
+    // tree.indentGuidesStroke (listColors.ts:130) { dark:#585858, light:#a9a9a9 }
     registerColor("tree.indentGuidesStroke", four("#a9a9a9", "#585858"), "Stroke color for tree indentation guides.");
+    // tree.inactiveIndentGuidesStroke (listColors.ts:134)
+    // { transparent(tree.indentGuidesStroke, 0.4) } → 等效 8 位 hex（alpha 0x66 ≈ 0.4）。
+    registerColor("tree.inactiveIndentGuidesStroke", four("#a9a9a966", "#58585866"),
+                  "Tree stroke color for the indentation guides that are not active.");
 
     // TextMate token scope 色（对位 VSCode Dark+/Light+ 内置 theme 的 tokenColors）。
     // scope 名 keyword/string/comment/... 是基准 TextMate scope 原名，色值为基准内置主题色。

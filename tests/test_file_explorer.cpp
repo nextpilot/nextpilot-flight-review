@@ -598,13 +598,12 @@ TEST_CASE("test file explorer")
     }
 }
 
-// W54：文件树缩进参考线 onHover 契约（对位 VSCode abstractTree.ts IndentGuidesRenderer，
-// renderIndentGuides 默认 onHover）。纯几何裁决，不依赖真渲染。
+// W54：文件树缩进参考线契约（1:1 对位 VSCode abstractTree.ts TreeRenderer::_renderIndentGuides，
+// renderIndentGuides 默认 onHover）。纯几何裁决，不依赖真渲染；颜色/显隐语义在 ExplorerTreeView。
 TEST_CASE("explorer indentGuides onHover contract")
 {
-    using nextpilot::plotscope::workbench::files::explorerGuideSegments;
+    using nextpilot::plotscope::workbench::files::explorerGuideOwner;
     using nextpilot::plotscope::workbench::files::explorerViewDepth;
-    using nextpilot::plotscope::workbench::files::kExplorerIndentGuideTwistieGapHalf;
 
     // 层级口径守卫：与 QTreeView branch 几何同口径（rootIndex 的直接子节点为 0）。
     // 回归背景：曾按 isValid() 数到模型根，被 setRootIndex 隐藏的根也 valid，
@@ -627,29 +626,123 @@ TEST_CASE("explorer indentGuides onHover contract")
     CHECK(explorerViewDepth(childIdx, QModelIndex()) == 2);
     CHECK(explorerViewDepth(QModelIndex(), rootIdx) == 0); // 无效 index 安全
 
-    // 段构造：亮列整行高（贯通观感）。
-    const auto plain = explorerGuideSegments({0, 2}, -1, 20);
-    REQUIRE(plain.size() == 2);
-    CHECK(plain[0].level == 0);
-    CHECK(plain[0].top == 0);
-    CHECK(plain[0].bottom == 19); // 行高 20 → 全段含两端
-    CHECK(plain[1].level == 2);
+    // guide 归属节点：行在可见深度 level 的祖先（基准 _renderIndentGuides 沿 parent 链收集）。
+    // 行 depth d 画 level 0..d-1 共 d 条 guide；child 行（depth 1）只画 level 0，归属 top。
+    CHECK(explorerGuideOwner(childIdx, 0, rootIdx) == topIdx);
+    // level ∈ [0, depth)：越界（含 child 行的 level 1）无 guide，返回无效 index。
+    CHECK(!explorerGuideOwner(topIdx, 0, rootIdx).isValid());
+    CHECK(!explorerGuideOwner(childIdx, 1, rootIdx).isValid());
+    CHECK(!explorerGuideOwner(childIdx, -1, rootIdx).isValid());
+}
 
-    // 空列且无连接段 → 不画。
-    CHECK(explorerGuideSegments({}, -1, 20).empty());
+// W54 视觉探针：offscreen 渲染悬停前后视口截图，供像素级人工核对（issue IL2LZ8 待办1）。
+// 仅当设置 PS_W54_SHOT_DIR 时渲染出图，CI 不跑、断言只守契约不锁像素。
+TEST_CASE("explorer indentGuides hover screenshots")
+{
+    const char *shotDirEnv = std::getenv("PS_W54_SHOT_DIR");
+    if (shotDirEnv == nullptr)
+        return;
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+    const QString shotDir = QString::fromLocal8Bit(shotDirEnv);
+    QDir().mkpath(shotDir);
 
-    // 连接段：level=1 引向子层，在 twistie 处断开（孔 2*kGapHalf = 18px，完整让开 16px 箭头）。
-    const auto withConn = explorerGuideSegments({0}, 1, 24);
-    REQUIRE(withConn.size() == 3);
-    CHECK(withConn[0].level == 0);
-    CHECK(withConn[0].top == 0);
-    CHECK(withConn[0].bottom == 23);
-    CHECK(withConn[1].level == 1); // 连接段上半
-    CHECK(withConn[1].top == 0);
-    CHECK(withConn[1].bottom == 12 - kExplorerIndentGuideTwistieGapHalf);
-    CHECK(withConn[2].level == 1); // 连接段下半
-    CHECK(withConn[2].top == 12 + kExplorerIndentGuideTwistieGapHalf);
-    CHECK(withConn[2].bottom == 23);
-    // 上下段之间的孔 ≥ 16px（Qt6 箭头高度），不遮挡折叠。
-    CHECK(withConn[2].top - withConn[1].bottom - 1 >= 16);
+    // 三层结构：ws/A/{a.txt, B/{b.txt}}, ws/C/{c.txt}, ws/F.txt
+    QTemporaryDir dir;
+    CHECK(dir.isValid());
+    const QString ws = dir.path();
+    CHECK(QDir().mkpath(ws + QStringLiteral("/A/B")));
+    CHECK(QDir().mkpath(ws + QStringLiteral("/C")));
+    writeFile(ws + QStringLiteral("/F.txt"), "f\n");
+    writeFile(ws + QStringLiteral("/A/a.txt"), "a\n");
+    writeFile(ws + QStringLiteral("/A/B/b.txt"), "b\n");
+    writeFile(ws + QStringLiteral("/C/c.txt"), "c\n");
+
+    nextpilot::plotscope::product::IProductConfiguration spec;
+    spec.id = QStringLiteral("w54-shot");
+    spec.displayName = QStringLiteral("W54 Shot");
+    spec.version = QStringLiteral("0.1.0");
+    spec.workspaceFolder = ws;
+    spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
+        nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
+
+    nextpilot::plotscope::workbench::Workbench wb(spec, dir.filePath(QStringLiteral("settings.json")), QString());
+    wb.startup();
+    auto *tree = wb.findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
+    REQUIRE(tree != nullptr);
+    QAbstractItemModel *viewModel = tree->model();
+    REQUIRE(viewModel != nullptr);
+
+    // QFileSystemModel 懒加载：多轮 expandAll + 事件循环，直到三层都可见。
+    const QModelIndex root = tree->rootIndex();
+    for (int round = 0; round < 6; ++round)
+    {
+        tree->expandAll();
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 60);
+        for (QModelIndex p = root; p.isValid();)
+        {
+            while (viewModel->canFetchMore(p))
+                viewModel->fetchMore(p);
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+            QModelIndex next;
+            for (int r = 0; r < viewModel->rowCount(p) && !next.isValid(); ++r)
+            {
+                QModelIndex c = viewModel->index(r, 0, p);
+                while (viewModel->canFetchMore(c))
+                    viewModel->fetchMore(c);
+                if (viewModel->hasChildren(c))
+                    next = c;
+            }
+            p = next;
+        }
+    }
+    tree->resize(320, 480);
+    tree->show();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+
+    auto shot = [&](const char *name) {
+        const QImage img = tree->viewport()->grab().toImage();
+        CHECK(img.save(shotDir + QStringLiteral("/") + name));
+    };
+
+    const auto findRow = [&](const QModelIndex &parent, const QString &name) -> QModelIndex {
+        for (int r = 0; r < viewModel->rowCount(parent); ++r)
+        {
+            const QModelIndex c = viewModel->index(r, 0, parent);
+            if (viewModel->data(c, Qt::DisplayRole).toString().compare(name, Qt::CaseInsensitive) == 0)
+                return c;
+        }
+        return {};
+    };
+    const QModelIndex aIdx = findRow(root, QStringLiteral("A"));
+    const QModelIndex bIdx = findRow(aIdx, QStringLiteral("B"));
+    REQUIRE(aIdx.isValid());
+    REQUIRE(bIdx.isValid());
+
+    // a) 不悬停：全树无线（基准 CSS .monaco-list:hover 才 opacity:1）。
+    shot("0-no-hover.png");
+
+    // b) 进入悬停（基准 :hover 是整树开关，与悬停行无关）：全部 guide 可见。
+    // 选中已展开文件夹 B 作为 active 种子（基准 _onDidChangeActiveNodes：
+    // focus/选中已展开有子节点 → 自身进 active 集，其列用高亮色）。
+    tree->setCurrentIndex(bIdx);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
+    QEvent enterEv(QEvent::Enter);
+    QApplication::sendEvent(tree->viewport(), &enterEv);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 60);
+    shot("1-hover-all-guides.png");
+
+    // c) 离开：全树无线。
+    QEvent leaveEv(QEvent::Leave);
+    QApplication::sendEvent(tree->viewport(), &leaveEv);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 60);
+    shot("2-leave.png");
+
+    // 几何事实落盘，便于对照截图读数。
+    QFile geo(shotDir + QStringLiteral("/geometry.txt"));
+    CHECK(geo.open(QIODevice::WriteOnly | QIODevice::Text));
+    geo.write(qPrintable(QStringLiteral("indent=%1\n").arg(tree->indentation())));
+    geo.close();
 }

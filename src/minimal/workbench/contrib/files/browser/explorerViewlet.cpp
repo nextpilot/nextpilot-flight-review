@@ -21,10 +21,8 @@
 #include <QIdentityProxyModel>
 #include <QMimeDatabase>
 #include <QMimeType>
-#include <QMouseEvent>
 #include <QPainter>
 
-#include <algorithm>
 #include <vector>
 #include <QTreeView>
 #include <QVBoxLayout>
@@ -34,113 +32,124 @@ namespace nextpilot::plotscope::workbench::files {
 
 namespace {
 
-// 文件树缩进参考线（对位 VSCode vs/base/browser/ui/tree/abstractTree.ts 的
-// IndentGuidesRenderer，renderIndentGuides 默认 onHover）：
-// - 悬停才显：只亮悬停路径穿过的缩进列，离开即消失（mouse tracking + 全视口重绘）；
-// - 贯通：列 i 在行 R 上亮，当且仅当 R 深度 > i 且 R 在深度 i+1 的祖先节点在悬停路径上
-//   ——同列贯通过同块的所有行（含兄弟行），不是只在链上几行里断续；
-// - 1px 细线：cosmetic pen，1 物理像素（不随 DPI 缩放变粗），颜色取主题 token
-//   tree.indentGuidesStroke（与 VSCode 同 token，不引入自造色）；
-// - 不遮挡折叠：路径行往子层的连接段在 twistie（展开箭头）处上下断开。
-// 段的几何裁决在 explorerIndentGuides.h（纯函数），本类做列筛选、level→x 映射与落笔。
+// 文件树缩进参考线（1:1 对位 VSCode vs/base/browser/ui/tree/abstractTree.ts 的
+// TreeRenderer::_renderIndentGuides + 其 CSS，renderIndentGuides 默认 onHover）：
+// - 悬停才显：基准 CSS `.monaco-list:hover .monaco-tl-indent > .indent-guide { opacity:1 }`
+//   ——悬停期间**全树所有行、所有缩进列**的 guide 都可见，离开全隐；
+// - 双色：active 链（focus/selection 产生，见 isActiveGuideNode）用
+//   tree.indentGuidesStroke；其余 guide 用 tree.inactiveIndentGuidesStroke
+//   （基准 = transparent(active, 0.4)，activity 无关 hover）；
+// - 1px 细线：cosmetic pen，1 物理像素（不随 DPI 缩放变粗）；
+// - 不遮挡折叠：基准 guide 画在缩进列左缘（.indent-guide 的 border-left），
+//   twistie 在列内偏右，水平天然错开——不做纵向断孔。
+// 几何裁决（depth 口径 / guide 归属）在 explorerIndentGuides.h 纯函数，可单测。
 class ExplorerTreeView final : public QTreeView
 {
 public:
     explicit ExplorerTreeView(QWidget *parent = nullptr) : QTreeView(parent)
     {
-        // onHover 需要无按键也收到 move 事件，否则导引线只有按下时才亮。
-        setMouseTracking(true);
+        // active 集由 focus/selection/展开态驱动（基准 _onDidChangeActiveNodes）：
+        // 任一变化都影响其他行 guide 的颜色，需全视口重绘。
+        connect(this, &QTreeView::expanded, this, [this] { viewport()->update(); });
+        connect(this, &QTreeView::collapsed, this, [this] { viewport()->update(); });
+        if (selectionModel())
+        {
+            connect(selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { viewport()->update(); });
+            connect(selectionModel(), &QItemSelectionModel::currentChanged, this, [this] { viewport()->update(); });
+        }
+        // 基准 CSS .monaco-list:hover 的进/出开关。Enter/Leave 发给的是 viewport 子件，
+        // QAbstractScrollArea 只把鼠标事件转发给 view 本体，Enter/Leave 走不到
+        // enterEvent/leaveEvent——所以挂在 viewport 的过滤器上收。
+        viewport()->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (watched == viewport() && (event->type() == QEvent::Enter || event->type() == QEvent::Leave))
+        {
+            const bool active = event->type() == QEvent::Enter;
+            if (m_hoverActive != active)
+            {
+                m_hoverActive = active;
+                viewport()->update();
+            }
+        }
+        return QTreeView::eventFilter(watched, event);
     }
 
 protected:
     void drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const override
     {
         QTreeView::drawBranches(painter, rect, index);
-        if (!index.isValid() || !m_hoverIndex.isValid())
+        // 基准 onHover：不悬停全隐；悬停中每行画 depth 条 guide（根层行 depth=0 无 guide）。
+        if (!index.isValid() || !m_hoverActive)
             return;
-
-        // 行可见层级（与 QTreeView branch 几何同口径，从 rootIndex 起算）。
-        // 根层不画（VSCode 不给根层 guide）；悬停在根层时全树无线。
         const QModelIndex root = rootIndex();
         const int depth = explorerViewDepth(index, root);
-        const int hoverDepth = explorerViewDepth(m_hoverIndex, root);
-        if (depth <= 0 || hoverDepth <= 0)
+        if (depth <= 0)
             return;
 
-        // 悬停路径（悬停行及其全部祖先）。
-        const std::vector<QPersistentModelIndex> hoveredPath = [&] {
-            std::vector<QPersistentModelIndex> path;
-            for (QModelIndex p = m_hoverIndex; p.isValid(); p = p.parent())
-                path.push_back(p);
-            return path;
-        }();
-        const auto onPath = [&hoveredPath](const QModelIndex &idx) {
-            return std::any_of(hoveredPath.begin(), hoveredPath.end(),
-                               [&idx](const QPersistentModelIndex &p) { return p == idx; });
-        };
-
-        // 列筛选：level i 的归属节点 = 本行在深度 i+1 的祖先，在悬停路径上才亮。
-        std::vector<int> levels;
-        QModelIndex owner = index;
-        for (int level = depth - 1; level >= 0; --level)
-        {
-            if (onPath(owner))
-                levels.push_back(level);
-            owner = owner.parent();
-            if (!owner.isValid())
-                break;
-        }
-        // 连接段：本行在路径上且悬停行更深 → 从本行往子层引线（twistie 处断开）。
-        const int connectingLevel = (onPath(index) && depth < hoverDepth) ? depth : -1;
-        if (levels.empty() && connectingLevel < 0)
+        const QColor activeCol = WorkbenchThemeService::themeColor(QStringLiteral("tree.indentGuidesStroke"));
+        if (!activeCol.isValid())
             return;
-
-        const auto segments = explorerGuideSegments(levels, connectingLevel, rect.height());
-        const QColor guide = WorkbenchThemeService::themeColor(QStringLiteral("tree.indentGuidesStroke"));
-        if (!guide.isValid())
-            return;
+        QColor inactiveCol = WorkbenchThemeService::themeColor(QStringLiteral("tree.inactiveIndentGuidesStroke"));
+        if (!inactiveCol.isValid())
+            inactiveCol = activeCol; // token 未登记时兜底为 active 色
 
         painter->save();
-        QPen pen(guide);
-        pen.setWidth(1);
-        pen.setCosmetic(true); // 1 物理像素：高 DPI 下不放大，对位 VSCode 细线
-        painter->setPen(pen);
-        // rect 覆盖该 item 的全部祖先缩进列；level L 的竖线画在第 L 列中心。
+        // rect 覆盖该行的全部祖先缩进列；第 level 条 guide 画在列左缘（基准 border-left）。
         const int indent = indentation();
-        for (const auto &segment : segments)
+        for (int level = 0; level < depth; ++level)
         {
-            const int gx = rect.left() + segment.level * indent + indent / 2;
-            if (gx >= rect.right())
+            const int gx = rect.left() + level * indent;
+            if (gx > rect.right())
                 break;
-            painter->drawLine(gx, rect.top() + segment.top, gx, rect.top() + segment.bottom);
+            QPen pen(isActiveGuideNode(explorerGuideOwner(index, level, root)) ? activeCol : inactiveCol);
+            pen.setWidth(1);
+            pen.setCosmetic(true); // 1 物理像素：高 DPI 下不放大，对位 VSCode 细线
+            painter->setPen(pen);
+            painter->drawLine(gx, rect.top(), gx, rect.bottom());
         }
         painter->restore();
     }
 
-    void mouseMoveEvent(QMouseEvent *event) override
-    {
-        QTreeView::mouseMoveEvent(event);
-        const QModelIndex hovered = indexAt(event->position().toPoint());
-        if (m_hoverIndex == hovered)
-            return;
-        m_hoverIndex = hovered;
-        // 导引线跨行连续，悬停行变化时相邻行都要重画。
-        viewport()->update();
-    }
-
-    void leaveEvent(QEvent *event) override
-    {
-        QTreeView::leaveEvent(event);
-        if (m_hoverIndex.isValid())
-        {
-            m_hoverIndex = QPersistentModelIndex();
-            viewport()->update();
-        }
-    }
-
 private:
-    // 悬停行（QPersistentModelIndex：悬停期间树刷新也不失效）。
-    QPersistentModelIndex m_hoverIndex;
+    // guide 高亮判定，对位基准 _onDidChangeActiveNodes：对每个 focus/selection 节点 N——
+    // N 已展开且有子 → N 自身进 active 集；否则 N 的父进 active 集。
+    // guide 归属节点（owner）在 active 集中 → 用高亮色。
+    bool isActiveGuideNode(const QModelIndex &owner) const
+    {
+        if (!owner.isValid() || selectionModel() == nullptr)
+            return false;
+        for (const QModelIndex &n : activeSeedRows())
+        {
+            if (model()->hasChildren(n) && isExpanded(n))
+            {
+                if (n == owner)
+                    return true;
+            }
+            else if (n.parent() == owner)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // active 种子行：currentIndex + 全部选中行（第一列；QTreeView 的选择以第 0 列承载）。
+    std::vector<QModelIndex> activeSeedRows() const
+    {
+        std::vector<QModelIndex> rows;
+        const QModelIndex cur = currentIndex();
+        if (cur.isValid())
+            rows.push_back(cur.siblingAtColumn(0));
+        const auto selected = selectionModel()->selectedRows(0);
+        rows.insert(rows.end(), selected.begin(), selected.end());
+        return rows;
+    }
+
+    // 基准 CSS .monaco-list:hover 的进/出开关（整树显隐，与具体悬停行无关）。
+    bool m_hoverActive = false;
 };
 
 // 文件树 Seti 图标（对位 VSCode getIconClasses → fileIconTheme 的 DecorationRole）：
