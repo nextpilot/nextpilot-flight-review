@@ -5,7 +5,7 @@ description: W54 任务交接：文件树缩进参考线 onHover 1:1 对齐 VSCo
 
 # W54 文件树缩进参考线 onHover —— 已按基准重写，验证与收尾记录
 
-需求与验收载体：issue **IL2LZ8**（https://gitee.com/nextpilot/nextpilot-advance-plotscope/issues/IL2LZ8）。
+需求与验收载体：issue **IL2LZ8**（<https://gitee.com/nextpilot/nextpilot-advance-plotscope/issues/IL2LZ8>）。
 代码载体：分支 `feat/explorer-indent-guides-onhover`。
 
 ## 重要更正（接手人必读）
