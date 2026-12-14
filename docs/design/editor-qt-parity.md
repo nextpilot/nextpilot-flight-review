@@ -88,24 +88,31 @@ E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（�
 
 ## 5. contrib 层四档缺项（60 单元口径）
 
-### 5.1 已对位（7 单元）
+### 5.1 已对位（2026-12-15 通读代码核实）
 
-| 单元 | 本仓落点 | 对位基准 |
+| 单元 | 本仓落点（文件级） | 对位基准 |
 | --- | --- | --- |
-| find | `ScintillaFindWidget`（四开关对位 `findOptionsWidget`） | `contrib/find`（14） |
+| find | `ScintillaFindWidget`（四开关对位 `findOptionsWidget`）；命令 `actions.find`/`editor.action.startFindReplaceAction`（`ScintillaEditorContribution.cpp:180-206`） | `contrib/find`（14） |
+| folding（内核+交互） | Lexilla `Fold()` 层级 + 7 折叠 marker + 折叠栏点击 `SCI_FOLDLINE` toggle（`ScintillaEditorWidget.cpp:782-823`）；**命令面缺**（foldAll/unfoldAll） | `contrib/folding`（13）的内核与交互 |
 | documentSymbols | `outlineModel` + `BuiltinDocumentSymbolProviders` + `documentSymbols.h` | `contrib/documentSymbols`（3） |
-| codeLens | `codeLensModel` + `BuiltinCodeLensProvider` | `contrib/codelens`（4） |
+| codeLens | `codeLensModel` + `BuiltinCodeLensProvider`（annotation 渲染 + 点击 reveal） | `contrib/codelens`（4） |
 | stickyScroll | `StickyScrollWidget` + `stickyScrollModel` | `contrib/stickyScroll`（8） |
-| breadcrumbs | `BreadcrumbsWidget`/`BreadcrumbsPickerWidget`/`breadcrumbModel`，含 `breadcrumbs.useQuickPick` 装配 | `contrib/breadcrumbs` |
+| breadcrumbs | `BreadcrumbsWidget`/`BreadcrumbsPickerWidget`/`breadcrumbModel`，含 `breadcrumbs.useQuickPick` 装配与 `breadcrumbs.copyPath` | `contrib/breadcrumbs` |
+| contextmenu | `contextMenuEvent` → EditorContext 菜单 + `showEditorContextMenu`（对位 `contextmenu.ts:145` showContextMenu） | `contrib/contextmenu`（1） |
+| clipboard 命令 | Cut/Copy/Paste/SelectAll 命令 id 逐字注册（`workbench.contribution.cpp:287-296`），走 `trigger(source, handlerId, payload)` | `contrib/clipboard`（1）+ `coreCommands` 四命令 |
+| gotoSymbol（部分） | `editor.action.revealSymbol`（lens/outline 消费）；**缺** gotoDefinition/Ctrl+Click 链 | `contrib/gotoSymbol`（10） |
 | tokenization（子集） | `languages/supports/tokenization` + `LineSymbolScanner` | `contrib/tokenization`（1）+ `common/languages` 部分 |
 | core/cursor（子集） | `common/core` 4 件 + `cursorCommon`/`cursorEvents`/`cursor/cursorMoveCommands` | `common/cursor` + core 子集 |
+| 语言声明 | `contributes.languages` 对位完整：22 个内置语言 id/后缀/别名/MIME/Seti 图标（`ScintillaEditorContribution.cpp:59-129`） | 基准内置语言声明 |
+| 行号/EOL/encoding/缩进 | `editor.lineNumbers` relative/interval、`setEol/setEncoding/setIndentation` 真实可切换 | widget 渲染 + `editorStatus` 交互面 |
+| autoClosingBrackets（surround） | 选区非空输入开括号包裹选区（`keyPressEvent`，对位基准 surround 分支） | 基准 `editorOptions` surround 分支 |
 
-### 5.2 缺项四档（≈54 单元 / ≈315 文件）
+### 5.2 缺项四档（≈52 单元 / ≈310 文件）
 
 | 档 | 单元数 | 内容（括号＝基准文件数） | ≈文件数 |
 | --- | ---: | --- | ---: |
-| **C1 产品需要，应排期** | 23 | folding(13)、hover(26)、suggest(24)、codeAction(12)、gotoSymbol(10)、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation(5)、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2)、links(2)、linkedEditing(2)、bracketMatching 补全（现仅 bracketColorization 着色）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、clipboard 对位补全(1) | ~145 |
-| **C2 按需/低优先** | 26 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、contextmenu(1)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1) | ~73 |
+| **C1 产品需要，应排期** | 21 | hover(26)、suggest(24)、codeAction(12)、gotoSymbol 命令面（gotoDefinition/Ctrl+Click，10）、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation 命令面（detectIndent/转换，5）、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2，单选区承载)、links(2)、linkedEditing(2)、bracketMatching 补全（配对高亮跳转；着色已有）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、folding 命令面（内核已承载交互） | ~140 |
+| **C2 按需/低优先** | 25 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1) | ~72 |
 | **C3 大型独立工程** | 3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23) | ~97 |
 | **C4 载体差异不适用** | 2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层) | 3 |
 
