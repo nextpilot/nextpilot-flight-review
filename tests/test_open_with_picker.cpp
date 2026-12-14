@@ -135,6 +135,9 @@ public:
     {
         return {};
     }
+    // 对位基准 config.quickInput.alignment（quickInput.h）：本测试用不到定位，仅补空实现。
+    void setCentered(bool) override {}
+    bool isCentered() const override { return false; }
 };
 
 // 构造带两个 .csv 候选的 resolver：内置文本（Builtin）+ 数据文件（Option），带配置服务支持关联写入。
