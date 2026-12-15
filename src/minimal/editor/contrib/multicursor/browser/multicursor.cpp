@@ -192,7 +192,7 @@ struct MultiCursorRegistrar
     }
 };
 
-const MultiCursorRegistrar s_multiCursorRegistrar;
+const MultiCursorRegistrar s_multiCursorRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

@@ -200,7 +200,7 @@ struct WordOperationsRegistrar
     }
 };
 
-const WordOperationsRegistrar s_wordOperationsRegistrar;
+const WordOperationsRegistrar s_wordOperationsRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

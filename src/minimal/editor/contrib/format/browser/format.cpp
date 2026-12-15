@@ -111,7 +111,7 @@ struct FormatRegistrar
     }
 };
 
-const FormatRegistrar s_formatRegistrar;
+const FormatRegistrar s_formatRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

@@ -238,7 +238,7 @@ struct IndentationRegistrar
     }
 };
 
-const IndentationRegistrar s_indentationRegistrar;
+const IndentationRegistrar s_indentationRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

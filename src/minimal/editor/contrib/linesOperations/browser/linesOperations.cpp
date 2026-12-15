@@ -592,7 +592,7 @@ struct LinesOperationsRegistrar
     }
 };
 
-const LinesOperationsRegistrar s_linesOperationsRegistrar;
+const LinesOperationsRegistrar s_linesOperationsRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

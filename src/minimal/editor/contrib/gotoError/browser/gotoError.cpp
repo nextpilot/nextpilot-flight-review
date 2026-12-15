@@ -114,7 +114,7 @@ struct GotoErrorRegistrar
     }
 };
 
-const GotoErrorRegistrar s_gotoErrorRegistrar;
+const GotoErrorRegistrar s_gotoErrorRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

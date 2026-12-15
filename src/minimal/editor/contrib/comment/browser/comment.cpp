@@ -207,7 +207,7 @@ struct CommentRegistrar
     }
 };
 
-const CommentRegistrar s_commentRegistrar;
+const CommentRegistrar s_commentRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

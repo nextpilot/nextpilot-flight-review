@@ -469,7 +469,7 @@ struct FoldingCommandsRegistrar
     }
 };
 
-const FoldingCommandsRegistrar s_foldingCommandsRegistrar;
+const FoldingCommandsRegistrar s_foldingCommandsRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 

@@ -142,7 +142,7 @@ struct CursorUndoRegistrar
     }
 };
 
-const CursorUndoRegistrar s_cursorUndoRegistrar;
+const CursorUndoRegistrar s_cursorUndoRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
 
