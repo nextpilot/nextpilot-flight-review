@@ -873,8 +873,10 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   OPEN EDITORS 子视图以 EditorPart 组模型为数据源（EditorPart 晚装配时懒补订），
   dirty 徽章走 input onDidChangeDirty 真实链路，关闭复用既有 closeActiveEditor
   命令通道；`explorer.*` / `files.exclude` schema 经 ConfigSpecs declare 逐字注册
-  （sortOrder 家族 / compactFolders / autoRevealExclude / openEditors.minVisible
-  注册未消费——QFileSystemModel 无自定义排序谓词通道，登记 follow-up）；
+  （E3-R1 收口：autoRevealExclude（reveal 前排除裁决，true=排除/false=反排除）与
+  openEditors.minVisible（列表预分配槽位）真实现；sortOrder 家族与 compactFolders
+  按铁律摘除登记 gap——QFileSystemModel 无排序谓词通道、单子目录压缩需模型/视图
+  双端配合，自研模型被 E2-R1 裁决否决，载体可交付时回接）；
   多选 ExtendedSelection + `explorerResourceMultiSelection` 上下文键，拖拽接管
   不走模型静默移动（drop 目标 `findValidDropTarget` 纯函数裁决 + 自包含防护，
   裁决物在 `explorerDropTarget.h`，对位 fileCommands.ts `findValidPasteFileTarget`）；

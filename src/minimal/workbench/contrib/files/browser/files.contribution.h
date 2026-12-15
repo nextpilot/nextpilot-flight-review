@@ -63,6 +63,23 @@ inline bool isExcludedByDefaults(const QString &name)
 //
 //   userExclude 值 = IConfigurationService::getValue("files.exclude").toObject()
 //   （键 = glob pattern，bool）。
+// 通用形态（无内置默认表）：E3-R1 的 explorer.autoRevealExclude 同口径复用——
+// 对象键为 pattern，true = 排除、false = 反排除（对同名 pattern 的 true 生效）。
+inline bool isExcludedByPatterns(const QString &name, const QStringList &extraPatterns,
+                                 const QStringList &negatedPatterns)
+{
+    for (const QString &pattern : extraPatterns)
+    {
+        if (!matchesExcludePattern(pattern, name))
+            continue;
+        // 用户以同名 pattern 显式置 false：反排除（对位基准配置合并语义）。
+        if (negatedPatterns.contains(pattern))
+            continue;
+        return true;
+    }
+    return false;
+}
+
 inline bool isExcludedByName(const QString &name, const QStringList &extraPatterns, const QStringList &negatedPatterns)
 {
     for (const QString &pattern : defaultFilesExcludePatterns())
@@ -74,10 +91,7 @@ inline bool isExcludedByName(const QString &name, const QStringList &extraPatter
             continue;
         return true;
     }
-    for (const QString &pattern : extraPatterns)
-        if (matchesExcludePattern(pattern, name))
-            return true;
-    return false;
+    return isExcludedByPatterns(name, extraPatterns, negatedPatterns);
 }
 
 } // namespace nextpilot::plotscope::workbench::files

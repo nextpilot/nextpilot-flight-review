@@ -991,6 +991,10 @@ void ExplorerViewPaneContainer::refreshOpenEditors()
     // explorer.openEditors.visible（基准默认 9）：列表可视条目上限（超出滚动）。
     const int maxVisible = qMax(1, settingInt(QStringLiteral("explorer.openEditors.visible"), 9));
     m_openEditorsList->setMaximumHeight(maxVisible * 22);
+    // explorer.openEditors.minVisible（E3-R1，基准默认 0）：预分配槽位的最小高度，
+    // 编辑器少于 N 时面板仍占 N 行；0 = 动态收缩（默认不变）。
+    const int minVisible = qMax(0, settingInt(QStringLiteral("explorer.openEditors.minVisible"), 0));
+    m_openEditorsList->setMinimumHeight(minVisible * 22);
 
     m_openEditorsList->clear();
     for (const OpenEditorRow &row : m_openEditorRows)
@@ -1335,6 +1339,26 @@ void ExplorerViewPaneContainer::revealInTree(const QString &path)
         return;
 
     const QFileInfo info(path);
+
+    // explorer.autoRevealExclude（E3-R1，基准 explorerView.ts FilesFilter 同款合并语义）：
+    // 命中 pattern→true 的文件或其任一祖先目录 → 不 reveal/不选中（基准口径：目录命中
+    // 即整棵子树排除）；pattern→false 反排除。
+    if (auto *services = m_workbench.services())
+        if (auto *config = services->accessor().get(Extensions::ConfigSpecs))
+        {
+            const QJsonObject exclude = config->getValue(QStringLiteral("explorer.autoRevealExclude")).toObject();
+            QStringList extra, negated;
+            for (auto it = exclude.begin(); it != exclude.end(); ++it)
+                (it.value().toBool() ? extra : negated) << it.key();
+            for (QFileInfo p = info; p.exists(); p = QFileInfo(p.absolutePath()))
+            {
+                if (isExcludedByPatterns(p.fileName(), extra, negated))
+                    return;
+                if (p.absoluteFilePath() == m_rootPath)
+                    break; // 工作区根自身不参与裁决
+            }
+        }
+
     // 逐层展开父目录链，选中目标行。
     QModelIndex src = m_model->index(info.absoluteFilePath());
     if (!src.isValid())

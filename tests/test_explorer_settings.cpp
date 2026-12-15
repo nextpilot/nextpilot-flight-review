@@ -8,6 +8,7 @@
 #include "product.h"
 #include "workbench.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
+#include "workbench/contrib/files/browser/explorerViewlet.h"
 #include "workbench/contrib/files/browser/files.contribution.h"
 
 #include <QAbstractItemModel>
@@ -19,6 +20,7 @@
 #include <QFile>
 #include <QFileSystemModel>
 #include <QJsonObject>
+#include <QListWidget>
 #include <QTemporaryDir>
 #include <QTreeView>
 
@@ -118,20 +120,26 @@ TEST_CASE("explorerSettings: schema 注册逐字对位基准（键/枚举/默认
     CHECK(naming->defaultValue.toString() == QStringLiteral("simple"));
     CHECK(naming->enumValues ==
           (QStringList{QStringLiteral("simple"), QStringLiteral("smart"), QStringLiteral("disabled")}));
-    const auto *compact = prop(QStringLiteral("explorer.compactFolders"));
-    REQUIRE(compact != nullptr);
-    CHECK(compact->defaultValue.toBool() == true);
-    const auto *order = prop(QStringLiteral("explorer.sortOrder"));
-    REQUIRE(order != nullptr);
-    CHECK(order->defaultValue.toString() == QStringLiteral("default"));
-    CHECK(order->enumValues.size() == 6); // 6 枚举逐字
-    const auto *lexico = prop(QStringLiteral("explorer.sortOrderLexicographicOptions"));
-    REQUIRE(lexico != nullptr);
-    CHECK(lexico->defaultValue.toString() == QStringLiteral("default"));
-    CHECK(lexico->enumValues.size() == 4);
-    const auto *reverse = prop(QStringLiteral("explorer.sortOrderReverse"));
-    REQUIRE(reverse != nullptr);
-    CHECK(reverse->defaultValue.toBool() == false);
+    // E3-R1 摘除项（schema 注册不消费=假对齐；摘除后 prop 必须为 nullptr）：
+    // explorer.sortOrder / sortOrderLexicographicOptions / sortOrderReverse / compactFolders
+    // （QFileSystemModel 无排序谓词通道，自研排序模型被 E2-R1 否决——gap 挂账，
+    // 载体可交付时回接；沿用 E1 Compare 摘除先例）。
+    CHECK(prop(QStringLiteral("explorer.sortOrder")) == nullptr);
+    CHECK(prop(QStringLiteral("explorer.sortOrderLexicographicOptions")) == nullptr);
+    CHECK(prop(QStringLiteral("explorer.sortOrderReverse")) == nullptr);
+    CHECK(prop(QStringLiteral("explorer.compactFolders")) == nullptr);
+    // E3-R1 消费项 schema：autoRevealExclude（object 默认表）与 openEditors.minVisible
+    // （number 默认 0，minimum 0）。
+    const auto *revealExclude = prop(QStringLiteral("explorer.autoRevealExclude"));
+    REQUIRE(revealExclude != nullptr);
+    const QJsonObject revealDef = revealExclude->defaultValue.toObject();
+    CHECK(revealDef.value(QStringLiteral("**/node_modules")).toBool());
+    CHECK(revealDef.value(QStringLiteral("**/bower_components")).toBool());
+    CHECK(revealExclude->type == QStringLiteral("object"));
+    const auto *minVisible = prop(QStringLiteral("explorer.openEditors.minVisible"));
+    REQUIRE(minVisible != nullptr);
+    CHECK(minVisible->defaultValue.toDouble() == 0.0);
+    CHECK(minVisible->hasMinimum && minVisible->minimum == 0.0);
 
     // files.exclude 默认表（object；6 项逐字）。id "files" 与 preferences 的
     // files.associations 节点同 id（registry 不去重、按序追加），按键扫描全节点。
@@ -152,6 +160,16 @@ TEST_CASE("explorerSettings: schema 注册逐字对位基准（键/枚举/默认
     // 合并读回 = 默认值（未显式设置时）。
     CHECK(config->getValue(QStringLiteral("explorer.confirmDelete")).toBool() == true);
     CHECK(config->getValue(QStringLiteral("explorer.incrementalNaming")).toString() == QStringLiteral("simple"));
+
+    // E3-R1 纯函数：isExcludedByPatterns 无内置默认表，true=排除 / false=反排除。
+    CHECK(files::isExcludedByPatterns(QStringLiteral("node_modules"), {QStringLiteral("**/node_modules")}, {}));
+    CHECK_FALSE(files::isExcludedByPatterns(QStringLiteral("keep.txt"), {QStringLiteral("**/node_modules")}, {}));
+    // 同名 pattern 置 false：反排除生效。
+    CHECK_FALSE(files::isExcludedByPatterns(QStringLiteral("node_modules"), {QStringLiteral("**/node_modules")},
+                                            {QStringLiteral("**/node_modules")}));
+    // 与 files.exclude 的 isExcludedByName 合并语义一致（默认表 + 用户表）。
+    CHECK(files::isExcludedByName(QStringLiteral(".git"), {}, {}));                                // 默认表命中
+    CHECK_FALSE(files::isExcludedByName(QStringLiteral(".git"), {}, {QStringLiteral("**/.git")})); // 反排除
 }
 
 TEST_CASE("explorerSettings: files.exclude 配置真实影响行为（自定义 pattern → 行隐藏）")
@@ -225,4 +243,155 @@ TEST_CASE("explorerSettings: files.exclude 配置真实影响行为（自定义 
     tree->render(&paintProbe);
     CHECK_FALSE(tree->isRowHidden(keepIdx.row(), root));
     CHECK(tree->isRowHidden(secretIdx.row(), root));
+}
+
+TEST_CASE("explorerSettings: autoRevealExclude 排除文件不 reveal/不选中（E3-R1 真实现）")
+{
+    (void)app();
+    // ws/{keep.txt, node_modules/{inner.txt}}
+    QTemporaryDir dir;
+    QTemporaryDir settingsDir;
+    REQUIRE(dir.isValid());
+    REQUIRE(settingsDir.isValid());
+    const QString ws = dir.path();
+    writeFile(ws + QStringLiteral("/keep.txt"), "k\n");
+    REQUIRE(QDir().mkpath(ws + QStringLiteral("/node_modules")));
+    writeFile(ws + QStringLiteral("/node_modules/inner.txt"), "i\n");
+
+    nextpilot::plotscope::product::IProductConfiguration spec;
+    spec.id = QStringLiteral("explorer-reveal-exclude-test");
+    spec.displayName = QStringLiteral("Explorer Reveal Exclude Test");
+    spec.version = QStringLiteral("0.1.0");
+    spec.workspaceFolder = ws;
+    spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
+        nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
+
+    nextpilot::plotscope::workbench::Workbench wb(spec, settingsDir.filePath(QStringLiteral("settings.json")),
+                                                  QString());
+    wb.startup();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+
+    auto *tree = wb.findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
+    REQUIRE(tree != nullptr);
+    auto *view = files::activeExplorerView();
+    REQUIRE(view != nullptr);
+
+    // 等待模型填充（reveal 依赖模型 index(path) 可解析）。
+    QElapsedTimer waiter;
+    waiter.start();
+    while (waiter.elapsed() < 2000 && tree->model()->rowCount(tree->rootIndex()) < 2)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        while (tree->model()->canFetchMore(tree->rootIndex()))
+            tree->model()->fetchMore(tree->rootIndex());
+    }
+
+    const auto currentIndexName = [&tree]() {
+        const QModelIndex idx = tree->selectionModel()->currentIndex();
+        return idx.isValid() ? idx.data(Qt::DisplayRole).toString() : QString();
+    };
+
+    // 未排除文件：openFile → reveal/选中（autoReveal 默认 true）。
+    CHECK(view->openFile(ws + QStringLiteral("/keep.txt")));
+    QElapsedTimer revealWaiter;
+    revealWaiter.start();
+    while (revealWaiter.elapsed() < 2000 && currentIndexName() != QStringLiteral("keep.txt"))
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(currentIndexName() == QStringLiteral("keep.txt"));
+
+    // 默认表命中（**/node_modules）：openFile → 不 reveal/不选中，选中态保持不变。
+    CHECK(view->openFile(ws + QStringLiteral("/node_modules/inner.txt")));
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(currentIndexName() == QStringLiteral("keep.txt")); // 未被切走
+
+    // 显式反排除（同名 pattern 置 false）：reveal 恢复（文件在默认表之外——用配置表项）。
+    auto *services = wb.services();
+    REQUIRE(services != nullptr);
+    auto *config = services->accessor().get(workbench::Extensions::ConfigSpecs);
+    REQUIRE(config != nullptr);
+    QJsonObject revealExclude;
+    revealExclude.insert(QStringLiteral("**/secret-reveal.txt"), true);
+    config->updateValue(QStringLiteral("explorer.autoRevealExclude"), QJsonValue(revealExclude));
+    writeFile(ws + QStringLiteral("/secret-reveal.txt"), "s\n");
+    // 等待新文件进入模型（异步）。
+    QElapsedTimer modelWaiter;
+    modelWaiter.start();
+    bool found = false;
+    while (modelWaiter.elapsed() < 2000 && !found)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        while (tree->model()->canFetchMore(tree->rootIndex()))
+            tree->model()->fetchMore(tree->rootIndex());
+        for (int r = 0; r < tree->model()->rowCount(tree->rootIndex()); ++r)
+            if (tree->model()->index(r, 0, tree->rootIndex()).data(Qt::DisplayRole).toString() ==
+                QStringLiteral("secret-reveal.txt"))
+                found = true;
+    }
+    REQUIRE(found);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50); // 配置事件 → 生效
+
+    // pattern→true：排除命中 → 不 reveal，选中态保持 keep.txt。
+    CHECK(view->openFile(ws + QStringLiteral("/secret-reveal.txt")));
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(currentIndexName() == QStringLiteral("keep.txt"));
+
+    // pattern→false（反排除）：reveal 恢复 → 选中 secret-reveal.txt。
+    QJsonObject revealNegated;
+    revealNegated.insert(QStringLiteral("**/secret-reveal.txt"), false);
+    config->updateValue(QStringLiteral("explorer.autoRevealExclude"), QJsonValue(revealNegated));
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+    CHECK(view->openFile(ws + QStringLiteral("/secret-reveal.txt")));
+    revealWaiter.restart();
+    while (revealWaiter.elapsed() < 2000 && currentIndexName() != QStringLiteral("secret-reveal.txt"))
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(currentIndexName() == QStringLiteral("secret-reveal.txt"));
+}
+
+TEST_CASE("explorerSettings: openEditors.minVisible 预分配槽位（E3-R1 真实现）")
+{
+    (void)app();
+    QTemporaryDir dir;
+    QTemporaryDir settingsDir;
+    REQUIRE(dir.isValid());
+    REQUIRE(settingsDir.isValid());
+
+    nextpilot::plotscope::product::IProductConfiguration spec;
+    spec.id = QStringLiteral("explorer-minvisible-test");
+    spec.displayName = QStringLiteral("Explorer MinVisible Test");
+    spec.version = QStringLiteral("0.1.0");
+    spec.workspaceFolder = dir.path();
+    spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
+        nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
+
+    nextpilot::plotscope::workbench::Workbench wb(spec, settingsDir.filePath(QStringLiteral("settings.json")),
+                                                  QString());
+    wb.startup();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+
+    auto *list = wb.findChild<QListWidget *>(QStringLiteral("openEditors.list"));
+    REQUIRE(list != nullptr);
+
+    // 默认 0：动态收缩（最小高度 0，行为不变）。
+    CHECK(list->minimumHeight() == 0);
+
+    // 配置 N=5：配置变化事件 → refreshOpenEditors → 最小高度 = 5 × 22（预分配槽位）。
+    auto *services = wb.services();
+    REQUIRE(services != nullptr);
+    auto *config = services->accessor().get(workbench::Extensions::ConfigSpecs);
+    REQUIRE(config != nullptr);
+    config->updateValue(QStringLiteral("explorer.openEditors.minVisible"), QJsonValue(5.0));
+    QElapsedTimer waiter;
+    waiter.start();
+    while (waiter.elapsed() < 2000 && list->minimumHeight() != 110)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(list->minimumHeight() == 110);
+
+    // 回落 0：动态收缩恢复。
+    config->updateValue(QStringLiteral("explorer.openEditors.minVisible"), QJsonValue(0.0));
+    waiter.restart();
+    while (waiter.elapsed() < 2000 && list->minimumHeight() != 0)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(list->minimumHeight() == 0);
 }
