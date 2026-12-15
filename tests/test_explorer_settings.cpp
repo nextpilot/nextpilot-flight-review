@@ -10,6 +10,7 @@
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
 #include "workbench/contrib/files/browser/explorerViewlet.h"
 #include "workbench/contrib/files/browser/files.contribution.h"
+#include "workbench/services/editor/common/editorService.h"
 
 #include <QAbstractItemModel>
 #include <QApplication>
@@ -18,6 +19,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QFileSystemModel>
 #include <QJsonObject>
 #include <QListWidget>
@@ -394,4 +396,73 @@ TEST_CASE("explorerSettings: openEditors.minVisible 预分配槽位（E3-R1 真�
     while (waiter.elapsed() < 2000 && list->minimumHeight() != 0)
         QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
     CHECK(list->minimumHeight() == 0);
+}
+
+TEST_CASE("explorerSettings: openEditors 列表高度随条目数收缩（对位基准 OpenEditorsView 布局）")
+{
+    (void)app();
+    QTemporaryDir dir;
+    QTemporaryDir settingsDir;
+    REQUIRE(dir.isValid());
+    REQUIRE(settingsDir.isValid());
+    QFile f(dir.path() + QStringLiteral("/doc.txt"));
+    REQUIRE(f.open(QIODevice::WriteOnly));
+    f.write("hello\n");
+    f.close();
+
+    nextpilot::plotscope::product::IProductConfiguration spec;
+    spec.id = QStringLiteral("explorer-oe-height-test");
+    spec.displayName = QStringLiteral("Explorer OpenEditors Height Test");
+    spec.version = QStringLiteral("0.1.0");
+    spec.workspaceFolder = dir.path();
+    spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{
+        nextpilot::plotscope::workbench::files::fileExplorerViewId(), QString(), true};
+
+    nextpilot::plotscope::workbench::Workbench wb(spec, settingsDir.filePath(QStringLiteral("settings.json")),
+                                                  QString());
+    wb.startup();
+    QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+
+    auto *list = wb.findChild<QListWidget *>(QStringLiteral("openEditors.list"));
+    REQUIRE(list != nullptr);
+    auto *services = wb.services();
+    REQUIRE(services != nullptr);
+    auto *config = services->accessor().get(workbench::Extensions::ConfigSpecs);
+    REQUIRE(config != nullptr);
+
+    // 打开 1 个编辑器 → 组模型事件 → 刷新 → 高度 = clamp(1, 0, 9) × 22 = 22。
+    auto *editors = wb.editorService();
+    REQUIRE(editors != nullptr);
+    const QFileInfo info(dir.path() + QStringLiteral("/doc.txt"));
+    const workbench::IResourceEditorInput ref{info.absoluteFilePath(), QStringLiteral("text/plain"), info.fileName()};
+    const QString viewType = editors->editorViewTypeFor(ref);
+    if (!viewType.isEmpty() && editors->openEditor(viewType, ref) != nullptr)
+    {
+        QElapsedTimer waiter;
+        waiter.start();
+        while (waiter.elapsed() < 2000 && list->count() != 1)
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        REQUIRE(list->count() == 1);
+        // 条目少时列表收缩到实际行数（min==max 钉死布局高度，树占满剩余空间），
+        // 不再被 Expanding 策略拉伸到 visible 上限（9×22=198）。
+        CHECK(list->minimumHeight() == 22);
+        CHECK(list->maximumHeight() == 22);
+    }
+
+    // minVisible 超配（20 > visible 9）：钳到 maxVisible，预分配上限 = 9 × 22 = 198。
+    config->updateValue(QStringLiteral("explorer.openEditors.minVisible"), QJsonValue(20.0));
+    QElapsedTimer waiter;
+    waiter.start();
+    while (waiter.elapsed() < 2000 && list->minimumHeight() != 198)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(list->minimumHeight() == 198);
+    CHECK(list->maximumHeight() == 198);
+
+    // 回落 0：恢复 1 条目实际行数。
+    config->updateValue(QStringLiteral("explorer.openEditors.minVisible"), QJsonValue(0.0));
+    waiter.restart();
+    while (waiter.elapsed() < 2000 && list->minimumHeight() != 22)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    CHECK(list->minimumHeight() == 22);
+    CHECK(list->maximumHeight() == 22);
 }

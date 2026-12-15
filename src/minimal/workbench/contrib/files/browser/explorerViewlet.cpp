@@ -990,11 +990,17 @@ void ExplorerViewPaneContainer::refreshOpenEditors()
 
     // explorer.openEditors.visible（基准默认 9）：列表可视条目上限（超出滚动）。
     const int maxVisible = qMax(1, settingInt(QStringLiteral("explorer.openEditors.visible"), 9));
-    m_openEditorsList->setMaximumHeight(maxVisible * 22);
     // explorer.openEditors.minVisible（E3-R1，基准默认 0）：预分配槽位的最小高度，
-    // 编辑器少于 N 时面板仍占 N 行；0 = 动态收缩（默认不变）。
-    const int minVisible = qMax(0, settingInt(QStringLiteral("explorer.openEditors.minVisible"), 0));
-    m_openEditorsList->setMinimumHeight(minVisible * 22);
+    // 编辑器少于 N 时面板仍占 N 行；0 = 动态收缩（默认不变）。超配时钳到
+    // maxVisible（预分配是下限语义，不应越过可视上限）。
+    const int minVisible = qMin(qMax(0, settingInt(QStringLiteral("explorer.openEditors.minVisible"), 0)), maxVisible);
+    // 列表高度 = clamp(条目数, minVisible, maxVisible) × 行高（对位基准
+    // OpenEditorsView 布局：条目少时列表收缩、剩余空间归树，超出 maxVisible 滚动）。
+    // min == max 钉死布局高度，避免 QListWidget 默认 Expanding 策略把富余空间
+    // 拉给列表直至旧 198px 上限——修「条目少时列表与树之间空白过大」。
+    const int rows = qBound(minVisible, static_cast<int>(m_openEditorRows.count()), maxVisible);
+    m_openEditorsList->setMinimumHeight(rows * 22);
+    m_openEditorsList->setMaximumHeight(rows * 22);
 
     m_openEditorsList->clear();
     for (const OpenEditorRow &row : m_openEditorRows)
