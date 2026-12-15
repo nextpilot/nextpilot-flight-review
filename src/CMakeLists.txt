@@ -285,6 +285,8 @@ add_subdirectory(minimal/platform/product/common)
 add_subdirectory(minimal/workbench/services/statusbar/browser)
 add_subdirectory(minimal/workbench/browser/actions)
 add_subdirectory(minimal/workbench/browser)
+# workbench/contrib 与内置编辑器装配相关的自注册 TU（files/codeEditor/debug）。
+add_subdirectory(minimal/workbench/contrib)
 
 # ps_minimal：裸壳的唯一导出面。第三方/业务模块只链它，不逐个记 ps_workbench_browser/ps_workbench_common/...
 # include 根导出到 src/，跨层 include 必须写 "minimal/platform/..."（见 ARCHITECTURE）。
@@ -346,7 +348,7 @@ if(TARGET ps_contrib_scripting)
     set_target_properties(plotscope PROPERTIES WIN32_EXECUTABLE TRUE)
     # ps_parsers_builtin 是 OBJECT 库：内置解析器的 PS_REGISTER_PARSER 自注册 TU
     # 必须显式链进最终二进制（OBJECT 库经另一 OBJECT 库传递不会自动进 exe）。
-    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_editor_scintilla ps_contrib_dataload ps_contrib_mcp ps_parsers_builtin ps_headless_services ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)
+    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_editor_scintilla ps_workbench_contrib ps_contrib_dataload ps_contrib_mcp ps_parsers_builtin ps_headless_services ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)
     set_target_properties(plotscope PROPERTIES AUTOMOC ON)
     # 与 plotscope-minimal 同一套 Windows 部署：产品目标也要把 Qt/runtime 放到 exe 旁，
     # 否则 ctest 起产品目标会 0xc0000135（DLL not found）。

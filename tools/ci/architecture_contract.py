@@ -107,6 +107,9 @@ LAYER_EXACT = {
     "ps_working_copy_service": 3,
     "ps_telemetry": 3,
     "ps_workbench_browser": 5,
+    # workbench/contrib 下与内置编辑器装配相关的自注册 TU（files/codeEditor/debug）：
+    # 属 workbench 层，依赖 L3 ps_editor_scintilla 是基准方向（workbench → editor）。
+    "ps_workbench_contrib": 5,
     "ps_workbench_theme": 3,
     "ps_minimal": 5,
     # CLI/工作台共用的命令行解析与进程诊断层（对位 VSCode argvHelper + cliProcessMain）：
