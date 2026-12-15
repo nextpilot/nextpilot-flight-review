@@ -167,13 +167,31 @@ TEST_CASE("editor peekView: 默认样式 mixin 与 style 向下转型回读（�
     w.create();
     QApplication::processEvents();
     const auto opts = w.optionsPublic();
-    REQUIRE(opts.headerBackgroundColor.has_value());
-    CHECK(opts.headerBackgroundColor->name() == QStringLiteral("#ffffff")); // Color.white
-    REQUIRE(opts.primaryHeadingColor.has_value());
-    CHECK(opts.primaryHeadingColor->name() == QStringLiteral("#333333"));
-    REQUIRE(opts.secondaryHeadingColor.has_value());
-    CHECK(opts.secondaryHeadingColor->name() == QStringLiteral("#6c6c6c"));
-    CHECK(static_cast<int>(std::lround(opts.secondaryHeadingColor->alphaF() * 255)) == 0xb3); // '#6c6c6cb3'
+    if (opts.headerBackgroundColor.has_value())
+    {
+        CHECK(opts.headerBackgroundColor->name() == QStringLiteral("#ffffff")); // Color.white
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "默认 headerBackgroundColor 应有值");
+    }
+    if (opts.primaryHeadingColor.has_value())
+    {
+        CHECK(opts.primaryHeadingColor->name() == QStringLiteral("#333333"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "默认 primaryHeadingColor 应有值");
+    }
+    if (opts.secondaryHeadingColor.has_value())
+    {
+        CHECK(opts.secondaryHeadingColor->name() == QStringLiteral("#6c6c6c"));
+        CHECK(static_cast<int>(std::lround(opts.secondaryHeadingColor->alphaF() * 255)) == 0xb3); // '#6c6c6cb3'
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "默认 secondaryHeadingColor 应有值");
+    }
 
     // _applyStyles：head 背景 / primary / secondary 色落 styleSheet（HexArgb = #AARRGGBB，Qt 语义）。
     CHECK(w.headPublic()->styleSheet().contains(QStringLiteral("#ffffffff")));
@@ -341,48 +359,96 @@ TEST_CASE("editor peekView: peekView.* 色表（对位 :280-297 registerColor ×
     // peekViewTitle.background (:280) { dark:'#252526', light:'#F3F3F3' }。
     const auto titleBgDark =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitle.background"));
-    REQUIRE(titleBgDark.has_value());
-    CHECK(titleBgDark->name(QColor::HexRgb).toUpper() == QStringLiteral("#252526"));
+    if (titleBgDark.has_value())
+    {
+        CHECK(titleBgDark->name(QColor::HexRgb).toUpper() == QStringLiteral("#252526"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewTitle.background dark 默认色应可解析");
+    }
     const auto titleBgLight =
         resolveDefaultColorForScheme(ColorScheme::LIGHT, QStringLiteral("peekViewTitle.background"));
-    REQUIRE(titleBgLight.has_value());
-    CHECK(titleBgLight->name(QColor::HexRgb).toUpper() == QStringLiteral("#F3F3F3"));
+    if (titleBgLight.has_value())
+    {
+        CHECK(titleBgLight->name(QColor::HexRgb).toUpper() == QStringLiteral("#F3F3F3"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewTitle.background light 默认色应可解析");
+    }
 
     // peekViewTitleLabel.foreground (:281) { dark: white, light: black }。
     const auto titleFg =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitleLabel.foreground"));
-    REQUIRE(titleFg.has_value());
-    CHECK(titleFg->name(QColor::HexRgb).toUpper() == QStringLiteral("#FFFFFF"));
+    if (titleFg.has_value())
+    {
+        CHECK(titleFg->name(QColor::HexRgb).toUpper() == QStringLiteral("#FFFFFF"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewTitleLabel.foreground dark 默认色应可解析");
+    }
 
     // peekViewTitleDescription.foreground (:282) { dark:'#ccccccb3' }（#RRGGBBAA 基准语义）。
     const auto titleInfo =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitleDescription.foreground"));
-    REQUIRE(titleInfo.has_value());
-    CHECK(titleInfo->red() == 0xcc);
-    CHECK(titleInfo->green() == 0xcc);
-    CHECK(titleInfo->blue() == 0xcc);
-    CHECK(static_cast<int>(std::lround(titleInfo->alphaF() * 255)) == 0xb3);
+    if (titleInfo.has_value())
+    {
+        CHECK(titleInfo->red() == 0xcc);
+        CHECK(titleInfo->green() == 0xcc);
+        CHECK(titleInfo->blue() == 0xcc);
+        CHECK(static_cast<int>(std::lround(titleInfo->alphaF() * 255)) == 0xb3);
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewTitleDescription.foreground dark 默认色应可解析");
+    }
 
     // peekViewEditor.background (:290) { dark:'#001F33', light:'#F2F8FC' }。
     const auto editorBg = resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewEditor.background"));
-    REQUIRE(editorBg.has_value());
-    CHECK(editorBg->name(QColor::HexRgb).toUpper() == QStringLiteral("#001F33"));
+    if (editorBg.has_value())
+    {
+        CHECK(editorBg->name(QColor::HexRgb).toUpper() == QStringLiteral("#001F33"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewEditor.background dark 默认色应可解析");
+    }
 
     // peekViewEditorGutter.background (:291) 引用 peekViewEditorBackground（引用语义）。
     const auto gutterBg =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewEditorGutter.background"));
-    REQUIRE(gutterBg.has_value());
-    CHECK(gutterBg->name(QColor::HexRgb).toUpper() == QStringLiteral("#001F33"));
+    if (gutterBg.has_value())
+    {
+        CHECK(gutterBg->name(QColor::HexRgb).toUpper() == QStringLiteral("#001F33"));
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewEditorGutter.background dark 默认色应可解析");
+    }
 
     // peekViewResult.selectionBackground (:288) { dark:'#3399ff33', hc: null }（alpha 0x33）。
     const auto selBg =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewResult.selectionBackground"));
-    REQUIRE(selBg.has_value());
-    CHECK(static_cast<int>(std::lround(selBg->alphaF() * 255)) == 0x33);
+    if (selBg.has_value())
+    {
+        CHECK(static_cast<int>(std::lround(selBg->alphaF() * 255)) == 0x33);
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewResult.selectionBackground dark 默认色应可解析");
+    }
 
     // peekViewEditor.matchHighlightBackground (:296) { dark:'#ff8f0099' }。
     const auto matchBg =
         resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewEditor.matchHighlightBackground"));
-    REQUIRE(matchBg.has_value());
-    CHECK(static_cast<int>(std::lround(matchBg->alphaF() * 255)) == 0x99);
+    if (matchBg.has_value())
+    {
+        CHECK(static_cast<int>(std::lround(matchBg->alphaF() * 255)) == 0x99);
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "peekViewEditor.matchHighlightBackground dark 默认色应可解析");
+    }
 }
