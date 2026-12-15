@@ -148,7 +148,7 @@ public:
     explicit Command(const ICommandOptions &opts);
     virtual ~Command() = default;
 
-    QString id;          // 对位 :109 public readonly id
+    QString id;                         // 对位 :109 public readonly id
     std::function<bool()> precondition; // 对位 :110
     QVariantMap metadata;               // 对位 :113 metadata（ICommandMetadata → QVariantMap）
 
@@ -168,13 +168,11 @@ public:
 
     // 对位 runEditorCommand（:337 abstract）。
     virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                                      scintillaeditor::ScintillaEditorWidget *editor,
-                                      const QVariantMap &args) = 0;
+                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
 
     // 对位 runCommand（:345）：resolveFocusedEditor() → 无编辑器静默（基准 "well, at least
     // we tried..." :339）→ runEditorCommand。
-    QVariant runCommandImpl(const instantiation::ServicesAccessor &accessor,
-                            const QVariantMap &args) override;
+    QVariant runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
 
     // 对位 static runEditorCommand 的取焦点逻辑（:307-311 getFocusedCodeEditor() ||
     // getActiveCodeEditor()）：以注入点承载。workbench 装配时 setEditorProvider；
@@ -215,13 +213,11 @@ public:
 
     // 对位 :403 runEditorCommand：reportTelemetry → run。
     QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor,
-                              const QVariantMap &args) override;
+                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override;
 
     // 对位 :427 abstract run(accessor, editor, args)。
     virtual QVariant run(const instantiation::ServicesAccessor &accessor,
-                         scintillaeditor::ScintillaEditorWidget *editor,
-                         const QVariantMap &args) = 0;
+                         scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
 
 protected:
     // 对位 :410 reportTelemetry：本仓无遥测服务，空承载（登记 gap）。
@@ -239,12 +235,11 @@ class MultiEditorAction : public EditorAction
 public:
     using EditorAction::EditorAction;
     using Implementation = std::function<bool(const instantiation::ServicesAccessor &,
-                                             scintillaeditor::ScintillaEditorWidget *, const QVariantMap &)>;
+                                              scintillaeditor::ScintillaEditorWidget *, const QVariantMap &)>;
     // 对位 addImplementation（:447）：按优先级降序插入；返回值 dispose 由调用方管理，
     // 本仓登记为生命周期与动作同寿（登记差异）。
     void addImplementation(int priority, Implementation implementation);
-    QVariant run(const instantiation::ServicesAccessor &accessor,
-                 scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
                  const QVariantMap &args) override;
 
 private:

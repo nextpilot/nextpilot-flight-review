@@ -53,14 +53,13 @@ void unfoldLevelsDown(ScintillaEditorWidget *editor, int line0, int levels)
     for (int i = 0; i < levels; ++i)
     {
         editor->send(SCI_FOLDLINE, line0, SC_FOLDACTION_EXPAND);
-        const sptr_t lastChild = editor->send(SCI_GETLASTCHILD, line0, -1);
-        if (editor->send(SCI_GETFOLDLEVEL, line0 + 1) & SC_FOLDLEVELHEADERFLAG)
-            line0 = line0 + 1;
-        else if (lastChild > line0 &&
-                 (editor->send(SCI_GETFOLDLEVEL, line0 + 1) & SC_FOLDLEVELNUMBERMASK) > SC_FOLDLEVELBASE)
-            line0 = line0 + 1;
-        else
+        // 基准 setCollapseStateLevelsDown：有可深入的下一层才继续（foldLevel 复用同判定）。
+        const sptr_t nextLevel = editor->send(SCI_GETFOLDLEVEL, line0 + 1);
+        const bool hasDeeper =
+            (nextLevel & SC_FOLDLEVELHEADERFLAG) || (nextLevel & SC_FOLDLEVELNUMBERMASK) > SC_FOLDLEVELBASE;
+        if (!hasDeeper)
             break;
+        line0 = line0 + 1;
     }
 }
 

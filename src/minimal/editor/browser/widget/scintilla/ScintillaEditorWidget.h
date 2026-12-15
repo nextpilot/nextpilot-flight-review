@@ -100,7 +100,10 @@ public:
     // 与「脏状态只有翻转才通知」区分开——多视图同步靠它按次更新模型并重启防抖。
     void setContentChangedCallback(std::function<void()> callback) { m_contentChangedCallback = std::move(callback); }
     // 选择/光标变化回调（对位 ICodeEditor.onDidChangeCursorSelection）：updateUi 时通知。
-    void setSelectionChangedCallback(std::function<void()> callback) { m_selectionChangedCallback = std::move(callback); }
+    void setSelectionChangedCallback(std::function<void()> callback)
+    {
+        m_selectionChangedCallback = std::move(callback);
+    }
     const nextpilot::plotscope::workbench::IResourceEditorInput &resource() const { return m_ref; }
 
     // 模型/视图分离（对位 TextFileEditor 的 applyModelText / markSaved）：

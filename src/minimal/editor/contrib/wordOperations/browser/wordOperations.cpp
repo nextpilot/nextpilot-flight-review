@@ -18,30 +18,14 @@ struct WordMoveSpec
 WordMoveSpec specFor(const QString &id)
 {
     WordMoveSpec spec;
-    if (id == QLatin1String("cursorWordStartLeft"))
-        spec.message = SCI_WORDLEFT;
-    else if (id == QLatin1String("cursorWordEndLeft"))
-        spec.message = SCI_WORDLEFTEND;
-    else if (id == QLatin1String("cursorWordLeft"))
-        spec.message = SCI_WORDLEFT;
-    else if (id == QLatin1String("cursorWordStartLeftSelect"))
-        spec.message = SCI_WORDLEFTEXTEND;
-    else if (id == QLatin1String("cursorWordEndLeftSelect"))
-        spec.message = SCI_WORDLEFTENDEXTEND;
-    else if (id == QLatin1String("cursorWordLeftSelect"))
-        spec.message = SCI_WORDLEFTEXTEND;
-    else if (id == QLatin1String("cursorWordStartRight"))
-        spec.message = SCI_WORDRIGHT;
-    else if (id == QLatin1String("cursorWordEndRight"))
-        spec.message = SCI_WORDRIGHTEND;
-    else if (id == QLatin1String("cursorWordRight"))
-        spec.message = SCI_WORDRIGHT;
-    else if (id == QLatin1String("cursorWordStartRightSelect"))
-        spec.message = SCI_WORDRIGHTEXTEND;
-    else if (id == QLatin1String("cursorWordEndRightSelect"))
-        spec.message = SCI_WORDRIGHTENDEXTEND;
-    else if (id == QLatin1String("cursorWordRightSelect"))
-        spec.message = SCI_WORDRIGHTEXTEND;
+    // 基准 cursorWordLeft/Right（含分隔符分类）与 start 变体同消息（载体差异 2）。
+    const bool left = id.contains(QLatin1String("Left"), Qt::CaseInsensitive);
+    if (id.contains(QLatin1String("End")))
+        spec.message = left ? SCI_WORDLEFTEND : SCI_WORDRIGHTEND;
+    else if (left)
+        spec.message = id.contains(QLatin1String("Select")) ? SCI_WORDLEFTEXTEND : SCI_WORDLEFT;
+    else if (id.contains(QLatin1String("Right")))
+        spec.message = id.contains(QLatin1String("Select")) ? SCI_WORDRIGHTEXTEND : SCI_WORDRIGHT;
     return spec; // accessibility 变体与对应普通变体同义（头注 3），在注册器统一映射
 }
 

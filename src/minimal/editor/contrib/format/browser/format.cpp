@@ -88,7 +88,9 @@ public:
     {
         // 对位 :260-287：选区 → formatRange；minimumFormattingRange 裁剪语义（差异 3）：
         // 无选区 → 光标行整行。
-        core::Range range = editor->getSelection();
+        // 取字段构造（Selection→Range 直接拷贝会裁掉方向两元，tidy slicing）。
+        const core::Selection sel = editor->getSelection();
+        core::Range range(sel.startLineNumber, sel.startColumn, sel.endLineNumber, sel.endColumn);
         if (range.isEmpty())
         {
             range = core::Range(range.startLineNumber, 1, range.startLineNumber,

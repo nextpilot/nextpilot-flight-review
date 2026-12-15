@@ -93,10 +93,7 @@ EditorActionRegistry &actionRegistry()
 
 // ---- Command ----
 
-Command::Command(const ICommandOptions &opts)
-    : id(opts.id), precondition(opts.precondition), metadata(opts.metadata)
-{
-}
+Command::Command(const ICommandOptions &opts) : id(opts.id), precondition(opts.precondition), metadata(opts.metadata) {}
 
 void Command::registerCommand()
 {
@@ -105,16 +102,14 @@ void Command::registerCommand()
     commands::ICommandMetadata meta;
     meta.description = metadata.value(QStringLiteral("description")).toString();
     commands::commandsRegistry().registerCommand(
-        id,
-        [this](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) {
+        id, [this](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) {
             return runCommandImpl(accessor, args);
         });
 }
 
 // ---- EditorCommand ----
 
-QVariant EditorCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor,
-                                       const QVariantMap &args)
+QVariant EditorCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     // 对位 EditorCommand.runEditorCommand 静态分发（:303-334）：取聚焦编辑器
     // （getFocusedCodeEditor() || getActiveCodeEditor()），无编辑器静默；precondition
@@ -148,15 +143,13 @@ scintillaeditor::ScintillaEditorWidget *EditorCommand::resolveFocusedEditor()
 // ---- EditorAction ----
 
 EditorAction::EditorAction(const IEditorActionOptions &opts)
-    : EditorCommand(ICommandOptions{opts.id, opts.precondition, opts.metadata, opts.menuOpts}),
-      m_label(opts.label),
+    : EditorCommand(ICommandOptions{opts.id, opts.precondition, opts.metadata, opts.menuOpts}), m_label(opts.label),
       m_alias(opts.alias.isEmpty() ? opts.label : opts.alias) // 对位 :397 alias ?? label
 {
 }
 
 QVariant EditorAction::runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                                        scintillaeditor::ScintillaEditorWidget *editor,
-                                        const QVariantMap &args)
+                                        scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args)
 {
     reportTelemetry(accessor, editor); // 对位 :405
     return run(accessor, editor, args);
@@ -177,15 +170,13 @@ void MultiEditorAction::addImplementation(int priority, Implementation implement
 {
     // 对位 :448-455：插入后按优先级降序排序。
     m_implementations.append({priority, std::move(implementation)});
-    std::stable_sort(m_implementations.begin(), m_implementations.end(),
-                     [](const QPair<int, Implementation> &a, const QPair<int, Implementation> &b) {
-                         return a.first > b.first;
-                     });
+    std::stable_sort(
+        m_implementations.begin(), m_implementations.end(),
+        [](const QPair<int, Implementation> &a, const QPair<int, Implementation> &b) { return a.first > b.first; });
 }
 
 QVariant MultiEditorAction::run(const instantiation::ServicesAccessor &accessor,
-                                scintillaeditor::ScintillaEditorWidget *editor,
-                                const QVariantMap &args)
+                                scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args)
 {
     // 对位 :461-474：高优先实现先试，命中（true）即止。
     for (const auto &impl : m_implementations)
@@ -221,8 +212,7 @@ namespace EditorExtensionsRegistry {
 std::vector<EditorAction *> getEditorActions()
 {
     QMutexLocker locker(&actionRegistryMutex());
-    return std::vector<EditorAction *>(actionRegistry().actions.cbegin(),
-                                       actionRegistry().actions.cend());
+    return std::vector<EditorAction *>(actionRegistry().actions.cbegin(), actionRegistry().actions.cend());
 }
 
 EditorCommand *getEditorCommand(const QString &id)

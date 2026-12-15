@@ -21,12 +21,8 @@ CommentTokens languageCommentTokens(const QString &languageId)
         tokens.blockCommentStart = QStringLiteral("/*");
         tokens.blockCommentEnd = QStringLiteral("*/");
     }
-    else if (languageId == QLatin1String("python"))
-    {
-        tokens.lineCommentTokens = {QStringLiteral("#")};
-    }
-    else if (languageId == QLatin1String("ruby") || languageId == QLatin1String("sh") ||
-             languageId == QLatin1String("yaml"))
+    else if (languageId == QLatin1String("python") || languageId == QLatin1String("ruby") ||
+             languageId == QLatin1String("sh") || languageId == QLatin1String("yaml"))
     {
         tokens.lineCommentTokens = {QStringLiteral("#")};
     }
