@@ -2,12 +2,13 @@
 
 #include "BreadcrumbsPickerWidget.h"
 #include "BreadcrumbsWidget.h"
-#include "ScintillaFindWidget.h"
+#include "editor/contrib/find/browser/findWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
 #include "ScintillaTextModel.h"
 #include "ScintillaViewModel.h"
-#include "StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
+#include "editor/browser/widget/codeEditor/codeEditorContributions.h"
 #include "editor/contrib/codelens/browser/codelensController.h"
 #include "editor/contrib/folding/browser/folding.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollController.h"
@@ -19,6 +20,7 @@
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
+#include "workbench/contrib/debug/common/debugModel.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -28,6 +30,7 @@
 #include <QFileSystemWatcher>
 #include <QFileInfo>
 #include <QKeyEvent>
+#include <QPaintEvent>
 
 #include <algorithm>
 
@@ -515,13 +518,19 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 契约对象先就位：后续装载内容触发的脏回调/版本递增都要用到 model。
     m_textModel = std::make_unique<ScintillaTextModel>(this);
     m_viewModel = std::make_unique<ScintillaViewModel>(this, m_textModel.get());
-    // 编辑器贡献装配（对位基准 CodeEditorContributions 的按贡献创建接线；类名/路径
-    // 逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）。
-    m_foldingController = new editor::FoldingController(this, this);
-    m_codeLensContribution = new editor::CodeLensContribution(this, this);
+    // 编辑器贡献装配：对位基准 CodeEditorContributions（codeEditorContributions.ts:14）
+    // ——注册表收集描述、Eager 即时创建、延迟档经 getContribution 显式请求提前实例化。
+    // ColorizedBracketPairsDecorationProvider 不走注册表：基准中它由 bracketPairs 模型
+    // 部分实例化（模型层，非编辑器贡献）。
+    m_contributions = std::make_unique<editor::CodeEditorContributions>(this);
+    m_foldingController = editor::FoldingController::get(this);
+    m_codeLensContribution =
+        static_cast<editor::CodeLensContribution *>(getContribution(QString(editor::CodeLensContribution::ID)));
     m_bracketColorizationProvider = new editor::ColorizedBracketPairsDecorationProvider();
-    m_stickyController = new editor::StickyScrollController(this, nullptr, &m_outlineService, this);
-    m_breakpointContribution = new workbench::BreakpointEditorContribution(this, this);
+    m_stickyController =
+        static_cast<editor::StickyScrollController *>(getContribution(QString(editor::StickyScrollController::ID)));
+    m_breakpointContribution = static_cast<workbench::BreakpointEditorContribution *>(
+        getContribution(QString::fromUtf8(workbench::BREAKPOINT_EDITOR_CONTRIBUTION_ID)));
     // UTF-8 文档；缩进用空格，符合 Lua/Python 习惯。
     send(SCI_SETCODEPAGE, SC_CP_UTF8);
     send(SCI_SETTABWIDTH, 4);
@@ -562,7 +571,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     send(SCI_EMPTYUNDOBUFFER);
     send(SCI_SETSAVEPOINT);
     // 文本就位后再定义折叠 marker 并强制着色计算层级（SETTEXT 会重置折叠状态）。
-    m_foldingController->configure();
+    m_foldingController->onModelChanged();
 
     applyTheme();
     if (m_theme)
@@ -643,7 +652,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 括号对彩色化接线（对位 VSCode editor.bracketPairColorization.*）。
     applyBracketColorizationConfig();
     // sticky scroll 接线（对位 VSCode editor.stickyScroll.*）。
-    m_stickyController->applyConfiguration(m_configuration);
+    m_stickyController->readConfiguration(m_configuration);
     // 面包屑接线（对位 VSCode breadcrumbs.*）。
     applyBreadcrumbsConfig();
     // Code Lens 接线（对位 VSCode editor.codeLens）：构造期注册本仓内置的真实符号 provider。
@@ -659,7 +668,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 if (event.affectsConfiguration(QStringLiteral("editor.bracketPairColorization")))
                     applyBracketColorizationConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.stickyScroll")))
-                    m_stickyController->applyConfiguration(m_configuration);
+                    m_stickyController->readConfiguration(m_configuration);
                 if (event.affectsConfiguration(QStringLiteral("breadcrumbs")))
                     applyBreadcrumbsConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.codeLens")))
@@ -749,6 +758,10 @@ void ScintillaEditorWidget::installFileWatch()
 
 ScintillaEditorWidget::~ScintillaEditorWidget()
 {
+    // 对位基准 CodeEditorContributions.dispose（随编辑器销毁而终结贡献生命周期）：
+    // 必须先于 Qt 子对象树删除（~QObject）显式走贡献 dispose——此时编辑器内核仍存活，
+    // dispose 内的装饰清理是真实操作；等 ~QWidget 删子对象再清理就晚了（半析构 send 崩溃）。
+    m_contributions.reset();
     if (m_themeConnection)
         QObject::disconnect(m_themeConnection);
 }
@@ -789,7 +802,7 @@ void ScintillaEditorWidget::onMarginClicked(Scintilla::Position position, Scinti
         return;
     if (margin != 1)
         return;
-    m_foldingController->toggleOnMarginClick(line);
+    m_foldingController->onEditorMouseUp(line);
 }
 
 bool ScintillaEditorWidget::hasModel() const { return !m_ref.resource.isEmpty(); }
@@ -1357,7 +1370,7 @@ bool ScintillaEditorWidget::saveAs(const nextpilot::plotscope::workbench::IResou
     if (newLanguageId != m_languageId)
     {
         configureLexer(firstLine);
-        m_foldingController->configure();
+        m_foldingController->onModelChanged();
         applyTheme();
     }
     rewatchFile(m_ref.resource, oldPath);
@@ -1642,7 +1655,7 @@ void ScintillaEditorWidget::refreshStickyScroll()
     // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
     const int stickyTop =
         (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
-    m_stickyController->refresh(stickyTop);
+    m_stickyController->onDidResize(stickyTop);
 }
 
 void ScintillaEditorWidget::applyBreadcrumbsConfig()
@@ -1813,7 +1826,7 @@ void ScintillaEditorWidget::copyBreadcrumbPath()
 
 void ScintillaEditorWidget::setCodeLens(bool enabled) { m_codeLensContribution->setEnabled(enabled); }
 
-void ScintillaEditorWidget::refreshCodeLens() { m_codeLensContribution->refresh(); }
+void ScintillaEditorWidget::refreshCodeLens() { m_codeLensContribution->onModelChange(); }
 
 bool ScintillaEditorWidget::isCodeLensEnabled() const { return m_codeLensContribution->isEnabled(); }
 
@@ -1822,6 +1835,20 @@ bool ScintillaEditorWidget::isStickyScrollEnabled() const { return m_stickyContr
 int ScintillaEditorWidget::stickyScrollMaxLineCount() const { return m_stickyController->maxLineCount(); }
 
 QString ScintillaEditorWidget::stickyModel() const { return m_stickyController->model(); }
+
+editor::IEditorContribution *ScintillaEditorWidget::getContribution(const QString &id)
+{
+    // 对位 ICodeEditor.getContribution（codeEditorWidget.ts:1086）：转包装配件的 get。
+    return m_contributions->get(id);
+}
+
+void ScintillaEditorWidget::paintEvent(QPaintEvent *event)
+{
+    // 对位 CodeEditorContributions.onAfterFirstRender（codeEditorContributions.ts:58-61）：
+    // 首次渲染后实例化 AfterFirstRender 档贡献（pending 清空后为空转，重复渲染无开销）。
+    m_contributions->onAfterFirstRender();
+    ScintillaEditBase::paintEvent(event);
+}
 
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
 {
@@ -1971,13 +1998,13 @@ int ScintillaEditorWidget::replaceAll(const QString &query, const QString &repla
     return count;
 }
 
-ScintillaFindWidget *ScintillaEditorWidget::findWidget(bool create)
+FindWidget *ScintillaEditorWidget::findWidget(bool create)
 {
     if (!create && !m_findWidget)
         return nullptr;
     if (!m_findWidget)
     {
-        m_findWidget = new ScintillaFindWidget(this, this);
+        m_findWidget = new FindWidget(this, this);
         // 对位 VSCode .find-widget：右上角固定宽度浮层，不占正文布局。
         const int w = qMin(560, width() - 24);
         m_findWidget->setGeometry(width() - w - 12, 8, w, m_findWidget->sizeHint().height());

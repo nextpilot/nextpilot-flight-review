@@ -21,6 +21,10 @@
 
 namespace nextpilot::plotscope::workbench {
 
+// 对位 BREAKPOINT_EDITOR_CONTRIBUTION_ID（debug.ts:126，逐字）：断点编辑器贡献 id，
+// 注册点对位 debug.contribution.ts:111。
+inline constexpr const char *BREAKPOINT_EDITOR_CONTRIBUTION_ID = "editor.contrib.breakpoint";
+
 // 对位 debugModel.ts Breakpoint（源码断点）：id + uri + 1 基行号。
 struct Breakpoint
 {

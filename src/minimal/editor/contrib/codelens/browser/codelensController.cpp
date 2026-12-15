@@ -2,6 +2,8 @@
 
 #include "ScintillaEditorWidget.h"
 
+#include "editor/browser/editorExtensions.h"
+
 #include "editor/common/documentSymbols.h"
 #include "editor/common/languageService.h"
 #include "editor/common/symbols/BuiltinCodeLensProvider.h"
@@ -14,6 +16,26 @@ namespace nextpilot::plotscope::editor {
 CodeLensContribution::CodeLensContribution(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent)
     : QObject(parent), m_editor(editor), m_enabled(defaultCodeLensEnabled())
 {
+}
+
+CodeLensContribution::~CodeLensContribution()
+{
+    // 对位 Disposable：析构兜底走显式清理。
+    dispose();
+}
+
+void CodeLensContribution::dispose()
+{
+    // 对位 _localDispose（codelensController.ts:121）：清掉本贡献持有的全部 lens 装饰
+    // 与缓存（Scintilla annotation 承载）。幂等：首次调用完成清理后置空宿主引用，
+    // 二次调用（析构兜底 / Qt 子对象树删除）不再触碰编辑器。
+    if (m_editor)
+    {
+        m_editor->send(SCI_ANNOTATIONCLEARALL, 0, 0);
+        m_editor->send(SCI_ANNOTATIONSETVISIBLE, static_cast<unsigned int>(ANNOTATION_HIDDEN), 0);
+        m_editor = nullptr;
+    }
+    m_codeLensesByLine.clear();
 }
 
 void CodeLensContribution::applyConfiguration(workbench::IConfigurationService *configuration)
@@ -39,10 +61,10 @@ void CodeLensContribution::setEnabled(bool enabled)
         m_codeLensesByLine.clear();
         return;
     }
-    refresh();
+    onModelChange();
 }
 
-void CodeLensContribution::refresh()
+void CodeLensContribution::onModelChange()
 {
     if (!m_enabled)
         return;
@@ -104,5 +126,17 @@ void CodeLensContribution::onTextAreaClick(int line0)
         return;
     }
 }
+
+// 对位注册（codelensController.ts:463）：registerEditorContribution(CodeLensContribution.ID,
+// CodeLensContribution, EditorContributionInstantiation.AfterFirstRender)。
+namespace {
+const bool kCodeLensRegistered = [] {
+    registerEditorContribution(
+        CodeLensContribution::ID,
+        [](scintillaeditor::ScintillaEditorWidget *editor) { return new CodeLensContribution(editor, editor); },
+        EditorContributionInstantiation::AfterFirstRender);
+    return true;
+}();
+} // namespace
 
 } // namespace nextpilot::plotscope::editor

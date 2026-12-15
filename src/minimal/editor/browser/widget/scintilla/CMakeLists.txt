@@ -11,22 +11,29 @@ set(_scintilla_contrib_dir ${CMAKE_CURRENT_SOURCE_DIR}/../../contrib/scintilla)
 set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/browser)
 set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens/browser)
 set(_editor_sticky_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/stickyScroll/browser)
+set(_editor_find_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/find/browser)
+# 装配件（对位 VSCode editor/browser/widget/codeEditor/codeEditorContributions.ts）：
+set(_editor_codeeditor_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/widget/codeEditor)
 # 断点编辑器贡献归 workbench/debug（对位 VSCode workbench/contrib/debug/browser/）：
 set(_debug_browser_dir ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/debug/browser)
 
 add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaEditorWidget.cpp
     ${_scintilla_widget_dir}/ScintillaEditorWidget.h
+    ${_editor_codeeditor_dir}/codeEditorContributions.cpp
+    ${_editor_codeeditor_dir}/codeEditorContributions.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/editorExtensions.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/editorExtensions.h
     ${_scintilla_widget_dir}/BreadcrumbsWidget.cpp
     ${_scintilla_widget_dir}/BreadcrumbsWidget.h
     ${_scintilla_widget_dir}/BreadcrumbsPickerWidget.cpp
     ${_scintilla_widget_dir}/BreadcrumbsPickerWidget.h
-    ${_scintilla_widget_dir}/ScintillaFindWidget.cpp
-    ${_scintilla_widget_dir}/ScintillaFindWidget.h
+    ${_editor_find_dir}/findWidget.cpp
+    ${_editor_find_dir}/findWidget.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
     ${_scintilla_widget_dir}/ScintillaMinimap.h
-    ${_scintilla_widget_dir}/StickyScrollWidget.cpp
-    ${_scintilla_widget_dir}/StickyScrollWidget.h
+    ${_editor_sticky_dir}/StickyScrollWidget.cpp
+    ${_editor_sticky_dir}/StickyScrollWidget.h
     ${_scintilla_widget_dir}/ScintillaLexerFactory.cpp
     ${_scintilla_widget_dir}/ScintillaLexerFactory.h
     ${_scintilla_widget_dir}/ScintillaTextModel.cpp
@@ -39,8 +46,10 @@ add_library(ps_editor_scintilla OBJECT
     ${_editor_codelens_dir}/codelensController.h
     ${_editor_sticky_dir}/stickyScrollController.cpp
     ${_editor_sticky_dir}/stickyScrollController.h
+    ${_editor_sticky_dir}/stickyScrollContribution.cpp
     ${_debug_browser_dir}/breakpointEditorContribution.cpp
     ${_debug_browser_dir}/breakpointEditorContribution.h
+    ${_debug_browser_dir}/debug.contribution.cpp
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.cpp
     ${_scintilla_contrib_dir}/ScintillaEditorProvider.h
     ${_scintilla_contrib_dir}/ScintillaEditorContribution.cpp

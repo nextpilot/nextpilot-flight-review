@@ -17,10 +17,10 @@ class ScintillaEditorWidget;
 // 浮在编辑器底部，不占正文布局；输入与选项留在这里，匹配/替换走 ScintillaEditorWidget
 // 的 FindController 对位面（find / replaceSelection / replaceAll / matchesCount）。
 // 关闭时把焦点还给编辑器。
-class ScintillaFindWidget final : public QWidget
+class FindWidget final : public QWidget
 {
 public:
-    explicit ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget *parent = nullptr);
+    explicit FindWidget(ScintillaEditorWidget *editor, QWidget *parent = nullptr);
 
     // 展示浮层，初始查询取编辑器当前选中文本，替换行按 withReplace 展开。
     void reveal(bool withReplace);

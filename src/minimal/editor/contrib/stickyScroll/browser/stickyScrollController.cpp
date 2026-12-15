@@ -1,7 +1,7 @@
 #include "stickyScrollController.h"
 
 #include "stickyScrollProvider.h"
-#include "StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
 
 #include "ScintillaEditorWidget.h"
 #include "editor/common/outlineModel.h"
@@ -21,7 +21,26 @@ StickyScrollController::StickyScrollController(scintillaeditor::ScintillaEditorW
 {
 }
 
-void StickyScrollController::applyConfiguration(workbench::IConfigurationService *configuration)
+StickyScrollController::~StickyScrollController()
+{
+    // 对位 Disposable：析构兜底走显式清理。
+    dispose();
+}
+
+void StickyScrollController::dispose()
+{
+    // 对位 dispose（stickyScrollController.ts:45）与 _disposeFocusStickyScrollStore（:170）：
+    // 清空 sticky 作用域条内容。幂等：首次调用完成清理后置空宿主引用，二次调用
+    // （析构兜底 / Qt 子对象树删除）不再触碰编辑器。
+    if (m_editor)
+    {
+        if (m_stickyScroll)
+            m_stickyScroll->setLines({}, {}, {});
+        m_editor = nullptr;
+    }
+}
+
+void StickyScrollController::readConfiguration(workbench::IConfigurationService *configuration)
 {
     bool enabled = true;
     int maxLines = 5;
@@ -53,7 +72,7 @@ void StickyScrollController::setEnabled(bool enabled, int maxLineCount)
             m_stickyScroll->setLines({}, {}, {});
         return;
     }
-    refresh(0);
+    onDidResize(0);
 }
 
 void StickyScrollController::setModel(const QString &model)
@@ -61,10 +80,10 @@ void StickyScrollController::setModel(const QString &model)
     if (model != QLatin1String("outlineModel") && model != QLatin1String("foldingProviderModel"))
         return;
     m_model = model;
-    refresh(0);
+    onDidResize(0);
 }
 
-void StickyScrollController::refresh(int topOffset)
+void StickyScrollController::onDidResize(int topOffset)
 {
     if (!m_enabled)
         return;

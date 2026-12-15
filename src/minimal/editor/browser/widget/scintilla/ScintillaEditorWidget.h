@@ -43,12 +43,13 @@ class FoldingController;
 class CodeLensContribution;
 class StickyScrollController;
 class ColorizedBracketPairsDecorationProvider;
+class CodeEditorContributions;
 }
 
 namespace nextpilot::plotscope::scintillaeditor {
 
 class BreadcrumbsWidget;
-class ScintillaFindWidget;
+class FindWidget;
 class ScintillaMinimap;
 class ScintillaTextModel;
 class StickyScrollWidget;
@@ -246,9 +247,20 @@ public:
     // 显示查找浮层（初始查询取当前选区），withReplace 展开替换行。
     void revealFind(bool withReplace);
 
+    // 对位 ICodeEditor.getContribution（codeEditorWidget.ts:1086）：按 id 取编辑器贡献。
+    // 延迟实例化策略的贡献在此强制创建（对位基准 _instantiateById 语义）。
+    editor::IEditorContribution *getContribution(const QString &id);
+
+    // outline 符号模型服务（对位 IOutlineModelService 注入）：stickyScroll 贡献的工厂
+    // 经此取用（语言差异：基准服务经 DI 装饰器注入，本仓由编辑器暴露访问器承载）。
+    editor::OutlineModelService *outlineModelService() { return &m_outlineService; }
+
 protected:
     // 跟随控件尺寸重排 minimap 几何与 Scintilla 右侧留白。
     void resizeEvent(QResizeEvent *event) override;
+    // 对位 CodeEditorContributions.onAfterFirstRender（codeEditorContributions.ts:58-61）：
+    // 首次渲染后实例化 AfterFirstRender 档贡献。
+    void paintEvent(QPaintEvent *event) override;
     // 对位 VSCode editor.onContextMenu：正文右键交给注入的 handler 弹 EditorContext 菜单。
     void contextMenuEvent(QContextMenuEvent *event) override;
     // 对位 VSCode editor.autoClosingBrackets 的 surround 分支：选区非空时输入开括号，
@@ -256,7 +268,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
-    ScintillaFindWidget *findWidget(bool create);
+    FindWidget *findWidget(bool create);
     // minimap 懒创建 + 几何同步；enabled=false 时隐藏并收回右侧留白。
     void syncMinimap();
     // 读 editor.minimap.* 配置并应用（对位 VSCode IEditorMinimapOptions）。
@@ -312,7 +324,7 @@ private:
     std::function<void()> m_contentChangedCallback;
     // 装载/同步写入期间置位：抑制内容变更回调（模型 → 视图单向镜像）。
     bool m_internalUpdate = false;
-    QPointer<ScintillaFindWidget> m_findWidget;
+    QPointer<FindWidget> m_findWidget;
     // minimap（右侧缩略图）：默认启用，懒创建。QPointer 随父子析构自动失效。
     QPointer<ScintillaMinimap> m_minimap;
     bool m_minimapEnabled = true;
@@ -361,8 +373,9 @@ private:
     QByteArray m_knownContent;
     bool m_hasKnownContent = false;
 
-    // 编辑器贡献（对位基准 CodeEditorContributions 按贡献拆分承载；各控制器路径/类名
-    // 逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）：
+    // 编辑器贡献装配（对位基准 CodeEditorContributions，codeEditorContributions.ts:14；
+    // 各控制器路径/类名逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）：
+    std::unique_ptr<nextpilot::plotscope::editor::CodeEditorContributions> m_contributions;
     nextpilot::plotscope::editor::FoldingController *m_foldingController = nullptr;
     nextpilot::plotscope::editor::CodeLensContribution *m_codeLensContribution = nullptr;
     nextpilot::plotscope::editor::StickyScrollController *m_stickyController = nullptr;

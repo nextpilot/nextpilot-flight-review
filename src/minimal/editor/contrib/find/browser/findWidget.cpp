@@ -1,4 +1,4 @@
-#include "ScintillaFindWidget.h"
+#include "editor/contrib/find/browser/findWidget.h"
 
 #include "ScintillaEditorWidget.h"
 
@@ -28,7 +28,7 @@ QToolButton *makeButton(QWidget *parent, const QString &text, const QString &too
 }
 } // namespace
 
-ScintillaFindWidget::ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget *parent)
+FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent)
     : QWidget(parent), m_editor(editor)
 {
     setObjectName(QStringLiteral("editor.scintilla.findWidget"));
@@ -138,7 +138,7 @@ ScintillaFindWidget::ScintillaFindWidget(ScintillaEditorWidget *editor, QWidget 
     hide();
 }
 
-void ScintillaFindWidget::reveal(bool withReplace)
+void FindWidget::reveal(bool withReplace)
 {
     const QString seed = m_editor->selectedText();
     if (!seed.isEmpty())
@@ -151,7 +151,7 @@ void ScintillaFindWidget::reveal(bool withReplace)
     find(false);
 }
 
-void ScintillaFindWidget::keyPressEvent(QKeyEvent *event)
+void FindWidget::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Escape)
     {
@@ -167,7 +167,7 @@ void ScintillaFindWidget::keyPressEvent(QKeyEvent *event)
     QWidget::keyPressEvent(event);
 }
 
-int ScintillaFindWidget::searchFlags() const
+int FindWidget::searchFlags() const
 {
     int flags = 0;
     if (m_caseSensitive->isChecked())
@@ -179,12 +179,12 @@ int ScintillaFindWidget::searchFlags() const
     return flags;
 }
 
-QPair<int, int> ScintillaFindWidget::searchScope() const
+QPair<int, int> FindWidget::searchScope() const
 {
     return m_inSelection->isChecked() ? m_lockedScope : QPair<int, int>(-1, -1);
 }
 
-void ScintillaFindWidget::find(bool backwards)
+void FindWidget::find(bool backwards)
 {
     const QString query = m_find->text();
     if (query.isEmpty())
@@ -202,7 +202,7 @@ void ScintillaFindWidget::find(bool backwards)
     setStatus(total > 0 ? QStringLiteral("共 %1 处").arg(total) : QString(), false);
 }
 
-void ScintillaFindWidget::setStatus(const QString &text, bool warn)
+void FindWidget::setStatus(const QString &text, bool warn)
 {
     m_status->setText(text);
     QPalette palette = m_status->palette();

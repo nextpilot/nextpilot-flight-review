@@ -26,4 +26,15 @@ inline const QString Paste = QStringLiteral("paste");
 inline const QString Cut = QStringLiteral("cut");
 } // namespace Handler
 
+// 对位 IEditorContribution（editorCommon.ts:583）：编辑器贡献生命周期契约——
+// 贡献的生命周期绑定到具体编辑器实例，随编辑器销毁/切换文档而终结。
+// 基准由 Disposable 基类承载 dispose；C++ 承载为纯虚契约，各贡献实现真实清理。
+class IEditorContribution
+{
+public:
+    virtual ~IEditorContribution() = default;
+    // 对位 dispose()（editorCommon.ts:587）：撤销订阅、清装饰、置空宿主引用。幂等。
+    virtual void dispose() = 0;
+};
+
 } // namespace nextpilot::plotscope::editor

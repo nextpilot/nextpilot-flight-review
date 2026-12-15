@@ -16,8 +16,23 @@ BreakpointEditorContribution::BreakpointEditorContribution(scintillaeditor::Scin
 
 BreakpointEditorContribution::~BreakpointEditorContribution()
 {
+    // 对位 Disposable：析构兜底走显式清理。
+    dispose();
+}
+
+void BreakpointEditorContribution::dispose()
+{
+    // 对位 IEditorContribution.dispose（editorCommon.ts:587）：断开模型监听、清空
+    // 断点/暂停行 marker（幂等）。
     QObject::disconnect(m_breakpointsConnection);
     QObject::disconnect(m_debugLineConnection);
+    if (m_editor)
+    {
+        m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kBreakpointMarker), 0);
+        m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kDebugLineMarker), 0);
+        m_editor = nullptr; // 置空宿主引用：二次调用（析构兜底）不触碰半析构编辑器
+    }
+    m_debug = nullptr;
 }
 
 void BreakpointEditorContribution::attach(IDebugService *debug)

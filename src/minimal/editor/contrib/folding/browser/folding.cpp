@@ -2,6 +2,8 @@
 
 #include "ScintillaEditorWidget.h"
 
+#include "editor/browser/editorExtensions.h"
+
 #include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
@@ -20,12 +22,25 @@ static_assert(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0]) == sizeof(kFoldSymb
 
 } // namespace
 
+FoldingController *FoldingController::get(scintillaeditor::ScintillaEditorWidget *editor)
+{
+    // 对位 static get(editor)（folding.ts:72）：editor.getContribution<ID> 的类型化包装。
+    return static_cast<FoldingController *>(editor->getContribution(ID));
+}
+
 FoldingController::FoldingController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
 }
 
-void FoldingController::configure()
+void FoldingController::dispose()
+{
+    // 对位 IEditorContribution.dispose（editorCommon.ts:587）。折叠状态归 Scintilla 内核，
+    // 无订阅/装饰需撤销；置空宿主引用即真实清理。
+    m_editor = nullptr;
+}
+
+void FoldingController::onModelChanged()
 {
     // ILexer5 机制：SCI_SETILEXER 装入 Lexilla lexer 后，Scintilla 自动调用其 Fold()
     // 计算层级（LexerLua::Fold 已实现）。老式 `fold` 属性只对基于 LexerBase 的 lexer
@@ -37,11 +52,66 @@ void FoldingController::configure()
     m_editor->send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
 }
 
-void FoldingController::toggleOnMarginClick(int line0)
+void FoldingController::onEditorMouseUp(int line0)
 {
-    // 对位 VSCode：点击折叠栏切换该行折叠。用 SCI_FOLDLINE 而非 TOGGLEFOLD，
-    // 因为 marker 在父行，点击任意折叠标记都按所在行开合。
+    // 对位 VSCode onEditorMouseUp（folding.ts:382）：点击折叠栏切换该行折叠。
+    // 用 SCI_FOLDLINE 而非 TOGGLEFOLD，因为 marker 在父行，点击任意折叠标记都按所在行开合。
     m_editor->send(SCI_FOLDLINE, static_cast<unsigned int>(line0), SC_FOLDACTION_TOGGLE);
+}
+
+QList<int> FoldingController::saveViewState() const
+{
+    // 对位 saveViewState（folding.ts:124，返回 FoldingStateMemento）：本仓以收起父行列表
+    // 承载（1 基升序）。SCI_CONTRACTEDFOLDNEXT 从 pos 顺序遍历下一个已收起折叠；
+    // 返回 -1 表示遍历结束。
+    QList<int> contracted;
+    sptr_t searchPos = 0;
+    for (;;)
+    {
+        const sptr_t line = m_editor->send(SCI_CONTRACTEDFOLDNEXT, static_cast<uptr_t>(searchPos));
+        if (line < 0)
+            break;
+        contracted.append(static_cast<int>(line) + 1); // Scintilla 0 基 → 1 基
+        searchPos = line + 1;
+    }
+    return contracted;
+}
+
+void FoldingController::restoreViewState(const QList<int> &contractedLines)
+{
+    // 对位 restoreViewState（folding.ts:140）：恢复收起状态。逐行 SCI_FOLDLINE CONTRACT；
+    // 越界/非折叠父行由 Scintilla 忽略（幂等）。
+    for (int line1 : contractedLines)
+    {
+        if (line1 < 1)
+            continue;
+        m_editor->send(SCI_FOLDLINE, static_cast<unsigned int>(line1 - 1), SC_FOLDACTION_CONTRACT);
+    }
+}
+
+void FoldingController::triggerFoldingModelChanged()
+{
+    // 对位 triggerFoldingModelChanged（folding.ts:238）：外部触发重算。
+    onModelChanged();
+}
+
+void FoldingController::reveal(int line1)
+{
+    // 对位 reveal（folding.ts:445）：展开该行所有祖先折叠（基准 reveal 经 hiddenRangeModel
+    // 逐层 expand），再滚动到该行。SCI_GETFOLDPARENT 返回该行的最近折叠父行（无则 -1），
+    // 迭代向上展开到根。
+    if (line1 < 1 || !m_editor)
+        return;
+    uptr_t line = static_cast<uptr_t>(line1 - 1);
+    for (;;)
+    {
+        const sptr_t parent = m_editor->send(SCI_GETFOLDPARENT, line);
+        if (parent < 0)
+            break;
+        m_editor->send(SCI_FOLDLINE, static_cast<uptr_t>(parent), SC_FOLDACTION_EXPAND);
+        line = static_cast<uptr_t>(parent);
+    }
+    m_editor->send(SCI_GOTOLINE, static_cast<uptr_t>(line1 - 1));
 }
 
 const int *FoldingController::foldMarkers() { return kFoldMarkers; }
@@ -49,5 +119,18 @@ const int *FoldingController::foldMarkers() { return kFoldMarkers; }
 const int *FoldingController::foldSymbols() { return kFoldSymbols; }
 
 int FoldingController::foldMarkerCount() { return static_cast<int>(sizeof(kFoldMarkers) / sizeof(kFoldMarkers[0])); }
+
+// 对位注册（folding.ts:1241）：registerEditorContribution(FoldingController.ID,
+// FoldingController, EditorContributionInstantiation.Eager) —— eager because it uses
+// saveViewState/restoreViewState。C++ 静态初始化器承载（语言差异见 editorExtensions.h）。
+namespace {
+const bool kFoldingRegistered = [] {
+    registerEditorContribution(
+        FoldingController::ID,
+        [](scintillaeditor::ScintillaEditorWidget *editor) { return new FoldingController(editor, editor); },
+        EditorContributionInstantiation::Eager);
+    return true;
+}();
+} // namespace
 
 } // namespace nextpilot::plotscope::editor

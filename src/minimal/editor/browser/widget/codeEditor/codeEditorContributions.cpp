@@ -1,0 +1,80 @@
+#include "editor/browser/widget/codeEditor/codeEditorContributions.h"
+
+#include <QTimer>
+
+#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+
+namespace nextpilot::plotscope::editor {
+
+CodeEditorContributions::CodeEditorContributions(scintillaeditor::ScintillaEditorWidget *editor) : m_editor(editor)
+{
+    // 对位 initialize（:41）：全部注册描述进 pending；Eager 立即实例化（:55）；
+    // Eventually 至迟 5s（:75，基准 runWhenWindowIdle 5000 → QTimer::singleShot 承载）。
+    const std::vector<IEditorContributionDescription> contributions =
+        EditorExtensionsRegistry::getEditorContributions();
+    for (const IEditorContributionDescription &desc : contributions)
+    {
+        if (m_pending.contains(desc.id))
+        {
+            // 对位 initialize 的重复 id 报错（:46-49）；注册表已挡重复，此处为兜底断言。
+            Q_ASSERT_X(false, "CodeEditorContributions", qPrintable(
+                QStringLiteral("Cannot have two contributions with the same id %1").arg(desc.id)));
+            continue;
+        }
+        m_pending.insert(desc.id, desc);
+    }
+    instantiateSome(EditorContributionInstantiation::Eager);
+
+    QTimer::singleShot(5000, m_editor, [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
+}
+
+CodeEditorContributions::~CodeEditorContributions()
+{
+    // 对位基类 Disposable dispose（贡献实例以编辑器为 Qt 父对象由父子树兜底；
+    // 显式 dispose 走契约，保证订阅/装饰先于析构清理）。
+    for (IEditorContribution *instance : m_instances)
+        instance->dispose();
+    m_instances.clear();
+    m_pending.clear();
+}
+
+void CodeEditorContributions::onAfterFirstRender()
+{
+    // 对位 :58-61：首次渲染后实例化 AfterFirstRender 档（重复调用无效果——pending 清空后即空转）。
+    instantiateSome(EditorContributionInstantiation::AfterFirstRender);
+}
+
+void CodeEditorContributions::onBeforeInteractionEvent()
+{
+    // 对位 :107-111：用户交互前实例化 BeforeFirstInteraction 档。
+    instantiateSome(EditorContributionInstantiation::BeforeFirstInteraction);
+}
+
+IEditorContribution *CodeEditorContributions::get(const QString &id)
+{
+    instantiateById(id); // 对位 _instantiateById（延迟策略在此强制实例化）
+    return m_instances.value(id, nullptr);
+}
+
+void CodeEditorContributions::instantiateSome(EditorContributionInstantiation instantiation)
+{
+    // 对位 _findPendingContributionsByInstantiation（:126）+ 逐个创建。
+    for (const IEditorContributionDescription &desc : m_pending)
+    {
+        if (desc.instantiation != instantiation)
+            continue;
+        instantiateById(desc.id);
+    }
+}
+
+void CodeEditorContributions::instantiateById(const QString &id)
+{
+    const auto it = m_pending.constFind(id);
+    if (it == m_pending.constEnd())
+        return;
+    const IEditorContributionDescription desc = it.value();
+    m_pending.erase(it);
+    m_instances.insert(desc.id, desc.ctor(m_editor));
+}
+
+} // namespace nextpilot::plotscope::editor
