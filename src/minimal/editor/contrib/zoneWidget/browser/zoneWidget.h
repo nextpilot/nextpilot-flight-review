@@ -189,7 +189,7 @@ protected:
     {
         Q_UNUSED(heightInPixel);
         Q_UNUSED(widthInPixel)
-    }                                                         // 对位 :583
+    } // 对位 :583
     void relayout(int newHeightInLines, bool useMax = false); // 对位 :588 _relayout
 
     // 对位 :641 _initSash（Sash 信号 → 拖动条事件直连，头注 4）。
