@@ -86,13 +86,13 @@ public:
     virtual void setCanAcceptInBackground(bool can) = 0;
     virtual void setMatchOnDescription(bool on) = 0;
     virtual void setUseSeparators(bool on) = 0;
-    // 对位基准 QuickPick.title（quickPick.ts:774）：QuickPick 面板标题行，空串不显示。
+    // 对位基准 QuickPick.title（quickInput.ts:200）：QuickPick 面板标题行，空串不显示。
     virtual void setTitle(const QString &title) = 0;
-    // 对位基准 QuickPick.hideInput（quickPick.ts:731）：隐藏输入框——Customize Layout
+    // 对位基准 QuickPick.hideInput（quickInput.ts:855）：隐藏输入框——Customize Layout
     // 这类"面板即菜单"的 QuickPick 无过滤语义，基准固定 hideInput=true。
     virtual void setHideInput(bool hide) = 0;
-    // 对位基准 QuickPick.buttons（quickPick.ts:761）：窗口级按钮行（标题行右侧），
-    // 与项内 buttons 不同；点击经 onDidTriggerButton 上抛（quickPick.ts:460）。
+    // 对位基准 QuickPick.buttons（quickInput.ts:286）：窗口级按钮行（标题行右侧），
+    // 与项内 buttons 不同；点击经 onDidTriggerButton 上抛（quickInput.ts:200）。
     virtual void setButtons(const std::vector<IQuickInputButton> &buttons) = 0;
 
     // ---- 只读回（测试/消费方）----
@@ -114,7 +114,7 @@ public:
     virtual foundation::Event<QString> onDidChangeValue() = 0;
     virtual foundation::Event<std::vector<IQuickPickItem>> onDidChangeActive() = 0;
     virtual foundation::Event<IQuickPickItemButtonEvent> onDidTriggerItemButton() = 0;
-    // 对位基准 QuickPick.onDidTriggerButton（quickPick.ts:345）：窗口级按钮点击。
+    // 对位基准 QuickPick.onDidTriggerButton（quickInput.ts:345）：窗口级按钮点击。
     virtual foundation::Event<IQuickInputButton> onDidTriggerButton() = 0;
 
     // ---- 生命周期 ----

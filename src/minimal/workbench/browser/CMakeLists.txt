@@ -176,8 +176,8 @@ add_library(ps_workbench_browser OBJECT
     ../../platform/quickinput/browser/commandsQuickAccess.h
     # QuickInputService / IQuickPick 按基准落地（Open With 候选列表地基）。
     ../../platform/quickinput/common/quickInput.h
-    ../../platform/quickinput/browser/quickPick.cpp
-    ../../platform/quickinput/browser/quickPick.h
+    ../../platform/quickinput/browser/quickInput.cpp
+    ../../platform/quickinput/browser/quickInput.h
     ../../platform/quickinput/browser/quickInputController.cpp
     ../../platform/quickinput/browser/quickInputController.h
     ../../platform/quickinput/browser/quickInputService.cpp

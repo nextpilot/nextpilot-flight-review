@@ -47,8 +47,8 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
   `settingsCommands.h`（命令族纯逻辑）、
   `settingsSearchQuery.h`（检索语法 tokenizer）、
   `settingsTreeModel.h`（虚拟化数据账本）。
-- `minimal/platform/configuration/common/preferencesValidation.{h,cpp}`：值校验器
-  （string pattern / number 区间 / enum / 类型，对位基准 createValidator）。
+- `minimal/workbench/services/preferences/common/preferencesValidation.{h,cpp}`：值校验器
+  （string pattern / number 区间 / enum / 类型，对位基准 createValidator；命名空间 `workbench`）。
 - `minimal/workbench/browser/editor.{h,cpp}`：`IEditorPaneRegistry` / `EditorPaneDescriptor`
   契约——设置页经此注册面打开，`CustomTextEditorProvider` 面保留其他编辑器（两套并存）。
 - 测试：`tests/test_settings_validation.cpp`、`test_settings_search.cpp`、

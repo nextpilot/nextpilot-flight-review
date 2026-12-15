@@ -1,5 +1,5 @@
 #include "workbench/services/extensions/common/extensionContributions.h"
-#include "platform/actions/common/menusExtensionPoint.h" // place 白名单走单表，不重复枚举
+#include "workbench/services/actions/common/menusExtensionPoint.h" // place 白名单走单表，不重复枚举
 
 namespace nextpilot::plotscope::workbench {
 

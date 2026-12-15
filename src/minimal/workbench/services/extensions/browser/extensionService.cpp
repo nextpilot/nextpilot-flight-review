@@ -1,5 +1,5 @@
 #include "platform/actions/common/actions.h"
-#include "platform/actions/common/menusExtensionPoint.h" // place→MenuId 走单表
+#include "workbench/services/actions/common/menusExtensionPoint.h" // place→MenuId 走单表
 #include "base/common/lifecycle.h"
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"

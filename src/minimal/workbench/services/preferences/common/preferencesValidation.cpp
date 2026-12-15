@@ -1,10 +1,10 @@
-#include "platform/configuration/common/preferencesValidation.h"
+#include "workbench/services/preferences/common/preferencesValidation.h"
 
 #include <QJsonArray>
 #include <QRegularExpression>
 #include <QStringList>
 
-namespace nextpilot::plotscope::configuration {
+namespace nextpilot::plotscope::workbench {
 
 namespace {
 
@@ -30,7 +30,7 @@ QString numberToString(double v) { return QString::number(v, 'g', 15); }
 
 } // namespace
 
-PreferenceValidator::PreferenceValidator(const workbench::IConfigurationPropertySchema &prop) : m_prop(prop) {}
+PreferenceValidator::PreferenceValidator(const IConfigurationPropertySchema &prop) : m_prop(prop) {}
 
 QString PreferenceValidator::validate(const QJsonValue &value) const
 {
@@ -114,4 +114,4 @@ QString PreferenceValidator::invalidTypeError(const QJsonValue &value, const QSt
     return QStringLiteral("Setting has an invalid type, expected \"%1\". Fix in JSON.").arg(type);
 }
 
-} // namespace nextpilot::plotscope::configuration
+} // namespace nextpilot::plotscope::workbench

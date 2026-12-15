@@ -9,19 +9,24 @@
 #   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
 #   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
 #
-# 现状：51 条（目录 6 + 文件 45），全部是 1:1 审计查出的存量。按三类排：
-#   A 类 11 条 层级/命名错位——基准有明确对位物，但按内容核对均属承载差异/跨层重构，
+# 现状：48 条（目录 6 + 文件 42），全部是 1:1 审计查出的存量。按三类排：
+#   A 类 8 条  层级/命名错位——基准有明确对位物，但按内容核对均属承载差异/跨层重构，
 #             不宜机械归位（逐条理由见下方注释）；A5(PR!531) 归位 dialogs/watermark、
-#             A6(本分支) 归位 textmodel/history/documentSymbols/outlineModel/languageService/
-#             contextView/fileLogger/settingsTreeModel 共 13 条，三兄弟改判 B。
+#             A6(PR!534) 归位 textmodel/history/documentSymbols/outlineModel/languageService/
+#             contextView/fileLogger/settingsTreeModel 共 13 条，三兄弟改判 B；
+#             A8(本批) 再归位 menusExtensionPoint→workbench/services/actions/common、
+#             preferencesValidation→workbench/services/preferences/common（命名空间 configuration→workbench）、
+#             quickPick→quickInput（文件名对位基准 browser/quickInput.ts，代码合并）共 3 条。
 #   B 类 37 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
 
 # ==================== A 类：层级 / 命名错位（可机械归位） ====================
 
-# workbench/services：extensionContributions 承载说明见下方 B 类（内容对位 platform/extensions/common/extensions.ts，
-# 因 Ribbon 承载跨层耦合留在 workbench/services/extensions/common，不能照文件名搬到 services/extensions/common/extensions）。
+# workbench/services/extensionContributions：内容对位 platform/extensions/common/extensions.ts 的
+# IExtensionContributions 家族。客观归位障碍（非偷懒降级）：本仓该头依赖 editorInput.h / contribution.h
+# （均 L3），而基准 extensions.ts 无任何 workbench import（纯 L1 platform 层）；照名搬到 platform 会形成
+# L1 反向依赖 L3，LayerContractGuard FATAL、构建崩。契约 docs/design/architecture.md §11:1531 已背书当前落位。
 file src/minimal/workbench/services/extensions/common/extensionContributions
 # editor/browser/contrib：内容只有 Scintilla 承载（见下方 B 类），不构成对 editor/contrib 的机械归位；
 # 移过去 scintilla 仍是基准无对位物的漂移，故保留原位（按内容判定，非偷懒降级）。
@@ -35,15 +40,10 @@ file src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget
 # 基准 workbench/browser/parts/editor/breadcrumbsModel.ts（在 workbench 层）。
 file src/minimal/editor/browser/widget/scintilla/breadcrumbModel
 
-# platform/actions、platform/configuration：内容对位 workbench 层基准，但归属 ps_actions(L3)/ps_configuration
-# 契约 target，移动需拆 target 并改架构契约层号，属跨层重构非机械归位；保留 platform 原位（见 §19.3）。
-file src/minimal/platform/actions/common/menusExtensionPoint
-file src/minimal/platform/configuration/common/preferencesValidation
-# platform/quickinput/browser/quickPick：内容对位基准 quickinput/browser/quickInput.ts:524 QuickPick 类
-# （基准无独立 quickPick.ts），本仓按 C++ 单职责拆出独立文件，属承载差异，保留。
-file src/minimal/platform/quickinput/browser/quickPick
-# platform/theme/common/colors/workbenchColors：内容对位 workbench/common/theme.ts 的 ColorId 注册，
-# 基准 colors/ 下只有分色表无此文件；为并入唯一 ColorRegistry 聚合点保留在 colors/，属承载差异。
+# platform/theme/common/colors/workbenchColors：内容对位 workbench/common/theme.ts 的 ColorId 注册。
+# 客观归位障碍（非偷懒降级）：registerWorkbenchColors() 被 platform/theme/common/colorUtils.cpp 的
+# ensureBuiltinColors() 直接调用；移到 workbench(L3) 会让 platform(L1) 反向依赖 L3，层守卫 FATAL。
+# 为守住唯一 ColorRegistry 注册面保留在 colors/，文件名按基准 theme.ts 命名以便回查。
 file src/minimal/platform/theme/common/colors/workbenchColors
 
 # workbench/common/contributions、views：源码 contributions.h/.cpp、views.h/.cpp 已在 workbench/common/ 下

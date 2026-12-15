@@ -1,4 +1,4 @@
-#include "platform/actions/common/menusExtensionPoint.h"
+#include "workbench/services/actions/common/menusExtensionPoint.h"
 
 #include "platform/actions/common/actions.h"
 

@@ -1,6 +1,6 @@
 // W53 组1-A：设置值校验器契约验收（对位 VSCode preferencesValidation.ts createValidator /
 // getInvalidTypeError）。自检式 doctest，headless 可跑。
-#include "platform/configuration/common/preferencesValidation.h"
+#include "workbench/services/preferences/common/preferencesValidation.h"
 
 #include <QJsonArray>
 #include <QJsonValue>

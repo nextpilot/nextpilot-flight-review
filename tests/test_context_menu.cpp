@@ -3,7 +3,7 @@
 // 对位基准 platform/actions/common/{actions,menuService}.ts + platform/contextview/browser/{contextView,contextMenuService}.ts。
 
 #include "platform/actions/common/actions.h"
-#include "platform/actions/common/menusExtensionPoint.h"
+#include "workbench/services/actions/common/menusExtensionPoint.h"
 #include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextview/browser/contextMenuService.h"
 #include "platform/contextview/browser/contextView.h"

@@ -1,6 +1,6 @@
 #include "platform/quickinput/browser/quickInputController.h"
 
-#include "platform/quickinput/browser/quickPick.h"
+#include "platform/quickinput/browser/quickInput.h"
 
 #include <QApplication>
 #include <QColor>

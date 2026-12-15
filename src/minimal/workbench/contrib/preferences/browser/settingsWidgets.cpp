@@ -6,7 +6,7 @@
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
 #include "platform/configuration/common/configurationRegistry.h" // parseScope / storageLayerFor
-#include "platform/configuration/common/preferencesValidation.h" // PreferenceValidator（A 校验）
+#include "workbench/services/preferences/common/preferencesValidation.h" // PreferenceValidator（A 校验）
 
 #include <QApplication>
 #include <QCheckBox>
@@ -571,7 +571,7 @@ QWidget *SettingsEditorWidget::wrapWithValidation(const IConfigurationPropertySc
     errLabel->setVisible(false);
     lay->addWidget(errLabel);
 
-    const nextpilot::plotscope::configuration::PreferenceValidator validator(prop);
+    const nextpilot::plotscope::workbench::PreferenceValidator validator(prop);
     // 对位 invalid-input 语义：property("invalid") 驱动红框 QSS。
     ctl->setStyleSheet(QStringLiteral("[invalid=\"true\"]{border:1px solid #f14c4c;}"));
     auto apply = [ctl, errLabel, validator](const QJsonValue &value) {

@@ -4,7 +4,7 @@
 
 #include "platform/quickinput/browser/quickInputController.h"
 #include "platform/quickinput/browser/quickInputService.h"
-#include "platform/quickinput/browser/quickPick.h"
+#include "platform/quickinput/browser/quickInput.h"
 #include "platform/quickinput/common/quickInput.h"
 
 #include <QApplication>

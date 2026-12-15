@@ -514,7 +514,7 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 | 项                        | 基准                                                                                                                 | 本仓实现                                                                                                                                                                                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 标题栏布局按钮顺序        | Sidebar → Panel → Auxiliary → **Customize Layout（最右）**                                                           | `titlebarPart.cpp` kSpecs 重排；三对 `*Off` codicon 双态图元自绘（`QPainterPath` OddEvenFill 复刻 evenodd 剖空，逐点对位 `@vscode/codicons 0.0.36` 原始 SVG）                                                                                        |
-| Customize Layout 承载     | QuickPick：title、hideInput、Restore Defaults/Close 窗口级按钮、条目按 context 实时刷新                              | `IQuickPick` 契约补 `title/hideInput/buttons/onDidTriggerButton`（对位 quickPick.ts:345/761/774/731）；QuickInputController 渲染标题行/隐藏输入框/窗口按钮行/行内按钮（对位 quickInputList renderButton）                                            |
+| Customize Layout 承载     | QuickPick：title、hideInput、Restore Defaults/Close 窗口级按钮、条目按 context 实时刷新                              | `IQuickPick` 契约补 `title/hideInput/buttons/onDidTriggerButton`（对位 quickInput.ts:345/286/200/855）；QuickInputController 渲染标题行/隐藏输入框/窗口按钮行/行内按钮（对位 quickInputList renderButton）                                           |
 | Visibility 组             | Activity Bar / Primary Side Bar / Secondary Side Bar / Panel / Status Bar，行尾 eye/eyeClosed 按钮切换且面板保持打开 | 5 条真实命令；`toggleStatusbarVisibility`/`toggleActivityBarVisibility` 走 Action2 + `IWorkbenchLayoutService`（对位基准 layoutService.setPartHidden），`isVisible` 对 Statusbar/Activitybar 真实读数（QMainWindow statusBar / activity shellFrame） |
 | Primary Side Bar Position | Left / Right（`MoveSidebarLeft/RightAction`，已在目标侧幂等空操作）                                                  | `Layout::moveSidebar`：ADS `removeDockWidget`（移出不销毁，DockManager.h:899）+ 目标区重挂，根分割器尺寸与列宽复位，`m_sidebarRight` 真源                                                                                                            |
 | Quick Input Position      | Top / Center（`alignQuickInputTop/Center` 改 quickInput.alignment）                                                  | `IQuickInputService::setCentered/isCentered` 契约 + controller overlay 落点分支                                                                                                                                                                      |
@@ -579,11 +579,11 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
-| A 层级/命名错位 | 11   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
+| A 层级/命名错位 | 8    | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
 | B 承载差异      | 37   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
-（11 + 37 + 3 = 51，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条再减 A6 归位 11 条。）
+（8 + 37 + 3 = 48，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条减 A6 归位 11 条、再减 A8 归位 3 条。）
 
 A 类保留项（按内容判定不是机械归位，不硬改）：
 
@@ -591,11 +591,12 @@ A 类保留项（按内容判定不是机械归位，不硬改）：
 - `workbench/services/extensionContributions`：内容对位 `platform/extensions/common/extensions.ts` 的 `IExtensionContributions` 家族，因声明层耦合 Ribbon 承载类型（editor/workbench 层）搬到 platform 会跨层倒挂，保留在 workbench；按文件名搬到 `services/extensions/common/extensions` 是对位 `extensionService.ts` 的另一物，属假归位。
 - `editor/browser/contrib`：内容只有 Scintilla 承载（基准无对位物），移到 `editor/contrib` 后 scintilla 仍是漂移，不构成归位。
 - `editor/common/codeLensModel`：纯逻辑契约层，与 `editor/common/symbols` 拆分类同属承载拆分，保留 common 层。
-- `platform/actions/menusExtensionPoint`、`platform/configuration/preferencesValidation`：内容对位 workbench 层基准，但归属 `ps_actions`(L3)/`ps_configuration` 契约 target，移动需拆 target 并改架构契约层号，属跨层重构。
-- `platform/quickinput/quickPick`、`platform/theme/colors/workbenchColors`：内容分别对位 `quickInput.ts:524 QuickPick`、`workbench/common/theme.ts`，基准无同名独立文件，属承载差异。
+- `platform/theme/colors/workbenchColors`：内容对位 `workbench/common/theme.ts` 的 ColorId 注册。`registerWorkbenchColors()` 被 platform 层 `colorUtils.cpp` 的 `ensureBuiltinColors()` 调用；移到 workbench(L3) 会让 platform(L1) 反向依赖 L3，层守卫 FATAL。为守住唯一 ColorRegistry 注册面保留在 colors/，属客观承载差异（非偷懒降级）。
 - `workbench/common/{contributions,views}`：源码已对位基准单文件，两个子目录只是 CMake target 容器（`ps_contributions`/`ps_views`），删目录会打乱构建，属构建拆分。
 
 A6 归位结果（本批，按"语义对位 + 注释基准路径核对"口径）：归位 11 条——`textmodel/common` → `textmodelResolver/common`（含 dir）、`history/common` → `history/browser`、`editor/common/{documentSymbols,outlineModel}` → `editor/contrib/documentSymbols/browser`、`editor/common/languageService` → `editor/common/services`、`platform/contextview/{common→browser}/contextView`（含 dir）、`platform/log/fileLogger` → `fileLog`、`workbench/contrib/preferences/settingsTreeModel` → `settingsTreeModels`。归位前逐条核对内容语义与注释基准路径，修正 6 处过期注释：textmodelResolver 路径、codeLensModel 行号、fileLogger 行号、settingsTreeModel 对位物（实为 settingsTreeModels.ts:604）、quickPick 对位物（实为 quickInput.ts:524）、languageService 双基准确认。合并 A5 后基线降至 51 条。
+
+A8 归位结果（本批，"除非有客观理由否则按基准布局搬家"口径）：归位 3 条——`platform/actions/common/menusExtensionPoint` → `workbench/services/actions/common`（基准 `workbench/services/actions/common/menusExtensionPoint.ts`，契约 §11:1515 层号按 target 名不按物理目录，`ps_actions`(L3) target 与依赖不变，仍由原 target 编译）；`platform/configuration/common/preferencesValidation` → `workbench/services/preferences/common`（基准 `workbench/services/preferences/common/preferencesValidation.ts`，命名空间 `configuration` → `workbench`，L3 向下依赖 L1 `ps_configuration` 的 schema 合法）；`platform/quickinput/browser/quickPick` → `quickInput`（代码合并改名，文件名对位基准 `platform/quickinput/browser/quickInput.ts`，QuickPick 类对位其中 :524，基准无独立 quickPick.ts）。同时修正 6 处过期基准引用（旧注释误记为独立的 quickPick.ts 且行号过期，统一改为基准真名 quickInput.ts 并按源码实测行号：title 200 / buttons 286 / hideInput 855 / onDidTriggerButton 345）。三条保留项按客观理由写实：`extensionContributions`（搬 platform 会 L1→L3 倒挂，层守卫 FATAL）、`workbenchColors`（platform 层 colorUtils 调用，搬 workbench 反向依赖）、`workbench/common/{contributions,views}`（CMake target 容器，删目录打乱构建）。合并 A8 后基线降至 48 条。
 
 A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——基准 `ThemeIcon` 只是 `base/common/themables.ts:27` 的数据接口 + `:32` 的命名空间工具（`asClassName`/`asCSSSelector`/`isThemeIcon`，类实现只在扩展宿主 `api/common/extHostTypes.ts:1849`），着色由 CSS 完成、基准无渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 

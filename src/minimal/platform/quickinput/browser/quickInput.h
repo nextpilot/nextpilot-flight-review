@@ -1,8 +1,10 @@
 #pragma once
 
-// quickPick.h —— 对位 VSCode src/vs/platform/quickinput/browser/quickInput.ts:524 的
-// QuickPick 类（基准 1.148.0 无独立 quickPick.ts，QuickPick 与 InputBox 同在 quickInput.ts）。
-// 本类实现 common/quickInput.h 的 IQuickPick 契约；UI 渲染交给 QuickInputController，
+// quickInput.h —— 文件名与路径对位 VSCode src/vs/platform/quickinput/browser/quickInput.ts。
+// 基准该文件同处 QuickInput(:153)/QuickPick(:524)/InputBox(:1182)/QuickWidget(:1327) 四个类；
+// 本文件承载 QuickPick 实现（对位 :524），IQuickPick 契约在 common/quickInput.h（对位基准同名
+// common 文件），UI 渲染交给 QuickInputController（对位 quickInputController.ts）。此前本文件名为
+// quickPick.h（基准无该独立文件），A 类清零批次按基准改名为 quickInput.h 实现文件级对位。
 // 过滤逻辑在本类内（可脱离 Qt 显示单测，对位基准 QuickPick 不直接持有 DOM）。
 
 #include "platform/quickinput/common/quickInput.h"

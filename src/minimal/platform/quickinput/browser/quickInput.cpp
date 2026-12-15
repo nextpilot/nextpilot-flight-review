@@ -1,4 +1,4 @@
-#include "platform/quickinput/browser/quickPick.h"
+#include "platform/quickinput/browser/quickInput.h"
 
 #include "platform/quickinput/browser/quickInputController.h"
 
@@ -115,7 +115,7 @@ void QuickPick::setUseSeparators(bool on)
 }
 void QuickPick::setTitle(const QString &title)
 {
-    // 对位基准 QuickPick.title setter（quickPick.ts:774）：写属性 + 刷新 UI。
+    // 对位基准 QuickPick.title setter（quickInput.ts:200）：写属性 + 刷新 UI。
     m_title = title;
     refreshController();
 }
@@ -129,7 +129,7 @@ void QuickPick::setHideInput(bool hide)
 }
 void QuickPick::setButtons(const std::vector<IQuickInputButton> &buttons)
 {
-    // 对位基准 QuickPick.buttons setter（quickPick.ts:761）。
+    // 对位基准 QuickPick.buttons setter（quickInput.ts:286）。
     m_buttons = buttons;
     refreshController();
 }
@@ -203,7 +203,7 @@ void QuickPick::triggerItemButton(const IQuickPickItem &item, const IQuickInputB
 
 void QuickPick::triggerButton(const IQuickInputButton &button)
 {
-    // 对位基准 quickPick.ts onDidTriggerButton fire：窗口级按钮（Restore Defaults / Close）。
+    // 对位基准 quickInput.ts onDidTriggerButton fire：窗口级按钮（Restore Defaults / Close）。
     m_onDidTriggerButton.fire(button);
 }
 
