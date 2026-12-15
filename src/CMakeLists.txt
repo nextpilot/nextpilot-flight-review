@@ -305,7 +305,8 @@ target_compile_features(ps_minimal INTERFACE cxx_std_17)
 add_subdirectory(contrib/examples/hello)
 
 # Scintilla 文本编辑器：已从 contrib 归位 minimal 内置编辑器（L3 ps_editor_scintilla）。
-# 控件核心在 editor/browser/widget/scintilla，贡献注册在 editor/browser/contrib/scintilla。
+# 控件核心在 editor/browser/widget/scintilla，贡献注册在 workbench/contrib/customEditor/browser
+# （贡献归入基准 contrib 目录，不在 editor/browser 下自造 contrib 层）。
 add_subdirectory(minimal/editor/browser/widget/scintilla)
 
 # 其余 Workbench Contribution / 业务模块：随产品目标链接，只在全量模式编。
