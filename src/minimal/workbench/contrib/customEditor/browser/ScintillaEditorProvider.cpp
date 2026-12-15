@@ -6,7 +6,7 @@
 #include "editor/common/services/languageService.h"
 #include "platform/files/common/files.h"
 #include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick 走 quickAccess
-#include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）
+#include "workbench/common/editor.h"               // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
 #include "platform/configuration/common/configuration.h" // IConfigurationService.reloadConfiguration（settings.json 保存后刷新）
 #include "workbench/services/workingCopy/common/workingCopyService.h"
