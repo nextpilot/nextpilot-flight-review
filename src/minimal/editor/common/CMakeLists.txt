@@ -22,6 +22,10 @@ add_library(ps_language_service STATIC
     # codelens.ts getCodeLensModel；数据源真实，来自文档符号）。
     codeLensModel.cpp
     codeLensModel.h
+    # 颜色登记（对位基准 editor/common/core/editorColorRegistry.ts）：编辑器特有 ColorId
+    # 的注册面，走 ps_theme 的 colorUtils。cpp 载体差异见 editorColorRegistry.cpp 头部。
+    core/editorColorRegistry.cpp
+    core/editorColorRegistry.h
     ../contrib/codelens/browser/BuiltinCodeLensProvider.cpp
     ../contrib/codelens/browser/BuiltinCodeLensProvider.h
     ../contrib/documentSymbols/browser/LineSymbolScanner.cpp
@@ -31,7 +35,8 @@ add_library(ps_language_service STATIC
 )
 target_include_directories(ps_language_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # ILanguageContribution 来自 ps_contributions；IConfigurationService 契约头来自 ps_configuration。
+# editorColorRegistry 走 ps_theme 的 colorUtils（registerColor/getColorRegistry）。
 target_link_libraries(ps_language_service PUBLIC
-    ps_contributions ps_instantiation ps_foundation ps_configuration Qt6::Core)
+    ps_contributions ps_instantiation ps_foundation ps_configuration ps_theme Qt6::Core)
 target_compile_features(ps_language_service PUBLIC cxx_std_17)
 set_target_properties(ps_language_service PROPERTIES AUTOMOC OFF)

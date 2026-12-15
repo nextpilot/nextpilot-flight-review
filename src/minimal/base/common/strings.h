@@ -815,5 +815,20 @@ inline int commonSuffixLength(const QString &a, const QString &b)
     return len;
 }
 
+// 对位基准 strings.ts:284 firstNonWhitespaceIndex(str)：第一个非空白（非空格/制表）字符的
+// 下标；全空白返回 -1。consumer：editor/common/core/misc/indentation.ts。
+inline int firstNonWhitespaceIndex(const QString &str)
+{
+    for (int i = 0, len = str.size(); i < len; i++)
+    {
+        const QChar ch = str[i];
+        if (ch != QLatin1Char(' ') && ch != QLatin1Char('\t'))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 } // namespace strings
 } // namespace nextpilot::plotscope::foundation

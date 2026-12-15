@@ -242,6 +242,17 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_core_g3 PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_editor_core_g3 TEST_PREFIX "editor.coreG3.")
 
+    # ps_test_editor_core_g4：editor common/core E0 组④收口（textChange + text/
+    # getPositionOffsetTransformerFromTextModel + misc/indentation + editorColorRegistry），
+    # editorColorRegistry 走 ps_theme colorUtils，headless。
+    add_executable(ps_test_editor_core_g4
+        test_editor_core_g4.cpp
+        ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/core/editorColorRegistry.cpp)
+    target_include_directories(ps_test_editor_core_g4 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_g4 PRIVATE Qt6::Core Qt6::Gui ps_theme ps_test_main)
+    set_target_properties(ps_test_editor_core_g4 PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_g4 TEST_PREFIX "editor.coreG4.")
+
     # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
     add_executable(ps_test_cli_args test_cli_args.cpp)
     target_link_libraries(ps_test_cli_args PRIVATE ps_cli_core ps_environment Qt6::Core ps_test_main)

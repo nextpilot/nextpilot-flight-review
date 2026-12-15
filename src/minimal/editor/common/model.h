@@ -9,6 +9,7 @@
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"
 #include "base/common/uri.h"
+#include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
 
 #include <QString>
@@ -113,6 +114,45 @@ public:
         value += QLatin1Char('\n');
         value += getLineContent(r.endLineNumber).left(r.endColumn - 1);
         return value;
+    }
+
+    // ---- 位置↔偏移（对位基准 model.ts ITextModel.getOffsetAt/getPositionAt）----
+    // 载体差异：基准由文本模型 O(1) 索引实现（getPositionAt 二分 piece tree）；
+    // 本仓契约子集以默认实现按行遍历 O(n) 推导，接口名与语义对位基准。
+    // 本仓文本行以 \n 归一（每行 EOL 计 1 字符），与 getEOL() 默认 "\n" 一致。
+    //
+    //   ITextModel.getOffsetAt(position)  → model.ts（1-based 行列 → 0-based 偏移）
+    //   ITextModel.getPositionAt(offset)  → model.ts（0-based 偏移 → 1-based 行列）
+    virtual int getOffsetAt(const core::Position &position) const
+    {
+        int offset = 0;
+        for (int line = 1; line < position.lineNumber; ++line)
+        {
+            offset += getLineContent(line).size() + 1; // +1 为 EOL
+        }
+        offset += position.column - 1;
+        return offset;
+    }
+
+    virtual core::Position getPositionAt(int offset) const
+    {
+        if (offset <= 0)
+        {
+            return core::Position{1, 1};
+        }
+        const int lineCount = getLineCount();
+        int remaining = offset;
+        for (int line = 1; line <= lineCount; ++line)
+        {
+            const int len = getLineContent(line).size();
+            if (remaining <= len)
+            {
+                return core::Position{line, remaining + 1};
+            }
+            remaining -= len + 1; // +1 为 EOL
+        }
+        // 越过末尾：钳到末行末列（对位基准 getPositionAt 溢出行为）。
+        return core::Position{lineCount, getLineMaxColumn(lineCount)};
     }
 };
 
