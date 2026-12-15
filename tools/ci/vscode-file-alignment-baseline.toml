@@ -1,0 +1,269 @@
+# VSCode 逐文件对位台账（check-vscode-file-alignment.py 的唯一豁免来源）
+#
+# 这张表登记「已核定、暂时挪不动的存量」。它只能缩小，不能随手加大：新增漂移会被守卫直接 FAIL，
+# 先归位，确属承载差异再登记，并在 docs/design/vscode-alignment.md §19 写清理由与归位条件。
+# 归位完成后立刻删条目——守卫会把不再命中的条目报成「已登记但当前扫描不再出现」WARN，不许留假豁免。
+#
+# 格式（TOML，schema = 1，用标准库 tomllib 读，无第三方依赖）。一个文件两段，规则相反，不许混着写：
+#
+#   第一段 豁免（债务）——只能缩小，归位即删条目：
+#     dir       = ["<仓库相对目录>", …]           本仓有、基准同层没有的目录
+#     file      = ["<仓库相对路径去后缀>", …]     本仓有、基准同层没有的源文件
+#     class     = ["<类名>", …]                   公共面（头文件顶格）类名，基准 1.148.0 全库不存在
+#     enum      = ["<枚举名>", …]                 同上，枚举
+#     function  = ["<函数名>", …]                 兜底用；函数默认只 WARN，一般不必登记
+#     elsewhere = ["<名字>", …]                   基准有此名但家在别的文件，登记后 --strict 放行
+#
+#   第二段 声明（不是债务）——产品自带、VSCode 永远不会有，长期有效、不适用「只能缩小」：
+#     command   = ["<首段>", …]                   产品自有的命令段（`plot.xxx`、`ribbon.xxx` 的首段，
+#                                                 不是 C++/TS 的 namespace 声明）
+#
+# 每条上方的注释就是该条的承载理由与归位条件：改条目时一并改注释，不许留过期理由。
+#
+# 现状：见下方各列表条目数（守卫每轮会打印实际计数）。
+
+schema = 1
+
+dir = [
+    # editor/browser/contrib：内容只有 Scintilla 承载（见下方 B 类），不构成对 editor/contrib 的机械归位；
+    # 移过去 scintilla 仍是基准无对位物的漂移，故保留原位（按内容判定，非偷懒降级）。
+    "src/minimal/editor/browser/contrib",
+    # workbench/common/contributions、views：源码 contributions.h/.cpp、views.h/.cpp 已在 workbench/common/ 下
+    # 并对位基准单文件；这两个子目录只放 CMakeLists（ps_contributions / ps_views 的 target 容器），
+    # 属 C++ 一类一 target 的构建拆分，非源码漂移；删目录会打乱构建，保留为承载差异。
+    "src/minimal/workbench/common/contributions",
+    "src/minimal/workbench/common/views",
+    # editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名。
+    "src/minimal/editor/browser/contrib/scintilla",
+    "src/minimal/editor/browser/widget/scintilla",
+]
+
+file = [
+    # ==================== A 类：层级 / 命名错位（可机械归位） ====================
+    # workbench/services/extensionContributions：内容对位 platform/extensions/common/extensions.ts 的
+    # IExtensionContributions 家族。客观归位障碍（非偷懒降级）：本仓该头依赖 editorInput.h / contribution.h
+    # （均 L3），而基准 extensions.ts 无任何 workbench import（纯 L1 platform 层）；照名搬到 platform 会形成
+    # L1 反向依赖 L3，LayerContractGuard FATAL、构建崩。契约 docs/design/architecture.md §11:1531 已背书当前落位。
+    "src/minimal/workbench/services/extensions/common/extensionContributions",
+    # 基准 editor/contrib/codelens/browser/codelens.ts，本仓命名 codeLensModel；
+    # codeLensModel 是纯逻辑契约层（对位 languages.ts CodeLensProvider + codelens.ts getCodeLensModel），
+    # 属承载拆分（provider 侧已归 contrib/codelens/browser），契约留在 common 层。
+    "src/minimal/editor/common/codeLensModel",
+    # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts（不在 editor 子树）。
+    "src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget",
+    # 基准 workbench/browser/parts/editor/breadcrumbsModel.ts（在 workbench 层）。
+    "src/minimal/editor/browser/widget/scintilla/breadcrumbModel",
+    # platform/theme/common/colors/workbenchColors：内容对位 workbench/common/theme.ts 的 ColorId 注册。
+    # 客观归位障碍（非偷懒降级）：registerWorkbenchColors() 被 platform/theme/common/colorUtils.cpp 的
+    # ensureBuiltinColors() 直接调用；移到 workbench(L3) 会让 platform(L1) 反向依赖 L3，层守卫 FATAL。
+    # 为守住唯一 ColorRegistry 注册面保留在 colors/，文件名按基准 theme.ts 命名以便回查。
+    "src/minimal/platform/theme/common/colors/workbenchColors",
+    # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
+    # workbench/browser：窗口边框/拖拽/缩放命中测试，基准没有独立文件——这些行为写在
+    # parts/titlebar/titlebarPart.ts 里，靠 DOM 命中测试；Qt 侧无 DOM，按无头命中拆成三个类，
+    # 硬造一个同名空壳只会制造新漂移，待 titlebarPart 对位落位时再评估合并。
+    "src/minimal/workbench/browser/windowBorder",
+    "src/minimal/workbench/browser/windowDragHitTest",
+    "src/minimal/workbench/browser/windowResizeHitTest",
+    # base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
+    # （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），
+    # 图标注册表在 platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
+    # `:/icons/<id>.svg` 烘焙成 QIcon，基准无此渲染件，故不复用 themables（common 层不得依赖 Qt）。
+    "src/minimal/base/browser/ui/themeIconRenderer",
+    # base/common：VSCode 用 lifecycle/observable 表达异步引用，无同名类型。
+    "src/minimal/base/common/asyncReference",
+    # code/electron-main：基准就在该目录（main.ts / app.ts / windowsConsole 无对位物），
+    # 没有 windowsConsole.ts；1.148.0 全库既无 windowsConsole / WindowsConsole 符号，也无 AttachConsole 调用——
+    # Windows 控制台接回在 Electron 原生入口（Chromium base::RouteStdioToConsole，base/process/launch_win.cc），
+    # VSCode 侧只留 ELECTRON_NO_ATTACH_CONSOLE 开关（code/node/cli.ts:226 显式传 '1'）。本仓 Qt/WIN32 产物
+    # 没有 Electron 那一层，只能在入口自己调一次，函数名沿用 Chromium 原名 routeStdioToConsole。
+    "src/minimal/code/electron-main/windowsConsole",
+    "src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget",
+    "src/minimal/editor/browser/widget/scintilla/ScintillaLexerFactory",
+    "src/minimal/editor/browser/widget/scintilla/ScintillaMinimap",
+    "src/minimal/editor/browser/widget/scintilla/ScintillaTextModel",
+    "src/minimal/editor/browser/widget/scintilla/ScintillaViewModel",
+    "src/minimal/editor/browser/widget/scintilla/BreadcrumbsPickerWidget",
+    "src/minimal/editor/browser/widget/scintilla/lineNumberFormat",
+    # editor/contrib 内置 provider：基准的文档符号与代码透镜 provider 由各语言扩展贡献
+    # （contrib/documentSymbols、contrib/codelens 下各自的 registry 实现），没有可改名的
+    # 同层对位物；本仓是内置实现，已落在同层 contrib 下，属承载差异不是层级错位。
+    "src/minimal/editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders",
+    "src/minimal/editor/contrib/documentSymbols/browser/LineSymbolScanner",
+    "src/minimal/editor/contrib/codelens/browser/BuiltinCodeLensProvider",
+    # workbench：服务注册与启动的组合根，VSCode 由 workbench.ts + 各 contribution 承担。
+    "src/minimal/workbench/workbench.services.main",
+    # 基准 CLI 命令在 cli/ 与 workbench/common 之外的入口，本仓单列。
+    "src/minimal/workbench/common/cliCommands",
+    # 基准 preferences/browser 的命令、搜索、编辑器输入都并入 preferencesActions/preferencesSearch/
+    # preferencesEditor，本仓按职责拆开。
+    "src/minimal/workbench/contrib/preferences/browser/settingsCommands",
+    "src/minimal/workbench/contrib/preferences/browser/settingsEditor2Input",
+    "src/minimal/workbench/contrib/preferences/browser/settingsSearchQuery",
+    # ==================== C 类：产品自有（VSCode 无对应概念） ====================
+    # 原生渲染委托：common 层不带 Widgets，文件对话框/对话框渲染由组合根注入。
+    # 基准 services/dialogs/browser/fileDialogService.ts 是 browser 层实现，本仓对应物在 common。
+    "src/minimal/workbench/services/dialogs/common/fileDialogService",
+    # codeEditor 服务：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
+    # 本仓按服务落在 services/editor/common。
+    "src/minimal/workbench/services/editor/common/codeEditor",
+    # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
+    "src/minimal/workbench/services/extensions/common/ps_native_abi",
+]
+
+class = [
+    # ==================== 名字类：基准 1.148.0 全库没有的公共面名字 ====================
+    # 判据：头文件顶格声明的 class/struct 与 enum，名字在基准 src/vs 全量 8227 个 .ts 里都不存在；
+    # 存量自造文件（见上方 file 行，如 Scintilla 一套）里的名字同样适用。
+    # 台账冻结的是现状，不是允许：新出现的自造名字会直接 FAIL，新增前先查索引 JSON。
+    "AccessibilityStatusContribution",
+    "ActionBarOptions",
+    "ActivityItem",
+    "BracketPair",
+    "BracketSpan",
+    "BreadcrumbSymbol",
+    "BreadcrumbsPickerWidget",
+    "BreakpointsFilter",
+    "CancelledToken",
+    "CliArgs",
+    "CliCommand",
+    "CliCommandsRegistry",
+    "ClipboardService",
+    "CodeLensCommand",
+    "CodeLensProviderRegistry",
+    "CommandPalette",
+    "CommandPaletteMenuItem",
+    "CommandPresentation",
+    "ConfigurationChange",
+    "ConfigurationInspect",
+    "ConfigurationLayer",
+    "ContextViewWidget",
+    "ContributedEditorSelector",
+    "ContributedStatus",
+    "ContributionDiagnostic",
+    "CountEolResult",
+    "CustomTextEditorProvider",
+    "DatatypesRegistry",
+    "DefaultEditorAssociationInfo",
+    "DialogState",
+    "DocumentSymbolProviderRegistry",
+    "DriverElement",
+    "DriverLocaleInfo",
+    "DriverLocalizedStrings",
+    "DriverLogFile",
+    "DriverStep",
+    "EditorModelDefaults",
+    "EnvironmentService",
+    "ExplorerKeyState",
+    "FileActionsContribution",
+    # workbench/contrib/files/browser/files.contribution：基准该文件的贡献体是匿名 class +
+    # registerWorkbenchContribution2 注册，没有同名类可对位；本仓需要具名承载类，属承载差异。
+    "FilesContribution",
+    "HeadlessServices",
+    "HelpCapabilities",
+    "HelpCategories",
+    "HistoryEntry",
+    "ICommandArgument",
+    "IDescriptor",
+    "IDialogLabel",
+    "ILanguageContribution",
+    "INotificationChoice",
+    "ItemContextSpec",
+    "KeybindingConflict",
+    "KeybindingDialog",
+    "KeybindingItem",
+    "LambdaDisposable",
+    "LambdaQuickAccessProvider",
+    "LifecycleService",
+    "LineSymbolRule",
+    "MenuAction",
+    "MenuLayoutResult",
+    "NativeCapability",
+    "NativeExtensionCandidate",
+    "NativeLoadResult",
+    "NativeProvider",
+    "NativeProviderContribution",
+    "NativeProviderDecl",
+    "NativeScanReport",
+    "NoOpStatusHandle",
+    "NoneToken",
+    "NotificationCard",
+    "NotificationChangeEvent",
+    "OpenWithPickResult",
+    "OpenWithPickerOptions",
+    "OpenedEditor",
+    "OptionEntry",
+    "ParseIssue",
+    "ParseResult",
+    "ParsedSettingsQuery",
+    "PreferenceValidator",
+    "ProductPanelPlacement",
+    "QuickAccessExtensions",
+    "RibbonActionMenuItem",
+    "RibbonGroupDescriptor",
+    "RibbonMenu",
+    "RibbonMenuGroup",
+    "RibbonMenuItem",
+    "RibbonPageDescriptor",
+    "ScintillaEditorWidget",
+    "ScintillaMinimap",
+    "ScintillaTextModel",
+    "ScintillaViewModel",
+    "SettingsEditorWidget",
+    "SettingsTreeRow",
+    "SimpleTextEditorModel",
+    "SingletonServiceDescriptor",
+    "StatusBarItem",
+    "StatusMessageHandle",
+    "StatusbarEntryLabel",
+    "StorageEntry",
+    "StorageTargetChangeEvent",
+    "StorageValueChangeEvent",
+    "TelemetryEvent",
+    "ThemeExtensionRegistry",
+    "ThemeTokenSpec",
+    "ToggleActivityBarVisibilityAction",
+    "UiAction",
+    "ViewProviderService",
+    "ViewTitleActionSpec",
+    "WillSaveStateEvent",
+    "WordClassifierCache",
+    "WorkbenchContributionInfo",
+    # A12 落地时引入（platform/extensionManagement/common/abstractExtensionManagementService.h），
+    # 基准同名 .ts 里没有这个声明（只有 AbstractExtensionManagementService / AbstractExtensionTask /
+    # CommontExtensionManagementService / IInstallExtensionTask 等）。头文件注释称「对位基准
+    # PendingExtension」，实为自造名；应改名为基准原名或收进类的私有嵌套后删掉此行。
+    "PendingExtension",
+]
+
+enum = [
+    "ConfigurationStorageLayer",
+    "ContextKeyScope",
+    "DoubleClickTabAction",
+    "EditorPriority",
+    "LineNumberMode",
+    "OptionType",
+    "ReplElementKind",
+    "ResizeEdge",
+    "SettingsTreeRowKind",
+    "SymbolScopeStyle",
+    "SyncMode",
+]
+
+# ==============================================================================
+# 第二段：声明 —— 产品自有命令段（command，命令 id 的首段；不是 C++/TS 的 namespace 声明）
+# 不是债务：长期有效，不适用「只能缩小」
+# ==============================================================================
+# 为什么与上面的豁免分开：豁免是「暂时挪不动、要还的」，自有命令段是「本来就没有对位物、
+# 永远不用还的」。混在一条清单里，等于把永久声明塞进债务清单，并让「只能缩小」自相矛盾。
+#
+# 判据：首段在此表内的命令 id 只校验形状（小写首段 + 至少一个点），不要求出现在基准 4911 条命令集里。
+# 新增要求：首段必须是产品自有域，不能拿它给抄错基准 id 的写法开口子——VSCode 已有的命名空间
+# （workbench.、editor.、files.、…）不得登记。
+
+command = [
+    # Ribbon 菜单命令：基准 menuService/actions 无 Ribbon 概念，产品自有承载。
+    "ribbon",
+    # PlotScope 产品命令：工程/数据文件相关，基准无对应域。
+    "plot",
+]
