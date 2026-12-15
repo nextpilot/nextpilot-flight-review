@@ -17,8 +17,7 @@ template <typename T> class ArrayReplacement;
  * 对位 ArrayEdit<T>（arrayEdit.ts:13）：Represents a set of replacements to an array.
  * All these replacements are applied at once.
  */
-template <typename T>
-class ArrayEdit : public BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>
+template <typename T> class ArrayEdit : public BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>
 {
 public:
     using Base = BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>;
@@ -28,7 +27,10 @@ public:
     static ArrayEdit<T> empty() { return ArrayEdit<T>({}); }
 
     // 对位 static create<T>(replacements)（arrayEdit.ts:16）。
-    static ArrayEdit<T> create(const std::vector<ArrayReplacement<T>> &replacements) { return ArrayEdit<T>(replacements); }
+    static ArrayEdit<T> create(const std::vector<ArrayReplacement<T>> &replacements)
+    {
+        return ArrayEdit<T>(replacements);
+    }
 
     // 对位 static single<T>(replacement)（arrayEdit.ts:20）。
     static ArrayEdit<T> single(const ArrayReplacement<T> &replacement) { return ArrayEdit<T>({replacement}); }
@@ -89,8 +91,7 @@ public:
         {
             edits.push_back(ArrayReplacement<T>(
                 OffsetRange::ofStartAndLength(e.replaceRange.start + offset, static_cast<int>(e.newValue.size())),
-                std::vector<T>(baseVal.begin() + e.replaceRange.start,
-                               baseVal.begin() + e.replaceRange.endExclusive)));
+                std::vector<T>(baseVal.begin() + e.replaceRange.start, baseVal.begin() + e.replaceRange.endExclusive)));
             offset += static_cast<int>(e.newValue.size()) - e.replaceRange.length();
         }
         return ArrayEdit<T>(edits);
@@ -98,8 +99,7 @@ public:
 };
 
 // 对位 ArrayReplacement<T>（arrayEdit.ts:69）。
-template <typename T>
-class ArrayReplacement : public BaseReplacement<ArrayReplacement<T>>
+template <typename T> class ArrayReplacement : public BaseReplacement<ArrayReplacement<T>>
 {
 public:
     using Self = ArrayReplacement<T>;

@@ -15,8 +15,9 @@ template <typename T> using Comparator = std::function<int(const T &a, const T &
 // 对位基准 arrays.ts:28 equals(one, other, itemEquals = a===b)：按项比较两数组。
 // 载体差异：TS 的 undefined 实参 → C++ 用指针可选承载（nullptr 表示基准 undefined）。
 template <typename T, typename F = std::function<bool(const T &, const T &)>>
-inline bool arrayEquals(const std::vector<T> &one, const std::vector<T> *other, F itemEquals = [](const T &a, const T &b)
-                        { return a == b; })
+inline bool arrayEquals(
+    const std::vector<T> &one, const std::vector<T> *other,
+    F itemEquals = [](const T &a, const T &b) { return a == b; })
 {
     if (!other)
     {

@@ -144,7 +144,8 @@ class BugIndicatingError : public std::runtime_error
 {
 public:
     explicit BugIndicatingError(const QString &message = QString())
-        : std::runtime_error((message.isEmpty() ? QStringLiteral("An unexpected bug occurred.") : message).toStdString())
+        : std::runtime_error(
+              (message.isEmpty() ? QStringLiteral("An unexpected bug occurred.") : message).toStdString())
     {
     }
 };

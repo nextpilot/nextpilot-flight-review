@@ -52,7 +52,8 @@ public:
             if (i < replacements.size() - 1)
             {
                 const TextReplacement &nextEdit = replacements[i + 1];
-                const Range gapRange = Range::fromPositions(curEdit.range.getEndPosition(), nextEdit.range.getStartPosition());
+                const Range gapRange =
+                    Range::fromPositions(curEdit.range.getEndPosition(), nextEdit.range.getStartPosition());
                 const QString gapText = initialValue.getValueOfRange(gapRange);
                 newText += gapText;
             }
@@ -110,8 +111,8 @@ public:
         const Range newRange = this->range.plusRange(range);
         const QString textBefore = initialValue.getValueOfRange(
             Range::fromPositions(newRange.getStartPosition(), this->range.getStartPosition()));
-        const QString textAfter = initialValue.getValueOfRange(
-            Range::fromPositions(this->range.getEndPosition(), newRange.getEndPosition()));
+        const QString textAfter =
+            initialValue.getValueOfRange(Range::fromPositions(this->range.getEndPosition(), newRange.getEndPosition()));
         const QString newText = textBefore + this->text + textAfter;
         return TextReplacement(newRange, newText);
     }
@@ -119,9 +120,8 @@ public:
     // 对位 extendToFullLine(initialValue)（textEdit.ts:715）。
     TextReplacement extendToFullLine(const AbstractText &initialValue) const
     {
-        const Range newRange =
-            Range(range.startLineNumber, 1, range.endLineNumber,
-                  initialValue.getTransformer().getLineLength(range.endLineNumber) + 1);
+        const Range newRange = Range(range.startLineNumber, 1, range.endLineNumber,
+                                     initialValue.getTransformer().getLineLength(range.endLineNumber) + 1);
         return extendToCoverRange(newRange, initialValue);
     }
 
@@ -141,9 +141,10 @@ public:
         QString normalizedModifiedText = this->text;
         normalizedModifiedText.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
 
-        const int commonPrefixLen = foundation::strings::commonPrefixLength(normalizedOriginalText, normalizedModifiedText);
-        const Position start = TextLength::ofText(normalizedOriginalText.left(commonPrefixLen))
-                                   .addToPosition(range.getStartPosition());
+        const int commonPrefixLen =
+            foundation::strings::commonPrefixLength(normalizedOriginalText, normalizedModifiedText);
+        const Position start =
+            TextLength::ofText(normalizedOriginalText.left(commonPrefixLen)).addToPosition(range.getStartPosition());
 
         const QString newText = normalizedModifiedText.mid(commonPrefixLen);
         const Range newRange = Range::fromPositions(start, range.getEndPosition());
@@ -160,8 +161,9 @@ public:
 
         const int commonSuffixLen =
             foundation::strings::commonSuffixLength(normalizedOriginalText, normalizedModifiedText);
-        const Position end = TextLength::ofText(normalizedOriginalText.left(normalizedOriginalText.size() - commonSuffixLen))
-                                 .addToPosition(range.getStartPosition());
+        const Position end =
+            TextLength::ofText(normalizedOriginalText.left(normalizedOriginalText.size() - commonSuffixLen))
+                .addToPosition(range.getStartPosition());
 
         const QString newText = normalizedModifiedText.left(normalizedModifiedText.size() - commonSuffixLen);
         const Range newRange = Range::fromPositions(range.getStartPosition(), end);
@@ -213,7 +215,6 @@ inline Range rangeFromPositions(const Position &start, const Position &end)
     return Range(start.lineNumber, start.column, end.lineNumber, end.column);
 }
 
-
 // 对位 TextEdit（textEdit.ts:18）。
 class TextEdit
 {
@@ -249,20 +250,21 @@ public:
     static TextEdit fromParallelReplacementsUnsorted(const std::vector<TextReplacement> &replacements)
     {
         std::vector<TextReplacement> r = replacements;
-        std::sort(r.begin(), r.end(),
-                  [](const TextReplacement &a, const TextReplacement &b)
-                  { return Range::compareRangesUsingStarts(a.range, b.range) < 0; });
+        std::sort(r.begin(), r.end(), [](const TextReplacement &a, const TextReplacement &b) {
+            return Range::compareRangesUsingStarts(a.range, b.range) < 0;
+        });
         return TextEdit(r);
     }
 
     // 对位 constructor(replacements)（textEdit.ts:41）。
     explicit TextEdit(const std::vector<TextReplacement> &replacements) : replacements(replacements)
     {
-        foundation::assertFn([this]()
-                             { return foundation::checkAdjacentItems(
-                                   this->replacements,
-                                   [](const TextReplacement &a, const TextReplacement &b)
-                                   { return a.range.getEndPosition().isBeforeOrEqual(b.range.getStartPosition()); }); });
+        foundation::assertFn([this]() {
+            return foundation::checkAdjacentItems(
+                this->replacements, [](const TextReplacement &a, const TextReplacement &b) {
+                    return a.range.getEndPosition().isBeforeOrEqual(b.range.getStartPosition());
+                });
+        });
     }
 
     std::vector<TextReplacement> replacements;
@@ -461,7 +463,8 @@ public:
             if (i < replacements.size() - 1)
             {
                 const TextReplacement &nextEdit = replacements[i + 1];
-                const Range gapRange = Range::fromPositions(curEdit.range.getEndPosition(), nextEdit.range.getStartPosition());
+                const Range gapRange =
+                    Range::fromPositions(curEdit.range.getEndPosition(), nextEdit.range.getStartPosition());
                 const QString gapText = text.getValueOfRange(gapRange);
                 newText += gapText;
             }
@@ -527,8 +530,7 @@ public:
         int currentPosInS1Col = 1;
 
         // 对位局部闭包 ensureHead()（textEdit.ts:244）。
-        auto ensureHead = [&]()
-        {
+        auto ensureHead = [&]() {
             if (headHasValue)
             {
                 return;
@@ -539,8 +541,8 @@ public:
                 const TextReplacement &nextEdit = edits1.replacements[static_cast<size_t>(edit1Idx)];
                 const Position nextEditStart = nextEdit.range.getStartPosition();
 
-                const bool gapIsEmpty = (lastEdit1EndS0Line == nextEditStart.lineNumber) &&
-                                        (lastEdit1EndS0Col == nextEditStart.column);
+                const bool gapIsEmpty =
+                    (lastEdit1EndS0Line == nextEditStart.lineNumber) && (lastEdit1EndS0Col == nextEditStart.column);
 
                 if (!gapIsEmpty)
                 {
@@ -610,8 +612,7 @@ public:
         };
 
         // 对位局部闭包 splitText(text, lenLine, lenCol)（textEdit.ts:308）。
-        auto splitText = [](const QString &text, int lenLine, int lenCol) -> std::pair<QString, QString>
-        {
+        auto splitText = [](const QString &text, int lenLine, int lenCol) -> std::pair<QString, QString> {
             if (lenLine == 0 && lenCol == 0)
             {
                 return {QString(), text};
@@ -730,7 +731,8 @@ public:
                     {
                         const auto [t1, t2] = splitText(*headText, splitLenLine, splitLenCol);
                         resultReplacements.push_back(TextReplacement(
-                            Range(headSrcRangeStartLine, headSrcRangeStartCol, headSrcRangeEndLine, headSrcRangeEndCol), t1));
+                            Range(headSrcRangeStartLine, headSrcRangeStartCol, headSrcRangeEndLine, headSrcRangeEndCol),
+                            t1));
 
                         headText = t2;
                         headLengthLine = remainingLenLine;
@@ -960,8 +962,8 @@ public:
                 ensureHead();
                 const int insertPosS0Line = headSrcRangeStartLine;
                 const int insertPosS0Col = headSrcRangeStartCol;
-                resultReplacements.push_back(TextReplacement(
-                    Range(insertPosS0Line, insertPosS0Col, insertPosS0Line, insertPosS0Col), r2.text));
+                resultReplacements.push_back(
+                    TextReplacement(Range(insertPosS0Line, insertPosS0Col, insertPosS0Line, insertPosS0Col), r2.text));
             }
         }
 
@@ -1012,8 +1014,8 @@ public:
             const QString originalText = text.getValueOfRange(r.range);
 
             // Get text before the edit
-            const Range beforeRange = Range::fromPositions(
-                Position(std::max(1, r.range.startLineNumber - 1), 1), r.range.getStartPosition());
+            const Range beforeRange =
+                Range::fromPositions(Position(std::max(1, r.range.startLineNumber - 1), 1), r.range.getStartPosition());
             QString beforeText = text.getValueOfRange(beforeRange);
             if (beforeText.size() > maxLength)
             {

@@ -15,7 +15,7 @@ namespace nextpilot::plotscope::foundation {
 // 条件不满足时抛 BugIndicatingError（消息前缀 "Assertion Failed: "）。
 // 载体差异：C++ 标准库 assert 是 <cassert> 宏，函数名用括号包裹阻断宏展开；
 // TS 的 Error 实参重载不承载（C++ 只收 QString 消息）。
-inline void (assert)(bool condition, const QString &messageOrError = QStringLiteral("unexpected state"))
+inline void(assert)(bool condition, const QString &messageOrError = QStringLiteral("unexpected state"))
 {
     if (!condition)
     {

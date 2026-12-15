@@ -86,8 +86,7 @@ public:
     // 对位 static Range.containsRange(range, otherRange)（range.ts:130）：otherRange 在 range 内（相等也算）。
     static bool containsRange(const Range &range, const Range &otherRange)
     {
-        if (otherRange.startLineNumber < range.startLineNumber ||
-            otherRange.endLineNumber < range.startLineNumber)
+        if (otherRange.startLineNumber < range.startLineNumber || otherRange.endLineNumber < range.startLineNumber)
         {
             return false;
         }

@@ -44,8 +44,8 @@ template <typename T> const T &deref(const std::optional<T> &opt)
 // 防误用哨兵：touches 的非相交分支需要一个合法的不相交 LineEdit。
 LineEdit nonTouchingEdit()
 {
-    return LineEdit(std::vector<LineReplacement>{
-        LineReplacement(LineRange(10, 11), std::vector<QString>{QStringLiteral("x")})});
+    return LineEdit(
+        std::vector<LineReplacement>{LineReplacement(LineRange(10, 11), std::vector<QString>{QStringLiteral("x")})});
 }
 } // namespace
 
@@ -53,8 +53,8 @@ TEST_CASE("editor core: base/common 依赖子集（strings/arrays/assert/errors�
 {
     // 对位 strings.ts:469 commonPrefixLength / :486 commonSuffixLength
     CHECK(fstring::commonPrefixLength(QStringLiteral("foobar"), QStringLiteral("foozar")) == 3);
-    CHECK(fstring::commonSuffixLength(QStringLiteral("foobar"), QStringLiteral("foobaz")) == 0);  // 'r' 与 'z' 不同
-    CHECK(fstring::commonSuffixLength(QStringLiteral("foobar"), QStringLiteral("winbar")) == 3);  // 公共后缀 "bar"
+    CHECK(fstring::commonSuffixLength(QStringLiteral("foobar"), QStringLiteral("foobaz")) == 0); // 'r' 与 'z' 不同
+    CHECK(fstring::commonSuffixLength(QStringLiteral("foobar"), QStringLiteral("winbar")) == 3); // 公共后缀 "bar"
     CHECK(fstring::commonPrefixLength(QStringLiteral("abc"), QStringLiteral("xyz")) == 0);
 
     // 对位 strings.ts:259 splitLines（\r\n|\r|\n）
@@ -84,7 +84,8 @@ TEST_CASE("editor core: base/common 依赖子集（strings/arrays/assert/errors�
 
     // 对位 assert.ts:78 checkAdjacentItems
     CHECK(farray::checkAdjacentItems(nums, [](const int &a, const int &b) { return a < b; }));
-    CHECK_FALSE(farray::checkAdjacentItems(std::vector<int>{1, 3, 2}, [](const int &a, const int &b) { return a < b; }));
+    CHECK_FALSE(
+        farray::checkAdjacentItems(std::vector<int>{1, 3, 2}, [](const int &a, const int &b) { return a < b; }));
 
     // 对位 errors.ts:348 BugIndicatingError：默认消息
     bool caught = false;
@@ -117,8 +118,8 @@ TEST_CASE("editor core: edits/edit BaseEdit 结构与不变量")
     bool sortedCaught = false;
     try
     {
-        LengthEdit create_unsorted(std::vector<LengthReplacement>{
-            LengthReplacement(OffsetRange(10, 12), 0), LengthReplacement(OffsetRange(0, 2), 0)});
+        LengthEdit create_unsorted(std::vector<LengthReplacement>{LengthReplacement(OffsetRange(10, 12), 0),
+                                                                  LengthReplacement(OffsetRange(0, 2), 0)});
     }
     catch (const farray::BugIndicatingError &)
     {
@@ -133,19 +134,19 @@ TEST_CASE("editor core: edits/edit BaseEdit 结构与不变量")
     CHECK(e.getNewDataLength(10) == 14);
 
     // 对位 edit.ts:235 applyToOffset / :251 applyToOffsetRange / :258 applyInverseToOffset
-    const StringEdit se = StringEdit::create(std::vector<StringReplacement>{
-        StringReplacement(OffsetRange(0, 3), QStringLiteral("hello")),
-        StringReplacement(OffsetRange(6, 8), QStringLiteral("X"))});
+    const StringEdit se =
+        StringEdit::create(std::vector<StringReplacement>{StringReplacement(OffsetRange(0, 3), QStringLiteral("hello")),
+                                                          StringReplacement(OffsetRange(6, 8), QStringLiteral("X"))});
     // "abc def gh"（长10）→ "hello defX gh"（长12）
-    CHECK(se.applyToOffset(0) == 0);   // 落在 [0,3) 内 → 替换起点 + 累计增量 0
-    CHECK(se.applyToOffset(1) == 0);   // 同上
-    CHECK(se.applyToOffset(3) == 5);   // 越过第一处（delta+2）→ 3+2；第二处起点 6 > 3 提前 break
-    CHECK(se.applyToOffset(6) == 8);   // 落在 [6,8) 内 → 起点 6 + 累计 2
-    CHECK(se.applyToOffset(9) == 10);  // 9 + (5-3) + (1-2) = 10
+    CHECK(se.applyToOffset(0) == 0);  // 落在 [0,3) 内 → 替换起点 + 累计增量 0
+    CHECK(se.applyToOffset(1) == 0);  // 同上
+    CHECK(se.applyToOffset(3) == 5);  // 越过第一处（delta+2）→ 3+2；第二处起点 6 > 3 提前 break
+    CHECK(se.applyToOffset(6) == 8);  // 落在 [6,8) 内 → 起点 6 + 累计 2
+    CHECK(se.applyToOffset(9) == 10); // 9 + (5-3) + (1-2) = 10
     CHECK(se.applyToOffsetRange(OffsetRange(0, 9)).equals(OffsetRange(0, 10)));
-    CHECK(se.applyInverseToOffset(3) == 0);   // 3 落在 "hello"（[0,5)）内 → 返回替换区起点 0
-    CHECK(se.applyInverseToOffset(5) == 3);   // "hello" 末尾 → 原文替换区终点
-    CHECK(se.applyInverseToOffset(10) == 9);  // 10 - (5-3) - (1-2) = 9
+    CHECK(se.applyInverseToOffset(3) == 0);  // 3 落在 "hello"（[0,5)）内 → 返回替换区起点 0
+    CHECK(se.applyInverseToOffset(5) == 3);  // "hello" 末尾 → 原文替换区终点
+    CHECK(se.applyInverseToOffset(10) == 9); // 10 - (5-3) - (1-2) = 9
 
     // 对位 edit.ts:278 applyToOffsetOrUndefined：落在编辑内 → nullopt
     CHECK_FALSE(se.applyToOffsetOrUndefined(1).has_value());
@@ -162,8 +163,7 @@ TEST_CASE("editor core: edits/edit BaseEdit 结构与不变量")
 
     // 对位 edit.ts:64 normalize：移除空替换、合并相触
     const StringEdit messy = StringEdit::create(std::vector<StringReplacement>{
-        StringReplacement(OffsetRange(0, 0), QString()),
-        StringReplacement(OffsetRange(0, 2), QStringLiteral("ab")),
+        StringReplacement(OffsetRange(0, 0), QString()), StringReplacement(OffsetRange(0, 2), QStringLiteral("ab")),
         StringReplacement(OffsetRange(2, 4), QStringLiteral("cd"))});
     const StringEdit normalized = messy.normalize();
     CHECK(normalized.replacements.size() == 1);
@@ -195,8 +195,8 @@ TEST_CASE("editor core: edits/lengthEdit 长度编辑")
     CHECK(del.replacements[0].newLength == 0);
 
     // 对位 lengthEdit.ts:50 inverse
-    const LengthEdit e = LengthEdit::create(std::vector<LengthReplacement>{
-        LengthReplacement(OffsetRange(0, 2), 5), LengthReplacement(OffsetRange(3, 4), 1)});
+    const LengthEdit e = LengthEdit::create(std::vector<LengthReplacement>{LengthReplacement(OffsetRange(0, 2), 5),
+                                                                           LengthReplacement(OffsetRange(3, 4), 1)});
     const LengthEdit inv = e.inverse();
     CHECK(inv.replacements[0].replaceRange.equals(OffsetRange(0, 5)));
     CHECK(inv.replacements[0].newLength == 2);
@@ -204,9 +204,10 @@ TEST_CASE("editor core: edits/lengthEdit 长度编辑")
     CHECK(inv.replacements[1].newLength == 1);
 
     // 对位 lengthEdit.ts:67 applyArray
-    const std::vector<QString> arr = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")};
+    const std::vector<QString> arr = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
+                                      QStringLiteral("d")};
     const std::vector<QString> applied = ins.applyArray(arr, QStringLiteral("fill"));
-    CHECK(applied.size() == 9);  // 4 + 5（插入）
+    CHECK(applied.size() == 9); // 4 + 5（插入）
     CHECK(applied[0] == QStringLiteral("a"));
     CHECK(applied[2] == QStringLiteral("c"));
     CHECK(applied[3] == QStringLiteral("fill"));
@@ -230,8 +231,8 @@ TEST_CASE("editor core: edits/arrayEdit 数组编辑")
     // 对位 arrayEdit.ts:40 apply
     const std::vector<QString> data = {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
                                        QStringLiteral("d")};
-    const ArrayEdit<QString> e = ArrayEdit<QString>::replace(
-        OffsetRange(1, 3), std::vector<QString>{QStringLiteral("x"), QStringLiteral("y")});
+    const ArrayEdit<QString> e =
+        ArrayEdit<QString>::replace(OffsetRange(1, 3), std::vector<QString>{QStringLiteral("x"), QStringLiteral("y")});
     const std::vector<QString> applied = e.apply(data);
     CHECK(applied.size() == 4);
     CHECK(applied[0] == QStringLiteral("a"));
@@ -245,8 +246,9 @@ TEST_CASE("editor core: edits/arrayEdit 数组编辑")
     CHECK(reverted[1] == QStringLiteral("b"));
 
     // 对位 arrayEdit.ts:83 tryJoinTouching：拼接 newValue
-    const auto joined = deref(ArrayReplacement<QString>(OffsetRange(0, 1), {QStringLiteral("p")})
-                                  .tryJoinTouching(ArrayReplacement<QString>(OffsetRange(1, 2), {QStringLiteral("q")})));
+    const auto joined =
+        deref(ArrayReplacement<QString>(OffsetRange(0, 1), {QStringLiteral("p")})
+                  .tryJoinTouching(ArrayReplacement<QString>(OffsetRange(1, 2), {QStringLiteral("q")})));
     CHECK(joined.newValue.size() == 2);
     CHECK(joined.newValue[1] == QStringLiteral("q"));
 
@@ -259,9 +261,9 @@ TEST_CASE("editor core: edits/arrayEdit 数组编辑")
 TEST_CASE("editor core: edits/stringEdit 字符串编辑")
 {
     // 对位 stringEdit.ts:50 apply
-    const StringEdit e = StringEdit::create(std::vector<StringReplacement>{
-        StringReplacement(OffsetRange(2, 4), QStringLiteral("XY")),
-        StringReplacement(OffsetRange(6, 6), QStringLiteral("!"))});
+    const StringEdit e =
+        StringEdit::create(std::vector<StringReplacement>{StringReplacement(OffsetRange(2, 4), QStringLiteral("XY")),
+                                                          StringReplacement(OffsetRange(6, 6), QStringLiteral("!"))});
     CHECK(e.apply(QStringLiteral("abcdefgh")) == QStringLiteral("abXYef!gh"));
 
     // 对位 stringEdit.ts:82 inverse / :66 inverseOnSlice
@@ -275,14 +277,14 @@ TEST_CASE("editor core: edits/stringEdit 字符串编辑")
     CHECK(e.replacements[0].replace(QStringLiteral("abcd")) == QStringLiteral("abXY"));
 
     // 对位 stringEdit.ts:222 removeCommonSuffixPrefix
-    const StringReplacement r =
-        StringReplacement(OffsetRange(0, 5), QStringLiteral("hello world"))
-            .removeCommonSuffixPrefix(QStringLiteral("hello there"));
+    const StringReplacement r = StringReplacement(OffsetRange(0, 5), QStringLiteral("hello world"))
+                                    .removeCommonSuffixPrefix(QStringLiteral("hello there"));
     CHECK(r.replaceRange.equals(OffsetRange(5, 5)));
     CHECK(r.newText == QStringLiteral(" world"));
 
     // 对位 stringEdit.ts:241 normalizeEOL
-    const QString crlf = StringReplacement(OffsetRange(0, 0), QStringLiteral("a\nb\r\nc")).normalizeEOL(QStringLiteral("\r\n")).newText;
+    const QString crlf =
+        StringReplacement(OffsetRange(0, 0), QStringLiteral("a\nb\r\nc")).normalizeEOL(QStringLiteral("\r\n")).newText;
     CHECK(crlf == QStringLiteral("a\r\nb\r\nc"));
 
     // 对位 stringEdit.ts:94 _tryRebase / :90 tryRebase：冲突（相交）→ nullopt
@@ -301,9 +303,9 @@ TEST_CASE("editor core: edits/stringEdit 字符串编辑")
     // 对位 stringEdit.ts:166 normalizeOnSource：e1.apply(source) === e2.apply(source) 时
     // normalizeOnSource 相等。e1=[0,3)->"abcd"，e2=[0,2)->"ab"+[2,3)->"cd"，对 "xyz" 都产出 "abcd"。
     const StringEdit e1 = StringEdit::replace(OffsetRange(0, 3), QStringLiteral("abcd"));
-    const StringEdit e2 = StringEdit::create(std::vector<StringReplacement>{
-        StringReplacement(OffsetRange(0, 2), QStringLiteral("ab")),
-        StringReplacement(OffsetRange(2, 3), QStringLiteral("cd"))});
+    const StringEdit e2 =
+        StringEdit::create(std::vector<StringReplacement>{StringReplacement(OffsetRange(0, 2), QStringLiteral("ab")),
+                                                          StringReplacement(OffsetRange(2, 3), QStringLiteral("cd"))});
     CHECK(e1.apply(QStringLiteral("xyz")) == e2.apply(QStringLiteral("xyz")));
     const StringEdit n1 = e1.normalizeOnSource(QStringLiteral("xyz"));
     const StringEdit n2 = e2.normalizeOnSource(QStringLiteral("xyz"));
@@ -324,10 +326,9 @@ TEST_CASE("editor core: edits/stringEdit 字符串编辑")
     CHECK(roundTrip.equals(e));
 
     // 对位 stringEdit.ts:350 composeSequentialReplacements（倒序子序列合成）
-    const std::vector<StringReplacement> seq = {
-        StringReplacement(OffsetRange(5, 6), QStringLiteral("B")),
-        StringReplacement(OffsetRange(4, 5), QStringLiteral("A")),
-        StringReplacement(OffsetRange(1, 2), QStringLiteral("Z"))};
+    const std::vector<StringReplacement> seq = {StringReplacement(OffsetRange(5, 6), QStringLiteral("B")),
+                                                StringReplacement(OffsetRange(4, 5), QStringLiteral("A")),
+                                                StringReplacement(OffsetRange(1, 2), QStringLiteral("Z"))};
     // 倒序子序列 [5,6)->"B"、[4,5)->"A" 与 [1,2)->"Z" 检测为同一逆序子序列，倒排后 compose
     // → [1,2)->"Z"、[4,5)->"A"、[5,6)->"B"，应用于 "abcdefg" 得 "aZcdABg"（b/e/f 分别被替换）
     const StringEdit composedSeq = StringEdit::composeSequentialReplacements(seq);
@@ -340,20 +341,20 @@ TEST_CASE("editor core: edits/stringEdit 字符串编辑")
     CHECK(mapped.size() == 3);
     CHECK(mapped[0].equals(OffsetRange(0, 2)));
     CHECK(mapped[1].equals(OffsetRange(5, 8)));
-    CHECK(mapped[2].equals(OffsetRange(11, 13)));  // 净 +1 平移
+    CHECK(mapped[2].equals(OffsetRange(11, 13))); // 净 +1 平移
 
     // 对位 stringEdit.ts:497 VoidEditData / :507 AnnotatedStringEdit（join 语义）
-    AnnotatedStringEdit<VoidEditData> annotated = AnnotatedStringEdit<VoidEditData>::replace(
-        OffsetRange(0, 2), QStringLiteral("ab"), VoidEditData{});
-    const auto joinedAnn = deref(AnnotatedStringReplacement<VoidEditData>(OffsetRange(2, 3), QStringLiteral("c"), VoidEditData{})
-                                     .tryJoinTouching(AnnotatedStringReplacement<VoidEditData>(
-                                         OffsetRange(3, 4), QStringLiteral("d"), VoidEditData{})));
+    AnnotatedStringEdit<VoidEditData> annotated =
+        AnnotatedStringEdit<VoidEditData>::replace(OffsetRange(0, 2), QStringLiteral("ab"), VoidEditData{});
+    const auto joinedAnn =
+        deref(AnnotatedStringReplacement<VoidEditData>(OffsetRange(2, 3), QStringLiteral("c"), VoidEditData{})
+                  .tryJoinTouching(AnnotatedStringReplacement<VoidEditData>(OffsetRange(3, 4), QStringLiteral("d"),
+                                                                            VoidEditData{})));
     CHECK(joinedAnn.newText == QStringLiteral("cd"));
 
     // 对位 stringEdit.ts:185 mapData / :549 toStringEdit
-    const AnnotatedStringEdit<VoidEditData> mappedEdit = e.mapData<VoidEditData>(
-        [](const StringReplacement &)
-        { return VoidEditData{}; });
+    const AnnotatedStringEdit<VoidEditData> mappedEdit =
+        e.mapData<VoidEditData>([](const StringReplacement &) { return VoidEditData{}; });
     CHECK(mappedEdit.replacements.size() == 2);
     const StringEdit backToStringEdit = mappedEdit.toStringEdit();
     CHECK(backToStringEdit.equals(e));
@@ -378,10 +379,10 @@ TEST_CASE("editor core: text/positionToOffset 位置↔偏移")
 
     // 3 行（CRLF 折行、LF 折行）：行内偏移表
     CHECK(t.getOffset(Position(1, 1)) == 0);
-    CHECK(t.getOffset(Position(1, 4)) == 3);  // 行1 长 3
-    CHECK(t.getOffset(Position(2, 1)) == 5);  // \r\n 之后
+    CHECK(t.getOffset(Position(1, 4)) == 3); // 行1 长 3
+    CHECK(t.getOffset(Position(2, 1)) == 5); // \r\n 之后
     CHECK(t.getOffset(Position(2, 2)) == 6);
-    CHECK(t.getOffset(Position(3, 1)) == 9);  // \n 之后
+    CHECK(t.getOffset(Position(3, 1)) == 9); // \n 之后
     CHECK(t.getOffset(Position(3, 2)) == 10);
 
     // 对位 positionToOffsetImpl.ts:139 getPosition（反向）
@@ -396,9 +397,9 @@ TEST_CASE("editor core: text/positionToOffset 位置↔偏移")
     CHECK(t.textLength().columnCount == 3);
 
     // 对位 positionToOffsetImpl.ts:120 _validatePosition：越界钳制
-    CHECK(t.getOffset(Position(0, 0)) == 0);      // 行 <1 → (1,1)
-    CHECK(t.getOffset(Position(99, 1)) == 12);    // 行越界 → 末行末（(4,4)：9+3=12）
-    CHECK(t.getOffset(Position(1, 99)) == 3);     // 列越界 → 行尾+1
+    CHECK(t.getOffset(Position(0, 0)) == 0);   // 行 <1 → (1,1)
+    CHECK(t.getOffset(Position(99, 1)) == 12); // 行越界 → 末行末（(4,4)：9+3=12）
+    CHECK(t.getOffset(Position(1, 99)) == 3);  // 列越界 → 行尾+1
 }
 
 TEST_CASE("editor core: text/abstractText 文本抽象")
@@ -454,10 +455,9 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
           QStringLiteral("aZbc"));
 
     // 对位 textEdit.ts:50 normalize：合并相触、移除空
-    const TextEdit messy(std::vector<TextReplacement>{
-        TextReplacement(Range(1, 1, 1, 2), QStringLiteral("x")),
-        TextReplacement(Range(1, 2, 1, 3), QStringLiteral("y")),
-        TextReplacement(Range(2, 1, 2, 2), QString())});
+    const TextEdit messy(std::vector<TextReplacement>{TextReplacement(Range(1, 1, 1, 2), QStringLiteral("x")),
+                                                      TextReplacement(Range(1, 2, 1, 3), QStringLiteral("y")),
+                                                      TextReplacement(Range(2, 1, 2, 2), QString())});
     // 第三项 text 为空但区间 [2,1,2,2) 非空 → 基准 isEmpty 要求 range 与 text 同时为空，不移除
     CHECK(messy.normalize().replacements.size() == 2);
     CHECK(messy.normalize().replacements[0].text == QStringLiteral("xy"));
@@ -508,7 +508,8 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
     CHECK(joined.text == QStringLiteral("NE\ntWO"));
 
     // 对位 textEdit.ts:686 equals / :682 isEmpty
-    CHECK(TextReplacement(Range(1, 1, 1, 2), QStringLiteral("a")).equals(TextReplacement(Range(1, 1, 1, 2), QStringLiteral("a"))));
+    CHECK(TextReplacement(Range(1, 1, 1, 2), QStringLiteral("a"))
+              .equals(TextReplacement(Range(1, 1, 1, 2), QStringLiteral("a"))));
     CHECK(TextReplacement(Range(1, 1, 1, 1), QString()).isEmpty());
 
     // 对位 textEdit.ts:690 toSingleEditOperation / editOperation.ts:29 EditOperation
@@ -528,12 +529,13 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
 
     // 对位 textEdit.ts:705 extendToCoverRange / :715 extendToFullLine
     const AbstractText &at = doc2;
-    const TextReplacement ext = TextReplacement(Range(2, 2, 2, 3), QStringLiteral("X")).extendToCoverRange(Range(1, 1, 3, 2), at);
+    const TextReplacement ext =
+        TextReplacement(Range(2, 2, 2, 3), QStringLiteral("X")).extendToCoverRange(Range(1, 1, 3, 2), at);
     // plusRange 终点取 lexicographic 最大：max((2,3),(3,2)) = (3,2)（range.ts:184）
     CHECK(ext.range.equalsRange(Range(1, 1, 3, 2)));
-    CHECK(ext.text == QStringLiteral("one\ntXo\nt"));  // 前 "one\nt" + "X" + 后 "o\nt"
+    CHECK(ext.text == QStringLiteral("one\ntXo\nt")); // 前 "one\nt" + "X" + 后 "o\nt"
     const TextReplacement full = TextReplacement(Range(2, 2, 2, 3), QStringLiteral("X")).extendToFullLine(at);
-    CHECK(full.range.equalsRange(Range(2, 1, 2, 4)));  // line2 "two" 长 3 → 终列 4
+    CHECK(full.range.equalsRange(Range(2, 1, 2, 4))); // line2 "two" 长 3 → 终列 4
     CHECK(full.text == QStringLiteral("tXo"));
 
     // 对位 textEdit.ts:731 removeCommonPrefix / :744 removeCommonSuffix
@@ -592,20 +594,20 @@ TEST_CASE("editor core: edits/lineEdit 行编辑")
     CHECK(fromTe.lineRange.equals(LineRange(1, 3)));
     CHECK(fromTe.newLines.size() == 2);
     // 纯行替换（行首到行尾）→ 收缩为 [2,3)
-    const LineReplacement minimal = LineReplacement::fromSingleTextEdit(
-        TextReplacement(Range(2, 1, 2, 4), QStringLiteral("TWO!")), at);
+    const LineReplacement minimal =
+        LineReplacement::fromSingleTextEdit(TextReplacement(Range(2, 1, 2, 4), QStringLiteral("TWO!")), at);
     CHECK(minimal.lineRange.equals(LineRange(2, 3)));
     CHECK(minimal.newLines.size() == 1);
 
     // 对位 lineEdit.ts:52 createFromUnsorted
-    const LineEdit unsorted = LineEdit::createFromUnsorted(std::vector<LineReplacement>{
-        LineReplacement(LineRange(3, 4), std::vector<QString>{QStringLiteral("3")}),
-        LineReplacement(LineRange(1, 2), std::vector<QString>{QStringLiteral("1")})});
+    const LineEdit unsorted = LineEdit::createFromUnsorted(
+        std::vector<LineReplacement>{LineReplacement(LineRange(3, 4), std::vector<QString>{QStringLiteral("3")}),
+                                     LineReplacement(LineRange(1, 2), std::vector<QString>{QStringLiteral("1")})});
     CHECK(unsorted.replacements[0].lineRange.startLineNumber == 1);
 
     // 对位 lineEdit.ts:124 touches / :128 rebase
-    CHECK(e.touches(LineEdit(std::vector<LineReplacement>{LineReplacement(
-        LineRange(2, 3), std::vector<QString>{QStringLiteral("x")})})));
+    CHECK(e.touches(LineEdit(
+        std::vector<LineReplacement>{LineReplacement(LineRange(2, 3), std::vector<QString>{QStringLiteral("x")})})));
     CHECK_FALSE(e.touches(nonTouchingEdit()));
 
     // 对位 lineEdit.ts:84 serialize / :19 deserialize（往返）
@@ -620,9 +622,10 @@ TEST_CASE("editor core: edits/lineEdit 行编辑")
 
     // 对位 lineEdit.ts:365 removeCommonSuffixPrefixLines：首行 "one" 与原文行1 相同裁前缀，
     // 尾行 "two" 与原文行2 相同裁后缀
-    const LineReplacement trim = LineReplacement(LineRange(1, 3),
-                                                std::vector<QString>{QStringLiteral("one"), QStringLiteral("X"), QStringLiteral("two")})
-                                     .removeCommonSuffixPrefixLines(at);
+    const LineReplacement trim =
+        LineReplacement(LineRange(1, 3),
+                        std::vector<QString>{QStringLiteral("one"), QStringLiteral("X"), QStringLiteral("two")})
+            .removeCommonSuffixPrefixLines(at);
     CHECK(trim.lineRange.equals(LineRange(2, 2)));
     CHECK(trim.newLines.size() == 1);
     CHECK(trim.newLines[0] == QStringLiteral("X"));

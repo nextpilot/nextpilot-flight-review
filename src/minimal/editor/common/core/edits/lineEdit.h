@@ -57,8 +57,8 @@ public:
     {
         std::vector<QString> newLines = foundation::strings::splitLines(edit.text);
         int startLineNumber = edit.range.startLineNumber;
-        const QString survivingFirstLineText = initialValue.getValueOfRange(Range::fromPositions(
-            Position(edit.range.startLineNumber, 1), edit.range.getStartPosition()));
+        const QString survivingFirstLineText = initialValue.getValueOfRange(
+            Range::fromPositions(Position(edit.range.startLineNumber, 1), edit.range.getStartPosition()));
         newLines[0] = survivingFirstLineText + newLines[0];
 
         int endLineNumberEx = edit.range.endLineNumber + 1;
@@ -114,8 +114,7 @@ public:
                 if (lineRange.startLineNumber > 1)
                 {
                     const int startLineNumber = lineRange.startLineNumber - 1;
-                    const int startColumn =
-                        initialValue.getTransformer().getLineLength(startLineNumber) + 1;
+                    const int startColumn = initialValue.getTransformer().getLineLength(startLineNumber) + 1;
                     startPos = Position(startLineNumber, startColumn);
                 }
                 else
@@ -131,8 +130,8 @@ public:
             }
             else
             {
-                return TextReplacement(
-                    Range(lineRange.startLineNumber, 1, lineRange.endLineNumberExclusive, 1), QString());
+                return TextReplacement(Range(lineRange.startLineNumber, 1, lineRange.endLineNumberExclusive, 1),
+                                       QString());
             }
         }
         else if (lineRange.isEmpty())
@@ -226,8 +225,7 @@ public:
         }
 
         int trimEndCount = 0;
-        while (startLineNumber < endLineNumberEx &&
-               trimEndCount + trimStartCount < static_cast<int>(newLines.size()) &&
+        while (startLineNumber < endLineNumberEx && trimEndCount + trimStartCount < static_cast<int>(newLines.size()) &&
                newLines[static_cast<size_t>(newLines.size() - 1 - trimEndCount)] ==
                    initialValue.getLineAt(endLineNumberEx - 1))
         {
@@ -239,9 +237,10 @@ public:
         {
             return *this;
         }
-        return LineReplacement(LineRange(startLineNumber, endLineNumberEx),
-                               std::vector<QString>(newLines.begin() + trimStartCount,
-                                                    newLines.begin() + (static_cast<int>(newLines.size()) - trimEndCount)));
+        return LineReplacement(
+            LineRange(startLineNumber, endLineNumberEx),
+            std::vector<QString>(newLines.begin() + trimStartCount,
+                                 newLines.begin() + (static_cast<int>(newLines.size()) - trimEndCount)));
     }
 
     // 对位 toLineEdit()（lineEdit.ts:393）。载体差异：LineEdit 后置完整，定义在文件尾。
@@ -306,9 +305,9 @@ public:
     static LineEdit createFromUnsorted(const std::vector<LineReplacement> &edits)
     {
         std::vector<LineReplacement> result = edits;
-        std::sort(result.begin(), result.end(),
-                  [](const LineReplacement &a, const LineReplacement &b)
-                  { return a.lineRange.startLineNumber < b.lineRange.startLineNumber; });
+        std::sort(result.begin(), result.end(), [](const LineReplacement &a, const LineReplacement &b) {
+            return a.lineRange.startLineNumber < b.lineRange.startLineNumber;
+        });
         return LineEdit(result);
     }
 
@@ -318,10 +317,10 @@ public:
      */
     explicit LineEdit(const std::vector<LineReplacement> &replacements) : replacements(replacements)
     {
-        (foundation::assert)(foundation::checkAdjacentItems(
-            replacements,
-            [](const LineReplacement &i1, const LineReplacement &i2)
-            { return i1.lineRange.endLineNumberExclusive <= i2.lineRange.startLineNumber; }));
+        (foundation::assert)(
+            foundation::checkAdjacentItems(replacements, [](const LineReplacement &i1, const LineReplacement &i2) {
+                return i1.lineRange.endLineNumberExclusive <= i2.lineRange.startLineNumber;
+            }));
     }
 
     std::vector<LineReplacement> replacements;
@@ -370,8 +369,8 @@ public:
         int offset = 0;
         for (const LineReplacement &e : replacements)
         {
-            ranges.push_back(LineRange::ofLength(e.lineRange.startLineNumber + offset,
-                                                 static_cast<int>(e.newLines.size())));
+            ranges.push_back(
+                LineRange::ofLength(e.lineRange.startLineNumber + offset, static_cast<int>(e.newLines.size())));
             offset += static_cast<int>(e.newLines.size()) - e.lineRange.length();
         }
         return ranges;
@@ -396,8 +395,7 @@ public:
     // 对位 mapLineRange(lineRange)（lineEdit.ts:110）。
     LineRange mapLineRange(const LineRange &lineRange) const
     {
-        return LineRange(mapLineNumber(lineRange.startLineNumber),
-                         mapLineNumber(lineRange.endLineNumberExclusive));
+        return LineRange(mapLineNumber(lineRange.startLineNumber), mapLineNumber(lineRange.endLineNumberExclusive));
     }
 
     // 对位 mapBackLineRange(lineRange, originalLines)（lineEdit.ts:119）。TODO improve, dont require originalLines
@@ -440,9 +438,10 @@ public:
         QStringList result;
 
         // 对位局部闭包 pushLine（lineEdit.ts:137）。
-        auto pushLine = [&result](int originalLineNumber, int modifiedLineNumber, QChar kind, const QString &content)
-        {
-            const QChar specialChar = (kind == QLatin1Char('u') ? QLatin1Char(' ') : (kind == QLatin1Char('d') ? QLatin1Char('-') : QLatin1Char('+')));
+        auto pushLine = [&result](int originalLineNumber, int modifiedLineNumber, QChar kind, const QString &content) {
+            const QChar specialChar =
+                (kind == QLatin1Char('u') ? QLatin1Char(' ')
+                                          : (kind == QLatin1Char('d') ? QLatin1Char('-') : QLatin1Char('+')));
 
             QString text = content.isEmpty() ? QStringLiteral("[[[[[ WARNING: LINE DOES NOT EXIST ]]]]]") : content;
 
@@ -463,10 +462,10 @@ public:
         bool first = true;
 
         // 对位 groupAdjacentBy(this.replacements, (e1, e2) => e1.lineRange.distanceToRange(e2.lineRange) <= 5)。
-        const auto groups = foundation::groupAdjacentBy(
-            replacements,
-            [](const LineReplacement &e1, const LineReplacement &e2)
-            { return e1.lineRange.distanceToRange(e2.lineRange) <= 5; });
+        const auto groups =
+            foundation::groupAdjacentBy(replacements, [](const LineReplacement &e1, const LineReplacement &e2) {
+                return e1.lineRange.distanceToRange(e2.lineRange) <= 5;
+            });
 
         for (const auto &edits : groups)
         {
@@ -495,10 +494,10 @@ public:
                 const std::vector<QString> &newLines = edit.newLines;
                 for (const int replaceLineNumber : range.mapToLineArray([](int n) { return n; }))
                 {
-                    const QString line = (replaceLineNumber - 1 >= 0 &&
-                                          replaceLineNumber - 1 < static_cast<int>(originalLines.size()))
-                                             ? originalLines[static_cast<size_t>(replaceLineNumber - 1)]
-                                             : QString();
+                    const QString line =
+                        (replaceLineNumber - 1 >= 0 && replaceLineNumber - 1 < static_cast<int>(originalLines.size()))
+                            ? originalLines[static_cast<size_t>(replaceLineNumber - 1)]
+                            : QString();
                     pushLine(replaceLineNumber, -1, QLatin1Char('d'), line);
                 }
                 for (size_t i = 0; i < newLines.size(); i++)
@@ -565,9 +564,8 @@ public:
         {
             const LineReplacement &e = replacements[idx];
             mapped.push_back(LineReplacement(
-                newRanges[idx],
-                std::vector<QString>(originalLines.begin() + e.lineRange.startLineNumber - 1,
-                                     originalLines.begin() + e.lineRange.endLineNumberExclusive - 1)));
+                newRanges[idx], std::vector<QString>(originalLines.begin() + e.lineRange.startLineNumber - 1,
+                                                     originalLines.begin() + e.lineRange.endLineNumberExclusive - 1)));
         }
         return LineEdit(mapped);
     }

@@ -27,22 +27,20 @@ template <typename T> class AnnotatedStringReplacement;
 // 对位 BaseStringEdit<T, TEdit>（stringEdit.ts:13）extends BaseEdit → CRTP 两层承载。
 // 载体差异：非模板成员引用 StringEdit/StringReplacement（基准后置定义）→
 // 函数体集中定义在文件尾（类内保留声明），与基准同序。
-template <typename TReplacement, typename Derived>
-class BaseStringEdit : public BaseEdit<TReplacement, Derived>
+template <typename TReplacement, typename Derived> class BaseStringEdit : public BaseEdit<TReplacement, Derived>
 {
 public:
     using Base = BaseEdit<TReplacement, Derived>;
-    using Base::Base;
-    using Base::replacements;
     using Base::_createNew;
+    using Base::Base;
     using Base::normalize;
+    using Base::replacements;
 
     // 对位 get TReplacement（stringEdit.ts:14）：属性化类型探针，C++ 不承载（静态类型无意义）。
 
     // 对位 static composeOrUndefined<T extends BaseStringEdit>(edits)（stringEdit.ts:18）。
     // 载体差异：TS 泛型顶层静态 → C++ 以模板静态成员承载，空序列返回 nullopt（基准 undefined）。
-    template <typename TEditT>
-    static std::optional<TEditT> composeOrUndefinedT(const std::vector<TEditT> &edits)
+    template <typename TEditT> static std::optional<TEditT> composeOrUndefinedT(const std::vector<TEditT> &edits)
     {
         if (edits.empty())
         {
@@ -60,8 +58,7 @@ public:
      * 对位 static trySwap(e1, e2)（stringEdit.ts:34）：
      * r := trySwap(e1, e2); e1.compose(e2) === r.e1.compose(r.e2)
      */
-    static std::optional<std::pair<StringEdit, StringEdit>> trySwap(const BaseStringEdit &e1,
-                                                                    const BaseStringEdit &e2);
+    static std::optional<std::pair<StringEdit, StringEdit>> trySwap(const BaseStringEdit &e1, const BaseStringEdit &e2);
 
     // 对位 apply(base)（stringEdit.ts:50）。
     QString apply(const QString &base) const
@@ -148,8 +145,7 @@ public:
     StringText applyOnText(const StringText &docContents) const { return StringText(apply(docContents.value())); }
 
     // 对位 mapData<TData extends IEditData<TData>>(f)（stringEdit.ts:185）。
-    template <typename TData, typename F>
-    AnnotatedStringEdit<TData> mapData(F f) const
+    template <typename TData, typename F> AnnotatedStringEdit<TData> mapData(F f) const
     {
         std::vector<AnnotatedStringReplacement<TData>> mapped;
         for (const TReplacement &e : replacements)
@@ -175,8 +171,7 @@ private:
 
 // 对位 BaseStringReplacement<T>（stringEdit.ts:197）extends BaseReplacement → CRTP 两层承载。
 // 载体差异：非模板成员引用 StringEdit/StringReplacement → 函数体集中在文件尾定义。
-template <typename TSelf>
-class BaseStringReplacement : public BaseReplacement<TSelf>
+template <typename TSelf> class BaseStringReplacement : public BaseReplacement<TSelf>
 {
 public:
     using Base = BaseReplacement<TSelf>;
@@ -245,8 +240,8 @@ public:
         {
             return *static_cast<const TSelf *>(this);
         }
-        return static_cast<const TSelf *>(this)->sliceImpl(replaceRange.deltaEnd(-suffixLen),
-                                                           OffsetRange(0, static_cast<int>(newText.size()) - suffixLen));
+        return static_cast<const TSelf *>(this)->sliceImpl(
+            replaceRange.deltaEnd(-suffixLen), OffsetRange(0, static_cast<int>(newText.size()) - suffixLen));
     }
 
     // 对位 toEdit()（stringEdit.ts:271）。
@@ -445,7 +440,10 @@ public:
     explicit StringEdit(const std::vector<StringReplacement> &replacements) : Base(replacements) {}
 
     // 对位 override _createNew(replacements)（stringEdit.ts:374）。
-    StringEdit _createNewImpl(const std::vector<StringReplacement> &replacements) const { return StringEdit(replacements); }
+    StringEdit _createNewImpl(const std::vector<StringReplacement> &replacements) const
+    {
+        return StringEdit(replacements);
+    }
 };
 
 /**
@@ -535,15 +533,14 @@ public:
 };
 
 // 对位 AnnotatedStringReplacement<T extends IEditData<T>>（stringEdit.ts:560）。
-template <typename T>
-class AnnotatedStringReplacement : public BaseStringReplacement<AnnotatedStringReplacement<T>>
+template <typename T> class AnnotatedStringReplacement : public BaseStringReplacement<AnnotatedStringReplacement<T>>
 {
 public:
     using Self = AnnotatedStringReplacement<T>;
     using Base = BaseStringReplacement<Self>;
     using Base::Base;
-    using Base::replaceRange;
     using Base::newText;
+    using Base::replaceRange;
 
     // 对位 static insert<T>(offset, text, data)（stringEdit.ts:561）。
     static Self insert(int offset, const QString &text, const T &data)
@@ -552,7 +549,10 @@ public:
     }
 
     // 对位 static replace<T>(range, text, data)（stringEdit.ts:565）。
-    static Self replace(const OffsetRange &range, const QString &text, const T &data) { return Self(range, text, data); }
+    static Self replace(const OffsetRange &range, const QString &text, const T &data)
+    {
+        return Self(range, text, data);
+    }
 
     // 对位 static delete<T>(range, data)（stringEdit.ts:569）。
     static Self delete_(const OffsetRange &range, const T &data) { return Self(range, QString(), data); }
@@ -595,8 +595,8 @@ public:
 
 // 对位 static trySwap(e1, e2)（stringEdit.ts:34）。
 template <typename TReplacement, typename Derived>
-std::optional<std::pair<StringEdit, StringEdit>> BaseStringEdit<TReplacement, Derived>::trySwap(
-    const BaseStringEdit &e1, const BaseStringEdit &e2)
+std::optional<std::pair<StringEdit, StringEdit>>
+BaseStringEdit<TReplacement, Derived>::trySwap(const BaseStringEdit &e1, const BaseStringEdit &e2)
 {
     // TODO make this more efficient
     const StringEdit e1Inv = e1.inverseOnSlice(
@@ -668,9 +668,9 @@ std::optional<StringEdit> BaseStringEdit<TReplacement, Derived>::_tryRebase(cons
     while (ourIdx < static_cast<int>(replacements.size()) || baseIdx < static_cast<int>(base.replacements.size()))
     {
         // take the edit that starts first
-        const StringReplacement *baseEdit =
-            baseIdx < static_cast<int>(base.replacements.size()) ? &base.replacements[static_cast<size_t>(baseIdx)]
-                                                                 : nullptr;
+        const StringReplacement *baseEdit = baseIdx < static_cast<int>(base.replacements.size())
+                                                ? &base.replacements[static_cast<size_t>(baseIdx)]
+                                                : nullptr;
         const TReplacement *ourEdit =
             ourIdx < static_cast<int>(replacements.size()) ? &replacements[static_cast<size_t>(ourIdx)] : nullptr;
 
@@ -767,9 +767,9 @@ StringReplacement BaseStringReplacement<TSelf>::removeCommonSuffixPrefix(const Q
     const QString oldText = originalText.mid(replaceRange.start, replaceRange.endExclusive - replaceRange.start);
 
     const int prefixLen = foundation::strings::commonPrefixLength(oldText, newText);
-    const int suffixLen = std::min(
-        {static_cast<int>(oldText.size()) - prefixLen, static_cast<int>(newText.size()) - prefixLen,
-         foundation::strings::commonSuffixLength(oldText, newText)});
+    const int suffixLen =
+        std::min({static_cast<int>(oldText.size()) - prefixLen, static_cast<int>(newText.size()) - prefixLen,
+                  foundation::strings::commonSuffixLength(oldText, newText)});
 
     const OffsetRange replaceRangeNew(replaceRange.start + prefixLen, replaceRange.endExclusive - suffixLen);
     const QString newNewText = newText.mid(prefixLen, newText.size() - suffixLen - prefixLen);
@@ -778,8 +778,7 @@ StringReplacement BaseStringReplacement<TSelf>::removeCommonSuffixPrefix(const Q
 }
 
 // 对位 normalizeEOL(eol)（stringEdit.ts:241）。
-template <typename TSelf>
-StringReplacement BaseStringReplacement<TSelf>::normalizeEOL(const QString &eol) const
+template <typename TSelf> StringReplacement BaseStringReplacement<TSelf>::normalizeEOL(const QString &eol) const
 {
     // 载体差异：基准 newText.replace(/\r\n|\n/g, eol) 是左最长匹配（CRLF 优先整体替换）。
     // 两步 QString::replace 不等价（已有 CRLF 的 \n 会被二次替换），故单遍扫描对位正则语义。
@@ -809,15 +808,13 @@ StringReplacement BaseStringReplacement<TSelf>::normalizeEOL(const QString &eol)
 }
 
 // 对位 toEdit()（stringEdit.ts:271）。
-template <typename TSelf>
-StringEdit BaseStringReplacement<TSelf>::toEdit() const
+template <typename TSelf> StringEdit BaseStringReplacement<TSelf>::toEdit() const
 {
     return StringEdit({*static_cast<const TSelf *>(this)});
 }
 
 // 对位 toJson()（stringEdit.ts:275）。
-template <typename TSelf>
-ISerializedStringReplacement BaseStringReplacement<TSelf>::toJson() const
+template <typename TSelf> ISerializedStringReplacement BaseStringReplacement<TSelf>::toJson() const
 {
     ISerializedStringReplacement data;
     data.txt = newText;
@@ -917,6 +914,5 @@ public:
 
     bool operator==(const VoidEditData & /*other*/) const { return true; }
 };
-
 
 } // namespace nextpilot::plotscope::editor::core

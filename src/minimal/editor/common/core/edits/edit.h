@@ -20,8 +20,7 @@ namespace nextpilot::plotscope::editor::core {
 // - 派生类的抽象方法实现统一加 Impl 后缀（_createNewImpl 等），基类公开方法名与基准逐字一致；
 // - TS 的 readonly replacements 数组 → std::vector 值语义；
 // - compose 中的队列 shift/unshift → std::vector erase/insert，指针复用改为值拷贝（防失效）。
-template <typename TReplacement, typename Derived>
-class BaseEdit
+template <typename TReplacement, typename Derived> class BaseEdit
 {
 public:
     // 对位 constructor(replacements)（edit.ts:11）：校验不重叠且已排序。
@@ -198,7 +197,8 @@ public:
                 const int newReplaceRangeStart =
                     std::min(firstIntersecting->replaceRange.start, r2.replaceRange.start - firstEdit1ToEdit2);
 
-                const int prefixLength = r2.replaceRange.start - (firstIntersecting->replaceRange.start + firstEdit1ToEdit2);
+                const int prefixLength =
+                    r2.replaceRange.start - (firstIntersecting->replaceRange.start + firstEdit1ToEdit2);
                 if (prefixLength > 0)
                 {
                     const TReplacement prefix = firstIntersecting->slice(OffsetRange::emptyAt(newReplaceRangeStart),
@@ -207,7 +207,8 @@ public:
                 }
                 if (!lastIntersecting)
                 {
-                    throw foundation::BugIndicatingError(QStringLiteral("Invariant violation: lastIntersecting is undefined"));
+                    throw foundation::BugIndicatingError(
+                        QStringLiteral("Invariant violation: lastIntersecting is undefined"));
                 }
                 const int suffixLength =
                     (lastIntersecting->replaceRange.endExclusive + edit1ToEdit2) - r2.replaceRange.endExclusive;
@@ -404,8 +405,7 @@ public:
 // 对位 BaseReplacement<TSelf>（edit.ts:310）：TS 泛型抽象基类 → CRTP 承载。
 // 约定：派生类实现方法加 Impl 后缀（getNewLengthImpl/tryJoinTouchingImpl/sliceImpl/equalsImpl），
 // 基类公开方法名与基准逐字一致并静态分发。
-template <typename TSelf>
-class BaseReplacement
+template <typename TSelf> class BaseReplacement
 {
 public:
     /**
@@ -428,16 +428,14 @@ public:
     }
 
     // 对位 abstract slice(newReplaceRange, rangeInReplacement)（edit.ts:325）。
-    TSelf slice(const OffsetRange &newReplaceRange, const std::optional<OffsetRange> &rangeInReplacement = std::nullopt) const
+    TSelf slice(const OffsetRange &newReplaceRange,
+                const std::optional<OffsetRange> &rangeInReplacement = std::nullopt) const
     {
         return static_cast<const TSelf *>(this)->sliceImpl(newReplaceRange, rangeInReplacement);
     }
 
     // 对位 delta(offset)（edit.ts:327）。
-    TSelf delta(int offset) const
-    {
-        return slice(replaceRange.delta(offset), OffsetRange(0, getNewLength()));
-    }
+    TSelf delta(int offset) const { return slice(replaceRange.delta(offset), OffsetRange(0, getNewLength())); }
 
     // 对位 getLengthDelta()（edit.ts:331）。
     int getLengthDelta() const { return getNewLength() - replaceRange.length(); }
@@ -455,15 +453,17 @@ public:
     bool isEmpty() const { return getNewLength() == 0 && replaceRange.length() == 0; }
 
     // 对位 getRangeAfterReplace()（edit.ts:345）。
-    OffsetRange getRangeAfterReplace() const { return OffsetRange(replaceRange.start, replaceRange.start + getNewLength()); }
+    OffsetRange getRangeAfterReplace() const
+    {
+        return OffsetRange(replaceRange.start, replaceRange.start + getNewLength());
+    }
 };
 
 // 对位 AnyEdit/AnyReplacement（edit.ts:350-351）：TS 顶层泛型别名不承载（C++ 无消费场景，
 // 静态类型下由具体类型或模板形参表达；见 lengthEdit.h 的 fromEdit 泛化形参）。
 
 // 对位 Edit<T extends BaseReplacement<T>>（edit.ts:353）。
-template <typename T>
-class Edit : public BaseEdit<T, Edit<T>>
+template <typename T> class Edit : public BaseEdit<T, Edit<T>>
 {
 public:
     using Base = BaseEdit<T, Edit<T>>;
@@ -488,8 +488,7 @@ public:
 };
 
 // 对位 AnnotationReplacement<TAnnotation>（edit.ts:373）。
-template <typename TAnnotation>
-class AnnotationReplacement : public BaseReplacement<AnnotationReplacement<TAnnotation>>
+template <typename TAnnotation> class AnnotationReplacement : public BaseReplacement<AnnotationReplacement<TAnnotation>>
 {
 public:
     using Self = AnnotationReplacement<TAnnotation>;
@@ -508,7 +507,8 @@ public:
     // 对位 override equals(other)（edit.ts:382）：annotation 按 === 语义（值相等比较）。
     bool equalsImpl(const Self &other) const
     {
-        return replaceRange.equals(other.replaceRange) && newLength == other.newLength && annotation == other.annotation;
+        return replaceRange.equals(other.replaceRange) && newLength == other.newLength &&
+               annotation == other.annotation;
     }
 
     // 对位 getNewLength()（edit.ts:386）。

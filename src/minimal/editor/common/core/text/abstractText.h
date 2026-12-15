@@ -52,7 +52,8 @@ public:
     // 载体差异：Number.MAX_SAFE_INTEGER 列 → int 上限（本仓「到行尾」语义既有惯例）。
     virtual int getLineLength(int lineNumber) const
     {
-        return static_cast<int>(getValueOfRange(Range(lineNumber, 1, lineNumber, std::numeric_limits<int>::max())).size());
+        return static_cast<int>(
+            getValueOfRange(Range(lineNumber, 1, lineNumber, std::numeric_limits<int>::max())).size());
     }
 
     // 对位 getTransformer()（abstractText.ts:41）：惰性构造变换器。
@@ -119,7 +120,8 @@ public:
     {
         if (range.startLineNumber == range.endLineNumber)
         {
-            return _getLineContent(range.startLineNumber).mid(range.startColumn - 1, range.endColumn - 1 - (range.startColumn - 1));
+            return _getLineContent(range.startLineNumber)
+                .mid(range.startColumn - 1, range.endColumn - 1 - (range.startColumn - 1));
         }
         QString result = _getLineContent(range.startLineNumber).mid(range.startColumn - 1);
         for (int i = range.startLineNumber + 1; i < range.endLineNumber; i++)
@@ -131,10 +133,7 @@ public:
     }
 
     // 对位 getLineLength(lineNumber)（abstractText.ts:91）。
-    int getLineLength(int lineNumber) const override
-    {
-        return static_cast<int>(_getLineContent(lineNumber).size());
-    }
+    int getLineLength(int lineNumber) const override { return static_cast<int>(_getLineContent(lineNumber).size()); }
 
     // 对位 get length（abstractText.ts:95）。
     TextLength length() const override
@@ -171,10 +170,7 @@ public:
     const QString &value() const { return _value; }
 
     // 对位 getValueOfRange(range)（abstractText.ts:118）。
-    QString getValueOfRange(const Range &range) const override
-    {
-        return _t.getOffsetRange(range).substring(_value);
-    }
+    QString getValueOfRange(const Range &range) const override { return _t.getOffsetRange(range).substring(_value); }
 
     // 对位 get length（abstractText.ts:122）。
     TextLength length() const override { return _t.textLength(); }

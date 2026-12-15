@@ -66,12 +66,14 @@ public:
     LengthEdit inverse() const;
 
     // 对位 override _createNew(replacements)（lengthEdit.ts:63）。
-    LengthEdit _createNewImpl(const std::vector<LengthReplacement> &replacements) const { return LengthEdit(replacements); }
+    LengthEdit _createNewImpl(const std::vector<LengthReplacement> &replacements) const
+    {
+        return LengthEdit(replacements);
+    }
 
     // 对位 applyArray<T>(arr, fillItem)（lengthEdit.ts:67）：泛化到任意元素向量。
     // 载体差异：LengthReplacement 后置完整，模板体移到文件尾定义。
-    template <typename T>
-    std::vector<T> applyArray(const std::vector<T> &arr, const T &fillItem) const;
+    template <typename T> std::vector<T> applyArray(const std::vector<T> &arr, const T &fillItem) const;
 };
 
 // 对位 LengthReplacement（lengthEdit.ts:97）。
@@ -117,10 +119,7 @@ public:
     // 对位 override toString()（lengthEdit.ts:127）。
     QString toQString() const
     {
-        return QStringLiteral("[%1, +%2) -> +%3}")
-            .arg(replaceRange.start)
-            .arg(replaceRange.length())
-            .arg(newLength);
+        return QStringLiteral("[%1, +%2) -> +%3}").arg(replaceRange.start).arg(replaceRange.length()).arg(newLength);
     }
 };
 
@@ -133,8 +132,8 @@ inline LengthEdit LengthEdit::inverse() const
     int offset = 0;
     for (const LengthReplacement &e : replacements)
     {
-        edits.push_back(LengthReplacement(
-            OffsetRange::ofStartAndLength(e.replaceRange.start + offset, e.newLength), e.replaceRange.length()));
+        edits.push_back(LengthReplacement(OffsetRange::ofStartAndLength(e.replaceRange.start + offset, e.newLength),
+                                          e.replaceRange.length()));
         offset += e.newLength - e.replaceRange.length();
     }
     return LengthEdit(edits);
@@ -171,8 +170,7 @@ LengthEdit LengthEdit::fromEdit(const BaseEdit<TReplacement, TEdit> &edit)
 }
 
 // 对位 applyArray<T>(arr, fillItem)（lengthEdit.ts:67）：LengthReplacement 完整后才能访问成员。
-template <typename T>
-std::vector<T> LengthEdit::applyArray(const std::vector<T> &arr, const T &fillItem) const
+template <typename T> std::vector<T> LengthEdit::applyArray(const std::vector<T> &arr, const T &fillItem) const
 {
     std::vector<T> newArr(static_cast<size_t>(getNewDataLength(static_cast<int>(arr.size()))));
 

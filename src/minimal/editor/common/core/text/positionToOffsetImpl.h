@@ -98,7 +98,8 @@ public:
     TextLength textLength() const
     {
         const int lineIdx = static_cast<int>(lineStartOffsetByLineIdx().size()) - 1;
-        return TextLength(lineIdx, static_cast<int>(text.size()) - lineStartOffsetByLineIdx()[static_cast<size_t>(lineIdx)]);
+        return TextLength(lineIdx,
+                          static_cast<int>(text.size()) - lineStartOffsetByLineIdx()[static_cast<size_t>(lineIdx)]);
     }
 
     // 对位 getLineLength(lineNumber)（positionToOffsetImpl.ts:155）。
