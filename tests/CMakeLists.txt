@@ -70,7 +70,7 @@ ps_doctest_discover_tests(ps_test_copy_relative_path TEST_PREFIX "copy_relative_
 
 # [E1] 系统回收站平台函数单测（gio 可用性分路 / 缺失路径 / 真实入回收站）。
 add_executable(ps_test_trash_file test_trash_file.cpp
-    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/trashFile.cpp)
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/fileActions.cpp)
 target_include_directories(ps_test_trash_file PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_trash_file PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_trash_file PROPERTIES AUTOMOC OFF)

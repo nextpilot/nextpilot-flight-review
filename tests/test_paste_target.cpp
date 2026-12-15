@@ -1,4 +1,4 @@
-// [E1] paste 目标名增量命名纯函数（pasteTargetName.h）。
+// [E1] paste 目标名增量命名纯函数（fileActions.h）。
 // 对位 VSCode 1.148 fileActions.ts:355 incrementFileName（explorer.incrementalNaming 默认 simple 模式）：
 //   name(.txt)         => name copy(.txt)
 //   name copy(.txt)    => name copy 2(.txt)
@@ -6,7 +6,7 @@
 // 目录无扩展名概念，整名作为前缀；dotfile（".env"）无扩展名。
 // 纯函数测试，offscreen 稳定。
 
-#include "workbench/contrib/files/browser/pasteTargetName.h"
+#include "workbench/contrib/files/browser/fileActions.h"
 
 #include "doctest_compat.h"
 

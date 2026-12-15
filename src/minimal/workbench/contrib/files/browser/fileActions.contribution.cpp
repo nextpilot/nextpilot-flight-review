@@ -15,6 +15,7 @@
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/instantiation/common/extensions.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
@@ -28,11 +29,7 @@
 #include "workbench/services/views/common/viewsService.h" // Extensions::ViewsService（refresh 命令先 openView）
 #include "explorerViewlet.h"                              // activeExplorerView（refresh/collapse 命令的视图读回面）
 #include "explorerFileContrib.h"                          // fileExplorerViewId（view == 该 id 的 view/title 条目）
-
-#include "copyRelativePath.h" // copyRelativeFilePath：相对树根路径（对位基准 relative=true 语义）
-#include "pasteTargetName.h"  // paste 重名增量命名（对位基准 incrementFileName simple 模式）
-#include "trashFile.h"        // 删除入系统回收站（对位基准 files.enableTrash 路径）
-#include "fileOperations.h"   // copyDirRecursive（E3 上提共享：paste 与拖拽同一实现）
+#include "fileActions.h"                                  // 粘贴重名/拖拽目标/相对路径/回收站（对位 fileActions.ts）
 
 // E3 ③：explorer.confirmDelete / incrementalNaming 配置消费。
 #include "platform/configuration/common/configurationService.h"
@@ -312,14 +309,15 @@ void FileActionsContribution::registerCommands()
                 ok = QFile::rename(src, dest);
                 if (!ok)
                 {
-                    ok = info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest);
+                    ok =
+                        info.isDir() ? ::nextpilot::plotscope::files::copyRecursive(src, dest) : QFile::copy(src, dest);
                     if (ok)
                         ok = info.isDir() ? QDir(src).removeRecursively() : QFile::remove(src);
                 }
             }
             else
             {
-                ok = info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest);
+                ok = info.isDir() ? ::nextpilot::plotscope::files::copyRecursive(src, dest) : QFile::copy(src, dest);
             }
             allOk = allOk && ok;
         }

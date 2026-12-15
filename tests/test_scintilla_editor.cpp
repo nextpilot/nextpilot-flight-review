@@ -19,6 +19,7 @@
 #include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextview/browser/contextView.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"

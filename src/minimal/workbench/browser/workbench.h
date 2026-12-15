@@ -451,7 +451,7 @@ private:
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_textSearchProviderRegistration;
     QList<QAction *> m_keybindingActions;
     // files.autoSave 自动保存控制器（对位 files.contribution.ts 的 auto save 行为，F13）。
-    std::unique_ptr<class AutoSaveController> m_autoSave;
+    std::unique_ptr<class EditorAutoSave> m_autoSave;
     // autoSave 的保存动作：只保存活动且脏、且已落盘（非 untitled）的编辑器。
     // untitled 自动保存需弹另存对话框，不符合后台自动保存语义——如实跳过（形态差异登记）。
     bool saveDirtyEditorForAutoSave();

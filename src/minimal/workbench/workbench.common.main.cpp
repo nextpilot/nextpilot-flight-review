@@ -22,6 +22,7 @@
 #include "platform/environment/common/environment.h"
 #include "platform/log/common/logService.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 // 对位基准 registerSingleton(IClipboardService, ClipboardService)（clipboardService.ts）：
 // 编辑区 Cut/Copy/Paste 命令经此契约取剪贴板，不直接摸 QApplication::clipboard。
 #include "platform/clipboard/browser/clipboardService.h"

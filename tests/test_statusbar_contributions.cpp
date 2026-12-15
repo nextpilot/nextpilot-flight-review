@@ -11,7 +11,7 @@
 #include "workbench/browser/parts/notifications/notificationsStatus.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/contrib/accessibility/browser/accessibilityStatus.h"
-#include "workbench/contrib/markers/browser/markersStatus.h"
+#include "workbench/contrib/markers/browser/markers.contribution.h"
 #include "platform/markers/common/markerService.h"
 #include "workbench/services/editor/common/codeEditor.h"
 #include "workbench/services/notification/common/notificationService.h"
@@ -269,7 +269,7 @@ TEST_CASE("statusbar-contrib: F16 status.problems 问题计数逐字对齐并随
     ServiceIdentifier<statusbar::StatusbarService> sidStatus{"statusbar.specs"};
     const auto accessor = makeAccessor({{sidStatus.name(), &service}});
 
-    workbench::MarkersStatusContribution contrib(accessor);
+    workbench::MarkersStatusBarContributions contrib(accessor);
 
     const auto *s = service.spec(QStringLiteral("status.problems"));
     REQUIRE(s != nullptr);

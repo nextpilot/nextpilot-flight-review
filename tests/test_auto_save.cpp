@@ -2,7 +2,7 @@
 // 四模式的触发语义逐项对位 VSCode 1.148.0 files.contribution.ts / saveParticipants.ts。
 // 控制器经回调注入取状态与保存动作，这里用假状态驱动，验证触发时机而非 UI。
 
-#include "workbench/contrib/files/browser/autoSaveController.h"
+#include "workbench/browser/parts/editor/editorAutoSave.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -16,7 +16,7 @@
 
 namespace {
 
-using nextpilot::plotscope::workbench::AutoSaveController;
+using nextpilot::plotscope::workbench::EditorAutoSave;
 
 // 进程唯一 QApplication：QTimer 必须有 QCoreApplication 事件循环才能触发。
 QApplication &ensureApp()
@@ -41,14 +41,14 @@ void waitMs(int ms)
 
 struct Fixture
 {
-    QString mode = QString::fromLatin1(AutoSaveController::kOff);
-    int delay = AutoSaveController::kDefaultDelayMs;
-    AutoSaveController::State state;
+    QString mode = QString::fromLatin1(EditorAutoSave::kOff);
+    int delay = EditorAutoSave::kDefaultDelayMs;
+    EditorAutoSave::State state;
     int saveCount = 0;
 
-    std::unique_ptr<AutoSaveController> make()
+    std::unique_ptr<EditorAutoSave> make()
     {
-        return std::make_unique<AutoSaveController>(
+        return std::make_unique<EditorAutoSave>(
             [this]() { return mode; }, [this]() { return delay; }, [this]() { return state; },
             [this]() {
                 ++saveCount;
@@ -65,7 +65,7 @@ TEST_CASE("auto-save: off 模式从不自动保存")
 {
     ensureApp();
     Fixture f;
-    f.mode = QString::fromLatin1(AutoSaveController::kOff);
+    f.mode = QString::fromLatin1(EditorAutoSave::kOff);
     f.state.hasEditor = true;
     f.state.dirty = true;
     f.state.content = "abc";
@@ -83,7 +83,7 @@ TEST_CASE("auto-save: afterDelay 内容稳定超过 delay 才保存，内容变�
 {
     ensureApp();
     Fixture f;
-    f.mode = QString::fromLatin1(AutoSaveController::kAfterDelay);
+    f.mode = QString::fromLatin1(EditorAutoSave::kAfterDelay);
     f.delay = 80;
     f.state.hasEditor = true;
     f.state.dirty = true;
@@ -113,7 +113,7 @@ TEST_CASE("auto-save: onFocusChange 焦点离开编辑器保存，编辑器内�
 {
     ensureApp();
     Fixture f;
-    f.mode = QString::fromLatin1(AutoSaveController::kOnFocusChange);
+    f.mode = QString::fromLatin1(EditorAutoSave::kOnFocusChange);
     f.state.hasEditor = true;
     f.state.dirty = true;
     f.state.content = "abc";
@@ -135,7 +135,7 @@ TEST_CASE("auto-save: onWindowChange 窗口失活时保存，非 dirty 不保存
 {
     ensureApp();
     Fixture f;
-    f.mode = QString::fromLatin1(AutoSaveController::kOnWindowChange);
+    f.mode = QString::fromLatin1(EditorAutoSave::kOnWindowChange);
     f.state.hasEditor = true;
     f.state.dirty = true;
     f.state.content = "abc";

@@ -1,11 +1,12 @@
-// trashFile.cpp —— 系统回收站平台实现。
-// 对位基准 VSCode 的 trash 调用链（fileService.delete(resource, { useTrash: true })）：
+// fileActions.cpp —— 对位 VSCode `workbench/contrib/files/browser/fileActions.ts` 的
+// 回收站路径（moveFileToTrashHandler → fileService.delete(resource, { useTrash: true })）。
+// 平台实现：
 //   Linux  → gio trash（XDG Trash 规范，GNOME/KDE 桌面标配）；
 //   Windows → SHFileOperationW(FOF_ALLOWUNDO)：走回收站且不弹系统确认（确认已由本仓对话框承担）；
 //   macOS  → 移入 ~/.Trash（同名增量避开）。
 // 任一路径不可用/失败均返回 false，由调用方降级。
 
-#include "trashFile.h"
+#include "fileActions.h"
 
 #include <QDir>
 #include <QFile>

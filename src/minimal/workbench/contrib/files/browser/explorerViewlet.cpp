@@ -1,12 +1,10 @@
-#include "explorerIndentGuides.h"
-#include "explorerDropTarget.h" // E3 拖拽目标判定纯函数（对位 findValidPasteFileTarget）
-#include "fileOperations.h"     // copyDirRecursive（拖拽导入/复制与 paste 命令共用）
-#include "pasteTargetName.h"    // 增量命名（拖拽目标名冲突与 paste 同口径）
 #include "platform/notification/common/notification.h"
 #include "explorerViewlet.h"
 #include "explorerFileContrib.h"
-#include "files.contribution.h"       // files.exclude 默认表决策纯函数（对位 files.contribution.ts）
-#include "fileActions.contribution.h" // 键位表纯函数（对位 fileActions.contribution.ts 键位规则）
+#include "files.contribution.h"                // files.exclude 默认表决策纯函数（对位 files.contribution.ts）
+#include "platform/files/common/fileService.h" // copyRecursive（对位 fileService.ts copy 的递归语义）
+#include "fileActions.h"                       // 粘贴/拖拽目标裁决与增量命名（对位 fileActions.ts）
+#include "fileActions.contribution.h"          // 键位表纯函数（对位 fileActions.contribution.ts 键位规则）
 
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"
@@ -1111,7 +1109,8 @@ bool ExplorerViewPaneContainer::handleDrop(const QStringList &paths, const QStri
                 name = incrementFileName(name, info.isDir());
                 dest = QDir(targetDir).filePath(name);
             }
-            allOk = allOk && (info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest));
+            allOk = allOk &&
+                    (info.isDir() ? ::nextpilot::plotscope::files::copyRecursive(src, dest) : QFile::copy(src, dest));
         }
         else
         {
@@ -1126,7 +1125,7 @@ bool ExplorerViewPaneContainer::handleDrop(const QStringList &paths, const QStri
             bool ok = QFile::rename(src, dest);
             if (!ok)
             {
-                ok = info.isDir() ? copyDirRecursive(src, dest) : QFile::copy(src, dest);
+                ok = info.isDir() ? ::nextpilot::plotscope::files::copyRecursive(src, dest) : QFile::copy(src, dest);
                 if (ok)
                     ok = info.isDir() ? QDir(src).removeRecursively() : QFile::remove(src);
             }

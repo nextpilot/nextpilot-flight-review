@@ -41,7 +41,7 @@
 #include "editor/common/services/languageService.h"      // ILanguageService（语言模式 picker）
 #include "workbench/services/editor/browser/openWithEditorPicker.h" // OpenWithEditorPicker
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
-#include "workbench/contrib/files/browser/autoSaveController.h"
+#include "workbench/browser/parts/editor/editorAutoSave.h"
 #include "workbench/common/editor/editorInput.h"
 #include "platform/commands/common/commands.h"
 #include "keybindings.contribution.h"
@@ -873,17 +873,17 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // files.autoSave 控制器（对位 files.contribution.ts 的 auto save 行为，F13）。
     // 全部经回调注入：配置读 files.autoSave / files.autoSaveDelay，状态读活动编辑器，
     // 保存走 saveDirtyEditorForAutoSave，焦点归属问 EditorPart（不反向依赖具体 part 类型）。
-    m_autoSave = std::make_unique<AutoSaveController>(
+    m_autoSave = std::make_unique<EditorAutoSave>(
         [this]() -> QString {
             return m_configurationSpecs ? m_configurationSpecs->getValue(QStringLiteral("files.autoSave")).toString()
                                         : QString();
         },
         [this]() -> int {
             return m_configurationSpecs ? m_configurationSpecs->getValue(QStringLiteral("files.autoSaveDelay")).toInt()
-                                        : AutoSaveController::kDefaultDelayMs;
+                                        : EditorAutoSave::kDefaultDelayMs;
         },
-        [this]() -> AutoSaveController::State {
-            AutoSaveController::State s;
+        [this]() -> EditorAutoSave::State {
+            EditorAutoSave::State s;
             if (!m_parts.editor)
                 return s;
             EditorGroupModel *model = m_parts.editor->groupModel(m_parts.editor->activeGroupIndex());

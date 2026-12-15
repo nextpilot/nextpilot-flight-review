@@ -12,6 +12,7 @@
 #include "editor/common/model.h"
 #include "platform/editor/common/editor.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 #include "platform/progress/common/progress.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
 #include "workbench/services/output/common/output.h"

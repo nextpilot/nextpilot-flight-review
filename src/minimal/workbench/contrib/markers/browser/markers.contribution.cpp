@@ -1,4 +1,4 @@
-#include "workbench/contrib/markers/browser/markersStatus.h"
+#include "workbench/contrib/markers/browser/markers.contribution.h"
 
 #include "platform/markers/common/markerService.h"
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
@@ -29,7 +29,7 @@ QString packNumber(int n)
 
 } // namespace
 
-MarkersStatusContribution::MarkersStatusContribution(const instantiation::ServicesAccessor &accessor)
+MarkersStatusBarContributions::MarkersStatusBarContributions(const instantiation::ServicesAccessor &accessor)
     : m_statusbar(accessor.get(Extensions::StatusbarSpecs))
 {
     if (!m_statusbar)
@@ -50,9 +50,9 @@ MarkersStatusContribution::MarkersStatusContribution(const instantiation::Servic
         QObject::connect(&MarkerService::instance(), &MarkerService::markerChanged, [this]() { refresh(); });
 }
 
-MarkersStatusContribution::~MarkersStatusContribution() { dispose(); }
+MarkersStatusBarContributions::~MarkersStatusBarContributions() { dispose(); }
 
-void MarkersStatusContribution::dispose()
+void MarkersStatusBarContributions::dispose()
 {
     if (m_markerConnection)
     {
@@ -66,7 +66,7 @@ void MarkersStatusContribution::dispose()
     }
 }
 
-void MarkersStatusContribution::refresh()
+void MarkersStatusBarContributions::refresh()
 {
     if (!m_problems)
         return;
@@ -79,7 +79,7 @@ void MarkersStatusContribution::refresh()
     m_problems->update(entry);
 }
 
-QString MarkersStatusContribution::text() const
+QString MarkersStatusBarContributions::text() const
 {
     const MarkerStatistics stats = MarkerService::instance().getStatistics();
     // 基准 getMarkersText：errors/warnings 恒显示，infos 仅 >0 时追加。
@@ -89,7 +89,7 @@ QString MarkersStatusContribution::text() const
     return body;
 }
 
-QString MarkersStatusContribution::tooltip() const
+QString MarkersStatusBarContributions::tooltip() const
 {
     const MarkerStatistics stats = MarkerService::instance().getStatistics();
     QStringList titles;
@@ -114,7 +114,7 @@ struct MarkersStatusRegistration
         registerWorkbenchContribution2(
             QStringLiteral("workbench.contrib.markersStatus"),
             [](const instantiation::ServicesAccessor &a) {
-                return std::make_unique<MarkersStatusContribution>(a).release();
+                return std::make_unique<MarkersStatusBarContributions>(a).release();
             },
             WorkbenchPhase::AfterRestored);
     }

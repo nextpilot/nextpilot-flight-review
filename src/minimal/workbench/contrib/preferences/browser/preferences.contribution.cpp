@@ -94,7 +94,7 @@ IExtensionContributions settingsContributes()
 
     // files.autoSave / files.autoSaveDelay：对位基准 files.contribution.ts:283-302。
     // 四值 off/afterDelay/onFocusChange/onWindowChange，默认 off；delay 默认 1000ms。
-    // 消费方为 workbench 的 AutoSaveController（F13），经 IConfigurationService 实时读取。
+    // 消费方为 workbench 的 EditorAutoSave（F13），经 IConfigurationService 实时读取。
     {
         IConfigurationNode node;
         node.id = QStringLiteral("files.autoSaveSettings");

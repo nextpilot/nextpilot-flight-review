@@ -80,6 +80,8 @@ add_library(ps_workbench_browser OBJECT
     # VSCode editorStatus.ts：编辑器活动状态栏项（selection/indent/encoding/EOL/mode/info）。
     parts/editor/editorStatus.cpp
     parts/editor/editorStatus.h
+    parts/editor/editorAutoSave.cpp
+    parts/editor/editorAutoSave.h
     # VSCode multiEditorTabsControl.ts：页签双击语义（pin / 组尺寸切换分支，header-only）。
     parts/editor/multiEditorTabsControl.h
     parts/statusbar/statusbarPart.cpp
@@ -130,16 +132,11 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/files/browser/explorerViewlet.h
     ../contrib/files/browser/fileActions.contribution.cpp
     ../contrib/files/browser/fileActions.contribution.h
-    # --- E1：paste 增量命名 / 相对路径 / 回收站（纯函数与平台抽象）---
-    ../contrib/files/browser/pasteTargetName.h
-    ../contrib/files/browser/copyRelativePath.h
-    ../contrib/files/browser/trashFile.cpp
-    ../contrib/files/browser/trashFile.h
+    # --- fileActions.cpp（对位 fileActions.ts）：paste 增量命名 / 相对路径 / 拖拽目标 / 回收站 ---
+    ../contrib/files/browser/fileActions.cpp
+    ../contrib/files/browser/fileActions.h
     # --- E2/E2-R1：files.contribution.h 默认排除表（决策纯函数）---
     ../contrib/files/browser/files.contribution.h
-    # --- files.autoSave 自动保存控制器（对位 files.contribution.ts auto save，F13）---
-    ../contrib/files/browser/autoSaveController.cpp
-    ../contrib/files/browser/autoSaveController.h
     # C10 骨架：search / debug 服务契约（后续 lua 编辑器对接，注释标明当前范围）。
     ../services/search/common/searchService.cpp
     ../services/search/common/searchService.h
@@ -205,8 +202,8 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/markers/browser/markersView.cpp
     ../contrib/markers/browser/markersView.h
     # --- 问题计数状态栏项（status.problems，对位 markers.contribution.ts MarkersStatusBarContributions）---
-    ../contrib/markers/browser/markersStatus.cpp
-    ../contrib/markers/browser/markersStatus.h
+    ../contrib/markers/browser/markers.contribution.cpp
+    ../contrib/markers/browser/markers.contribution.h
     # --- 调试控制台（workbench.panel.repl，对位 repl.ts / Repl）---
     ../contrib/debug/browser/repl.cpp
     ../contrib/debug/browser/repl.h

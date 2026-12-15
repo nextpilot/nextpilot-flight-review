@@ -1,8 +1,10 @@
 #pragma once
 
-// 对位 VSCode `workbench/contrib/markers/browser/markers.contribution.ts`
+// markers.contribution.h —— 对位 VSCode `workbench/contrib/markers/browser/markers.contribution.ts`。
+// 基准在该文件里注册 problems 配置、视图动作，并在同一文件末尾实现
 // `MarkersStatusBarContributions`（markers.contribution.ts:572）：随 marker 统计变化，
 // 往状态栏左侧登记常驻 `status.problems` 项（错误/警告/信息计数）。
+// 本仓原先落在独立文件 markersStatus.{h,cpp}（基准无此文件），已并回本文件。
 //
 // 基准以 IMarkerService.getStatistics() 取数、onMarkerChanged 监听刷新，
 // 点击走 `workbench.actions.view.toggleProblems` 打开 Problems 视图。
@@ -14,9 +16,9 @@
 // 本仓设置页未登记 problems.visibility 开关（属"基准有本仓无"的配置裁剪），
 // 故不伪造该可见性项，仅登记常驻计数项——能力缺失如实标注，不造假 UI。
 
-#include "workbench/common/contributions.h"
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
+#include "workbench/common/contributions.h"
 
 #include <QString>
 
@@ -27,13 +29,14 @@ class StatusbarService;
 
 namespace nextpilot::plotscope::workbench {
 
-class MarkersStatusContribution final : public IWorkbenchContribution, public base::IDisposable
+// 对位基准 markers.contribution.ts:572 `MarkersStatusBarContributions`。
+class MarkersStatusBarContributions final : public IWorkbenchContribution, public base::IDisposable
 {
 public:
     static constexpr const char *ID = "workbench.contrib.markersStatus";
 
-    explicit MarkersStatusContribution(const instantiation::ServicesAccessor &accessor);
-    ~MarkersStatusContribution() override;
+    explicit MarkersStatusBarContributions(const instantiation::ServicesAccessor &accessor);
+    ~MarkersStatusBarContributions() override;
 
     void dispose() override;
 

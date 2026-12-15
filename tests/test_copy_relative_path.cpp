@@ -1,9 +1,9 @@
-// [E1] copyRelativeFilePath 相对路径纯函数（copyRelativePath.h）。
+// [E1] copyRelativeFilePath 相对路径纯函数（fileActions.h）。
 // 对位 VSCode 1.148 fileCommands.ts copyPath(relative=true)：相对 workspace folder 路径；
 // 本仓无多根工作区，基=树根（explorerResourceRoot）。
 // 根行返回根名；子树内返回 "/" 分隔相对路径；界外回退绝对路径。
 
-#include "workbench/contrib/files/browser/copyRelativePath.h"
+#include "workbench/contrib/files/browser/fileActions.h"
 
 #include "doctest_compat.h"
 

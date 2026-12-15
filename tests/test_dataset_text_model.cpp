@@ -18,6 +18,7 @@
 #include "DatasetTextModelProvider.h"
 #include "base/common/asyncReference.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 #include "platform/instantiation/common/extensions.h"
 #include "platform/instantiation/common/instantiationService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"

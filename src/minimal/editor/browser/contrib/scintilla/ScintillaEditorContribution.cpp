@@ -8,6 +8,7 @@
 #include "platform/contextview/browser/contextView.h" // IContextMenuMenuDelegate / Extensions::ContextMenuService
 #include "platform/configuration/common/configurationService.h"
 #include "platform/files/common/files.h"
+#include "platform/files/common/fileService.h"
 #include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick → quickAccess
 #include "editor/common/services/languageService.h"
 #include "platform/theme/common/themeService.h"

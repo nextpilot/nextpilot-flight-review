@@ -1,5 +1,5 @@
 #include "explorerFileContrib.h"
-#include "explorerIndentGuides.h"
+#include "explorerViewlet.h"
 #include "explorerViewlet.h"
 #include "product.h"
 #include "ScintillaEditorProvider.h"

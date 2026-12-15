@@ -1,7 +1,7 @@
 // [E3 ⑤] 拖拽目标判定纯函数单测（对位基准 fileCommands.ts findValidPasteFileTarget
 // 的 drop 分支：文件落点→父目录、目录落点→该目录、空白→树根、自包含防护拒绝）。
 
-#include "workbench/contrib/files/browser/explorerDropTarget.h"
+#include "workbench/contrib/files/browser/fileActions.h"
 
 #include <QDir>
 #include <QTemporaryDir>

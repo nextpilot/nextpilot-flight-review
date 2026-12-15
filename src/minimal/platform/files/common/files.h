@@ -5,6 +5,11 @@
 // IDisposable/Event/CancellationToken 复用 base/common 契约。方法名逐字对齐基准。
 // 用途：dataset 的 FFI 资源访问抽象（dataset:/ scheme 的 provider 由 contrib/dataload 实现），
 // 让 ITextModelService 的 content provider 能从统一资源面取数。minimal 侧只认字节资源语义。
+//
+// 本文件只放 files.ts 的契约内容。基准同层另有两个文件，本仓已按同名拆开：
+//   - FileService 实现 → platform/files/common/fileService.h（对位 fileService.ts）
+//   - DiskFileSystemProvider → platform/files/common/diskFileSystemProvider.h
+//     （对位 diskFileSystemProvider.ts）
 
 #include "base/common/cancellation.h"
 #include "base/common/event.h"
@@ -13,18 +18,14 @@
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QByteArray>
-#include <QDir>
-#include <QDirIterator>
-#include <QFile>
-#include <QFileSystemWatcher>
-#include <QHash>
-#include <QFileInfo>
 #include <QPair>
-#include <QSet>
+#include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <algorithm>
 #include <initializer_list>
+#include <memory>
 
 namespace nextpilot::plotscope::files {
 
@@ -223,208 +224,5 @@ public:
         return base::toDisposable([] {});
     }
 };
-
-// 对位基准 DiskFileSystemProvider（platform/files/common/diskFileSystemProvider.ts）：
-// file: scheme 的本地磁盘提供者，QFileInfo/QDir/QFile 承载 stat/readdir/readFile。
-// 让 IFileSystemProvider 契约有真实实现与消费端，而非只有接口空壳。
-class DiskFileSystemProvider final : public IFileSystemProvider
-{
-public:
-    DiskFileSystemProvider()
-    {
-        // 对位基准 DiskFileSystemProvider 的 watcher client：QFileSystemWatcher 承载底层变更。
-        // directoryChanged 覆盖 ADDED/DELETED，fileChanged 覆盖 UPDATED（对位基准 IFileChange.type）。
-        // 三参数 connect（无 context 对象）：DiskFileSystemProvider 非 QObject，lambda 直连。
-        QObject::connect(&m_watcher, &QFileSystemWatcher::fileChanged,
-                         [this](const QString &path) { emitChange(path, FileChangeType::Updated); });
-        QObject::connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
-                         [this](const QString &path) { onDirectoryChanged(path); });
-    }
-
-    foundation::Event<QVector<IFileChange>> onDidChangeFile() const override { return m_emitter.event(); }
-
-    // 对位基准 watch(resource, options)：QFileSystemWatcher.addPath 按路径去重，
-    // 返回的 disposable 只 removePath 本次路径（对位基准 IDisposable 撤销）。
-    std::unique_ptr<base::IDisposable> watch(const foundation::URI &resource, const IWatchOptions &options) override
-    {
-        const QString path = resource.path();
-        if (path.isEmpty())
-            return base::toDisposable([] {});
-        if (QFileInfo(path).isDir())
-        {
-            m_watcher.addPath(path);
-            // recursive：显式枚举子目录逐个 addPath（对位基准 recursive watcher）。
-            if (options.recursive)
-            {
-                QDirIterator it(path, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-                while (it.hasNext())
-                    m_watcher.addPath(it.next());
-            }
-        }
-        else
-        {
-            m_watcher.addPath(path);
-        }
-        return base::toDisposable([this, path] {
-            if (m_watcher.files().contains(path) || m_watcher.directories().contains(path))
-                m_watcher.removePath(path);
-        });
-    }
-
-    FileSystemProviderCapabilities capabilities() const override
-    {
-        // 本地 POSIX 文件系统大小写敏感（对位基准 Unix DiskFileSystemProvider）。
-        return FileSystemProviderCapabilities::PathCaseSensitive;
-    }
-
-    bool stat(const foundation::URI &resource, IStat &out) const override
-    {
-        const QFileInfo info(resource.path());
-        if (!info.exists())
-            return false;
-        out.type = info.isDir() ? FileType::Directory : (info.isSymLink() ? FileType::SymbolicLink : FileType::File);
-        out.size = static_cast<quint64>(info.size());
-        out.mtime = static_cast<quint64>(info.lastModified().toMSecsSinceEpoch());
-        return true;
-    }
-
-    bool readFile(const foundation::URI &resource, foundation::CancellationToken &token, QByteArray &out) const override
-    {
-        (void)token; // 本地同步读一次完成，无中途取消点（对位基准 token 可选）
-        QFile file(resource.path());
-        if (!file.open(QIODevice::ReadOnly))
-            return false;
-        out = file.readAll();
-        return true;
-    }
-
-    bool readdir(const foundation::URI &resource, QVector<QPair<QString, FileType>> &out) const override
-    {
-        const QDir dir(resource.path());
-        if (!dir.exists())
-            return false;
-        for (const QFileInfo &info : dir.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries))
-        {
-            const FileType type =
-                info.isDir() ? FileType::Directory : (info.isSymLink() ? FileType::SymbolicLink : FileType::File);
-            out.append(qMakePair(info.fileName(), type));
-        }
-        return true;
-    }
-
-private:
-    void emitChange(const QString &path, FileChangeType type)
-    {
-        IFileChange change;
-        change.resource = foundation::URI::file(path);
-        change.type = type;
-        m_emitter.fire(QVector<IFileChange>{change});
-    }
-
-    // 目录变更：对位基准 watcher 的 ADDED/DELETED——用当前文件集合与上次快照比对。
-    void onDirectoryChanged(const QString &dirPath)
-    {
-        QSet<QString> current;
-        const QDir dir(dirPath);
-        for (const QFileInfo &info : dir.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries))
-            current.insert(info.absoluteFilePath());
-        const QSet<QString> previous = m_dirSnapshot.value(dirPath);
-        QVector<IFileChange> changes;
-        for (const QString &path : current)
-            if (!previous.isEmpty() && !previous.contains(path))
-                changes.append({foundation::URI::file(path), FileChangeType::Added, {}});
-        for (const QString &path : previous)
-            if (!current.contains(path))
-                changes.append({foundation::URI::file(path), FileChangeType::Deleted, {}});
-        m_dirSnapshot.insert(dirPath, current);
-        if (!changes.isEmpty())
-            m_emitter.fire(changes);
-    }
-
-    QFileSystemWatcher m_watcher;
-    foundation::Emitter<QVector<IFileChange>> m_emitter;
-    QHash<QString, QSet<QString>> m_dirSnapshot;
-};
-
-// 对位基准 FileService（platform/files/common/fileService.ts）：按 scheme 注册 provider。
-// 本仓默认带一个 file: 本地 provider（DiskFileSystemProvider），供 canHandleResource/stat 探测；
-// 大文件绝不经 readFile 全量进 C++——数据集摄取仍走 Rust 流式路径。
-class FileService final : public IFileService
-{
-public:
-    FileService()
-    {
-        registerProvider(QStringLiteral("file"), &m_diskProvider);
-        // 对位基准 fileService.ts:66-79：provider 级 onDidChangeFile → 包装 FileChangesEvent。
-        m_diskSubscription = m_diskProvider.onDidChangeFile()(
-            [this](const QVector<IFileChange> &changes) { m_changes.fire(FileChangesEvent(changes)); });
-    }
-
-    std::unique_ptr<base::IDisposable> registerProvider(const QString &scheme, IFileSystemProvider *provider) override
-    {
-        if (scheme.isEmpty() || !provider)
-            return nullptr;
-        m_providers.insert(scheme, provider);
-        const QString captured = scheme;
-        return base::toDisposable([this, captured, provider] {
-            if (m_providers.value(captured) == provider)
-                m_providers.remove(captured);
-        });
-    }
-
-    IFileSystemProvider *getProvider(const QString &scheme) const override
-    {
-        return m_providers.value(scheme, nullptr);
-    }
-
-    bool hasProvider(const foundation::URI &resource) const override { return m_providers.contains(resource.scheme()); }
-
-    bool hasCapability(const foundation::URI &resource, FileSystemProviderCapabilities capability) const override
-    {
-        if (auto *provider = getProvider(resource.scheme()))
-            return (static_cast<int>(provider->capabilities()) & static_cast<int>(capability)) != 0;
-        return false;
-    }
-
-    bool canHandleResource(const foundation::URI &resource) const override { return hasProvider(resource); }
-
-    bool resolve(const foundation::URI &resource, IStat &out) const override
-    {
-        if (auto *provider = getProvider(resource.scheme()))
-            return provider->stat(resource, out);
-        return false;
-    }
-
-    bool readFile(const foundation::URI &resource, QByteArray &out) const override
-    {
-        if (auto *provider = getProvider(resource.scheme()))
-        {
-            foundation::CancellationTokenSource token;
-            return provider->readFile(resource, token.token(), out);
-        }
-        return false;
-    }
-
-    foundation::Event<FileChangesEvent> onDidFilesChange() const override { return m_changes.event(); }
-
-    // 对位基准 watch(resource, options)：按 scheme 转给 provider。
-    std::unique_ptr<base::IDisposable> watch(const foundation::URI &resource, const IWatchOptions &options) override
-    {
-        if (auto *provider = getProvider(resource.scheme()))
-            return provider->watch(resource, options);
-        return base::toDisposable([] {});
-    }
-
-private:
-    DiskFileSystemProvider m_diskProvider; // 默认 file: provider（对位基准 DiskFileSystemProvider）
-    QHash<QString, IFileSystemProvider *> m_providers;
-    mutable foundation::Emitter<FileChangesEvent> m_changes;
-    // 对位基准 fileService.ts:66-79 的事件桥句柄。外部 provider（如 dataset:）暂无 watch
-    // 消费者，只桥接内置 file: provider，登记为 C++ 承载差异。
-    std::unique_ptr<base::IDisposable> m_diskSubscription;
-};
-
-// 对位基准 createDecorator<IFileService>('fileService')（files.ts）。
-inline constexpr instantiation::ServiceIdentifier<IFileService> kFileService{"fileService"};
 
 } // namespace nextpilot::plotscope::files

@@ -64,7 +64,6 @@ class CommandPalette
 # --- 类名：贡献类与产品自有承载（VSCode 对应贡献用别的类名或直接内联）---
 class AccessibilityStatusContribution
 class Action2Registration
-class AutoSaveController
 class BreadcrumbItem
 class BreadcrumbSeparator
 class BreadcrumbsPickerWidget
@@ -74,7 +73,6 @@ class JavaScriptDocumentSymbolProvider
 class PythonDocumentSymbolProvider
 class EditorMenuDelegate
 class FileActionsContribution
-class MarkersStatusContribution
 class NativeProviderContribution
 class RibbonMenuGroup
 class RibbonMenuItem
