@@ -5,7 +5,7 @@ minimal 1:1 铁律此前有几道机器契约（arch-guard 的 include 边界、
 的依赖矩阵、workbench-guard 的壳行数、doc-drift 的已删类型与文档引用），它们都不校验
 「目录与源文件名是否和基准同名同层」「类名与命令 id 是否沿用基准原名」——于是自造目录
 （`workbench/browser/dialogs`、`base/browser/ui/themeIcon`）、自造名词（`workbench 里
-没有的类名`、`theme.set` 这种命令 id）能静默长出来，事后只能靠人眼看。这道守卫补的就是
+没有的类名`、`theme.set` 这类命令 id）能静默长出来，事后只能靠人眼看。这道守卫补的就是
 这两个洞。
 
 判据（三档，方向相反）：
@@ -71,6 +71,10 @@ RE_CMD_NAMESPACE = re.compile(r"^[a-z][A-Za-z0-9-]*$")
 RE_COMMAND_CONTEXT = re.compile(
     r"executeCommand|registerCommand|CommandId|commandId|COMMAND_ID|command:|menuId|MenuId|registerAction",
     re.IGNORECASE,
+)
+# 注册/执行调用点：允许 QStringLiteral( 包裹、允许换行，只取命令位置上的第一个字面量。
+RE_CMD_CALL = re.compile(
+    r'(?:register|execute)\w*(?:Command|Action|MenuId)\w*\(\s*(?:QStringLiteral\(\s*)?"([^"\\\n]{3,120})"'
 )
 CXX_KEYWORDS = {
     "if",
@@ -330,6 +334,12 @@ def scan_symbols() -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
                     value = literal.group(1)
                     if RE_CMD_SHAPE.match(value):
                         commands.append((value, rel))
+        # 注册点会把 id 折到下一行（registerCommand( 换行后写 id），逐行扫会漏；
+        # 整文本只认「调用括号后的第一个字面量」，不会把同行后面的 provider 串当成命令。
+        for match in RE_CMD_CALL.finditer(text):
+            value = match.group(1)
+            if RE_CMD_SHAPE.match(value):
+                commands.append((value, rel))
     return names, commands
 
 

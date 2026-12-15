@@ -308,8 +308,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
 
     // 视图页 · 外观组：切换主题(0)
     add(QStringLiteral("app.action.toggleTheme"), QStringLiteral("切换主题"),
-        QStringLiteral("ribbon.group.view.appearance"), QStringLiteral("theme.toggle"), QStringLiteral("theme_toggle"),
-        QStringLiteral("Ctrl+T"), 0, owner);
+        QStringLiteral("ribbon.group.view.appearance"), QStringLiteral("workbench.action.toggleLightDarkThemes"),
+        QStringLiteral("theme_toggle"), QStringLiteral("Ctrl+T"), 0, owner);
 
     // 文件页 · 导出组：保存布局(0)。导出设置/导出数据由业务扩展贡献。
     // Ctrl+S 已归 workbench.action.files.save（保存当前编辑器）；布局保存只留 ribbon 入口。

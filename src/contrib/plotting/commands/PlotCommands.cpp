@@ -449,7 +449,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
     // 编辑器页签条右侧的 ＋（[W23b]）：壳只负责按钮，开新文档由贡献实现。这里无条件新开
     // 一份空绘图（不看当前激活页——"新建"语义就是再要一个文档，与 VSCode 标签栏 ＋ 同）。
     if (auto reg = commands.registerCommand(
-            QStringLiteral("workbench.action.newUntitledEditor"),
+            QStringLiteral("workbench.action.files.newUntitledFile"),
             [untitledSequence](const instantiation::ServicesAccessor &services, const QVariantMap &) {
                 if (auto *editors = services.get(workbench::Extensions::EditorService))
                 {

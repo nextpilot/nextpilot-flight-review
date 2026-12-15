@@ -101,9 +101,10 @@ TEST_CASE("test workbench startup")
     CHECK(environment->extensionsDir() == kExtensionsRoot);
 
     QString commandError;
-    const bool commandOk = window->invokeCommand(QStringLiteral("theme.toggle"), &commandError);
+    const bool commandOk =
+        window->invokeCommand(QStringLiteral("workbench.action.toggleLightDarkThemes"), &commandError);
     if (!commandOk)
-        fprintf(stderr, "[FAIL] invokeCommand theme.toggle: %s\n", qPrintable(commandError));
+        fprintf(stderr, "[FAIL] invokeCommand workbench.action.toggleLightDarkThemes: %s\n", qPrintable(commandError));
     CHECK(commandOk);
 
     // 阶段3（对位 VSCode 基准 Action2）：registerAction2 注册的命令 run(accessor) 经

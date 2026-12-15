@@ -339,7 +339,7 @@ static void testCommandRegistryContract()
     CHECK(registry.commandPresentations().size() == 1);
 
     CommandPresentation other;
-    other.id = QStringLiteral("theme.toggle");
+    other.id = QStringLiteral("workbench.action.toggleLightDarkThemes");
     other.title = QStringLiteral("切换主题");
     other.provider = QStringLiteral("app.shell");
     CHECK(registry.addCommandPresentation(other));

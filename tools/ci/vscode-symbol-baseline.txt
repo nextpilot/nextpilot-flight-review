@@ -10,18 +10,11 @@
 #   cmd <命令 id>           逐条命令 id 存量；带「待归位」含义，能改就改
 #   cmd-namespace <首段>    产品自有命令命名空间，长期有效（该首段下的 id 只校验形状）
 #
-# 当前登记：类名 58 条、命令 id 3 条（均待归位）、自有命名空间 2 个。
+# 当前登记：类名 57 条、命令 id 0 条、自有命名空间 2 个。
 
 # --- 命令命名空间：产品自有，VSCode 无此命名空间 ---
 cmd-namespace plot
 cmd-namespace ribbon
-
-# --- 命令 id：语义在基准里有对应命令，名字没沿用，待归位 ---
-# VSCode 侧对应 workbench.action.selectTheme / workbench.action.toggleLightDarkThemes
-cmd theme.set
-cmd theme.toggle
-# VSCode 侧对应 workbench.action.files.newUntitledFile
-cmd workbench.action.newUntitledEditor
 
 # --- 类名：Scintilla 编辑器承载（VSCode 用 Monaco，无对位类）---
 class ScintillaEditorContribution

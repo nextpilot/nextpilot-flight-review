@@ -376,7 +376,7 @@ void EditorPart::ensureNewTabButtonsNow()
 {
     // 页签右边的「＋」新建编辑器按钮：owner 明确要求的自建增强（方便新建）。
     // VSCode 1.148 默认无此按钮（新建入口在标签页列表末尾），故不属对位项，按自建
-    // 增强如实登记，不伪装成基准行为。点击交给组合根注入的 handler（newUntitledEditor）。
+    // 增强如实登记，不伪装成基准行为。点击交给组合根注入的 handler（newUntitledFile）。
     for (auto &group : m_groups)
     {
         ads::CDockAreaWidget *area = group.area.data();

@@ -41,8 +41,8 @@ class DatatypesRegistry; // 文件图标 datatype 兜底层（contributes.dataty
 //   · **不认识第三方**：WorkbenchThemeService 只产出 token/色/QSS 并发 themeChanged；
 //     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（ARCHITECTURE §7：
 //     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
-//   · **走命令**：theme.set / theme.toggle / theme.get 由 Workbench 注册命令，
-//     与 CLI/脚本同一条命令路径；本类只提供纯操作。
+//   · **走命令**：workbench.action.selectTheme / workbench.action.toggleLightDarkThemes
+//     由 Workbench 注册命令，与 CLI/脚本同一条命令路径；本类只提供纯操作。
 class WorkbenchThemeService final : public QObject,
                                     public IWorkbenchThemeService,
                                     public nextpilot::plotscope::theme::IColorTheme

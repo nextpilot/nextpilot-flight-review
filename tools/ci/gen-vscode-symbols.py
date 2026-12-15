@@ -47,9 +47,11 @@ RE_DECLS = (
 RE_CMD_REGISTER = re.compile(r"register\w*(?:Command|Action)\w*\(\s*['\"]([^'\"]+)['\"]")
 RE_CMD_ID_FIELD = re.compile(r"\bid:\s*['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]")
 RE_CMD_CONST = re.compile(
-    r"^\s*(?:export\s+)?const\s+[\w$]*(?:ID|ID_\w*|COMMAND\w*|CMD\w*)\s*(?::[^=]+)?=\s*['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]"
+    r"^\s*(?:export\s+)?const\s+[\w$]*(?:ID|ID_\w*|COMMAND\w*|CMD\w*|CommandI[Dd])\s*(?::[^=]+)?=\s*['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]"
 )
 RE_CMD_MENU_REF = re.compile(r"\bcommand:\s*['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]")
+# 对象字面量里“名字: '点分 id'”的写法，VSCode 常用来列命令 id（如 FIND_IDS）。
+RE_CMD_OBJ_PROP = re.compile(r"^\s*(?:readonly\s+)?[\w$]+\s*:\s*['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]\s*,?\s*$")
 RE_ANY_DOTTED = re.compile(r"['\"]([a-z][\w-]*(?:\.[\w-]+)+)['\"]")
 COMMANDISH_FILE = re.compile(r"(?:Commands|Actions|Action)\.ts$")
 
@@ -86,7 +88,7 @@ def main() -> int:
                 match = regex.match(line)
                 if match:
                     symbols.add((kind, match.group(1)))
-            for regex in (RE_CMD_REGISTER, RE_CMD_CONST, RE_CMD_MENU_REF):
+            for regex in (RE_CMD_REGISTER, RE_CMD_CONST, RE_CMD_MENU_REF, RE_CMD_OBJ_PROP):
                 for match in regex.finditer(line):
                     commands.add(match.group(1))
             if commandish:

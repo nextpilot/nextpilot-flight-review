@@ -718,9 +718,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.editor = std::make_unique<EditorPart>();
     // 编辑器页签条右侧的 ＋（owner 要求的自建增强，方便新建；基准默认无此按钮）：
     // 壳只画按钮，开新文档的命令由贡献实现，组合根把点击翻译成
-    // workbench.action.newUntitledEditor。
+    // workbench.action.files.newUntitledFile。
     m_parts.editor->setNewEditorHandler(
-        [this]() { (void)executeCommand(QStringLiteral("workbench.action.newUntitledEditor")); });
+        [this]() { (void)executeCommand(QStringLiteral("workbench.action.files.newUntitledFile")); });
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
     m_parts.editor->setSplitEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });
@@ -1009,17 +1009,19 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         // 工作台不再持有跨画布色表，也不经任何"token 读回服务"重推。
     });
     m_theme->applyCurrent(); // 把 settings 里的初始值落到全局 QSS 与 ribbon
-    commands::commandsRegistry().registerCommand(QStringLiteral("theme.set"), [this](const QVariantMap &args) {
-        const QString name = args.value(QStringLiteral("theme"), QStringLiteral("light")).toString();
-        m_theme->setTheme(name == QStringLiteral("dark") ? theme::ColorScheme::DARK : theme::ColorScheme::LIGHT);
-        return QVariant(m_theme->currentName());
-    });
-    commands::commandsRegistry().registerCommand(QStringLiteral("theme.toggle"), [this](const QVariantMap &) {
-        m_theme->toggle();
-        return QVariant(m_theme->currentName());
-    });
+    // 主题命令沿用基准 id（themes.contribution.ts:405 / :786）：selectTheme 按名选主题，
+    // toggleLightDarkThemes 在明暗之间切换。读当前主题走 service，不设命令。
     commands::commandsRegistry().registerCommand(
-        QStringLiteral("theme.get"), [this](const QVariantMap &) { return QVariant(m_theme->currentName()); });
+        QStringLiteral("workbench.action.selectTheme"), [this](const QVariantMap &args) {
+            const QString name = args.value(QStringLiteral("theme"), QStringLiteral("light")).toString();
+            m_theme->setTheme(name == QStringLiteral("dark") ? theme::ColorScheme::DARK : theme::ColorScheme::LIGHT);
+            return QVariant(m_theme->currentName());
+        });
+    commands::commandsRegistry().registerCommand(QStringLiteral("workbench.action.toggleLightDarkThemes"),
+                                                 [this](const QVariantMap &) {
+                                                     m_theme->toggle();
+                                                     return QVariant(m_theme->currentName());
+                                                 });
 
     // 2.2) 「文件 → 设置」= 工作台内置 Settings editor 页签（非模态对话框）。
     //   直接走基准命令 workbench.action.openSettings（由 PreferencesActionsContribution 注册真实 handler），

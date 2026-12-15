@@ -228,7 +228,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 - 保存契约（对位 VSCode `EditorInput.save` / `IEditorService.save`）：保存语义归 `EditorInput`（`save()` / `saveAs(ref)` / `isDirty()` / `setDirtyCallback` 对位 `onDidChangeDirty`），provider 只负责创建，不再承担保存。Ctrl+S 由 `workbench.action.files.save` 命令层取 `activeGroup.activeEditor`，经 `IEditorService.save(input)` 转发到 `input.save()`（对位 `fileCommands.ts::saveSelectedEditors`），换任何编辑器后端都不丢保存。
 - 保存通知：输入 `save()` 成功后经 `addSaveListener`（仓内通知口，已登记为无 VSCode 对位例外，见 §3）通知同资源所有视图清保存点；视图自保存时经 `savedCallback` 把内容对齐回共享模型并清脏；`dirtyCallback` 只负责报脏。
 - 页签脏角标（对位 VSCode `multiEditorTabsControl.ts` 给 dirty tab 加圆点）：`EditorInput::onDidChangeDirty`（对位基准 `onDidChangeDirty: Event<boolean>`，多订阅、各返回 disposable）为脏态事件源；`EditorPart` 在打开输入时订阅——变脏/变干净都在该输入的页签标题尾追加/去掉可见圆点 `●`，并把脏态转发进所属组模型（`EditorGroupModel::notifyEditorDirty` → `EditorDirty` 事件），页签关闭时 dispose 订阅。ADS tab 无独立 dirty 槽（第三方底座），圆点附在标题文本上，属承载形态差异；`titles()`/`currentTitle()` 读回时剥离圆点，不污染 contextKey/快速访问标题。打开前已脏的输入（崩溃恢复回填）在订阅建立后立即读一次 `isDirty()` 补齐角标。
-- 页签栏「＋」新建按钮（**owner 明确要求的自建增强，非 VSCode 对位项**）：VSCode 1.148 默认不在固定操作区放新建按钮（新建入口在标签页列表末尾），此按钮为方便新建文档而保留。**位置按 owner 纠正：紧跟最后一个页签右边**（`ps.editor.newTabButton`，图标 `plus.svg`，由 `EditorPart::ensureNewTabButtonsNow` 插到 `indexOf(tabBar)+1`）；拆分/更多（`titleBarActions`）留在最右侧固定操作区。ADS 在事件循环里重建 titleBar layout 会清掉同步插入的按钮，故补插延迟到事件循环末尾并幂等执行。点击经组合根执行 `workbench.action.newUntitledEditor`，开一份 `untitled:` 绘图文档。不得再以"基准无此按钮"为由删除或改回死接线——这是经 owner 裁决保留的功能，不是待对齐偏差。
+- 页签栏「＋」新建按钮（**owner 明确要求的自建增强，非 VSCode 对位项**）：VSCode 1.148 默认不在固定操作区放新建按钮（新建入口在标签页列表末尾），此按钮为方便新建文档而保留。**位置按 owner 纠正：紧跟最后一个页签右边**（`ps.editor.newTabButton`，图标 `plus.svg`，由 `EditorPart::ensureNewTabButtonsNow` 插到 `indexOf(tabBar)+1`）；拆分/更多（`titleBarActions`）留在最右侧固定操作区。ADS 在事件循环里重建 titleBar layout 会清掉同步插入的按钮，故补插延迟到事件循环末尾并幂等执行。点击经组合根执行 `workbench.action.files.newUntitledFile`，开一份 `untitled:` 绘图文档。不得再以"基准无此按钮"为由删除或改回死接线——这是经 owner 裁决保留的功能，不是待对齐偏差。
 - 同步细节：模型随每次内容变化即时更新，视图间对齐按 150ms 防抖；对齐只替换不同的中段，保留其余视图的选区（anchor/position）与撤销栈（对位 VSCode「多视图共享模型、各自视图态独立」）。
 - 范围外：画布（`plot.workspace` / `plot.instrument`）的多实例**接入**另立卡——壳侧口子已就绪，缺的是业务 provider 实现 `createInput`/`createView`（画布文档状态要先从面板组件抽成模型）。
 
@@ -552,26 +552,26 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 ### 19.1 为什么需要这道门禁
 
-§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）、`theme.set` 这类自造命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
+§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）、`theme.set`（本轮已归位 `workbench.action.selectTheme`）这类自造命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
 
 ### 19.2 门禁怎么判
 
 `tools/ci/check-vscode-alignment.py` 用 vendored 基准清单比对 `src/minimal` 下每棵与基准同名的顶层子树（当前 `base`、`code`、`editor`、`platform`、`workbench`），两个方向分开处置：
 
-| 方向             | 判据                                            | 处置                                                                     |
-| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
-| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件 | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`  |
-| 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断               |
-| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                                     |
-| 本仓自造类名     | 基准符号清单里没有同名类/接口/常量              | **FAIL**：改用基准原名，或登记 `class <名字>`                            |
-| 本仓自造命令 id  | 基准命令集没有，首段也不是登记过的自有命名空间  | **FAIL**：改用基准同名命令，或登记 `cmd` / `cmd-namespace`               |
-| 本仓自造函数名   | 基准里没有同名函数                              | **WARN** 聚合（`--list-symbols` 出明细），`--strict-functions` 可升 FAIL |
+| 方向             | 判据                                                               | 处置                                                                     |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件                    | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`  |
+| 基准有、本仓缺   | 迁移未完成                                                         | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断               |
+| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                                             | **FAIL**：不能靠新建顶层目录绕过比对                                     |
+| 本仓自造类名     | 基准符号清单里没有同名类/接口/常量                                 | **FAIL**：改用基准原名，或登记 `class <名字>`                            |
+| 本仓自造命令 id  | 基准命令集没有，首段也不是登记过的自有命名空间（注册点含跨行写法） | **FAIL**：改用基准同名命令，或登记 `cmd` / `cmd-namespace`               |
+| 本仓自造函数名   | 基准里没有同名函数                                                 | **WARN** 聚合（`--list-symbols` 出明细），`--strict-functions` 可升 FAIL |
 
 基准清单 `tools/ci/vscode-tree-1.148.0.txt` 是 `src/vs` 全量路径（14138 条，源提交 `661626d0`），只有路径、不含 VSCode 源码，CI 无需 clone VSCode；升级基准时整文件重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
 
-名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4226 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 常量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
+名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 70 条（目录 15 + 文件 55），对应「基准缺 7601 个源文件」；名字基线 60 条（类名 57 + 命令 id 3）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 70 条（目录 15 + 文件 55），对应「基准缺 7601 个源文件」；名字基线 57 条（类名 57 + 命令 id 0）。
 
 ### 19.3 存量台账（70 条）
 
@@ -592,9 +592,9 @@ A 类里已经能直接落地的几组（先做，不碰逻辑）：
 
 B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 条）：VSCode 用 Monaco 单引擎、把命令与视图写在同一个 `.ts` 里，本仓按 C++ 编译单元拆开，改名改不出对位物，需要重构才有意义。C 类只有三条（`fileDialogService` 的 common 落位、`codeEditor` 的服务落位、`ps_native_abi`），是结构选择，不是错。
 
-### 19.4 名字台账（60 条）
+### 19.4 名字台账（57 条）
 
-**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 57 个类名 + 3 条命令 + 2 个自有命名空间：
+**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 57 个类名 + 0 条命令 + 2 个自有命名空间：
 
 | 类                            | 条数 | 含义                                                               |
 | ----------------------------- | ---- | ------------------------------------------------------------------ |
@@ -603,13 +603,8 @@ B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 
 | 取消 / 生命周期 / 主题辅助    | 5    | 基准里只有函数级或接口级对位物（`CancelledToken`、`NoneToken`）    |
 | 接口实现类（基准只有 `IXxx`） | 6    | `ClipboardService`、`EnvironmentService`、`LifecycleService` 等    |
 | 贡献类与产品自有承载          | 19   | `RibbonMenuGroup`、`AutoSaveController`、`SettingsEditorWidget` 等 |
-| 命令 id（待归位）             | 3    | 见下                                                               |
 | 自有命令命名空间              | 2    | `plot`、`ribbon`：VSCode 无此命名空间，长期有效                    |
 
-三条待归位的命令 id，语义在基准里都有对应命令，只是名字没沿用：
-
-- `theme.set` → `workbench.action.selectTheme`
-- `theme.toggle` → `workbench.action.toggleLightDarkThemes`
-- `workbench.action.newUntitledEditor` → `workbench.action.files.newUntitledFile`
+命令 id 已全部归位基准原名：`workbench.action.selectTheme`、`workbench.action.toggleLightDarkThemes`、`workbench.action.files.newUntitledFile`。原先的 `theme.get` 基准无对位命令、仓库内无调用者，已删除。
 
 函数名侧默认只 WARN（当前 63 个）：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账。要收紧时跑 `--strict-functions`，它会把这些名字升成 FAIL，再按需登记。

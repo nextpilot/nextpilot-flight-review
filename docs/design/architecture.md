@@ -1142,21 +1142,21 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 **组成部分**（c6 起纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
 
-| 部件                                        | 职责                                                                                                              | 关键约束                                                                                                                |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `uischema::ThemeTokens`                     | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                         | 十六进制色值**只在色表出现一次**                                                                                        |
-| `ThemeService`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `theme.set/toggle/get`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
-| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                  | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
-| `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题               | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
+| 部件                                        | 职责                                                                                                                                                | 关键约束                                                                                                                |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `uischema::ThemeTokens`                     | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                                                           | 十六进制色值**只在色表出现一次**                                                                                        |
+| `ThemeService`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `workbench.action.selectTheme` / `toggleLightDarkThemes`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
+| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                                                    | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
+| `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题                                                 | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
 
 **四条设计判据**（都是踩过坑或守住红线的结果）：
 
 1. **三通道一起换肤，缺一不可**。只设 QSS 会漏掉自绘画布与 SARibbon 内部控件；
    必须 `Fusion style + 全局 palette + 全局 QSS` 三管齐下，再给 SARibbon 单独设
    token QSS（它自绘、全局 QSS 压不住）。实测反例：只设 QSS 时画布与 ribbon 保持浅色。
-2. **主题走意图，且是系统级**。`theme.set/toggle/get` 由 GUI 装配期创建的 ThemeService
-   以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `commandId`，点击/脚本/回放
-   同一条路径。headless 无此 handler，收到 `theme.*` 诚实报"无处理器"——主题是纯展示态，
+2. **主题走意图，且是系统级**。`workbench.action.selectTheme` / `toggleLightDarkThemes` 由 GUI 装配期创建的
+   ThemeService 以 `@system/theme` 注册（不经模块初始化期）；按钮只声明 `commandId`，点击/脚本/回放
+   同一条路径。headless 无此 handler，收到主题命令诚实报"无处理器"——主题是纯展示态，
    不该在无界面的 CLI 里造假实现。
 3. **生命周期归工作台**。ThemeService 的 QObject parent 是 `MainWindow`（工作台内装配），与系统级
    handler 同生共死；`themeChanged` 信号驱动 ribbon 换肤，主题状态写入 `app/theme`（SettingsStore，

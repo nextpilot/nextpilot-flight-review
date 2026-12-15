@@ -173,7 +173,7 @@ TEST_CASE("ribbon.commandKeepsPage")
     REQUIRE(ribbon->setRibbonPage(QString::fromLatin1(kViewPage)));
 
     QString error;
-    const bool ok = window.invokeCommand(QStringLiteral("theme.toggle"), &error);
+    const bool ok = window.invokeCommand(QStringLiteral("workbench.action.toggleLightDarkThemes"), &error);
     REQUIRE(ok);
 
     CHECK(ribbon->currentRibbonPageArea() == QString::fromLatin1(kViewPage));
