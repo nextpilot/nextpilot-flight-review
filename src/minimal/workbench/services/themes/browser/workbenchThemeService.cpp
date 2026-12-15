@@ -5,7 +5,7 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
-#include "editor/common/services/languageService.h" // ILanguageService 文件图标 languageIds 兜底层
+#include "editor/common/services/languageService.h"                      // ILanguageService 文件图标 languageIds 兜底层
 #include "workbench/services/extensions/common/extensionContributions.h" // DatatypesRegistry 文件图标 datatype 兜底层
 
 #include <QApplication>
