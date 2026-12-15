@@ -35,7 +35,7 @@ add_library(ps_workbench_theme OBJECT
     ../services/themes/common/themeExtensionPoints.h
     # 文件类型图标资源下沉到 theme 层（P1-5 依赖倒置）：fileIconFor 在本库消费，
     # qrc 必须同库，headless 只链 theme 服务时资源才可用。
-    ../services/themes/browser/resources/filetypeIcons.qrc
+    media/filetypeIcons.qrc
 )
 target_include_directories(ps_workbench_theme PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../services/themes/browser
@@ -205,7 +205,7 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/debug/browser/repl.cpp
     ../contrib/debug/browser/repl.h
     # --- 资源 ---
-    resources/icons.qrc
+    media/icons.qrc
 )
 target_include_directories(ps_workbench_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

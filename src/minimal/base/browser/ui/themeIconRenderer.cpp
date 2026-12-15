@@ -1,4 +1,4 @@
-#include "base/browser/ui/themeIcon/themeIconRenderer.h"
+#include "base/browser/ui/themeIconRenderer.h"
 
 #include <QFile>
 #include <QImage>

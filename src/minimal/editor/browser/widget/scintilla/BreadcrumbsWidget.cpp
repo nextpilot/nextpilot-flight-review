@@ -1,6 +1,6 @@
 #include "BreadcrumbsWidget.h"
 
-#include "base/browser/ui/themeIcon/themeIconRenderer.h"
+#include "base/browser/ui/themeIconRenderer.h"
 #include "base/common/themables.h"
 #include "platform/theme/common/themeService.h"
 

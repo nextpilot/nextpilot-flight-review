@@ -1,0 +1,157 @@
+<RCC>
+  <!-- 图标资源：外壳（Layout）把动作的 icon 字段解析成这里的 QIcon。 -->
+  <qresource prefix="/icons">
+    <!-- 应用图标（标题栏左上角，对位 VSCode 窗口图标 / SARibbon titleIconWidget）。
+         官方 logo packaging/linux/plotscope.png，非 codicon、不参与主题着色。 -->
+    <file alias="appicon.png">appicon.png</file>
+    <file alias="plot_refresh.svg">plot_refresh.svg</file>
+    <!-- codicon 资源（microsoft/vscode-codicons 官方 SVG，MIT；@ src/icons 同名文件）-->
+    <file alias="new-file.svg">new-file.svg</file>
+    <file alias="new-folder.svg">new-folder.svg</file>
+    <file alias="refresh.svg">refresh.svg</file>
+    <file alias="collapse-all.svg">collapse-all.svg</file>
+    <file alias="folder.svg">folder.svg</file>
+    <file alias="folder-opened.svg">folder-opened.svg</file>
+    <file alias="chart_timeseries.svg">chart_timeseries.svg</file>
+    <file alias="chart_xy.svg">chart_xy.svg</file>
+    <file alias="chart_scatter.svg">chart_scatter.svg</file>
+    <file alias="chart_traj3d.svg">chart_traj3d.svg</file>
+    <file alias="chart_map.svg">chart_map.svg</file>
+    <file alias="chart_bar.svg">chart_bar.svg</file>
+    <file alias="chart_histogram.svg">chart_histogram.svg</file>
+    <file alias="chart_fft.svg">chart_fft.svg</file>
+    <file alias="chart_surface3d.svg">chart_surface3d.svg</file>
+    <file alias="chart_horizon.svg">chart_horizon.svg</file>
+    <file alias="chart_compass.svg">chart_compass.svg</file>
+    <file alias="chart_gauge.svg">chart_gauge.svg</file>
+    <file alias="data_table.svg">data_table.svg</file>
+    <file alias="view_panel.svg">view_panel.svg</file>
+    <file alias="layoutSidebarRight.svg">layoutSidebarRight.svg</file>
+    <!-- Layout Controls：左栏显隐（对位 VSCode Codicon.layoutSidebarLeft） -->
+    <file alias="layoutSidebarLeft.svg">layoutSidebarLeft.svg</file>
+    <!-- Layout Controls：隐藏态（对位 VSCode Codicon.layoutSidebarLeftOff 等 *-off 变体） -->
+    <file alias="layoutSidebarLeftOff.svg">layoutSidebarLeftOff.svg</file>
+    <file alias="layoutSidebarRightOff.svg">layoutSidebarRightOff.svg</file>
+    <file alias="panelOff.svg">panelOff.svg</file>
+    <!-- Layout Controls：配置布局（对位 VSCode Codicon.layout / Configure Layout） -->
+    <file alias="layoutConfigure.svg">layoutConfigure.svg</file>
+    <!-- Customize Layout QuickPick 行图标：对位 @vscode/codicons 0.0.36 原始 SVG
+         （layoutActions.ts registerIcon 映射：activity-bar-left/right、statusBar、
+         arrowUp、circle、screenFull、target、eye/eye-closed、discard、close） -->
+    <file alias="eye.svg">eye.svg</file>
+    <file alias="eyeClosed.svg">eyeClosed.svg</file>
+    <file alias="discard.svg">discard.svg</file>
+    <file alias="arrowUp.svg">arrowUp.svg</file>
+    <file alias="circle.svg">circle.svg</file>
+    <file alias="screenFull.svg">screenFull.svg</file>
+    <file alias="target.svg">target.svg</file>
+    <file alias="layoutStatusbar.svg">layoutStatusbar.svg</file>
+    <file alias="layoutActivitybarLeft.svg">layoutActivitybarLeft.svg</file>
+    <file alias="layoutActivitybarRight.svg">layoutActivitybarRight.svg</file>
+    <!-- 编辑器标签栏右侧：拆分（splitHorizontal）/ 更多（ellipsis），对位 VSCode codicon -->
+    <file alias="editorSplit.svg">editorSplit.svg</file>
+    <file alias="ellipsis.svg">ellipsis.svg</file>
+    <file alias="file_save.svg">file_save.svg</file>
+    <file alias="file_open.svg">file_open.svg</file>
+    <file alias="record.svg">record.svg</file>
+    <file alias="theme_toggle.svg">theme_toggle.svg</file>
+    <file alias="search.svg">search.svg</file>
+    <file alias="settings.svg">settings.svg</file>
+    <!-- 空组水印字标：基准 `letterpress-light.svg` / `letterpress-dark.svg` 两套，
+         几何取自官方应用标识，仅底色与网格色随主题走（高对比两套不产出，见 theme.h 裁剪）。 -->
+    <file alias="letterpress-light.svg">letterpress-light.svg</file>
+    <file alias="letterpress-dark.svg">letterpress-dark.svg</file>
+    <!-- 水印条目图标：对位 Codicon.listSelection / Codicon.goToFile（显示所有命令、转到文件）。 -->
+    <file alias="listSelection.svg">listSelection.svg</file>
+    <file alias="goToFile.svg">goToFile.svg</file>
+    <file alias="info.svg">info.svg</file>
+    <file alias="trash.svg">trash.svg</file>
+    <file alias="box.svg">box.svg</file>
+    <file alias="hand.svg">hand.svg</file>
+    <file alias="play.svg">play.svg</file>
+    <file alias="pause.svg">pause.svg</file>
+    <file alias="loop.svg">loop.svg</file>
+    <file alias="replay.svg">replay.svg</file>
+    <file alias="step_fwd.svg">step_fwd.svg</file>
+    <file alias="panel.svg">panel.svg</file>
+    <file alias="import.svg">import.svg</file>
+    <file alias="export.svg">export.svg</file>
+    <file alias="export_cfg.svg">export_cfg.svg</file>
+    <file alias="screenshot.svg">screenshot.svg</file>
+    <file alias="open.svg">open.svg</file>
+    <file alias="history.svg">history.svg</file>
+    <file alias="reset.svg">reset.svg</file>
+    <file alias="export_data.svg">export_data.svg</file>
+    <file alias="datasource.svg">datasource.svg</file>
+    <file alias="newpage.svg">newpage.svg</file>
+    <file alias="grid.svg">grid.svg</file>
+    <file alias="plus.svg">plus.svg</file>
+    <file alias="legend.svg">legend.svg</file>
+    <file alias="zoom_in.svg">zoom_in.svg</file>
+    <file alias="zoom_out.svg">zoom_out.svg</file>
+    <file alias="fit.svg">fit.svg</file>
+    <file alias="check.svg">check.svg</file>
+    <file alias="maximize.svg">maximize.svg</file>
+    <file alias="close.svg">close.svg</file>
+    <file alias="bookmark.svg">bookmark.svg</file>
+    <file alias="ab.svg">ab.svg</file>
+    <file alias="marker.svg">marker.svg</file>
+    <file alias="ruler.svg">ruler.svg</file>
+    <file alias="grid_lines.svg">grid_lines.svg</file>
+    <!-- 用户报缺图标 / 语义重复后的补齐：调试步进、数据集、网格模板、坐标轴、撤销、缩放步进、截图与保存布局 -->
+    <file alias="debug_stepover.svg">debug_stepover.svg</file>
+    <file alias="debug_stepinto.svg">debug_stepinto.svg</file>
+    <file alias="debug_stepout.svg">debug_stepout.svg</file>
+    <file alias="debug_stop.svg">debug_stop.svg</file>
+    <file alias="debug_breakpoint.svg">debug_breakpoint.svg</file>
+    <file alias="debug_continue.svg">debug_continue.svg</file>
+    <file alias="dataset_add.svg">dataset_add.svg</file>
+    <file alias="dataset_list.svg">dataset_list.svg</file>
+    <file alias="grid_pick.svg">grid_pick.svg</file>
+    <file alias="page_close.svg">page_close.svg</file>
+    <file alias="axes_add.svg">axes_add.svg</file>
+    <file alias="axes_remove.svg">axes_remove.svg</file>
+    <file alias="undo.svg">undo.svg</file>
+    <file alias="undo_view.svg">undo_view.svg</file>
+    <file alias="screenshot_plot.svg">screenshot_plot.svg</file>
+    <file alias="layout_save.svg">layout_save.svg</file>
+    <file alias="folder_open.svg">folder_open.svg</file>
+    <!-- 面板页签图标：同一停靠区并列多个面板时区分身份 -->
+    <file alias="script.svg">script.svg</file>
+    <file alias="terminal.svg">terminal.svg</file>
+    <file alias="script_debug.svg">script_debug.svg</file>
+    <file alias="property.svg">property.svg</file>
+    <file alias="can_bus.svg">can_bus.svg</file>
+    <!-- 底部面板条图标（输出 / 问题 / 调试控制台） -->
+    <file alias="output.svg">output.svg</file>
+    <file alias="problems.svg">problems.svg</file>
+    <file alias="debug_console.svg">debug_console.svg</file>
+    <!-- 通知中心状态栏项（codicon bell / bell-dot 本仓 SVG 特例，见 themeIconRenderer.h） -->
+    <file alias="bell.svg">bell.svg</file>
+    <file alias="bell-dot.svg">bell-dot.svg</file>
+    <!-- 文件类型图标已下沉到 theme 层 resources/icons.qrc（对位 WorkbenchThemeService::fileIconFor
+         的消费层，headless 链 theme 服务时资源同样可用），见 P1-5 依赖倒置整改。 -->
+    <!-- 面包屑符号图标：VSCode 官方 vscode-codicons 的 symbol-* 字形，单色蒙版按主题着色。 -->
+    <file alias="symbolModule.svg">symbolModule.svg</file>
+    <file alias="symbolFile.svg">symbolFile.svg</file>
+    <file alias="symbolClass.svg">symbolClass.svg</file>
+    <file alias="symbolMethod.svg">symbolMethod.svg</file>
+    <file alias="symbolProperty.svg">symbolProperty.svg</file>
+    <file alias="symbolField.svg">symbolField.svg</file>
+    <file alias="symbolEnum.svg">symbolEnum.svg</file>
+    <file alias="symbolInterface.svg">symbolInterface.svg</file>
+    <file alias="symbolVariable.svg">symbolVariable.svg</file>
+    <file alias="symbolConstant.svg">symbolConstant.svg</file>
+    <file alias="symbolString.svg">symbolString.svg</file>
+    <file alias="symbolNumeric.svg">symbolNumeric.svg</file>
+    <file alias="symbolBoolean.svg">symbolBoolean.svg</file>
+    <file alias="symbolArray.svg">symbolArray.svg</file>
+    <file alias="symbolKey.svg">symbolKey.svg</file>
+    <file alias="symbolEnumMember.svg">symbolEnumMember.svg</file>
+    <file alias="symbolStructure.svg">symbolStructure.svg</file>
+    <file alias="symbolEvent.svg">symbolEvent.svg</file>
+    <file alias="symbolOperator.svg">symbolOperator.svg</file>
+    <file alias="symbolParameter.svg">symbolParameter.svg</file>
+    <file alias="chevronRight.svg">chevronRight.svg</file>
+  </qresource>
+</RCC>

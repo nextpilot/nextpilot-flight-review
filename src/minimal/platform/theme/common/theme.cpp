@@ -1,7 +1,7 @@
 #include "platform/theme/common/theme.h"
 #include "platform/theme/common/themeService.h"
 
-#include "base/browser/ui/themeIcon/themeIconRenderer.h"
+#include "base/browser/ui/themeIconRenderer.h"
 
 namespace nextpilot::plotscope::workbench {
 namespace {

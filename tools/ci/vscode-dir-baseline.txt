@@ -9,22 +9,14 @@
 #   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
 #   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
 #
-# 现状：72 条（目录 15 + 文件 57），全部是 1:1 审计查出的存量。按三类排：
-#   A 类 35 条 层级/命名错位——基准有明确对位物，纯移动或改名即可归位，先做；
+# 现状：65 条（目录 10 + 文件 55），全部是 1:1 审计查出的存量。按三类排：
+#   A 类 29 条 层级/命名错位——基准有明确对位物，纯移动或改名即可归位，先做；
 #   B 类 34 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
 
 # ==================== A 类：层级 / 命名错位（可机械归位） ====================
 
-# base/browser：ThemeIcon 实体在 platform/theme/common/iconRegistry.ts、通用部分在
-# base/common/themables.ts，都在 base/browser/ui 之外。
-dir  src/minimal/base/browser/ui/themeIcon
-file src/minimal/base/browser/ui/themeIcon/themeIconRenderer
-
-# workbench/browser：VSCode 同级资源目录叫 media/，本仓叫 resources/（含 icons/ 子目录）。
-dir  src/minimal/workbench/browser/resources
-dir  src/minimal/workbench/browser/resources/icons
 # workbench/browser：VSCode 把浏览器侧对话框处理器放在 parts/dialogs/，本仓少 parts 一层；
 # 文件名对位 parts/dialogs/dialogHandler.ts，本仓多了 qt 前缀。
 dir  src/minimal/workbench/browser/dialogs
@@ -45,10 +37,6 @@ file src/minimal/workbench/services/textmodel/common/textModelResolverService
 file src/minimal/workbench/services/history/common/historyService
 # 基准 services/extensions/common/extensions.ts，本仓命名 extensionContributions。
 file src/minimal/workbench/services/extensions/common/extensionContributions
-# 基准 services/themes 下无 resources（图标数据在 *IconThemeData.ts，资源在 media/）。
-dir  src/minimal/workbench/services/themes/browser/resources
-dir  src/minimal/workbench/services/themes/browser/resources/icons
-
 # editor：基准 contrib/ 直接在 editor 下（editor/contrib/），没有 browser/contrib 这一层。
 dir  src/minimal/editor/browser/contrib
 # 基准 editor/contrib/documentSymbols/browser/{documentSymbols,outlineModel}.ts。
@@ -84,6 +72,11 @@ dir  src/minimal/workbench/common/views
 file src/minimal/workbench/contrib/preferences/browser/settingsTreeModel
 
 # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
+
+# base/browser：ThemeIcon 类在 base/common/themables.ts、图标注册表在
+# platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
+# `:/icons/<id>.svg` 烘焙成 QIcon，基准无此渲染件，故不复用 themables（common 层不得依赖 Qt）。
+file src/minimal/base/browser/ui/themeIconRenderer
 
 # base/common：VSCode 用 lifecycle/observable 表达异步引用，无同名类型。
 file src/minimal/base/common/asyncReference

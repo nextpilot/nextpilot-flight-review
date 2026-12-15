@@ -21,7 +21,7 @@ namespace nextpilot::plotscope::workbench {
 
 namespace {
 // 基准把图标内嵌在 text 的 codicon 语法 `$(id)` 里（vs/workbench/services/statusbar/browser/statusbar.ts:147）。Qt 无 codicon 字体，
-// 渲染层按已批准的平台特例（base/browser/ui/themeIcon/themeIconRenderer.h）把 `$(id)` 解析成
+// 渲染层按已批准的平台特例（base/browser/ui/themeIconRenderer.h）把 `$(id)` 解析成
 // :/icons/<id>.svg。纯图标条目（如 bell）为单个 `$(bell)`，混合文案按首段 codicon 取图标。
 // 返回第一个 codicon id；无 codicon 时返回空串，调用方回落为纯文本。
 QString firstCodiconId(const QString &text)

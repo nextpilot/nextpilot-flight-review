@@ -8,8 +8,8 @@ add_library(ps_base_browser STATIC
     ui/actionbar/actionbar.cpp
     ui/actionbar/actionbar.h
     # Qt 适配特例（基准没有对应物）：ThemeIcon 在 VSCode 由 CSS 着色，Qt 侧只能烘焙成 QIcon。
-    ui/themeIcon/themeIconRenderer.cpp
-    ui/themeIcon/themeIconRenderer.h
+    ui/themeIconRenderer.cpp
+    ui/themeIconRenderer.h
 )
 # iconRegistry 归属 platform/theme（对位 vs/platform/theme/common/iconRegistry.ts），
 # 已从 base/browser 移出；空目录 ui/iconRegistry 一并撤销。

@@ -552,7 +552,7 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 ### 19.1 为什么需要这道门禁
 
-§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）、`theme.set`（本轮已归位 `workbench.action.selectTheme`）这类自造命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
+§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`platform/contextview/common`（基准只有 `browser/` 层）、`theme.set`（已归位 `workbench.action.selectTheme`）这类自造目录与命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
 
 ### 19.2 门禁怎么判
 
@@ -571,24 +571,26 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 70 条（目录 15 + 文件 55），对应「基准缺 7601 个源文件」；名字基线 57 条（类名 57 + 命令 id 0）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 65 条（目录 10 + 文件 55），对应「基准缺 7600 个源文件」；名字基线 57 条（类名 57 + 命令 id 0）。
 
-### 19.3 存量台账（70 条）
+### 19.3 存量台账（65 条）
 
 **`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
-| A 层级/命名错位 | 34   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
-| B 承载差异      | 33   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
+| A 层级/命名错位 | 29   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
+| B 承载差异      | 34   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
 A 类里已经能直接落地的几组（先做，不碰逻辑）：
 
-- `workbench/browser/`：`dialogs` → `parts/dialogs`、`resources` → `media`、`watermarkView` → `editorGroupWatermark`。
+- `workbench/browser/`：`dialogs` → `parts/dialogs`、`watermarkView` → `editorGroupWatermark`。（`resources` → `media` 已在 A4 归位）
 - `workbench/services/`：`textmodel` → `textmodelResolver`、`history/common` → `history/browser`、`extensionContributions` → `extensions`。
 - `editor/`：`browser/contrib` → `contrib`、`common/documentSymbols` 与 `common/outlineModel` → `contrib/documentSymbols/browser`、`common/languageService` → `common/services`。
 - `platform/`：`contextview/common` → `contextview/browser`、`menusExtensionPoint` → `workbench/services/actions/common`、`preferencesValidation` → `workbench/services/preferences/common`。
+
+A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——VSCode 由 CSS 着色、基准无此渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 
 B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 条）：VSCode 用 Monaco 单引擎、把命令与视图写在同一个 `.ts` 里，本仓按 C++ 编译单元拆开，改名改不出对位物，需要重构才有意义。C 类只有三条（`fileDialogService` 的 common 落位、`codeEditor` 的服务落位、`ps_native_abi`），是结构选择，不是错。
 

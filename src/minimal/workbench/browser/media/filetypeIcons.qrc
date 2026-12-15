@@ -1,0 +1,64 @@
+<RCC>
+  <!-- 文件类型图标（Seti 主题矢量重绘 light/dark）：对位 VSCode fileIconTheme + setResource。
+       归 theme 层消费 WorkbenchThemeService::fileIconFor，headless 链 theme 服务时资源同样可用。 -->
+  <qresource prefix="/icons">
+    <file alias="filetype_c_dark.svg">filetype_c_dark.svg</file>
+    <file alias="filetype_c_light.svg">filetype_c_light.svg</file>
+    <file alias="filetype_config_dark.svg">filetype_config_dark.svg</file>
+    <file alias="filetype_config_light.svg">filetype_config_light.svg</file>
+    <file alias="filetype_cpp_dark.svg">filetype_cpp_dark.svg</file>
+    <file alias="filetype_cpp_light.svg">filetype_cpp_light.svg</file>
+    <file alias="filetype_css_dark.svg">filetype_css_dark.svg</file>
+    <file alias="filetype_css_light.svg">filetype_css_light.svg</file>
+    <file alias="filetype_db_dark.svg">filetype_db_dark.svg</file>
+    <file alias="filetype_db_light.svg">filetype_db_light.svg</file>
+    <file alias="filetype_default_dark.svg">filetype_default_dark.svg</file>
+    <file alias="filetype_default_light.svg">filetype_default_light.svg</file>
+    <file alias="filetype_docker_dark.svg">filetype_docker_dark.svg</file>
+    <file alias="filetype_docker_light.svg">filetype_docker_light.svg</file>
+    <file alias="filetype_git_dark.svg">filetype_git_dark.svg</file>
+    <file alias="filetype_git_light.svg">filetype_git_light.svg</file>
+    <file alias="filetype_html_dark.svg">filetype_html_dark.svg</file>
+    <file alias="filetype_html_light.svg">filetype_html_light.svg</file>
+    <file alias="filetype_ignored_dark.svg">filetype_ignored_dark.svg</file>
+    <file alias="filetype_ignored_light.svg">filetype_ignored_light.svg</file>
+    <file alias="filetype_image_dark.svg">filetype_image_dark.svg</file>
+    <file alias="filetype_image_light.svg">filetype_image_light.svg</file>
+    <file alias="filetype_info_dark.svg">filetype_info_dark.svg</file>
+    <file alias="filetype_info_light.svg">filetype_info_light.svg</file>
+    <file alias="filetype_java_dark.svg">filetype_java_dark.svg</file>
+    <file alias="filetype_java_light.svg">filetype_java_light.svg</file>
+    <file alias="filetype_javascript_dark.svg">filetype_javascript_dark.svg</file>
+    <file alias="filetype_javascript_light.svg">filetype_javascript_light.svg</file>
+    <file alias="filetype_json_dark.svg">filetype_json_dark.svg</file>
+    <file alias="filetype_json_light.svg">filetype_json_light.svg</file>
+    <file alias="filetype_license_dark.svg">filetype_license_dark.svg</file>
+    <file alias="filetype_license_light.svg">filetype_license_light.svg</file>
+    <file alias="filetype_lua_dark.svg">filetype_lua_dark.svg</file>
+    <file alias="filetype_lua_light.svg">filetype_lua_light.svg</file>
+    <file alias="filetype_makefile_dark.svg">filetype_makefile_dark.svg</file>
+    <file alias="filetype_makefile_light.svg">filetype_makefile_light.svg</file>
+    <file alias="filetype_markdown_dark.svg">filetype_markdown_dark.svg</file>
+    <file alias="filetype_markdown_light.svg">filetype_markdown_light.svg</file>
+    <file alias="filetype_powershell_dark.svg">filetype_powershell_dark.svg</file>
+    <file alias="filetype_powershell_light.svg">filetype_powershell_light.svg</file>
+    <file alias="filetype_python_dark.svg">filetype_python_dark.svg</file>
+    <file alias="filetype_python_light.svg">filetype_python_light.svg</file>
+    <file alias="filetype_rust_dark.svg">filetype_rust_dark.svg</file>
+    <file alias="filetype_rust_light.svg">filetype_rust_light.svg</file>
+    <file alias="filetype_shell_dark.svg">filetype_shell_dark.svg</file>
+    <file alias="filetype_shell_light.svg">filetype_shell_light.svg</file>
+    <file alias="filetype_svg_dark.svg">filetype_svg_dark.svg</file>
+    <file alias="filetype_svg_light.svg">filetype_svg_light.svg</file>
+    <file alias="filetype_typescript_dark.svg">filetype_typescript_dark.svg</file>
+    <file alias="filetype_typescript_light.svg">filetype_typescript_light.svg</file>
+    <file alias="filetype_windows_dark.svg">filetype_windows_dark.svg</file>
+    <file alias="filetype_windows_light.svg">filetype_windows_light.svg</file>
+    <file alias="filetype_xml_dark.svg">filetype_xml_dark.svg</file>
+    <file alias="filetype_xml_light.svg">filetype_xml_light.svg</file>
+    <file alias="filetype_yml_dark.svg">filetype_yml_dark.svg</file>
+    <file alias="filetype_yml_light.svg">filetype_yml_light.svg</file>
+    <file alias="filetype_zip_dark.svg">filetype_zip_dark.svg</file>
+    <file alias="filetype_zip_light.svg">filetype_zip_light.svg</file>
+  </qresource>
+</RCC>

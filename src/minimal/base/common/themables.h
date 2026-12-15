@@ -2,7 +2,7 @@
 
 // 对位 VSCode `vs/base/common/themables.ts`：主题色/主题图标的纯数据类型与纯函数。
 // 这里只放数据与判定，不做任何渲染 —— 渲染在浏览器层（见
-// base/browser/ui/themeIcon/themeIconRenderer.h，Qt 适配特例）。
+// base/browser/ui/themeIconRenderer.h，Qt 适配特例）。
 
 #include <QString>
 

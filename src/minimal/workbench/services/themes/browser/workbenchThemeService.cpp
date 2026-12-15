@@ -1,5 +1,5 @@
 #include "workbenchThemeService.h"
-#include "base/browser/ui/themeIcon/themeIconRenderer.h"
+#include "base/browser/ui/themeIconRenderer.h"
 #include "platform/theme/common/theme.h"
 #include "platform/theme/common/colorUtils.h"
 
@@ -220,7 +220,7 @@ QColor WorkbenchThemeService::themeColor(const QString &token)
 QIcon WorkbenchThemeService::iconFor(const nextpilot::plotscope::base::ThemeIcon &icon)
 {
     // 基准里颜色由 CSS 变量解析；Qt 侧在这里把 `ThemeIcon.color` 解成实色再交给渲染件
-    // （渲染件是已批准的 Qt 适配特例，见 base/browser/ui/themeIcon/themeIconRenderer.h）。
+    // （渲染件是已批准的 Qt 适配特例，见 base/browser/ui/themeIconRenderer.h）。
     const QString token = icon.color ? icon.color->id : QStringLiteral("foreground");
     return nextpilot::plotscope::base::renderThemeIcon(icon, themeColor(token));
 }
