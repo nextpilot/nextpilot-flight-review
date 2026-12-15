@@ -378,17 +378,17 @@ TEST_CASE("editor core: text/positionToOffset 位置↔偏移")
     const PositionOffsetTransformer t(QStringLiteral("abc\r\ndef\nghi"));
 
     // 3 行（CRLF 折行、LF 折行）：行内偏移表
-    CHECK(t.getOffset(Position(1, 1)) == 0);
-    CHECK(t.getOffset(Position(1, 4)) == 3); // 行1 长 3
-    CHECK(t.getOffset(Position(2, 1)) == 5); // \r\n 之后
-    CHECK(t.getOffset(Position(2, 2)) == 6);
-    CHECK(t.getOffset(Position(3, 1)) == 9); // \n 之后
-    CHECK(t.getOffset(Position(3, 2)) == 10);
+    CHECK(t.getOffset(Position{1, 1}) == 0);
+    CHECK(t.getOffset(Position{1, 4}) == 3); // 行1 长 3
+    CHECK(t.getOffset(Position{2, 1}) == 5); // \r\n 之后
+    CHECK(t.getOffset(Position{2, 2}) == 6);
+    CHECK(t.getOffset(Position{3, 1}) == 9); // \n 之后
+    CHECK(t.getOffset(Position{3, 2}) == 10);
 
     // 对位 positionToOffsetImpl.ts:139 getPosition（反向）
-    CHECK(t.getPosition(0).equals(Position(1, 1)));
-    CHECK(t.getPosition(5).equals(Position(2, 1)));
-    CHECK(t.getPosition(10).equals(Position(3, 2)));
+    CHECK(t.getPosition(0).equals(Position{1, 1}));
+    CHECK(t.getPosition(5).equals(Position{2, 1}));
+    CHECK(t.getPosition(10).equals(Position{3, 2}));
 
     // 对位 positionToOffsetImpl.ts:155 getLineLength / :150 textLength
     CHECK(t.getLineLength(1) == 3);
@@ -397,9 +397,9 @@ TEST_CASE("editor core: text/positionToOffset 位置↔偏移")
     CHECK(t.textLength().columnCount == 3);
 
     // 对位 positionToOffsetImpl.ts:120 _validatePosition：越界钳制
-    CHECK(t.getOffset(Position(0, 0)) == 0);   // 行 <1 → (1,1)
-    CHECK(t.getOffset(Position(99, 1)) == 12); // 行越界 → 末行末（(4,4)：9+3=12）
-    CHECK(t.getOffset(Position(1, 99)) == 3);  // 列越界 → 行尾+1
+    CHECK(t.getOffset(Position{0, 0}) == 0);   // 行 <1 → (1,1)
+    CHECK(t.getOffset(Position{99, 1}) == 12); // 行越界 → 末行末（(4,4)：9+3=12）
+    CHECK(t.getOffset(Position{1, 99}) == 3);  // 列越界 → 行尾+1
 }
 
 TEST_CASE("editor core: text/abstractText 文本抽象")
@@ -424,7 +424,7 @@ TEST_CASE("editor core: text/abstractText 文本抽象")
     CHECK(s.getLineLength(2) == 5);
 
     // 对位 abstractText.ts:19 endPositionExclusive / :23 lineRange
-    CHECK(s.endPositionExclusive().equals(Position(2, 6)));
+    CHECK(s.endPositionExclusive().equals(Position{2, 6}));
     CHECK(s.lineRange().equals(LineRange(1, 3)));
 
     // 对位 abstractText.ts:61 equals
@@ -451,7 +451,7 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
     // 对位 textEdit.ts:28 delete_ / :32 insert
     CHECK(TextEdit::delete_(Range(2, 1, 2, 3)).applyToString(QStringLiteral("ab\ncde\nf")) ==
           QStringLiteral("ab\ne\nf"));
-    CHECK(TextEdit::insert(Position(1, 2), QStringLiteral("Z")).applyToString(QStringLiteral("abc")) ==
+    CHECK(TextEdit::insert(Position{1, 2}, QStringLiteral("Z")).applyToString(QStringLiteral("abc")) ==
           QStringLiteral("aZbc"));
 
     // 对位 textEdit.ts:50 normalize：合并相触、移除空
@@ -465,15 +465,15 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
     // 对位 textEdit.ts:63 mapPosition：替换 [1,3,1,6)->"abc"（原文 "123456" → "12abc456"）
     const TextEdit mapEdit = TextEdit::replace(Range(1, 3, 1, 6), QStringLiteral("abc"));
     // 位置 (1,4)、(1,5) 在替换区内部 → 扩为替换后区间 Range(1,3,1,6)
-    const std::variant<Position, Range> mapped = mapEdit.mapPosition(Position(1, 4));
+    const std::variant<Position, Range> mapped = mapEdit.mapPosition(Position{1, 4});
     const Range r = std::get<Range>(mapped);
     CHECK(r.equalsRange(Range(1, 3, 1, 6)));
     // 位置 (1,6) 恰为替换终点 → 平移到新文本 "abc" 之后 (1,6)
-    const Position pEnd = std::get<Position>(mapEdit.mapPosition(Position(1, 6)));
-    CHECK(pEnd.equals(Position(1, 6)));
+    const Position pEnd = std::get<Position>(mapEdit.mapPosition(Position{1, 6}));
+    CHECK(pEnd.equals(Position{1, 6}));
     // 位置 (1,7) 在替换区之后 → 列平移 +（3-3）= 0（等长换 3 字符）
-    const Position pAfter = std::get<Position>(mapEdit.mapPosition(Position(1, 7)));
-    CHECK(pAfter.equals(Position(1, 7)));
+    const Position pAfter = std::get<Position>(mapEdit.mapPosition(Position{1, 7}));
+    CHECK(pAfter.equals(Position{1, 7}));
 
     // 对位 textEdit.ts:157 inverse / :162 getNewRanges
     const StringText doc(QStringLiteral("abcdefghij"));
@@ -517,7 +517,7 @@ TEST_CASE("editor core: edits/textEdit 文本编辑")
     CHECK(op.range.equalsRange(Range(1, 1, 1, 2)));
     CHECK(op.text.has_value() && *op.text == QStringLiteral("a"));
 
-    const ISingleEditOperation insOp = EditOperation::insert(Position(1, 1), QStringLiteral("x"));
+    const ISingleEditOperation insOp = EditOperation::insert(Position{1, 1}, QStringLiteral("x"));
     CHECK(insOp.forceMoveMarkers.has_value() && *insOp.forceMoveMarkers);
     const ISingleEditOperation delOp = EditOperation::delete_(Range(1, 1, 1, 2));
     CHECK_FALSE(delOp.text.has_value());
@@ -585,7 +585,7 @@ TEST_CASE("editor core: edits/lineEdit 行编辑")
 
     // 对位 lineEdit.ts:347 toSingleEdit（行编辑 ↔ 偏移编辑）
     const StringReplacement sr = lr.toSingleEdit(at);
-    // getOffset(Position(2,4)) = 4+3 = 7（替换 "one\ntwo"，末行 '\n' 保留）
+    // getOffset(Position{2,4}) = 4+3 = 7（替换 "one\ntwo"，末行 '\n' 保留）
     CHECK(sr.replaceRange.equals(OffsetRange(0, 7)));
     CHECK(sr.newText == QStringLiteral("ONE\nTWO"));
 

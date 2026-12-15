@@ -58,14 +58,14 @@ public:
         std::vector<QString> newLines = foundation::strings::splitLines(edit.text);
         int startLineNumber = edit.range.startLineNumber;
         const QString survivingFirstLineText = initialValue.getValueOfRange(
-            Range::fromPositions(Position(edit.range.startLineNumber, 1), edit.range.getStartPosition()));
+            Range::fromPositions(Position{edit.range.startLineNumber, 1}, edit.range.getStartPosition()));
         newLines[0] = survivingFirstLineText + newLines[0];
 
         int endLineNumberEx = edit.range.endLineNumber + 1;
         const int editEndLineNumberMaxColumn =
             initialValue.getTransformer().getLineLength(edit.range.endLineNumber) + 1;
         const QString survivingEndLineText = initialValue.getValueOfRange(Range::fromPositions(
-            edit.range.getEndPosition(), Position(edit.range.endLineNumber, editEndLineNumberMaxColumn)));
+            edit.range.getEndPosition(), Position{edit.range.endLineNumber, editEndLineNumberMaxColumn}));
         newLines[newLines.size() - 1] = newLines[newLines.size() - 1] + survivingEndLineText;
 
         // Replacing [startLineNumber, endLineNumberEx) with newLines would be correct, however it might not be minimal.
@@ -115,17 +115,17 @@ public:
                 {
                     const int startLineNumber = lineRange.startLineNumber - 1;
                     const int startColumn = initialValue.getTransformer().getLineLength(startLineNumber) + 1;
-                    startPos = Position(startLineNumber, startColumn);
+                    startPos = Position{startLineNumber, startColumn};
                 }
                 else
                 {
                     // Delete everything.
                     // In terms of lines, this would end up with 0 lines.
                     // However, a string has always 1 line (which can be empty).
-                    startPos = Position(1, 1);
+                    startPos = Position{1, 1};
                 }
 
-                const Position lastPosition = textLen.addToPosition(Position(1, 1));
+                const Position lastPosition = textLen.addToPosition(Position{1, 1});
                 return TextReplacement(Range::fromPositions(startPos, lastPosition), QString());
             }
             else
@@ -160,7 +160,7 @@ public:
                     text += l + QLatin1Char('\n');
                 }
             }
-            return TextReplacement(Range::fromPositions(Position(endLineNumber, column)), text);
+            return TextReplacement(Range::fromPositions(Position{endLineNumber, column}), text);
         }
         else
         {

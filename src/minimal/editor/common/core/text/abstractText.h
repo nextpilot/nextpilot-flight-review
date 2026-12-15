@@ -34,7 +34,7 @@ public:
     virtual TextLength length() const = 0;
 
     // 对位 get endPositionExclusive（abstractText.ts:19）。
-    Position endPositionExclusive() const { return length().addToPosition(Position(1, 1)); }
+    Position endPositionExclusive() const { return length().addToPosition(Position{1, 1}); }
 
     // 对位 get lineRange（abstractText.ts:23）。
     LineRange lineRange() const { return length().toLineRange(); }

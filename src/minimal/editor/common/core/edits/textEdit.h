@@ -312,8 +312,8 @@ public:
             if (position.isBefore(end))
             {
                 const Position startPos =
-                    Position(start.lineNumber + lineDelta,
-                             start.column + ((start.lineNumber + lineDelta == curLine) ? columnDeltaInCurLine : 0));
+                    Position{start.lineNumber + lineDelta,
+                             start.column + ((start.lineNumber + lineDelta == curLine) ? columnDeltaInCurLine : 0)};
                 const Position endPos = len.addToPosition(startPos);
                 return rangeFromPositions(startPos, endPos);
             }
@@ -343,8 +343,8 @@ public:
             curLine = end.lineNumber + lineDelta;
         }
 
-        return Position(position.lineNumber + lineDelta,
-                        position.column + ((position.lineNumber + lineDelta == curLine) ? columnDeltaInCurLine : 0));
+        return Position{position.lineNumber + lineDelta,
+                        position.column + ((position.lineNumber + lineDelta == curLine) ? columnDeltaInCurLine : 0)};
     }
 
     // 对位 mapRange(range)（textEdit.ts:104）。
@@ -374,7 +374,7 @@ public:
     QString apply(const AbstractText &text) const
     {
         QString result;
-        Position lastEditEnd = Position(1, 1);
+        Position lastEditEnd = Position{1, 1};
         for (const TextReplacement &replacement : replacements)
         {
             const Range editRange = replacement.range;
@@ -427,9 +427,9 @@ public:
         {
             const TextLength textLength = TextLength::ofText(replacement.text);
             const Position newRangeStart =
-                Position(replacement.range.startLineNumber + lineOffset,
+                Position{replacement.range.startLineNumber + lineOffset,
                          replacement.range.startColumn +
-                             ((replacement.range.startLineNumber == previousEditEndLineNumber) ? columnOffset : 0));
+                             ((replacement.range.startLineNumber == previousEditEndLineNumber) ? columnOffset : 0)};
             const Range newRange = textLength.createRange(newRangeStart);
             newRanges.push_back(newRange);
             lineOffset = newRange.endLineNumber - replacement.range.endLineNumber;
@@ -1015,7 +1015,7 @@ public:
 
             // Get text before the edit
             const Range beforeRange =
-                Range::fromPositions(Position(std::max(1, r.range.startLineNumber - 1), 1), r.range.getStartPosition());
+                Range::fromPositions(Position{std::max(1, r.range.startLineNumber - 1), 1}, r.range.getStartPosition());
             QString beforeText = text.getValueOfRange(beforeRange);
             if (beforeText.size() > maxLength)
             {
@@ -1024,7 +1024,7 @@ public:
 
             // Get text after the edit
             const Range afterRange =
-                Range::fromPositions(r.range.getEndPosition(), Position(r.range.endLineNumber + 1, 1));
+                Range::fromPositions(r.range.getEndPosition(), Position{r.range.endLineNumber + 1, 1});
             QString afterText = text.getValueOfRange(afterRange);
             if (afterText.size() > maxLength)
             {

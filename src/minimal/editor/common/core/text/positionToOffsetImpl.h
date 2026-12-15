@@ -85,7 +85,7 @@ public:
         const int idx = foundation::findLastIdxMonotonous(starts, [offset](const int &v) { return v <= offset; });
         const int lineNumber = idx + 1;
         const int column = offset - starts[static_cast<size_t>(idx)] + 1;
-        return Position(lineNumber, column);
+        return Position{lineNumber, column};
     }
 
     // 对位 getTextLength(offsetRange)（positionToOffsetImpl.ts:146）。
@@ -160,22 +160,22 @@ private:
     {
         if (position.lineNumber < 1)
         {
-            return Position(1, 1);
+            return Position{1, 1};
         }
         const int lineCount = textLength().lineCount + 1;
         if (position.lineNumber > lineCount)
         {
             const int lineLength = getLineLength(lineCount);
-            return Position(lineCount, lineLength + 1);
+            return Position{lineCount, lineLength + 1};
         }
         if (position.column < 1)
         {
-            return Position(position.lineNumber, 1);
+            return Position{position.lineNumber, 1};
         }
         const int lineLength = getLineLength(position.lineNumber);
         if (position.column - 1 > lineLength)
         {
-            return Position(position.lineNumber, lineLength + 1);
+            return Position{position.lineNumber, lineLength + 1};
         }
         return position;
     }
