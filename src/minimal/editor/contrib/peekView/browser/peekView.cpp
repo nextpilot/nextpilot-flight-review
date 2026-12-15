@@ -178,7 +178,10 @@ PeekViewWidget::PeekViewWidget(scintillaeditor::ScintillaEditorWidget *editor, c
     }
 
     // 对位 :122-124 `e.openedPeekWidgets.set(get() + 1)`（载体差异 4）。
+    // 基准 openedPeekWidgets 是 editor 对象上的字段（随 editor 生死）；C++ 以 static
+    // map 承载，须挂 editor destroyed 清条目，否则析构后地址复用会读到幻影计数。
     ++openedPeekWidgetsMap()[editor];
+    QObject::connect(editor, &QObject::destroyed, editor, [editor]() { openedPeekWidgetsMap().remove(editor); });
 }
 
 PeekViewWidget::~PeekViewWidget()
