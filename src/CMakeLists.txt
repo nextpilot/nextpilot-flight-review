@@ -338,6 +338,7 @@ add_subdirectory(minimal/code)
 if(TARGET ps_contrib_scripting)
     add_executable(plotscope
         ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-main/main.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-main/app.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-main/windowsConsole.cpp)
     # 应用身份 = 产品名，决定 settings.json 落盘目录（%LOCALAPPDATA%\plotscope）。
     target_compile_definitions(plotscope PRIVATE

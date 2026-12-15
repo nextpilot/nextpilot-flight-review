@@ -57,6 +57,9 @@ if(PS_BUILD_MINIMAL)
         # 产品入口：对位 VSCode src/vs/code/electron-main/main.ts（进程入口 = 产品身份 +
         # 命令行 + 事件循环 + 冒烟判据）；控制台路由是同层的进程级装置。
         electron-main/main.cpp
+        # 应用本体（对位 vs/code/electron-main/app.ts 的 CodeApplication）：CLI 子命令分派、
+        # 建 Workbench、--mcp/--shot/驱动挂载、退出码归并。入口壳只做早期分诊。
+        electron-main/app.cpp
         electron-main/windowsConsole.cpp)
 
     # 应用身份 = 配置目录名（AppConfigLocation）。开发壳与产品目标分开命名，
