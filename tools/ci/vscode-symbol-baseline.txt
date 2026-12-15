@@ -27,7 +27,6 @@ cmd workbench.action.newUntitledEditor
 class ScintillaEditorContribution
 class ScintillaEditorProvider
 class ScintillaEditorWidget
-class ScintillaFindWidget
 class ScintillaMinimap
 class ScintillaTextModel
 class ScintillaTextSnapshot

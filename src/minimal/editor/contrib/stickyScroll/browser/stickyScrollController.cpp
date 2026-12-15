@@ -1,7 +1,7 @@
 #include "stickyScrollController.h"
 
 #include "stickyScrollProvider.h"
-#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
 #include "ScintillaEditorWidget.h"
 #include "editor/common/outlineModel.h"

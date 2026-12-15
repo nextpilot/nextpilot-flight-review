@@ -32,8 +32,8 @@ add_library(ps_editor_scintilla OBJECT
     ${_editor_find_dir}/findWidget.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
     ${_scintilla_widget_dir}/ScintillaMinimap.h
-    ${_editor_sticky_dir}/StickyScrollWidget.cpp
-    ${_editor_sticky_dir}/StickyScrollWidget.h
+    ${_editor_sticky_dir}/stickyScrollWidget.cpp
+    ${_editor_sticky_dir}/stickyScrollWidget.h
     ${_scintilla_widget_dir}/ScintillaLexerFactory.cpp
     ${_scintilla_widget_dir}/ScintillaLexerFactory.h
     ${_scintilla_widget_dir}/ScintillaTextModel.cpp

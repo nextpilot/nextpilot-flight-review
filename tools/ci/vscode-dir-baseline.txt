@@ -58,8 +58,6 @@ file src/minimal/editor/common/outlineModel
 file src/minimal/editor/common/languageService
 # 基准 editor/contrib/codelens/browser/codelens.ts，本仓命名 codeLensModel。
 file src/minimal/editor/common/codeLensModel
-# 基准 editor/contrib/stickyScroll/browser/stickyScrollWidget.ts。
-file src/minimal/editor/browser/widget/scintilla/StickyScrollWidget
 # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts（不在 editor 子树）。
 file src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget
 # 基准 workbench/browser/parts/editor/breadcrumbsModel.ts（在 workbench 层）。
@@ -99,7 +97,6 @@ dir  src/minimal/editor/browser/widget/scintilla
 file src/minimal/editor/browser/contrib/scintilla/ScintillaEditorContribution
 file src/minimal/editor/browser/contrib/scintilla/ScintillaEditorProvider
 file src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget
-file src/minimal/editor/browser/widget/scintilla/ScintillaFindWidget
 file src/minimal/editor/browser/widget/scintilla/ScintillaLexerFactory
 file src/minimal/editor/browser/widget/scintilla/ScintillaMinimap
 file src/minimal/editor/browser/widget/scintilla/ScintillaTextModel

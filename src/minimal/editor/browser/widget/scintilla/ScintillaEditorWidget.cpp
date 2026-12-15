@@ -7,7 +7,7 @@
 #include "ScintillaMinimap.h"
 #include "ScintillaTextModel.h"
 #include "ScintillaViewModel.h"
-#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 #include "editor/browser/widget/codeEditor/codeEditorContributions.h"
 #include "editor/contrib/codelens/browser/codelensController.h"
 #include "editor/contrib/folding/browser/folding.h"

@@ -6,7 +6,7 @@
 #include <QString>
 
 #include "editor/common/editorCommon.h"
-#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
 namespace nextpilot::plotscope::workbench {
 class IConfigurationService;

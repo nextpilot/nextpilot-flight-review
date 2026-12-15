@@ -571,16 +571,16 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4226 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 常量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 72 条（目录 15 + 文件 57），对应「基准缺 7619 个源文件」；名字基线 61 条（类名 58 + 命令 id 3）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 70 条（目录 15 + 文件 55），对应「基准缺 7601 个源文件」；名字基线 60 条（类名 57 + 命令 id 3）。
 
-### 19.3 存量台账（72 条）
+### 19.3 存量台账（70 条）
 
 **`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
-| A 层级/命名错位 | 35   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
-| B 承载差异      | 34   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
+| A 层级/命名错位 | 34   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
+| B 承载差异      | 33   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
 A 类里已经能直接落地的几组（先做，不碰逻辑）：
@@ -592,13 +592,13 @@ A 类里已经能直接落地的几组（先做，不碰逻辑）：
 
 B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 条）：VSCode 用 Monaco 单引擎、把命令与视图写在同一个 `.ts` 里，本仓按 C++ 编译单元拆开，改名改不出对位物，需要重构才有意义。C 类只有三条（`fileDialogService` 的 common 落位、`codeEditor` 的服务落位、`ps_native_abi`），是结构选择，不是错。
 
-### 19.4 名字台账（61 条）
+### 19.4 名字台账（60 条）
 
-**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 58 个类名 + 3 条命令 + 2 个自有命名空间：
+**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 57 个类名 + 3 条命令 + 2 个自有命名空间：
 
 | 类                            | 条数 | 含义                                                               |
 | ----------------------------- | ---- | ------------------------------------------------------------------ |
-| Scintilla 编辑器承载          | 11   | VSCode 用 Monaco，`ScintillaEditorWidget` 这一族没有对位类         |
+| Scintilla 编辑器承载          | 10   | VSCode 用 Monaco，`ScintillaEditorWidget` 这一族没有对位类         |
 | Qt / 视图控件承载             | 17   | VSCode 用 DOM 控件；`QtDialogHandler`、`ExplorerTreeView` 等       |
 | 取消 / 生命周期 / 主题辅助    | 5    | 基准里只有函数级或接口级对位物（`CancelledToken`、`NoneToken`）    |
 | 接口实现类（基准只有 `IXxx`） | 6    | `ClipboardService`、`EnvironmentService`、`LifecycleService` 等    |
@@ -612,4 +612,4 @@ B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 
 - `theme.toggle` → `workbench.action.toggleLightDarkThemes`
 - `workbench.action.newUntitledEditor` → `workbench.action.files.newUntitledFile`
 
-函数名侧默认只 WARN（当前 60 个）：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账。要收紧时跑 `--strict-functions`，它会把这些名字升成 FAIL，再按需登记。
+函数名侧默认只 WARN（当前 63 个）：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账。要收紧时跑 `--strict-functions`，它会把这些名字升成 FAIL，再按需登记。
