@@ -127,8 +127,7 @@ class OpenLinkAction final : public EditorAction
 {
 public:
     OpenLinkAction() : EditorAction({QStringLiteral("editor.action.openLink"), QStringLiteral("Open Link")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         // 对位 :539-553 run：贡献实例 getLinkOccurrence（选区末端）→ 打开。
         LinkDetector *detector = LinkDetector::get(editor);

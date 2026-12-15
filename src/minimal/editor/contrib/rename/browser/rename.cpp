@@ -35,8 +35,8 @@ bool applyRenameEdits(ScintillaEditorWidget *editor, const QList<RenameLocation>
     });
     for (const RenameLocation &loc : sorted)
     {
-        const int start = static_cast<int>(
-            editor->positionFromLineColumn(loc.range.startLineNumber, loc.range.startColumn));
+        const int start =
+            static_cast<int>(editor->positionFromLineColumn(loc.range.startLineNumber, loc.range.startColumn));
         const int end = static_cast<int>(editor->positionFromLineColumn(loc.range.endLineNumber, loc.range.endColumn));
         scintillaEdit::replaceRange(editor, start, end, newName.toUtf8());
     }
@@ -119,8 +119,7 @@ class RenameAction final : public EditorAction
 {
 public:
     RenameAction() : EditorAction({QStringLiteral("editor.action.rename"), QStringLiteral("Rename Symbol")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         RenameController *controller = RenameController::get(editor);
         if (!controller)
@@ -156,8 +155,8 @@ class CancelRenameInputCommand final : public EditorCommand
 {
 public:
     CancelRenameInputCommand()
-        : EditorCommand(ICommandOptions{QStringLiteral("cancelRenameInput"), std::function<bool()>(),
-                                        QVariantMap(), QList<ICommandMenuOptions>()})
+        : EditorCommand(ICommandOptions{QStringLiteral("cancelRenameInput"), std::function<bool()>(), QVariantMap(),
+                                        QList<ICommandMenuOptions>()})
     {
     }
     QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
@@ -192,8 +191,8 @@ struct RenameRegistrar
                 auto *editor = EditorCommand::resolveFocusedEditor();
                 if (!editor || !editor->hasModel())
                     return QVariant();
-                if (!args.value(QStringLiteral("uri")).toString().isEmpty()
-                    && args.value(QStringLiteral("uri")).toString() != editor->modelUri())
+                if (!args.value(QStringLiteral("uri")).toString().isEmpty() &&
+                    args.value(QStringLiteral("uri")).toString() != editor->modelUri())
                     return QVariant();
                 RenameController *controller = RenameController::get(editor);
                 if (!controller)
@@ -207,8 +206,8 @@ struct RenameRegistrar
                 auto *editor = EditorCommand::resolveFocusedEditor();
                 if (!editor || !editor->hasModel())
                     return QVariant();
-                if (!args.value(QStringLiteral("uri")).toString().isEmpty()
-                    && args.value(QStringLiteral("uri")).toString() != editor->modelUri())
+                if (!args.value(QStringLiteral("uri")).toString().isEmpty() &&
+                    args.value(QStringLiteral("uri")).toString() != editor->modelUri())
                     return QVariant();
                 RenameController *controller = RenameController::get(editor);
                 if (!controller)

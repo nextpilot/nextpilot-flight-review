@@ -22,12 +22,12 @@ namespace nextpilot::plotscope::editor {
 class AbstractGotoLineQuickAccessProvider : public AbstractEditorNavigationQuickAccessProvider
 {
 public:
-    static constexpr const char *GO_TO_LINE_PREFIX = ":";     // 对位 :24
-    static constexpr const char *GO_TO_OFFSET_PREFIX = "::";  // 对位 :25
+    static constexpr const char *GO_TO_LINE_PREFIX = ":";    // 对位 :24
+    static constexpr const char *GO_TO_OFFSET_PREFIX = "::"; // 对位 :25
 
     explicit AbstractGotoLineQuickAccessProvider(bool useZeroBasedOffset = false)
-        : AbstractEditorNavigationQuickAccessProvider(EditorNavigationQuickAccessOptions{true})
-        , m_useZeroBasedOffset(useZeroBasedOffset)
+        : AbstractEditorNavigationQuickAccessProvider(EditorNavigationQuickAccessOptions{true}),
+          m_useZeroBasedOffset(useZeroBasedOffset)
     {
     }
 

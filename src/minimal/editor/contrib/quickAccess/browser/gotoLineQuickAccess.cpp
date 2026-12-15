@@ -13,8 +13,9 @@ void AbstractGotoLineQuickAccessProvider::toRange(int lineNumber, int column, co
     out.endColumn = out.startColumn;
 }
 
-AbstractGotoLineQuickAccessProvider::ParsedPosition AbstractGotoLineQuickAccessProvider::parsePosition(
-    scintillaeditor::ScintillaEditorWidget *editor, const QString &value) const
+AbstractGotoLineQuickAccessProvider::ParsedPosition
+AbstractGotoLineQuickAccessProvider::parsePosition(scintillaeditor::ScintillaEditorWidget *editor,
+                                                   const QString &value) const
 {
     // 对位 :118-170 parsePosition（逐字语义）。无模型 → 提示语路径。
     ParsedPosition out;
@@ -66,8 +67,8 @@ AbstractGotoLineQuickAccessProvider::ParsedPosition AbstractGotoLineQuickAccessP
     const long maxLine = static_cast<long>(editor->send(SCI_GETLINECOUNT));
     if (line > maxLine)
     {
-        out.label = QStringLiteral("To go beyond line %1, type a line number between 1 and %1.")
-                        .arg(static_cast<int>(maxLine));
+        out.label =
+            QStringLiteral("To go beyond line %1, type a line number between 1 and %1.").arg(static_cast<int>(maxLine));
         line = maxLine;
     }
     out.lineNumber = static_cast<int>(line);

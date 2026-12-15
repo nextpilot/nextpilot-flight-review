@@ -17,9 +17,9 @@ QString buildListText(const ReferencesModel &model)
 {
     QStringList lines;
     for (const OneReference &ref : model.references())
-        lines.append(QStringLiteral("%1:%2:%3")
-                         .arg(ref.uri, QString::number(ref.range.startLineNumber),
-                              QString::number(ref.range.startColumn)));
+        lines.append(
+            QStringLiteral("%1:%2:%3")
+                .arg(ref.uri, QString::number(ref.range.startLineNumber), QString::number(ref.range.startColumn)));
     return lines.join(QLatin1Char('\n'));
 }
 

@@ -72,14 +72,14 @@ bool EditorState::equals(const EditorState &other) const
         return false;
     if ((m_flags & Scroll) != 0 && (m_scrollLeft != other.m_scrollLeft || m_scrollTop != other.m_scrollTop))
         return false;
-    if ((m_flags & Position) != 0
-        && (m_hasPosition != other.m_hasPosition || m_positionLine1 != other.m_positionLine1
-            || m_positionColumn1 != other.m_positionColumn1))
+    if ((m_flags & Position) != 0 &&
+        (m_hasPosition != other.m_hasPosition || m_positionLine1 != other.m_positionLine1 ||
+         m_positionColumn1 != other.m_positionColumn1))
         return false;
-    if ((m_flags & Selection) != 0
-        && (m_hasSelection != other.m_hasSelection || m_selStartLine1 != other.m_selStartLine1
-            || m_selStartColumn1 != other.m_selStartColumn1 || m_selEndLine1 != other.m_selEndLine1
-            || m_selEndColumn1 != other.m_selEndColumn1))
+    if ((m_flags & Selection) != 0 &&
+        (m_hasSelection != other.m_hasSelection || m_selStartLine1 != other.m_selStartLine1 ||
+         m_selStartColumn1 != other.m_selStartColumn1 || m_selEndLine1 != other.m_selEndLine1 ||
+         m_selEndColumn1 != other.m_selEndColumn1))
         return false;
     return true;
 }
@@ -170,8 +170,8 @@ class CancelOperationCommand final : public EditorCommand
 public:
     CancelOperationCommand()
         : EditorCommand(ICommandOptions{QStringLiteral("editor.cancelOperation"),
-                                        /*precondition*/ std::function<bool()>(),
-                                        QVariantMap(), QList<ICommandMenuOptions>()})
+                                        /*precondition*/ std::function<bool()>(), QVariantMap(),
+                                        QList<ICommandMenuOptions>()})
     {
         // 载体差异：基准 precondition ctxCancellableOperation 是动态 context key——本仓以
         // EditorCancellationTokens 记账在 runEditorCommand 内自校验（非空才动作）。

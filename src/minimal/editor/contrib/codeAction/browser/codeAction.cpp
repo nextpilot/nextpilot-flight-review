@@ -78,8 +78,10 @@ bool applyCodeAction(ScintillaEditorWidget *editor, const CodeAction &action)
     });
     for (const TextEdit &edit : sorted)
     {
-        const int start = static_cast<int>(editor->positionFromLineColumn(edit.range.startLineNumber, edit.range.startColumn));
-        const int end = static_cast<int>(editor->positionFromLineColumn(edit.range.endLineNumber, edit.range.endColumn));
+        const int start =
+            static_cast<int>(editor->positionFromLineColumn(edit.range.startLineNumber, edit.range.startColumn));
+        const int end =
+            static_cast<int>(editor->positionFromLineColumn(edit.range.endLineNumber, edit.range.endColumn));
         scintillaEdit::replaceRange(editor, start, end, edit.newText.toUtf8());
     }
     editor->send(SCI_ENDUNDOACTION);

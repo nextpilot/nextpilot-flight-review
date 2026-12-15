@@ -94,9 +94,8 @@ struct TestEditor : Fixture
         editor.applyModelText(text);
         editor.show();
         QApplication::processEvents();
-        editor::EditorCommand::setEditorProvider([this]() -> scintillaeditor::ScintillaEditorWidget * {
-            return &editor;
-        });
+        editor::EditorCommand::setEditorProvider(
+            [this]() -> scintillaeditor::ScintillaEditorWidget * { return &editor; });
     }
     ~TestEditor() { editor::EditorCommand::setEditorProvider({}); }
     QTemporaryDir dir;
@@ -488,12 +487,11 @@ TEST_CASE("editor e1-c2: gotoSymbol（对位 referencesModel + goToCommands 注�
     CHECK((nearest.range.startLineNumber) == (2));
 
     // 15 动作 + 2 symbolNavigation 命令注册面。
-    for (const char *id : {"editor.action.revealDefinition", "editor.action.revealDefinitionAside",
-                           "editor.action.peekDefinition", "editor.action.revealDeclaration",
-                           "editor.action.peekDeclaration", "editor.action.goToTypeDefinition",
-                           "editor.action.peekTypeDefinition", "editor.action.goToImplementation",
-                           "editor.action.peekImplementation", "editor.action.goToReferences",
-                           "editor.action.referenceSearch.trigger"})
+    for (const char *id :
+         {"editor.action.revealDefinition", "editor.action.revealDefinitionAside", "editor.action.peekDefinition",
+          "editor.action.revealDeclaration", "editor.action.peekDeclaration", "editor.action.goToTypeDefinition",
+          "editor.action.peekTypeDefinition", "editor.action.goToImplementation", "editor.action.peekImplementation",
+          "editor.action.goToReferences", "editor.action.referenceSearch.trigger"})
     {
         CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QLatin1String(id)) != nullptr);
     }
@@ -520,24 +518,21 @@ TEST_CASE("editor e1-c2: codeAction（对位 getCodeActions/filtersAction/quickF
     editor::codeActionProviderRegistry().registerProvider(&provider);
 
     // getCodeActions 全量收集（codeAction.ts :100）。
-    const editor::CodeActionSet all = editor::getCodeActions(editor, editor::Range{1, 1, 1, 5},
-                                                             editor::CodeActionTriggerType::Invoke,
-                                                             editor::CodeActionFilter{});
+    const editor::CodeActionSet all = editor::getCodeActions(
+        editor, editor::Range{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, editor::CodeActionFilter{});
     CHECK((all.actions.size()) == (3));
 
     // include 过滤（refactor）。
     editor::CodeActionFilter refactorFilter;
     refactorFilter.include = QStringLiteral("refactor");
-    const editor::CodeActionSet refactors = editor::getCodeActions(editor, editor::Range{1, 1, 1, 5},
-                                                                   editor::CodeActionTriggerType::Invoke,
-                                                                   refactorFilter);
+    const editor::CodeActionSet refactors = editor::getCodeActions(
+        editor, editor::Range{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, refactorFilter);
     CHECK((refactors.actions.size()) == (1));
 
     // 7 命令注册面（codeActionCommands.ts :460-540）。
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.quickFix")) != nullptr);
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.refactor")) != nullptr);
-    CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.sourceAction")) !=
-          nullptr);
+    CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.sourceAction")) != nullptr);
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.organizeImports")) !=
           nullptr);
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.fixAll")) != nullptr);
@@ -580,19 +575,15 @@ TEST_CASE("editor e1-c2: hover（对位 contentHoverComputer + 13 动作注册�
     CHECK(controller->decreaseVerbosity());
 
     // 13 动作注册面（hoverContribution.ts :24-36）。
-    for (const char *id : {editor::hoverActionIds::SHOW_OR_FOCUS_HOVER_ACTION_ID,
-                           editor::hoverActionIds::SHOW_DEFINITION_PREVIEW_HOVER_ACTION_ID,
-                           editor::hoverActionIds::HIDE_HOVER_ACTION_ID,
-                           editor::hoverActionIds::SCROLL_UP_HOVER_ACTION_ID,
-                           editor::hoverActionIds::SCROLL_DOWN_HOVER_ACTION_ID,
-                           editor::hoverActionIds::SCROLL_LEFT_HOVER_ACTION_ID,
-                           editor::hoverActionIds::SCROLL_RIGHT_HOVER_ACTION_ID,
-                           editor::hoverActionIds::PAGE_UP_HOVER_ACTION_ID,
-                           editor::hoverActionIds::PAGE_DOWN_HOVER_ACTION_ID,
-                           editor::hoverActionIds::GO_TO_TOP_HOVER_ACTION_ID,
-                           editor::hoverActionIds::GO_TO_BOTTOM_HOVER_ACTION_ID,
-                           editor::hoverActionIds::INCREASE_HOVER_VERBOSITY_ACTION_ID,
-                           editor::hoverActionIds::DECREASE_HOVER_VERBOSITY_ACTION_ID})
+    for (const char *id :
+         {editor::hoverActionIds::SHOW_OR_FOCUS_HOVER_ACTION_ID,
+          editor::hoverActionIds::SHOW_DEFINITION_PREVIEW_HOVER_ACTION_ID, editor::hoverActionIds::HIDE_HOVER_ACTION_ID,
+          editor::hoverActionIds::SCROLL_UP_HOVER_ACTION_ID, editor::hoverActionIds::SCROLL_DOWN_HOVER_ACTION_ID,
+          editor::hoverActionIds::SCROLL_LEFT_HOVER_ACTION_ID, editor::hoverActionIds::SCROLL_RIGHT_HOVER_ACTION_ID,
+          editor::hoverActionIds::PAGE_UP_HOVER_ACTION_ID, editor::hoverActionIds::PAGE_DOWN_HOVER_ACTION_ID,
+          editor::hoverActionIds::GO_TO_TOP_HOVER_ACTION_ID, editor::hoverActionIds::GO_TO_BOTTOM_HOVER_ACTION_ID,
+          editor::hoverActionIds::INCREASE_HOVER_VERBOSITY_ACTION_ID,
+          editor::hoverActionIds::DECREASE_HOVER_VERBOSITY_ACTION_ID})
     {
         CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QLatin1String(id)) != nullptr);
     }
@@ -653,10 +644,10 @@ TEST_CASE("editor e1-c2: 贡献注册表完整性（对位 codeEditorContributio
     QStringList ids;
     for (const auto &c : contributions)
         ids << c.id;
-    for (const char *expected : {"editor.linkDetector", "editor.contrib.linkedEditing",
-                                 "editor.contrib.renameController", "editor.controller.parameterHints",
-                                 "editor.contrib.referencesController", "editor.contrib.contentHoverController",
-                                 "editor.contrib.suggestController"})
+    for (const char *expected :
+         {"editor.linkDetector", "editor.contrib.linkedEditing", "editor.contrib.renameController",
+          "editor.controller.parameterHints", "editor.contrib.referencesController",
+          "editor.contrib.contentHoverController", "editor.contrib.suggestController"})
     {
         CHECK(ids.contains(QLatin1String(expected)));
     }

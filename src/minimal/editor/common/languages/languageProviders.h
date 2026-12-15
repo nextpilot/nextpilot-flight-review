@@ -35,8 +35,7 @@ namespace nextpilot::plotscope::editor {
 
 // 对位 LanguageFeatureRegistry<T>：有序 provider 表（后注册优先，基准 registry 语义：
 // ordered() 把最后注册的排最前——"the most specific provider wins"）。
-template<typename T>
-class LanguageFeatureRegistry
+template <typename T> class LanguageFeatureRegistry
 {
 public:
     void registerProvider(T *provider) { m_providers.prepend(provider); }
@@ -68,7 +67,7 @@ private:
 struct LocationLink
 {
     QString uri;
-    Range range;              // 目标全范围（对位 targetRange）
+    Range range; // 目标全范围（对位 targetRange）
     Range targetSelectionRange;
     Range originSelectionRange; // 可选（默认空 = 未设置）
     bool hasOriginSelectionRange = false;
@@ -160,7 +159,7 @@ inline LanguageFeatureRegistry<ReferenceProvider> &referenceProviderRegistry()
 struct ILink
 {
     Range range;
-    QString url;    // 对位 URI | string → QString
+    QString url; // 对位 URI | string → QString
     QString tooltip;
     bool hasUrl = false; // 对位 url 可选（resolveLink 延迟解析）
 };
@@ -209,7 +208,8 @@ public:
 
 inline LanguageFeatureRegistry<LinkedEditingRangeProvider> &linkedEditingRangeProviderRegistry()
 {
-    static LanguageFeatureRegistry<LinkedEditingRangeProvider> registry; // NOLINT(bugprone-throwing-static-initialization)
+    static LanguageFeatureRegistry<LinkedEditingRangeProvider>
+        registry; // NOLINT(bugprone-throwing-static-initialization)
     return registry;
 }
 
@@ -315,10 +315,7 @@ public:
     static CodeActionKind RefactorMove() { return CodeActionKind(QStringLiteral("refactor.move")); }
     static CodeActionKind RefactorRewrite() { return CodeActionKind(QStringLiteral("refactor.rewrite")); }
     static CodeActionKind Source() { return CodeActionKind(QStringLiteral("source")); }
-    static CodeActionKind SourceOrganizeImports()
-    {
-        return CodeActionKind(QStringLiteral("source.organizeImports"));
-    }
+    static CodeActionKind SourceOrganizeImports() { return CodeActionKind(QStringLiteral("source.organizeImports")); }
     static CodeActionKind SourceFixAll() { return CodeActionKind(QStringLiteral("source.fixAll")); }
     static CodeActionKind Notebook() { return CodeActionKind(QStringLiteral("notebook")); }
 
@@ -471,7 +468,7 @@ struct CompletionItem
     QString sortText;
     QString filterText;
     QString insertText;
-    Range range; // 默认由 suggest.ts word 区间回填（见 suggest 单元）
+    Range range;           // 默认由 suggest.ts word 区间回填（见 suggest 单元）
     bool hasRange = false; // 载体差异：languages::Range 无空值面 → 显式标志
     bool deprecated = false;
     QStringList tags; // 对位 tags?: ReadonlyArray<CompletionItemTag>

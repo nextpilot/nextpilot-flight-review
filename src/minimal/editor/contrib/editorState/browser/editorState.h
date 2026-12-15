@@ -16,8 +16,8 @@
 //      （对位 editor.cancelOperation ESC 命令路径）+ validate() 轮询等价。
 //   2. ctxCancellableOperation context key → EditorCancellationTokens 内部 bool 记账
 //      （cancellableOperation()），呈现面由状态栏承载（登记 gap）。
-    //   3. modelVersionId：基准 `uri#versionId` 字符串；本仓编辑器无直读版本面——以
-    //      `uri#len:lines:modify` 指纹承载（内容变化必改其一，validate 语义等价）。
+//   3. modelVersionId：基准 `uri#versionId` 字符串；本仓编辑器无直读版本面——以
+//      `uri#len:lines:modify` 指纹承载（内容变化必改其一，validate 语义等价）。
 
 #include "base/common/cancellation.h"
 
@@ -52,7 +52,7 @@ public:
 
 private:
     int m_flags = 0;
-    QString m_modelVersionId;   // 对位 modelVersionId（`uri#versionId`，载体差异 3）
+    QString m_modelVersionId; // 对位 modelVersionId（`uri#versionId`，载体差异 3）
     bool m_hasPosition = false;
     int m_positionLine1 = 0;
     int m_positionColumn1 = 0;

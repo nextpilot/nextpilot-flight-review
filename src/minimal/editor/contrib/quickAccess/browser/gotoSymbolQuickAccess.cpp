@@ -10,15 +10,14 @@ namespace {
 using scintillaeditor::ScintillaEditorWidget;
 
 // 递归展平 DocumentSymbol（基准 doProvideWithEditorSymbols 对 children 递归遍历）。
-void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel,
-             QList<GotoSymbolQuickPickItem> &out)
+void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel, QList<GotoSymbolQuickPickItem> &out)
 {
     for (const DocumentSymbol &symbol : symbols)
     {
-        const QString nextContainer = containerLabel.isEmpty() ? symbol.name
-                                                               : containerLabel + QStringLiteral("::") + symbol.name;
-        out.append(GotoSymbolQuickPickItem{symbol.name, containerLabel, symbol.kind, symbol.range,
-                                           symbol.selectionRange, 0});
+        const QString nextContainer =
+            containerLabel.isEmpty() ? symbol.name : containerLabel + QStringLiteral("::") + symbol.name;
+        out.append(
+            GotoSymbolQuickPickItem{symbol.name, containerLabel, symbol.kind, symbol.range, symbol.selectionRange, 0});
         flatten(symbol.children, nextContainer, out);
     }
 }
@@ -34,8 +33,8 @@ bool AbstractGotoSymbolQuickAccessProvider::filterBySymbolKind(const QString &qu
     return true;
 }
 
-QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(
-    ScintillaEditorWidget *editor, const QString &query) const
+QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(ScintillaEditorWidget *editor,
+                                                                                     const QString &query) const
 {
     QList<GotoSymbolQuickPickItem> out;
     if (!editor || !editor->hasModel())

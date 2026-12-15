@@ -68,8 +68,8 @@ bool ParameterHintsModel::previous()
     // 对位 widget.previous（多签名游标 -1，wrap）。
     if (!m_hasHints || m_hints.signatures.isEmpty())
         return false;
-    m_hints.activeSignature = (m_hints.activeSignature - 1 + static_cast<int>(m_hints.signatures.size()))
-                              % static_cast<int>(m_hints.signatures.size());
+    m_hints.activeSignature = (m_hints.activeSignature - 1 + static_cast<int>(m_hints.signatures.size())) %
+                              static_cast<int>(m_hints.signatures.size());
     return true;
 }
 
@@ -111,8 +111,8 @@ class TriggerParameterHintsAction final : public EditorAction
 {
 public:
     TriggerParameterHintsAction()
-        : EditorAction({QStringLiteral("editor.action.triggerParameterHints"),
-                        QStringLiteral("Trigger Parameter Hints")})
+        : EditorAction(
+              {QStringLiteral("editor.action.triggerParameterHints"), QStringLiteral("Trigger Parameter Hints")})
     {
     }
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
@@ -133,8 +133,7 @@ class ParameterHintsCommandBase : public EditorCommand
 public:
     using EditorCommand::EditorCommand;
     QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor,
-                              const QVariantMap &args) override = 0;
+                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override = 0;
 
 protected:
     // 基准 precondition Context.Visible（parameterHintsVisible）。
@@ -209,9 +208,7 @@ struct ParameterHintsRegistrar
         // BeforeFirstInteraction)。
         registerEditorContribution(
             QString::fromUtf8(ParameterHintsController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new ParameterHintsController(editor);
-            },
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new ParameterHintsController(editor); },
             EditorContributionInstantiation::BeforeFirstInteraction);
         // 对位 provideSignatureHelp.ts :66-95 _executeSignatureHelpProvider（载体：
         // QVariantMap {uri, lineNumber, column, triggerCharacter}，uri 不匹配当前编辑器返回空）。
@@ -221,8 +218,8 @@ struct ParameterHintsRegistrar
                 auto *editor = EditorCommand::resolveFocusedEditor();
                 if (!editor || !editor->hasModel())
                     return QVariant();
-                if (!args.value(QStringLiteral("uri")).toString().isEmpty()
-                    && args.value(QStringLiteral("uri")).toString() != editor->modelUri())
+                if (!args.value(QStringLiteral("uri")).toString().isEmpty() &&
+                    args.value(QStringLiteral("uri")).toString() != editor->modelUri())
                     return QVariant();
                 SignatureHelpContext context;
                 context.triggerKind = SignatureHelpTriggerKind::Invoke;

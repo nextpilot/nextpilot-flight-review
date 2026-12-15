@@ -30,7 +30,6 @@ int manualTriggerAtCurrentPosition(scintillaeditor::ScintillaEditorWidget *edito
 );
 
 // 对位 argsSchema（:22-57）的 QVariantMap 解析（CodeActionCommandArgs.fromUser 同构）。
-void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply,
-                                bool &preferred);
+void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply, bool &preferred);
 
 } // namespace nextpilot::plotscope::editor

@@ -25,20 +25,20 @@ namespace nextpilot::plotscope::editor {
 
 // 对位 getDefinitionsAtPosition（:63）：recursive 语义 = registry 递归链（本仓 registry
 // 无递归提供者面——参数保留，语义登记 gap）。
-QList<LocationLink> getDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                             int column1, bool recursive = false);
+QList<LocationLink> getDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+                                             bool recursive = false);
 // 对位 getDeclarationsAtPosition（:70）。
-QList<LocationLink> getDeclarationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                              int column1, bool recursive = false);
+QList<LocationLink> getDeclarationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+                                              bool recursive = false);
 // 对位 getImplementationsAtPosition（:77）。
-QList<LocationLink> getImplementationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                                 int column1, bool recursive = false);
+QList<LocationLink> getImplementationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+                                                 bool recursive = false);
 // 对位 getTypeDefinitionsAtPosition（:84）。
-QList<LocationLink> getTypeDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                                 int column1, bool recursive = false);
+QList<LocationLink> getTypeDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+                                                 bool recursive = false);
 // 对位 getReferencesAtPosition（:91）：compact = 结果恰两条且不含声明版只剩一条时取后者。
-QList<LocationLink> getReferencesAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                            int column1, bool compact = false, bool recursive = false);
+QList<LocationLink> getReferencesAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+                                            bool compact = false, bool recursive = false);
 // 对位 :110 _sortedAndDeduped：经 ReferencesModel 排序去重返回 links。
 QList<LocationLink> sortedAndDeduped(const QList<LocationLink> &links);
 

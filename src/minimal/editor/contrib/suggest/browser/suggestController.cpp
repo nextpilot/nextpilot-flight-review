@@ -46,8 +46,8 @@ bool SuggestController::acceptSelectedSuggestion()
     const Range &r = item.range;
     const int start = static_cast<int>(m_editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
     const int end = static_cast<int>(m_editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
-    scintillaEdit::replaceRange(m_editor, start, end, item.insertText.isEmpty() ? item.label.toUtf8()
-                                                                               : item.insertText.toUtf8());
+    scintillaEdit::replaceRange(m_editor, start, end,
+                                item.insertText.isEmpty() ? item.label.toUtf8() : item.insertText.toUtf8());
     cancelSuggestWidget();
     return true;
 }
@@ -88,7 +88,7 @@ public:
     using EditorCommand::EditorCommand;
 };
 
-#define PS_SUGGEST_COMMAND(id, method)                                                                                \
+#define PS_SUGGEST_COMMAND(id, method)                                                                                 \
     class id##Command final : public SuggestCommandBase                                                                \
     {                                                                                                                  \
     public:                                                                                                            \

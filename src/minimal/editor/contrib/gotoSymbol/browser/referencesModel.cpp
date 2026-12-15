@@ -63,8 +63,8 @@ bool ReferencesModel::referenceAt(const QString &uri, int line1, int column1, On
         if (ref.uri != uri)
             continue;
         const bool lineHit = line1 >= ref.range.startLineNumber && line1 <= ref.range.endLineNumber;
-        const bool colHit = !(line1 == ref.range.startLineNumber && column1 < ref.range.startColumn)
-                            && !(line1 == ref.range.endLineNumber && column1 > ref.range.endColumn);
+        const bool colHit = !(line1 == ref.range.startLineNumber && column1 < ref.range.startColumn) &&
+                            !(line1 == ref.range.endLineNumber && column1 > ref.range.endColumn);
         if (lineHit && colHit)
         {
             out = ref;

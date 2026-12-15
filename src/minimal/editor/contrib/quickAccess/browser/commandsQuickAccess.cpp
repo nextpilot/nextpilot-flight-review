@@ -6,8 +6,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-QList<CommandQuickPickItem> AbstractEditorCommandsQuickAccessProvider::getEditorCommands(
-    const QString &query) const
+QList<CommandQuickPickItem> AbstractEditorCommandsQuickAccessProvider::getEditorCommands(const QString &query) const
 {
     // 对位 commandsQuickAccess.ts :30-60 getEditorCommands：编辑器动作全量 + query 打分。
     QList<CommandQuickPickItem> matched;

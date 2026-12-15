@@ -118,6 +118,22 @@ file = [
     "src/minimal/workbench/services/editor/common/codeEditor",
     # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
     "src/minimal/workbench/services/extensions/common/ps_native_abi",
+
+    # E1-C1/E1-C2 批次载体差异：
+    # ScintillaEditUtil：SCI 目标范围读写/undo 组原语助手，基准文本编辑走
+    # ITextModel.executeEdits，本仓编辑命令单元共用（E1-C1 登记，v2 守卫补录）。
+    "src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil",
+    # languages/formatting：基准 formatting provider 契约在 languages.ts 特性区块 +
+    # languageFeatureRegistry.ts，本仓按特性分文件承载（E1-C1 登记，v2 守卫补录）。
+    "src/minimal/editor/common/languages/formatting",
+    # foldingCommands：基准 folding.ts 命令面分文件承载（E1-C1 登记，v2 守卫补录）。
+    "src/minimal/editor/contrib/folding/browser/foldingCommands",
+    # languageProviders：基准 languages.ts 剩余 provider 契约区块分节承载 +
+    # LanguageFeatureRegistry<T> 模板（对位 languageFeatureRegistry.ts）。
+    "src/minimal/editor/common/languages/languageProviders",
+    # fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），
+    # editor 层不可反向链接——editor 层内联子序列打分承载（同构语义，下沉后切换）。
+    "src/minimal/editor/common/fuzzyScorerLite",
 ]
 
 class = [
@@ -259,6 +275,31 @@ class = [
     # CommontExtensionManagementService / IInstallExtensionTask 等）。头文件注释称「对位基准
     # PendingExtension」，实为自造名；应改名为基准原名或收进类的私有嵌套后删掉此行。
     "PendingExtension",
+    # ==================== E1-C2 批次二（10 单元）承载差异具名 ====================
+    # editorExtensions：IEditorActionOptions 承载 EditorAction ctor 面板
+    # （基准 EditorAction ctor 内联对象字面量，C++ 需聚合具名）。
+    "IEditorActionOptions",
+    # comment：CommentTokens 语言注释符表载体（基准 languageCommentTokens 模块级 Map）。
+    "CommentTokens",
+    # cursorUndo：CursorStackElement 撤销栈条目（基准同类名，本仓先例登记）。
+    "CursorStackElement",
+    # editorState：EditorCancellationTokens 服务实现具名（基准匿名单例类，
+    # keybindingCancellation.ts :43，对位 PeekViewService 具名先例）。
+    "EditorCancellationTokens",
+    # indentation：GuessedIndentation 结果聚合（基准 guessIndentation 返回对象字面量）。
+    "GuessedIndentation",
+    # referencesController：ReferencesWidget 具名承载（基准同类名，peek 对位）。
+    "ReferencesWidget",
+    # quickAccess：候选/选项聚合具名（基准 IQuickPickItem 字面量面）。
+    "CommandQuickPickItem",
+    "EditorNavigationQuickAccessOptions",
+    "QuickAccessTextEditorContext",
+    "GotoSymbolQuickPickItem",
+    # formatting：LanguageFeatureRegistry<T> 实例类具名（基准模块级单例
+    # DocumentFormattingEditProviderRegistry = new LanguageFeatureRegistry<...>()，
+    # C++ 类承载，E1-C1 先例补录）。
+    "DocumentFormattingEditProviderRegistry",
+    "DocumentRangeFormattingEditProviderRegistry",
 ]
 
 enum = [
@@ -273,6 +314,12 @@ enum = [
     "SettingsTreeRowKind",
     "SymbolScopeStyle",
     "SyncMode",
+    # goToCommands：SymbolNavigationKind 结果族枚举（基准 SymbolNavigationAction 类内
+    # 泛型分派，C++ 以枚举承载五族）。
+    "SymbolNavigationKind",
+    # suggestModel：SuggestState 状态机枚举（基准 State 枚举在 suggestModel.ts :40，
+    # 扫描器未命中——补录）。
+    "SuggestState",
 ]
 
 # ==============================================================================

@@ -29,8 +29,7 @@ Range selectionRangeOf(ScintillaEditorWidget *editor)
 
 } // namespace
 
-void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply,
-                                bool &preferred)
+void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply, bool &preferred)
 {
     // 对位 CodeActionCommandArgs.fromUser（codeAction.ts :200-260）：缺省
     // {kind: 空, apply: IfSingle, preferred: false}（基准 :40-46 默认值同构）。
@@ -53,8 +52,8 @@ int manualTriggerAtCurrentPosition(ScintillaEditorWidget *editor, const CodeActi
     // autoApply 语义应用 → 无动作时状态栏提示（noneMessage 面，载体：notifyStatusChanged）。
     if (!editor || !editor->hasModel())
         return 0;
-    const CodeActionSet actions = getCodeActions(editor, selectionRangeOf(editor),
-                                                 CodeActionTriggerType::Invoke, filter);
+    const CodeActionSet actions =
+        getCodeActions(editor, selectionRangeOf(editor), CodeActionTriggerType::Invoke, filter);
     if (autoApply == kApplyNever || actions.actions.isEmpty())
     {
         editor->notifyStatusChanged(); // 载体差异 1：呈现面收敛为状态栏（noneMessage gap）
@@ -113,9 +112,8 @@ public:
         QVariantMap scoped = args;
         const QString kind = scoped.value(QStringLiteral("kind")).toString();
         scoped.insert(QStringLiteral("kind"),
-                      CodeActionKind::Refactor().contains(CodeActionKind(kind.isEmpty()
-                                                                              ? CodeActionKind::Refactor().value()
-                                                                              : kind))
+                      CodeActionKind::Refactor().contains(
+                          CodeActionKind(kind.isEmpty() ? CodeActionKind::Refactor().value() : kind))
                           ? kind
                           : CodeActionKind::Refactor().value()); // 基准 :44-46 contains 判定
         return CodeActionTriggerActionBase::run(a, editor, scoped);
@@ -127,8 +125,8 @@ class SourceAction final : public CodeActionTriggerActionBase
 {
 public:
     SourceAction()
-        : CodeActionTriggerActionBase({QStringLiteral("editor.action.sourceAction"),
-                                       QStringLiteral("Source Action...")})
+        : CodeActionTriggerActionBase(
+              {QStringLiteral("editor.action.sourceAction"), QStringLiteral("Source Action...")})
     {
     }
     QVariant run(const instantiation::ServicesAccessor &a, ScintillaEditorWidget *editor,
@@ -136,12 +134,10 @@ public:
     {
         QVariantMap scoped = args;
         const QString kind = scoped.value(QStringLiteral("kind")).toString();
-        scoped.insert(QStringLiteral("kind"),
-                      CodeActionKind::Source().contains(CodeActionKind(kind.isEmpty()
-                                                                          ? CodeActionKind::Source().value()
-                                                                          : kind))
-                          ? kind
-                          : CodeActionKind::Source().value());
+        scoped.insert(QStringLiteral("kind"), CodeActionKind::Source().contains(CodeActionKind(
+                                                  kind.isEmpty() ? CodeActionKind::Source().value() : kind))
+                                                  ? kind
+                                                  : CodeActionKind::Source().value());
         return CodeActionTriggerActionBase::run(a, editor, scoped);
     }
 };
@@ -151,12 +147,11 @@ class OrganizeImportsAction final : public CodeActionTriggerActionBase
 {
 public:
     OrganizeImportsAction()
-        : CodeActionTriggerActionBase({QStringLiteral("editor.action.organizeImports"),
-                                       QStringLiteral("Organize Imports")})
+        : CodeActionTriggerActionBase(
+              {QStringLiteral("editor.action.organizeImports"), QStringLiteral("Organize Imports")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::SourceOrganizeImports().value();
@@ -168,11 +163,8 @@ public:
 class FixAllAction final : public CodeActionTriggerActionBase
 {
 public:
-    FixAllAction() : CodeActionTriggerActionBase({QStringLiteral("editor.action.fixAll"), QStringLiteral("Fix All")})
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    FixAllAction() : CodeActionTriggerActionBase({QStringLiteral("editor.action.fixAll"), QStringLiteral("Fix All")}) {}
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::SourceFixAll().value();
@@ -184,11 +176,11 @@ public:
 class AutoFixAction final : public CodeActionTriggerActionBase
 {
 public:
-    AutoFixAction() : CodeActionTriggerActionBase({QStringLiteral("editor.action.autoFix"), QStringLiteral("Auto Fix...")})
+    AutoFixAction()
+        : CodeActionTriggerActionBase({QStringLiteral("editor.action.autoFix"), QStringLiteral("Auto Fix...")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::QuickFix().value();

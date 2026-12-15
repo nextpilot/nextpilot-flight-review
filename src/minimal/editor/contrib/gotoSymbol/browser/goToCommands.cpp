@@ -47,8 +47,7 @@ public:
     {
     }
 
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         if (!editor->hasModel())
             return QVariant();
@@ -57,21 +56,15 @@ public:
         QList<LocationLink> links;
         switch (m_kind)
         {
-        case SymbolNavigationKind::Definition:
-            links = getDefinitionsAtPosition(editor, line1, column1);
-            break;
-        case SymbolNavigationKind::Declaration:
-            links = getDeclarationsAtPosition(editor, line1, column1);
-            break;
-        case SymbolNavigationKind::Implementation:
-            links = getImplementationsAtPosition(editor, line1, column1);
-            break;
-        case SymbolNavigationKind::TypeDefinition:
-            links = getTypeDefinitionsAtPosition(editor, line1, column1);
-            break;
-        case SymbolNavigationKind::References:
-            links = getReferencesAtPosition(editor, line1, column1);
-            break;
+            case SymbolNavigationKind::Definition: links = getDefinitionsAtPosition(editor, line1, column1); break;
+            case SymbolNavigationKind::Declaration: links = getDeclarationsAtPosition(editor, line1, column1); break;
+            case SymbolNavigationKind::Implementation:
+                links = getImplementationsAtPosition(editor, line1, column1);
+                break;
+            case SymbolNavigationKind::TypeDefinition:
+                links = getTypeDefinitionsAtPosition(editor, line1, column1);
+                break;
+            case SymbolNavigationKind::References: links = getReferencesAtPosition(editor, line1, column1); break;
         }
         // 对位 :210-250：peek 分支；goto 分支首目标 moveToLocation。
         if (m_peek)
@@ -107,8 +100,8 @@ class RevealDefinitionAsideAction final : public SymbolNavigationActionBase
 public:
     RevealDefinitionAsideAction()
         : SymbolNavigationActionBase(QStringLiteral("editor.action.revealDefinitionAside"),
-                                     QStringLiteral("Open Definition in Side Editor"),
-                                     SymbolNavigationKind::Definition, false)
+                                     QStringLiteral("Open Definition in Side Editor"), SymbolNavigationKind::Definition,
+                                     false)
     {
     }
 };
@@ -116,8 +109,8 @@ class PeekDefinitionAction final : public SymbolNavigationActionBase
 {
 public:
     PeekDefinitionAction()
-        : SymbolNavigationActionBase(QStringLiteral("editor.action.peekDefinition"),
-                                     QStringLiteral("Peek Definition"), SymbolNavigationKind::Definition, true)
+        : SymbolNavigationActionBase(QStringLiteral("editor.action.peekDefinition"), QStringLiteral("Peek Definition"),
+                                     SymbolNavigationKind::Definition, true)
     {
     }
 };
@@ -148,8 +141,8 @@ class GoToTypeDefinitionAction final : public SymbolNavigationActionBase
 public:
     GoToTypeDefinitionAction()
         : SymbolNavigationActionBase(QStringLiteral("editor.action.goToTypeDefinition"),
-                                     QStringLiteral("Go to Type Definition"),
-                                     SymbolNavigationKind::TypeDefinition, false)
+                                     QStringLiteral("Go to Type Definition"), SymbolNavigationKind::TypeDefinition,
+                                     false)
     {
     }
 };
@@ -158,8 +151,7 @@ class PeekTypeDefinitionAction final : public SymbolNavigationActionBase
 public:
     PeekTypeDefinitionAction()
         : SymbolNavigationActionBase(QStringLiteral("editor.action.peekTypeDefinition"),
-                                     QStringLiteral("Peek Type Definition"),
-                                     SymbolNavigationKind::TypeDefinition, true)
+                                     QStringLiteral("Peek Type Definition"), SymbolNavigationKind::TypeDefinition, true)
     {
     }
 };
@@ -170,8 +162,8 @@ class GoToImplementationAction final : public SymbolNavigationActionBase
 public:
     GoToImplementationAction()
         : SymbolNavigationActionBase(QStringLiteral("editor.action.goToImplementation"),
-                                     QStringLiteral("Go to Implementations"),
-                                     SymbolNavigationKind::Implementation, false)
+                                     QStringLiteral("Go to Implementations"), SymbolNavigationKind::Implementation,
+                                     false)
     {
     }
 };
@@ -180,8 +172,7 @@ class PeekImplementationAction final : public SymbolNavigationActionBase
 public:
     PeekImplementationAction()
         : SymbolNavigationActionBase(QStringLiteral("editor.action.peekImplementation"),
-                                     QStringLiteral("Peek Implementations"),
-                                     SymbolNavigationKind::Implementation, true)
+                                     QStringLiteral("Peek Implementations"), SymbolNavigationKind::Implementation, true)
     {
     }
 };
@@ -191,8 +182,8 @@ class GoToReferencesAction final : public SymbolNavigationActionBase
 {
 public:
     GoToReferencesAction()
-        : SymbolNavigationActionBase(QStringLiteral("editor.action.goToReferences"),
-                                     QStringLiteral("Go to References"), SymbolNavigationKind::References, true)
+        : SymbolNavigationActionBase(QStringLiteral("editor.action.goToReferences"), QStringLiteral("Go to References"),
+                                     SymbolNavigationKind::References, true)
     {
     }
 };
@@ -211,8 +202,8 @@ class GotoNextSymbolFromResultCommand final : public EditorCommand
 {
 public:
     GotoNextSymbolFromResultCommand()
-        : EditorCommand(ICommandOptions{QStringLiteral("editor.gotoNextSymbolFromResult"),
-                                        std::function<bool()>(), QVariantMap(), QList<ICommandMenuOptions>()})
+        : EditorCommand(ICommandOptions{QStringLiteral("editor.gotoNextSymbolFromResult"), std::function<bool()>(),
+                                        QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
     QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
@@ -271,57 +262,51 @@ struct GoToCommandsRegistrar
         // 对位 :415（referencesController.ts :330）registerEditorContribution(..., Lazy)。
         registerEditorContribution(
             QString::fromUtf8(ReferencesController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new ReferencesController(editor);
-            },
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new ReferencesController(editor); },
             EditorContributionInstantiation::Lazy);
         // 对位 :735-840 registerAction2 四命令（载体差异 2：QVariantMap args）。
         auto &commands = nextpilot::plotscope::commands::commandsRegistry();
         // 'editor.action.goToLocation'（:743）。
-        commands.registerCommand(QStringLiteral("editor.action.goToLocation"),
-                                 [](const QVariantMap &args) -> QVariant {
-                                     auto *editor = EditorCommand::resolveFocusedEditor();
-                                     if (!editor || !editor->hasModel())
-                                         return QVariant();
-                                     const int line1 = args.value(QStringLiteral("lineNumber"), 1).toInt();
-                                     const int column1 = args.value(QStringLiteral("column"), 1).toInt();
-                                     editor->send(SCI_SETCURRENTPOS,
-                                                  editor->positionFromLineColumn(line1, column1));
-                                     editor->revealPosition(line1, column1);
-                                     return QVariant();
-                                 });
+        commands.registerCommand(QStringLiteral("editor.action.goToLocation"), [](const QVariantMap &args) -> QVariant {
+            auto *editor = EditorCommand::resolveFocusedEditor();
+            if (!editor || !editor->hasModel())
+                return QVariant();
+            const int line1 = args.value(QStringLiteral("lineNumber"), 1).toInt();
+            const int column1 = args.value(QStringLiteral("column"), 1).toInt();
+            editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(line1, column1));
+            editor->revealPosition(line1, column1);
+            return QVariant();
+        });
         // 'editor.action.peekLocations'（:813）：引用集 peek。
-        commands.registerCommand(QStringLiteral("editor.action.peekLocations"),
-                                 [](const QVariantMap &args) -> QVariant {
-                                     auto *editor = EditorCommand::resolveFocusedEditor();
-                                     if (!editor || !editor->hasModel())
-                                         return QVariant();
-                                     const bool compact = args.value(QStringLiteral("multipleResults")).toBool();
-                                     const QList<LocationLink> links = getReferencesAtPosition(
-                                         editor, editor->currentLine(), editor->currentColumn(), compact);
-                                     openReferenceWidget(editor, sortedAndDeduped(links));
-                                     return QVariant();
-                                 });
+        commands.registerCommand(
+            QStringLiteral("editor.action.peekLocations"), [](const QVariantMap &args) -> QVariant {
+                auto *editor = EditorCommand::resolveFocusedEditor();
+                if (!editor || !editor->hasModel())
+                    return QVariant();
+                const bool compact = args.value(QStringLiteral("multipleResults")).toBool();
+                const QList<LocationLink> links =
+                    getReferencesAtPosition(editor, editor->currentLine(), editor->currentColumn(), compact);
+                openReferenceWidget(editor, sortedAndDeduped(links));
+                return QVariant();
+            });
         // 'editor.action.findReferences'（:834）。
-        commands.registerCommand(QStringLiteral("editor.action.findReferences"),
-                                 [](const QVariantMap &args) -> QVariant {
-                                     auto *editor = EditorCommand::resolveFocusedEditor();
-                                     if (!editor || !editor->hasModel())
-                                         return QVariant();
-                                     Q_UNUSED(args);
-                                     const QList<LocationLink> links = getReferencesAtPosition(
-                                         editor, editor->currentLine(), editor->currentColumn());
-                                     openReferenceWidget(editor, sortedAndDeduped(links),
-                                                         QStringLiteral("References"));
-                                     return QVariant();
-                                 });
+        commands.registerCommand(
+            QStringLiteral("editor.action.findReferences"), [](const QVariantMap &args) -> QVariant {
+                auto *editor = EditorCommand::resolveFocusedEditor();
+                if (!editor || !editor->hasModel())
+                    return QVariant();
+                Q_UNUSED(args);
+                const QList<LocationLink> links =
+                    getReferencesAtPosition(editor, editor->currentLine(), editor->currentColumn());
+                openReferenceWidget(editor, sortedAndDeduped(links), QStringLiteral("References"));
+                return QVariant();
+            });
         // 对位 goToSymbol.ts :120-160 _executeDefinitionProvider / _executeTypeDefinitionProvider
         // / _executeImplementationProvider / _executeReferenceProvider 四 API 命令
         // （载体差异 2：QVariantMap {uri, lineNumber, column}，uri 不匹配返回空）。
         struct ExecuteProvider
         {
-            static QVariant run(ScintillaEditorWidget *editor, const QVariantMap &args,
-                                SymbolNavigationKind kind)
+            static QVariant run(ScintillaEditorWidget *editor, const QVariantMap &args, SymbolNavigationKind kind)
             {
                 if (!editor || !editor->hasModel())
                     return QVariant();
@@ -333,72 +318,60 @@ struct GoToCommandsRegistrar
                 QList<LocationLink> links;
                 switch (kind)
                 {
-                case SymbolNavigationKind::Definition:
-                    links = getDefinitionsAtPosition(editor, line1, column1);
-                    break;
-                case SymbolNavigationKind::TypeDefinition:
-                    links = getTypeDefinitionsAtPosition(editor, line1, column1);
-                    break;
-                case SymbolNavigationKind::Implementation:
-                    links = getImplementationsAtPosition(editor, line1, column1);
-                    break;
-                case SymbolNavigationKind::References:
-                    links = getReferencesAtPosition(editor, line1, column1);
-                    break;
+                    case SymbolNavigationKind::Definition:
+                        links = getDefinitionsAtPosition(editor, line1, column1);
+                        break;
+                    case SymbolNavigationKind::TypeDefinition:
+                        links = getTypeDefinitionsAtPosition(editor, line1, column1);
+                        break;
+                    case SymbolNavigationKind::Implementation:
+                        links = getImplementationsAtPosition(editor, line1, column1);
+                        break;
+                    case SymbolNavigationKind::References:
+                        links = getReferencesAtPosition(editor, line1, column1);
+                        break;
                 }
                 return static_cast<int>(sortedAndDeduped(links).size()); // 基准返回 LocationLink[]
             }
         };
-        commands.registerCommand(
-            QStringLiteral("_executeDefinitionProvider"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::Definition);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeTypeDefinitionProvider"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::TypeDefinition);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeImplementationProvider"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::Implementation);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeReferenceProvider"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::References);
-            });
+        commands.registerCommand(QStringLiteral("_executeDefinitionProvider"), [](const QVariantMap &args) -> QVariant {
+            return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, SymbolNavigationKind::Definition);
+        });
+        commands.registerCommand(QStringLiteral("_executeTypeDefinitionProvider"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::TypeDefinition);
+                                 });
+        commands.registerCommand(QStringLiteral("_executeImplementationProvider"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::Implementation);
+                                 });
+        commands.registerCommand(QStringLiteral("_executeReferenceProvider"), [](const QVariantMap &args) -> QVariant {
+            return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, SymbolNavigationKind::References);
+        });
         // 对位 :130-160 _execute*_recursive 变体（载体：recursive 参数在 collectLinks 不承载
         // ——registry 无递归链面，语义登记 gap，同 goToSymbol.h 差异条目）。
-        commands.registerCommand(
-            QStringLiteral("_executeDefinitionProvider_recursive"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::Definition);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeTypeDefinitionProvider_recursive"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::TypeDefinition);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeImplementationProvider_recursive"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::Implementation);
-            });
-        commands.registerCommand(
-            QStringLiteral("_executeReferenceProvider_recursive"),
-            [](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                            SymbolNavigationKind::References);
-            });
+        commands.registerCommand(QStringLiteral("_executeDefinitionProvider_recursive"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::Definition);
+                                 });
+        commands.registerCommand(QStringLiteral("_executeTypeDefinitionProvider_recursive"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::TypeDefinition);
+                                 });
+        commands.registerCommand(QStringLiteral("_executeImplementationProvider_recursive"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::Implementation);
+                                 });
+        commands.registerCommand(QStringLiteral("_executeReferenceProvider_recursive"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 SymbolNavigationKind::References);
+                                 });
     }
 };
 

@@ -22,8 +22,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-namespace codeAction
-{
+namespace codeAction {
 // 对位 codeAction.ts :30-38 命令 id 常量。
 inline const char *const codeActionCommandId = "editor.action.codeAction";
 inline const char *const quickFixCommandId = "editor.action.quickFix";
@@ -50,7 +49,7 @@ struct CodeActionSet
 // 对位 codeAction.ts CodeActionFilter（include/excludes/excludeKeyboardShortcuts）。
 struct CodeActionFilter
 {
-    QString include;   // CodeActionKind 值串（空 = 不限）
+    QString include; // CodeActionKind 值串（空 = 不限）
     QList<QString> excludes;
 };
 

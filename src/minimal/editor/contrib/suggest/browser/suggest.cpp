@@ -30,8 +30,7 @@ bool provideSuggestionItems(ScintillaEditorWidget *editor, int line1, int column
     const long wordStart = editor->send(SCI_WORDSTARTPOSITION, pos, true);
     if (wordStart < pos)
     {
-        out.defaultRange.startLineNumber =
-            static_cast<int>(editor->send(SCI_LINEFROMPOSITION, wordStart)) + 1;
+        out.defaultRange.startLineNumber = static_cast<int>(editor->send(SCI_LINEFROMPOSITION, wordStart)) + 1;
         out.defaultRange.startColumn = static_cast<int>(editor->send(SCI_GETCOLUMN, wordStart)) + 1;
         out.defaultRange.endLineNumber = line1;
         out.defaultRange.endColumn = column1;
@@ -43,8 +42,7 @@ bool provideSuggestionItems(ScintillaEditorWidget *editor, int line1, int column
         out.defaultRange.endLineNumber = line1;
         out.defaultRange.endColumn = column1;
     }
-    const QList<CompletionItemProvider *> providers =
-        completionItemProviderRegistry().orderedFor(editor->languageId());
+    const QList<CompletionItemProvider *> providers = completionItemProviderRegistry().orderedFor(editor->languageId());
     CompletionContext context;
     context.triggerKind = options.triggerKind;
     context.triggerCharacter = options.triggerCharacter;
@@ -55,8 +53,8 @@ bool provideSuggestionItems(ScintillaEditorWidget *editor, int line1, int column
         for (CompletionItem item : list.suggestions)
         {
             // contextFilter 过滤（基准 :250 item 面过滤——kind 值串承载）。
-            if (!options.contextFilter.isEmpty()
-                && QString::number(static_cast<int>(item.kind)) != options.contextFilter)
+            if (!options.contextFilter.isEmpty() &&
+                QString::number(static_cast<int>(item.kind)) != options.contextFilter)
                 continue;
             if (!item.hasRange)
             {

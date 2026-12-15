@@ -36,7 +36,7 @@ struct GotoSymbolQuickPickItem
 class AbstractGotoSymbolQuickAccessProvider : public AbstractEditorNavigationQuickAccessProvider
 {
 public:
-    static constexpr const char *PREFIX = "@";      // 对位 :49
+    static constexpr const char *PREFIX = "@";        // 对位 :49
     static constexpr const char *SCOPE_PREFIX = "@:"; // 对位 :50
 
     AbstractGotoSymbolQuickAccessProvider()

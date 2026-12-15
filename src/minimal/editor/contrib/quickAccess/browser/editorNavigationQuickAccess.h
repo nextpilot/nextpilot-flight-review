@@ -56,8 +56,7 @@ protected:
 
     // 对位 :190 goToLocation(context, {range, keyMods, preserveFocus})：reveal + 选区
     // （载体差异 2：装饰 → reveal 语义承载）。
-    void goToLocation(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column,
-                      bool preserveFocus);
+    void goToLocation(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column, bool preserveFocus);
 
     // 对位 :193 addDecorations/clearDecorations：临时选区承载（reveal 后清）。
     void addDecorations(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column);
