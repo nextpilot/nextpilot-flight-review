@@ -31,6 +31,19 @@
 using namespace nextpilot::plotscope::editor::core;
 
 namespace {
+// 测试用解引用辅助：显式分支证明 optional 非空（clang-tidy bugprone-unchecked-optional-access
+// 不理解 doctest 的 CHECK(has_value()) 断言，需代码结构上可证明）。
+template <typename T> const T &deref(const std::optional<T> &opt)
+{
+    if (!opt.has_value())
+    {
+        throw std::invalid_argument("unexpected empty optional in test");
+    }
+    return *opt;
+}
+} // namespace
+
+namespace {
 // Rect 基准无 equals（rect.ts），按四字段比较。
 bool rectEq(const Rect &a, const Rect &b)
 {
@@ -105,7 +118,7 @@ TEST_CASE("editor core: 2d/rect")
     CHECK(rectEq(Rect(0, 0, 10, 10).intersectVertical(OffsetRange(5, 20)), Rect(0, 5, 10, 10)));
     CHECK(rectEq(Rect(0, 0, 10, 10).intersectHorizontal(OffsetRange(5, 20)), Rect(5, 0, 10, 10)));
     // 对位 rect.ts:120 intersect / :136 unionRect / :143 containsRect / :150 containsPoint
-    CHECK(rectEq(*Rect(0, 0, 4, 4).intersect(Rect(2, 2, 6, 6)), Rect(2, 2, 4, 4)));
+    CHECK(rectEq(deref(Rect(0, 0, 4, 4).intersect(Rect(2, 2, 6, 6))), Rect(2, 2, 4, 4)));
     CHECK(!Rect(0, 0, 1, 1).intersect(Rect(2, 2, 3, 3)).has_value());
     CHECK(rectEq(Rect(0, 0, 4, 4).unionRect(Rect(2, 2, 6, 6)), Rect(0, 0, 6, 6)));
     CHECK(Rect(0, 0, 4, 4).containsRect(Rect(1, 1, 3, 3)));
@@ -135,7 +148,7 @@ TEST_CASE("editor core: ranges/offsetRange")
     OffsetRange r = OffsetRange::fromTo(2, 5);
     CHECK(r.length() == 3);
     CHECK(!OffsetRange::tryCreate(3, 1).has_value());
-    CHECK(OffsetRange::tryCreate(1, 3)->equals(OffsetRange(1, 3)));
+    CHECK(deref(OffsetRange::tryCreate(1, 3)).equals(OffsetRange(1, 3)));
     CHECK(OffsetRange::ofLength(4).equals(OffsetRange(0, 4)));
     CHECK(OffsetRange::ofStartAndLength(2, 3).equals(OffsetRange(2, 5)));
     CHECK(OffsetRange::emptyAt(7).isEmpty());
@@ -150,9 +163,9 @@ TEST_CASE("editor core: ranges/offsetRange")
     CHECK(!r.contains(5));
     // 对位 offsetRange.ts:108 join / :118 intersect
     CHECK(OffsetRange(0, 3).join(OffsetRange(4, 6)).equals(OffsetRange(0, 6)));
-    CHECK(OffsetRange(0, 3).intersect(OffsetRange(2, 6))->equals(OffsetRange(2, 3)));
+    CHECK(deref(OffsetRange(0, 3).intersect(OffsetRange(2, 6))).equals(OffsetRange(2, 3)));
     CHECK(!OffsetRange(0, 1).intersect(OffsetRange(3, 6)).has_value());
-    CHECK(OffsetRange(0, 2).intersect(OffsetRange(2, 4))->isEmpty());
+    CHECK(deref(OffsetRange(0, 2).intersect(OffsetRange(2, 4))).isEmpty());
     // 对位 offsetRange.ts:127/137/143/149/153
     CHECK(OffsetRange(0, 3).intersectionLength(OffsetRange(2, 6)) == 1);
     CHECK(OffsetRange(0, 3).intersects(OffsetRange(2, 6)));
@@ -218,7 +231,7 @@ TEST_CASE("editor core: ranges/lineRange")
     CHECK(r.length() == 3);
     // 对位 lineRange.ts:142 join / :157 intersect
     CHECK(LineRange(1, 3).join(LineRange(4, 6)).equals(LineRange(1, 6)));
-    CHECK(LineRange(1, 3).intersect(LineRange(2, 6))->equals(LineRange(2, 3)));
+    CHECK(deref(LineRange(1, 3).intersect(LineRange(2, 6))).equals(LineRange(2, 3)));
     CHECK(!LineRange(1, 2).intersect(LineRange(3, 6)).has_value());
     // 对位 lineRange.ts:166/170/174
     CHECK(!LineRange(1, 2).intersectsStrict(LineRange(2, 6)));
@@ -227,7 +240,7 @@ TEST_CASE("editor core: ranges/lineRange")
     CHECK(LineRange(1, 2).intersectsOrTouches(LineRange(2, 3)));
     CHECK(r.equals(LineRange(2, 5)));
     // 对位 lineRange.ts:178/188 toInclusiveRange/toExclusiveRange
-    CHECK(r.toInclusiveRange()->equalsRange(Range(2, 1, 4, std::numeric_limits<int>::max())));
+    CHECK(deref(r.toInclusiveRange()).equalsRange(Range(2, 1, 4, std::numeric_limits<int>::max())));
     CHECK(!LineRange(2, 2).toInclusiveRange().has_value());
     CHECK(r.toExclusiveRange().equalsRange(Range(2, 1, 5, 1)));
     // 对位 lineRange.ts:209/217 serialize/toOffsetRange
@@ -292,9 +305,9 @@ TEST_CASE("editor core: ranges/columnRange & rangeSingleLine")
     // 对位 rangeSingleLine.ts:15 fromRange / :26 toRange
     const std::optional<RangeSingleLine> single = RangeSingleLine::fromRange(Range(3, 2, 3, 6));
     CHECK(single.has_value());
-    CHECK(single->lineNumber == 3);
-    CHECK(single->columnRange.equals(ColumnRange(2, 6)));
-    CHECK(single->toRange().equalsRange(Range(3, 2, 3, 6)));
+    CHECK(deref(single).lineNumber == 3);
+    CHECK(deref(single).columnRange.equals(ColumnRange(2, 6)));
+    CHECK(deref(single).toRange().equalsRange(Range(3, 2, 3, 6)));
     CHECK(!RangeSingleLine::fromRange(Range(1, 1, 2, 2)).has_value());
 }
 
@@ -308,15 +321,15 @@ TEST_CASE("editor core: ranges/rangeMapping")
     const RangeMapping mapping(std::vector<SingleRangeMapping>{m});
     // 段前位置：不映射
     CHECK(mapping.mapPosition(Position{0, 1}).position.has_value());
-    CHECK(mapping.mapPosition(Position{0, 1}).position->equals(Position{0, 1}));
+    CHECK(deref(mapping.mapPosition(Position{0, 1}).position).equals(Position{0, 1}));
     // 段内位置：映射为整段区间
     CHECK(mapping.mapPosition(Position{1, 2}).range.has_value());
-    CHECK(mapping.mapPosition(Position{1, 2}).range->equalsRange(Range(5, 1, 6, 2)));
+    CHECK(deref(mapping.mapPosition(Position{1, 2}).range).equalsRange(Range(5, 1, 6, 2)));
     // 段后位置：按文本长度平移（对位 rangeMapping.ts:26-28）
     const PositionOrRange after = mapping.mapPosition(Position{3, 1});
     CHECK(after.position.has_value());
     // betweenPositions(Range(1,1,2,3).end=(2,3), (3,1)) = (1, 0) → (6,2)+(1,0) = (7, 1)
-    CHECK(after.position->equals(Position{7, 1}));
+    CHECK(deref(after.position).equals(Position{7, 1}));
     const Range mapped = mapping.mapRange(Range(1, 2, 3, 1));
     CHECK(mapped.equalsRange(Range(5, 1, 7, 1)));
     CHECK(mapping.reverse().mappings.size() == 1);
