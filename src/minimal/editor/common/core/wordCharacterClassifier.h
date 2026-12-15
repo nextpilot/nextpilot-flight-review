@@ -2,10 +2,12 @@
 // Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 #pragma once
 
+#include "base/common/charCode.h"
 #include "editor/common/core/characterClassifier.h"
 
 #include <QString>
 
+#include <cstddef>
 #include <list>
 #include <map>
 #include <mutex>

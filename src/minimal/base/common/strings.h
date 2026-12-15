@@ -7,6 +7,7 @@
 #include "base/common/uint.h"
 
 #include <array>
+#include <cstddef>
 #include <string>
 
 namespace nextpilot::plotscope::foundation {

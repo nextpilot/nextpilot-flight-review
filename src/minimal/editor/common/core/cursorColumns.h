@@ -7,6 +7,8 @@
 
 #include <QString>
 
+#include <cstddef>
+
 namespace nextpilot::plotscope::editor::core {
 
 // 对位 CursorColumns（cursorColumns.ts:25）。

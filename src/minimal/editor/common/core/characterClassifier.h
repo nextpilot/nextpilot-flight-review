@@ -5,6 +5,7 @@
 #include "base/common/uint.h"
 
 #include <array>
+#include <cstddef>
 #include <map>
 
 namespace nextpilot::plotscope::editor::core {
