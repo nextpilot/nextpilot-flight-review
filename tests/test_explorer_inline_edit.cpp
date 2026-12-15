@@ -189,6 +189,11 @@ TEST_CASE("inlineEdit: create 行内输入——Enter 创建文件/目录；滚�
     edit = inlineInput(tree);
     REQUIRE(edit != nullptr);
     edit->setText(QStringLiteral("never_dir"));
+    // offscreen/CI Debug 下视口未 layout 时 scrollbar range 恒 0，setValue(1) 被
+    // clamp、不发 valueChanged，编辑器残留。被测行为是容器的
+    // "滚动条 valueChanged → revert" 钩子而非 range 计算本身——直接驱动同一
+    // 信号通道（setRange + setValue），与真实滚动到达同一 handler。
+    tree->verticalScrollBar()->setRange(0, 10);
     tree->verticalScrollBar()->setValue(1);
     drain();
     CHECK(inlineInput(tree) == nullptr);

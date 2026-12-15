@@ -198,8 +198,10 @@ TEST_CASE("explorerSettings: files.exclude 配置真实影响行为（自定义 
                 return model->index(r, 0, root);
         return QModelIndex();
     };
-    const QModelIndex keepIdx = findRow(QStringLiteral("keep.txt"));
-    const QModelIndex secretIdx = findRow(QStringLiteral("secret.txt"));
+    // persistent 索引：CI/Debug 下 QFileSystemModel 异步加载完成后会排序重排，
+    // 瞬时索引的行号会过期错位（keep/secret 互换），断言反向假失败。
+    const QPersistentModelIndex keepIdx = findRow(QStringLiteral("keep.txt"));
+    const QPersistentModelIndex secretIdx = findRow(QStringLiteral("secret.txt"));
     REQUIRE(keepIdx.isValid());
     REQUIRE(secretIdx.isValid());
     QPixmap paintProbe(1, 1);
@@ -215,7 +217,11 @@ TEST_CASE("explorerSettings: files.exclude 配置真实影响行为（自定义 
     QJsonObject exclude;
     exclude.insert(QStringLiteral("**/secret.txt"), true);
     config->updateValue(QStringLiteral("files.exclude"), QJsonValue(exclude));
-    QCoreApplication::processEvents(QEventLoop::AllEvents, 100);
+    // 慢环境（CI Debug）下配置事件链可能慢于一轮 processEvents——轮询等待行隐藏生效。
+    QElapsedTimer cfgWaiter;
+    cfgWaiter.start();
+    while (cfgWaiter.elapsed() < 2000 && !tree->isRowHidden(secretIdx.row(), root))
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
     tree->render(&paintProbe);
     CHECK_FALSE(tree->isRowHidden(keepIdx.row(), root));
     CHECK(tree->isRowHidden(secretIdx.row(), root));
