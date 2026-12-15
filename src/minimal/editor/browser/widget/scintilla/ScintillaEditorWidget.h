@@ -99,6 +99,8 @@ public:
     // 内容变更回调（对位 ITextModel.onDidChangeContent）：每次文档修改都通知，
     // 与「脏状态只有翻转才通知」区分开——多视图同步靠它按次更新模型并重启防抖。
     void setContentChangedCallback(std::function<void()> callback) { m_contentChangedCallback = std::move(callback); }
+    // 选择/光标变化回调（对位 ICodeEditor.onDidChangeCursorSelection）：updateUi 时通知。
+    void setSelectionChangedCallback(std::function<void()> callback) { m_selectionChangedCallback = std::move(callback); }
     const nextpilot::plotscope::workbench::IResourceEditorInput &resource() const { return m_ref; }
 
     // 模型/视图分离（对位 TextFileEditor 的 applyModelText / markSaved）：
@@ -322,6 +324,7 @@ private:
     bool m_dirty = false;
     std::function<void(bool)> m_dirtyCallback;
     std::function<void()> m_contentChangedCallback;
+    std::function<void()> m_selectionChangedCallback;
     // 装载/同步写入期间置位：抑制内容变更回调（模型 → 视图单向镜像）。
     bool m_internalUpdate = false;
     QPointer<FindWidget> m_findWidget;

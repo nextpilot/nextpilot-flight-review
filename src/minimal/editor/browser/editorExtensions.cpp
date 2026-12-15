@@ -1,6 +1,11 @@
 #include "editor/browser/editorExtensions.h"
 
+#include <QApplication>
 #include <QMutex>
+#include <algorithm>
+
+#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "platform/commands/common/commands.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -56,5 +61,186 @@ EditorContributionRegistry::getSomeEditorContributions(const QStringList &ids) c
     }
     return out;
 }
+
+// ============================================================================
+// E1 命令面基建（对位 editorExtensions.ts :95-560，实现）
+// ============================================================================
+
+namespace {
+
+// 动作/命令注册表：对位基准 EditorContributionRegistry 的 editorActions/editorCommands
+// 列表（:620/:629）。QMutex 与贡献注册表共用（同一单例的并发到达面）。
+struct EditorActionRegistry
+{
+    QList<EditorAction *> actions;
+    QList<EditorCommand *> commands;
+    EditorCommand::EditorProvider editorProvider; // 对位 ICodeEditorService 注入点
+};
+
+QMutex &actionRegistryMutex()
+{
+    static QMutex mutex;
+    return mutex;
+}
+
+EditorActionRegistry &actionRegistry()
+{
+    static EditorActionRegistry registry;
+    return registry;
+}
+
+} // namespace
+
+// ---- Command ----
+
+Command::Command(const ICommandOptions &opts)
+    : id(opts.id), precondition(opts.precondition), metadata(opts.metadata)
+{
+}
+
+void Command::registerCommand()
+{
+    // 对位基准 register（:118）内的 CommandsRegistry.registerCommand 分支（:157-160）：
+    // metadata 一并登记。键位/菜单呈现不在此处（载体差异见 editorExtensions.h 文件头块注释）。
+    commands::ICommandMetadata meta;
+    meta.description = metadata.value(QStringLiteral("description")).toString();
+    commands::commandsRegistry().registerCommand(
+        id,
+        [this](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) {
+            return runCommandImpl(accessor, args);
+        });
+}
+
+// ---- EditorCommand ----
+
+QVariant EditorCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor,
+                                       const QVariantMap &args)
+{
+    // 对位 EditorCommand.runEditorCommand 静态分发（:303-334）：取聚焦编辑器
+    // （getFocusedCodeEditor() || getActiveCodeEditor()），无编辑器静默；precondition
+    // 不满足时静默返回（基准 :325-329）。
+    scintillaeditor::ScintillaEditorWidget *editor = resolveFocusedEditor();
+    if (editor == nullptr)
+        return QVariant();
+    if (precondition && !precondition())
+        return QVariant();
+    return runEditorCommand(accessor, editor, args);
+}
+
+void EditorCommand::setEditorProvider(EditorProvider provider)
+{
+    QMutexLocker locker(&actionRegistryMutex());
+    actionRegistry().editorProvider = std::move(provider);
+}
+
+scintillaeditor::ScintillaEditorWidget *EditorCommand::resolveFocusedEditor()
+{
+    QMutexLocker locker(&actionRegistryMutex());
+    if (actionRegistry().editorProvider)
+    {
+        if (scintillaeditor::ScintillaEditorWidget *e = actionRegistry().editorProvider())
+            return e;
+    }
+    // 未注入 provider 或其返回空：默认 fromFocus（等价基准 getFocusedCodeEditor）。
+    return scintillaeditor::ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
+}
+
+// ---- EditorAction ----
+
+EditorAction::EditorAction(const IEditorActionOptions &opts)
+    : EditorCommand(ICommandOptions{opts.id, opts.precondition, opts.metadata, opts.menuOpts}),
+      m_label(opts.label),
+      m_alias(opts.alias.isEmpty() ? opts.label : opts.alias) // 对位 :397 alias ?? label
+{
+}
+
+QVariant EditorAction::runEditorCommand(const instantiation::ServicesAccessor &accessor,
+                                        scintillaeditor::ScintillaEditorWidget *editor,
+                                        const QVariantMap &args)
+{
+    reportTelemetry(accessor, editor); // 对位 :405
+    return run(accessor, editor, args);
+}
+
+void EditorAction::reportTelemetry(const instantiation::ServicesAccessor &accessor,
+                                   scintillaeditor::ScintillaEditorWidget *editor)
+{
+    Q_UNUSED(accessor);
+    Q_UNUSED(editor);
+    // 对位 :410 reportTelemetry（publicLog2 'editorActionInvoked'）：本仓无
+    // ITelemetryService，空承载（登记 gap）。
+}
+
+// ---- MultiEditorAction ----
+
+void MultiEditorAction::addImplementation(int priority, Implementation implementation)
+{
+    // 对位 :448-455：插入后按优先级降序排序。
+    m_implementations.append({priority, std::move(implementation)});
+    std::stable_sort(m_implementations.begin(), m_implementations.end(),
+                     [](const QPair<int, Implementation> &a, const QPair<int, Implementation> &b) {
+                         return a.first > b.first;
+                     });
+}
+
+QVariant MultiEditorAction::run(const instantiation::ServicesAccessor &accessor,
+                                scintillaeditor::ScintillaEditorWidget *editor,
+                                const QVariantMap &args)
+{
+    // 对位 :461-474：高优先实现先试，命中（true）即止。
+    for (const auto &impl : m_implementations)
+    {
+        if (impl.second(accessor, editor, args))
+            return QVariant();
+    }
+    return QVariant();
+}
+
+// ---- 注册入口 ----
+
+void registerEditorCommand(EditorCommand *editorCommand)
+{
+    {
+        QMutexLocker locker(&actionRegistryMutex());
+        actionRegistry().commands.append(editorCommand);
+    }
+    editorCommand->registerCommand(); // 对位 :529-531 的注册时序
+}
+
+void registerEditorAction(EditorAction *action)
+{
+    {
+        QMutexLocker locker(&actionRegistryMutex());
+        actionRegistry().actions.append(action);
+    }
+    action->registerCommand(); // 对位 :533-536
+}
+
+namespace EditorExtensionsRegistry {
+
+std::vector<EditorAction *> getEditorActions()
+{
+    QMutexLocker locker(&actionRegistryMutex());
+    return std::vector<EditorAction *>(actionRegistry().actions.cbegin(),
+                                       actionRegistry().actions.cend());
+}
+
+EditorCommand *getEditorCommand(const QString &id)
+{
+    QMutexLocker locker(&actionRegistryMutex());
+    for (EditorCommand *c : actionRegistry().commands)
+    {
+        if (c->id == id)
+            return c;
+    }
+    for (EditorAction *a : actionRegistry().actions)
+    {
+        if (a->id == id)
+            return a;
+    }
+    return nullptr;
+}
+
+} // namespace EditorExtensionsRegistry
 
 } // namespace nextpilot::plotscope::editor

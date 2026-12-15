@@ -586,6 +586,9 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     connect(this, &ScintillaEditBase::updateUi, this, [this]() {
         onUpdateUi();
         updateCursorStatus();
+        // 选择/光标变化通知（对位 ICodeEditor.onDidChangeCursorSelection 的宿主挂点）。
+        if (m_selectionChangedCallback)
+            m_selectionChangedCallback();
         // relative/interval 行号随光标移动重算（对位基准 onDidChangeCursorPosition 触发行号重绘）。
         refreshLineNumbers();
         // 面包屑符号路径随光标行变化（对位基准 onDidChangeCursorPosition → breadcrumbs 更新）。

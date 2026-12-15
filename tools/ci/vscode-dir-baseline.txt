@@ -56,3 +56,13 @@ file src/minimal/workbench/common/cliCommands
 file src/minimal/workbench/services/editor/common/codeEditor
 # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
 file src/minimal/workbench/services/extensions/common/ps_native_abi
+# E1-C1 命令面单 PR 载体差异：
+# ScintillaEditUtil：SCI 目标范围读写/undo 组原语助手，基准文本编辑走
+# ITextModel.executeEdits，本仓编辑命令单元（linesOperations/comment/…）共用。
+file src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil
+# languages/formatting：基准 formatting provider 契约在 languages.ts 特性区块 +
+# languageFeatureRegistry.ts，本仓按特性分文件承载（同 languages.h 先例）。
+file src/minimal/editor/common/languages/formatting
+# foldingCommands：基准 folding.ts 的 EditorAction 命令面（:546-1260），本仓
+# folding.ts 承载已在 folding.{h,cpp}，命令面分文件承载。
+file src/minimal/editor/contrib/folding/browser/foldingCommands

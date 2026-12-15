@@ -45,7 +45,28 @@ add_library(ps_editor_scintilla OBJECT
     ${_scintilla_widget_dir}/ScintillaViewModel.cpp
     ${_scintilla_widget_dir}/ScintillaViewModel.h
     ${_editor_folding_dir}/folding.cpp
+    ${_editor_folding_dir}/foldingCommands.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linesOperations/browser/linesOperations.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/wordOperations/browser/wordOperations.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/cursorUndo/browser/cursorUndo.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/comment/browser/comment.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/indentation/browser/indentation.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/languages/formatting.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/format/browser/format.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/multicursor/browser/multicursor.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoError/browser/gotoError.cpp
     ${_editor_folding_dir}/folding.h
+    ${_editor_folding_dir}/foldingCommands.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linesOperations/browser/linesOperations.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/wordOperations/browser/wordOperations.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/cursorUndo/browser/cursorUndo.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/comment/browser/comment.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/indentation/browser/indentation.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/languages/formatting.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/format/browser/format.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/multicursor/browser/multicursor.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoError/browser/gotoError.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil.h
     ${_editor_codelens_dir}/codelensController.cpp
     ${_editor_codelens_dir}/codelensController.h
     ${_editor_sticky_dir}/stickyScrollController.cpp

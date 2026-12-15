@@ -81,3 +81,22 @@ class WorkspaceSearchResultProvider
 # peekView：基准 :37 registerSingleton(IPeekViewService, class implements IPeekViewService, ...)
 # 的实现类是匿名类（TS 无需命名）；C++ 实现类必须具名 → PeekViewService（承载差异）。
 class PeekViewService
+# E1-C1 命令面单 PR：基准动作类名经 C++ 合并承载（如 AbstractCopyLinesAction 派生族
+# 合并为 CopyLinesAction、AbstractSortLinesAction 族合并为 SortLinesAction 等），
+# 合并语义与基准出处见各文件头注。
+class CaseAction
+class ConvertIndentationAction
+class CopyLinesAction
+class CursorRedoAction
+class CursorUndoAction
+class DeleteAllToBoundaryAction
+class DeleteWordCommand
+class DetectIndentationAction
+class FindMatchSelectionAction
+class InsertCursorLineEndAction
+class InsertCursorVerticalAction
+class InsertLineAction
+class MarkerNavigationAction
+class MoveLinesAction
+class SortLinesAction
+class WordMoveCommand

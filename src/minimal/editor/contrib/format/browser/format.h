@@ -1,0 +1,32 @@
+#pragma once
+
+// format.h —— 对位 VSCode `editor/contrib/format/browser/format.ts` + `formattingEdit.ts`
+// + `formatActions.ts`（1.148.0）。
+//
+// 基准出处：formattingEdit.ts :38 EditingState/:68 executeFormatDocumentProvider/
+// :110 executeFormatRangeProvider（TextEdit[] 应用算法）；formatActions.ts :214
+// FormatDocumentAction('editor.action.formatDocument') / :246 FormatSelectionAction
+// ('editor.action.formatSelection')，注册 :289-290；format.ts :66 alertFormattingEditFailure/
+// :75 NoProviderError（无 provider 报警面）。
+//
+// 载体差异（登记）：
+//   1. TextEdit 应用走 ScintillaEditUtil（SCI 目标范围替换），undo 单组承载
+//      （基准 executeEdits undo stop 语义同构）。
+//   2. 基准无 provider 时 alertFormattingEditFailure（NotificationService 弹窗）；
+//      本仓 editor 层无 notifications 服务——静默返回 false，呈现面由 workbench
+//      命令结果承载（登记 gap）。
+//   3. 选区格式化的 minimumFormattingRange 裁剪逻辑（formatActions.ts :260）按基准
+//      语义：无选区 → 光标行。
+
+#include "editor/browser/editorExtensions.h"
+#include "editor/common/core/range.h"
+
+namespace nextpilot::plotscope::editor {
+
+// 对位 formattingEdit.ts executeFormatDocumentProvider：取 provider → 应用 TextEdit[]。
+// 返回是否成功（无 provider false）。
+bool executeFormatDocumentProvider(scintillaeditor::ScintillaEditorWidget *editor);
+// 对位 formattingEdit.ts executeFormatRangeProvider。
+bool executeFormatRangeProvider(scintillaeditor::ScintillaEditorWidget *editor, const core::Range &range);
+
+} // namespace nextpilot::plotscope::editor
