@@ -258,7 +258,8 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 1. 新名字 = 表里加一行；加不出来就说明它不该被造。
 2. `⚠️` 行使用前必须核一次，核完改 `✅` 或删掉——不许“大概是这个路径”就写进文档或代码。
 3. 本表只覆盖本项目实际用到、需要写进设计与代码的名字，不追求覆盖全 VSCode。
-4. **豁免登记单一事实源**：本表（§3 / §3.1）是所有 1:1 例外的唯一登记处。代码里确需就地标注豁免时，写注释 `// 1TO1-EXEMPT:<标记>`，且 `<标记>` 必须在本表出现（如 §3.1 的 `ViewFactory`、`ViewProviderService`）。`tools/ci/check-doc-drift.py` 会校验代码标记与表登记一致——代码私自开豁免而表里没有 → CI 失败。合法例外仅 ads / saribbon / 语言差异 / 代码风格 / 破坏 headless 五类，其余一律整改。
+4. **目录/文件对位机器校验**：`tools/ci/check-vscode-alignment.py` 拿内置基准清单 `tools/ci/vscode-tree-1.148.0.txt` 比对 `base/browser`、`workbench/browser`、`workbench/services` 三棵子树——本仓出现基准同层没有的目录或源文件即 FAIL，存量登记在 `tools/ci/vscode-dir-baseline.txt`（台账见 §19）；基准有而本仓缺只报 WARN。造新目录/新文件前先 grep 基准清单，别等 CI 告诉你。
+5. **豁免登记单一事实源**：本表（§3 / §3.1）是所有 1:1 例外的唯一登记处。代码里确需就地标注豁免时，写注释 `// 1TO1-EXEMPT:<标记>`，且 `<标记>` 必须在本表出现（如 §3.1 的 `ViewFactory`、`ViewProviderService`）。`tools/ci/check-doc-drift.py` 会校验代码标记与表登记一致——代码私自开豁免而表里没有 → CI 失败。合法例外仅 ads / saribbon / 语言差异 / 代码风格 / 破坏 headless 五类，其余一律整改。
 
 ## 8. platform include 形状落位记录（已完成）
 
@@ -546,3 +547,42 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 - `QSvgRenderer` 在 DPR>1 pixmap 上无目标矩形渲染会把图放大 DPI 倍裁掉（仅剩左上角）：显式 `render(&p, QRectF(0,0,16,16))`。
 - overlay 高度此前按行数粗估：改为行 sizeHint 合计 + chrome sizeHint（含布局 spacing），滚动条不再在内容恰好放下时出现。
+
+## 19. 目录对位门禁与存量漂移台账（2026-12）
+
+### 19.1 为什么需要这道门禁
+
+§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）这类自造结构可以静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
+
+### 19.2 门禁怎么判
+
+`tools/ci/check-vscode-alignment.py` 用 vendored 基准清单比对 `src/minimal` 下每棵与基准同名的顶层子树（当前 `base`、`code`、`editor`、`platform`、`workbench`），两个方向分开处置：
+
+| 方向             | 判据                                            | 处置                                                                    |
+| ---------------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
+| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件 | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt` |
+| 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断              |
+| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                                    |
+
+基准清单 `tools/ci/vscode-tree-1.148.0.txt` 是 `src/vs` 全量路径（14138 条，源提交 `661626d0`），只有路径、不含 VSCode 源码，CI 无需 clone VSCode；升级基准时整文件重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
+
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前基线 72 条（目录 15 + 文件 57），对应「基准缺 7619 个源文件」。
+
+### 19.3 存量台账（72 条）
+
+**`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
+
+| 类              | 条数 | 含义                                 | 消化方式               |
+| --------------- | ---- | ------------------------------------ | ---------------------- |
+| A 层级/命名错位 | 35   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
+| B 承载差异      | 34   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
+| C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
+
+A 类里已经能直接落地的几组（先做，不碰逻辑）：
+
+- `workbench/browser/`：`dialogs` → `parts/dialogs`、`resources` → `media`、`watermarkView` → `editorGroupWatermark`。
+- `workbench/services/`：`textmodel` → `textmodelResolver`、`history/common` → `history/browser`、`extensionContributions` → `extensions`。
+- `editor/`：`browser/contrib` → `contrib`、`common/documentSymbols` 与 `common/outlineModel` → `contrib/documentSymbols/browser`、`common/languageService` → `common/services`。
+- `platform/`：`contextview/common` → `contextview/browser`、`menusExtensionPoint` → `workbench/services/actions/common`、`preferencesValidation` → `workbench/services/preferences/common`。
+
+B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 条）：VSCode 用 Monaco 单引擎、把命令与视图写在同一个 `.ts` 里，本仓按 C++ 编译单元拆开，改名改不出对位物，需要重构才有意义。C 类只有三条（`fileDialogService` 的 common 落位、`codeEditor` 的服务落位、`ps_native_abi`），是结构选择，不是错。

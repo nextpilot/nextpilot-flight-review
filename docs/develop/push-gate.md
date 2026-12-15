@@ -56,6 +56,20 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
 
+## 目录对位（内置 VSCode 基准清单）
+
+`check-vscode-alignment.py` 校验 `src/minimal` 三棵子树（`base/browser`、`workbench/browser`、`workbench/services`）的目录与源文件名是否和 VSCode `1.148.0` 同名同层，`push` / `ci` 两个阶段都跑。
+
+- 基准是仓库内置的 `tools/ci/vscode-tree-1.148.0.txt`（只有路径、不含源码，1161 行，源提交 `661626d0`），**CI 与本地都不需要 clone VSCode**。
+- 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`（只登记「多出来的」存量，台账见 `docs/design/vscode-alignment.md` §19）。
+- 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）；看逐条明细加 `--list-missing`。
+- 升级基准：按下面两条命令重新生成清单并整文件替换，禁止手改单行。
+
+```bash
+git clone --filter=blob:none --no-checkout --depth 1 --branch 1.148.0 https://github.com/microsoft/vscode.git vs
+git -C vs ls-tree -r --name-only HEAD -- src/vs/base/browser src/vs/workbench/browser src/vs/workbench/services
+```
+
 ## vendored 第三方（ads / lua / saribbon）
 
 `src/3rdparty/<lib>` 的源码必须等于上游基线，差异必须登记在各自的 `src/3rdparty/<lib>/VENDOR.md`，清单是同目录的 `vendor.sha256`（`--gen` 生成，勿手改）。纳入门禁的是 `ads`、`lua`、`saribbon`；`mavlink/generated` 是生成物，见其 `VENDOR.md` 说明，不比对。

@@ -1,0 +1,154 @@
+# VSCode 目录对位存量漂移基线（check-vscode-alignment.py 的唯一豁免来源）
+#
+# 只登记「本仓有、基准同层没有」的目录与源文件——即已经长出来的自造结构。
+# 「基准有、本仓缺」不登记：那是迁移进度，守卫用 WARN 聚合报，不阻断。
+#
+# 格式：一行一条，`dir  <仓库相对目录>` 或 `file <仓库相对路径去掉源码后缀>`。
+# 新增一行的三个要求：
+#   1. 先确认基准 1.148.0 确实没有同名同层路径（grep tools/ci/vscode-tree-1.148.0.txt）；
+#   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
+#   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
+#
+# 现状：72 条（目录 15 + 文件 57），全部是 1:1 审计查出的存量。按三类排：
+#   A 类 35 条 层级/命名错位——基准有明确对位物，纯移动或改名即可归位，先做；
+#   B 类 34 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
+#   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
+# 注释里的基准路径都已对着清单核过，不是「大概是这里」。
+
+# ==================== A 类：层级 / 命名错位（可机械归位） ====================
+
+# base/browser：ThemeIcon 实体在 platform/theme/common/iconRegistry.ts、通用部分在
+# base/common/themables.ts，都在 base/browser/ui 之外。
+dir  src/minimal/base/browser/ui/themeIcon
+file src/minimal/base/browser/ui/themeIcon/themeIconRenderer
+
+# workbench/browser：VSCode 同级资源目录叫 media/，本仓叫 resources/（含 icons/ 子目录）。
+dir  src/minimal/workbench/browser/resources
+dir  src/minimal/workbench/browser/resources/icons
+# workbench/browser：VSCode 把浏览器侧对话框处理器放在 parts/dialogs/，本仓少 parts 一层；
+# 文件名对位 parts/dialogs/dialogHandler.ts，本仓多了 qt 前缀。
+dir  src/minimal/workbench/browser/dialogs
+file src/minimal/workbench/browser/dialogs/qtDialogHandler
+# 基准 browser/parts/editor/editorGroupWatermark.ts，本仓命名 watermarkView。
+file src/minimal/workbench/browser/parts/editor/watermarkView
+
+# workbench/browser：窗口拖拽/缩放命中测试，基准属 parts/titlebar/titlebarPart.ts 的窗口行为。
+file src/minimal/workbench/browser/windowBorder
+file src/minimal/workbench/browser/windowDragHitTest
+file src/minimal/workbench/browser/windowResizeHitTest
+
+# workbench/services：基准目录名是 textmodelResolver（本仓少 Resolver），文件 stem 已对位。
+dir  src/minimal/workbench/services/textmodel
+dir  src/minimal/workbench/services/textmodel/common
+file src/minimal/workbench/services/textmodel/common/textModelResolverService
+# 基准 services/history/browser/historyService.ts，本仓放在 common/。
+file src/minimal/workbench/services/history/common/historyService
+# 基准 services/extensions/common/extensions.ts，本仓命名 extensionContributions。
+file src/minimal/workbench/services/extensions/common/extensionContributions
+# 基准 services/themes 下无 resources（图标数据在 *IconThemeData.ts，资源在 media/）。
+dir  src/minimal/workbench/services/themes/browser/resources
+dir  src/minimal/workbench/services/themes/browser/resources/icons
+
+# editor：基准 contrib/ 直接在 editor 下（editor/contrib/），没有 browser/contrib 这一层。
+dir  src/minimal/editor/browser/contrib
+# 基准 editor/contrib/documentSymbols/browser/{documentSymbols,outlineModel}.ts。
+file src/minimal/editor/common/documentSymbols
+file src/minimal/editor/common/outlineModel
+# 基准 editor/common/services/languageService.ts，本仓少了 services/ 一层。
+file src/minimal/editor/common/languageService
+# 基准 editor/contrib/codelens/browser/codelens.ts，本仓命名 codeLensModel。
+file src/minimal/editor/common/codeLensModel
+# 基准 editor/contrib/stickyScroll/browser/stickyScrollWidget.ts。
+file src/minimal/editor/browser/widget/scintilla/StickyScrollWidget
+# 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts（不在 editor 子树）。
+file src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget
+# 基准 workbench/browser/parts/editor/breadcrumbsModel.ts（在 workbench 层）。
+file src/minimal/editor/browser/widget/scintilla/breadcrumbModel
+
+# platform：基准 contextview 只有 browser/ 层，本仓放在 common/。
+dir  src/minimal/platform/contextview/common
+file src/minimal/platform/contextview/common/contextView
+# 基准 workbench/services/actions/common/menusExtensionPoint.ts（跨到 workbench/services）。
+file src/minimal/platform/actions/common/menusExtensionPoint
+# 基准 workbench/services/preferences/common/preferencesValidation.ts（同上）。
+file src/minimal/platform/configuration/common/preferencesValidation
+# 基准 platform/log/common/fileLog.ts，本仓命名 fileLogger。
+file src/minimal/platform/log/common/fileLogger
+# 基准 platform/quickinput/common/quickInput.ts（QuickPick 契约在 common 层）。
+file src/minimal/platform/quickinput/browser/quickPick
+# 基准 platform/theme/common/colors/ 下是 baseColors/miscColors 等 11 个分色表，无 workbenchColors。
+file src/minimal/platform/theme/common/colors/workbenchColors
+
+# workbench：基准 workbench/common/{contributions,views}.ts 是单文件，本仓做成了目录。
+dir  src/minimal/workbench/common/contributions
+dir  src/minimal/workbench/common/views
+# 基准 workbench/contrib/preferences/browser/settingsTreeModels.ts（复数）。
+file src/minimal/workbench/contrib/preferences/browser/settingsTreeModel
+
+# ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
+
+# base/common：VSCode 用 lifecycle/observable 表达异步引用，无同名类型。
+file src/minimal/base/common/asyncReference
+
+# code：基准 src/vs/code 只有 electron-main/ 与 node/（27 条），无 electron-browser 层。
+file src/minimal/code/electron-browser/workbench/windowsConsole
+
+# editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名。
+dir  src/minimal/editor/browser/contrib/scintilla
+dir  src/minimal/editor/browser/widget/scintilla
+file src/minimal/editor/browser/contrib/scintilla/ScintillaEditorContribution
+file src/minimal/editor/browser/contrib/scintilla/ScintillaEditorProvider
+file src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget
+file src/minimal/editor/browser/widget/scintilla/ScintillaFindWidget
+file src/minimal/editor/browser/widget/scintilla/ScintillaLexerFactory
+file src/minimal/editor/browser/widget/scintilla/ScintillaMinimap
+file src/minimal/editor/browser/widget/scintilla/ScintillaTextModel
+file src/minimal/editor/browser/widget/scintilla/ScintillaViewModel
+file src/minimal/editor/browser/widget/scintilla/BreadcrumbsPickerWidget
+file src/minimal/editor/browser/widget/scintilla/lineNumberFormat
+# editor/common/symbols：基准把文档符号放在 contrib/documentSymbols、代码透镜放在
+# contrib/codelens，没有 common/symbols 这一层；三个 provider 是 C++ 侧的拆分类。
+dir  src/minimal/editor/common/symbols
+file src/minimal/editor/common/symbols/BuiltinCodeLensProvider
+file src/minimal/editor/common/symbols/BuiltinDocumentSymbolProviders
+file src/minimal/editor/common/symbols/LineSymbolScanner
+
+# platform：基准抽象基类叫 abstractExtensionManagementService.ts，本仓命名 local*。
+file src/minimal/platform/extensionManagement/common/localExtensionManagementService
+# platform/storage：基准 storage.ts + storageService.ts 两文件，SQLite 后端在
+# electron-main/storageMain.ts；本仓拆成抽象基类 + SQLite 实现 + 后端抽象三个文件。
+file src/minimal/platform/storage/common/abstractStorageService
+file src/minimal/platform/storage/common/sqliteStorageDatabase
+file src/minimal/platform/storage/common/storageBackend
+
+# workbench：服务注册与启动的组合根，VSCode 由 workbench.ts + 各 contribution 承担。
+file src/minimal/workbench/workbench.services.main
+# 基准 CLI 命令在 cli/ 与 workbench/common 之外的入口，本仓单列。
+file src/minimal/workbench/common/cliCommands
+# 基准 tab 双击行为在 browser/parts/editor/editorTabsControl.ts，无独立模型。
+file src/minimal/workbench/common/editor/tabDoubleClickModel
+# 基准 files/browser 只有 explorerService/explorerViewlet/fileActions/fileCommands 等 11 个文件，
+# 本仓把自动保存、复制相对路径、缩进参考线、粘贴重名、回收站拆成独立文件。
+file src/minimal/workbench/contrib/files/browser/autoSaveController
+file src/minimal/workbench/contrib/files/browser/copyRelativePath
+file src/minimal/workbench/contrib/files/browser/explorerIndentGuides
+file src/minimal/workbench/contrib/files/browser/pasteTargetName
+file src/minimal/workbench/contrib/files/browser/trashFile
+# 基准 markers/browser 有 markersView/markersModel/markersTreeViewer 等，状态视图并入 markersView。
+file src/minimal/workbench/contrib/markers/browser/markersStatus
+# 基准 preferences/browser 的命令、搜索、编辑器输入都并入 preferencesActions/preferencesSearch/
+# preferencesEditor，本仓按职责拆开。
+file src/minimal/workbench/contrib/preferences/browser/settingsCommands
+file src/minimal/workbench/contrib/preferences/browser/settingsEditor2Input
+file src/minimal/workbench/contrib/preferences/browser/settingsSearchQuery
+
+# ==================== C 类：产品自有（VSCode 无对应概念） ====================
+
+# 原生渲染委托：common 层不带 Widgets，文件对话框/对话框渲染由组合根注入。
+# 基准 services/dialogs/browser/fileDialogService.ts 是 browser 层实现，本仓对应物在 common。
+file src/minimal/workbench/services/dialogs/common/fileDialogService
+# codeEditor 服务：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
+# 本仓按服务落在 services/editor/common。
+file src/minimal/workbench/services/editor/common/codeEditor
+# Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
+file src/minimal/workbench/services/extensions/common/ps_native_abi
