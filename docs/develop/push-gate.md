@@ -61,7 +61,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 `check-vscode-alignment.py` 校验两件事，`push` / `ci` 两个阶段都跑：一是 `src/minimal` 下的目录与源文件名是否和 VSCode `1.148.0` 同名同层，二是其中的类名与命令 id 是否沿用基准原名。
 
 - 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
-- 基准清单两份，都在仓库里、只有名字与路径、不含源码，**CI 与本地都不需要 clone VSCode**：`tools/ci/vscode-tree-1.148.0.txt`（`src/vs` 全量路径 14138 条）与 `tools/ci/vscode-symbols-1.148.0.txt`（名字 57229 条、命令 id 4226 条），源提交同为 `661626d0`。
+- 基准清单两份，都在仓库里、只有名字与路径、不含源码，**CI 与本地都不需要 clone VSCode**：`tools/ci/vscode-tree-1.148.0.txt`（`src/vs` 全量路径 14138 条）与 `tools/ci/vscode-symbols-1.148.0.txt`（名字 58497 条、命令 id 4911 条），源提交同为 `661626d0`。
 - 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`。
 - 本仓声明的类名或命令 id 在基准里找不到同名物 → FAIL。改用基准原名，或登记 `tools/ci/vscode-symbol-baseline.txt`（命令 id 另有 `cmd-namespace` 可登记产品自有命名空间，如 `plot`、`ribbon`）。
 - 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）；逐条明细加 `--list-missing`。

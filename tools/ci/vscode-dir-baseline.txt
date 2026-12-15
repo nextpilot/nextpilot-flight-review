@@ -61,8 +61,9 @@ file src/minimal/workbench/browser/windowBorder
 file src/minimal/workbench/browser/windowDragHitTest
 file src/minimal/workbench/browser/windowResizeHitTest
 
-# base/browser：ThemeIcon 类在 base/common/themables.ts、图标注册表在
-# platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
+# base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
+# （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），
+# 图标注册表在 platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
 # `:/icons/<id>.svg` 烘焙成 QIcon，基准无此渲染件，故不复用 themables（common 层不得依赖 Qt）。
 file src/minimal/base/browser/ui/themeIconRenderer
 

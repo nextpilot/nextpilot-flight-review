@@ -569,7 +569,7 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 基准清单 `tools/ci/vscode-tree-1.148.0.txt` 是 `src/vs` 全量路径（14138 条，源提交 `661626d0`），只有路径、不含 VSCode 源码，CI 无需 clone VSCode；升级基准时整文件重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
 
-名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
+名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 58497 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
 基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 51 条（A5 归位 dialogs/watermark 2 条、A6 归位 11 条后的存量），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
 
@@ -597,7 +597,7 @@ A 类保留项（按内容判定不是机械归位，不硬改）：
 
 A6 归位结果（本批，按"语义对位 + 注释基准路径核对"口径）：归位 11 条——`textmodel/common` → `textmodelResolver/common`（含 dir）、`history/common` → `history/browser`、`editor/common/{documentSymbols,outlineModel}` → `editor/contrib/documentSymbols/browser`、`editor/common/languageService` → `editor/common/services`、`platform/contextview/{common→browser}/contextView`（含 dir）、`platform/log/fileLogger` → `fileLog`、`workbench/contrib/preferences/settingsTreeModel` → `settingsTreeModels`。归位前逐条核对内容语义与注释基准路径，修正 6 处过期注释：textmodelResolver 路径、codeLensModel 行号、fileLogger 行号、settingsTreeModel 对位物（实为 settingsTreeModels.ts:604）、quickPick 对位物（实为 quickInput.ts:524）、languageService 双基准确认。合并 A5 后基线降至 51 条。
 
-A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——VSCode 由 CSS 着色、基准无此渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
+A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——基准 `ThemeIcon` 只是 `base/common/themables.ts:27` 的数据接口 + `:32` 的命名空间工具（`asClassName`/`asCSSSelector`/`isThemeIcon`，类实现只在扩展宿主 `api/common/extHostTypes.ts:1849`），着色由 CSS 完成、基准无渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 
 A5 归位结果：`browser/dialogs/qtDialogHandler` → `browser/parts/dialogs/dialogHandler`，类 `QtDialogHandler` → `BrowserDialogHandler`（基准 `dialogHandler.ts` 的 `BrowserDialogHandler extends AbstractDialogHandler`）；`parts/editor/watermarkView` → `parts/editor/editorGroupWatermark`，类 `WatermarkView` → `EditorGroupWatermark`。`windowBorder` / `windowDragHitTest` / `windowResizeHitTest` 三条改判 B 类：基准没有独立文件，窗口边框与拖拽/缩放命中写在 `parts/titlebar/titlebarPart.ts` 里靠 DOM 命中，Qt 侧无 DOM、按无头命中拆成三个类，硬造同名空壳只会制造新漂移。
 
