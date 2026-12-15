@@ -22,7 +22,7 @@
 #include "platform/keybinding/common/keybindingsRegistry.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "workbench/services/layout/browser/layoutService.h"
-#include "editor/common/outlineModel.h" // OutlineModelService（@ 符号的唯一数据源）
+#include "editor/contrib/documentSymbols/browser/outlineModel.h" // OutlineModelService（@ 符号的唯一数据源）
 #include <QJsonObject>
 #ifdef Q_OS_LINUX
 #include <QElapsedTimer>

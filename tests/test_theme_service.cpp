@@ -7,7 +7,7 @@
 #include "platform/theme/common/colorUtils.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
-#include "editor/common/languageService.h"                               // 文件图标 languageIds 兜底层测试
+#include "editor/common/services/languageService.h"                               // 文件图标 languageIds 兜底层测试
 #include "workbench/services/extensions/common/extensionContributions.h" // DatatypesRegistry datatype 兜底层测试
 
 #include <QApplication>

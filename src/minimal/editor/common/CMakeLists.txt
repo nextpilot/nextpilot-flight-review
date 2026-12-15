@@ -6,14 +6,14 @@
 # files.associations 用户关联覆盖。不引入 LSP / tokenization / diagnostics。
 # 服务在 workbench.common.main.cpp 注册（Eager，对位基准 InstantiationType.Eager）。
 add_library(ps_language_service STATIC
-    languageService.cpp
-    languageService.h
+    services/languageService.cpp
+    services/languageService.h
     # 文档符号契约与大纲模型（对位 languages.ts 的 DocumentSymbolProvider +
-    # workbench/services/outline 的 OutlineModel）。内置 provider 在同一库内显式注册，
-    # 避免 STATIC 库的静态自注册 TU 被链接器裁剪。
-    outlineModel.cpp
-    outlineModel.h
-    documentSymbols.h
+    # editor/contrib/documentSymbols/browser/outlineModel.ts）。内置 provider 在同一库内
+    # 显式注册，避免 STATIC 库的静态自注册 TU 被链接器裁剪。
+    ../contrib/documentSymbols/browser/outlineModel.cpp
+    ../contrib/documentSymbols/browser/outlineModel.h
+    ../contrib/documentSymbols/browser/documentSymbols.h
     # Code Lens 纯逻辑契约 + 本仓内置 provider（对位 languages.ts CodeLensProvider +
     # codelens.ts getCodeLensModel；数据源真实，来自文档符号）。
     codeLensModel.cpp

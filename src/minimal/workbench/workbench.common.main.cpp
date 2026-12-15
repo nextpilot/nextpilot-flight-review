@@ -27,7 +27,7 @@
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
 #include "workbench/services/textmodelResolver/common/textModelResolverService.h"
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 #include "workbench/services/output/common/output.h"
 #include "platform/notification/common/notification.h"
 #include "workbench/services/notification/common/notificationService.h"

@@ -6,7 +6,7 @@
 //   languages.pythonHasExtensions / language.byExtension / language.associationOverride /
 //   scintilla.defaultEditor / textEditor.yieldsToDefaultEditor / textEditor.notCustomEditor
 #include "ScintillaEditorContribution.h"
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/common/views.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"

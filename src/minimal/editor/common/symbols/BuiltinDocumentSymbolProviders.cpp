@@ -1,6 +1,6 @@
 #include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
 
-#include "editor/common/documentSymbols.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 #include "editor/common/symbols/LineSymbolScanner.h"
 
 #include <QRegularExpression>

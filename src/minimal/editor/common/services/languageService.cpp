@@ -1,4 +1,4 @@
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 
 #include "platform/configuration/common/configuration.h"
 

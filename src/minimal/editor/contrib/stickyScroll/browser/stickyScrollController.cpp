@@ -4,7 +4,7 @@
 #include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
 #include "ScintillaEditorWidget.h"
-#include "editor/common/outlineModel.h"
+#include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/services/editor/common/codeEditor.h"
 

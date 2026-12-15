@@ -3,7 +3,7 @@
 #include "ScintillaEditorWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "base/common/uri.h"
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 #include "platform/files/common/files.h"
 #include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick 走 quickAccess
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（工作副本 typeId 即默认编辑器 id）

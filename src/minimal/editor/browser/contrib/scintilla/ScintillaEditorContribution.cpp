@@ -9,7 +9,7 @@
 #include "platform/configuration/common/configurationService.h"
 #include "platform/files/common/files.h"
 #include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick → quickAccess
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（对位基准 workbench/common/editor.ts:39）

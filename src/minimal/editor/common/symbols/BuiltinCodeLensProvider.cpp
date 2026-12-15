@@ -1,8 +1,8 @@
 #include "editor/common/symbols/BuiltinCodeLensProvider.h"
 
 #include "editor/common/codeLensModel.h"
-#include "editor/common/documentSymbols.h"
-#include "editor/common/outlineModel.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/contrib/documentSymbols/browser/outlineModel.h"
 
 #include <QString>
 #include <QStringList>

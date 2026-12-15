@@ -4,8 +4,8 @@
 
 #include "editor/browser/editorExtensions.h"
 
-#include "editor/common/documentSymbols.h"
-#include "editor/common/languageService.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/common/services/languageService.h"
 #include "editor/common/symbols/BuiltinCodeLensProvider.h"
 #include "platform/configuration/common/configurationService.h"
 

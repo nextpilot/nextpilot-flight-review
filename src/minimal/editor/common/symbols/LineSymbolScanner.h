@@ -9,7 +9,7 @@
 // 规则表在调用期构造（不用静态对象），避免静态初始化抛异常触发 clang-tidy
 // bugprone-throwing-static-initialization。
 
-#include "editor/common/documentSymbols.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 
 #include <QByteArray>
 #include <QList>

@@ -15,7 +15,7 @@
 //     与 asFlatList()（前序展开，等价基准 OutlineModel.asListOfDocumentSymbols()）。
 //   * 缓存键按 uri，内容变了才重建（对位基准 getOrCreate 的 model 版本号语义）。
 
-#include "editor/common/documentSymbols.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 
 #include <QByteArray>
 #include <QList>

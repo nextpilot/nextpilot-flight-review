@@ -14,7 +14,7 @@
 #include "base/common/fuzzyScorer.h"
 #include "workbench/common/views.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "editor/common/languageService.h"
+#include "editor/common/services/languageService.h"
 #include "Scintilla.h"
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/services/search/common/searchService.h"

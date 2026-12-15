@@ -7,7 +7,7 @@
 #include "ScintillaEditBase.h"
 #include "breadcrumbModel.h"
 #include "editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.h"
-#include "editor/common/outlineModel.h"
+#include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "editor/common/codeLensModel.h"
 #include "lineNumberFormat.h"
 

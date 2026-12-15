@@ -1,4 +1,4 @@
-#include "editor/common/outlineModel.h"
+#include "editor/contrib/documentSymbols/browser/outlineModel.h"
 
 #include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
 
