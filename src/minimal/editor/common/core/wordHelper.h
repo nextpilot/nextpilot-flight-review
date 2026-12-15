@@ -14,7 +14,10 @@
 namespace nextpilot::plotscope::editor::core {
 
 // 对位 USUAL_WORD_SEPARATORS（wordHelper.ts:10，逐字）。
-inline const QString USUAL_WORD_SEPARATORS = QStringLiteral("`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?");
+// NOLINT(bugprone-throwing-static-initialization)：载体差异——TS 模块顶层常量注册 ↔ C++ 内联静态初始化，
+// QStringLiteral 构造实际 noexcept，静态初始化期注册是本层的既有模式（与已合并注册文件口径一致）。
+inline const QString USUAL_WORD_SEPARATORS =
+    QStringLiteral("`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?"); // NOLINT(bugprone-throwing-static-initialization)
 
 // 对位 IWordAtPosition（wordHelper.ts:15）。Word inside a model。
 struct IWordAtPosition

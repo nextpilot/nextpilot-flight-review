@@ -19,6 +19,20 @@
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::editor::core;
+
+namespace {
+// 测试用解引用辅助：显式分支证明 optional 非空（clang-tidy bugprone-unchecked-optional-access
+// 不理解 doctest 的 REQUIRE(has_value()) 断言，需代码结构上可证明；与 test_editor_core.cpp 同源）。
+template <typename T> const T &deref(const std::optional<T> &opt)
+{
+    if (!opt.has_value())
+    {
+        throw std::invalid_argument("unexpected empty optional in test");
+    }
+    return *opt;
+}
+} // namespace
+
 namespace fstring = nextpilot::plotscope::foundation::strings;
 
 TEST_CASE("editor core: base/common/uint")
@@ -126,36 +140,36 @@ TEST_CASE("editor core: wordHelper 正则与词提取")
         const QString text = QStringLiteral("foo.bar baz");
         const auto word = getWordAtText(2, defaultRe, text, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("foo"));
-        CHECK(word->startColumn == 1);
-        CHECK(word->endColumn == 4);
+        CHECK(deref(word).word == QStringLiteral("foo"));
+        CHECK(deref(word).startColumn == 1);
+        CHECK(deref(word).endColumn == 4);
     }
     {
         // 浮点数走第一分组（对位 DEFAULT_WORD_REGEXP 注释）
         const QString text = QStringLiteral("3.14abc");
         const auto word = getWordAtText(5, defaultRe, text, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("3.14abc"));
-        CHECK(word->startColumn == 1);
-        CHECK(word->endColumn == 8);
+        CHECK(deref(word).word == QStringLiteral("3.14abc"));
+        CHECK(deref(word).startColumn == 1);
+        CHECK(deref(word).endColumn == 8);
     }
     {
         // 列落在分隔符前 → 窗口迭代匹配到左词（对位基准：pos=3 被 "foo"[0,3) 包围）
         const QString text = QStringLiteral("foo.bar");
         const auto word = getWordAtText(4, defaultRe, text, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("foo"));
-        CHECK(word->startColumn == 1);
-        CHECK(word->endColumn == 4);
+        CHECK(deref(word).word == QStringLiteral("foo"));
+        CHECK(deref(word).startColumn == 1);
+        CHECK(deref(word).endColumn == 4);
     }
     {
         // textOffset 语义：窗口偏移下 1-based 列仍相对原文（wordHelper.ts:148-151）
         const QString text = QStringLiteral("hello world");
         const auto word = getWordAtText(9, defaultRe, text, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("world"));
-        CHECK(word->startColumn == 7);
-        CHECK(word->endColumn == 12);
+        CHECK(deref(word).word == QStringLiteral("world"));
+        CHECK(deref(word).startColumn == 7);
+        CHECK(deref(word).endColumn == 12);
     }
     {
         // 超长文本走 maxLen 截窗递归（wordHelper.ts:106-117）
@@ -167,7 +181,7 @@ TEST_CASE("editor core: wordHelper 正则与词提取")
         longText += QStringLiteral("target");
         const auto word = getWordAtText(static_cast<int>(longText.size()) + 1, defaultRe, longText, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("target"));
+        CHECK(deref(word).word == QStringLiteral("target"));
     }
     {
         // 自定义词定义：allowInWords 语义经 createWordRegExp(".$|,;:")（对位 wordHelper.ts:37 形参）
@@ -175,7 +189,7 @@ TEST_CASE("editor core: wordHelper 正则与词提取")
         const QString text = QStringLiteral("a.b");
         const auto word = getWordAtText(1, re, text, 0);
         REQUIRE(word.has_value());
-        CHECK(word->word == QStringLiteral("a.b"));
+        CHECK(deref(word).word == QStringLiteral("a.b"));
     }
     {
         // setDefaultGetWordAtTextConfig 登记 + disposer 恢复（对位 wordHelper.ts:93 + toDisposable）
