@@ -4,7 +4,7 @@ name: vendoring
 # 任何差异都要登记在各自的 src/3rdparty/<lib>/VENDOR.md。本 workflow 只做本地哈希比对
 # （离线、秒级），与 build-test.yml 的构建矩阵无关，故独立成文件并按路径触发。
 #
-# 只在 GitHub 镜像上跑；Gitee 主仓由 tools/ci/check-vendoring.py 在 push / ci 阶段执行。
+# 只在 GitHub 镜像上跑；Gitee 主仓由 tools/ci/check-3rdparty-vendoring.py 在 push / ci 阶段执行。
 
 on:
   push:
@@ -17,7 +17,7 @@ on:
       - "src/3rdparty/lua/**"
       - "src/3rdparty/saribbon/**"
       - "src/3rdparty/scintilla/**"
-      - "tools/ci/check-vendoring.py"
+      - "tools/ci/check-3rdparty-vendoring.py"
       - ".github/workflows/vendoring.yml"
   pull_request:
     paths:
@@ -27,7 +27,7 @@ on:
       - "src/3rdparty/lua/**"
       - "src/3rdparty/saribbon/**"
       - "src/3rdparty/scintilla/**"
-      - "tools/ci/check-vendoring.py"
+      - "tools/ci/check-3rdparty-vendoring.py"
       - ".github/workflows/vendoring.yml"
   workflow_dispatch:
 
@@ -48,4 +48,4 @@ jobs:
         uses: actions/checkout@v5
 
       - name: 校验 ${{ matrix.lib }} 基线哈希
-        run: python3 tools/ci/check-vendoring.py --check --lib ${{ matrix.lib }}
+        run: python3 tools/ci/check-3rdparty-vendoring.py --check --lib ${{ matrix.lib }}

@@ -1797,8 +1797,8 @@ L1 同层依赖按库定位单向（`uischema_widgets` → `uischema`、`ps_cont
 3. **链接面守卫** `cmake/WorkbenchLinkGuard.cmake`：`ps_workbench_browser` 与 `plotscope-minimal` 的直接链接面 + 传递闭包不许出现契约前缀定义的业务包。每次 configure 打印链接面项数与闭包结论，不再有"空表通过"。
 4. **层契约守卫** `cmake/LayerContractGuard.cmake`：按契约的 `LAYER_EXACT` / `LAYER_PATTERNS`（精确名 → L4 前缀 → L3 通配）判 target 层号，跨层倒挂与 L4 同层横向一律 `FATAL_ERROR`；判定边数低于下限直接 FATAL；未认领层号的 target 一律 FATAL，必须回契约真源认领。
 5. **架构守卫** `cmake/ArchitectureGuard.cmake`：消费契约里的 `INCLUDE_RULES`，查 `minimal/**` 零业务 include、`base/browser/ui` 零业务 include、`workbench/common/include` 只开接口、`contrib/**` 不许 include 外壳实现；另查业务对话框残留与退役概念。扫描文件数为 0 直接 FATAL。
-6. **Python 判定** `tools/ci/check-architecture-contract.py`：直接 import 唯一真源，做同一套静态判定，`develop` / `push` / `ci` 都跑；`check-minimal-boundary.py`、`check-workbench-guard.py` 保留为兼容入口，不再自带第二份规则。
-7. **构建反证** `tools/ci/check-arch-guard.py`：真跑 configure + `plotscope-minimal` 独立构建，证明 CMake 守卫没有静默失效；规则表不在它里面。
+6. **Python 判定** `tools/ci/check-architecture-contract.py`：直接 import 唯一真源，做同一套静态判定，`develop` / `push` / `ci` 都跑。
+7. **构建反证** `tools/ci/check-architecture-build-proof.py`：真跑 configure + `plotscope-minimal` 独立构建与冒烟、逐模块 `PS_DISABLE_MODULE` 剔除后重建，证明 CMake 守卫没有静默失效；规则表同样只在 `architecture_contract.py`，`--quick` 可跳过剔除段。
 8. **配套**：`cmake/LibBoundaryGuard.cmake` 查 libs 逃逸 include / 单例 / 上层依赖；正则不可靠的项（服务定位器取用、namespace 语义、业务逻辑渗透）靠 code review 与架构测试。
 9. 守卫规则**只许加严，不许为绕过加豁免**；确需跨界的，先改唯一真源与文档，再改守卫，并在 PR 里给出反证（临时构造违规 → configure 必须红 → 回滚恢复绿）。
 

@@ -22,7 +22,7 @@ from check_runtime import STAGES, bootstrap, git, jobs, normalize_stage, scope_b
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
-SKIP_CHECKERS = {"preflightcheck.py", "check_runtime.py", "product_bins.py", "architecture_contract.py"}
+SKIP_CHECKERS = {"preflightcheck.py", "check_runtime.py", "check-product-bins.py", "architecture_contract.py"}
 
 bootstrap()
 PYTHON = os.environ.get("PS_PYTHON") or sys.executable

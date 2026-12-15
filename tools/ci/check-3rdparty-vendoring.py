@@ -2,9 +2,9 @@
 """vendored 第三方库漂移校验：目录内容等于基线，差异登记在 VENDOR.md。
 
 用法：
-    tools/ci/check-vendoring.py                    # --all --check（默认）
-    tools/ci/check-vendoring.py --lib lua          # 只校验一个库
-    tools/ci/check-vendoring.py --all --gen        # 联网取基线 tarball，重算清单
+    tools/ci/check-3rdparty-vendoring.py                    # --all --check（默认）
+    tools/ci/check-3rdparty-vendoring.py --lib lua          # 只校验一个库
+    tools/ci/check-3rdparty-vendoring.py --all --gen        # 联网取基线 tarball，重算清单
 """
 
 from __future__ import annotations
@@ -312,7 +312,7 @@ def run_gen(lib: Lib) -> int:
         return 1
 
     lines = [
-        "# 由 tools/ci/check-vendoring.py --gen 生成，勿手改。",
+        "# 由 tools/ci/check-3rdparty-vendoring.py --gen 生成，勿手改。",
         f"# baseline {baseline}",
         "# upstream <sha256> <path>  与基线逐字节一致",
         "# patch    <基线sha256> <本仓sha256> <path>  本地改写/补丁",

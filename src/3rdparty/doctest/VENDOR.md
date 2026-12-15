@@ -18,8 +18,8 @@
 清单 `vendor.sha256` 由 `--gen` 生成，勿手改：
 
 ```bash
-tools/ci/check-vendoring.py --lib doctest
-tools/ci/check-vendoring.py --lib doctest --gen
+tools/ci/check-3rdparty-vendoring.py --lib doctest
+tools/ci/check-3rdparty-vendoring.py --lib doctest --gen
 ```
 
 ## 升级步骤

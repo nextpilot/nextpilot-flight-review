@@ -9,4 +9,4 @@
 - `scintilla/`：Scintilla 5.6.9 Qt 端口 + 核心（HPND）；`compat/QTextCodec` 旁路补丁替代 Qt6Core5Compat；工作室内编辑器贡献链接
 - `lexilla/`：Lexilla 5.6.0（HPND），仅 Lua / Python lexer + lexlib；与 Scintilla 配套
 
-规则：只收锁版本的库；Qwt / Qt Charts / Qt Graphs / QCustomPlot 不进入（D3b / D12）。入库即登记 `VENDOR.md` + `vendor.sha256`，由 `tools/ci/check-vendoring.py` 校验。
+规则：只收锁版本的库；Qwt / Qt Charts / Qt Graphs / QCustomPlot 不进入（D3b / D12）。入库即登记 `VENDOR.md` + `vendor.sha256`，由 `tools/ci/check-3rdparty-vendoring.py` 校验。

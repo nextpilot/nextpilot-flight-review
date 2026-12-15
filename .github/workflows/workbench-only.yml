@@ -98,4 +98,4 @@ jobs:
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
       - name: 工作台守卫
-        run: python3 tools/ci/check-workbench-guard.py
+        run: python3 tools/ci/check-architecture-contract.py

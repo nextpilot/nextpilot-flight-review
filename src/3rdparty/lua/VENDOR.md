@@ -22,8 +22,8 @@
 清单 `vendor.sha256` 由 `--gen` 生成，勿手改：
 
 ```bash
-tools/ci/check-vendoring.py --lib lua           # 离线，只算本地哈希
-tools/ci/check-vendoring.py --lib lua --gen     # 联网取 lua.org 发行包，重算清单
+tools/ci/check-3rdparty-vendoring.py --lib lua           # 离线，只算本地哈希
+tools/ci/check-3rdparty-vendoring.py --lib lua --gen     # 联网取 lua.org 发行包，重算清单
 ```
 
 失败条件：与基线不同且未登记、新增文件未登记、补丁被上游内容覆盖、清单与本文基线不一致。

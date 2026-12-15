@@ -60,12 +60,12 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 `src/3rdparty/<lib>` 的源码必须等于上游基线，差异必须登记在各自的 `src/3rdparty/<lib>/VENDOR.md`，清单是同目录的 `vendor.sha256`（`--gen` 生成，勿手改）。纳入门禁的是 `ads`、`lua`、`saribbon`；`mavlink/generated` 是生成物，见其 `VENDOR.md` 说明，不比对。
 
-push 阶段的「2b)」段按库循环，只在改动命中该库目录、`tools/ci/check-vendoring.py` 或任一 `VENDOR.md` 时执行。覆盖：未登记差异、未登记新增文件、工具丢失、补丁被上游内容覆盖、补丁改了没重新登记、清单多出文件、清单与台账基线不一致。
+push 阶段的「2b)」段按库循环，只在改动命中该库目录、`tools/ci/check-3rdparty-vendoring.py` 或任一 `VENDOR.md` 时执行。覆盖：未登记差异、未登记新增文件、工具丢失、补丁被上游内容覆盖、补丁改了没重新登记、清单多出文件、清单与台账基线不一致。
 
 ```bash
-tools/ci/check-vendoring.py --lib lua                 # 离线，按 vendor.sha256 比对
-tools/ci/check-vendoring.py --all                     # 三库一起
-tools/ci/check-vendoring.py --lib ads --gen           # 升级后联网重算清单
+tools/ci/check-3rdparty-vendoring.py --lib lua                 # 离线，按 vendor.sha256 比对
+tools/ci/check-3rdparty-vendoring.py --all                     # 三库一起
+tools/ci/check-3rdparty-vendoring.py --lib ads --gen           # 升级后联网重算清单
 ```
 
 哈希取**入库字节**（`git cat-file blob`），不读工作区：Windows 上 `core.autocrlf` 会改写检出的行尾，读工作区会让同一提交在 Windows 必红。文件集合也取 `git ls-files` 而不是 `find`——被 `.gitignore` 吃掉的上游文件在 CI 新检出里不存在，按 `find` 收录会「本地绿、CI 红」。

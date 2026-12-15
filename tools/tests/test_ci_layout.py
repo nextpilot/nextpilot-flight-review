@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 import tempfile
 import unittest
@@ -10,7 +11,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "tools/ci"
 sys.path.insert(0, str(CI))
-import product_bins  # noqa: E402
+
+# 文件名带连字符（check-* 命名），不能直接 import，按路径加载成模块。
+_spec = importlib.util.spec_from_file_location("check_product_bins", CI / "check-product-bins.py")
+assert _spec and _spec.loader
+product_bins = importlib.util.module_from_spec(_spec)
+# dataclass 定义期要按 cls.__module__ 回查 sys.modules，必须先注册再执行。
+sys.modules[_spec.name] = product_bins
+_spec.loader.exec_module(product_bins)
 
 
 class ToolsLayoutTest(unittest.TestCase):

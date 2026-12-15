@@ -2,8 +2,8 @@
 """产品二进制探测：完整产品 plotscope 优先，工作台模式回退 plotscope-minimal。
 
 用法：
-    tools/ci/product_bins.py detect --build-dir <dir>
-    tools/ci/product_bins.py detect --build-dir <dir> --format json
+    tools/ci/check-product-bins.py detect --build-dir <dir>
+    tools/ci/check-product-bins.py detect --build-dir <dir> --format json
 
 sh 输出供打包脚本 eval；json 输出供测试与调试。
 """

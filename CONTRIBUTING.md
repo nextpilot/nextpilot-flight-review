@@ -35,7 +35,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 ## 改动面约定
 
 - `src/3rdparty/**` 是 vendored 上游代码：改它必须登记进该库的 `VENDOR.md` 并跑
-  `tools/ci/check-vendoring.py --lib <lib> --gen`，否则 CI 的 vendoring 门禁会红
+  `tools/ci/check-3rdparty-vendoring.py --lib <lib> --gen`，否则 CI 的 vendoring 门禁会红
 - 打包脚本改动会在 PR 上跑 `pack-dryrun`（Linux 干跑）；三平台回归推
   `*-workflow-packaging` 分支跑 `pack-release`
 - 新增第三方组件：更新 `THIRD_PARTY_NOTICES.md` 并把许可文本放进 `licenses/`

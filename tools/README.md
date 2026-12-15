@@ -42,7 +42,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ### tools/ci/preflightcheck.py
 
-预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现；`tools/ci` 只保留 `preflightcheck.sh` 作为 Git hook 启动门面。门面只找 Python，找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、`check_runtime.py` 与打包辅助 `product_bins.py`。
+预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现；`tools/ci` 只保留 `preflightcheck.sh` 作为 Git hook 启动门面。门面只找 Python，找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、`check_runtime.py` 与打包辅助 `check-product-bins.py`。
 
 检查器只自描述 `STAGES`：
 
@@ -58,7 +58,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `develop`：本地手动快速集，`scope=HEAD`
 - `commit`：`check-bulk-reformat.py`、`check-format.py [write]`
 - `push`：推前快速集，`check-format.py` 为 `check`
-- `ci`：在快速集基础上再加 `check-build.py`、`check-arch-guard.py`、`check-clang-tidy.py`
+- `ci`：在快速集基础上再加 `check-build.py`、`check-clang-tidy.py`、`check-architecture-build-proof.py`
 
 ## 内部工具
 
@@ -73,13 +73,13 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `ci/check_runtime.py`：检查器公共运行时：导入即 bootstrap `PS_*` 环境；提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、`Context`、`git`、`changed` 与 `matches`，退出码 0 / 1 / 2
 - `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
 - `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `check_runtime.bootstrap()` 判定
-- `ci/product_bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
+- `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-build.py`：ci 阶段 Release / Debug configure、build、ctest
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
 - `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 读 diff，白名单 `bulk-reformat-allowlist.txt`
 - `ci/check-clang-tidy.py`：ci 阶段 clang-tidy 增量配置、逐文件执行与新增行门禁
-- `ci/check-arch-guard.py`：分层与依赖守卫，`--root / --work` 可独立传
-- `ci/check-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
+- `ci/check-architecture-build-proof.py`：构建反证（configure / `plotscope-minimal` 独立构建与冒烟 / 逐模块剔除重建），`--root / --work` 可独立传，`--quick` 跳过剔除段
+- `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
 - `ci/check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `ci/check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `.github/scripts/toolchain-ver.cjs actionlint` 读，本地用 `setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
@@ -119,4 +119,4 @@ python3 -m unittest discover -s tools/tests -p 'test_*.py'
 - `test_check_workflow_outputs.py`：`steps.x.outputs.y` 契约、job 键重复、退出码
 - `test_check_doc_links.py`：断链定位、行内代码不误报、围栏、外链、vendored 排除
 
-`check-vendoring.py` 不在此列：它的判定依赖真实 git 对象与基线清单，由 preflight 2b 段直接跑真检查（曾用删除/改写文件做变异验证）。
+`check-3rdparty-vendoring.py` 不在此列：它的判定依赖真实 git 对象与基线清单，由 preflight 2b 段直接跑真检查（曾用删除/改写文件做变异验证）。

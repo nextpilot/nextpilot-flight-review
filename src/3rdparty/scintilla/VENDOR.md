@@ -38,8 +38,8 @@
 清单 `vendor.sha256` 由 `--gen` 生成，勿手改：
 
 ```bash
-tools/ci/check-vendoring.py --lib scintilla           # 离线，只算本地哈希
-tools/ci/check-vendoring.py --lib scintilla --gen     # 取 5.6.9 发行包，重算清单
+tools/ci/check-3rdparty-vendoring.py --lib scintilla           # 离线，只算本地哈希
+tools/ci/check-3rdparty-vendoring.py --lib scintilla --gen     # 取 5.6.9 发行包，重算清单
 ```
 
 失败条件：与基线不同且未登记、新增文件未登记、补丁被上游内容覆盖、清单与本文基线不一致。校验在 `tools/ci/preflightcheck.py` 的 vendoring 段与 CI 的 `vendoring` workflow（matrix 含 scintilla）两处跑。
