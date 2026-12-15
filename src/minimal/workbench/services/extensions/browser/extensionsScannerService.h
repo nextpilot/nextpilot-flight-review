@@ -13,7 +13,7 @@
 // NativeProviderContribution 只是"宿主里替 provider 占位"的 IWorkbenchContribution，
 // 让 ExtensionService 的激活路径持有 provider 生命周期；它本身不跨 C ABI。
 
-#include "extensions.h"
+#include "workbench/services/extensions/common/extensions.h"
 #include "workbench/services/extensions/common/ps_native_abi.h"
 #include "workbench/common/contributions.h"
 #include "base/common/lifecycle.h"

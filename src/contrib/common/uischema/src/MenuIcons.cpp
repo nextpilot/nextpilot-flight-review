@@ -1,6 +1,6 @@
 #include "MenuIcons.h"
 
-#include "workbenchThemeService.h"
+#include "workbench/services/themes/common/workbenchThemeService.h"
 
 #include <QHash>
 #include <QPainter>

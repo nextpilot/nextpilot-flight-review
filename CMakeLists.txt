@@ -186,6 +186,9 @@ ps_arch_guard_contract()
 
 # 四层契约守卫：minimal / contrib / toolbox / plugin 的链接、登记与 include 面。
 include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContractGuard.cmake")
+
+# 目录可见性（v2）：与 v1 守卫并行，configure 期违约直接 FATAL。
+include("${CMAKE_SOURCE_DIR}/cmake/VisibilityGuard.cmake")
 ps_architecture_guard_contract()
 
 # === 格式化工具（开发机用）===

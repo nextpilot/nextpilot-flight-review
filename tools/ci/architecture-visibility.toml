@@ -1,0 +1,182 @@
+# ============================================================================
+# 目录可见性契约 —— 一条规则说清一个源路径能引什么
+# ============================================================================
+#
+# 每条 [[rule]] 都是「这个路径」的完整交代：
+#   path    源路径，写仓库根相对的 glob。命中多条规则时全部生效（合并判定）。
+#   allow   这个路径允许引的目标。
+#   forbid  这个路径禁止引的目标。
+#   except  这个路径的例外：命中即放行，优先级高于 forbid。
+#   note / reason  一句话说明。写 except 必须写 reason；reason 里带 issue 编号
+#           （如 IL32OA）的算「债」，计入 [debt].budget，只许减不许增；
+#           没编号的算结构性例外（如入口装配），仍要写 reason。
+#
+# 判定顺序（对所有命中的规则合并后执行）：
+#   except 命中 → 放行；否则 forbid 命中 → 拒绝（allow 不能豁免）；
+#   否则 allow 命中 → 放行；都没有 → 默认拒绝。
+#
+# glob 写法（是路径匹配，不是正则）：
+#   *    匹配一段里的任意字符        src/minimal/*/browser/**
+#   **   匹配零到多段                src/**/common/**
+#   其余按字面，区分大小写。path / allow / forbid / except 都可以写字符串或字符串数组。
+#
+# 生效点：configure 期（cmake/VisibilityGuard.cmake，违约 FATAL_ERROR）、preflight、手动：
+#   python3 tools/ci/check-architecture-visibility.py         # 增量，只查改动文件
+#   python3 tools/ci/check-architecture-visibility.py --all   # 全量（带指纹缓存）
+# 契约写错退 2，有违规退 1。
+#
+# 新增规则：找到那个源路径对应的 [[rule]]（没有就新加一条），把目标写进 allow / forbid，
+# 写清 note。不要为了让检查通过把整包或整面塞进 allow。
+# ============================================================================
+
+schema = 8
+
+# 例外单独成册：路径相对本文件所在目录，只放 except，不放结构性规则。
+exceptions = 'architecture-visibility-exceptions.toml'
+
+# 债务预算：带 issue 编号的 except 算一条债，条数不许超过这个数。
+# 债务只许减不许增——修掉一批就把 budget 调低，调不动说明没真清。
+# 现在 15 条：A34（IL32ZI）环境泄漏 8 条 + A33（IL32OA）反向依赖 7 条。
+# 想知道哪条债已经清了，跑 --unused：没被命中的例外、以及「删掉仍放行」的虚占例外都会被列出来。
+[debt]
+budget = 15
+
+# 扫描范围。脚本里不写死任何路径与后缀，全部从这里读。
+[guard]
+source_root = 'src'
+source_suffixes = ['.h', '.hpp', '.hxx', '.c', '.cc', '.cpp', '.cxx', '.inl']
+header_suffixes = ['.h', '.hpp', '.hxx']
+
+# ---------------------------------------------------------------- 骨架 minimal
+# 包方向：base ← platform ← editor ← workbench ← code，下层不许回头。
+
+[[rule]]
+path = 'src/minimal/base/**'
+allow = ['src/minimal/base/**']
+forbid = [
+    'src/minimal/platform/**',
+    'src/minimal/editor/**',
+    'src/minimal/workbench/**',
+    'src/minimal/code/**',
+]
+note = 'base 是最底层，不引上层包'
+
+[[rule]]
+path = 'src/minimal/platform/**'
+allow = ['src/minimal/platform/**', 'src/minimal/base/**']
+forbid = ['src/minimal/editor/**', 'src/minimal/workbench/**', 'src/minimal/code/**']
+note = 'platform 只引 base'
+
+[[rule]]
+path = 'src/minimal/editor/**'
+allow = ['src/minimal/editor/**', 'src/minimal/base/**', 'src/minimal/platform/**', 'src/3rdparty/**']
+forbid = ['src/minimal/workbench/**', 'src/minimal/code/**']
+note = 'editor 只引 base / platform'
+
+[[rule]]
+path = 'src/minimal/workbench/**'
+allow = [
+    'src/minimal/workbench/**',
+    'src/minimal/base/**',
+    'src/minimal/platform/**',
+    'src/minimal/editor/**',
+    'src/3rdparty/**',
+]
+forbid = ['src/minimal/code/**']
+note = 'workbench 引 base / platform / editor'
+
+[[rule]]
+path = 'src/minimal/code/**'
+allow = ['src/minimal/code/**', 'src/minimal/platform/**', 'src/minimal/workbench/**']
+note = '入口装配：code 组装整个骨架'
+
+[[rule]]
+path = 'src/minimal/code/electron-main/**'
+forbid = ['src/minimal/code/electron-browser/**']
+note = 'electron-main 不能引 electron-browser（对位 VSCode codeLayers）'
+
+[[rule]]
+path = 'src/minimal/**'
+forbid = ['src/contrib/**']
+note = '骨架不依赖业务区'
+
+# ---------------------------------------------------------------- 环境分层
+# 对位 VSCode codeLayers：common 是环境无关层，不许依赖 browser / node / electron-* / worker。
+
+[[rule]]
+path = 'src/**/common/**'
+forbid = [
+    'src/**/browser/**',
+    'src/**/node/**',
+    'src/**/electron-*/**',
+    'src/**/worker/**',
+]
+note = 'common 不许引环境实现'
+
+# 环境层之间也是互斥的（同一张 codeLayers 表）：每层只能引自己的下层。
+# 这一组管的是包内跨环境的错配，比如 base/browser 引 base/node。
+
+[[rule]]
+path = 'src/**/browser/**'
+forbid = ['src/**/node/**', 'src/**/electron-*/**', 'src/**/worker/**']
+note = 'browser 只引 common'
+
+[[rule]]
+path = 'src/**/node/**'
+forbid = ['src/**/browser/**', 'src/**/electron-*/**', 'src/**/worker/**']
+note = 'node 只引 common'
+
+[[rule]]
+path = 'src/**/electron-browser/**'
+forbid = ['src/**/node/**', 'src/**/electron-main/**', 'src/**/electron-utility/**', 'src/**/worker/**']
+note = 'electron-browser 只引 common / browser'
+
+[[rule]]
+path = 'src/**/electron-main/**'
+forbid = ['src/**/browser/**', 'src/**/electron-browser/**', 'src/**/worker/**']
+note = 'electron-main 只引 common / node / electron-utility'
+
+# ---------------------------------------------------------------- 业务区
+# 能引骨架的公共头（四个包的 common）、少数几个契约面、解析契约库、第三方。
+
+[[rule]]
+path = ['src/contrib/**', 'src/toolbox/**']
+allow = [
+    'src/minimal/base/**/common/**',
+    'src/minimal/platform/**/common/**',
+    'src/minimal/editor/**/common/**',
+    'src/minimal/workbench/**/common/**',
+    'src/minimal/workbench/services/statusbar/**',
+    'src/minimal/workbench/services/editor/**',
+    'src/minimal/platform/contextview/browser/**',
+    'src/minimal/editor/browser/services/**',
+    'src/minimal/workbench/workbench.common.main.h',
+    'src/contrib/protocol/**/common/**',
+    'src/3rdparty/**',
+]
+note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下文菜单、公共入口头）与解析契约'
+
+# `~` 捕获路径里的这一段，allow / forbid / except 里再用 `~` 复用它：
+# 这条等于给 contrib 下每个子包各写一条「自己引自己 + 都能用业务公共库」。
+
+[[rule]]
+path = 'src/contrib/~/**'
+allow = ['src/contrib/~/**', 'src/contrib/common/**']
+note = '业务区每个子包内部自引，并都能用业务公共库'
+
+[[rule]]
+path = 'src/toolbox/~/**'
+allow = ['src/toolbox/~/**']
+note = '工具箱每个子包内部自引'
+
+[[rule]]
+path = 'src/contrib/dataload/**'
+allow = ['src/contrib/dataload/**', 'src/contrib/recording/**']
+note = '数据加载读录制文件'
+
+# ---------------------------------------------------------------- 第三方
+
+[[rule]]
+path = 'src/3rdparty/**'
+allow = ['src/3rdparty/**', 'src/minimal/base/**/common/**']
+note = '第三方内部互引，以及 vendored 代码带过来的 base 公共头'

@@ -1,4 +1,4 @@
-#include "Selection.h"
+#include "contrib/common/uischema/include/Selection.h"
 
 #include <QJsonArray>
 

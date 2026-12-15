@@ -1,0 +1,629 @@
+#!/usr/bin/env python3
+"""目录可见性守卫（极简模型）。
+
+规则只有两类声明，`from` / `to` 都是路径 glob，对「源文件路径 / 目标文件路径」
+（仓库根相对，例如 `src/minimal/...`）逐段匹配（`*` 一段，`**` 多段）：
+
+  [[allow]]   默认拒绝；任一命中即放行。
+  [[forbid]]  优先级更高；任一命中即拒绝，`allow` 不豁免；`except` 列出可豁免的源路径。
+
+判定只有三步：forbid（含 except）→ allow → 默认拒绝。
+结构错误退 2，违规退 1。
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover
+    print("契约错误: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
+    raise SystemExit(2) from None
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"
+
+
+def match_glob(pattern: str, path: str) -> bool:
+    """glob 路径匹配：`*` 匹配一段内任意字符，`**` 匹配零到多段，其余按字面。"""
+    pat = [part for part in pattern.strip("/").split("/") if part]
+    parts = [part for part in path.strip("/").split("/") if part]
+    memo: dict[tuple[int, int], bool] = {}
+
+    def walk(i: int, j: int) -> bool:
+        key = (i, j)
+        if key in memo:
+            return memo[key]
+        if i == len(pat):
+            result = j == len(parts)
+        elif pat[i] == "**":
+            result = any(walk(i + 1, k) for k in range(j, len(parts) + 1))
+        elif j >= len(parts):
+            result = False
+        else:
+            result = fnmatch.fnmatchcase(parts[j], pat[i]) and walk(i + 1, j + 1)
+        memo[key] = result
+        return result
+
+    return walk(0, 0)
+
+
+def bind(pattern: str, path: str) -> str | None:
+    """匹配源路径；pattern 里的 `~` 捕获这一段的值，供 allow / forbid / except 复用。
+
+    命中返回捕获值（没有 `~` 时返回空串），不命中返回 None。
+    """
+    if "~" not in pattern:
+        return "" if match_glob(pattern, path) else None
+    pattern_parts = [part for part in pattern.strip("/").split("/") if part]
+    path_parts = [part for part in path.strip("/").split("/") if part]
+
+    def walk(i: int, j: int, captured: str | None) -> str | None:
+        if i == len(pattern_parts):
+            return captured if j == len(path_parts) else None
+        head = pattern_parts[i]
+        if head == "**":
+            for k in range(j, len(path_parts) + 1):
+                found = walk(i + 1, k, captured)
+                if found is not None:
+                    return found
+            return None
+        if j >= len(path_parts):
+            return None
+        if head == "~":
+            return walk(i + 1, j + 1, path_parts[j] if captured is None else captured)
+        if not fnmatch.fnmatchcase(path_parts[j], head):
+            return None
+        return walk(i + 1, j + 1, captured)
+
+    return walk(0, 0, None)
+
+
+def target_hits(pattern: str, path: str, captured: str) -> bool:
+    """目标匹配；pattern 里的 `~` 用源路径捕获到的值展开。"""
+    return match_glob(pattern.replace("~", captured), path) if "~" in pattern else match_glob(pattern, path)
+
+
+SUPPORTED_SCHEMA = 8
+
+ISSUE_RE = re.compile(r"IL[0-9A-Za-z]+")
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]')
+
+
+@dataclass(frozen=True)
+class Guard:
+    """扫描范围等与仓库结构有关的东西，全部来自 TOML 的 [guard]，脚本里不写死。"""
+
+    source_root: str
+    source_suffixes: frozenset[str]
+    header_suffixes: frozenset[str]
+
+
+# load() 之后由 main() 赋值的当前配置。
+GUARD: Guard | None = None
+
+
+def die(message: str) -> None:
+    print(f"契约错误: {message}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+@dataclass(frozen=True)
+class Rule:
+    """一条按「源路径」组织的规则：这个路径能引什么、不能引什么、例外是什么。"""
+
+    paths: tuple[str, ...]
+    allows: tuple[str, ...]
+    forbids: tuple[str, ...]
+    excepts: tuple[str, ...]
+    note: str
+    issue: str = ""
+
+
+@dataclass(frozen=True)
+class Contract:
+    guard: Guard
+    rules: tuple[Rule, ...]
+    debt_budget: int
+
+
+def rel(path: Path, root: Path) -> str:
+    return path.resolve().relative_to(root.resolve()).as_posix()
+
+
+def as_patterns(value: object, where: str, allow_empty: bool = False) -> tuple[str, ...]:
+    """from / to / except 都接受字符串或字符串数组。"""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+        die(f"{where} 必须是非空 glob 字符串，或 glob 字符串数组")
+    if not value and not allow_empty:
+        die(f"{where} 不能为空")
+    return tuple(value)
+
+
+def read_toml(path: Path) -> dict:
+    if not path.is_file():
+        die(f"契约文件不存在：{path}")
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        die(f"TOML 解析失败（{path.name}）：{exc}")
+
+
+def parse_rules(raw: dict, label: str, exceptions_only: bool = False) -> list[Rule]:
+    entries = raw.get("rule", [])
+    if not isinstance(entries, list):
+        die(f"{label} 的 [[rule]] 必须是数组表")
+    rules: list[Rule] = []
+    for index, entry in enumerate(entries):
+        where = f"{label} [[rule]][{index}]"
+        if not isinstance(entry, dict):
+            die(f"{where} 必须是表")
+        excepts = as_patterns(entry.get("except", []), f"{where}.except", allow_empty=True)
+        allows = as_patterns(entry.get("allow", []), f"{where}.allow", allow_empty=True)
+        forbids = as_patterns(entry.get("forbid", []), f"{where}.forbid", allow_empty=True)
+        if exceptions_only and "note" in entry:
+            die(f"{where} 例外文件里用 reason，不用 note")
+        if not exceptions_only and "reason" in entry:
+            die(f"{where} 主契约里用 note，不用 reason（reason 只给例外文件）")
+        note = str(entry.get("reason" if exceptions_only else "note", ""))
+        if exceptions_only:
+            if not excepts:
+                die(f"{where} 在例外文件里只能写 except")
+            if allows or forbids:
+                die(f"{where} 在例外文件里不许写 allow / forbid，结构性规则留在主文件")
+            if not note:
+                die(f"{where} 写了 except 却没有 reason：例外必须说明为什么，且写清来源")
+        paths = as_patterns(entry.get("path"), f"{where}.path")
+        for pattern in paths:
+            if pattern.count("~") > 1:
+                die(f"{where}.path 里只能有一个 `~`（多个 `~` 的绑定规则不好读，拆成两条）")
+        issue = ISSUE_RE.search(note)
+        rules.append(
+            Rule(
+                paths=paths,
+                allows=allows,
+                forbids=forbids,
+                excepts=excepts,
+                note=note,
+                issue=issue.group(0) if issue else "",
+            )
+        )
+    return rules
+
+
+def load(path: Path, root: Path) -> Contract:
+    raw = read_toml(path)
+    if raw.get("schema") != SUPPORTED_SCHEMA:
+        die(
+            f"契约 schema={raw.get('schema')!r}，检查器支持 {SUPPORTED_SCHEMA}；"
+            "改过契约格式时两边要一起改，别让旧脚本读新契约"
+        )
+    rules = parse_rules(raw, "主契约")
+    if not rules:
+        die("[[rule]] 段必填：每条写一个源路径以及它的 allow / forbid / except")
+
+    # 例外单独成册：主文件只留结构性规则，债与技术例外放例外文件。
+    extra = raw.get("exceptions")
+    if extra is not None:
+        if not isinstance(extra, str) or not extra:
+            die("exceptions 必须是例外文件名（相对契约文件所在目录）")
+        extra_path = path.parent / extra
+        rules.extend(parse_rules(read_toml(extra_path), extra, exceptions_only=True))
+
+    guard_raw = raw.get("guard")
+    if not isinstance(guard_raw, dict):
+        die("[guard] 段必填：写清扫描根目录与源码后缀")
+    source_root = guard_raw.get("source_root")
+    if not isinstance(source_root, str) or not source_root.strip("/"):
+        die("[guard].source_root 必填（例如 'src'）")
+    suffixes = guard_raw.get("source_suffixes")
+    headers = guard_raw.get("header_suffixes")
+    for name, value in (("source_suffixes", suffixes), ("header_suffixes", headers)):
+        if not isinstance(value, list) or not value or any(not isinstance(i, str) or not i for i in value):
+            die(f"[guard].{name} 必须是非空字符串数组")
+    guard = Guard(
+        source_root=source_root.strip("/"),
+        source_suffixes=frozenset(suffixes),
+        header_suffixes=frozenset(headers),
+    )
+
+    debt = raw.get("debt")
+    budget = 0
+    if isinstance(debt, dict):
+        budget = debt.get("budget", 0)
+        if not isinstance(budget, int) or budget < 0:
+            die("[debt].budget 必须是非负整数")
+    return Contract(guard=guard, rules=tuple(rules), debt_budget=budget)
+
+
+def build_index(root: Path) -> tuple[dict[str, list[Path]], list[Path]]:
+    index: dict[str, list[Path]] = {}
+    sources: list[Path] = []
+    for path in list_files(root):
+        if path.suffix not in GUARD.source_suffixes:
+            continue
+        if path.suffix in GUARD.header_suffixes:
+            index.setdefault(path.name, []).append(path)
+        sources.append(path)
+    return index, sources
+
+
+def explain(target: str, contract: Contract, root: Path) -> int:
+    """打印一个文件命中的规则链，以及它每条 include 的判定结果。"""
+    source = (root / target).resolve()
+    if not source.is_file():
+        die(f"--explain 指向的文件不存在：{target}")
+    src_text = rel(source, root)
+    index, _ = build_index(root)
+
+    print(f"=== 解释 {src_text} ===")
+    hit = [rule for rule in contract.rules if any(bind(item, src_text) is not None for item in rule.paths)]
+    print(f"命中规则 {len(hit)} 条（按 except → forbid → allow → 默认拒绝合并判定）：")
+    for rule in hit:
+        parts = [f"path={item}" for item in rule.paths]
+        if rule.allows:
+            parts.append(f"allow={list(rule.allows)}")
+        if rule.forbids:
+            parts.append(f"forbid={list(rule.forbids)}")
+        if rule.excepts:
+            parts.append(f"except={list(rule.excepts)}")
+        note = f"  # {rule.note}" if rule.note else ""
+        print(f"  - {' '.join(parts)}{note}")
+
+    checked = 0
+    for no, line in enumerate(source.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        match = INCLUDE_RE.search(line)
+        if not match:
+            continue
+        checked += 1
+        dst, state = resolve(match.group(1), source, index, contract, root)
+        if state != "resolved":
+            print(f"  {src_text}:{no}  {match.group(1)} → {state}")
+            continue
+        ok, why, _ = decide(src_text, rel(dst, root), contract)
+        verdict = "放行" if ok else "拒绝"
+        print(f"  {src_text}:{no}  {match.group(1)} → {rel(dst, root)}：{verdict}{('，' + why) if why else ''}")
+    print(f"=== 共 {checked} 条 include ===")
+    return 0
+
+
+def unused_report(contract: Contract, root: Path) -> int:
+    """列出从未被任何 include 命中的条目：没用的放行该删，没命中的例外说明债已清。"""
+    index, sources = build_index(root)
+    used: set[tuple[int, int, str]] = set()
+    cases: dict[tuple[int, str], set[tuple[str, str]]] = {}
+    for source in sources:
+        src_text = rel(source, root)
+        caps_by_rule = [
+            [cap for cap in (bind(item, src_text) for item in rule.paths) if cap is not None] for rule in contract.rules
+        ]
+        for line in source.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = INCLUDE_RE.search(line)
+            if not match:
+                continue
+            target, state = resolve(match.group(1), source, index, contract, root)
+            if state != "resolved":
+                continue
+            dst_text = rel(target, root)
+            for ri, rule in enumerate(contract.rules):
+                caps = caps_by_rule[ri]
+                if not caps:
+                    continue
+                for field, patterns in ((0, rule.allows), (1, rule.forbids), (2, rule.excepts)):
+                    for pattern in patterns:
+                        if any(target_hits(pattern, dst_text, cap) for cap in caps):
+                            used.add((ri, field, pattern))
+                            if field == 2:
+                                cases.setdefault((ri, pattern), set()).add((src_text, dst_text))
+
+    buckets: dict[int, list[str]] = {0: [], 1: [], 2: []}
+    for ri, rule in enumerate(contract.rules):
+        for field, patterns in ((0, rule.allows), (1, rule.forbids), (2, rule.excepts)):
+            for pattern in patterns:
+                if (ri, field, pattern) in used:
+                    continue
+                note = f"  # {rule.note}" if rule.note else ""
+                buckets[field].append(f"path={rule.paths[0]} → {pattern}{note}")
+
+    total = sum(1 + len(r.allows) + len(r.forbids) + len(r.excepts) for r in contract.rules)
+    print(
+        f"=== 未被命中的条目：allow {len(buckets[0])} / forbid {len(buckets[1])} / except {len(buckets[2])}，共 {total} 条 ==="
+    )
+    for title, field in (("allow 没被用到，放行面可以删", 0), ("except 没被命中，债已清可以删", 2)):
+        if buckets[field]:
+            print(f"-- {title}")
+            for item in buckets[field]:
+                print(f"  {item}")
+    if buckets[1]:
+        print("-- forbid 没被命中是正常状态（命中就等于违规），逐条确认该方向确实不会再出现再删")
+        for item in buckets[1]:
+            print(f"  {item}")
+
+    redundant: list[str] = []
+    for (ri, pattern), where in sorted(cases.items()):
+        rule = contract.rules[ri]
+        if all(decide(src, dst, contract, frozenset({(ri, pattern)}))[0] for src, dst in where):
+            redundant.append(f"path={rule.paths[0]} → {pattern}  # 命中 {len(where)} 处，删掉仍放行")
+    if redundant:
+        print("-- except 命中了但删掉仍通过：被别的规则兜住了，属于虚占债务，可以删")
+        for item in redundant:
+            print(f"  {item}")
+        alive = sum(1 for rule in contract.rules if rule.issue) - len({item.split(" → ")[0] for item in redundant})
+        print(f"   删掉后可把 [debt].budget 下调到 {alive} 条左右")
+    return 0
+
+
+def decide(
+    src_text: str, dst_text: str, contract: Contract, skip: frozenset[tuple[int, str]] = frozenset()
+) -> tuple[bool, str, tuple[int, str] | None]:
+    """except（最高）→ forbid → allow → 默认拒绝；命中多条规则时按同一顺序合并判定。
+
+    skip 里的 (规则序号, except 模式) 视为不存在，用来试算「删掉这条例外还通不通」。
+    used 回报是哪条 except 放行的，None 表示不是靠例外放行。
+    """
+    hit: list[tuple[int, Rule, str]] = []
+    for ri, rule in enumerate(contract.rules):
+        for pattern in rule.paths:
+            captured = bind(pattern, src_text)
+            if captured is not None:
+                hit.append((ri, rule, captured))
+                break
+    for ri, rule, captured in hit:
+        for item in rule.excepts:
+            if (ri, item) in skip:
+                continue
+            if target_hits(item, dst_text, captured):
+                note = f"（{rule.note}）" if rule.note else ""
+                return True, f"except 放行{note}", (ri, item)
+    for _, rule, captured in hit:
+        for item in rule.forbids:
+            if target_hits(item, dst_text, captured):
+                note = f"（{rule.note}）" if rule.note else ""
+                return False, f"forbid 命中{note}：{rule.paths[0]} → {item}", None
+    for _, rule, captured in hit:
+        if any(target_hits(item, dst_text, captured) for item in rule.allows):
+            return True, "", None
+    return False, "默认拒绝：没有 allow 规则覆盖这条引用", None
+
+
+def list_files(root: Path) -> list[Path]:
+    """用 git 索引列 src 下的文件（含未跟踪），比 rglob 快一个数量级。"""
+    names: list[str] = []
+    for extra in ((), ("-o", "--exclude-standard")):
+        try:
+            raw = subprocess.run(
+                ["git", "ls-files", *extra, "-z", "--", GUARD.source_root],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return []
+        names.extend(name for name in raw.split("\0") if name)
+    return [root / name for name in dict.fromkeys(names)]
+
+
+def changed_paths(root: Path) -> set[Path] | None:
+    try:
+        raw = subprocess.run(
+            ["git", "status", "--porcelain", "-uall"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    paths: set[Path] = set()
+    for line in raw.splitlines():
+        text = line[3:].strip().strip('"')
+        if " -> " in text:
+            text = text.split(" -> ", 1)[1]
+        path = (root / text).resolve()
+        if path.suffix in GUARD.source_suffixes and path.is_file():
+            paths.add(path)
+    return paths
+
+
+def contract_files(contract_path: Path) -> list[Path]:
+    """契约本体 + 例外文件；两者任意改动都要让缓存失效。"""
+    files = [contract_path]
+    try:
+        extra = tomllib.loads(contract_path.read_text(encoding="utf-8")).get("exceptions")
+    except tomllib.TOMLDecodeError:
+        return files
+    if isinstance(extra, str) and extra:
+        files.append(contract_path.parent / extra)
+    return files
+
+
+def fingerprint(root: Path, contract_path: Path) -> str:
+    digest = hashlib.sha256()
+    for item in contract_files(contract_path):
+        if item.is_file():
+            digest.update(item.name.encode())
+            digest.update(item.read_bytes())
+    for path in sorted((root / GUARD.source_root).rglob("*")):
+        if not path.is_file() or path.suffix not in GUARD.source_suffixes:
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if INCLUDE_RE.search(line):
+                digest.update(f"{rel(path, root)}|{line.strip()}\n".encode())
+    return digest.hexdigest()
+
+
+def cache_read(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def cache_write(path: Path, digest: str, ok: bool, summary: str) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"fingerprint": digest, "ok": ok, "summary": summary}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+
+def shared_segments(left: str, right: str) -> int:
+    """两段路径从头开始的公共目录段数，用于给同名头挑最靠近的候选。"""
+    count = 0
+    for a, b in zip(left.split("/"), right.split("/"), strict=False):
+        if a != b:
+            break
+        count += 1
+    return count
+
+
+def resolve(
+    header: str,
+    source: Path,
+    index: dict[str, list[Path]],
+    contract: Contract,
+    root: Path,
+) -> tuple[Path | None, str]:
+    src_text = rel(source, root)
+    for candidate in (root / header, source.parent / header, root / GUARD.source_root / header):
+        if candidate.is_file():
+            return candidate, "resolved"
+    if "/" in header:
+        suffix = "/" + header
+        hits = [path for path in index.get(Path(header).name, []) if ("/" + rel(path, root)).endswith(suffix)]
+        if len(hits) == 1:
+            return hits[0], "resolved"
+        allowed = [hit for hit in hits if decide(src_text, rel(hit, root), contract)[0]]
+        if allowed:
+            return allowed[0], "resolved"
+        return (hits[0], "resolved") if hits else (None, "external")
+    hits = index.get(Path(header).name, [])
+    if not hits:
+        return None, "external"
+    if len(hits) == 1:
+        return hits[0], "resolved"
+    # 同名头：先按「与引用方公共目录段最多」收敛，再按规则能放行的候选收敛，仍多解才算歧义。
+    scored = {hit: shared_segments(src_text, rel(hit, root)) for hit in hits}
+    best = max(scored.values())
+    pool = [hit for hit in hits if scored[hit] == best]
+    if len(pool) == 1:
+        return pool[0], "resolved"
+    allowed = [hit for hit in pool if decide(src_text, rel(hit, root), contract)[0]]
+    if allowed:
+        return allowed[0], "resolved"
+    if len(pool) == 1:
+        return pool[0], "resolved"
+    return None, "ambiguous"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument(
+        "--cache", type=Path, default=None, help="结果缓存，默认 <root>/build/architecture-visibility.cache"
+    )
+    parser.add_argument("--no-cache", action="store_true")
+    parser.add_argument("--all", action="store_true", help="全量；默认只查本次改动文件")
+    parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
+    parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
+    args = parser.parse_args()
+    root = args.root.resolve()
+
+    contract = load(CONTRACT, root)
+    global GUARD
+    GUARD = contract.guard
+    cache_path: Path = args.cache or (root / "build" / "architecture-visibility.cache")
+    digest = None
+    if args.all and not args.no_cache:
+        digest = fingerprint(root, CONTRACT)
+        cached = cache_read(cache_path)
+        if cached.get("fingerprint") == digest:
+            print("=== 目录可见性：缓存命中，跳过全量扫描（--no-cache 强制重扫） ===")
+            print(cached.get("summary", ""))
+            return 0 if cached.get("ok") else 1
+
+    if args.explain:
+        return explain(args.explain, contract, root)
+    if args.unused:
+        return unused_report(contract, root)
+
+    only: set[Path] | None = None
+    if not args.all:
+        only = changed_paths(root)
+        if only is None:
+            print("=== 目录可见性：git 信息不可用，退回全量扫描 ===")
+        elif not only:
+            print("=== 目录可见性：本次无源文件改动，跳过 ===")
+            return 0
+
+    index, sources = build_index(root)
+
+    fails: list[str] = []
+    checked = resolved = passed = 0
+    debt_hits = 0
+    debt_samples: list[str] = []
+    for path in sorted(sources):
+        if only is not None and path.resolve() not in only:
+            continue
+        src_text = rel(path, root)
+        for no, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            match = INCLUDE_RE.search(line)
+            if not match:
+                continue
+            checked += 1
+            target, state = resolve(match.group(1), path, index, contract, root)
+            if state == "external":
+                continue
+            if state == "ambiguous":
+                fails.append(f"{src_text}:{no}: include 歧义 {match.group(1)}（多处同名头，写全路径）")
+                continue
+            resolved += 1
+            ok, why, _ = decide(src_text, rel(target, root), contract)
+            if ok:
+                passed += 1
+                if why.startswith("except 放行") and "IL" in why:
+                    debt_hits += 1
+                    if len(debt_samples) < 5:
+                        debt_samples.append(f"{src_text} → {match.group(1)}：{why}")
+            else:
+                fails.append(f"{src_text}:{no}: {why} → {match.group(1)}")
+
+    summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {passed} 条 ==="
+    debt_entries = sum(1 for rule in contract.rules if rule.issue)
+    if args.all:
+        summary += f"，债务 {debt_entries} 条例外（预算 {contract.debt_budget}），命中 {debt_hits} 处"
+    if args.all and debt_entries > contract.debt_budget:
+        fails.append(
+            f"债务超出预算：{debt_entries} 条例外 > {contract.debt_budget} 条。"
+            "债务只许减不许增，清理后把 [debt].budget 调低"
+        )
+    print(summary)
+    for item in fails:
+        print(f"FAIL: {item}")
+    if args.all and debt_entries > contract.debt_budget:
+        for sample in debt_samples:
+            print(f"DEBT: {sample}")
+    ok = not fails
+    if digest:
+        cache_write(cache_path, digest, ok, summary)
+    print("=== 目录可见性通过 ===" if ok else "=== 目录可见性未通过 ===")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
