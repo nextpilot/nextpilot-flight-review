@@ -26,7 +26,7 @@
 // 一个基于真实 DocumentSymbol 的内置 provider（BuiltinCodeLensProvider），其数据源真实，
 // 语义对位基准 chat 的内置 provider（而非写死"N references"的假数据）。
 
-#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/common/languages.h"
 
 #include <QByteArray>
 #include <QList>

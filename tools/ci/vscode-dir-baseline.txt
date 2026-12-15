@@ -9,7 +9,7 @@
 #   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
 #   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
 #
-# 现状：48 条（目录 6 + 文件 42），全部是 1:1 审计查出的存量。按三类排：
+# 现状：47 条（目录 5 + 文件 42），全部是 1:1 审计查出的存量。按三类排：
 #   A 类 8 条  层级/命名错位——基准有明确对位物，但按内容核对均属承载差异/跨层重构，
 #             不宜机械归位（逐条理由见下方注释）；A5(PR!531) 归位 dialogs/watermark、
 #             A6(PR!534) 归位 textmodel/history/documentSymbols/outlineModel/languageService/
@@ -17,7 +17,11 @@
 #             A8(本批) 再归位 menusExtensionPoint→workbench/services/actions/common、
 #             preferencesValidation→workbench/services/preferences/common（命名空间 configuration→workbench）、
 #             quickPick→quickInput（文件名对位基准 browser/quickInput.ts，代码合并）共 3 条。
-#   B 类 37 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
+#             A9(本批) 拆除 editor/common/symbols 整层（基准 editor/common/ 下无此目录）：
+#             契约归 editor/common/languages（对位 languages.ts），注册表归
+#             contrib/documentSymbols/browser/documentSymbols（对位同名文件里的 registry 实例），
+#             内置 provider 归 contrib/documentSymbols/browser 与 contrib/codelens/browser（B 类 4 条转 3 条）。
+#   B 类 36 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
 
@@ -33,7 +37,7 @@ file src/minimal/workbench/services/extensions/common/extensionContributions
 dir  src/minimal/editor/browser/contrib
 # 基准 editor/contrib/codelens/browser/codelens.ts，本仓命名 codeLensModel；
 # codeLensModel 是纯逻辑契约层（对位 languages.ts CodeLensProvider + codelens.ts getCodeLensModel），
-# 同 editor/common/symbols 拆分类，属承载拆分，保留 common 层。
+# 属承载拆分（provider 侧已归 contrib/codelens/browser），契约留在 common 层。
 file src/minimal/editor/common/codeLensModel
 # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts（不在 editor 子树）。
 file src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget
@@ -85,12 +89,12 @@ file src/minimal/editor/browser/widget/scintilla/ScintillaTextModel
 file src/minimal/editor/browser/widget/scintilla/ScintillaViewModel
 file src/minimal/editor/browser/widget/scintilla/BreadcrumbsPickerWidget
 file src/minimal/editor/browser/widget/scintilla/lineNumberFormat
-# editor/common/symbols：基准把文档符号放在 contrib/documentSymbols、代码透镜放在
-# contrib/codelens，没有 common/symbols 这一层；三个 provider 是 C++ 侧的拆分类。
-dir  src/minimal/editor/common/symbols
-file src/minimal/editor/common/symbols/BuiltinCodeLensProvider
-file src/minimal/editor/common/symbols/BuiltinDocumentSymbolProviders
-file src/minimal/editor/common/symbols/LineSymbolScanner
+# editor/contrib 内置 provider：基准的文档符号与代码透镜 provider 由各语言扩展贡献
+# （contrib/documentSymbols、contrib/codelens 下各自的 registry 实现），没有可改名的
+# 同层对位物；本仓是内置实现，已落在同层 contrib 下，属承载差异不是层级错位。
+file src/minimal/editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders
+file src/minimal/editor/contrib/documentSymbols/browser/LineSymbolScanner
+file src/minimal/editor/contrib/codelens/browser/BuiltinCodeLensProvider
 
 # platform：基准抽象基类叫 abstractExtensionManagementService.ts，本仓命名 local*。
 file src/minimal/platform/extensionManagement/common/localExtensionManagementService

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/common/languages.h"
 
 #include <QHash>
 #include <QStringList>

@@ -15,7 +15,7 @@
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
 #include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "editor/common/services/languageService.h"
-#include "editor/common/symbols/BuiltinCodeLensProvider.h"
+#include "editor/contrib/codelens/browser/BuiltinCodeLensProvider.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"

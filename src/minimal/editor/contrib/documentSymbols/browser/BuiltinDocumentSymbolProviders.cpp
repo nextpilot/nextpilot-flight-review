@@ -1,7 +1,8 @@
-#include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
-
+#include "editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
-#include "editor/common/symbols/LineSymbolScanner.h"
+
+#include "editor/common/languages.h"
+#include "editor/contrib/documentSymbols/browser/LineSymbolScanner.h"
 
 #include <QRegularExpression>
 #include <QString>

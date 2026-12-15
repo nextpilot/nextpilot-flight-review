@@ -1,4 +1,4 @@
-#include "editor/common/symbols/LineSymbolScanner.h"
+#include "editor/contrib/documentSymbols/browser/LineSymbolScanner.h"
 
 #include <QString>
 #include <QStringList>

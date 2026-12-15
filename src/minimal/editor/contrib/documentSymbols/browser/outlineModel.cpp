@@ -1,6 +1,7 @@
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 
-#include "editor/common/symbols/BuiltinDocumentSymbolProviders.h"
+#include "editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h"
 
 #include <algorithm>
 #include <utility>
@@ -8,13 +9,6 @@
 namespace nextpilot::plotscope::editor {
 
 namespace {
-
-// 对位基准 SymbolKinds.toLocalizedString 的中文文案（面板 category 列显示）。
-const char *kSymbolKindLabels[] = {
-    "文件", "模块", "命名空间", "包",       "类",   "方法",   "属性",   "字段",     "构造",
-    "枚举", "接口", "函数",     "变量",     "常量", "字符串", "数字",   "布尔",     "数组",
-    "对象", "键",   "空",       "枚举成员", "结构", "事件",   "运算符", "类型参数",
-};
 
 void appendFlat(const QList<DocumentSymbol> &symbols, QList<DocumentSymbol> *out)
 {
@@ -27,46 +21,6 @@ void appendFlat(const QList<DocumentSymbol> &symbols, QList<DocumentSymbol> *out
 }
 
 } // namespace
-
-QString symbolKindLabel(SymbolKind kind)
-{
-    const int index = static_cast<int>(kind);
-    constexpr int kCount = static_cast<int>(sizeof(kSymbolKindLabels) / sizeof(kSymbolKindLabels[0]));
-    if (index < 0 || index >= kCount)
-        return QString();
-    return QString::fromUtf8(kSymbolKindLabels[index]);
-}
-
-DocumentSymbolProviderRegistry &DocumentSymbolProviderRegistry::instance()
-{
-    static DocumentSymbolProviderRegistry registry;
-    return registry;
-}
-
-void DocumentSymbolProviderRegistry::registerProvider(DocumentSymbolProvider *provider)
-{
-    if (provider == nullptr || m_providers.contains(provider))
-        return;
-    m_providers.append(provider);
-}
-
-void DocumentSymbolProviderRegistry::unregisterProvider(DocumentSymbolProvider *provider)
-{
-    m_providers.removeAll(provider);
-}
-
-QList<DocumentSymbolProvider *> DocumentSymbolProviderRegistry::ordered(const QString &languageId) const
-{
-    QList<DocumentSymbolProvider *> hits;
-    for (DocumentSymbolProvider *provider : m_providers)
-    {
-        const QStringList ids = provider->languageIds();
-        // 空 selector 对位基准的 '*'（不限语言）；否则精确匹配 languageId。
-        if (ids.isEmpty() || ids.contains(languageId, Qt::CaseInsensitive))
-            hits.append(provider);
-    }
-    return hits;
-}
 
 std::unique_ptr<OutlineModel> OutlineModel::create(const OutlineTarget &target,
                                                    const DocumentSymbolProviderRegistry &registry)

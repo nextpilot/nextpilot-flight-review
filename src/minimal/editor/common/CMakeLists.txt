@@ -8,22 +8,26 @@
 add_library(ps_language_service STATIC
     services/languageService.cpp
     services/languageService.h
-    # 文档符号契约与大纲模型（对位 languages.ts 的 DocumentSymbolProvider +
-    # editor/contrib/documentSymbols/browser/outlineModel.ts）。内置 provider 在同一库内
-    # 显式注册，避免 STATIC 库的静态自注册 TU 被链接器裁剪。
+    # 文档符号契约（对位基准 editor/common/languages.ts）：只放 SymbolKind / DocumentSymbol /
+    # DocumentSymbolProvider 契约与 SymbolKinds.toLocalizedString 文案。
+    languages.cpp
+    languages.h
+    # 文档符号注册表 + 大纲模型（对位 editor/contrib/documentSymbols/browser/ 的
+    # documentSymbols.ts 与 outlineModel.ts）。注册表属贡献侧，不放 common，避免 common 反向依赖 browser。
+    ../contrib/documentSymbols/browser/documentSymbols.cpp
+    ../contrib/documentSymbols/browser/documentSymbols.h
     ../contrib/documentSymbols/browser/outlineModel.cpp
     ../contrib/documentSymbols/browser/outlineModel.h
-    ../contrib/documentSymbols/browser/documentSymbols.h
     # Code Lens 纯逻辑契约 + 本仓内置 provider（对位 languages.ts CodeLensProvider +
     # codelens.ts getCodeLensModel；数据源真实，来自文档符号）。
     codeLensModel.cpp
     codeLensModel.h
-    symbols/BuiltinCodeLensProvider.cpp
-    symbols/BuiltinCodeLensProvider.h
-    symbols/LineSymbolScanner.cpp
-    symbols/LineSymbolScanner.h
-    symbols/BuiltinDocumentSymbolProviders.cpp
-    symbols/BuiltinDocumentSymbolProviders.h
+    ../contrib/codelens/browser/BuiltinCodeLensProvider.cpp
+    ../contrib/codelens/browser/BuiltinCodeLensProvider.h
+    ../contrib/documentSymbols/browser/LineSymbolScanner.cpp
+    ../contrib/documentSymbols/browser/LineSymbolScanner.h
+    ../contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.cpp
+    ../contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h
 )
 target_include_directories(ps_language_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # ILanguageContribution 来自 ps_contributions；IConfigurationService 契约头来自 ps_configuration。

@@ -4,9 +4,9 @@
 
 #include "editor/browser/editorExtensions.h"
 
-#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/common/languages.h"
 #include "editor/common/services/languageService.h"
-#include "editor/common/symbols/BuiltinCodeLensProvider.h"
+#include "editor/contrib/codelens/browser/BuiltinCodeLensProvider.h"
 #include "platform/configuration/common/configurationService.h"
 
 #include "Scintilla.h"
