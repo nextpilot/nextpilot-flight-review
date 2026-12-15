@@ -173,6 +173,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_core PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_editor_core TEST_PREFIX "editor.core.")
 
+    # ps_test_editor_core_g2：editor common/core E0 组②字符/词分类器 4 文件契约验收
+    # （characterClassifier / wordCharacterClassifier / wordHelper / cursorColumns，
+    # 含 base/common 的 charCode/uint/strings 依赖子集），纯 Qt Core headless。
+    add_executable(ps_test_editor_core_g2 test_editor_core_g2.cpp)
+    target_include_directories(ps_test_editor_core_g2 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_g2 PRIVATE Qt6::Core ps_test_main)
+    set_target_properties(ps_test_editor_core_g2 PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_g2 TEST_PREFIX "editor.core.")
+
     # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
     add_executable(ps_test_cli_args test_cli_args.cpp)
     target_link_libraries(ps_test_cli_args PRIVATE ps_cli_core ps_environment Qt6::Core ps_test_main)
