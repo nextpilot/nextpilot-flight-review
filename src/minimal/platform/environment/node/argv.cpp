@@ -97,7 +97,9 @@ const OptionDescriptions &options()
                                            QStringLiteral("Force to open an empty window for the chat session."))},
                  {"profile",
                   stringOpt('o', std::nullopt, {QStringLiteral("profileName")},
-                            QStringLiteral("Opens the provided folder or workspace with the given profile."))},
+                            QStringLiteral("Opens the provided folder or workspace with the given profile and "
+                                           "associates the profile with the workspace. If the profile does not "
+                                           "exist, a new empty one is created."))},
                  {"help", booleanOpt(std::nullopt, QStringLiteral("h"), {}, QStringLiteral("Print usage."))},
              }})},
         {"serve-web", sub(Subcommand{QStringLiteral("Run a server that displays the editor UI in browsers."),
@@ -134,9 +136,14 @@ const OptionDescriptions &options()
         // 以下五个 boolean 键在基准里带 args（help 显示 <arg> 占位符）；booleanOpt 第 6 位承载 args。
         {"diff", opt(booleanOpt('o', QStringLiteral("d"), {}, QStringLiteral("Compare two files with each other."),
                                 false, {QStringLiteral("file"), QStringLiteral("file")}))},
-        {"merge", opt(booleanOpt('o', QStringLiteral("m"), {}, QStringLiteral("Perform a three-way merge."), false,
-                                 {QStringLiteral("path1"), QStringLiteral("path2"), QStringLiteral("base"),
-                                  QStringLiteral("result")}))},
+        {"merge",
+         opt(booleanOpt(
+             'o', QStringLiteral("m"), {},
+             QStringLiteral("Perform a three-way merge by providing paths for two modified versions of a "
+                            "file, the common origin of both modified versions and the output file to "
+                            "save merge results."),
+             false,
+             {QStringLiteral("path1"), QStringLiteral("path2"), QStringLiteral("base"), QStringLiteral("result")}))},
         {"add", opt(booleanOpt('o', QStringLiteral("a"), {}, QStringLiteral("Add folder(s) to the last active window."),
                                false, {QStringLiteral("folder")}))},
         {"remove",
@@ -150,7 +157,9 @@ const OptionDescriptions &options()
          opt(booleanOpt('o', QStringLiteral("r"), {},
                         QStringLiteral("Force to open a file or folder in an already opened window.")))},
         {"agents",
-         opt(booleanOpt('o', std::nullopt, {QStringLiteral("sessions")}, QStringLiteral("Opens the agents window.")))},
+         opt(booleanOpt('o', std::nullopt, {QStringLiteral("sessions")},
+                        QStringLiteral("Opens the agents window. If a folder is provided, opens a new session with "
+                                       "that folder selected.")))},
         {"session-title-base64", opt(stringOpt())},
         {"wait", opt(booleanOpt('o', QStringLiteral("w"), {},
                                 QStringLiteral("Wait for the files to be closed before returning.")))},
@@ -158,9 +167,12 @@ const OptionDescriptions &options()
         {"locale", opt(stringOpt('o', std::nullopt, {QStringLiteral("locale")},
                                  QStringLiteral("The locale to use (e.g. en-US or zh-TW).")))},
         {"user-data-dir", opt(stringOpt('o', std::nullopt, {QStringLiteral("dir")},
-                                        QStringLiteral("Specifies the directory that user data is kept in.")))},
+                                        QStringLiteral("Specifies the directory that user data is kept in. Can be "
+                                                       "used to open multiple distinct instances of Code.")))},
         {"profile", opt(stringOpt('o', std::nullopt, {QStringLiteral("profileName")},
-                                  QStringLiteral("Opens the provided folder or workspace with the given profile.")))},
+                                  QStringLiteral("Opens the provided folder or workspace with the given profile and "
+                                                 "associates the profile with the workspace. If the profile does not "
+                                                 "exist, a new empty one is created.")))},
         {"help", opt(booleanOpt('o', QStringLiteral("h"), {}, QStringLiteral("Print usage.")))},
 
         {"extensions-dir", opt(stringOpt('e', std::nullopt, {QStringLiteral("dir")},
@@ -175,30 +187,49 @@ const OptionDescriptions &options()
         {"show-versions",
          opt(booleanOpt('e', std::nullopt, {},
                         QStringLiteral("Show versions of installed extensions, when using --list-extensions.")))},
-        {"category", opt(stringOpt('e', std::nullopt, {QStringLiteral("category")},
-                                   QStringLiteral("Filters installed extensions by provided category."), true))},
-        {"install-extension", opt(stringArrayOpt('e', std::nullopt, {QStringLiteral("ext-id | path")},
-                                                 QStringLiteral("Installs or updates an extension.")))},
-        {"pre-release",
-         opt(booleanOpt('e', std::nullopt, {}, QStringLiteral("Installs the pre-release version of the extension.")))},
+        {"category",
+         opt(stringOpt(
+             'e', std::nullopt, {QStringLiteral("category")},
+             QStringLiteral("Filters installed extensions by provided category, when using --list-extensions."),
+             true))},
+        {"install-extension",
+         opt(stringArrayOpt('e', std::nullopt, {QStringLiteral("ext-id | path")},
+                            QStringLiteral("Installs or updates an extension. The argument is either an extension id "
+                                           "or a path to a VSIX. The identifier of an extension is "
+                                           "'${publisher}.${name}'. Use '--force' argument to update to latest "
+                                           "version. To install a specific version provide '@${version}'. For "
+                                           "example: 'vscode.csharp@1.2.3'.")))},
+        {"pre-release", opt(booleanOpt('e', std::nullopt, {},
+                                       QStringLiteral("Installs the pre-release version of the extension, when using "
+                                                      "--install-extension")))},
         {"uninstall-extension", opt(stringArrayOpt('e', std::nullopt, {QStringLiteral("ext-id")},
                                                    QStringLiteral("Uninstalls an extension.")))},
         {"update-extensions",
          opt(booleanOpt('e', std::nullopt, {}, QStringLiteral("Update the installed extensions.")))},
         {"enable-proposed-api",
          opt(stringArrayOpt('e', std::nullopt, {QStringLiteral("ext-id")},
-                            QStringLiteral("Enables proposed API features for extensions."), true))},
+                            QStringLiteral("Enables proposed API features for extensions. Can receive one or more "
+                                           "extension IDs to enable individually."),
+                            true))},
 
         {"add-mcp",
-         opt(stringArrayOpt('m', std::nullopt, {QStringLiteral("json")},
-                            QStringLiteral("Adds a Model Context Protocol server definition to the user profile.")))},
+         opt(stringArrayOpt(
+             'm', std::nullopt, {QStringLiteral("json")},
+             QStringLiteral("Adds a Model Context Protocol server definition to the user profile. "
+                            "Accepts JSON input in the form '{\"name\":\"server-name\",\"command\":...}'")))},
 
         {"version", opt(booleanOpt('t', QStringLiteral("v"), {}, QStringLiteral("Print version.")))},
         {"verbose",
          opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Print verbose output (implies --wait)."), true))},
-        {"log", opt(stringArrayOpt('t', std::nullopt, {QStringLiteral("level")},
-                                   QStringLiteral("Log level to use. Default is 'info'."), false, true))},
-        {"status", opt(booleanOpt(std::nullopt, QStringLiteral("s"), {},
+        {"log",
+         opt(stringArrayOpt('t', std::nullopt, {QStringLiteral("level")},
+                            QStringLiteral("Log level to use. Default is 'info'. Allowed values are 'critical', "
+                                           "'error', 'warn', 'info', 'debug', 'trace', 'off'. You can also configure "
+                                           "the log level of an extension by passing extension id and log level in "
+                                           "the following format: '${publisher}.${name}:${logLevel}'. For example: "
+                                           "'vscode.csharp:trace'. Can receive one or more such entries."),
+                            false, true))},
+        {"status", opt(booleanOpt('t', QStringLiteral("s"), {},
                                   QStringLiteral("Print process usage and diagnostics information.")))},
         {"prof-startup", opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Run CPU profiler during startup.")))},
         {"prof-append-timers", opt(stringOpt())},
@@ -208,30 +239,38 @@ const OptionDescriptions &options()
         {"prof-startup-prefix", opt(stringOpt())},
         {"prof-v8-extensions", opt(booleanOpt())},
         {"disable-extensions", opt(booleanOpt('t', std::nullopt, {QStringLiteral("disableExtensions")},
-                                              QStringLiteral("Disable all installed extensions.")))},
+                                              QStringLiteral("Disable all installed extensions. This option is not "
+                                                             "persisted and is effective only when the command opens "
+                                                             "a new window.")))},
         {"disable-extension", opt(stringArrayOpt('t', std::nullopt, {QStringLiteral("ext-id")},
-                                                 QStringLiteral("Disable the provided extension.")))},
+                                                 QStringLiteral("Disable the provided extension. This option is not "
+                                                                "persisted and is effective only when the command "
+                                                                "opens a new window.")))},
         {"sync",
          opt(stringOpt('t', std::nullopt, {QStringLiteral("on | off")}, QStringLiteral("Turn sync on or off.")))},
 
-        {"inspect-extensions", opt(stringOpt('t', std::nullopt, {QStringLiteral("port")},
-                                             QStringLiteral("Allow debugging and profiling of extensions."), true))},
+        {"inspect-extensions",
+         opt(stringOpt('t', std::nullopt, {QStringLiteral("port")},
+                       QStringLiteral("Allow debugging and profiling of extensions. Check the developer tools for "
+                                      "the connection URI."),
+                       true))},
         {"inspect-brk-extensions",
-         opt(stringOpt(
-             't', std::nullopt, {QStringLiteral("port")},
-             QStringLiteral("Allow debugging and profiling of extensions with the extension host being paused."),
-             true))},
+         opt(stringOpt('t', std::nullopt, {QStringLiteral("port")},
+                       QStringLiteral("Allow debugging and profiling of extensions with the extension host being "
+                                      "paused after start. Check the developer tools for the connection URI."),
+                       true))},
         {"disable-lcd-text", opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Disable LCD font rendering.")))},
         {"disable-gpu", opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Disable GPU hardware acceleration.")))},
         {"disable-chromium-sandbox",
-         opt(booleanOpt(
-             't', std::nullopt, {},
-             QStringLiteral(
-                 "Use this option only when there is requirement to launch the application as sudo user.")))},
+         opt(booleanOpt('t', std::nullopt, {},
+                        QStringLiteral("Use this option only when there is requirement to launch the application as "
+                                       "sudo user on Linux or when running as an elevated user in an applocker "
+                                       "environment on Windows.")))},
         {"sandbox", opt(booleanOpt())},
         {"locate-shell-integration-path",
          opt(stringOpt('t', std::nullopt, {QStringLiteral("shell")},
-                       QStringLiteral("Print the path to a terminal shell integration script.")))},
+                       QStringLiteral("Print the path to a terminal shell integration script. Allowed values are "
+                                      "'bash', 'pwsh', 'zsh' or 'fish'.")))},
         {"telemetry",
          opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Shows all telemetry events which VS code collects.")))},
 
@@ -267,7 +306,9 @@ const OptionDescriptions &options()
         {"disable-updates", opt(booleanOpt())},
         {"share-secrets-with-agents-app", opt(booleanOpt())},
         {"transient",
-         opt(booleanOpt('t', std::nullopt, {}, QStringLiteral("Run with temporary data and extension directories.")))},
+         opt(booleanOpt('t', std::nullopt, {},
+                        QStringLiteral("Run with temporary data and extension directories, as if launched for the "
+                                       "first time.")))},
         {"use-inmemory-secretstorage", opt(booleanOpt(std::nullopt, std::nullopt, {QStringLiteral("disable-keytar")}))},
         {"password-store", opt(stringOpt())},
         {"disable-workspace-trust", opt(booleanOpt())},

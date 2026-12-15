@@ -25,7 +25,7 @@ struct INativeCliOptions
     std::optional<QString> telemetry_level; // 'telemetry-level'
 };
 
-// 对位 argv.ts:141 'sync'?: 'on' | 'off'
+// 对位 argv.ts:151 'sync'?: 'on' | 'off'
 enum class SyncMode
 {
     On,

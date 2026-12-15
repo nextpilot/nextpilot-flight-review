@@ -39,7 +39,7 @@
 | `src/vs/platform/environment/node/argv.ts`                             | 489-538  | `src/minimal/platform/environment/node/argv.cpp`                                | `buildHelpMessage`                                                                                                | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 540-557  | `src/minimal/platform/environment/node/argv.cpp`                                | `buildStdinMessage`                                                                                               | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 559-561  | `src/minimal/platform/environment/node/argv.cpp`                                | `buildVersionMessage`                                                                                             | ✅ 真做                                                                  |
-| `src/vs/code/node/cli.ts`                                              | 33-42    | `src/minimal/code/node/cli.cpp`                                                 | `shouldSpawnCliProcess`                                                                                           | ✅ 真做（判据集合逐字）                                                  |
+| `src/vs/code/node/cli.ts`                                              | 33-42    | `src/minimal/code/node/cliArgs.h/.cpp`                                          | `shouldSpawnCliProcess(argv: NativeParsedArgs): bool`                                                             | ✅ 真做（8 字段判据集合逐字；C++ 承载于适配层，见下）                    |
 | `src/vs/code/node/cli.ts`                                              | 44-597   | `src/minimal/code/node/cli.cpp`                                                 | `main(argv)` 分发链                                                                                               | ✅ 真做（分支见 §5）                                                     |
 | `src/vs/code/node/cliProcessMain.ts`                                   | 82-355   | `src/minimal/code/node/cliProcessMain.cpp`                                      | `CliMain` 类 + `doRun` / `asExtensionIdOrVSIX`                                                                    | ✅ 真做                                                                  |
 | `src/vs/code/node/cliProcessMain.ts`                                   | 357-365  | `src/minimal/code/node/cliProcessMain.cpp`                                      | `main(argv)`                                                                                                      | ✅ 真做                                                                  |
@@ -68,6 +68,17 @@
 每个键的元数据（`cat` / `alias` / `deprecates` / `args` / `allowEmptyValue` / `global` / `description`）逐字照抄基准，含 5 个 boolean 键的 `args`（`diff`=`file file`、`merge`=`path1 path2 base result`、`add`/`remove`=`folder`、`goto`=`file:line[:character]`），help 输出据此显示 `<arg>` 占位符。子命令 `chat` / `serve-web` / `agent` / `tunnel` 的嵌套选项表同样逐字登记。
 
 **顶层承载差异（如实登记）**：基准 `OPTIONS` 顶层为 145 键，`_` 只在 `chat.options` 内登记，顶层位置参数由 parser 隐式收集。本仓 `parseWithQt` 借 `QCommandLineParser` 收集位置参数，需要一个 stringArray 条目承载，故顶层额外登记 `_`（仅此一键）。该键逐字登记于 `tests/cli_baseline_option_keys.h::topLevelCarrierDifference()`，单测断言"本仓顶层 == 基准 145 键 + 该差异键"，不把它算作基准 146 键。
+
+**C++ 类型承载裁剪（如实登记）**：以下为 TS 类型到 C++ 的必要映射，语义与输出逐字对位，仅载体不同：
+
+| 基准 TS 构造                                                   | 本仓 C++ 承载                                                     | 客观原因                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `NativeParsedArgs['sync']?: 'on'\|'off'`                       | `enum class SyncMode { On, Off }`                                 | C++ 无字符串字面量联合类型；enum 二值对位，解析归一到 `On`/`Off` |
+| `helpCategories` / `Option` 的内联常量                         | `HelpCategories` / `OptionEntry` 结构                             | C++ 无 TS 的结构体字面量推断，需显式结构承载                     |
+| `buildHelpMessage(..., capabilities?)` 的 options 参数类型联合 | `HelpCapabilities` 结构 + `OptionDescriptions`                    | C++ 无联合/映射类型，用结构与 `vector<pair>` 对位                |
+| `buildVersionMessage` 内部读 `process.arch`                    | 增补 `arch` 参数（调用方传 `QSysInfo::currentCpuArchitecture()`） | C++ 无 `process.arch` 全局；输出三行逐字对位 version/commit/arch |
+
+`description` 全文逐字照抄基准（含多句长文案，如 `log` / `install-extension` / `profile` / `merge`），`--help` 输出与基准逐行对位；不取首句简写。
 
 命令分发相关键（`diff`/`merge`/`add`/`remove`/`goto`/`wait`/`new-window`/`reuse-window`/`list-extensions`/`install-extension`/`uninstall-extension`/`update-extensions`/`locate-extension`/`add-mcp`/`status`/`telemetry`/`file-write` 等）进入 `shouldSpawnCliProcess` 判据表。
 
@@ -109,17 +120,17 @@
 
 ### 5.1 cli.ts `main`（`:44-597`）
 
-| 分支                                | 基准行  | 本仓行为                                                                 |
-| ----------------------------------- | ------- | ------------------------------------------------------------------------ |
-| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了（§6），登记 flag + 逐字提示                                   |
-| `--help`                            | 93-96   | `buildHelpMessage` 真做                                                  |
-| `chat.help`                         | 99-102  | 子命令 help 真做（表登记）                                               |
-| `--version`                         | 105-107 | `buildVersionMessage` 真做                                               |
-| `--locate-shell-integration-path`   | 110-124 | 客观做不了（无终端脚本），登记 flag + 提示                               |
-| `shouldSpawnCliProcess`             | 127-145 | 判据逐字，转 `cliProcessMain`                                            |
-| `--file-write`                      | 148-220 | 真做（读 argsFile JSON、校验、写出目标文件，见 §6.3 对位 Unix 直写路径） |
-| `--file-chmod`                      | 148-220 | 字段解析真做；只读位恢复 ⚠️ 未实现（见 §6.1/§6.3），不包装成对齐         |
-| GUI 主分支                          | 222-597 | 见 §5.3                                                                  |
+| 分支                                | 基准行  | 本仓行为                                                                                                                                                                         |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了（§6），登记 flag + 逐字提示                                                                                                                                           |
+| `--help`                            | 93-96   | `buildHelpMessage` 真做                                                                                                                                                          |
+| `chat.help`                         | 99-102  | 子命令 help 真做（表登记）                                                                                                                                                       |
+| `--version`                         | 105-107 | `buildVersionMessage` 真做                                                                                                                                                       |
+| `--locate-shell-integration-path`   | 110-124 | 客观做不了（无终端脚本），登记 flag + 提示                                                                                                                                       |
+| `shouldSpawnCliProcess`             | 127-145 | 判据逐字（8 字段），结果存 `CliArgs::spawnCliProcess`，由 `CliMain::run` 与 GUI 入口用于识别扩展管理/遥测命令类；本仓单进程无 spawn 子进程语义，仅借用判据识别命令类别，如实标注 |
+| `--file-write`                      | 148-220 | 真做（读 argsFile JSON、校验、写出目标文件，见 §6.3 对位 Unix 直写路径）                                                                                                         |
+| `--file-chmod`                      | 148-220 | 字段解析真做；只读位恢复 ⚠️ 未实现（见 §6.1/§6.3），不包装成对齐                                                                                                                 |
+| GUI 主分支                          | 222-597 | 见 §5.3                                                                                                                                                                          |
 
 ### 5.2 cliProcessMain.ts `CliMain.doRun`（`:306-350`）
 

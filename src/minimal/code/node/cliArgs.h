@@ -54,11 +54,21 @@ struct CliArgs
     bool addMcp = false;            // --add-mcp（定义落库，由 mcp contribution 承载）
     bool fileWrite = false;         // --file-write（argsFile 路径在 folders[0]）
     bool fileChmod = false;         // --file-chmod
+    // 以下两字段仅供 shouldSpawnCliProcess 判据使用（对位 cli.ts:34,41）。
+    QString installSource;        // --install-source
+    bool telemetry = false;       // --telemetry
+    bool spawnCliProcess = false; // shouldSpawnCliProcess(native) 的结果，供入口统一判据
 
     QString error;
 };
 
 CliArgs parseCliArgs(const QStringList &arguments);
+
+// 对位 VSCode cli.ts:33-42 shouldSpawnCliProcess(argv: NativeParsedArgs): boolean。
+// 基准用该判据决定是否把扩展管理/遥测命令转发给 CLI 进程；本仓单进程无 spawn 语义，
+// 判据逐字对位同一字段集合，供 CLI/GUI 入口识别这类命令（函数同名、语义如实标注）。
+bool shouldSpawnCliProcess(const environment::NativeParsedArgs &args);
+
 void printCliHelp(QTextStream &out);
 void printCliVersion(QTextStream &out);
 

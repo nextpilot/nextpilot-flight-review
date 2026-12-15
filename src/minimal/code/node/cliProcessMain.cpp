@@ -166,9 +166,10 @@ int CliMain::run(const CliArgs &args)
     }
     // 扩展管理命令在 GUI 入口（workbench.cpp）承载：ExtensionManagementCLI 编在
     // ps_workbench_browser，headless 裸壳不链该库（守住 CLI 纯 Core）。这里如实提示，
-    // 不静默掉进 help。对位基准 cliProcessMain.ts 的扩展管理分支，载体不同、行为如实标注。
-    if (!args.installExtension.isEmpty() || !args.uninstallExtension.isEmpty() || args.updateExtensions ||
-        !args.locateExtension.isEmpty() || args.addMcp)
+    // 不静默掉进 help。判据用 shouldSpawnCliProcess 的结果（对位 cli.ts:33-42 的同名函数）；
+    // listExtensions/status 已在上方单独 return，此处覆盖其余扩展管理/遥测命令。
+    // 载体不同、行为如实标注：本仓单进程无 spawn 语义，仅借用判据识别命令类别。
+    if (args.spawnCliProcess)
     {
         QTextStream err(stderr);
         err << QStringLiteral("扩展管理命令请在 GUI 入口执行（plotscope / plotscope-minimal）；"

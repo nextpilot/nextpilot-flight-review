@@ -53,6 +53,11 @@ void fillFromNative(const NativeParsedArgs &native, CliArgs &args)
     // 值来自 OPTIONS 表登记（argv.cpp 的 booleanOpt），不再由本地手写解析二次设置。
     if (native.enable_smoke_test_driver)
         args.enableSmokeTestDriver = *native.enable_smoke_test_driver;
+    // shouldSpawnCliProcess 判据字段（对位 cli.ts:34,41）
+    if (native.install_source)
+        args.installSource = *native.install_source;
+    if (native.telemetry)
+        args.telemetry = *native.telemetry;
 
     // 位置参数：基准 '_' 既可能是文件夹也可能是文件；产品当前仍按 folder 消费，
     // 文件名由 --goto 分支承载（如实登记：位置参数接收文件是本地扩展，见设计文档 §5.3）。
@@ -116,6 +121,16 @@ void parseLocalExtensions(const QStringList &arguments, CliArgs &args)
 
 } // namespace
 
+bool shouldSpawnCliProcess(const NativeParsedArgs &args)
+{
+    // 逐字对位 VSCode cli.ts:33-42 shouldSpawnCliProcess 的判据字段集合。
+    // 基准用 !!value 判真：string 非空、string[] 非空、bool 为真。
+    return (args.install_source.has_value() && !args.install_source->isEmpty()) ||
+           args.list_extensions.value_or(false) || !args.install_extension.isEmpty() ||
+           !args.uninstall_extension.isEmpty() || args.update_extensions.value_or(false) ||
+           !args.locate_extension.isEmpty() || !args.add_mcp.isEmpty() || args.telemetry.value_or(false);
+}
+
 CliArgs parseCliArgs(const QStringList &arguments)
 {
     CliArgs args;
@@ -144,6 +159,9 @@ CliArgs parseCliArgs(const QStringList &arguments)
     };
     const NativeParsedArgs native = environment::argv::parseArgs(arguments, environment::argv::options(), reporter);
     fillFromNative(native, args);
+    // 对位 cli.ts:89 的 shouldSpawnCliProcess 判据，用基准 NativeParsedArgs 求值，
+    // 结果供 CLI/GUI 入口统一识别扩展管理/遥测命令（不做空壳函数）。
+    args.spawnCliProcess = shouldSpawnCliProcess(native);
     parseLocalExtensions(arguments, args);
 
     // --extensions 是 --list-extensions 的本地别名（基准无），补识别。

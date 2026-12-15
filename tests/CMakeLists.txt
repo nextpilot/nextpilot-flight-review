@@ -165,6 +165,12 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_cli_argv PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_cli_argv TEST_PREFIX "cli.argv.")
 
+    # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
+    add_executable(ps_test_cli_args test_cli_args.cpp)
+    target_link_libraries(ps_test_cli_args PRIVATE ps_cli_core ps_environment Qt6::Core ps_test_main)
+    set_target_properties(ps_test_cli_args PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_cli_args TEST_PREFIX "cli.args.")
+
     # 贡献解析 + 注册表机制：均为 ps_actions/ps_contributions/ps_views 纯解析闭包，
     # 合并进一个 doctest exe（按 case 注册），减少可执行目标。
     add_executable(ps_test_contribution_parser
