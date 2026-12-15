@@ -4,7 +4,7 @@
 //
 // 基准用 DeferredPromise 让 `show()` 立即返回 handle，UI 层渲染后 `item.close(result)` 兑现。
 // C++ 承载差异：模态对话框天然同步，Promise<IDialogResult> → shared_ptr<DialogState> 里的同步值。
-// show() 触发 onWillShow 时，已订阅的 UI handler（QtDialogHandler）在回调内同步渲染并把结果
+// show() 触发 onWillShow 时，已订阅的 UI handler（BrowserDialogHandler）在回调内同步渲染并把结果
 // 经 item.close(result) 写回 state；随后触发 onDidShow。headless 无 handler 时 state 保持未关闭，
 // DialogService 用安全默认结果经 handle.close() 兑现。
 

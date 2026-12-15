@@ -503,7 +503,7 @@ TEST_CASE("watermark view renders entries and respects compact")
 
     using namespace nextpilot::plotscope::workbench;
 
-    WatermarkView view;
+    EditorGroupWatermark view;
     view.resize(800, 700);
     check(view.objectName() == QStringLiteral("ps.editor.watermark"), "watermark view selector");
 

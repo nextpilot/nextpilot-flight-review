@@ -1,4 +1,4 @@
-#include "workbench/browser/parts/editor/watermarkView.h"
+#include "workbench/browser/parts/editor/editorGroupWatermark.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
@@ -22,7 +22,7 @@ const char kEntryStyle[] = "QPushButton { background: transparent; border: none;
                            "QPushButton:hover { background: rgba(128, 128, 128, 0.16); border-radius: 3px; }";
 } // namespace
 
-WatermarkView::WatermarkView(QWidget *parent) : QWidget(parent)
+EditorGroupWatermark::EditorGroupWatermark(QWidget *parent) : QWidget(parent)
 {
     // 视图自身的选择器：布局恢复后靠它判定"组内内容是水印还是真实编辑器"。
     setObjectName(QStringLiteral("ps.editor.watermark"));
@@ -60,15 +60,18 @@ WatermarkView::WatermarkView(QWidget *parent) : QWidget(parent)
     outer->addStretch(1);
 }
 
-void WatermarkView::setEntries(const QList<WatermarkEntry> &entries)
+void EditorGroupWatermark::setEntries(const QList<WatermarkEntry> &entries)
 {
     m_entries = entries;
     rebuildRows();
 }
 
-void WatermarkView::setCommandHandler(std::function<void(const QString &)> handler) { m_handler = std::move(handler); }
+void EditorGroupWatermark::setCommandHandler(std::function<void(const QString &)> handler)
+{
+    m_handler = std::move(handler);
+}
 
-void WatermarkView::setScheme(theme::ColorScheme scheme)
+void EditorGroupWatermark::setScheme(theme::ColorScheme scheme)
 {
     m_scheme = scheme;
     // 基准 CSS：`.letterpress { background-image: url('./letterpress-light.svg') }`，
@@ -87,7 +90,7 @@ void WatermarkView::setScheme(theme::ColorScheme scheme)
     applyBrand();
 }
 
-void WatermarkView::setCompact(bool compact)
+void EditorGroupWatermark::setCompact(bool compact)
 {
     if (m_compact == compact)
         return;
@@ -95,7 +98,7 @@ void WatermarkView::setCompact(bool compact)
     updateShortcutVisibility();
 }
 
-void WatermarkView::rebuildRows()
+void EditorGroupWatermark::rebuildRows()
 {
     while (QLayoutItem *item = m_shortcutLayout->takeAt(0))
     {
@@ -155,13 +158,13 @@ void WatermarkView::rebuildRows()
     updateShortcutVisibility();
 }
 
-void WatermarkView::updateShortcutVisibility()
+void EditorGroupWatermark::updateShortcutVisibility()
 {
     const bool room = height() > kShortcutMaxHeight;
     m_shortcuts->setVisible(!m_compact && room && m_shortcutLayout->count() > 0);
 }
 
-void WatermarkView::resizeEvent(QResizeEvent *event)
+void EditorGroupWatermark::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     // 水印块固定按"可用宽 - 边距"取，上限 320（基准 max-width）：条目行的 sizeHint
@@ -172,7 +175,7 @@ void WatermarkView::resizeEvent(QResizeEvent *event)
     updateShortcutVisibility();
 }
 
-void WatermarkView::applyBrand()
+void EditorGroupWatermark::applyBrand()
 {
     // 字标随组尺寸收放：基准 .letterpress 最大 256px，组变窄时按可用宽等比缩。
     if (!m_brand || m_logo.isNull())

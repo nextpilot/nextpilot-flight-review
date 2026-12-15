@@ -697,7 +697,7 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 
 1. **空组 = 水印载体 dock。** 水印载体是一条常驻、不可关闭/移动/浮动/钉住的页签
    （`objectName` 前缀 `ps.dock.editor.watermark`，首组为裸前缀、其余组追加序号保证快照键唯一），
-   内容控件是 `WatermarkView`。它同时充当"组的容器"：ADS 的 area 一旦内容空掉就会被
+   内容控件是 `EditorGroupWatermark`。它同时充当"组的容器"：ADS 的 area 一旦内容空掉就会被
    `removeDockArea` 摘除，而 `addDockArea` 在容器只剩一个 area 时会无条件改写根分割器方向
    （`DockContainerWidget.cpp:1339`），塌陷就是这条链路造成的。空组态下这条页签是 area 里唯一
    页签，且不挂 `titleBarActions`、area 置 `HideSingleWidgetTitleBar` —— ADS 判据"单 dock 且

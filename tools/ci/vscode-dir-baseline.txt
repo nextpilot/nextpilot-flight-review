@@ -9,25 +9,13 @@
 #   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
 #   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
 #
-# 现状：65 条（目录 10 + 文件 55），全部是 1:1 审计查出的存量。按三类排：
-#   A 类 28 条 层级/命名错位——基准有明确对位物，纯移动或改名即可归位，先做；
-#   B 类 34 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
+# 现状：62 条（目录 9 + 文件 54），全部是 1:1 审计查出的存量。按三类排：
+#   A 类 25 条 层级/命名错位——基准有明确对位物，纯移动或改名即可归位，先做；
+#   B 类 37 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
 
 # ==================== A 类：层级 / 命名错位（可机械归位） ====================
-
-# workbench/browser：VSCode 把浏览器侧对话框处理器放在 parts/dialogs/，本仓少 parts 一层；
-# 文件名对位 parts/dialogs/dialogHandler.ts，本仓多了 qt 前缀。
-dir  src/minimal/workbench/browser/dialogs
-file src/minimal/workbench/browser/dialogs/qtDialogHandler
-# 基准 browser/parts/editor/editorGroupWatermark.ts，本仓命名 watermarkView。
-file src/minimal/workbench/browser/parts/editor/watermarkView
-
-# workbench/browser：窗口拖拽/缩放命中测试，基准属 parts/titlebar/titlebarPart.ts 的窗口行为。
-file src/minimal/workbench/browser/windowBorder
-file src/minimal/workbench/browser/windowDragHitTest
-file src/minimal/workbench/browser/windowResizeHitTest
 
 # workbench/services：基准目录名是 textmodelResolver（本仓少 Resolver），文件 stem 已对位。
 dir  src/minimal/workbench/services/textmodel
@@ -72,6 +60,13 @@ dir  src/minimal/workbench/common/views
 file src/minimal/workbench/contrib/preferences/browser/settingsTreeModel
 
 # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
+
+# workbench/browser：窗口边框/拖拽/缩放命中测试，基准没有独立文件——这些行为写在
+# parts/titlebar/titlebarPart.ts 里，靠 DOM 命中测试；Qt 侧无 DOM，按无头命中拆成三个类，
+# 硬造一个同名空壳只会制造新漂移，待 titlebarPart 对位落位时再评估合并。
+file src/minimal/workbench/browser/windowBorder
+file src/minimal/workbench/browser/windowDragHitTest
+file src/minimal/workbench/browser/windowResizeHitTest
 
 # base/browser：ThemeIcon 类在 base/common/themables.ts、图标注册表在
 # platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把

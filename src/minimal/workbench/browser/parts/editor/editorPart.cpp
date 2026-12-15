@@ -127,12 +127,12 @@ void EditorPart::attach(ads::CDockManager *dock)
         m_dock = dock;
 }
 
-WatermarkView *EditorPart::watermarkWidget()
+EditorGroupWatermark *EditorPart::watermarkWidget()
 {
     // 对位 VSCode EditorGroupWatermark（editorGroupWatermark.ts）：空组中央显示字标 +
     // 快捷键条目，不再是"欢迎"页签——基准里 Welcome 只是 startupEditor 打开的普通可关
     // 编辑器，关掉最后一个编辑器后组变成空组、页签条隐藏、露出水印。
-    auto *watermark = new WatermarkView;
+    auto *watermark = new EditorGroupWatermark;
     watermark->setEntries(m_watermarkEntries);
     watermark->setCommandHandler(m_watermarkCommandHandler);
     watermark->setCompact(m_groups.size() > 1);
@@ -142,7 +142,7 @@ WatermarkView *EditorPart::watermarkWidget()
 
 ads::CDockWidget *EditorPart::newWatermarkDock(bool primary)
 {
-    WatermarkView *content = watermarkWidget();
+    EditorGroupWatermark *content = watermarkWidget();
     content->setMinimumWidth(kEditorMinWidth);
     content->setMinimumHeight(kEditorMinHeight);
     auto *dock = new ads::CDockWidget(m_dock, QString::fromUtf8(kEditorPartTitle));
@@ -178,7 +178,7 @@ void EditorPart::syncWatermarks()
             continue;
         for (ads::CDockWidget *dock : area->dockWidgets())
         {
-            auto *watermark = dock ? qobject_cast<WatermarkView *>(dock->widget()) : nullptr;
+            auto *watermark = dock ? qobject_cast<EditorGroupWatermark *>(dock->widget()) : nullptr;
             if (!watermark)
                 continue;
             watermark->setEntries(m_watermarkEntries);
@@ -417,7 +417,7 @@ void EditorPart::installNewTabButton(ads::CDockAreaWidget *area)
     // 整条标题栏（CDockAreaWidget::updateTitleBarVisibility），给水印页签挂上动作
     // 就等于把空组的页签条强行留在屏上，与基准 `.tabs.hidden` 相反。
     ads::CDockWidget *current = area ? area->currentDockWidget() : nullptr;
-    if (current && !qobject_cast<WatermarkView *>(current->widget()))
+    if (current && !qobject_cast<EditorGroupWatermark *>(current->widget()))
         installEditorTitleActions(current);
 }
 
@@ -867,7 +867,7 @@ void EditorPart::watchTabClose(ads::CDockWidget *dock)
             ads::CDockWidget *watermarkDock = nullptr;
             for (ads::CDockWidget *rest : area->dockWidgets())
             {
-                if (rest && rest != dock && qobject_cast<WatermarkView *>(rest->widget()))
+                if (rest && rest != dock && qobject_cast<EditorGroupWatermark *>(rest->widget()))
                 {
                     watermarkDock = rest;
                     break;
@@ -918,7 +918,7 @@ bool EditorPart::holdGroupWithWatermark(int groupIndex, ads::CDockWidget *closin
         return false;
     // 幂等：area 里已经有水印页签（连续关页签）就不再插。
     for (ads::CDockWidget *dock : area->dockWidgets())
-        if (dock && qobject_cast<WatermarkView *>(dock->widget()))
+        if (dock && qobject_cast<EditorGroupWatermark *>(dock->widget()))
             return true;
 
     ads::CDockWidget *dock = newWatermarkDock(groupIndex == 0);
@@ -1062,7 +1062,7 @@ void EditorPart::reconcileAfterLayoutRestore()
     group.area = central->dockAreaWidget();
     QWidget *content = central->widget();
     // 页签内容是占位控件，就仍是"空组"（首个真实内容到达时替换它）。
-    const bool placeholder = !content || qobject_cast<WatermarkView *>(content) != nullptr;
+    const bool placeholder = !content || qobject_cast<EditorGroupWatermark *>(content) != nullptr;
     group.empty = placeholder;
     m_content = placeholder ? nullptr : content;
     if (auto *area = group.area.data())

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "workbench/browser/part.h"
-#include "workbench/browser/parts/editor/watermarkView.h"
+#include "workbench/browser/parts/editor/editorGroupWatermark.h"
 #include "workbench/common/editor/editorGroupModel.h"
 #include "workbench/services/editor/common/codeEditor.h"
 
@@ -195,7 +195,7 @@ private:
     ads::CDockWidget *newDock(QWidget *content, const QString &title, const QIcon &icon, bool closable);
     QWidget *placeholderWidget();
     // 建水印内容并对齐基准：字标 + 快捷键条目（条目由组合根注入）。
-    WatermarkView *watermarkWidget();
+    EditorGroupWatermark *watermarkWidget();
     // 建一个空组水印页签（基准：空组的容器）。primary 表示首组锚点，占固定 objectName，
     // 供布局恢复/中央区兜底按名寻址；其余组用水印页签取唯一名，避免同名互相覆盖。
     ads::CDockWidget *newWatermarkDock(bool primary);

@@ -32,12 +32,12 @@ struct WatermarkEntry
 // （基准 `.tabs.hidden`），中央显示水印：居中的字标（letterpress，≤256px）+ 竖向快捷键
 // 条目列表（≤5 条，点一条执行对应命令）。组内容器高度 ≤478px 或不止一个组时只留字标，
 // 快捷键列表隐藏（基准 CSS 的 max-height 与 .content > .watermark 规则）。
-class WatermarkView : public QWidget
+class EditorGroupWatermark : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit WatermarkView(QWidget *parent = nullptr);
+    explicit EditorGroupWatermark(QWidget *parent = nullptr);
 
     void setEntries(const QList<WatermarkEntry> &entries);
     void setCommandHandler(std::function<void(const QString &)> handler);

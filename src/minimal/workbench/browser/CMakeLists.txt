@@ -75,8 +75,8 @@ add_library(ps_workbench_browser OBJECT
     parts/editor/editorPart.cpp
     parts/editor/editorPart.h
     # VSCode editorGroupWatermark.ts：空组水印（字标 + 快捷键条目）。
-    parts/editor/watermarkView.cpp
-    parts/editor/watermarkView.h
+    parts/editor/editorGroupWatermark.cpp
+    parts/editor/editorGroupWatermark.h
     # VSCode editorStatus.ts：编辑器活动状态栏项（selection/indent/encoding/EOL/mode/info）。
     parts/editor/editorStatus.cpp
     parts/editor/editorStatus.h
@@ -101,8 +101,8 @@ add_library(ps_workbench_browser OBJECT
     editor.cpp
     editor.h
     # VSCode DialogService 的真实 UI 渲染器（onWillShowDialog → QMessageBox/QInputDialog）。
-    dialogs/qtDialogHandler.cpp
-    dialogs/qtDialogHandler.h
+    parts/dialogs/dialogHandler.cpp
+    parts/dialogs/dialogHandler.h
     workbench.contribution.cpp
     workbench.contribution.h
     ../workbench.common.main.cpp

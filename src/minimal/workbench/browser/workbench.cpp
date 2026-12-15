@@ -19,7 +19,7 @@
 #include <QWindow>
 #endif
 #include "workbench/browser/windowBorder.h"
-#include "workbench/browser/dialogs/qtDialogHandler.h"
+#include "workbench/browser/parts/dialogs/dialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/services/dialogs/common/dialogService.h"
 #include "workbench/services/dialogs/common/fileDialogService.h"
@@ -392,7 +392,7 @@ void Workbench::startup()
     // 注入真实模态对话框渲染器（VSCode browser 层对话框展示对位）：GUI 有 Widgets，
     // 订阅 DialogService.onWillShowDialog，把 model 的对话框弹成 QMessageBox/QInputDialog。
     if (auto *concreteDialogService = dynamic_cast<dialogs::DialogService *>(m_dialogService))
-        m_dialogHandler = std::make_unique<QtDialogHandler>(concreteDialogService, this);
+        m_dialogHandler = std::make_unique<BrowserDialogHandler>(concreteDialogService, this);
 
     // 注入文件对话框原生渲染器：契约与 Qt 弹窗解耦，QPointer 捕获宿主窗口避免悬垂。
     if (auto *fileDialogs = dynamic_cast<dialogs::FileDialogService *>(m_fileDialogService))
@@ -2520,7 +2520,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     {
         // 身份文案走 IProductConfiguration（19a/19b）：工作台只拼装，不写死产品名或业务用途描述。
         // 展示经 IDialogService（对位基准 DialogService.about() 经 model.show 出队），
-        // 由注入的 QtDialogHandler 用 QMessageBox 渲染；headless 无 handler 时安全降级。
+        // 由注入的 BrowserDialogHandler 用 QMessageBox 渲染；headless 无 handler 时安全降级。
         const QString aboutName = m_spec.displayName;
         const QString aboutVersion = m_spec.version.isEmpty() ? QString() : QStringLiteral(" v%1").arg(m_spec.version);
         const QString purpose = m_spec.aboutText.isEmpty() ? QString() : QStringLiteral(" — ") + m_spec.aboutText;

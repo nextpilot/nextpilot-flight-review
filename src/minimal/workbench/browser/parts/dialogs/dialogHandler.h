@@ -17,13 +17,13 @@ class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 
-class QtDialogHandler final : public QObject
+class BrowserDialogHandler final : public QObject
 {
     Q_OBJECT
 public:
     // dialogService：被渲染的对话框服务；parent：模态框的父窗口（Workbench）。
-    QtDialogHandler(dialogs::DialogService *dialogService, QWidget *parent);
-    ~QtDialogHandler() override;
+    BrowserDialogHandler(dialogs::DialogService *dialogService, QWidget *parent);
+    ~BrowserDialogHandler() override;
 
 private:
     void onWillShow();

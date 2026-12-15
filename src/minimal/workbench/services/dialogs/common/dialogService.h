@@ -6,7 +6,7 @@
 // confirm/prompt/input/info/warn/error/about 全部经 model.show() 出队结果；skipDialogs()
 // 在扩展开发测试里直接返回默认。本仓 C++ 同步承载：
 //   - Promise<T> → 同步值；
-//   - model.show() 触发 onWillShow，UI handler（QtDialogHandler）同步渲染并经 close 写回；
+//   - model.show() 触发 onWillShow，UI handler（BrowserDialogHandler）同步渲染并经 close 写回；
 //   - 无 handler（headless）时 state 未关闭，用安全默认结果兑现（confirm 默认 false，
 //     保持本仓既有 headless 契约；与基准 skipDialogs 返回 true 的差异属 headless 安全策略，
 //     已在 vscode-alignment.md 登记）。

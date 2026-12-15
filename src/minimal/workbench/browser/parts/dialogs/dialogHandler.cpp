@@ -1,4 +1,4 @@
-#include "workbench/browser/dialogs/qtDialogHandler.h"
+#include "workbench/browser/parts/dialogs/dialogHandler.h"
 
 #include <QCheckBox>
 #include <QInputDialog>
@@ -9,14 +9,14 @@
 
 namespace nextpilot::plotscope::workbench {
 
-QtDialogHandler::QtDialogHandler(dialogs::DialogService *dialogService, QWidget *parent)
+BrowserDialogHandler::BrowserDialogHandler(dialogs::DialogService *dialogService, QWidget *parent)
     : QObject(parent), m_service(dialogService), m_parent(parent)
 {
     if (m_service)
         m_subscription = m_service->onWillShowDialog([this]() { onWillShow(); });
 }
 
-QtDialogHandler::~QtDialogHandler()
+BrowserDialogHandler::~BrowserDialogHandler()
 {
     if (m_subscription)
         m_subscription->dispose();
@@ -36,7 +36,7 @@ static QMessageBox::Icon iconFor(dialogs::DialogType type)
     }
 }
 
-void QtDialogHandler::onWillShow()
+void BrowserDialogHandler::onWillShow()
 {
     if (!m_service || m_service->model().dialogs().isEmpty())
         return;
