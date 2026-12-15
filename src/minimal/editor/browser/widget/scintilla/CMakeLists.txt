@@ -55,6 +55,28 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/format/browser/format.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/multicursor/browser/multicursor.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoError/browser/gotoError.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/editorState/browser/editorState.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/links/browser/links.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linkedEditing/browser/linkedEditing.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/rename/browser/rename.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/parameterHints/browser/parameterHints.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/editorNavigationQuickAccess.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/gotoLineQuickAccess.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/commandsQuickAccess.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToSymbol.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/referencesModel.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToCommands.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActions.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggest.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/completionModel.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestModel.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestController.cpp
     ${_editor_folding_dir}/folding.h
     ${_editor_folding_dir}/foldingCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linesOperations/browser/linesOperations.h
@@ -63,9 +85,32 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/comment/browser/comment.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/indentation/browser/indentation.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/languages/formatting.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/fuzzyScorerLite.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/format/browser/format.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/multicursor/browser/multicursor.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoError/browser/gotoError.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/editorState/browser/editorState.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/links/browser/links.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linkedEditing/browser/linkedEditing.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/rename/browser/rename.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/parameterHints/browser/parameterHints.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/gotoLineQuickAccess.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/quickAccess/browser/commandsQuickAccess.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToSymbol.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/referencesModel.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToCommands.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActionIds.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggest.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/completionModel.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestModel.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestController.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil.h
     ${_editor_codelens_dir}/codelensController.cpp
     ${_editor_codelens_dir}/codelensController.h

@@ -434,6 +434,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_e1_commands PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_e1_commands TEST_PREFIX "editor.e1Commands." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E1-C2 批次二：editorState/links/linkedEditing/rename/parameterHints/quickAccess/
+    # gotoSymbol/codeAction/hover/suggest 十单元命令面与模型逻辑。
+    add_executable(ps_test_editor_e1_c2 test_editor_e1_c2.cpp)
+    target_link_libraries(ps_test_editor_e1_c2 PRIVATE ps_test_main
+        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_e1_c2 PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_e1_c2 TEST_PREFIX "editor.e1C2." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # E1 peekView：头部 title/meta/body 契约、IPeekViewService 互斥、peekView.* 色表。
     add_executable(ps_test_editor_peek_view test_editor_peek_view.cpp)
     target_link_libraries(ps_test_editor_peek_view PRIVATE ps_test_main

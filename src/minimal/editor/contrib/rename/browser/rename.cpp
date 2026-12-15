@@ -1,0 +1,225 @@
+#include "editor/contrib/rename/browser/rename.h"
+
+#include "editor/browser/editorExtensions.h"
+#include "platform/commands/common/commands.h"
+#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
+#include "Scintilla.h"
+
+namespace nextpilot::plotscope::editor {
+
+namespace {
+using scintillaeditor::ScintillaEditorWidget;
+
+OutlineTarget targetOf(ScintillaEditorWidget *editor)
+{
+    OutlineTarget target;
+    target.uri = editor->modelUri();
+    target.languageId = editor->languageId();
+    target.source = editor->content();
+    return target;
+}
+
+// 对位 rename.ts :210 applyRenameEdits（基准 provideRenameEdits 结果应用——基准经
+// BulkEditService 跨文档；本仓单文档 TextEdit[] 逐条应用，undo 单组，载体差异同 format）。
+bool applyRenameEdits(ScintillaEditorWidget *editor, const QList<RenameLocation> &edits, const QString &newName)
+{
+    if (edits.isEmpty())
+        return false;
+    editor->send(SCI_BEGINUNDOACTION);
+    // 基准按位置降序应用防偏移（formattingEdit.ts 同款算法语义）。
+    QList<RenameLocation> sorted = edits;
+    std::sort(sorted.begin(), sorted.end(), [](const RenameLocation &a, const RenameLocation &b) {
+        if (a.range.startLineNumber != b.range.startLineNumber)
+            return a.range.startLineNumber > b.range.startLineNumber;
+        return a.range.startColumn > b.range.startColumn;
+    });
+    for (const RenameLocation &loc : sorted)
+    {
+        const int start = static_cast<int>(
+            editor->positionFromLineColumn(loc.range.startLineNumber, loc.range.startColumn));
+        const int end = static_cast<int>(editor->positionFromLineColumn(loc.range.endLineNumber, loc.range.endColumn));
+        scintillaEdit::replaceRange(editor, start, end, newName.toUtf8());
+    }
+    editor->send(SCI_ENDUNDOACTION);
+    return true;
+}
+
+} // namespace
+
+RenameController::RenameController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+
+void RenameController::dispose()
+{
+    m_renaming = false;
+    m_editor = nullptr;
+}
+
+RenameController *RenameController::get(ScintillaEditorWidget *editor)
+{
+    return static_cast<RenameController *>(editor->getContribution(QString::fromUtf8(ID)));
+}
+
+bool RenameController::run()
+{
+    // 对位 :170-260 run：光标位置 prepareRename 校验（provider 可选实现；未实现直接
+    // 以 provideRenameEdits 是否命中判定）。不可重命名 → 状态栏提示（载体：notifyStatusChanged）。
+    if (!m_editor || !m_editor->hasModel())
+        return false;
+    m_positionLine1 = m_editor->currentLine();
+    m_positionColumn1 = m_editor->currentColumn();
+    const QList<RenameProvider *> providers = renameProviderRegistry().orderedFor(m_editor->languageId());
+    for (RenameProvider *provider : providers)
+    {
+        Range range;
+        if (provider->prepareRename(targetOf(m_editor), m_positionLine1, m_positionColumn1, range))
+        {
+            m_prepareRange = range;
+            m_renaming = true;
+            return true;
+        }
+    }
+    // 无 prepareRename 实现：直接进入改名态（widget 面 gap），范围 = 光标词形区间。
+    Range wordRange{m_positionLine1, m_positionColumn1, m_positionLine1, m_positionColumn1};
+    m_prepareRange = wordRange;
+    m_renaming = true;
+    return true;
+}
+
+bool RenameController::accept(const QString &newName)
+{
+    // 对位 :280-350 accept：当前态 → provider.provideRenameEdits → 应用 → 清态。
+    if (!m_editor || !m_editor->hasModel() || !m_renaming)
+        return false;
+    const QList<RenameProvider *> providers = renameProviderRegistry().orderedFor(m_editor->languageId());
+    bool applied = false;
+    for (RenameProvider *provider : providers)
+    {
+        const QList<RenameLocation> edits =
+            provider->provideRenameEdits(targetOf(m_editor), m_positionLine1, m_positionColumn1, newName);
+        if (!edits.isEmpty())
+        {
+            applied = applyRenameEdits(m_editor, edits, newName);
+            break; // 基准 first provider wins（orderedByScore 首个）
+        }
+    }
+    m_renaming = false;
+    return applied;
+}
+
+void RenameController::cancel()
+{
+    // 对位 :300-320 cancel。
+    m_renaming = false;
+}
+
+namespace {
+
+// 对位 rename.ts :361-414 RenameAction（'editor.action.rename'，"Rename Symbol"）。
+class RenameAction final : public EditorAction
+{
+public:
+    RenameAction() : EditorAction({QStringLiteral("editor.action.rename"), QStringLiteral("Rename Symbol")}) {}
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                 const QVariantMap &) override
+    {
+        RenameController *controller = RenameController::get(editor);
+        if (!controller)
+            return QVariant();
+        return controller->run(); // widget 呈现面由 workbench 装配（差异 1）
+    }
+};
+
+// 对位 :420-453 三 EditorCommand（acceptRenameInput / acceptRenameInputWithPreview /
+// cancelRenameInput）。WithPreview 与 preview 语义（config.editor.rename.enablePreview）
+// 在 C++ 同步承载下无差异面（同 accept），登记载体差异 1。
+class AcceptRenameInputCommand final : public EditorCommand
+{
+public:
+    explicit AcceptRenameInputCommand(bool withPreview)
+        : EditorCommand(ICommandOptions{withPreview ? QStringLiteral("acceptRenameInputWithPreview")
+                                                    : QStringLiteral("acceptRenameInput"),
+                                        std::function<bool()>(), QVariantMap(), QList<ICommandMenuOptions>()})
+    {
+    }
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                              const QVariantMap &args) override
+    {
+        RenameController *controller = RenameController::get(editor);
+        if (!controller || !controller->isRenaming())
+            return QVariant();
+        const QString newName = args.value(QStringLiteral("newName")).toString();
+        return controller->accept(newName);
+    }
+};
+
+class CancelRenameInputCommand final : public EditorCommand
+{
+public:
+    CancelRenameInputCommand()
+        : EditorCommand(ICommandOptions{QStringLiteral("cancelRenameInput"), std::function<bool()>(),
+                                        QVariantMap(), QList<ICommandMenuOptions>()})
+    {
+    }
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                              const QVariantMap &) override
+    {
+        RenameController *controller = RenameController::get(editor);
+        if (controller)
+            controller->cancel();
+        return QVariant();
+    }
+};
+
+struct RenameRegistrar
+{
+    RenameRegistrar()
+    {
+        static RenameAction action;
+        registerEditorAction(&action);
+        registerEditorCommand(new AcceptRenameInputCommand(false));
+        registerEditorCommand(new AcceptRenameInputCommand(true));
+        registerEditorCommand(new CancelRenameInputCommand());
+        // 对位 :415 registerEditorContribution(RenameController.ID, ..., Lazy)。
+        registerEditorContribution(
+            QString::fromUtf8(RenameController::ID),
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new RenameController(editor); },
+            EditorContributionInstantiation::Lazy);
+        // 对位 :512-530 registerModelAndPositionCommand 两命令（载体：QVariantMap args，
+        // uri 不匹配当前编辑器返回空——跨文档解析面 gap，差异 4）。
+        nextpilot::plotscope::commands::commandsRegistry().registerCommand(
+            QStringLiteral("_executeDocumentRenameProvider"),
+            [](const instantiation::ServicesAccessor &, const QVariantMap &args) -> QVariant {
+                auto *editor = EditorCommand::resolveFocusedEditor();
+                if (!editor || !editor->hasModel())
+                    return QVariant();
+                if (!args.value(QStringLiteral("uri")).toString().isEmpty()
+                    && args.value(QStringLiteral("uri")).toString() != editor->modelUri())
+                    return QVariant();
+                RenameController *controller = RenameController::get(editor);
+                if (!controller)
+                    return QVariant();
+                controller->run();
+                return controller->accept(args.value(QStringLiteral("newName")).toString());
+            });
+        nextpilot::plotscope::commands::commandsRegistry().registerCommand(
+            QStringLiteral("_executePrepareRename"),
+            [](const instantiation::ServicesAccessor &, const QVariantMap &args) -> QVariant {
+                auto *editor = EditorCommand::resolveFocusedEditor();
+                if (!editor || !editor->hasModel())
+                    return QVariant();
+                if (!args.value(QStringLiteral("uri")).toString().isEmpty()
+                    && args.value(QStringLiteral("uri")).toString() != editor->modelUri())
+                    return QVariant();
+                RenameController *controller = RenameController::get(editor);
+                if (!controller)
+                    return QVariant();
+                return controller->run();
+            });
+    }
+};
+
+const RenameRegistrar s_renameRegistrar; // NOLINT(bugprone-throwing-static-initialization)
+
+} // namespace
+
+} // namespace nextpilot::plotscope::editor

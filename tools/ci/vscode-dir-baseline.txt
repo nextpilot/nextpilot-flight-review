@@ -66,3 +66,39 @@ file src/minimal/editor/common/languages/formatting
 # foldingCommands：基准 folding.ts 的 EditorAction 命令面（:546-1260），本仓
 # folding.ts 承载已在 folding.{h,cpp}，命令面分文件承载。
 file src/minimal/editor/contrib/folding/browser/foldingCommands
+# E1-C2 批次二单 PR 载体差异：
+# languageProviders：基准 languages.ts 剩余 provider 契约区块（links/linkedEditing/
+# rename/signatureHelp/locationLink 五族/codeAction/hover/completionItem）分节承载，
+# LanguageFeatureRegistry<T> 模板同文件（对位 languageFeatureRegistry.ts）。
+file src/minimal/editor/common/languages/languageProviders
+# fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），
+# editor 层不可反向链接——editor 层内联子序列打分承载（同构语义，下沉后切换）。
+file src/minimal/editor/common/fuzzyScorerLite
+# quickAccess：基准 editor/contrib/quickAccess/browser 四文件（picker 呈现面属
+# workbench quickinput），本仓纯逻辑承载（候选产出 + 命中语义）。
+file src/minimal/editor/contrib/quickAccess/browser/editorNavigationQuickAccess
+file src/minimal/editor/contrib/quickAccess/browser/gotoLineQuickAccess
+file src/minimal/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess
+file src/minimal/editor/contrib/quickAccess/browser/commandsQuickAccess
+# gotoSymbol：goToSymbol.ts 计算面 + referencesModel + symbolNavigation + goToCommands
+# + peek/referencesController 分文件（基准同目录布局）；link/clickLinkGesture 与
+# goToDefinitionAtPosition（鼠标手势/装饰悬停）不承载（登记 gap）。
+file src/minimal/editor/contrib/gotoSymbol/browser/goToSymbol
+file src/minimal/editor/contrib/gotoSymbol/browser/referencesModel
+file src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation
+file src/minimal/editor/contrib/gotoSymbol/browser/goToCommands
+file src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController
+# hover：基准 22 文件收敛三文件（hoverActionIds 常量逐字 + contentHoverComputer/
+# hoverOperation/participants 合并承载 + hoverActions 13 动作）；glyph hover 与
+# widget 呈现面不承载（登记 gap）。
+file src/minimal/editor/contrib/hover/browser/hoverActionIds
+file src/minimal/editor/contrib/hover/browser/contentHoverComputer
+# hoverActions 类声明在 cpp（无独立头，登记差异）。
+file src/minimal/editor/contrib/hover/browser/hoverActions
+# suggest：suggest.ts/completionModel.ts/suggestModel.ts/suggestController.ts 四文件
+# 同名承载；suggestInlineCompletions/suggestMemory/wordDistance/suggestCommitCharacters
+# 不承载（登记 gap）。
+file src/minimal/editor/contrib/suggest/browser/suggest
+file src/minimal/editor/contrib/suggest/browser/completionModel
+file src/minimal/editor/contrib/suggest/browser/suggestModel
+file src/minimal/editor/contrib/suggest/browser/suggestController

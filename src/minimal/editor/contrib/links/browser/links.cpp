@@ -1,0 +1,164 @@
+#include "editor/contrib/links/browser/links.h"
+
+#include "editor/browser/editorExtensions.h"
+#include <QDesktopServices>
+
+#include <QDesktopServices>
+#include <QRegularExpression>
+#include <QUrl>
+
+#include "Scintilla.h"
+
+namespace nextpilot::plotscope::editor {
+
+namespace {
+using scintillaeditor::ScintillaEditorWidget;
+
+OutlineTarget targetOf(ScintillaEditorWidget *editor)
+{
+    OutlineTarget target;
+    target.uri = editor->modelUri();
+    target.languageId = editor->languageId();
+    target.source = editor->content();
+    return target;
+}
+
+// 1 基行列 → 文档字节偏移（对位基准 model.getPositionAt → SCI_POSITIONFROMLINE + 列偏移）。
+int posOf(ScintillaEditorWidget *editor, int line1, int column1)
+{
+    return static_cast<int>(editor->positionFromLineColumn(line1, column1));
+}
+
+} // namespace
+
+bool Link::resolve(QString &outUrl)
+{
+    // 对位 getLinks.ts :39-63 resolve：url 已知直接返回；否则 provider.resolveLink
+    // 命中后回填并递归；未实现/未命中 = 基准 'missing' 拒绝。
+    if (m_link.hasUrl)
+    {
+        outUrl = m_link.url;
+        return true;
+    }
+    if (m_provider)
+    {
+        ILink updated = m_link;
+        if (m_provider->resolveLink(updated) && updated.hasUrl)
+        {
+            m_link = updated;
+            outUrl = m_link.url;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool getLinks(const OutlineTarget &target, LinksList &out)
+{
+    // 对位 getLinks.ts :100-140 getLinks：registry 序（后注册优先）逐 provider 请求，
+    // 第一个非空结果即返回（基准 first(orderedByScore, result => !!result && nonEmpty)）。
+    const QList<LinkProvider *> providers = linkProviderRegistry().orderedFor(target.languageId);
+    for (LinkProvider *provider : providers)
+    {
+        const ILinksList list = provider->provideLinks(target);
+        if (!list.links.isEmpty())
+        {
+            out.links.clear();
+            for (const ILink &link : list.links)
+                out.links.append(Link(link, provider));
+            return true;
+        }
+    }
+    out.links.clear();
+    return false;
+}
+
+LinkDetector::LinkDetector(ScintillaEditorWidget *editor) : m_editor(editor) {}
+
+LinkDetector *LinkDetector::get(ScintillaEditorWidget *editor)
+{
+    // 对位 links.ts :69 static get：编辑器贡献 id 查找。
+    return static_cast<LinkDetector *>(editor->getContribution(QString::fromUtf8(ID)));
+}
+
+bool LinkDetector::getLinkOccurrence(int line1, int column1, Link &out)
+{
+    // 对位 links.ts :394 getLinkOccurrence：缓存列表中包含给定位置的链接。
+    if (!m_computed)
+    {
+        getLinks(targetOf(m_editor), m_lastList);
+        m_computed = true;
+    }
+    for (const Link &link : m_lastList.links)
+    {
+        const Range &r = link.range();
+        const int start = posOf(m_editor, r.startLineNumber, r.startColumn);
+        const int end = posOf(m_editor, r.endLineNumber, r.endColumn);
+        const int pos = posOf(m_editor, line1, column1);
+        if (pos >= start && pos <= end)
+        {
+            out = link;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool LinkDetector::openLinkOccurrence(Link &link, QString &error)
+{
+    // 对位 links.ts :557-580 openLinkOccurrence：resolve → opener。
+    QString url;
+    if (!link.resolve(url))
+    {
+        error = QStringLiteral("missing");
+        return false;
+    }
+    // 载体差异 3：OpenerService → QDesktopServices（file: 走本地路径）。
+    const QUrl parsed(url);
+    if (parsed.scheme() == QStringLiteral("file"))
+        return QDesktopServices::openUrl(QUrl::fromLocalFile(parsed.toLocalFile()));
+    return QDesktopServices::openUrl(parsed);
+}
+
+namespace {
+
+// 对位 links.ts :527-565 OpenLinkAction（'editor.action.openLink'，"Open Link"）。
+class OpenLinkAction final : public EditorAction
+{
+public:
+    OpenLinkAction() : EditorAction({QStringLiteral("editor.action.openLink"), QStringLiteral("Open Link")}) {}
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                 const QVariantMap &) override
+    {
+        // 对位 :539-553 run：贡献实例 getLinkOccurrence（选区末端）→ 打开。
+        LinkDetector *detector = LinkDetector::get(editor);
+        if (!detector || !editor->hasModel())
+            return QVariant();
+        Link link;
+        if (!detector->getLinkOccurrence(editor->currentLine(), editor->currentColumn(), link))
+            return QVariant();
+        QString error;
+        detector->openLinkOccurrence(link, error);
+        return QVariant();
+    }
+};
+
+struct LinksRegistrar
+{
+    LinksRegistrar()
+    {
+        static OpenLinkAction openLink;
+        registerEditorAction(&openLink);
+        // 对位 :576 registerEditorContribution(LinkDetector.ID, LinkDetector, AfterFirstRender)。
+        registerEditorContribution(
+            QString::fromUtf8(LinkDetector::ID),
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new LinkDetector(editor); },
+            EditorContributionInstantiation::AfterFirstRender);
+    }
+};
+
+const LinksRegistrar s_linksRegistrar; // NOLINT(bugprone-throwing-static-initialization)
+
+} // namespace
+
+} // namespace nextpilot::plotscope::editor
