@@ -1,6 +1,6 @@
 # Editor 本体路线：vendored Scintilla 承载（editor-qt-parity）
 
-> 状态：决策记录（已定案）＋逐文件差距审计存档（**非当期排期**——owner 2026-12-15 确认：现有 editor 功能已够用，缺项不着急，作为后续按需拉起的底账保留）｜基线 `microsoft/vscode` tag `1.148.0`（`661626d0e72f97806550790a98fb87116c9db825`，2026-11-25）｜关联 Issue IL2SDB（CLI 层）、`vscode-alignment.md`（A/W 表）、`architecture.md` §目录归属
+> 状态：决策记录（已定案）＋逐文件差距审计底账（非当期排期：现有 editor 功能已够用，缺项按需拉起）｜基线 `microsoft/vscode` tag `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`）
 >
 > 审计方法：基准侧 `git ls-tree -r --name-only 1.148.0 src/vs/editor/**` 全量枚举（*.ts）；本仓侧 `find src/minimal/editor` 全量枚举 + 逐关键词回查排除假命中。文件数为该口径实测，行号级对位由 `vscode-alignment.md` A 表口径承载。
 

@@ -96,8 +96,8 @@ CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value
 - scope 对位基准 `StorageScope`：Application(-1) / Profile(0) / ApplicationShared(-2) / Workspace(1)。本仓单 profile，前三个落同一全局库（`getStorage` 分支已接通；接多 profile 时再拆 `User/profiles/<id>/state.vscdb`）。
 - `store/remove` 只改内存，`flush()` 用 SQLite 事务落盘（键冲突即替换 + 删除已移除的键），退出路径统一 flush。
 - 库缺失或损坏时按空存储启动，不阻断；缺 `sqldrivers/qsqlite` 插件时退化为内存态并告警。
-- **不迁移旧 JSON**：`state/application.json` / `state/workspace.json` 是上一版自创 schema，本轮直接切 SQLite，旧文件不再读取（本仓自建自用，无外部存量）。
-- **`settings.json` 只放用户可编辑配置，UI 运行态不写进去**。旧版把窗口几何混在 `window/state` 的做法，首次启动时一次性迁移到 storage，随后把旧键从 settings 删掉——不留两个真相。
+- **只认 SQLite，不兼容旧的 `state/*.json`**：那是自创 schema，本仓自建自用、无外部存量，不做迁移层。
+- **`settings.json` 只放用户可编辑配置，UI 运行态不写进去**。窗口几何这类运行态归 storage；若 `settings.json` 里出现 `window/state` 这类历史键，首次启动时一次性搬进 storage 并从 settings 删除，不留两个真相。
 - 裸壳是**空窗口**，`workspace.id` 取基准 `workspace.ts:156` 的 `empty-window`，故目录为 `workspaceStorage/empty-window/`；打开文件夹/多根工作区时改为基准 `node/workspaces.ts` 的 md5 标识（单目录含 ino/birthtime 盐、多根取 configPath）。
 - `userDataDir` 由 environment 给出；装进只读目录时 flush 会失败（日志告警、不阻断退出）。
 - **不支持 hot exit**：退出只 flush 已声明的运行态，未保存的编辑器内容不随会话恢复。

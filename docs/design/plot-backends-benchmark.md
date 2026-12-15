@@ -7,7 +7,7 @@
 1. **自绘 `PlottingCanvas` 仍是当前大点数遥测场景的最优解，但优势已经没有 Debug 数据看起来那么大**。10 条曲线 × 100 万点，Release 整帧 34.5 ms（29.0 fps）；QCustomPlot 自适应采样 39.2 ms（25.5 fps），Qwt 默认 331.2 ms（3.0 fps）、开启激进过滤后 109.6 ms（9.1 fps）。
 2. **QCustomPlot 默认自适应采样是三方库里最接近可用的方案**。它在百万点能保持约 25 fps，但代价是曲线细节和尖峰包络可能被平滑；关闭自适应后 10 条 × 100 万点 763 ms/帧，不能用于原始遥测直绘。
 3. **Qwt 功能完整、导出/打印成熟，并且有 `FilterPointsAggressive` 抽稀接口**，但默认没开。默认 10 条 × 10 万点 76.0 ms/帧；开启后 18.9 ms，100 万点 109.6 ms，仍比自绘 34.5 ms 慢约 3.2 倍。
-4. **Qt Charts 不作为遥测主画布候选**。它适合仪表盘和常规业务图，不提供百万点级抽稀与时间窗交互；本轮未做实测，只做功能对照。
+4. **Qt Charts 不作为遥测主画布候选**。它适合仪表盘和常规业务图，不提供百万点级抽稀与时间窗交互；未做实测，只做功能对照。
 5. **JKQtPlotter 完整版功能面很全，但大数据性能不达标**。10 条 × 10 万点已需 1407.8 ms/帧（0.7 fps），默认线压缩仍无法替代列桶 LOD；`JKQTFastPlotter` 未测。
 6. 现阶段不建议替换自绘画布。可借鉴 Qwt 的 PDF/SVG 导出和 QCustomPlot 的交互/图层组织，但核心曲线渲染继续保留 Rust min/max LOD + `drawPolyline`。
 
@@ -26,16 +26,16 @@
 | QCustomPlot | 2.1.1，默认自适应采样；另测 `--adaptive 0` 原始模式                                                  |
 | Qwt         | 6.3.0，`QwtPlotCurve::setSamples`；默认 `ClipPolygons · FilterPoints`，另测 `FilterPointsAggressive` |
 
-> 早期一次数据是在 `CMAKE_BUILD_TYPE=Debug` 下跑的，QCustomPlot 没有开优化，Qwt 却是 `-O2`，口径不一致，已作废。下面全部是 Release 数据。
+> 下表全部是 `CMAKE_BUILD_TYPE=Release` 数据。Debug 构建下 QCustomPlot 无优化、Qwt 为 `-O2`，两者不可比，不要混着引用。
 
 这是软件栅格基准，绝对值会随 CPU 变化；重点看同一环境下的相对倍率。
 
-其他 Qt/C++ 候选，本轮未实测，只做定位说明：
+其他 Qt/C++ 候选未做实测，只做定位说明：
 
-- **JKQtPlotter**：LGPL 2.1，功能型科学绘图库，支持曲线、柱状、统计、误差棒、LaTeX 标注等。完整版默认关闭线压缩，10 条 × 10 万点 1407.8 ms/帧；手动开压缩后 541.7 ms/帧，仍不适合百万点。`JKQTFastPlotter` 是另一个精简后端，本轮未测。
+- **JKQtPlotter**：LGPL 2.1，功能型科学绘图库，支持曲线、柱状、统计、误差棒、LaTeX 标注等。完整版默认关闭线压缩，10 条 × 10 万点 1407.8 ms/帧；手动开压缩后 541.7 ms/帧，仍不适合百万点。`JKQTFastPlotter` 是另一个精简后端，未测。
 - **KPlotting / `KPlotWidget`**：KDE Frameworks 的通用 QWidget 绘图组件，LGPL，二维折线/散点为主，API 轻量，没有百万点 LOD 和遥测时间轴交互。
 - **KDChart**：KDAB 的 Qt 图表库，MIT，支持笛卡尔/极坐标/三元图、折线/柱状/饼图等，线图有 `PlotterDiagramCompressor`，但它不是飞控需要的每像素 min/max 包络 LOD，也没有 A/B 测量、视频游标这类遥测交互。
-- 如果指的是 **Kst**，那是 KDE 的实时绘图应用，不是可嵌入的 Qt 绘图库，不参与本轮选型。
+- 如果指的是 **Kst**，那是 KDE 的实时绘图应用，不是可嵌入的 Qt 绘图库，不参与选型。
 
 ## 性能结果
 
@@ -213,7 +213,7 @@ Qt 6.2 + offscreen 软件栅格、1280×720 视口、10 条曲线 × 10 万/100 
 > 该优化针对 B 节结论里"墙钟被 paintCurves 主导"的问题：给曲线层加整层 QPixmap
 > 缓存，签名 = 视口 + 尺寸/DPR + 曲线集合 stamp + 每条曲线数据版本/样式版本。
 > 游标移动/悬停时签名不变 → 直接贴缓存，跳过整个 paintCurves。
-> 实测使用本轮 Release 构建（`/tmp/fpbench`，与 A/B 节同口径；机器负载不同，
+> 实测使用 Release 构建（`/tmp/fpbench`，与 A/B 节同口径；机器负载不同，
 > pan 绝对数字会波动，看游标场景的相对量级与重建 delta）。
 
 | 场景                           | 版本                 |    中位帧耗 |   fps | 曲线层重建 delta（60 步） |
@@ -230,7 +230,7 @@ Qt 6.2 + offscreen 软件栅格、1280×720 视口、10 条曲线 × 10 万/100 
    "重画 20 条包络（近线性于曲线数）"降为"几张贴图 + 几十像素的游标"。
    曲线层重建 delta = 0 与稳态层 delta = 0 同时兑现，P-2 不变量从"稳态层"
    扩展到"整条稳态渲染链"。
-2. pan 场景（视口每帧变 → 签名每帧变 → 曲线层每帧重建）本轮 Release 实测
+2. pan 场景（视口每帧变 → 签名每帧变 → 曲线层每帧重建）Release 实测
    中位 ~607 ms，与 A 节基线/追平后（645 / 627 ms）同一量级、略有波动（机器
    负载所致）——**曲线层缓存对 pan 无收益，符合预期**（视口键控缓存天然失效）。
    曲线层优化的空间仍在 pan 路径，需另行设计。

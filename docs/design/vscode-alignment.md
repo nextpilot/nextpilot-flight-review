@@ -333,9 +333,9 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 
 命令 id 必须沿用基准原名（基准无对位命令、仓库内又无调用者的，直接删除而不是登记）。函数名侧默认只 WARN：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账；要收紧时跑 `--strict-functions`，它把这些名字升成 FAIL，再按需登记。
 
-### 19.5 逐文件对位（v2）
+### 8.5 逐文件对位（v2）
 
-§19.2 判的是「全库有没有这个名字」，所以 VSCode 把 `MenuService` 声明在 `menuService.ts`、本仓写在 `actions.h` 里也能通过；也没有任何输出回答「某个文件对位哪个 `.ts`、还差哪几个符号」。v2 补的就是这一层。
+§8.2 判的是「全库有没有这个名字」，所以 VSCode 把 `MenuService` 声明在 `menuService.ts`、本仓写在 `actions.h` 里也能通过；也没有任何输出回答「某个文件对位哪个 `.ts`、还差哪几个符号」。v2 补的就是这一层。
 
 `tools/ci/check-vscode-file-alignment.py` 一个脚本两种模式（结构与 `check-3rdparty-vendoring.py` 相同）：
 
@@ -352,6 +352,6 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 | `elsewhere` | 基准有此名，但住在别的 `.ts`      | WARN，并指出基准住哪个文件；`--strict` 升 FAIL                                                                    |
 | `absent`    | 基准全库都没有                    | 公共面（头文件**顶格**声明的 `class/struct`、`enum`）FAIL；`.cpp` 内的工具类型、匿名命名空间私有类型、函数名 WARN |
 
-`elsewhere` 默认不 FAIL 的理由与 §19.4 的函数侧同源：名字是纯字符串，C++ 允许同名类型分住不同命名空间（`Range` 在基准 `editor/common/core/range.ts` 与 `editor/common/languages.ts` 都有），一刀切 FAIL 只能靠台账吞噪声。`--strict` 把「错位」与「命令 id 落在对位文件外」一并升 FAIL，用于专项归位。
+`elsewhere` 默认不 FAIL 的理由与 §8.4 的函数侧同源：名字是纯字符串，C++ 允许同名类型分住不同命名空间（`Range` 在基准 `editor/common/core/range.ts` 与 `editor/common/languages.ts` 都有），一刀切 FAIL 只能靠台账吞噪声。`--strict` 把「错位」与「命令 id 落在对位文件外」一并升 FAIL，用于专项归位。
 
 台账与索引都是机器真源，本文件不抄条数：当前登记量看 `tools/ci/vscode-file-alignment-baseline.toml`，索引规模看 `tools/ci/vscode-file-index-1.148.0.json`。

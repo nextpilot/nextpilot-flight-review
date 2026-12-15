@@ -83,14 +83,13 @@ gui_main
 
 ## 2. 需求 → 架构约束
 
-下表是立项时的需求推导记录，其中意图管道、录制/回放、AppContext 等约束已随
-工作台贡献改造退役；现行机制以 §5（贡献）、§8（分层）、§9（命令与贡献分发）为准。
+下表是从需求推出的架构约束。约束本身仍然成立，具体载体见 §5（贡献）、§8（分层）、§9（命令与贡献分发）。
 
 | 你的需求                                     | 架构约束                                             | 推论                                                         |
 | -------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
 | (1) modules 是模块，是工具**不懂业务**       | 模块只提供**机制 + 插槽**，不含任何领域判断          | "画什么曲线"不是 plot 模块的事，是扩展的事                   |
 | (1) 增一个 module 不改其他代码               | 模块**静态自注册**，宿主遍历装载                     | 宿主/App 不出现任何具体模块类名                              |
-| (1) modules 相对独立                         | 模块之间**只经意图通信**，互不 include 对方头文件    | 模块可单独装卸、单独测试                                     |
+| (1) modules 相对独立                         | 模块之间**不互相 include**，只经契约通信             | 模块可单独装卸、单独测试                                     |
 | (2) extension 是知识库                       | 贡献类型**开放字符串**，扩展是聚合单位               | 加一类知识 = 新接口 + 注册槽，不改 core 枚举                 |
 | (2) 增一个扩展不改其他代码                   | 扩展**静态自注册**进包表                             | 同上                                                         |
 | (3) 百万千万级数据                           | 数据本体**只在 Rust**；一切取数**有界**              | C++ 永不物化全量；绘图内存 = O(像素宽)                       |
@@ -103,8 +102,8 @@ gui_main
 | (6) 录制与回放，**同时录多种格式、多种后端** | 录制 = **格式 × 后端** 的正交组合，两个独立注册表    | 一路录制 = (raw\|mcap, file\|udp, 端点)；多路 = 多个组合实例 |
 | 数据源是广义完整的                           | 三段聚合成一个 **DataSource 运行时实例**             | 但聚合的是**绑定关系**，资产（解析器）仍全局共享             |
 | 解析：**单前端 + 多解析器**                  | 绑定语义是**扇出**不是分流；`topic` 降级为可选过滤器 | 同一份字节同时喂给 N 个解析器，各产独立数据集                |
-| app 统一管理 dataset/setting                 | 进程级运行态收敛到 **AppContext**（唯一持有者）      | 模块只认 `ctx.app()` 一个入口，不再两条路径混用              |
-| UI 只是显示                                  | AppContext **绝不含 QWidget 指针**                   | CLI 保持纯 Core（ldd 验证无 libQt6Widgets）                  |
+| app 统一管理 dataset/setting                 | 每个进程级服务**只有一个持有者**，组合根统一装配     | 模块取状态走 `ServicesAccessor` 注入，不认全局门面           |
+| UI 只是显示                                  | 进程级类型**绝不含 QWidget / GUI 专属类型**          | CLI 保持纯 Core（ldd 验证无 libQt6Widgets）                  |
 
 ## 3. 核心抽象：DataSource（来源 + 解析绑定 + 数据集）→ 消费者
 
@@ -327,31 +326,22 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
 **归属层**：录制是 app 的**机制**，不是领域知识——所以 raw/mcap 由 app 官方提供，
 插件可定义自己的格式注册进同一张表。与解析格式同构，但注册表分开。
 
-### 3.6 AppContext —— 进程级运行态的唯一持有者
+### 3.6 进程级运行态：不设 AppContext / AppSession
 
-需求原文：「app 具备统一的 settings 管理」「ui 支持重启恢复之前的状态」，
-以及「是不是应该创建一个 appcontext 或者 appsession 的类，持有 app 进程中的数据」。
+需求原文：「app 具备统一的 settings 管理」「ui 支持重启恢复之前的状态」，以及「是不是应该
+创建一个 appcontext 或者 appsession 的类，持有 app 进程中的数据」。
 
-**架构判断**：采纳 AppContext，**拒绝 AppSession**。理由有三，都能在代码里验证：
+**裁决：两个都不建**，进程级状态由具体服务持有、组合根装配：
 
-1. **AppSession 现在是空工作台**。它的价值来自「多实例并存」（多窗口/多工作区），
-   而需求(5) 说的是"同时打开多个数据源"——那是一个会话里多个**源**，
-   不是多个会话。没有第二个实例，AppSession 只是一层转发。
-   而"当前打开哪些源、布局如何"这类状态，`SettingsStore` 的 Workspace 作用域
-   已经承载了。**会话级状态不新增第二个持有者。**
-2. **AppContext 是真实需求**。此前 app 级状态分散在三处：`App` 持 repo/recorder、
-   宿主对象持 settings/toolbox（该层已在 M4 退役）、注册表是全局静态。于是模块取数据走
-   `ctx.data()`，取设置走 `ctx.host().settings()`——**两条路径、两种持有方式**，
-   这正是"上帝类"的温床。
-3. **但必须有铁律**：AppContext **绝不包含任何 QWidget 指针或 GUI 专属类型**。
-   CLI 与 GUI 共用同一份 AppContext；一旦引入 QWidget，CLI 的依赖树被污染，
-   "纯 Core"承诺失效（ldd 验证无 `libQt6Widgets`）。
-
-> **现状更正（Workbench Contribution 迁移后）**：`AppContext` 已物理删除，本节是历史决策记录，
-> 不再描述当前持有者。进程级状态现由 `Workbench` 组合根装配、`DataWorkbenchContribution` 持有
-> `DatasetService`；`SettingsStore` 走工作台 settings 服务；数据访问走 `IDatasetService` 契约
-> （旧 `registryTree()` 全局注册树已退役）。
-> 旧的 `ctx.data()` / `ctx.host().settings()` 调用面已退役，不得按本节恢复 AppContext。
+1. **会话级状态已有承载**。「当前打开哪些源、布局如何」由 `SettingsStore` 的 Workspace
+   作用域表达，不新增第二个持有者。
+2. **多门面 = 上帝类**。让 `App` 持 repo/recorder、宿主对象持 settings、注册表走全局静态，
+   会让模块取数据走一条路径、取设置走另一条，两种持有方式并存。每个服务只有一个持有者更
+   可靠：`DatasetService` 归 `DataWorkbenchContribution`，组合根 `Workbench` 负责装配。
+3. **进程级类型绝不包含 QWidget 或 GUI 专属类型**。CLI 与 GUI 共用同一份进程状态，混进
+   GUI 类型就污染 CLI 依赖树，「纯 Core」承诺失效（`ldd` 验证无 `libQt6Widgets`）。
+4. **不建 `AppSession`**。它的价值来自多实例并存（多窗口 / 多工作区），而「同时打开多个数据
+   源」是一个会话里的多个**源**，不是多个会话；没有第二个实例时它只是一层转发。
 
 于是状态分三层，各归其位：
 
@@ -365,13 +355,11 @@ raw 与 mcap 的差别只在**②③如何编码**；①都是原始字节——
 装配顺序严格单向：
 
 ```text
-core: AppContext ──▶ assembly: WorkbenchServices / ExtensionService ──▶ gui: MainWindow
+Workbench（组合根）──▶ DataWorkbenchContribution / ExtensionService ──▶ Part / 编辑器
 ```
 
-（原 `host: RuntimeHost` 一层已退役：命令执行归 `command::CommandService`，扩展生命周期归
-`assembly::ExtensionService`，`App` 是唯一组合根。）
-
-模块取状态只认一个入口 `ctx.app()`。
+命令执行归 `command::CommandService`，扩展生命周期归 `ExtensionService`，`Workbench` 是唯一
+组合根。模块取状态走 `ServicesAccessor` 注入，不认全局门面。
 
 **活动视图是"指针"不是"副本"**：存的是 id（活动源 id / 活动表 / 活动列），
 数据始终在仓库里。这让"用户正在看哪个通道"成为**跨前端共享**的运行态——
@@ -500,7 +488,7 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
 | 原始数据 | 永不写回                                                                  | 永不写回（不污染 dataset）                                |
 | 形态     | SISO：值进值出（op 算子 / 数学表达式 / Lua）                              | SISO（previewFilter）+ MIMO（如 q0-q3→roll/pitch/yaw）    |
 
-关键裁决：**派生注册表下沉 `libs/context`**（AppContext 持有）而非 host——`context`
+关键裁决：**派生注册表下沉 `libs/context`**（由 `DatasetService` 持有）而非 host——`context`
 不能反向依赖 host，派生属于"跨前端共享的应用状态"，与源注册表同级。
 
 #### MIMO 派生的时间同步语义（基准轴 + 显式对齐）
@@ -571,7 +559,7 @@ SPI 解析器的职责被刻意收窄为「字节 → 结构化批」，于是�
 
 > 数据能力已按 VSCode 工作台贡献模型重建为六个贡献（`core.data` / `core.dataset` /
 > `core.dataTable` / `core.dataFileViewer` / `core.dataExplorer` / `core.dataLoad`），
-> 外加格式发现子贡献 `core.dataLoad.formats`。老 `DataModule` 及其宿主链路已物理删除。
+> 外加格式发现子贡献 `core.dataLoad.formats`。
 
 ### 4.2 模块之间相对独立
 
@@ -659,7 +647,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 #### 5.3a' 状态栏生产方（对位 VSCode 1.148.0 的常驻项搬迁）
 
 状态栏服务与 Part 已 1:1 落地，但"空状态栏"缺的是**生产方 contribution**——没有任何内置
-组件在启动时 `addEntry`。本次按 VSCode 1.148.0 补齐三套常驻生产方，全部放 `src/minimal`
+组件在启动时 `addEntry`。三套常驻生产方按 VSCode 1.148.0 对位，全部放 `src/minimal`
 （两种模式都编，工作台模式也不空），路径/类名/条目 id/command/对齐/priority 逐字对位：
 
 | 源（VSCode 1.148.0）                                             | 本仓文件                                                        | 注册项                                                                                                        |
@@ -710,7 +698,7 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
    `closeDockWidget()` 之前自己保位。**组状态只在关闭真正发生后切换**（`closed` 分支），保位时
    不预写 `empty`——预写会让"关闭被拦下"的情形留下一个 `empty` 组，而 `removeEmptyGroups`
    会跳过 `empty` 组，那个组从此不会被回收；保位因此带延迟一拍的核对：目标页签仍在 area 上即
-   撤销本次保位。
+   撤销这次保位。
 3. **空组承接内容后必须回填 `editorDock()`。** 空组态 `m_editorDock` 为空（水印页签不是编辑器
    页签），首个真实内容接管该页签时要把它填回并把 `objectName` 改回 `ps.dock.editor` /
    `ps.dock.central.tab.N`。否则 `Layout` 里按 `editorDock()` 算比例/归位的依赖全部失明，
@@ -823,7 +811,7 @@ Workbench Contribution 没有 `contributes` manifest，不走这条 binder：声
 `BuiltinExtensions.cpp` 的 `registerStandardBuiltinExtensions()` 登记，随 minimal 组合根
 装配。它声明 Activity Bar `workbench.view.explorer`、Sidebar 容器
 `workbench.explorer`、视图 `workbench.explorer.fileView`；声明面只留 views，不再声明
-文本编辑器（内置文本编辑器已退役，文件由默认编辑器 `default` 唯一承载）。声明面与
+文本编辑器（文件由默认编辑器 `default` 唯一承载）。声明面与
 provider 都在 `FileExplorerContribution::initialize()` 自包含，入口不 include 具体 contrib
 头、不写工厂、不写 viewId。
 
@@ -846,56 +834,50 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   否则 Settings 的 `application/json` selector 会抢走普通 JSON 文件。
 - 文本编辑器可编辑、修改即脏、Ctrl+S 保存同一文件；文件不可读或超过 5 MiB 时
   页面切只读并显示原因，正常文本不做只读特例。
-- E1 名实不符四项真实化（issue IL2RZQ，commit e420393a，对位 1.148.0 fileCommands.ts/fileActions.ts）：
-  paste 按 cut→移动（同盘 rename、失败回退复制+删除）/复制→递归复制、目标名冲突走
-  `explorer.incrementalNaming`、粘贴进自身子树被拒（`moveIntoSelf` 防护）三处语义对齐基准；
-  删除拆 `moveFileToTrash`（回收站，不可用降级前二次确认不静默真删）/`deleteFile`
-  （Shift+Delete 永久删除）两个 handler；`copyRelativeFilePath` 相对工作区树根；
-  Compare 系按铁律摘除——diff 编辑器未落地前不注册 `compareFiles`/`compareSelected`
-  命令与菜单项（gap 在 [E0] 挂账，待 diff 编辑器回接），`selectForCompare` 仅维护
-  context key 无用户可见承诺故保留。
-- E2 用户可见结构性缺失补齐（issue IL2RZR，commit 831f1b35，对位 1.148.0 explorerView.ts）：
-  FOLDERS 标题条 4 按钮（view/title menu：`createFileFromExplorer`/`createFolderFromExplorer`
-  按 `registerCommandAlias` 语义别名转发、`refreshFilesExplorer` 重建对象图按旧展开集恢复、
-  `collapseExplorerFolders`，图标 codicon new-file/new-folder/refresh/collapse-all，
-  order 10–40，后两条 f1:true 进命令面板）；文件树键位表 `explorerCommandForKey` 纯函数
-  （11 条键位逐字对位 fileActions.contribution.ts:55-142，when 由 `ExplorerKeyState`
-  在视图分发器求值）；explorer 命令进 F1 命令面板（newFile/newFolder/copyFilePath/
-  copyRelativeFilePath + 标题条 f1 两条）；dotfile 显示（模型层 `QDir::Hidden` 放行，
-  隐藏职责全部由 `files.exclude` 视图层 `setRowHidden` 落地）；目录图标 codicon
-  folder/folder-opened 两态随展开态（默认 Seti 主题 `hasFolderIcons=false` 的事实口径）。
-  E2-R1 载体回退（issue IL2SI4，commit 72b9ed2c）：评审裁决自研 ExplorerModel 过滤层
-  长期技术债过高，回退为 QFileSystemModel + identity 代理 + 视图层过滤
-  （QSortFilterProxyModel 叠加 QFileSystemModel 动态填充在 Qt 6.8.3 有持久索引越界
-  崩溃，7 探针实证）。
-- E3 结构补齐（issue IL2RZS，PR !535，对位 1.148.0 files.contribution.ts）：树空态
-  QStackedLayout 切 EmptyView（"No Folder Opened" + New File/Folder 按钮）；
-  OPEN EDITORS 子视图以 EditorPart 组模型为数据源（EditorPart 晚装配时懒补订），
-  dirty 徽章走 input onDidChangeDirty 真实链路，关闭复用既有 closeActiveEditor
-  命令通道；`explorer.*` / `files.exclude` schema 经 ConfigSpecs declare 逐字注册
-  （E3-R1 收口：autoRevealExclude（reveal 前排除裁决，true=排除/false=反排除）与
-  openEditors.minVisible（列表预分配槽位）真实现；sortOrder 家族与 compactFolders
-  按铁律摘除登记 gap——QFileSystemModel 无排序谓词通道、单子目录压缩需模型/视图
-  双端配合，自研模型被 E2-R1 裁决否决，载体可交付时回接）；
-  多选 ExtendedSelection + `explorerResourceMultiSelection` 上下文键，拖拽接管
-  不走模型静默移动（drop 目标 `findValidDropTarget` 纯函数裁决 + 自包含防护，
-  裁决物在 `explorerDropTarget.h`，对位 fileCommands.ts `findValidPasteFileTarget`）；
-  rename/newFile/newFolder 行内 inline 编辑（`setIndexWidget` 直放编辑器，
-  QPersistentModelIndex 抗行重排，Enter/Escape/滚动三路退出）；工作台级右键菜单
-  按 group 边界渲染分隔线（`contextView.separator`）；twistie 改 chevron、
-  缩进参考线双色 hover。
+- 文件操作语义（对位 1.148.0 `fileCommands.ts` / `fileActions.ts`）：paste 按 cut→移动
+  （同盘 rename、失败回退复制+删除）/复制→递归复制，目标名冲突走 `explorer.incrementalNaming`，
+  粘贴进自身子树被拒（`moveIntoSelf` 防护）；删除分 `moveFileToTrash`（回收站，不可用降级前
+  二次确认，不静默真删）与 `deleteFile`（Shift+Delete 永久删除）两个 handler；
+  `copyRelativeFilePath` 相对工作区树根。diff 编辑器未落地，`compareFiles` /
+  `compareSelected` 的命令与菜单项不注册（gap 在 [E0] 挂账），`selectForCompare` 只维护
+  context key、无用户可见承诺。
+- 文件树载体：`QFileSystemModel` + identity 代理 + 视图层过滤。自研 `ExplorerModel` 过滤层
+  被否决（长期技术债过高）；`QSortFilterProxyModel` 叠加 `QFileSystemModel` 动态填充在
+  Qt 6.8.3 有持久索引越界崩溃（探针实证）。因此 `sortOrder` 家族与 `compactFolders` 摘除并
+  登记 gap——`QFileSystemModel` 无排序谓词通道、单子目录压缩需模型/视图双端配合，载体可
+  交付时回接。
+- FOLDERS 标题条 4 按钮（view/title menu）：`createFileFromExplorer` /
+  `createFolderFromExplorer` 按 `registerCommandAlias` 语义别名转发、`refreshFilesExplorer`
+  重建对象图并按旧展开集恢复、`collapseExplorerFolders`；图标 codicon
+  new-file/new-folder/refresh/collapse-all，order 10–40，后两条 `f1:true` 进命令面板。
+- 文件树键位表由纯函数 `explorerCommandForKey` 承载（11 条键位逐字对位
+  `fileActions.contribution.ts:55-142`，when 由 `ExplorerKeyState` 在视图分发器求值）；
+  explorer 命令进 F1 命令面板（newFile/newFolder/copyFilePath/copyRelativeFilePath +
+  标题条两条 f1）；dotfile 由模型层 `QDir::Hidden` 放行、隐藏职责全部落在视图层
+  `files.exclude` 的 `setRowHidden`；目录图标 codicon folder/folder-opened 两态随展开态
+  （默认 Seti 主题 `hasFolderIcons=false` 的事实口径）。
+- 树空态用 `QStackedLayout` 切 EmptyView（"No Folder Opened" + New File/Folder 按钮）；
+  OPEN EDITORS 子视图以 EditorPart 组模型为数据源（EditorPart 晚装配时懒补订），dirty 徽章
+  走 input `onDidChangeDirty` 链路，关闭复用 `closeActiveEditor` 命令通道。
+- `explorer.*` / `files.exclude` schema 经 ConfigSpecs declare 逐字注册；`autoRevealExclude`
+  （reveal 前排除裁决，true=排除 / false=反排除）与 `openEditors.minVisible`（列表预分配
+  槽位）按基准实现。
+- 交互面：多选 `ExtendedSelection` + `explorerResourceMultiSelection` 上下文键；拖拽接管走
+  drop 目标纯函数 `findValidDropTarget` 裁决 + 自包含防护（裁决物在 `explorerDropTarget.h`，
+  对位 `fileCommands.ts` 的 `findValidPasteFileTarget`），不让模型静默移动；rename / newFile /
+  newFolder 用 `setIndexWidget` 行内编辑（`QPersistentModelIndex` 抗行重排，Enter/Escape/滚动
+  三路退出）；工作台级右键菜单按 group 边界渲染分隔线（`contextView.separator`）；twistie 用
+  chevron、缩进参考线双色 hover。
 
 ### 5.4 状态表全景：一张表说清谁是什么
 
 **架构裁决：通用容器零自研，业务只写领域语义，模块之间不互相认识**
-（早期 `src/contrib/common/registry/` 的 `OrderedTable` / `StaticTable` / `EntryBase`
-三个通用容器已物理删除，不再有"机制库"这层抽象）：
+（不设 `OrderedTable` / `StaticTable` / `EntryBase` 这类"机制库"抽象）：
 
 - 需要键值存储，一律用 Qt 容器 `QMap<Key, T>` / `QList<T>`——标准、够用、无自研维护成本。
-- 值条目是纯 struct，不继承任何虚基类（`EntryBase` 已删）；身份是字段，不是虚函数。
-- 旧的"门牌 + 全局注册树"（`RegistryNode` / `RegistryTree`）与通用容器同批退役：
-  活对象不进全局树，跨模块读数据走 `IDatasetService` 契约 + `ServicesAccessor` 注入，
-  模块之间不再通过全局树互相认识。
+- 值条目是纯 struct，不继承任何虚基类；身份是字段，不是虚函数。
+- 不设"门牌 + 全局注册树"（`RegistryNode` / `RegistryTree`）：活对象不进全局树，跨模块读
+  数据走 `IDatasetService` 契约 + `ServicesAccessor` 注入，模块之间不通过全局树互相认识。
 
 | 层                     | 表                                                     | 容器本体                                    | 工作台保留的领域语义                                              |
 | ---------------------- | ------------------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------- |
@@ -908,11 +890,6 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
 |                        | `SourceRegistry`                                       | `QObject` + `QMap<int,DataSourceInfo>`      | id 分配、信号、解析器绑定关系、dataset 反查                       |
 |                        | `DerivedSeriesStore`                                   | `QObject` + `QMap<QString,Entry>`           | 同名覆盖刷新缓存、水位推进、按 dataset 级联清理                   |
 
-> 已退役：`ToolboxHub`（七张包表）、`ModuleFactory`、`StaticRegistry<T>`、`TypedRegistry<T,Key>`、
-> `IndexedByKind` / `ContributionKind`、`RegistryNode` / `RegistryTree` / `registryTree()`，
-> 以及通用容器 `OrderedTable` / `StaticTable` / `EntryBase`（`src/contrib/common/registry/` 整个目录删除）。
-> 旧文档中的 `DatasetHub` / `SourceHub` 即现在的 `DatasetRegistry` / `SourceRegistry`，不是两个东西。
-
 **选型纪律**：
 
 - **键值存储用 `QMap`，序列用 `QList`**：不引入自研容器层；`find` 用 iterator，
@@ -920,7 +897,7 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
 - **业务表是纯 `QObject` + 自有 `QMap`**，由 `IDatasetService` 独占持有并经契约显式传递；
   无生命周期的进程级能力表用函数内 static `QList` + register/unregister/find/ids。
 - 模块之间不互相认识：跨模块读数据走服务契约，不 include 别的实现头、不挂全局树、
-  不继承已删除的 `AppContext`。
+  不继承进程级门面（`AppContext` 的形态已被否决，见 §3.6）。
 
 **贡献体系纪律（无虚基类、无包装类、无 kind 字符串索引）**：
 
@@ -938,7 +915,7 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   `ParserService` 的 C ABI 表已迁到函数内 static `QMap`，插件句柄单独 `QMap` 存放。
 - **libs 静态对象纪律**：libs 是库——只提供机制与类型，真实对象的实例化必须严谨：
   实例归组合根持有，构造期注入（`TransformRegistry` 由 `Workbench` 实例化、
-  `DatasetService` 由 `DataWorkbenchContribution` 持有，旧文档里的 `AppContext` 已删除）。
+  `DatasetService` 由 `DataWorkbenchContribution` 持有）。
   libs 里允许的静态真实对象仅限一种形态：**进程一份、无生命周期、自注册表**
   （`ParserService` 的 C ABI 表、录制格式/后端表），必须挂 `[静态纪律·合法]` 注释；
   有运行时生命周期的状态禁止放静态存储，一律由服务持有。
@@ -948,10 +925,9 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
 **词汇表纪律**：`Repository` 一词已消灭——会话实例容器一律 `XxxRegistry`，
 内部委托泛型表；看到类名即知"运行态实例"还是"进程级能力"。
 
-> 已退役的自造契约：`SinkRegistry` / `data.sink.*`（流录制会话）——按用户裁定
-> "自造的契约不要"，未实装的设计裁决整段撤销，不留待办。录制能力由既有
-> `RecordingFormatRegistry` / `RecordingBackendRegistry`（`ps_recording`）承担，
-> 录制路走现有 `data.record.*` + `Recorders`，不另起 Sink 概念。
+> 不设 `SinkRegistry` / `data.sink.*`（流录制会话）：自造契约一律不要。录制能力由
+> `RecordingFormatRegistry` / `RecordingBackendRegistry`（`ps_recording`）承担，录制路走
+> `data.record.*` + `Recorders`，不另起 Sink 概念。
 
 ## 6. GUI：外壳 + 功能视图（两层）
 
@@ -1052,7 +1028,7 @@ src/contrib/dataload/
   common/                       L1 机制库（ps_dataset / ps_context / ps_parser_core 等）
 ```
 
-数据模型归 contrib 所有，不进 `ps_minimal` 的 serviceCollection——装卸数据贡献不牵连最小闭包。老 `DataModule` 及其 UI/宿主双 target 拆分方案已随工作台模型废弃。
+数据模型归 contrib 所有，不进 `ps_minimal` 的 serviceCollection——装卸数据贡献不牵连最小闭包。
 
 判据（一个 view 归哪）：
 
@@ -1203,7 +1179,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
    在动作注册那一刻就把 `foreground` 烧进 `QIcon` 位图（Qt 侧已批准的着色特例，VSCode 无此问题）。
    因此 `themeChanged` 里除了 `applyTheme`（QSS + palette）还要 `ribbon->refresh()` 重建动作，
    否则运行时切主题后图标仍是旧主题色（压在浅底上几乎不可见）。`refresh()` 重建 category 时保持
-   用户当前 ribbon 页不变（按页 id 恢复，该页本次没建出来才落第 0 页）；命令执行触发的重建同理。
+   用户当前 ribbon 页不变（按页 id 恢复，该页不存在时才落第 0 页）；命令执行触发的重建同理。
    同理，图库这类走
    `CE_ItemViewItem` 的代理绘制，只有 `::item` 子控件的前景色能压到条目上，视图级 `color`
    无效；底色交给 palette `Base`，QSS 里不要再写 `background`（会把 palette 覆盖回去）。
@@ -1231,16 +1207,15 @@ QWidget *p = ui.openView("automotive.canBrowser");
 **为什么是三视图**：字段是数值通道（画图用），参数是键值配置，
 消息是事件/话题流，三者的数据形态和消费者都不同，不能压成单一树。
 
-| 设计点       | 做法                                            | 原因                           |
-| ------------ | ----------------------------------------------- | ------------------------------ |
-| 面板数据来源 | 订阅 `AppContext` + `DataSourceRepository` 信号 | 面板只读元数据，不持有业务状态 |
-| 数据源访问   | 只用 `DataSourceRepository` / `DataRepository`  | 不引入面板私有数据类型         |
+| 设计点       | 做法                                           | 原因                           |
+| ------------ | ---------------------------------------------- | ------------------------------ |
+| 面板数据来源 | 订阅源/数据集注册表信号                        | 面板只读元数据，不持有业务状态 |
+| 数据源访问   | 只用 `DataSourceRepository` / `DataRepository` | 不引入面板私有数据类型         |
 
 **只读展示骨架的边界**：参数/消息 tab 展示真实的**表清单 / 列结构 / 行数 / 首时刻**，
 `params`/`facts` 的 name→value 文本键值也已显示真实值——走 `Dataset::textAt` /
 `readTextRows` → Rust FFI `ps_dataset_text_at`（`PS_VALUE_TEXT` 列随机读，NUL 结尾写入
-调用方缓冲），`data.params` 命令回传真实键值项（旧文档"文本值暂留占位"的注释已过时，
-该能力已实装）。数据源卡片的文件加载完成态显示"已加载"而非"已停止"——加载完成是
+调用方缓冲），`data.params` 命令回传真实键值项。数据源卡片的文件加载完成态显示"已加载"而非"已停止"——加载完成是
 文件的自然终态，不是人为停止。
 
 **未实装**（无底层支撑，不造空按钮）：设备调试。协议检查不内嵌在本面板——
@@ -1248,8 +1223,8 @@ QWidget *p = ui.openView("automotive.canBrowser");
 领域级形态归 `toolbox/<域>/gui/` 的领域面板机制。派生通道已在
 字段树右键菜单实装（走 `data.derive` 只读预览，见 §3.8）。
 
-**源右键菜单**只放有底层支撑的动作，全部走意图层：`data.reload` / `data.export` /
-`data.clearCache`；"设为活动源"是状态切换，直接改 `AppContext`。
+**源右键菜单**只放有底层支撑的动作，全部走命令通道：`data.reload` / `data.export` /
+`data.clearCache`；"设为活动源"是状态切换，直接改活动源服务。
 
 #### 判据一：源 id 与数据集 id 是两套空间，不可混用
 
@@ -1275,12 +1250,11 @@ QWidget *p = ui.openView("automotive.canBrowser");
 `ThemeService::activeTheme()` / `themeColor()` 静态入口仍供其它需要按 token 动态取色的
 视图使用。
 
-#### 判据四：拖拽画图——画布只解码，取数仍走意图层
+#### 判据四：拖拽画图——画布只解码，取数仍走命令通道
 
-> 历史机制记录：下文 `AxesView` / `ChannelView` / `PlotWorkspace` 属已退役的 `plotting/gui/*` 呈现层
-> （物理删除，未挂载构建）。现行绘图走 `ps_contrib_plot` + `PlotEditorWidget` 的 VSCode customEditor
-> 契约，字段拖放由 `ChannelMime` 落 `PlotEditorWidget` 的 DataProvider。决策原理（拖拽/双击同源、
-> 单一数据变更源、内存铁律）仍然成立，类名与调用链仅作历史参照。
+绘图走 `ps_contrib_plot` + `PlotEditorWidget` 的 VSCode customEditor 契约，字段拖放由
+`ChannelMime` 落到 `PlotEditorWidget` 的 `DataProvider`。判据本身有三条：拖拽与双击同源、
+单一数据变更源、内存铁律。
 
 字段树的"列"节点可拖到画布（`ChannelMime` 线协议：`datasetId|table|column` 逻辑标识，
 不传裸指针）。两端职责严格切开：
@@ -1293,33 +1267,27 @@ QWidget *p = ui.openView("automotive.canBrowser");
   行为必然一致，且可录制回放。
 - 之所以用"更新活动通道"而非直接 `showChannel`：避免 `setActiveChannel` 发出的
   `activeChannelChanged` 再触发一次渲染（同一拖拽画两遍）。单一数据变更源，
-  多个订阅者各自响应——这是 `AppContext` 共享状态的意义。
+  多个订阅者各自响应——这是进程级状态共享的意义。
 - 非法 MIME（非通道格式）被拒、不改画布状态；`dropChannel()` 把"解码+派发"与
   Qt 的 QDrag 投递机制解耦，headless 测试可直接验证这条链（真实拖拽由 QDrag 投递同一函数）。
 
 ### 6.6 plotting 会话层
 
-> 历史机制记录：本节描述的 `AxesView` / `ChannelView` 会话层已随 `plotting/gui/*` 退役并物理删除。
-> 现行实现为 `ps_contrib_plot` 的 `PlotEditorWidget` customEditor；绘制内核 `libs/fastplot`、内存铁律
-> （每条曲线三元组数 ≤ 像素宽）与双 Y 轴等决策保留，类名与 `plot.channel` 意图调用链仅作历史参照。
+绘制内核与会话层分离：内核 `libs/fastplot` 负责曲线与栅格化，会话层 `ps_contrib_plot` 的
+`PlotEditorWidget`（customEditor）负责画布宿主、页面管理、LOD 取数与交互框架。三条不变量：
 
-- 会话层与绘制内核分离：绘制内核为 `libs/fastplot`，会话层负责画布宿主、
-  页面管理、LOD 取数与交互框架。
-- `AxesView` 是 `QVector<PlotSeries>` 多曲线宿主，逐条
-  `addCurve(Curve::fromLod(...))`，全局 Y 范围取所有可见曲线的 min/max，
-  颜色由 palette 黄金角色相偏移分配。
-- `ChannelView` 从"呈现一个通道"改为"叠加 N 条通道"：`addChannel` 按
-  `datasetId|table|column` 去重，双击/拖拽字段都走同一追加路径；缩放/平移后按
-  可见时间窗与像素宽重新走 `plot.channel` 意图取数。内存铁律不变：
-  每条曲线 `(x,min,max)` 三元组数 ≤ 画布像素宽，与数据行数无关。
-- **双 Y 轴是用户选择**：每条 `PlotSeries` 有 `rightAxis`，画布右键菜单可勾选
-  某曲线挂右轴（view action `plot.series.axis`）；`pushToPlot` 对左右轴**分别**
-  用 `setYRange` / `setYRange2` 定界，不再混算（否则右轴曲线被左轴量级压扁）。
-  挂轴分配随 `saveViewState` 序列化。
-- 新增 view actions `plot.series.clear` / `plot.series.list` / `plot.series.axis` /
-  `plot.setType` / `plot.instrument.setKind`，配合已有的
-  `plot.export.png` / `plot.export.csv` / `plot.state.save|restore` / `plot.legend.toggle`。
-- 页面/拆分/最大化、AB 测量、书签/时标、播放头是**增量需求**，不阻塞主线。
+- **内存铁律**：每条曲线 `(x,min,max)` 三元组数 ≤ 画布像素宽，与数据行数无关；缩放/平移后按
+  可见时间窗与像素宽重新取数。
+- **双 Y 轴由用户选择**：每条曲线有 `rightAxis`，右键菜单（view action `plot.series.axis`）可
+  勾选；左右轴分别用 `setYRange` / `setYRange2` 定界，不混算（混算会让右轴曲线被左轴量级
+  压扁）；挂轴分配随视图状态序列化。
+- **字段追加同源**：双击与拖拽走同一追加路径，按 `datasetId|table|column` 去重；颜色由
+  palette 黄金角色相偏移分配，全局 Y 范围取可见曲线的 min/max。
+
+视图动作集：`plot.series.clear` / `plot.series.list` / `plot.series.axis` / `plot.setType` /
+`plot.instrument.setKind`，配合 `plot.export.png` / `plot.export.csv` /
+`plot.state.save|restore` / `plot.legend.toggle`。页面/拆分/最大化、AB 测量、书签/时标、播放头
+是增量需求，不阻塞主线。
 
 ### 6.7 协议编辑：纯逻辑库 + SPI 解析器 + 薄编辑器
 
@@ -1492,15 +1460,14 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | `data.table.open`                   | `core.dataExplorer` | 按 `dataset:/<id>/<table>` 打开 customEditor     |
 
 铁律：**只实现底层有 API 支撑的能力，不造点了没反应的空按钮。**
-录制/回放依赖已退役的门面，按铁律不支持，源码已物理删除。
+录制/回放依赖已不存在的前端门面，按铁律不提供服务。
 
-### 9.x 绘图贡献（ps_contrib_plot）功能搬迁与契约豁免
+### 9.x 绘图贡献（ps_contrib_plot）能力落点与契约豁免
 
-`src/contrib/plotting` 的绘图页以 customEditor + Workbench Contribution 1:1 接入，
-老 `PlotModule/Intent/DatasetId/AppContext` 门面整体退役。老绘图功能按"能按契约搬的全搬"
-原则搬迁，落点如下：
+`src/contrib/plotting` 的绘图页以 customEditor + Workbench Contribution 1:1 接入，不经过任何
+模块级门面；绘图能力按"能按契约承载的都按契约"落到下列位置：
 
-| 老能力                                                                              | 新落点                                                                                                                            | 状态                           |
+| 能力                                                                                | 落点                                                                                                                              | 状态                           |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | 12 种图表渲染（折线/XY/散点/姿态/罗盘/仪表/频谱/柱状/直方图/3D 轨迹/GPS 轨迹/瀑布） | `fastplot` 内置组件 + `Figure::setPrimaryView` 按 `viewType` 分派                                                                 | ✓ 已搬                         |
 | A/B 测量、书签、平移、滚轮缩放、十字光标                                            | `fastplot::Zoomer/Panner/Picker` + `Axes::setAB/setBookmarks`                                                                     | ✓ 已搬                         |
@@ -1509,7 +1476,7 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 | 状态栏游标读数、语义色 token                                                        | 状态栏走 `IStatusbarService::addEntry`；游标/A-B 由 contrib 直接 `registerColor` 注册 `charts.*` token，网格走官方 `charts.lines` | ✓ 已搬                         |
 | 通道数据绑定                                                                        | `PlotEditorWidget::DataProvider` 注入点：宿主按 `datasetOrigin`+`table.column` 提供通道                                           | ✓ 契约内接入点（不依赖老门面） |
 | 工作区快照撤销                                                                      | widget 内 `QJsonObject` 快照栈（上限 64 步）                                                                                      | ✓ 已搬                         |
-| 属性面板（`PropertyPanel`）                                                         | 需 `AppContext.selection()` + `IIntentExecutor` + selection 服务，minimal 无对应契约服务                                          | ⛔ 契约豁免                    |
+| 属性面板                                                                            | 需 selection 服务 + 命令通道，minimal 无该契约服务，暂由 Ribbon 命令承载                                                          | ⛔ 契约豁免                    |
 
 **绘图语义色 token（已按契约接入，非豁免）**：`PlotEditorContribution` 构造期直接调用
 `platform/theme` 的公开函数 `registerColor` 注册 `charts.cursor`/`charts.abMeasure`
@@ -1518,16 +1485,16 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 等）在代码里直接 `registerColor` 的做法 1:1 对齐——`contributes.colors` 是给第三方扩展的通道，
 不是唯一通道。名字用 `charts.*` 前缀对齐官方色卡命名空间，这两个 id 官方色卡没有，是本贡献补的。
 **网格线色不自创 token**：直接用 VSCode 官方 `charts.lines`（半透明前景，比 `charts.foreground`
-曲线淡一档），既 1:1 对齐又避免网格与数据直线撞色；老 `AxesView` 注释写 `plot.grid` 却实际取
-`charts.lines`，是注释与实现错位，这里统一。`PlotEditorWidget` 经 `pushSemanticColors()` 把
+曲线淡一档），既 1:1 对齐又避免网格与数据直线撞色；网格线一律取 `charts.lines`，不另设
+`plot.grid` 这类自造 token。`PlotEditorWidget` 经 `pushSemanticColors()` 把
 游标/A-B 实色推给 fastplot overlay、把 `charts.lines` 设成各轴 `gridInk`，主题切换时重推。
 `registerColor` 不含 `registerExtension` 子串，不撞架构守卫；与扩展加载路径
 `registerExtensionTokens` 是两套机制，勿混。
 
 **契约豁免（不是能力缺失，是当前 VSCode 契约无干净落点，不强搬）**：
 
-1. **属性面板**：老 `PropertyPanel` 深度绑定 `AppContext`/`IIntentExecutor`/`Selection`，
-   这三者是被明令退役的老门面。VSCode 基准并无全局 `ISelectionService`——"选中什么"分散在
+1. **属性面板**：属性面板若照搬，需要全局 selection 服务 + 命令通道的强绑定。VSCode 基准并无全局
+   `ISelectionService`——"选中什么"分散在
    编辑器控件选区、各 view 自己的 model 与 context key（`listSelection`/`activeEditor`）里；
    属性面板按契约应做成监听自身 model 的 view contribution，由 editor 提供选中图元状态，
    而非订阅一个全局 selection 服务。minimal 没有该服务不是漏移植，图型/曲线属性编辑暂由
@@ -1585,10 +1552,10 @@ VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0
 | `src/minimal/editor/contrib/{folding,codelens,stickyScroll,find}/browser/`                   | L3  | `ps_editor_scintilla`                                                                                                                                                               | 编辑器贡献控制器，路径/类名/ID 逐字对位基准（`folding.ts`→FoldingController、ID `editor.contrib.folding`（folding.ts:70）；`codelensController.ts`→CodeLensContribution、ID `css.editor.codeLens`（:31）；`stickyScrollController.ts`→StickyScrollController、ID `store.contrib.stickyScrollController`（:52）+ `stickyScrollContribution.cpp` 对位 stickyScrollContribution.ts 的注册件；`findWidget.*`→FindWidget 对位 contrib/find/browser/findWidget.ts）；`stickyScrollProvider.h` 对位 stickyScrollProvider.ts 纯逻辑；2026-12-15 从 widget 拆出并接入 registerEditorContribution 注册机制（290 ctest 兜底） |
 | `src/minimal/editor/common/model/bracketPairsTextModelPart/`                                 | L3  | 编入 `ps_editor_scintilla`（header-only）                                                                                                                                           | 括号对彩色化模型层（对位 VSCode 同名目录）：`bracketPairsImpl.h`（纯计算，对位 bracketPairsImpl.ts）+ `colorizedBracketPairsDecorationProvider.h`（对位同名 :20 的配置状态与装饰产出）；Scintilla indicator 绘制留在 widget（载体差异）                                                                                                                                                                                                                                                                                                                                                                            |
 | `src/minimal/workbench/contrib/debug/browser/`                                               | L3  | `ps_editor_scintilla`                                                                                                                                                               | `breakpointEditorContribution.*`（对位 VSCode `workbench/contrib/debug/browser/breakpointEditorContribution.ts:1184`，类名 BreakpointEditorContribution）：断点/暂停行 marker、glyph margin 点击增删断点；`debug.contribution.cpp` 对位 debug.contribution.ts:111 的注册件（`BREAKPOINT_EDITOR_CONTRIBUTION_ID = 'editor.contrib.breakpoint'`，debug.ts:126）；断点状态唯一源仍是 `debug/common` 的 DebugModel；callStack/DebugEditorContribution 未立项，不注册空壳                                                                                                                                               |
-| `src/contrib/dataload/`                                                                      | L4  | `ps_contrib_dataload`                                                                                                                                                               | 普通 Workbench Contribution：进程级数据中枢 + 六个贡献（`core.data` / `core.dataset` / `core.dataTable` / `core.dataFileViewer` / `core.dataExplorer` / `core.dataLoad`）外加格式发现 `core.dataLoad.formats`——数据命令与 Ribbon、状态栏、数据表格 customEditor、`data.load` 来源画廊、数据集树 view；只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），只链产品目标，不进 minimal 闭包。老 `DataModule`/`host`/`Events`/`common/context` 死符号类已物理删除；录制已拆为独立模块 `src/contrib/recording/`                                                                                                           |
+| `src/contrib/dataload/`                                                                      | L4  | `ps_contrib_dataload`                                                                                                                                                               | 普通 Workbench Contribution：进程级数据中枢 + 六个贡献（`core.data` / `core.dataset` / `core.dataTable` / `core.dataFileViewer` / `core.dataExplorer` / `core.dataLoad`）外加格式发现 `core.dataLoad.formats`——数据命令与 Ribbon、状态栏、数据表格 customEditor、`data.load` 来源画廊、数据集树 view；只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），只链产品目标，不进 minimal 闭包。老 `DataModule`/`host`/`Events`/`common/context` 死符号类已物理删除                                                                                                                                                        |
 | `src/toolbox/<领域>/`                                                                        | L4  | `ps_toolbox_common` · `ps_toolbox_autopilot` · `ps_toolbox_automotive` · `ps_toolbox_robotics` · `ps_toolbox_gnss`                                                                  | 官方内置 Extension（`common` / `autopilot` / `automotive` / `robotics` / `gnss`）；保留格式声明层（FormatParser）与 SPI 解析器，默认全量编译编入，`PS_WORKBENCH_ONLY=ON` 时跳过；旧 `Pack` 机制（依赖已删的 `PS_REGISTER_PACK`）已删除                                                                                                                                                                                                                                                                                                                                                                             |
 | `src/plugin/<id>/`                                                                           | L4  | 规划中                                                                                                                                                                              | 第三方 Extension；运行时扫描 / 加载，数据走 C ABI，UI 走 uischema；目录尚未建立                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `src/contrib/common/{intent,uischema}/`                                                      | L1  | `ps_intent` · `ps_uischema` · `ps_uischema_widgets`                                                                                                                                 | 跨包共用的机制库；`common/registry/`（通用容器 `OrderedTable`/`StaticTable`/`EntryBase`）已物理删除，业务表改用 Qt 容器 `QMap`/`QList`                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `src/contrib/common/{intent,uischema}/`                                                      | L1  | `ps_intent` · `ps_uischema` · `ps_uischema_widgets`                                                                                                                                 | 跨包共用的机制库；`common/registry/`（通用容器 `OrderedTable`/`StaticTable`/`EntryBase`）业务表用 Qt 容器 `QMap`/`QList`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `src/contrib/<包>/common/<机制库>/`                                                          | L1  | `ps_dataset` · `ps_context` · `ps_parser` · `ps_parser_core` · `ps_parsers_builtin` · `ps_protocol` · `fastplot` · `ps_arrow` · `ps_data_tablemodel`                                | 单包引擎（数据集 / 摄取编排 / 解析契约 / 内置解析器 / 协议 / 绘图 / 表格模型），物理寄居包内；这些机制库随所属包只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），供 data.load 摄取与表格贡献使用                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `src/contrib/recording/`                                                                     | L1  | `ps_recording`                                                                                                                                                                      | 录制（sink）独立模块：格式(raw/mcap) × 后端(file/udp) 正交组合，进程级能力表 + 录制会话；从 `dataload/recording/` 物理迁出，L4 数据贡献经契约链接，不反向依赖业务包                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `src/contrib/dataload/common/dataset/kernel/`                                                |  —  | Rust crate                                                                                                                                                                          | 数据平面（`ps-abi` / `ps-cache` / `ps-dag` / `ps-ndf` / `ps-ops`），只经 `ps_kernel.h` 一个 C ABI 头进入                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -1671,7 +1638,7 @@ L6  入口                            plotscope-minimal（GUI）· plotscope（�
 | `ps_configuration`                      | 配置读写（扁平 `scope/key`，Application / Workspace / Resource 三种 scope）               |
 | `ps_log`                                | 日志通道与级别                                                                            |
 | `ps_product`                            | 产品 spec（窗口标题、关于页、默认布局等身份的唯一定义处）                                 |
-| `ps_dataset`                            | 数据集与仓库句柄（数据本体在 Rust kernel）；录制库已退役，源码物理删除                    |
+| `ps_dataset`                            | 数据集与仓库句柄（数据本体在 Rust kernel）                                                |
 | `ps_context`                            | 摄取编排（读字节 → 扇出解析器 → 落库 Dataset）                                            |
 | `ps_parser_core` / `ps_parsers_builtin` | 解析器契约底座（ParserService/IByteSource/SPI）与内置解析器自注册实现                     |
 | `ps_protocol` / `ps_parser`             | psproto 文档模型/编译/编解码；消息解析契约（`IMessageParser` / `ParserService` / SPI 头） |
