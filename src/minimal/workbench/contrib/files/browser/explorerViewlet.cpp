@@ -472,8 +472,8 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     m_layout = filesLay;
 
     buildOpenEditors();
-    filesLay->addWidget(m_openEditorsPane);
-    buildTree();
+    filesLay->addWidget(m_openEditorsPane, 0); // OPEN EDITORS 固定高，不参与拉伸
+    buildTree();                               // buildTree 内 addWidget(m_tree, 1)：树占满剩余空间
     m_stack->addWidget(filesPage);
 
     // page1 = EmptyView（基准 emptyView.ts："No Folder Opened" + New File/Folder 按钮）。
@@ -666,6 +666,12 @@ void ExplorerViewPaneContainer::buildTree()
         "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }");
     m_tree->verticalScrollBar()->setStyleSheet(scrollStyle);
     m_tree->horizontalScrollBar()->setStyleSheet(scrollStyle);
+
+    // E2 既有挂载不得回退（对位基准树占满子视图剩余空间）：page0 布局 =
+    // OPEN EDITORS（固定高）+ 树（stretch 1）。E3 重写时此行曾丢失，树沦为
+    // 无布局的自由子 widget（只露一行），实机截图回归抓出。
+    if (m_layout)
+        m_layout->addWidget(m_tree, 1);
 
     connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex &proxyIndex) {
         // 树显示的是图标代理，业务 index 需映射回 QFileSystemModel。
