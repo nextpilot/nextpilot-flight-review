@@ -6,7 +6,7 @@
 #include "extensions.h"
 #include "extensionsScannerService.h"
 #include "platform/extensionManagement/common/extensionManagementCLI.h"
-#include "platform/extensionManagement/common/localExtensionManagementService.h"
+#include "platform/extensionManagement/node/extensionManagementService.h"
 #include "platform/instantiation/common/instantiationService.h"
 #include "workbench/services/extensions/browser/extensionService.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
@@ -437,16 +437,16 @@ void testExtensionManagementCLI()
     CHECK(writeFile(vsixV2 + QStringLiteral("/package.json"), QString::fromUtf8(QJsonDocument(manifestV2).toJson())));
 
     // 服务层：getManifest 校验 + install 原子落盘。
-    LocalExtensionManagementService service(root);
+    ExtensionManagementService service(root);
     NativeExtensionCandidate cand;
     CHECK(service.getManifest(vsixV1, &cand));
     CHECK(cand.identifier == QStringLiteral("acme.hello"));
     CHECK(!service.getManifest(QStringLiteral("/nonexistent/vsix"), &cand));
-    CHECK(service.install(vsixV1, false).isEmpty() == false);
+    CHECK(service.install(vsixV1, false).isValid());
     CHECK(service.getInstalled().size() == 1);
     // 非 force 重装同名失败；force 成功。
-    CHECK(service.install(vsixV1, false).isEmpty());
-    CHECK(!service.install(vsixV1, true).isEmpty());
+    CHECK(!service.install(vsixV1, false).isValid());
+    CHECK(service.install(vsixV1, true).isValid());
 
     // CLI locateExtension：安装路径即 root/<id>。
     CHECK(service.locate(QStringLiteral("acme.hello")) == QDir(root).filePath(QStringLiteral("acme.hello")));

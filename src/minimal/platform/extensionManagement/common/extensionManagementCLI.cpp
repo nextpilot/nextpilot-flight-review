@@ -2,7 +2,7 @@
 
 #include "extensions.h"
 #include "extensionsScannerService.h"
-#include "platform/extensionManagement/common/localExtensionManagementService.h"
+#include "platform/extensionManagement/node/extensionManagementService.h"
 
 #include <cstdio>
 
@@ -70,20 +70,20 @@ int ExtensionManagementCLI::listExtensions(const QString &root, bool showVersion
 // "Failed Installing Extensions: ..."，本仓以非零退出码承载）。
 int ExtensionManagementCLI::installExtensions(const QString &root, const QStringList &vsixPaths, bool force)
 {
-    LocalExtensionManagementService service(root);
+    ExtensionManagementService service(root);
     QStringList failed;
     for (const QString &vsix : vsixPaths)
     {
         QString error;
-        const QString installed = service.install(vsix, force, &error);
-        if (installed.isEmpty())
+        const ILocalExtension installed = service.install(vsix, force, &error);
+        if (!installed.isValid())
         {
             std::printf("error %s: %s\n", qPrintable(vsix), qPrintable(error));
             failed.append(vsix);
         }
         else
         {
-            std::printf("Extension '%s' was successfully installed.\n", qPrintable(installed));
+            std::printf("Extension '%s' was successfully installed.\n", qPrintable(installed.location));
         }
     }
     if (!failed.isEmpty())
@@ -98,10 +98,10 @@ int ExtensionManagementCLI::installExtensions(const QString &root, const QString
 // 满足 semver.gt 才覆盖安装（对位基准 extensionsToUpdate 过滤）。
 int ExtensionManagementCLI::updateExtensions(const QString &root, const QStringList &vsixSources)
 {
-    LocalExtensionManagementService service(root);
-    QList<LocalExtension> installed = service.getInstalled();
+    ExtensionManagementService service(root);
+    QList<ILocalExtension> installed = service.getInstalled();
     int updated = 0;
-    for (const LocalExtension &local : installed)
+    for (const ILocalExtension &local : installed)
     {
         for (const QString &source : vsixSources)
         {
@@ -111,8 +111,8 @@ int ExtensionManagementCLI::updateExtensions(const QString &root, const QStringL
             if (!versionGreater(cand.version, local.version))
                 continue; // 对位基准 semver.gt：只有更高版本才升级。
             QString error;
-            const QString path = service.install(source, /*force=*/true, &error);
-            if (path.isEmpty())
+            const ILocalExtension updatedExtension = service.install(source, /*force=*/true, &error);
+            if (!updatedExtension.isValid())
             {
                 std::printf("error %s: %s\n", qPrintable(source), qPrintable(error));
             }
@@ -135,7 +135,7 @@ int ExtensionManagementCLI::updateExtensions(const QString &root, const QStringL
 int ExtensionManagementCLI::uninstallExtensions(const QString &root, const QStringList &ids, bool force)
 {
     (void)force; // 本仓 VSIX 安装扩展无 isBuiltin 标记，force 语义对位但不改变结果。
-    LocalExtensionManagementService service(root);
+    ExtensionManagementService service(root);
     int failed = 0;
     for (const QString &id : ids)
     {
@@ -156,7 +156,7 @@ int ExtensionManagementCLI::uninstallExtensions(const QString &root, const QStri
 // 对位基准 locateExtension：打印每个 id 的安装路径（本仓无 URI scheme，location 即 fsPath）。
 int ExtensionManagementCLI::locateExtension(const QString &root, const QStringList &ids)
 {
-    LocalExtensionManagementService service(root);
+    ExtensionManagementService service(root);
     for (const QString &id : ids)
     {
         const QString path = service.locate(id);

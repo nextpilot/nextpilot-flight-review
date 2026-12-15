@@ -167,8 +167,12 @@ add_library(ps_workbench_browser OBJECT
     # 扩展管理 CLI 全套（对位 ExtensionManagementCLI 5 个公开方法），不属产品入口。
     ../../platform/extensionManagement/common/extensionManagementCLI.cpp
     ../../platform/extensionManagement/common/extensionManagementCLI.h
-    ../../platform/extensionManagement/common/localExtensionManagementService.cpp
-    ../../platform/extensionManagement/common/localExtensionManagementService.h
+    # 扩展管理骨架（对位 abstractExtensionManagementService.ts）+ node 层落地子类
+    # （对位 node/extensionManagementService.ts）。
+    ../../platform/extensionManagement/common/abstractExtensionManagementService.cpp
+    ../../platform/extensionManagement/common/abstractExtensionManagementService.h
+    ../../platform/extensionManagement/node/extensionManagementService.cpp
+    ../../platform/extensionManagement/node/extensionManagementService.h
     # 工作台内置视图声明/注册半：minimal 组合根启动时先声明容器与视图，再装 provider。
     parts/views/viewsViewlet.cpp
     parts/views/viewsViewlet.h

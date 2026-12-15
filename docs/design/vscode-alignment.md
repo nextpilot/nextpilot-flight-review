@@ -571,19 +571,19 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 58497 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 47 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条、A10 归位存储骨架 2 条后为 45 条，再补登记 E3 遗留的 2 条后为 47 条），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 46 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条、A10 归位存储骨架 2 条后为 45 条，再补登记 E3 遗留的 2 条后为 47 条；A12 归位扩展管理落地子类后为 46 条），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
 
-### 19.3 存量台账（47 条）
+### 19.3 存量台账（46 条）
 
 **`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
 | A 层级/命名错位 | 8    | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
-| B 承载差异      | 36   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
+| B 承载差异      | 35   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
-（8 + 37 + 3 = 48，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条减 A6 归位 11 条、再减 A8 归位 3 条。）
+（8 + 35 + 3 = 46，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条减 A6 归位 11 条、再减 A8 归位 3 条。）
 
 A 类保留项（按内容判定不是机械归位，不硬改）：
 
@@ -600,7 +600,9 @@ A8 归位结果（上一批，"除非有客观理由否则按基准布局搬家"
 A7 契约归位结果（本批）：A6 把 `documentSymbols` 与 `outlineModel` 一起搬到 `editor/contrib/documentSymbols/browser` 时只核对了目录对位，没有分辨文件里的**契约**、**注册表**与**算法**。按基准拆开后：`editor/common/languages.{h,cpp}` 只放 `SymbolKind`/`DocumentSymbol`/`DocumentSymbolProvider` 契约与 `SymbolKinds.toLocalizedString` 文案（对位基准同名文件 `editor/common/languages.ts`）；`DocumentSymbolProviderRegistry` 落 `editor/contrib/documentSymbols/browser/documentSymbols.{h,cpp}`（对位 `documentSymbols.ts` 里的 `LanguageFeatureRegistry<DocumentSymbolProvider>` 实例；本仓无模板化 registry，按语言特性各留具名注册表，同类见 `codeLensModel.h` 的 `CodeLensProviderRegistry`）；`outlineModel.{h,cpp}` 只留 `OutlineModel`/`IOutlineModelService`/`OutlineModelService` 算法。同时把 `editor/common/symbols/`（基准 `editor/common/` 下没有这一层）整体拆掉：内置符号 provider 与声明行扫描器搬到 `editor/contrib/documentSymbols/browser/`，内置 CodeLens provider 搬到 `editor/contrib/codelens/browser/`——它们是「贡献」不是「契约」，原先放在 common 还让 `BuiltinCodeLensProvider.cpp` 反向 include 了 `outlineModel.h`，这次一并消除该跨层倒挂。基线 48 → 47 条（删 `editor/common/symbols` 的 dir + 3 file，改为 contrib 下 3 条自研实现登记）。
 A10 存储骨架归位（本批）：
 
-"platform/storage/common/storageBackend" 对位基准 base/parts/storage/common/storage.ts（IStorageDatabase / IStorage / Storage / MigratingStorage），"platform/storage/common/sqliteStorageDatabase" 对位 base/parts/storage/node/storage.ts 的 SQLiteStorageDatabase——两者都属 base 层，此前放在 platform 是层级错位。已搬到 base/parts/storage/{common,node}/storage.{h,cpp}（基准同名目录同名文件），新 target ps_storage_base（L0，只依赖 Qt Core/Sql + ps_foundation），ps_storage(L3) 改为链它。同时把类型名改回基准原名：IStorageChangeEvent / IStorageItemsChangeEvent / IUpdateRequest / IStorageOptions（原为无 I 前缀的同义名），并删掉 base 侧对 platform/storage/common/storage.h 的多余 include——该 include 无任何实际使用，却让 base 反向依赖 platform。台账 47 → 45 条（B 类 36 → 34）；同批补登记 E3 提交遗留、main 上已让门禁变红的 2 条文件（iles/browser/fileOperations、iles/browser/explorerDropTarget，均为函数级上提的承载拆分）与 1 个类名（ExplorerItemDelegate，Qt 视图委托，DOM 渲染无对位类），台账回到 47 条、名字 55 → 56 条。
+"platform/storage/common/storageBackend" 对位基准 base/parts/storage/common/storage.ts（IStorageDatabase / IStorage / Storage / MigratingStorage），"platform/storage/common/sqliteStorageDatabase" 对位 base/parts/storage/node/storage.ts 的 SQLiteStorageDatabase——两者都属 base 层，此前放在 platform 是层级错位。已搬到 base/parts/storage/{common,node}/storage.{h,cpp}（基准同名目录同名文件），新 target ps_storage_base（L0，只依赖 Qt Core/Sql + ps_foundation），ps_storage(L3) 改为链它。同时把类型名改回基准原名：IStorageChangeEvent / IStorageItemsChangeEvent / IUpdateRequest / IStorageOptions（原为无 I 前缀的同义名），并删掉 base 侧对 platform/storage/common/storage.h 的多余 include——该 include 无任何实际使用，却让 base 反向依赖 platform。台账 47 → 45 条（B 类 36 → 34）；同批补登记 E3 提交遗留、main 上已让门禁变红的 2 条文件（files/browser/fileOperations、files/browser/explorerDropTarget，均为函数级上提的承载拆分）与 1 个类名（ExplorerItemDelegate，Qt 视图委托，DOM 渲染无对位类），台账回到 47 条、名字 55 → 56 条。
+
+A12 扩展管理骨架按基准拆开（本批）：基准把 `IExtensionManagementService` 的实现分两层——`common/abstractExtensionManagementService.ts` 的 `AbstractExtensionManagementService`（pendingExtensions 集合、install/uninstall 编排、onDidInstallExtension/onDidUninstallExtension 两个事件），与 `node/extensionManagementService.ts` 的 `ExtensionManagementService`（真正落盘）。本仓此前只有一层 `common/localExtensionManagementService`（类名 `LocalExtensionManagementService`），骨架与落地糊在一个类里，文件名基准没有。本批按基准拆开：新增 `platform/extensionManagement/common/abstractExtensionManagementService.{h,cpp}`（`AbstractExtensionManagementService`，`ILocalExtension` / `PendingExtension` 同时回基准原名），落地子类归位 `platform/extensionManagement/node/extensionManagementService.{h,cpp}`（`ExtensionManagementService extends AbstractExtensionManagementService`，覆写 `installVSIX` / `uninstallExtension`）；`install()` 返回值由路径字符串改为 `ILocalExtension`（对位基准 `Promise<ILocalExtension>`），CLI 与测试同步。目录台账该条删除（47 → 46 条，B 类 36 → 35）。未对位的基准成员（gallery 下载、签名校验、profile、extensions tips）理由写实：本仓扩展是 native/declarative、无 JS 宿主，装了也用不了。同批修掉本文件两处 0x0C（正文字面里混入了 f 的转义写法，把 files/browser 前缀吃成 les/browser）。
 
 A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——基准 `ThemeIcon` 只是 `base/common/themables.ts:27` 的数据接口 + `:32` 的命名空间工具（`asClassName`/`asCSSSelector`/`isThemeIcon`，类实现只在扩展宿主 `api/common/extHostTypes.ts:1849`），着色由 CSS 完成、基准无渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 

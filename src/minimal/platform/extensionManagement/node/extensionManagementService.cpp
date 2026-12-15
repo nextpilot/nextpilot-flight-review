@@ -1,4 +1,4 @@
-#include "platform/extensionManagement/common/localExtensionManagementService.h"
+#include "platform/extensionManagement/node/extensionManagementService.h"
 
 #include <QDir>
 #include <QFile>
@@ -10,25 +10,25 @@
 
 namespace nextpilot::plotscope::workbench {
 
-LocalExtensionManagementService::LocalExtensionManagementService(QString extensionsRoot)
-    : m_root(std::move(extensionsRoot))
+ExtensionManagementService::ExtensionManagementService(QString extensionsRoot, QObject *parent)
+    : AbstractExtensionManagementService(parent), m_root(std::move(extensionsRoot))
 {
 }
 
-QList<LocalExtension> LocalExtensionManagementService::getInstalled() const
+QList<ILocalExtension> ExtensionManagementService::getInstalled() const
 {
-    QList<LocalExtension> out;
+    QList<ILocalExtension> out;
     if (m_root.isEmpty())
         return out;
     // 复用基准对位扫描器：只有 manifest 通过校验的候选才算"已安装"（fail-closed，
     // 与基准 getInstalled 只返回合法 ILocalExtension 一致）。
     const NativeScanReport report = scanNativeExtensions(m_root);
     for (const NativeExtensionCandidate &c : report.candidates)
-        out.append(LocalExtension{c.identifier, c.version, QDir(m_root).filePath(c.identifier), false});
+        out.append(ILocalExtension{c.identifier, c.version, QDir(m_root).filePath(c.identifier), false});
     return out;
 }
 
-bool LocalExtensionManagementService::getManifest(const QString &vsixDir, NativeExtensionCandidate *out) const
+bool ExtensionManagementService::getManifest(const QString &vsixDir, NativeExtensionCandidate *out) const
 {
     if (vsixDir.isEmpty())
         return false;
@@ -67,7 +67,7 @@ bool LocalExtensionManagementService::getManifest(const QString &vsixDir, Native
     return true;
 }
 
-QString LocalExtensionManagementService::install(const QString &vsixDir, bool force, QString *error) const
+ILocalExtension ExtensionManagementService::installVSIX(const QString &vsixDir, bool force, QString *error)
 {
     NativeExtensionCandidate cand;
     if (!getManifest(vsixDir, &cand))
@@ -153,10 +153,10 @@ QString LocalExtensionManagementService::install(const QString &vsixDir, bool fo
             *error = QStringLiteral("无法把 staging 改名为最终目录: %1").arg(target);
         return {};
     }
-    return target;
+    return ILocalExtension{cand.identifier, cand.version, target, false};
 }
 
-bool LocalExtensionManagementService::uninstall(const QString &identifier, QString *error) const
+bool ExtensionManagementService::uninstallExtension(const QString &identifier, QString *error)
 {
     const QString target = QDir(m_root).filePath(identifier);
     if (!QFileInfo::exists(target))
@@ -174,9 +174,9 @@ bool LocalExtensionManagementService::uninstall(const QString &identifier, QStri
     return true;
 }
 
-QString LocalExtensionManagementService::locate(const QString &identifier) const
+QString ExtensionManagementService::locate(const QString &identifier) const
 {
-    for (const LocalExtension &e : getInstalled())
+    for (const ILocalExtension &e : getInstalled())
         if (e.identifier == identifier)
             return e.location;
     return {};
