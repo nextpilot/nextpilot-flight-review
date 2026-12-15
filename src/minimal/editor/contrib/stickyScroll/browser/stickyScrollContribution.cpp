@@ -10,10 +10,9 @@
 
 namespace nextpilot::plotscope::editor {
 namespace {
-// NOLINTNEXTLINE(bugprone-throwing-static-initialization)：TS 侧为模块顶层注册
-// （import 副作用），C++ 侧以静态初始化器承载（载体差异，见 editorExtensions.h）；
-// 工厂 lambda 中的 new 不在静态初始化期执行，分配失败由实例化时正常传播。
-const bool kStickyScrollRegistered = [] {
+// 载体差异（见 editorExtensions.h）：TS 侧为模块顶层注册（import 副作用），C++ 侧以
+// 静态初始化器承载；工厂 lambda 中的 new 不在静态初始化期执行，分配失败由实例化时正常传播。
+const bool kStickyScrollRegistered = [] { // NOLINT(bugprone-throwing-static-initialization)
     registerEditorContribution(
         StickyScrollController::ID,
         [](scintillaeditor::ScintillaEditorWidget *editor) {
