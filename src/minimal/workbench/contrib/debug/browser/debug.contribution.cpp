@@ -13,7 +13,7 @@
 
 namespace nextpilot::plotscope::workbench {
 namespace {
-const bool kBreakpointContributionRegistered = [] {
+const bool kBreakpointContributionRegistered = []() noexcept {
     editor::registerEditorContribution(
         QString::fromUtf8(BREAKPOINT_EDITOR_CONTRIBUTION_ID),
         [](scintillaeditor::ScintillaEditorWidget *editor) { return new BreakpointEditorContribution(editor, editor); },

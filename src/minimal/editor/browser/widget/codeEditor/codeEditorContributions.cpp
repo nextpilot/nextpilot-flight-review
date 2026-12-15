@@ -17,8 +17,8 @@ CodeEditorContributions::CodeEditorContributions(scintillaeditor::ScintillaEdito
         if (m_pending.contains(desc.id))
         {
             // 对位 initialize 的重复 id 报错（:46-49）；注册表已挡重复，此处为兜底断言。
-            Q_ASSERT_X(false, "CodeEditorContributions", qPrintable(
-                QStringLiteral("Cannot have two contributions with the same id %1").arg(desc.id)));
+            Q_ASSERT_X(false, "CodeEditorContributions",
+                       qPrintable(QStringLiteral("Cannot have two contributions with the same id %1").arg(desc.id)));
             continue;
         }
         m_pending.insert(desc.id, desc);

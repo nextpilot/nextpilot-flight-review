@@ -10,7 +10,7 @@
 
 namespace nextpilot::plotscope::editor {
 namespace {
-const bool kStickyScrollRegistered = [] {
+const bool kStickyScrollRegistered = []() noexcept {
     registerEditorContribution(
         StickyScrollController::ID,
         [](scintillaeditor::ScintillaEditorWidget *editor) {

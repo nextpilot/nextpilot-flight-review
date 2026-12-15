@@ -130,7 +130,7 @@ void CodeLensContribution::onTextAreaClick(int line0)
 // 对位注册（codelensController.ts:463）：registerEditorContribution(CodeLensContribution.ID,
 // CodeLensContribution, EditorContributionInstantiation.AfterFirstRender)。
 namespace {
-const bool kCodeLensRegistered = [] {
+const bool kCodeLensRegistered = []() noexcept {
     registerEditorContribution(
         CodeLensContribution::ID,
         [](scintillaeditor::ScintillaEditorWidget *editor) { return new CodeLensContribution(editor, editor); },

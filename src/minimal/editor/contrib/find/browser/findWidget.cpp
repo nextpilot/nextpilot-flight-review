@@ -28,8 +28,7 @@ QToolButton *makeButton(QWidget *parent, const QString &text, const QString &too
 }
 } // namespace
 
-FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent)
-    : QWidget(parent), m_editor(editor)
+FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget(parent), m_editor(editor)
 {
     setObjectName(QStringLiteral("editor.scintilla.findWidget"));
     setAttribute(Qt::WA_StyledBackground, true);

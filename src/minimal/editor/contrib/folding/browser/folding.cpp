@@ -124,7 +124,7 @@ int FoldingController::foldMarkerCount() { return static_cast<int>(sizeof(kFoldM
 // FoldingController, EditorContributionInstantiation.Eager) —— eager because it uses
 // saveViewState/restoreViewState。C++ 静态初始化器承载（语言差异见 editorExtensions.h）。
 namespace {
-const bool kFoldingRegistered = [] {
+const bool kFoldingRegistered = []() noexcept {
     registerEditorContribution(
         FoldingController::ID,
         [](scintillaeditor::ScintillaEditorWidget *editor) { return new FoldingController(editor, editor); },
