@@ -1,4 +1,4 @@
-#include "editor/contrib/stickyScroll/browser/StickyScrollWidget.h"
+#include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
 #include <QFontMetrics>
 #include <QMouseEvent>
