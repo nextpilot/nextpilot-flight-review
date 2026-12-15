@@ -10,7 +10,7 @@
 #   cmd <命令 id>           逐条命令 id 存量；带「待归位」含义，能改就改
 #   cmd-namespace <首段>    产品自有命令命名空间，长期有效（该首段下的 id 只校验形状）
 #
-# 当前登记：类名 55 条、命令 id 0 条、自有命名空间 2 个。
+# 当前登记：类名 56 条、命令 id 0 条、自有命名空间 2 个。
 
 # --- 命令命名空间：产品自有，VSCode 无此命名空间 ---
 cmd-namespace plot
@@ -29,6 +29,7 @@ class SyntheticTextModel
 class EditorDelegate
 
 # --- 类名：Qt / 视图控件承载（VSCode 用 DOM 控件，无对位类）---
+class ExplorerItemDelegate
 class ExplorerTreeView
 class FileIconProxyModel
 class LayoutGlyphButton

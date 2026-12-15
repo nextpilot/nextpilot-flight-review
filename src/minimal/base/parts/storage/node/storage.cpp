@@ -1,4 +1,4 @@
-#include "platform/storage/common/sqliteStorageDatabase.h"
+#include "base/parts/storage/node/storage.h"
 
 #include <QDebug>
 #include <QDir>
@@ -94,7 +94,7 @@ QMap<QString, QString> SQLiteStorageDatabase::getItems()
     return items;
 }
 
-void SQLiteStorageDatabase::updateItems(const StorageUpdateRequest &request)
+void SQLiteStorageDatabase::updateItems(const IUpdateRequest &request)
 {
     // 对位基准 updateItems：一次事务内做增量 insert / delete。
     if (!m_open)

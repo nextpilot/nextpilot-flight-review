@@ -171,6 +171,10 @@ add_subdirectory(minimal/platform/theme)
 # 只依赖 libs + Qt，不含任何业务模块/dataset/toolbox 依赖。
 add_subdirectory(minimal/base/browser)
 
+# 存储骨架：对位 VSCode base/parts/storage（IStorageDatabase / IStorage / Storage / SQLiteStorageDatabase），
+# 不含服务语义；platform/storage 的 AbstractStorageService 在其上落盘。
+add_subdirectory(minimal/base/parts/storage)
+
 # 消息解析契约与 C ABI / 摄取逻辑库 / 内置解析器：均属外围业务，仅全量模式编。
 # 工作台模式不消费这些库（数据摄取/协议页贡献都不在 minimal 闭包内）。
 if(NOT PS_WORKBENCH_ONLY)

@@ -12,8 +12,6 @@
 // 基准的异步语义（Promise 返回）在 C++ 同步承载下改为直接返回；
 // `onDidChangeStorage` / `onDidChangeItemsExternal` 用 Qt signal 承载。
 
-#include "platform/storage/common/storage.h"
-
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QMap>
@@ -24,21 +22,21 @@
 namespace nextpilot::plotscope::storage {
 
 // 对位基准 IStorageChangeEvent（storage.ts 的 IStorageChangeEvent）。
-struct StorageChangeEvent
+struct IStorageChangeEvent
 {
     QString key;
     bool external = false;
 };
 
 // 对位基准 IStorageItemsChangeEvent（base/parts/storage/common/storage.ts:57）：database 侧外部变更。
-struct StorageItemsChangeEvent
+struct IStorageItemsChangeEvent
 {
     QMap<QString, QString> changed;
     QSet<QString> deleted;
 };
 
 // 对位基准 IUpdateRequest（base/parts/storage/common/storage.ts:40）：一次 flush 的增量。
-struct StorageUpdateRequest
+struct IUpdateRequest
 {
     QMap<QString, QString> insert;
     QSet<QString> deleteKeys;
@@ -56,7 +54,7 @@ enum class StorageHint
 };
 
 // 对位基准 IStorageOptions（base/parts/storage/common/storage.ts:26）。
-struct StorageOptions
+struct IStorageOptions
 {
     StorageHint hint = StorageHint::None;
 };
@@ -70,12 +68,12 @@ public:
     ~IStorageDatabase() override = default;
 
     // 对位基准 onDidChangeItemsExternal。
-    Q_SIGNAL void didChangeItemsExternal(const StorageItemsChangeEvent &event);
+    Q_SIGNAL void didChangeItemsExternal(const IStorageItemsChangeEvent &event);
 
     // 对位基准 getItems()：整库读出（key → 已编码文本）。
     virtual QMap<QString, QString> getItems() = 0;
     // 对位基准 updateItems(request)。
-    virtual void updateItems(const StorageUpdateRequest &request) = 0;
+    virtual void updateItems(const IUpdateRequest &request) = 0;
     // 对位基准 optimize()。
     virtual void optimize() = 0;
     // 对位基准 close(recovery?)。
@@ -92,7 +90,7 @@ public:
     ~IStorage() override = default;
 
     // 对位基准 onDidChangeStorage。
-    Q_SIGNAL void didChangeStorage(const StorageChangeEvent &event);
+    Q_SIGNAL void didChangeStorage(const IStorageChangeEvent &event);
 
     // 对位基准 items / size。
     virtual QJsonObject items() const = 0;
@@ -125,7 +123,7 @@ class Storage : public IStorage
 {
     Q_OBJECT
 public:
-    explicit Storage(IStorageDatabase *database, const StorageOptions &options = StorageOptions{},
+    explicit Storage(IStorageDatabase *database, const IStorageOptions &options = IStorageOptions{},
                      QObject *parent = nullptr);
     ~Storage() override;
 
@@ -153,7 +151,7 @@ private:
     static QJsonValue decodeValue(const QString &raw);
 
     IStorageDatabase *m_database = nullptr;
-    StorageOptions m_options;
+    IStorageOptions m_options;
     QMap<QString, QString> m_cache;          // 已编码文本缓存（基准 `cache: Map<string, string>`）
     QMap<QString, QString> m_pendingInserts; // 基准 `pendingInserts`
     QSet<QString> m_pendingDeletes;          // 基准 `pendingDeletes`
@@ -169,7 +167,7 @@ class MigratingStorage final : public Storage
 {
     Q_OBJECT
 public:
-    explicit MigratingStorage(IStorageDatabase *database, const StorageOptions &options = StorageOptions{},
+    explicit MigratingStorage(IStorageDatabase *database, const IStorageOptions &options = IStorageOptions{},
                               QObject *parent = nullptr);
     ~MigratingStorage() override = default;
 

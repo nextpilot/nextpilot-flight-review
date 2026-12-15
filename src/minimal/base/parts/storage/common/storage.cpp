@@ -1,4 +1,4 @@
-#include "platform/storage/common/storageBackend.h"
+#include "base/parts/storage/common/storage.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -7,7 +7,7 @@
 
 namespace nextpilot::plotscope::storage {
 
-Storage::Storage(IStorageDatabase *database, const StorageOptions &options, QObject *parent)
+Storage::Storage(IStorageDatabase *database, const IStorageOptions &options, QObject *parent)
     : IStorage(parent), m_database(database), m_options(options)
 {
 }
@@ -119,7 +119,7 @@ void Storage::set(const QString &key, const QJsonValue &value, bool external)
     m_pendingDeletes.remove(key);
     m_pendingInserts.insert(key, encoded);
     m_cache.insert(key, encoded);
-    emit didChangeStorage(StorageChangeEvent{key, external});
+    emit didChangeStorage(IStorageChangeEvent{key, external});
 }
 
 void Storage::remove(const QString &key, bool external)
@@ -128,11 +128,11 @@ void Storage::remove(const QString &key, bool external)
     m_pendingInserts.remove(key);
     if (m_cache.remove(key) == 0 && !m_pendingDeletes.contains(key))
     {
-        emit didChangeStorage(StorageChangeEvent{key, external});
+        emit didChangeStorage(IStorageChangeEvent{key, external});
         return;
     }
     m_pendingDeletes.insert(key);
-    emit didChangeStorage(StorageChangeEvent{key, external});
+    emit didChangeStorage(IStorageChangeEvent{key, external});
 }
 
 void Storage::flush(int delay)
@@ -143,7 +143,7 @@ void Storage::flush(int delay)
         return;
     if (m_pendingInserts.isEmpty() && m_pendingDeletes.isEmpty())
         return;
-    StorageUpdateRequest request;
+    IUpdateRequest request;
     request.insert = m_pendingInserts;
     request.deleteKeys = m_pendingDeletes;
     m_database->updateItems(request);
@@ -165,7 +165,7 @@ void Storage::close()
         m_database->close();
 }
 
-MigratingStorage::MigratingStorage(IStorageDatabase *database, const StorageOptions &options, QObject *parent)
+MigratingStorage::MigratingStorage(IStorageDatabase *database, const IStorageOptions &options, QObject *parent)
     : Storage(database, options, parent)
 {
 }

@@ -79,9 +79,9 @@ StorageService::StorageService(const QString &userDataDir, const IUserDataProfil
     // 对位 storageService.ts:88-95 的装配顺序：application 先建，随后 createProfileStorage /
     // createWorkspaceStorage；每个 Storage 的 onDidChangeStorage 挂到对应 scope。
     m_applicationDatabase = new SQLiteStorageDatabase(profileStorageDatabasePath(profile), this);
-    m_applicationStorage = new Storage(m_applicationDatabase, StorageOptions{}, this);
+    m_applicationStorage = new Storage(m_applicationDatabase, IStorageOptions{}, this);
     connect(m_applicationStorage, &IStorage::didChangeStorage, this,
-            [this](const StorageChangeEvent &e) { emitDidChangeValue(StorageScope::Application, e); });
+            [this](const IStorageChangeEvent &e) { emitDidChangeValue(StorageScope::Application, e); });
     m_applicationStorage->init();
     updateIsNew(m_applicationStorage);
 
@@ -119,7 +119,7 @@ void StorageService::createApplicationSharedStorage()
     m_applicationSharedDatabase = new SQLiteStorageDatabase(path, this);
     auto *storage =
         new MigratingStorage(m_applicationSharedDatabase,
-                             wasCreated ? StorageOptions{StorageHint::StorageDoesNotExist} : StorageOptions{}, this);
+                             wasCreated ? IStorageOptions{StorageHint::StorageDoesNotExist} : IStorageOptions{}, this);
     // 基准 `setFallbackStorage(applicationStorage.storage, false)`：可写回退，命中后从 application 删键。
     storage->setFallbackStorage(m_applicationStorage, false);
     storage->init();
@@ -127,7 +127,7 @@ void StorageService::createApplicationSharedStorage()
 
     m_applicationSharedStorage = storage;
     connect(m_applicationSharedStorage, &IStorage::didChangeStorage, this,
-            [this](const StorageChangeEvent &e) { emitDidChangeValue(StorageScope::ApplicationShared, e); });
+            [this](const IStorageChangeEvent &e) { emitDidChangeValue(StorageScope::ApplicationShared, e); });
 }
 
 void StorageService::createProfileStorage(const IUserDataProfile &profile)
@@ -140,14 +140,14 @@ void StorageService::createProfileStorage(const IUserDataProfile &profile)
         // 默认 profile 的 profile storage 就是 application storage，不重复建库（基准同样复用）。
         m_profileStorage = m_applicationStorage;
         connect(m_profileStorage, &IStorage::didChangeStorage, this,
-                [this](const StorageChangeEvent &e) { emitDidChangeValue(StorageScope::Profile, e); });
+                [this](const IStorageChangeEvent &e) { emitDidChangeValue(StorageScope::Profile, e); });
         return;
     }
 
     m_profileDatabase = new SQLiteStorageDatabase(profileStorageDatabasePath(m_profile), this);
-    m_profileStorage = new Storage(m_profileDatabase, StorageOptions{}, this);
+    m_profileStorage = new Storage(m_profileDatabase, IStorageOptions{}, this);
     connect(m_profileStorage, &IStorage::didChangeStorage, this,
-            [this](const StorageChangeEvent &e) { emitDidChangeValue(StorageScope::Profile, e); });
+            [this](const IStorageChangeEvent &e) { emitDidChangeValue(StorageScope::Profile, e); });
     m_profileStorage->init();
     updateIsNew(m_profileStorage);
 }
@@ -160,9 +160,9 @@ void StorageService::createWorkspaceStorage()
     m_workspaceDatabase = new SQLiteStorageDatabase(workspaceStorageDatabasePath(m_userDataDir, m_workspace), this);
     // 新建库传 STORAGE_DOES_NOT_EXIST，跳过整库读（storage.ts:199-216）。
     m_workspaceStorage = new Storage(
-        m_workspaceDatabase, wasCreated ? StorageOptions{StorageHint::StorageDoesNotExist} : StorageOptions{}, this);
+        m_workspaceDatabase, wasCreated ? IStorageOptions{StorageHint::StorageDoesNotExist} : IStorageOptions{}, this);
     connect(m_workspaceStorage, &IStorage::didChangeStorage, this,
-            [this](const StorageChangeEvent &e) { emitDidChangeValue(StorageScope::Workspace, e); });
+            [this](const IStorageChangeEvent &e) { emitDidChangeValue(StorageScope::Workspace, e); });
     m_workspaceStorage->init();
     updateIsNew(m_workspaceStorage);
 }

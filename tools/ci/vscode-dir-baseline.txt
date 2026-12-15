@@ -21,6 +21,10 @@
 #             契约归 editor/common/languages（对位 languages.ts），注册表归
 #             contrib/documentSymbols/browser/documentSymbols（对位同名文件里的 registry 实例），
 #             内置 provider 归 contrib/documentSymbols/browser 与 contrib/codelens/browser（B 类 4 条转 3 条）。
+#             A10(本批) 存储骨架归位 base/parts/storage：storageBackend→base/parts/storage/common/storage、
+#             sqliteStorageDatabase→base/parts/storage/node/storage（基准同名目录），类型名回基准原名
+#             IStorageChangeEvent/IStorageItemsChangeEvent/IUpdateRequest/IStorageOptions，同时删掉 base 侧
+#             多余的 platform include（B 类 36 → 34）。
 #   B 类 36 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
@@ -98,11 +102,10 @@ file src/minimal/editor/contrib/codelens/browser/BuiltinCodeLensProvider
 
 # platform：基准抽象基类叫 abstractExtensionManagementService.ts，本仓命名 local*。
 file src/minimal/platform/extensionManagement/common/localExtensionManagementService
-# platform/storage：基准 storage.ts + storageService.ts 两文件，SQLite 后端在
-# electron-main/storageMain.ts；本仓拆成抽象基类 + SQLite 实现 + 后端抽象三个文件。
+# platform/storage：基准 storage.ts 同时放 IStorageService 契约与 AbstractStorageService 骨架，
+# 本仓按 C++ 编译单元把骨架拆成独立文件，属承载拆分；存储后端（IStorageDatabase / IStorage /
+# Storage / SQLiteStorageDatabase）已归位 base/parts/storage（对位基准同名目录）。
 file src/minimal/platform/storage/common/abstractStorageService
-file src/minimal/platform/storage/common/sqliteStorageDatabase
-file src/minimal/platform/storage/common/storageBackend
 
 # workbench：服务注册与启动的组合根，VSCode 由 workbench.ts + 各 contribution 承担。
 file src/minimal/workbench/workbench.services.main
@@ -117,6 +120,11 @@ file src/minimal/workbench/contrib/files/browser/copyRelativePath
 file src/minimal/workbench/contrib/files/browser/explorerIndentGuides
 file src/minimal/workbench/contrib/files/browser/pasteTargetName
 file src/minimal/workbench/contrib/files/browser/trashFile
+# 基准这两件事都不是独立文件：递归复制在 platform/files/common/fileService.ts 的 copy，
+# 拖拽目标裁决在 files/browser/fileCommands.ts 的 findValidPasteFileTarget。本仓两者被多个
+# 调用点共享（fileActions 命令 + explorer 拖拽 + 单测），按 C++ 编译单元提成独立头，属承载拆分。
+file src/minimal/workbench/contrib/files/browser/fileOperations
+file src/minimal/workbench/contrib/files/browser/explorerDropTarget
 # 基准 markers/browser 有 markersView/markersModel/markersTreeViewer 等，状态视图并入 markersView。
 file src/minimal/workbench/contrib/markers/browser/markersStatus
 # 基准 preferences/browser 的命令、搜索、编辑器输入都并入 preferencesActions/preferencesSearch/

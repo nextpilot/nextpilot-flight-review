@@ -9,9 +9,9 @@
 //   INSERT INTO ItemTable VALUES (...) ON CONFLICT (key) DO UPDATE SET value = excluded.value
 //   WHERE value != excluded.value
 // 删路径对位基准：`DELETE FROM ItemTable WHERE key IN (...)`。
-// 只写本次增量（`StorageUpdateRequest`），不整库重写。
+// 只写本次增量（`IUpdateRequest`），不整库重写。
 
-#include "platform/storage/common/storageBackend.h"
+#include "base/parts/storage/common/storage.h"
 
 #include <QJsonObject>
 #include <QSqlDatabase>
@@ -27,7 +27,7 @@ public:
     ~SQLiteStorageDatabase() override;
 
     QMap<QString, QString> getItems() override;
-    void updateItems(const StorageUpdateRequest &request) override;
+    void updateItems(const IUpdateRequest &request) override;
     void optimize() override;
     void close() override;
 

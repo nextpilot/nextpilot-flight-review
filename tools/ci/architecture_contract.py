@@ -31,6 +31,10 @@ CATEGORY_DIRS = {
 # target 精确映射优先；未命中的 target 再按下面的有序前缀匹配。
 LAYER_EXACT = {
     "ps_foundation": 0,
+    # base/parts/storage：对位 VSCode base/parts/storage（IStorageDatabase / IStorage / Storage /
+    # SQLiteStorageDatabase），只依赖 Qt Core/Sql，无 platform/workbench 依赖；上层 ps_storage(L3)
+    # 的 AbstractStorageService 在它之上落盘。
+    "ps_storage_base": 0,
     "ps_kernel": 0,
     "ps_dataset": 1,
     "ps_registry": 1,

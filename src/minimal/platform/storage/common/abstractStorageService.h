@@ -20,7 +20,7 @@
 #include "platform/storage/common/storage.h"
 #include "platform/userDataProfile/common/userDataProfile.h"
 #include "platform/workspace/common/workspace.h"
-#include "platform/storage/common/storageBackend.h"
+#include "base/parts/storage/common/storage.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -112,7 +112,7 @@ protected:
     // ---- 基准 protected 骨架（当前实现范围见文件头注释）----
     virtual bool shouldFlushWhenIdle() const { return true; }
     void stopFlushWhenIdle();
-    void emitDidChangeValue(StorageScope scope, const StorageChangeEvent &event);
+    void emitDidChangeValue(StorageScope scope, const IStorageChangeEvent &event);
     void emitWillSaveState(WillSaveStateReason reason);
     // 对位基准 updateKeyTarget(key, scope, target | undefined, external)：target 为空表示从映射里删除。
     void updateKeyTarget(const QString &key, StorageScope scope, std::optional<StorageTarget> target,

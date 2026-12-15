@@ -122,7 +122,7 @@ void AbstractStorageService::initialize()
     doInitialize();
 }
 
-void AbstractStorageService::emitDidChangeValue(StorageScope scope, const StorageChangeEvent &event)
+void AbstractStorageService::emitDidChangeValue(StorageScope scope, const IStorageChangeEvent &event)
 {
     // 对位基准 emitDidChangeValue（storage.ts:421-450）。
     if (event.key == TARGET_KEY)
@@ -292,13 +292,13 @@ void AbstractStorageService::switchData(const QMap<QString, QString> &oldItems, 
         {
             handledKeys.insert(it.key());
             if (newStorage->get(it.key()) != it.value())
-                emitDidChangeValue(scope, StorageChangeEvent{it.key(), true});
+                emitDidChangeValue(scope, IStorageChangeEvent{it.key(), true});
         }
         const QJsonObject newItems = newStorage->items();
         for (auto it = newItems.constBegin(); it != newItems.constEnd(); ++it)
         {
             if (!handledKeys.contains(it.key()))
-                emitDidChangeValue(scope, StorageChangeEvent{it.key(), true});
+                emitDidChangeValue(scope, IStorageChangeEvent{it.key(), true});
         }
     });
 }

@@ -571,7 +571,7 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 58497 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 47 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条后的存量），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 47 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条、A10 归位存储骨架 2 条后为 45 条，再补登记 E3 遗留的 2 条后为 47 条），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
 
 ### 19.3 存量台账（47 条）
 
@@ -598,6 +598,9 @@ A6 归位结果（本批，按"语义对位 + 注释基准路径核对"口径）
 
 A8 归位结果（上一批，"除非有客观理由否则按基准布局搬家"口径）：归位 3 条——`platform/actions/common/menusExtensionPoint` → `workbench/services/actions/common`（基准 `workbench/services/actions/common/menusExtensionPoint.ts`，契约 §11:1515 层号按 target 名不按物理目录，`ps_actions`(L3) target 与依赖不变，仍由原 target 编译）；`platform/configuration/common/preferencesValidation` → `workbench/services/preferences/common`（基准 `workbench/services/preferences/common/preferencesValidation.ts`，命名空间 `configuration` → `workbench`，L3 向下依赖 L1 `ps_configuration` 的 schema 合法）；`platform/quickinput/browser/quickPick` → `quickInput`（代码合并改名，文件名对位基准 `platform/quickinput/browser/quickInput.ts`，QuickPick 类对位其中 :524，基准无独立 quickPick.ts）。同时修正 6 处过期基准引用（旧注释误记为独立的 quickPick.ts 且行号过期，统一改为基准真名 quickInput.ts 并按源码实测行号：title 200 / buttons 286 / hideInput 855 / onDidTriggerButton 345）。三条保留项按客观理由写实：`extensionContributions`（搬 platform 会 L1→L3 倒挂，层守卫 FATAL）、`workbenchColors`（platform 层 colorUtils 调用，搬 workbench 反向依赖）、`workbench/common/{contributions,views}`（CMake target 容器，删目录打乱构建）。合并 A8 后基线降至 48 条。
 A7 契约归位结果（本批）：A6 把 `documentSymbols` 与 `outlineModel` 一起搬到 `editor/contrib/documentSymbols/browser` 时只核对了目录对位，没有分辨文件里的**契约**、**注册表**与**算法**。按基准拆开后：`editor/common/languages.{h,cpp}` 只放 `SymbolKind`/`DocumentSymbol`/`DocumentSymbolProvider` 契约与 `SymbolKinds.toLocalizedString` 文案（对位基准同名文件 `editor/common/languages.ts`）；`DocumentSymbolProviderRegistry` 落 `editor/contrib/documentSymbols/browser/documentSymbols.{h,cpp}`（对位 `documentSymbols.ts` 里的 `LanguageFeatureRegistry<DocumentSymbolProvider>` 实例；本仓无模板化 registry，按语言特性各留具名注册表，同类见 `codeLensModel.h` 的 `CodeLensProviderRegistry`）；`outlineModel.{h,cpp}` 只留 `OutlineModel`/`IOutlineModelService`/`OutlineModelService` 算法。同时把 `editor/common/symbols/`（基准 `editor/common/` 下没有这一层）整体拆掉：内置符号 provider 与声明行扫描器搬到 `editor/contrib/documentSymbols/browser/`，内置 CodeLens provider 搬到 `editor/contrib/codelens/browser/`——它们是「贡献」不是「契约」，原先放在 common 还让 `BuiltinCodeLensProvider.cpp` 反向 include 了 `outlineModel.h`，这次一并消除该跨层倒挂。基线 48 → 47 条（删 `editor/common/symbols` 的 dir + 3 file，改为 contrib 下 3 条自研实现登记）。
+A10 存储骨架归位（本批）：
+
+"platform/storage/common/storageBackend" 对位基准 base/parts/storage/common/storage.ts（IStorageDatabase / IStorage / Storage / MigratingStorage），"platform/storage/common/sqliteStorageDatabase" 对位 base/parts/storage/node/storage.ts 的 SQLiteStorageDatabase——两者都属 base 层，此前放在 platform 是层级错位。已搬到 base/parts/storage/{common,node}/storage.{h,cpp}（基准同名目录同名文件），新 target ps_storage_base（L0，只依赖 Qt Core/Sql + ps_foundation），ps_storage(L3) 改为链它。同时把类型名改回基准原名：IStorageChangeEvent / IStorageItemsChangeEvent / IUpdateRequest / IStorageOptions（原为无 I 前缀的同义名），并删掉 base 侧对 platform/storage/common/storage.h 的多余 include——该 include 无任何实际使用，却让 base 反向依赖 platform。台账 47 → 45 条（B 类 36 → 34）；同批补登记 E3 提交遗留、main 上已让门禁变红的 2 条文件（iles/browser/fileOperations、iles/browser/explorerDropTarget，均为函数级上提的承载拆分）与 1 个类名（ExplorerItemDelegate，Qt 视图委托，DOM 渲染无对位类），台账回到 47 条、名字 55 → 56 条。
 
 A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——基准 `ThemeIcon` 只是 `base/common/themables.ts:27` 的数据接口 + `:32` 的命名空间工具（`asClassName`/`asCSSSelector`/`isThemeIcon`，类实现只在扩展宿主 `api/common/extHostTypes.ts:1849`），着色由 CSS 完成、基准无渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 
@@ -607,12 +610,12 @@ B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 
 
 ### 19.4 名字台账（55 条）
 
-**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 55 个类名 + 0 条命令 + 2 个自有命名空间：
+**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 56 个类名 + 0 条命令 + 2 个自有命名空间：
 
 | 类                            | 条数 | 含义                                                               |
 | ----------------------------- | ---- | ------------------------------------------------------------------ |
 | Scintilla 编辑器承载          | 10   | VSCode 用 Monaco，`ScintillaEditorWidget` 这一族没有对位类         |
-| Qt / 视图控件承载             | 15   | VSCode 用 DOM 控件；`ExplorerTreeView`、`TabDoubleClickFilter` 等  |
+| Qt / 视图控件承载             | 16   | VSCode 用 DOM 控件；`ExplorerTreeView`、`TabDoubleClickFilter` 等  |
 | 取消 / 生命周期 / 主题辅助    | 5    | 基准里只有函数级或接口级对位物（`CancelledToken`、`NoneToken`）    |
 | 接口实现类（基准只有 `IXxx`） | 6    | `ClipboardService`、`EnvironmentService`、`LifecycleService` 等    |
 | 贡献类与产品自有承载          | 19   | `RibbonMenuGroup`、`AutoSaveController`、`SettingsEditorWidget` 等 |
