@@ -55,7 +55,7 @@
 #             preferences.contribution.ts:260-406 的命令族注册面）。本表这 3 条删除（B 类 25 → 22）。`r`n#             A26(本批) workbench/browser 窗口三件按基准并回承载件（一批 3 条）：`r`n#             windowBorder（windowBorderColor 取色判定）→ workbench/browser/layout.{h,cpp}`r`n#             （基准同文件 layout.ts:780 updateWindowBorder 的判定在此，非独立文件）；`r`n#             windowDragHitTest（hitTitleBarDragRegion 标题栏可拖区命中）→`r`n#             workbench/browser/parts/titlebar/titlebarPart.h（基准 dragRegion 归属 titlebarPart.ts:261`r`n#             的 BrowserTitlebarPart）；windowResizeHitTest（ResizeEdge hitTestResizeBorder）→`r`n#             layout.h（基准窗口 resize 由 OS 原生 frame 承担、无 JS 命中函数，Qt frameless 自算，`r`n#             落窗口几何面）。本表这 3 条删除（B 类 22 → 19）。
 #             A27(上批) 面包屑/codeLens/theme/CMake 容器归位（详见下方 A 类段注释）：
 #             编号接新 main 的 A26 之后；台账 30 → 23 条（A 类 8→2、B 类 19→18）。
-#             A28 Scintilla 两贡献类归位 workbench/contrib/customEditor/browser：
+#             A28 Scintilla 两贡献类归位 editor/contrib/ 根（曾误放 workbench/contrib/customEditor，已纠正）：
 #             台账 23 → 21 条（A 类 2→1、B 类 18→17；贡献归入贡献目录、editor/browser/contrib 整层消除）。
 #             A29(本批) extensionContributions → platform/extensions/common/extensions：
 #             台账 21 → 20 条（A 类 1→0，A 类清零；B/C 不变）。
@@ -70,9 +70,9 @@
 # （C++ namespace vs TS module 语言差异，同 configurationRegistry 归位先例），仍由 L3 ps_contributions
 # 编译（platform 目录源文件由上层 target 编译有先例：ps_configuration 编译 preferencesValidation.cpp），
 # 40 余处消费者 include 路径改指新位置、语义零改。A 类至此清零。
-# A28(上批) 已归位（不再登记）：editor/browser/contrib 整层消除——ScintillaEditorContribution 与
-# ScintillaEditorProvider 两个贡献类归位 workbench/contrib/customEditor/browser（基准
-# customEditor.contribution.ts 所在的 contrib 目录）；贡献归入贡献目录，而非在 editor/browser 下
+# A28(上批) 已归位（不再登记）：editor/browser/contrib 整层消除——EditorContribution 与
+# EditorProvider 两个贡献类直接归位 editor/contrib/ 根（Scintilla 是编辑器贡献，不另套
+# feature/browser 子目录）；贡献归入 editor/contrib，而非在 editor/browser 下
 # 自造 contrib 层。ps_editor_scintilla 目标的源路径与 include 目录同步改指新目录；台账 23→21 条。
 # A27(上批) 已归位（不再登记）：codeLensModel→editor/contrib/codelens/browser/codelens（基准同名 codelens.ts）、
 # BreadcrumbsWidget+Picker→base/browser/ui/breadcrumbs/breadcrumbsWidget（取色回调化，picker 并入同名）、
@@ -96,12 +96,12 @@ file src/minimal/base/common/asyncReference
 file src/minimal/code/electron-browser/workbench/windowsConsole
 
 # editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名。
-# 贡献注册两件（A28）已归位 workbench/contrib/customEditor/browser——该目录基准有（customEditor.contribution.ts），
-# 但 ScintillaEditorContribution/Provider 两个 stem 基准无对位物，仍登记为文件漂移；editor/browser/contrib
-# 整层已消除，不再登记目录。widget 侧 Scintilla* 承载件留在 editor/browser/widget/scintilla。
+# 贡献注册两件已归位 editor/contrib/（Scintilla 是编辑器贡献，直接放 contrib 根、不另套
+# feature/browser 子目录；A28 曾误放 workbench/contrib/customEditor，已纠正）。两个 stem
+# 基准无对位物，仍登记为文件漂移。widget 侧 Scintilla* 承载件留在 editor/browser/widget/scintilla。
 dir  src/minimal/editor/browser/widget/scintilla
-file src/minimal/workbench/contrib/customEditor/browser/ScintillaEditorContribution
-file src/minimal/workbench/contrib/customEditor/browser/ScintillaEditorProvider
+file src/minimal/editor/contrib/EditorContribution
+file src/minimal/editor/contrib/EditorProvider
 file src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget
 file src/minimal/editor/browser/widget/scintilla/ScintillaLexerFactory
 file src/minimal/editor/browser/widget/scintilla/ScintillaMinimap

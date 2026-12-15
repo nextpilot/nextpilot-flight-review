@@ -534,7 +534,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
                 const QString vt = editors->editorViewTypeFor(ref);
                 if (vt.isEmpty() || !editors->openEditor(vt, ref))
                     throw std::runtime_error("settings.json editor could not open");
-                // 保存后 reload 由 ScintillaEditorProvider 在 editor 层接线（见 provider.cpp）：
+                // 保存后 reload 由 EditorProvider 在 editor 层接线（见 provider.cpp）：
                 // 打开的路径等于配置 filePath 时注入 savedCallback → reload → 设置页 refresh。
                 return QVariant(true);
             }

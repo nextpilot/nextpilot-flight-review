@@ -14,20 +14,20 @@ class IStatusbarService;
 class IStatusbarEntryAccessor;
 }
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorProvider;
+class EditorProvider;
 }
 
 namespace nextpilot::plotscope::scintillaeditor {
 
-// 普通 Workbench Contribution：声明高 priority 文本 customEditor 并注册 Scintilla provider。
+// 编辑器 Contribution（归 editor/contrib）：声明高 priority 文本 customEditor 并注册 Scintilla provider。
 // 靠静态登记自注册进组合根，无需改装配入口；键位声明在 workbench 默认表（kDefaults），
 // 命令注册在本贡献——两者分离对位 VSCode 的 editor action（命令）+ keybindings（键位）。
-class ScintillaEditorContribution final : public nextpilot::plotscope::workbench::IWorkbenchContribution,
+class EditorContribution final : public nextpilot::plotscope::workbench::IWorkbenchContribution,
                                           public nextpilot::plotscope::base::IDisposable
 {
 public:
-    explicit ScintillaEditorContribution(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor);
-    ~ScintillaEditorContribution() override = default;
+    explicit EditorContribution(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor);
+    ~EditorContribution() override = default;
 
     void dispose() override;
 
@@ -41,7 +41,7 @@ private:
     nextpilot::plotscope::workbench::IStatusbarService *m_statusbar = nullptr;
     // 语言注册面（对位 VSCode ILanguageService）：python/lua 由本贡献声明，卸载时撤销。
     nextpilot::plotscope::workbench::ILanguageService *m_languages = nullptr;
-    std::unique_ptr<ScintillaEditorProvider> m_provider;
+    std::unique_ptr<EditorProvider> m_provider;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_registration;
     // 编辑器动作命令（对位 VSCode editor.action.toggleWordWrap / actions.find / editor.action.startFindReplaceAction）。
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_wordWrapCommand;

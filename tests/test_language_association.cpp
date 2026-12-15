@@ -5,7 +5,7 @@
 // 断言名即验收项名，与 issue ⑦ 一一对应：
 //   languages.pythonHasExtensions / language.byExtension / language.associationOverride /
 //   scintilla.defaultEditor / textEditor.yieldsToDefaultEditor / textEditor.notCustomEditor
-#include "ScintillaEditorContribution.h"
+#include "EditorContribution.h"
 #include "editor/common/services/languageService.h"
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/common/views.h"
@@ -53,12 +53,12 @@ public:
     bool save(const workbench::IResourceEditorInput &) override { return true; }
 };
 
-// 声明面入口：与 ScintillaEditorContribution 的 ctor 共用同一份声明，不复刻字段。
+// 声明面入口：与 EditorContribution 的 ctor 共用同一份声明，不复刻字段。
 workbench::IExtensionContributions scintillaContributes()
 {
     workbench::IExtensionContributions doc;
     doc.owner = QStringLiteral("core.scintillaEditor");
-    doc.customEditors.append(scintillaeditor::ScintillaEditorContribution::editorDeclaration());
+    doc.customEditors.append(scintillaeditor::EditorContribution::editorDeclaration());
     return doc;
 }
 
@@ -112,7 +112,7 @@ TEST_CASE("language.byExtension")
     // 未注册的 id 不算命中。
     CHECK_FALSE(languages.isRegisteredLanguageId(QStringLiteral("rust")));
 
-    // 扩语言：VSCode 内置语言 id 的后缀/精确文件名判定，与 ScintillaEditorContribution
+    // 扩语言：VSCode 内置语言 id 的后缀/精确文件名判定，与 EditorContribution
     // 注册的数据同源（见该文件 reg(...) 调用）。
     const auto reg = [&languages](const QString &id, const QStringList &extensions, const QStringList &filenames = {}) {
         workbench::ILanguageContribution lang;
@@ -216,7 +216,7 @@ TEST_CASE("scintilla.defaultEditor")
     StubProvider scintillaProvider;
 
     const auto scintillaHandle =
-        resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(), &scintillaProvider);
+        resolver.registerEditor(scintillaeditor::EditorContribution::editorDeclaration(), &scintillaProvider);
     REQUIRE(scintillaHandle != nullptr);
 
     // 声明面：默认编辑器以 glob '*' + id='default' 注册（对位基准 test.ts:1563），优先级 default。
@@ -253,7 +253,7 @@ TEST_CASE("textEditor.singleFileEditor")
     // 内置文本编辑器退役后只有一个 file 编辑器：`Reopen Editor With…` 不再出现第二个"文本编辑器"。
     workbench::EditorResolverService resolver;
     StubProvider scintillaProvider;
-    REQUIRE(resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(),
+    REQUIRE(resolver.registerEditor(scintillaeditor::EditorContribution::editorDeclaration(),
                                     &scintillaProvider) != nullptr);
 
     // 让位后本地文件的候选列表只剩默认编辑器一条。
@@ -436,7 +436,7 @@ TEST_CASE("editorResolver.defaultAssociationMigration")
     workbench::EditorResolverService resolver;
     resolver.setConfigurationService(&configuration);
     StubProvider defaultProvider;
-    REQUIRE(resolver.registerEditor(scintillaeditor::ScintillaEditorContribution::editorDeclaration(),
+    REQUIRE(resolver.registerEditor(scintillaeditor::EditorContribution::editorDeclaration(),
                                     &defaultProvider) != nullptr);
     const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.py"));
 

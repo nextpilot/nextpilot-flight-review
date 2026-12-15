@@ -31,10 +31,10 @@ class ScintillaEditorWidget;
 // 语言归属由 ILanguageService 判定：本 provider 只问"该资源是什么 languageId"。
 // 契约形状对齐基准 TextFileEditor：provider 只负责创建（canOpen/createInput/createView），
 // 保存与脏态下沉到 ScintillaEditorInput（对位 VSCode EditorInput.save/isDirty/onDidChangeDirty）。
-class ScintillaEditorProvider final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
+class EditorProvider final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
 {
 public:
-    explicit ScintillaEditorProvider(nextpilot::plotscope::workbench::IThemeService *theme,
+    explicit EditorProvider(nextpilot::plotscope::workbench::IThemeService *theme,
                                      nextpilot::plotscope::workbench::IStatusbarService *statusbar = nullptr,
                                      nextpilot::plotscope::workbench::IDebugService *debug = nullptr,
                                      nextpilot::plotscope::files::IFileService *fileService = nullptr,

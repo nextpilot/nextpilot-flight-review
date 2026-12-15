@@ -636,7 +636,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 首屏就位：applyTheme 已设好各 style 前景色，minimap 首次绘制能取到正确配色。
     syncMinimap();
 
-    // 状态栏 Ln/Col（对位 VSCode 光标位置项）：条目由 ScintillaEditorContribution 声明式注册一次，
+    // 状态栏 Ln/Col（对位 VSCode 光标位置项）：条目由 EditorContribution 声明式注册一次，
     // 这里只推运行态文案（updateEntry 只更新 m_specs 中已声明条目），不逐 widget addEntry 累积同 id。
     updateCursorStatus();
 

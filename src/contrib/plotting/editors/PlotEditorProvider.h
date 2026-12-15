@@ -50,7 +50,7 @@ private:
     std::function<void(bool)> m_dirtyCallback;
 };
 
-// 绘图页作为 customEditor provider：契约形状对齐 ScintillaEditorProvider / ProtocolEditorProvider。
+// 绘图页作为 customEditor provider：契约形状对齐 EditorProvider / ProtocolEditorProvider。
 // 只接管 *.psplot，保存/脏标记/另存/只读四语义由 widget 实现。
 class PlotEditorProvider final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
 {

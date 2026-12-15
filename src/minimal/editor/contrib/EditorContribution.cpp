@@ -1,6 +1,6 @@
-#include "ScintillaEditorContribution.h"
+#include "EditorContribution.h"
 
-#include "ScintillaEditorProvider.h"
+#include "EditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "platform/actions/common/actions.h" // MenuId::editorContext
 #include "platform/commands/common/commands.h"
@@ -34,7 +34,7 @@ constexpr const char *kOwner = "core.scintillaEditor";
 constexpr const char *kViewType = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 } // namespace
 
-ScintillaEditorContribution::ScintillaEditorContribution(
+EditorContribution::EditorContribution(
     const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
 {
     using namespace nextpilot::plotscope;
@@ -164,7 +164,7 @@ ScintillaEditorContribution::ScintillaEditorContribution(
     }
     // 对位 VSCode breadcrumbs.useQuickPick=true：quickAccess 服务注入 provider，后者下发各视图。
     auto *quickInput = accessor.get(quickinput::Extensions::QuickInputService);
-    m_provider = std::make_unique<ScintillaEditorProvider>(theme, m_statusbar, debug, accessor.get(files::kFileService),
+    m_provider = std::make_unique<EditorProvider>(theme, m_statusbar, debug, accessor.get(files::kFileService),
                                                            m_languages, configuration, std::move(contextMenuHandler),
                                                            quickInput);
     m_registration = m_registry->registerEditor(editor, m_provider.get());
@@ -207,7 +207,7 @@ ScintillaEditorContribution::ScintillaEditorContribution(
         });
 }
 
-workbench::IWebviewEditor ScintillaEditorContribution::editorDeclaration()
+workbench::IWebviewEditor EditorContribution::editorDeclaration()
 {
     workbench::IWebviewEditor editor;
     editor.viewType = QString::fromLatin1(kViewType);
@@ -224,7 +224,7 @@ workbench::IWebviewEditor ScintillaEditorContribution::editorDeclaration()
     return editor;
 }
 
-void ScintillaEditorContribution::dispose()
+void EditorContribution::dispose()
 {
     // IDisposable 析构不自动触发撤销 lambda（对位 VSCode dispose 契约）：
     // 必须显式 dispose() 再 reset()，否则命令/编辑器声明会残留在全局注册表。
@@ -259,9 +259,9 @@ namespace {
 // 构造函数标 noexcept —— registerWorkbenchContribution2 只是往 registry 塞 descriptor，
 // 不抛异常；同时满足 clang-tidy 23 的 bugprone-throwing-static-initialization（静态初
 // 始化不可抛），避免在升级后的 CI 上报 finding。对位 PlotEditorContribution.cpp 的同款修法。
-struct ScintillaEditorContributionRegistrar
+struct EditorContributionRegistrar
 {
-    ScintillaEditorContributionRegistrar() noexcept
+    EditorContributionRegistrar() noexcept
     {
         using namespace nextpilot::plotscope;
         workbench::registerWorkbenchContribution2(
@@ -270,11 +270,11 @@ struct ScintillaEditorContributionRegistrar
                 // make_unique 内的 new 由 std 管理异常语义，
                 // 避免 clang-tidy 23 的 unhandled-exception-at-new；
                 // release 后裸指针交回 descriptor factory，语义不变。
-                return std::make_unique<scintillaeditor::ScintillaEditorContribution>(a).release();
+                return std::make_unique<scintillaeditor::EditorContribution>(a).release();
             },
             workbench::WorkbenchPhase::BlockStartup);
     }
 };
-[[maybe_unused]] const ScintillaEditorContributionRegistrar g_scintillaEditorContributionRegistered;
+[[maybe_unused]] const EditorContributionRegistrar g_editorContributionRegistered;
 
 } // namespace

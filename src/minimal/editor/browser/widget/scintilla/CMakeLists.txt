@@ -1,14 +1,12 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
-# ps_editor_scintilla —— 内置 Scintilla 文本编辑器（对位 VSCode editor/widget + workbench contrib/customEditor）。
-# 从 src/contrib/scintillaeditor 归位 minimal：控件核心落 editor/browser/widget，贡献注册
-# （ScintillaEditorContribution/Provider）落 workbench/contrib/customEditor/browser——贡献归入基准
-# contrib 目录，不在 editor/browser 下自造 contrib 层；两者共用同一 target。
-# 分层版对位 VSCode 的 editor/browser/widget + workbench/contrib/customEditor 布局。
+# ps_editor_scintilla —— 内置 Scintilla 文本编辑器（对位 VSCode editor/browser/widget + editor/contrib）。
+# 从 src/contrib/scintillaeditor 归位 minimal：控件核心落 editor/browser/widget/scintilla，贡献注册
+# （EditorContribution/Provider）直接落 editor/contrib/——Scintilla 是编辑器贡献，两者共用同一 target。
 # 层号 L3（见 tools/ci/architecture_contract.py LAYER_EXACT）：只链 L0-L3 的契约库，
 # 不再链 ps_minimal(L5) 门面——避免 L3→L5 倒挂；符号由产品入口在最终链接时统一解析。
 set(_scintilla_widget_dir ${CMAKE_CURRENT_SOURCE_DIR})
-set(_scintilla_contrib_dir ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/customEditor/browser)
+set(_scintilla_contrib_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib)
 # 编辑器贡献（对位 VSCode editor/contrib/<feature>/browser/<feature>.ts，类名逐字）：
 set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/browser)
 set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens/browser)
@@ -53,10 +51,10 @@ add_library(ps_editor_scintilla OBJECT
     ${_debug_browser_dir}/breakpointEditorContribution.cpp
     ${_debug_browser_dir}/breakpointEditorContribution.h
     ${_debug_browser_dir}/debug.contribution.cpp
-    ${_scintilla_contrib_dir}/ScintillaEditorProvider.cpp
-    ${_scintilla_contrib_dir}/ScintillaEditorProvider.h
-    ${_scintilla_contrib_dir}/ScintillaEditorContribution.cpp
-    ${_scintilla_contrib_dir}/ScintillaEditorContribution.h
+    ${_scintilla_contrib_dir}/EditorProvider.cpp
+    ${_scintilla_contrib_dir}/EditorProvider.h
+    ${_scintilla_contrib_dir}/EditorContribution.cpp
+    ${_scintilla_contrib_dir}/EditorContribution.h
 )
 target_include_directories(ps_editor_scintilla PUBLIC
     ${_scintilla_widget_dir}

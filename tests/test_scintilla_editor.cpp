@@ -1,6 +1,6 @@
 // Scintilla 编辑器贡献：lexer 工厂、语言推断、编辑器注册与文件读写冒烟。
-#include "ScintillaEditorContribution.h"
-#include "ScintillaEditorProvider.h"
+#include "EditorContribution.h"
+#include "EditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 #include "ScintillaLexerFactory.h"
@@ -143,7 +143,7 @@ public:
 };
 
 // Scintilla 不自带后缀表，语言由 ILanguageService 判。本文件的产品路径都经它拿
-// languageId，故测试给一份只含 lua/python 的语言服务，语义与 ScintillaEditorContribution 一致。
+// languageId，故测试给一份只含 lua/python 的语言服务，语义与 EditorContribution 一致。
 namespace {
 workbench::LanguageService *scintillaLanguages()
 {
@@ -353,7 +353,7 @@ TEST_CASE("test scintilla editor")
     }
 
     // Scintilla 接管所有本地文件（scheme=file），语言只决定 lexer、不决定能否打开。
-    scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
     workbench::IResourceEditorInput luaRef{QStringLiteral("x.lua"), QStringLiteral("text/plain"),
                                            QStringLiteral("x.lua")};
     workbench::IResourceEditorInput txtRef{QStringLiteral("x.txt"), QStringLiteral("text/plain"),
@@ -585,7 +585,7 @@ TEST_CASE("test scintilla editor")
     resolver.declare(doc, QStringLiteral("core.scintillaEditor"));
 
     // 注册 provider（resolveEditor 只认已注册 provider 的声明，不看 canOpen）。
-    scintillaeditor::ScintillaEditorProvider resolverProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::EditorProvider resolverProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
     auto registration = resolver.registerEditor(QStringLiteral("editor.scintilla"), &resolverProvider,
                                                 QStringLiteral("core.scintillaEditor"));
     CHECK(registration != nullptr);
@@ -614,7 +614,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local a = 1\n") > 0);
         }
         workbench::IResourceEditorInput syncRef{syncPath, QStringLiteral("text/plain"), QStringLiteral("sync.lua")};
-        scintillaeditor::ScintillaEditorProvider syncProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::EditorProvider syncProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
         auto shared = syncProvider.createInput(syncRef);
         auto *view1 =
             static_cast<scintillaeditor::ScintillaEditorWidget *>(syncProvider.createView(shared, syncRef, nullptr));
@@ -726,7 +726,7 @@ TEST_CASE("test scintilla editor")
         const bool findBefore = commands::commandsRegistry().hasHandler(findId);
         const bool replaceBefore = commands::commandsRegistry().hasHandler(replaceId);
         {
-            scintillaeditor::ScintillaEditorContribution contribution(services.accessor());
+            scintillaeditor::EditorContribution contribution(services.accessor());
             CHECK(commands::commandsRegistry().hasHandler(findId));
             CHECK(commands::commandsRegistry().hasHandler(replaceId));
             contribution.dispose();
@@ -766,7 +766,7 @@ TEST_CASE("test scintilla editor")
         QApplication::processEvents();
         CHECK(QApplication::focusWidget() == &editor);
 
-        scintillaeditor::ScintillaEditorContribution contribution(services.accessor());
+        scintillaeditor::EditorContribution contribution(services.accessor());
         QString cmdError;
         CHECK(commands::commandsRegistry().execute(QStringLiteral("editor.action.startFindReplaceAction"), &cmdError));
         QApplication::processEvents();
@@ -966,8 +966,8 @@ TEST_CASE("test scintilla editor")
         instantiation::InstantiationService services(collection);
 
         {
-            scintillaeditor::ScintillaEditorContribution contribution(services.accessor());
-            auto *provider = dynamic_cast<scintillaeditor::ScintillaEditorProvider *>(
+            scintillaeditor::EditorContribution contribution(services.accessor());
+            auto *provider = dynamic_cast<scintillaeditor::EditorProvider *>(
                 resolver.providerFor(QStringLiteral("default")));
             REQUIRE(provider != nullptr);
 
@@ -1021,7 +1021,7 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
 
     workbench::IWorkingCopy *wc = nullptr;
     {
-        scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
         auto input = provider.createInput(ref);
         REQUIRE(input != nullptr);
 

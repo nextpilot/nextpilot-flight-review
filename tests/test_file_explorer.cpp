@@ -2,7 +2,7 @@
 #include "explorerViewlet.h"
 #include "explorerViewlet.h"
 #include "product.h"
-#include "ScintillaEditorProvider.h"
+#include "EditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"
@@ -234,7 +234,7 @@ TEST_CASE("test file explorer")
     // provider 选型（Scintilla 是唯一 file 编辑器）：只按 scheme 接本地文件，不看是否存在；
     // 同资源第二次打开是共享模型的另一个视图。
     {
-        nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+        nextpilot::plotscope::scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr,
                                                                                 nullptr);
         CHECK(provider.canOpen(nextpilot::plotscope::workbench::IResourceEditorInput{
             missingPath, QStringLiteral("text/plain"), QStringLiteral("missing.txt")}));
@@ -263,7 +263,7 @@ TEST_CASE("test file explorer")
         private:
             nextpilot::plotscope::workbench::IResourceEditorInput m_ref;
         };
-        nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+        nextpilot::plotscope::scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr,
                                                                                 nullptr);
         QWidget host;
         const nextpilot::plotscope::workbench::IResourceEditorInput ref{textPath, QStringLiteral("text/plain"),
@@ -277,9 +277,9 @@ TEST_CASE("test file explorer")
 
     // 文本页保存：两页同时脏时保存一页，聚合脏态仍为 true；全部保存后才回调 false。
     {
-        using nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider;
+        using nextpilot::plotscope::scintillaeditor::EditorProvider;
         using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
-        ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr, nullptr);
+        EditorProvider provider(nullptr, nullptr, nullptr, nullptr, nullptr);
         QWidget host;
         const nextpilot::plotscope::workbench::IResourceEditorInput aRef{dirtyAPath, QStringLiteral("text/plain"),
                                                                          QStringLiteral("dirty-a.txt")};
@@ -571,7 +571,7 @@ TEST_CASE("test file explorer")
         CHECK(resolver->validate(doc, doc.owner));
         resolver->declare(doc, doc.owner);
         // 测试进程内不回收：视图的回调借用 provider，提前析构会造成悬空。
-        auto *secondProvider = new nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider(
+        auto *secondProvider = new nextpilot::plotscope::scintillaeditor::EditorProvider(
             nullptr, nullptr, nullptr, nullptr, nullptr);
         CHECK(resolver->registerEditor(second.viewType, secondProvider, doc.owner) != nullptr);
 

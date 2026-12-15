@@ -16,9 +16,9 @@
 cmd-namespace plot
 cmd-namespace ribbon
 
-# --- 类名：Scintilla 编辑器承载（VSCode 用 Monaco，无对位类）---
-class ScintillaEditorContribution
-class ScintillaEditorProvider
+# --- 类名：默认文本编辑器贡献/承载（VSCode 用 Monaco，无对位类；Scintilla 引擎本体不体现在类名）---
+class EditorContribution
+class EditorProvider
 class ScintillaEditorWidget
 class ScintillaMinimap
 class ScintillaTextModel

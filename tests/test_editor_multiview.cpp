@@ -9,7 +9,7 @@
 #include "workbench/browser/layout.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "parts/editor/editorPart.h"
-#include "ScintillaEditorProvider.h"
+#include "EditorProvider.h"
 #include "ScintillaEditorWidget.h"
 #include "Scintilla.h"
 
@@ -86,7 +86,7 @@ TEST_CASE("防抖窗口内连续编辑只同步一次")
 
     // 声明顺序是必要条件：视图回调借用 provider，host 析构会连带视图销毁；
     // 逆序析构保证 host（及其子视图）先于 provider 消失。
-    nextpilot::plotscope::scintillaeditor::ScintillaEditorProvider provider(nullptr, nullptr, nullptr, nullptr,
+    nextpilot::plotscope::scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr,
                                                                             nullptr);
     QWidget host;
     const nextpilot::plotscope::workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"),
