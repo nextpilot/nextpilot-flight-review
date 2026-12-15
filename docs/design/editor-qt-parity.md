@@ -16,7 +16,7 @@
 
 ## 1. 对位口径
 
-基准 editor 是**自绘 canvas**；本仓内核是 **Scintilla 消息式（SCI_\*）**。这是铁律允许的**载体差异**，登记规则沿用 `vscode-alignment.md`：
+基准 editor 是**自绘 canvas**；本仓内核是 **Scintilla 消息式（SCI\_\*）**。这是铁律允许的**载体差异**，登记规则沿用 `vscode-alignment.md`：
 
 - **机制与命名逐字对位**：命令 id（`actions.find`）、设置键（`editor.minimap.*`）、类名、调用路径（`trigger(source, handlerId, payload)`）与基准一致；
 - **内核自带的能力不重复造**：见 §3 内核承载映射表；
@@ -27,27 +27,27 @@
 
 基准 `src/vs/editor` 生产代码 ≈725 文件：core 35 / model 43 / languages 20 / services 34 / browser 154（widget 41）/ contrib 60 单元 342 文件 / standalone ~29。本仓 `src/minimal/editor` 现有 53 文件，真实覆盖 **7/60 个 contrib 单元** + core 契约子集 4/35 + services 1/34。
 
-| 层 | 基准 | 本仓 | 缺项 |
-| --- | ---: | ---: | ---: |
-| contrib | 60 单元 342 文件 | 7 单元 | ≈54 单元 / ≈315 文件（四档，见 §5） |
-| common/core | 35 | 4 | 31（逐文件，见 §4.1） |
-| common/services | 34 | 4 件承载（resolverService、languageService 合并承载 registry/associations、model 契约） | 30（逐文件，见 §4.2） |
-| common/model | 43 | 契约层（ITextModel/ITextSnapshot） | 内核承载，仅补契约差集 |
-| common/languages | 20 | languageService + supports/tokenization 子集 | 待产品语言需要时盘点 |
-| browser/services | 9 | 1（contribution.h） | 8（codeEditorService 等） |
-| browser/widget | 41 | Scintilla 承载 + 自绘件 | 基准 widget 设施随对应 contrib 一起评估 |
+| 层               |             基准 |                                                                                    本仓 |                                    缺项 |
+| ---------------- | ---------------: | --------------------------------------------------------------------------------------: | --------------------------------------: |
+| contrib          | 60 单元 342 文件 |                                                                                  7 单元 |     ≈54 单元 / ≈315 文件（四档，见 §5） |
+| common/core      |               35 |                                                                                       4 |                   31（逐文件，见 §4.1） |
+| common/services  |               34 | 4 件承载（resolverService、languageService 合并承载 registry/associations、model 契约） |                   30（逐文件，见 §4.2） |
+| common/model     |               43 |                                                      契约层（ITextModel/ITextSnapshot） |                  内核承载，仅补契约差集 |
+| common/languages |               20 |                                            languageService + supports/tokenization 子集 |                    待产品语言需要时盘点 |
+| browser/services |                9 |                                                                     1（contribution.h） |               8（codeEditorService 等） |
+| browser/widget   |               41 |                                                                 Scintilla 承载 + 自绘件 | 基准 widget 设施随对应 contrib 一起评估 |
 
 ## 3. Scintilla 内核承载映射表（"不自研"的逐项依据）
 
-| 基准能力 | 基准落点 | 本仓承载 |
-| --- | --- | --- |
-| 文本缓冲/文档模型（piece tree、dispose、语言过滤） | `common/model/*`（43 文件） | Scintilla `SC_DOCUMENTOPTION_*` / `SCI_*` 缓冲；本仓 `ScintillaTextModel` 承载 `ITextModel` 契约（`common/model.h`） |
-| undo/redo 栈 | 基准 `platform/undoRedo` | `SCI_UNDO/SCI_REDO`；`ScintillaTextModel::undo/redo` |
-| 词法高亮 | `common/languages` + tokenization 管线 | Lexilla lexer（`ScintillaLexerFactory`）+ `SCI_SETILEXER` |
-| 正则查找内核 | `contrib/find` 的匹配计算 | `SCFIND_MATCHCASE/WHOLEWORD/REGEXP` |
-| 行操作/缩进内核 | `contrib/linesOperations`、`indentation` 部分计算 | `SCI_LINEDUPLICATE`、`SCI_SETINDENT`、`SCI_SETUSETABS` 等消息 |
-| 词边界判定 | `core/wordCharacterClassifier`、`wordHelper` | `SCI_WORDRANGE`/`SCI_WORDLEFT...` 消息族（契约层补全时再对齐基准语义） |
-| 视口/滚动/字形度量 | `browser/widget`（41）的 view 管线 | Scintilla 视口模型（`SCI_SETXOFFSET`、`SCI_LINESCROLL`…） |
+| 基准能力                                           | 基准落点                                          | 本仓承载                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 文本缓冲/文档模型（piece tree、dispose、语言过滤） | `common/model/*`（43 文件）                       | Scintilla `SC_DOCUMENTOPTION_*` / `SCI_*` 缓冲；本仓 `ScintillaTextModel` 承载 `ITextModel` 契约（`common/model.h`） |
+| undo/redo 栈                                       | 基准 `platform/undoRedo`                          | `SCI_UNDO/SCI_REDO`；`ScintillaTextModel::undo/redo`                                                                 |
+| 词法高亮                                           | `common/languages` + tokenization 管线            | Lexilla lexer（`ScintillaLexerFactory`）+ `SCI_SETILEXER`                                                            |
+| 正则查找内核                                       | `contrib/find` 的匹配计算                         | `SCFIND_MATCHCASE/WHOLEWORD/REGEXP`                                                                                  |
+| 行操作/缩进内核                                    | `contrib/linesOperations`、`indentation` 部分计算 | `SCI_LINEDUPLICATE`、`SCI_SETINDENT`、`SCI_SETUSETABS` 等消息                                                        |
+| 词边界判定                                         | `core/wordCharacterClassifier`、`wordHelper`      | `SCI_WORDRANGE`/`SCI_WORDLEFT...` 消息族（契约层补全时再对齐基准语义）                                               |
+| 视口/滚动/字形度量                                 | `browser/widget`（41）的 view 管线                | Scintilla 视口模型（`SCI_SETXOFFSET`、`SCI_LINESCROLL`…）                                                            |
 
 > 已自绘替代的三个件：minimap（基准 Scintilla 无对应，经 `SCI_GETSTYLEDTEXT` 自绘）、sticky scroll（`StickyScrollWidget`）、breadcrumbs（`BreadcrumbsWidget`/Picker，含 `breadcrumbs.useQuickPick` 装配）。
 
@@ -59,12 +59,12 @@
 
 缺项（31），按依赖序分四组：
 
-| 组 | 文件（基准相对 `editor/common/core/`） | 说明 |
-| --- | --- | --- |
-| ① 纯数据结构（零依赖，最先补） | `2d/point`、`2d/rect`、`2d/size`、`ranges/offsetRange`、`ranges/lineRange`、`ranges/columnRange`、`ranges/rangeSingleLine`、`ranges/rangeMapping`、`misc/eolCounter`、`misc/rgba`、`misc/textModelDefaults`、`text/textLength`、`stringBuilder` | 13 文件；结构体 + 小算法，逐字移植成本最低 |
-| ② 字符/词分类器 | `characterClassifier`、`wordCharacterClassifier`、`wordHelper`、`cursorColumns` | 4 文件；CJK/词界判定，含基准全量 Unicode 表 |
-| ③ 编辑描述层 | `editOperation`、`edits/edit`、`edits/textEdit`、`edits/lineEdit`、`edits/arrayEdit`、`edits/lengthEdit`、`edits/stringEdit` | 7 文件；Edits 面板、多方编辑的基础类型，依赖① |
-| ④ 文本↔偏移变换 | `text/abstractText`、`text/positionToOffset`、`text/positionToOffsetImpl`、`text/getPositionOffsetTransformerFromTextModel`、`textChange`、`misc/indentation`、`editorColorRegistry` | 7 文件；依赖①③；`editorColorRegistry` 需先查平台 theme 层是否已有等价（可能有，落位时归并对位） |
+| 组                             | 文件（基准相对 `editor/common/core/`）                                                                                                                                                                                                          | 说明                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| ① 纯数据结构（零依赖，最先补） | `2d/point`、`2d/rect`、`2d/size`、`ranges/offsetRange`、`ranges/lineRange`、`ranges/columnRange`、`ranges/rangeSingleLine`、`ranges/rangeMapping`、`misc/eolCounter`、`misc/rgba`、`misc/textModelDefaults`、`text/textLength`、`stringBuilder` | 13 文件；结构体 + 小算法，逐字移植成本最低                                                      |
+| ② 字符/词分类器                | `characterClassifier`、`wordCharacterClassifier`、`wordHelper`、`cursorColumns`                                                                                                                                                                 | 4 文件；CJK/词界判定，含基准全量 Unicode 表                                                     |
+| ③ 编辑描述层                   | `editOperation`、`edits/edit`、`edits/textEdit`、`edits/lineEdit`、`edits/arrayEdit`、`edits/lengthEdit`、`edits/stringEdit`                                                                                                                    | 7 文件；Edits 面板、多方编辑的基础类型，依赖①                                                   |
+| ④ 文本↔偏移变换                | `text/abstractText`、`text/positionToOffset`、`text/positionToOffsetImpl`、`text/getPositionOffsetTransformerFromTextModel`、`textChange`、`misc/indentation`、`editorColorRegistry`                                                            | 7 文件；依赖①③；`editorColorRegistry` 需先查平台 theme 层是否已有等价（可能有，落位时归并对位） |
 
 ### 4.2 `common/services`：30/34 缺
 
@@ -76,11 +76,11 @@
 
 缺项（30），按处理方式分三类：
 
-| 类 | 文件（基准相对 `editor/common/services/`） | 处理 |
-| --- | --- | --- |
-| **A. 要补（服务层真缺，≈19）** | `modelService`、`inMemoryTextModelService`、`modelUndoRedoParticipant`、`languageFeaturesService`、`languageFeatures`（provider 注册面：suggest/hover/codeAction/rename 接入点，E1 立项时补）、`languageFeatureDebounce`、`markerDecorations`、`markerDecorationsService`、`textResourceConfiguration`、`textResourceConfigurationService`、`getIconClasses`、`completionsEnablement`、`findSectionHeaders`、`unicodeTextModelHighlighter`、`semanticTokensDto`、`semanticTokensStyling`、`semanticTokensStylingService`、`semanticTokensProviderStyling`、`editorBaseApi` | headless 单测逐字断言；`getIconClasses` 依赖 theme 层，`semanticTokens*` 依赖语言生态，可滞后到对应 contrib 立项时再补 |
-| **B. 载体差异合并承载（≈7）** | `editorWebWorker`、`editorWebWorkerMain`、`editorWorkerHost`、`editorWorker`、`textModelSync/textModelSync.impl`、`textModelSync/textModelSync.protocol`、`languageFeatureDebounce` 之外的 debounce 承载 | Qt 单进程无 Web Worker/IPC protocol：worker 系列以同步直调承载（登记差异，不立同名文件或立同名契约头注明同步承载）；textModelSync 依赖 sharing 通道，产品无远端场景暂缓 |
-| **C. 不适用（≈4）** | `treeSitter/treeSitterLibraryService`、`treeSitter/treeSitterThemeService`、`treeViewsDnd`、`treeViewsDndService` | 无 treeSitter；treeViews DnD 服务归 workbench tree 层，本仓树组件另有承载 |
+| 类                             | 文件（基准相对 `editor/common/services/`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 处理                                                                                                                                                                    |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. 要补（服务层真缺，≈19）** | `modelService`、`inMemoryTextModelService`、`modelUndoRedoParticipant`、`languageFeaturesService`、`languageFeatures`（provider 注册面：suggest/hover/codeAction/rename 接入点，E1 立项时补）、`languageFeatureDebounce`、`markerDecorations`、`markerDecorationsService`、`textResourceConfiguration`、`textResourceConfigurationService`、`getIconClasses`、`completionsEnablement`、`findSectionHeaders`、`unicodeTextModelHighlighter`、`semanticTokensDto`、`semanticTokensStyling`、`semanticTokensStylingService`、`semanticTokensProviderStyling`、`editorBaseApi` | headless 单测逐字断言；`getIconClasses` 依赖 theme 层，`semanticTokens*` 依赖语言生态，可滞后到对应 contrib 立项时再补                                                  |
+| **B. 载体差异合并承载（≈7）**  | `editorWebWorker`、`editorWebWorkerMain`、`editorWorkerHost`、`editorWorker`、`textModelSync/textModelSync.impl`、`textModelSync/textModelSync.protocol`、`languageFeatureDebounce` 之外的 debounce 承载                                                                                                                                                                                                                                                                                                                                                                   | Qt 单进程无 Web Worker/IPC protocol：worker 系列以同步直调承载（登记差异，不立同名文件或立同名契约头注明同步承载）；textModelSync 依赖 sharing 通道，产品无远端场景暂缓 |
+| **C. 不适用（≈4）**            | `treeSitter/treeSitterLibraryService`、`treeSitter/treeSitterThemeService`、`treeViewsDnd`、`treeViewsDndService`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 无 treeSitter；treeViews DnD 服务归 workbench tree 层，本仓树组件另有承载                                                                                               |
 
 ### 4.3 E0 结论
 
@@ -90,31 +90,31 @@ E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（�
 
 ### 5.1 已对位（2026-12-15 通读代码核实）
 
-| 单元 | 本仓落点（文件级） | 对位基准 |
-| --- | --- | --- |
-| find | `ScintillaFindWidget`（四开关对位 `findOptionsWidget`）；命令 `actions.find`/`editor.action.startFindReplaceAction`（`ScintillaEditorContribution.cpp:180-206`） | `contrib/find`（14） |
-| folding（内核+交互） | Lexilla `Fold()` 层级 + 7 折叠 marker + 折叠栏点击 `SCI_FOLDLINE` toggle（`ScintillaEditorWidget.cpp:782-823`）；**命令面缺**（foldAll/unfoldAll） | `contrib/folding`（13）的内核与交互 |
-| documentSymbols | `outlineModel` + `BuiltinDocumentSymbolProviders` + `documentSymbols.h` | `contrib/documentSymbols`（3） |
-| codeLens | `codeLensModel` + `BuiltinCodeLensProvider`（annotation 渲染 + 点击 reveal） | `contrib/codelens`（4） |
-| stickyScroll | `StickyScrollWidget` + `stickyScrollModel` | `contrib/stickyScroll`（8） |
-| breadcrumbs | `BreadcrumbsWidget`/`BreadcrumbsPickerWidget`/`breadcrumbModel`，含 `breadcrumbs.useQuickPick` 装配与 `breadcrumbs.copyPath` | `contrib/breadcrumbs` |
-| contextmenu | `contextMenuEvent` → EditorContext 菜单 + `showEditorContextMenu`（对位 `contextmenu.ts:145` showContextMenu） | `contrib/contextmenu`（1） |
-| clipboard 命令 | Cut/Copy/Paste/SelectAll 命令 id 逐字注册（`workbench.contribution.cpp:287-296`），走 `trigger(source, handlerId, payload)` | `contrib/clipboard`（1）+ `coreCommands` 四命令 |
-| gotoSymbol（部分） | `editor.action.revealSymbol`（lens/outline 消费）；**缺** gotoDefinition/Ctrl+Click 链 | `contrib/gotoSymbol`（10） |
-| tokenization（子集） | `languages/supports/tokenization` + `LineSymbolScanner` | `contrib/tokenization`（1）+ `common/languages` 部分 |
-| core/cursor（子集） | `common/core` 4 件 + `cursorCommon`/`cursorEvents`/`cursor/cursorMoveCommands` | `common/cursor` + core 子集 |
-| 语言声明 | `contributes.languages` 对位完整：22 个内置语言 id/后缀/别名/MIME/Seti 图标（`ScintillaEditorContribution.cpp:59-129`） | 基准内置语言声明 |
-| 行号/EOL/encoding/缩进 | `editor.lineNumbers` relative/interval、`setEol/setEncoding/setIndentation` 真实可切换 | widget 渲染 + `editorStatus` 交互面 |
-| autoClosingBrackets（surround） | 选区非空输入开括号包裹选区（`keyPressEvent`，对位基准 surround 分支） | 基准 `editorOptions` surround 分支 |
+| 单元                            | 本仓落点（文件级）                                                                                                                                               | 对位基准                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| find                            | `ScintillaFindWidget`（四开关对位 `findOptionsWidget`）；命令 `actions.find`/`editor.action.startFindReplaceAction`（`ScintillaEditorContribution.cpp:180-206`） | `contrib/find`（14）                                 |
+| folding（内核+交互）            | Lexilla `Fold()` 层级 + 7 折叠 marker + 折叠栏点击 `SCI_FOLDLINE` toggle（`ScintillaEditorWidget.cpp:782-823`）；**命令面缺**（foldAll/unfoldAll）               | `contrib/folding`（13）的内核与交互                  |
+| documentSymbols                 | `outlineModel` + `BuiltinDocumentSymbolProviders` + `documentSymbols.h`                                                                                          | `contrib/documentSymbols`（3）                       |
+| codeLens                        | `codeLensModel` + `BuiltinCodeLensProvider`（annotation 渲染 + 点击 reveal）                                                                                     | `contrib/codelens`（4）                              |
+| stickyScroll                    | `StickyScrollWidget` + `stickyScrollModel`                                                                                                                       | `contrib/stickyScroll`（8）                          |
+| breadcrumbs                     | `BreadcrumbsWidget`/`BreadcrumbsPickerWidget`/`breadcrumbModel`，含 `breadcrumbs.useQuickPick` 装配与 `breadcrumbs.copyPath`                                     | `contrib/breadcrumbs`                                |
+| contextmenu                     | `contextMenuEvent` → EditorContext 菜单 + `showEditorContextMenu`（对位 `contextmenu.ts:145` showContextMenu）                                                   | `contrib/contextmenu`（1）                           |
+| clipboard 命令                  | Cut/Copy/Paste/SelectAll 命令 id 逐字注册（`workbench.contribution.cpp:287-296`），走 `trigger(source, handlerId, payload)`                                      | `contrib/clipboard`（1）+ `coreCommands` 四命令      |
+| gotoSymbol（部分）              | `editor.action.revealSymbol`（lens/outline 消费）；**缺** gotoDefinition/Ctrl+Click 链                                                                           | `contrib/gotoSymbol`（10）                           |
+| tokenization（子集）            | `languages/supports/tokenization` + `LineSymbolScanner`                                                                                                          | `contrib/tokenization`（1）+ `common/languages` 部分 |
+| core/cursor（子集）             | `common/core` 4 件 + `cursorCommon`/`cursorEvents`/`cursor/cursorMoveCommands`                                                                                   | `common/cursor` + core 子集                          |
+| 语言声明                        | `contributes.languages` 对位完整：22 个内置语言 id/后缀/别名/MIME/Seti 图标（`ScintillaEditorContribution.cpp:59-129`）                                          | 基准内置语言声明                                     |
+| 行号/EOL/encoding/缩进          | `editor.lineNumbers` relative/interval、`setEol/setEncoding/setIndentation` 真实可切换                                                                           | widget 渲染 + `editorStatus` 交互面                  |
+| autoClosingBrackets（surround） | 选区非空输入开括号包裹选区（`keyPressEvent`，对位基准 surround 分支）                                                                                            | 基准 `editorOptions` surround 分支                   |
 
 ### 5.2 缺项四档（≈52 单元 / ≈310 文件）
 
-| 档 | 单元数 | 内容（括号＝基准文件数） | ≈文件数 |
-| --- | ---: | --- | ---: |
-| **C1 产品需要，应排期** | 21 | hover(26)、suggest(24)、codeAction(12)、gotoSymbol 命令面（gotoDefinition/Ctrl+Click，10）、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation 命令面（detectIndent/转换，5）、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2，单选区承载)、links(2)、linkedEditing(2)、bracketMatching 补全（配对高亮跳转；着色已有）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、folding 命令面（内核已承载交互） | ~140 |
-| **C2 按需/低优先** | 25 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1) | ~72 |
-| **C3 大型独立工程** | 3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23) | ~97 |
-| **C4 载体差异不适用** | 2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层) | 3 |
+| 档                      | 单元数 | 内容（括号＝基准文件数）                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ≈文件数 |
+| ----------------------- | -----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| **C1 产品需要，应排期** |     21 | hover(26)、suggest(24)、codeAction(12)、gotoSymbol 命令面（gotoDefinition/Ctrl+Click，10）、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation 命令面（detectIndent/转换，5）、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2，单选区承载)、links(2)、linkedEditing(2)、bracketMatching 补全（配对高亮跳转；着色已有）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、folding 命令面（内核已承载交互） |    ~140 |
+| **C2 按需/低优先**      |     25 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1)                                       |     ~72 |
+| **C3 大型独立工程**     |      3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23)                                                                                                                                                                                                                                                                                                                  |     ~97 |
+| **C4 载体差异不适用**   |      2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层)                                                                                                                                                                                                                                                                                                                                                                                                                                      |       3 |
 
 依赖注记：C1 中 zoneWidget/peekView 是 hover/gotoError/peek 系的地基，先行；multiCursor 受"多选区→单区间"载体差异约束，逐字对位仅指命令 id/入口，选区语义按单区间登记差异。
 
