@@ -12,6 +12,7 @@ set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/b
 set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens/browser)
 set(_editor_sticky_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/stickyScroll/browser)
 set(_editor_find_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/find/browser)
+set(_editor_zonewidget_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/zoneWidget/browser)
 # 装配件（对位 VSCode editor/browser/widget/codeEditor/codeEditorContributions.ts）：
 set(_editor_codeeditor_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/widget/codeEditor)
 # 断点编辑器贡献归 workbench/debug（对位 VSCode workbench/contrib/debug/browser/）：
@@ -28,6 +29,8 @@ add_library(ps_editor_scintilla OBJECT
     # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts，此处仅保留 editor 侧装配与取色适配。
     ${_editor_find_dir}/findWidget.cpp
     ${_editor_find_dir}/findWidget.h
+    ${_editor_zonewidget_dir}/zoneWidget.cpp
+    ${_editor_zonewidget_dir}/zoneWidget.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
     ${_scintilla_widget_dir}/ScintillaMinimap.h
     ${_editor_sticky_dir}/stickyScrollWidget.cpp
