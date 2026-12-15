@@ -18,19 +18,24 @@
 
 # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
 
-# base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
-# （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），
-# 图标注册表在 platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
-# `:/icons/<id>.svg` 烘焙成 QIcon，基准无此渲染件，故不复用 themables（common 层不得依赖 Qt）。
+# 当前为空。原先挂在 B 类的五处承载件已逐条核过基准清单（tools/ci/vscode-tree-1.148.0.txt）：
+# 基准里没有对应文件，"VSCode 有对位、只是形态不同"这个前提不成立，按本文件三类口径改列 C 类。
+
+# ==================== C 类：产品自有（VSCode 无对应概念） ====================
+
+# base/browser：ThemeIcon 的数据契约本身已对位（base/common/themables.ts ↔ base/common/themables.h），
+# 本件只是 Qt 侧渲染：基准由图标的 CSS 类 + CSS 变量着色，无渲染件可对位；Qt 没有 CSS 变量继承链
+# 与 codicon 字体，只能把 `:/icons/<id>.svg` 当蒙版按 token 色烘焙成 QIcon（common 层不得依赖 Qt）。
 file src/minimal/base/browser/ui/themeIconRenderer
 
-# code：基准 src/vs/code 只有 electron-main/ 与 node/（27 条），无 electron-browser 层。
+# code/electron-browser/workbench：目录在基准里存在（partsSplash.ts / workbench.ts / workbench.html*），
+# 本件无对位——它是 Chromium `base::RouteStdioToConsole`（base/process/launch_win.cc）的逐条移植，
+# 负责把 stdio 挂到控制台窗口，VSCode 源码树内没有这份实现。
 file src/minimal/code/electron-browser/workbench/windowsConsole
 
-# editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名。
-# 贡献注册两件已归位 editor/contrib/（Scintilla 是编辑器贡献，直接放 contrib 根、不另套
-# feature/browser 子目录；A28 曾误放 workbench/contrib/customEditor，已纠正）。两个 stem
-# 基准无对位物，仍登记为文件漂移。widget 侧 Scintilla* 承载件留在 editor/browser/widget/scintilla。
+# editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名，也不存在同名渲染件；
+# 贡献注册已归位 editor/contrib/find 与 workbench/contrib/{files,codeEditor}（Scintilla 不再是独立 contrib），
+# 只剩 widget 侧的承载件。这些是"换引擎"的落地实现，不是待归位的错位件。
 dir  src/minimal/editor/browser/widget/scintilla
 file src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget
 file src/minimal/editor/browser/widget/scintilla/ScintillaLexerFactory
@@ -39,14 +44,14 @@ file src/minimal/editor/browser/widget/scintilla/ScintillaTextModel
 file src/minimal/editor/browser/widget/scintilla/ScintillaViewModel
 file src/minimal/editor/browser/widget/scintilla/lineNumberFormat
 
-# workbench：服务注册与启动的组合根，VSCode 由 workbench.ts + 各 contribution 承担。
+# workbench：headless 入口的纯 Core 服务装配（initHeadlessServices）。基准 CLI 由
+# code/node/cliProcessMain.ts 直接构造服务集合，没有"GUI / headless 两套装配"的拆分件，
+# workbench.desktop.main.ts 是桌面 GUI 服务面，不是本件对位物。
 file src/minimal/workbench/workbench.services.main
-# 基准 CLI 命令在 cli/ 与 workbench/common 之外的入口，本仓单列。
+# 扩展贡献 CLI flag 的注册表：基准 CLI 参数是静态 argv / argumentDefinitions 表，无贡献机制
+# （api/browser/mainThreadCLICommands.ts 是 API 桥，不是 flag 注册表）。
 file src/minimal/workbench/common/cliCommands
-
-# ==================== C 类：产品自有（VSCode 无对应概念） ====================
-
-# codeEditor 服务：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
+# platform/editor 承载：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
 # 本仓按服务落在 services/editor/common。
 file src/minimal/workbench/services/editor/common/codeEditor
 # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
