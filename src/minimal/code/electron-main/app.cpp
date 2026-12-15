@@ -2,7 +2,8 @@
 
 #include "windowsConsole.h"
 
-#include "workbench.h"
+#include "code/electron-browser/workbench/workbench.h" // bootstrap（对位 workbench.ts）
+#include "workbench/browser/workbench.h"               // 工作台本体（showWindow 等需要完整类型）
 
 #include "platform/commands/common/commands.h"
 #include "platform/extensionManagement/common/extensionManagementCLI.h"
@@ -169,8 +170,13 @@ int CodeApplication::runWorkbench()
     const QString settingsPath = settingsDir.isEmpty() ? QString() : settingsDir + QStringLiteral("/settings.json");
 
     // 入口只给产品身份、settings 路径、扩展根；不建服务容器、不认识具体 contrib。
-    pswb::Workbench workbench(m_spec, settingsPath, m_extensionsRoot);
-    workbench.startup(); // 扩展服务的 initialize 由 startup 接手，入口不再自己扫扩展
+    // 组装（建容器 → 建工作台 → startup）归 bootstrap，对位 `code/electron-browser/workbench/workbench.ts`。
+    std::unique_ptr<pswb::Workbench> workbench = createWorkbench(m_spec, settingsPath, m_extensionsRoot);
+    if (!workbench)
+    {
+        std::fprintf(stderr, "工作台装配失败：服务容器不可用\n");
+        return 2;
+    }
 
     // --mcp：startup 后所有业务命令已注册进全局 commandsRegistry，经 mcp.startStdio
     // 进入 stdio 循环，不起窗口、不跑 GUI 事件循环。入口只认 command id，不认识 MCP 实现；
@@ -188,7 +194,7 @@ int CodeApplication::runWorkbench()
         return rc.toInt();
     }
 
-    auto *window = &workbench;
+    auto *window = workbench.get();
 
     // 首次启动最大化、有几何快照沿用上次：判断与显示都归组合根宿主，入口只转发一句。
     window->showWindow();

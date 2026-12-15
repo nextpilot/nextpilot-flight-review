@@ -158,15 +158,23 @@ public:
     // 无边框窗体：UseRibbonFrame = SARibbon 自绘边框（ framelesshelper 接管
     // 拖拽/缩放/贴边），UseRibbonMenuBar = 用 ribbon 条而不是系统菜单栏。
     // spec：产品身份（标题/默认布局/模块清单）；工作台不按产品名分支，全部从 spec 取。
-    // 4/4：Workbench 成为组合根宿主——构造只收产品身份 + settings 路径 + 扩展根，
-    // 不再从外部收 registry 引用；服务容器与各注册表由 startup() 内部建立。
-    explicit Workbench(const nextpilot::plotscope::product::IProductConfiguration &spec, const QString &settingsPath,
-                       const QString &extensionsDir = QString(), QWidget *parent = nullptr);
+    //
+    // serviceCollection：外层 bootstrap 预先建好的服务容器（对位 `workbench.ts` 的 initServices：
+    // 全局 descriptor 已登记、容器已装好 singleton descriptor，再交给 `new Workbench(...)`）。
+    // 传空 = 本类自建（单测/嵌入方直接构造 Workbench 的旧路径，行为与之前一致）。
+    //
+    // 层级口径：容器由**外层**建，工作台只往里补它自己的依赖描述符（环境/工作区/布局），
+    // 与基准一致——`workbench/browser` 不登记全局服务，只有 `code/electron-browser/workbench`
+    // 的 bootstrap 才调 registerWorkbenchServices()。
+    explicit Workbench(
+        const nextpilot::plotscope::product::IProductConfiguration &spec, const QString &settingsPath,
+        const QString &extensionsDir = QString(), QWidget *parent = nullptr,
+        std::shared_ptr<nextpilot::plotscope::instantiation::ServiceCollection> serviceCollection = nullptr);
     ~Workbench() override;
 
-    // 组合根启动：建根容器 → registerWorkbenchServices → 贡献阶段 → 外部扩展登记 →
-    // 扩展服务 initialize → build → 生命周期阶段 → restore。只启动一次，重复调用为空操作。
-    // 对位 vs/workbench/browser/workbench.ts 的 Workbench.startup()。
+    // 组合根启动：建根容器 → registerWorkbenchServices（仅自建容器时）→ 贡献阶段 →
+    // 外部扩展登记 → 扩展服务 initialize → build → 生命周期阶段 → restore。
+    // 只启动一次，重复调用为空操作。对位 vs/workbench/browser/workbench.ts 的 Workbench.startup()。
     void startup();
 
     // 首次显示窗口（对位 VSCode 打开窗口的那一刻）：没有几何快照的首次启动整窗最大化，

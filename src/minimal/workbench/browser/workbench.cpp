@@ -238,13 +238,15 @@ public:
 } // namespace
 
 Workbench::Workbench(const product::IProductConfiguration &spec, const QString &settingsPath,
-                     const QString &extensionsDir, QWidget *parent)
+                     const QString &extensionsDir, QWidget *parent,
+                     std::shared_ptr<instantiation::ServiceCollection> serviceCollection)
     : SARibbonMainWindow(parent,
                          // UseRibbonFrame    = 无边框（framelesshelper 接管拖拽/缩放/贴边，
                          //                     并由 SARibbon 自绘窗口按钮）
                          // UseRibbonMenuBar = 用 ribbon 条取代系统菜单栏
                          SARibbonMainWindowStyleFlag::UseRibbonFrame | SARibbonMainWindowStyleFlag::UseRibbonMenuBar),
-      m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir)
+      m_spec(spec), m_settingsPath(settingsPath), m_extensionsDir(extensionsDir),
+      m_serviceCollection(std::move(serviceCollection))
 {
     initSaribbonResources();
 
@@ -315,14 +317,17 @@ void Workbench::startup()
         return;
     m_started = true;
 
-    // 0) 对位基准 startup() → initServices()：服务由全局 descriptor 表登记，
-    //    容器按 descriptor 建实例并负责 dispose（`new InstantiationService(serviceCollection, true)`）。
-    registerWorkbenchServices();
-
-    m_serviceCollection = std::make_shared<instantiation::ServiceCollection>();
+    // 0) 服务容器：对位基准 `Workbench.startup()` 之前的 initServices()。容器归属见构造注释——
+    //    外层 bootstrap 已建好（全局 descriptor 已登记）时这里不再重复登记；直接构造 Workbench
+    //    的旧路径（单测/嵌入）仍由本类自建，行为与之前一致。
+    if (!m_serviceCollection)
+    {
+        registerWorkbenchServices();
+        m_serviceCollection = std::make_shared<instantiation::ServiceCollection>();
+        for (const auto &d : instantiation::getSingletonServiceDescriptors())
+            d.insert(*m_serviceCollection);
+    }
     instantiation::ServiceCollection &collection = *m_serviceCollection;
-    for (const auto &d : instantiation::getSingletonServiceDescriptors())
-        d.insert(collection);
 
     // 入口级覆盖：环境/工作区带产品与路径参数（基准由 desktop 侧 set 进 collection）。
     const QString settingsDir = m_settingsPath.isEmpty() ? QString() : QFileInfo(m_settingsPath).absolutePath();
