@@ -1,10 +1,10 @@
-// Linux 拖拽贴边分屏：标题栏可拖区命中判定纯函数（windowDragHitTest.h）。
+// Linux 拖拽贴边分屏：标题栏可拖区命中判定纯函数（parts/titlebar/titlebarPart.h）。
 // 口径对位 saribbon Windows nativeEvent 的 HTCAPTION 判定，差异：
 //   - 最大化允许命中（系统拖动最大化窗口 = 拖拽还原，WM 标准行为）；
 //   - 全屏不命中。
 // 交互控件（系统按钮组/快速访问栏/tab 栏/应用按钮/标题图标）排除在外。
 
-#include "workbench/browser/windowDragHitTest.h"
+#include "workbench/browser/parts/titlebar/titlebarPart.h"
 
 #include "doctest_compat.h"
 

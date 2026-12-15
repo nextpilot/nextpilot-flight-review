@@ -13,12 +13,12 @@
 #include "workbench/services/themes/browser/workbenchThemeService.h"
 #include "workbench/services/views/common/viewsService.h"
 #include "workbench.h"
-#include "workbench/browser/windowResizeHitTest.h"
+#include "workbench/browser/layout.h"
 #ifdef Q_OS_LINUX
-#include "workbench/browser/windowDragHitTest.h"
+#include "workbench/browser/parts/titlebar/titlebarPart.h"
 #include <QWindow>
 #endif
-#include "workbench/browser/windowBorder.h"
+
 #include "workbench/browser/parts/dialogs/dialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/services/dialogs/common/dialogService.h"
@@ -3300,7 +3300,7 @@ void Workbench::rebuildKeybindingActions()
 
 #ifdef Q_OS_LINUX
 // Linux 拖拽贴边分屏：按下点是否属于标题栏可拖区（排除交互控件，口径见
-// windowDragHitTest.h 头注）。返回 true 时事件被吞、交给 startSystemMove。
+// titlebarPart.h 的 hitTitleBarDragRegion 头注）。返回 true 时事件被吞、交给 startSystemMove。
 bool Workbench::isTitleBarDragTarget(const QPoint &globalPos) const
 {
     const QWidget *candidates[] = {
@@ -3515,7 +3515,7 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
 // 本仓 Qt frameless 没有 DWM/原生窗口描边，浅色主题下整窗白色与桌面背景融合；
 // 布局已在构造时 contentsMargins 内缩 1px，这里沿外沿画 1px 线即可露出不被子件盖住。
 // 取色判定（fullscreen 排除 / 激活-失焦两 token / inactive 缺省回退 active）在
-// windowBorder.h 纯函数，配单测；颜色本体 token 登记在 miscColors.cpp。
+// layout.h 纯函数，配单测；颜色本体 token 登记在 miscColors.cpp。
 void Workbench::paintEvent(QPaintEvent *event)
 {
     SARibbonMainWindow::paintEvent(event);

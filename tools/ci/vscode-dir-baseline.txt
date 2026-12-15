@@ -9,7 +9,7 @@
 #   2. 在 docs/design/vscode-alignment.md §19 写清承载差异原因与归位条件；
 #   3. 归位完成后立刻删行——守卫会把不再命中的条目报成「基线过期」WARN，不许留假豁免。
 #
-# 现状：33 条（目录 5 + 文件 28），全部是 1:1 审计查出的存量。按三类排：
+# 现状：30 条（目录 5 + 文件 25），全部是 1:1 审计查出的存量。按三类排：
 #   A 类 8 条  层级/命名错位——基准有明确对位物，但按内容核对均属承载差异/跨层重构，
 #             不宜机械归位（逐条理由见下方注释）；A5(PR!531) 归位 dialogs/watermark、
 #             A6(PR!534) 归位 textmodel/history/documentSymbols/outlineModel/languageService/
@@ -53,8 +53,8 @@
 #             settingsSearchQuery 并入 contrib/preferences/browser/settingsTreeModels.h（基准
 #             settingsTreeModels.ts:1248-1330 的 IParsedQuery/parseQuery 与该文件同处）；
 #             settingsCommands 并入 contrib/preferences/browser/preferences.contribution.h（基准
-#             preferences.contribution.ts:260-406 的命令族注册面）。本表这 3 条删除（B 类 25 → 22）。
-#   B 类 22 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
+#             preferences.contribution.ts:260-406 的命令族注册面）。本表这 3 条删除（B 类 25 → 22）。`r`n#             A26(本批) workbench/browser 窗口三件按基准并回承载件（一批 3 条）：`r`n#             windowBorder（windowBorderColor 取色判定）→ workbench/browser/layout.{h,cpp}`r`n#             （基准同文件 layout.ts:780 updateWindowBorder 的判定在此，非独立文件）；`r`n#             windowDragHitTest（hitTitleBarDragRegion 标题栏可拖区命中）→`r`n#             workbench/browser/parts/titlebar/titlebarPart.h（基准 dragRegion 归属 titlebarPart.ts:261`r`n#             的 BrowserTitlebarPart）；windowResizeHitTest（ResizeEdge hitTestResizeBorder）→`r`n#             layout.h（基准窗口 resize 由 OS 原生 frame 承担、无 JS 命中函数，Qt frameless 自算，`r`n#             落窗口几何面）。本表这 3 条删除（B 类 22 → 19）。
+#   B 类 19 条 承载差异——VSCode 有对位概念，但 C++/Qt 侧形态不同，归位需重构；
 #   C 类 3 条  产品自有——VSCode 没有对应概念，保留位置即可，不再逐轮重议。
 # 注释里的基准路径都已对着清单核过，不是「大概是这里」。
 
@@ -91,12 +91,6 @@ dir  src/minimal/workbench/common/views
 
 # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
 
-# workbench/browser：窗口边框/拖拽/缩放命中测试，基准没有独立文件——这些行为写在
-# parts/titlebar/titlebarPart.ts 里，靠 DOM 命中测试；Qt 侧无 DOM，按无头命中拆成三个类，
-# 硬造一个同名空壳只会制造新漂移，待 titlebarPart 对位落位时再评估合并。
-file src/minimal/workbench/browser/windowBorder
-file src/minimal/workbench/browser/windowDragHitTest
-file src/minimal/workbench/browser/windowResizeHitTest
 
 # base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
 # （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），

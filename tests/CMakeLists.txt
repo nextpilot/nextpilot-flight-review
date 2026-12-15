@@ -35,14 +35,14 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 # 放公共区：quickinput 属壳平台层，workbench-only 与 full 两种配置都要覆盖。
 # IL2LR5：无边框窗口四边/四角 resize 命中纯函数单测（跨平台、offscreen 稳定）。
 add_executable(ps_test_window_resize test_window_resize.cpp)
-target_include_directories(ps_test_window_resize PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_test_window_resize PRIVATE ps_test_main Qt6::Core)
+target_include_directories(ps_test_window_resize PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal ${CMAKE_SOURCE_DIR}/src/minimal/platform/product/common)
+target_link_libraries(ps_test_window_resize PRIVATE ps_test_main Qt6::Core Qt6::Gui)
 set_target_properties(ps_test_window_resize PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_resize TEST_PREFIX "window_resize." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # [B4c] 无边框窗口 1px 外沿描边取色纯函数单测（fullscreen 排除 / 激活-失焦两色 / 回退）。
 add_executable(ps_test_window_border test_window_border.cpp)
-target_include_directories(ps_test_window_border PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_include_directories(ps_test_window_border PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal ${CMAKE_SOURCE_DIR}/src/minimal/platform/product/common)
 target_link_libraries(ps_test_window_border PRIVATE ps_test_main Qt6::Core Qt6::Gui)
 set_target_properties(ps_test_window_border PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_border TEST_PREFIX "window_border." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

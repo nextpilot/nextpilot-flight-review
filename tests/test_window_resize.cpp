@@ -5,7 +5,7 @@
 // 坐标约定：screenPos 与 windowRect 同为屏幕物理坐标；windowRect 用 Win32 RECT
 // 语义构造（QRect(left, top, right-left, bottom-top)，即 right/bottom 为外缘+1）。
 
-#include "workbench/browser/windowResizeHitTest.h"
+#include "workbench/browser/layout.h"
 
 #include "doctest_compat.h"
 

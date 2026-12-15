@@ -376,7 +376,7 @@ private:
 
     // [B4c] 无边框窗口 1px 外沿描边：浅色主题下整窗与周围白背景融合，窗口范围分辨不出。
     // 基准 layout.ts updateWindowBorder：fullscreen 不画；激活用 window.activeBorder、
-    // 失焦用 window.inactiveBorder（missing 回退 active）。取色判定纯函数在 windowBorder.h。
+    // 失焦用 window.inactiveBorder（missing 回退 active）。取色判定纯函数在 layout.h。
     void paintEvent(QPaintEvent *event) override;
     // 激活/失焦切换时重绘，让描边按两 token 换色（基准 active/inactive container class）。
     void changeEvent(QEvent *event) override;
