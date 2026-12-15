@@ -13,6 +13,7 @@ set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens
 set(_editor_sticky_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/stickyScroll/browser)
 set(_editor_find_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/find/browser)
 set(_editor_zonewidget_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/zoneWidget/browser)
+set(_editor_peekview_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/peekView/browser)
 # 装配件（对位 VSCode editor/browser/widget/codeEditor/codeEditorContributions.ts）：
 set(_editor_codeeditor_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/widget/codeEditor)
 
@@ -31,6 +32,8 @@ add_library(ps_editor_scintilla OBJECT
     ${_editor_find_dir}/findController.h
     ${_editor_zonewidget_dir}/zoneWidget.cpp
     ${_editor_zonewidget_dir}/zoneWidget.h
+    ${_editor_peekview_dir}/peekView.cpp
+    ${_editor_peekview_dir}/peekView.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
     ${_scintilla_widget_dir}/ScintillaMinimap.h
     ${_editor_sticky_dir}/stickyScrollWidget.cpp

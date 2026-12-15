@@ -64,9 +64,11 @@ struct IOptions
     std::optional<bool> showInHiddenAreas; // :32（不承载，见头注 9）
 };
 
-// 对位 :35 `export interface IStyles`。
+// 对位 :35 `export interface IStyles`。虚析构使类型多态（TS 结构化子类型下派生样式
+// IPeekViewStyles 可直接传入；C++ dynamic_cast 回读需要，见 peekView.h 头注 5）。
 struct IStyles
 {
+    virtual ~IStyles() = default;
     std::optional<QColor> frameColor; // :36（Color | string | null → optional<QColor>）
     std::optional<QColor> arrowColor; // :37
 };
@@ -143,9 +145,11 @@ public:
     ZoneWidget(scintillaeditor::ScintillaEditorWidget *editor, const IOptions &options = IOptions());
     ~ZoneWidget() override;
 
-    void dispose();                    // 对位 :233 dispose
+    // dispose/style/applyStyles 声明为 virtual（TS 方法默认虚；peekView.ts 的 PeekViewWidget
+    // 对三者均有 override，C++ 需显式虚才能多态——语义与基准一致，非行为变更）。
+    virtual void dispose();            // 对位 :233 dispose
     void create();                     // 对位 :255 create
-    void style(const IStyles &styles); // 对位 :276 style
+    virtual void style(const IStyles &styles); // 对位 :276 style
     // 对位 :328 `get position(): Position | undefined` → optional<Position>。
     std::optional<core::Position> position() const;
     bool hasFocus() const;                                                                     // 对位 :338
@@ -172,7 +176,7 @@ protected:
     int getWidth() const;
     int getLeft() const;
 
-    void applyStyles();                   // 对位 :286 _applyStyles（protected）
+    virtual void applyStyles();           // 对位 :286 _applyStyles（protected；TS 默认虚，显式化）
     int viewZoneTop() const;              // 对位 :297 _onViewZoneTop 的取值面
     int viewZoneHeight() const;           // 对位 :302 _onViewZoneHeight 的取值面
     int decoratingElementsHeight() const; // 对位 :380 _decoratingElementsHeight

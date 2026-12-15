@@ -426,6 +426,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_zone_widget PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_zone_widget TEST_PREFIX "editor.zoneWidget." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E1 peekView：头部 title/meta/body 契约、IPeekViewService 互斥、peekView.* 色表。
+    add_executable(ps_test_editor_peek_view test_editor_peek_view.cpp)
+    target_link_libraries(ps_test_editor_peek_view PRIVATE ps_test_main
+        ps_editor_scintilla ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_peek_view PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_peek_view TEST_PREFIX "editor.peekView." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # Scintilla minimap：editor.minimap.size 三档（proportional / fill / fit）的可见行为回归。
     add_executable(ps_test_scintilla_minimap test_scintilla_minimap.cpp)
     target_link_libraries(ps_test_scintilla_minimap PRIVATE ps_test_main

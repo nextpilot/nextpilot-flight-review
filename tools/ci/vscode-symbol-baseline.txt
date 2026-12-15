@@ -78,3 +78,6 @@ class RibbonMenuItem
 class SettingsEditorWidget
 class ToggleActivityBarVisibilityAction
 class WorkspaceSearchResultProvider
+# peekView：基准 :37 registerSingleton(IPeekViewService, class implements IPeekViewService, ...)
+# 的实现类是匿名类（TS 无需命名）；C++ 实现类必须具名 → PeekViewService（承载差异）。
+class PeekViewService
