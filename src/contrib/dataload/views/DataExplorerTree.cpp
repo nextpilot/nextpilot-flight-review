@@ -13,7 +13,7 @@
 #include "ParserCatalog.h"
 #include "Source.h"
 #include "platform/commands/common/commands.h"
-#include "platform/contextview/common/contextView.h" // IContextMenuService（统一右键菜单）
+#include "platform/contextview/browser/contextView.h" // IContextMenuService（统一右键菜单）
 #include "base/common/actions.h"                     // base::IAction / SubmenuAction
 #include "platform/theme/common/themeService.h"
 #include "platform/dialogs/common/dialogs.h"

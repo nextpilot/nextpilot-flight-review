@@ -7,7 +7,7 @@
 
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/commands/common/commands.h"
-#include "platform/contextview/common/contextView.h" // Extensions::ContextMenuService
+#include "platform/contextview/browser/contextView.h" // Extensions::ContextMenuService
 #include "workbench/common/views.h"
 #include "workbench/common/contributions.h"
 #include "workbench/services/editor/common/editorService.h"

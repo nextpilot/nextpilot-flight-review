@@ -6,7 +6,7 @@
 // 服务注入 IMenuService + ContextKeyService，对 IContextMenuMenuDelegate 做 menuId→actions 变换
 // （对位基准 contextMenuService.ts:81 ContextMenuMenuDelegate.transform）。
 
-#include "platform/contextview/common/contextView.h"
+#include "platform/contextview/browser/contextView.h"
 
 #include <QCloseEvent>
 #include <QKeyEvent>

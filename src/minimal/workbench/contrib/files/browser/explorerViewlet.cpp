@@ -11,7 +11,7 @@
 // 右键菜单宿主 + menuId 渲染（explorer/context）。
 #include "platform/actions/common/actions.h" // MenuId（基准 actions.ts 同文件）
 #include "platform/contextkey/browser/contextKeyService.h"
-#include "platform/contextview/common/contextView.h" // IContextMenuMenuDelegate
+#include "platform/contextview/browser/contextView.h" // IContextMenuMenuDelegate
 #include "platform/contextview/browser/contextMenuService.h"
 
 #include "workbench/services/themes/browser/workbenchThemeService.h"

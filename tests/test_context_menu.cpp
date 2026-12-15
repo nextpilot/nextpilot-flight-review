@@ -6,7 +6,7 @@
 #include "platform/actions/common/menusExtensionPoint.h"
 #include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextview/browser/contextMenuService.h"
-#include "platform/contextview/common/contextView.h"
+#include "platform/contextview/browser/contextView.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "workbench/contrib/files/browser/fileActions.contribution.h"
 

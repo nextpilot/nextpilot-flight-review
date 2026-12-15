@@ -2,7 +2,7 @@
 
 #include <QString>
 #include "platform/instantiation/common/instantiation.h"
-#include "platform/log/common/fileLogger.h"
+#include "platform/log/common/fileLog.h"
 #include "base/common/lifecycle.h"
 #include <QStringList>
 #include <QVector>

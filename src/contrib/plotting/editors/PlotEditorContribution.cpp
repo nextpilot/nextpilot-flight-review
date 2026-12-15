@@ -5,7 +5,7 @@
 #include "commands/PlotCommands.h"
 
 #include "platform/actions/common/actions.h"
-#include "platform/contextview/common/contextView.h" // IContextMenuDelegate / Extensions::ContextMenuService
+#include "platform/contextview/browser/contextView.h" // IContextMenuDelegate / Extensions::ContextMenuService
 #include "platform/commands/common/commands.h"
 #include "platform/theme/common/colorUtils.h"
 #include "platform/theme/common/themeService.h"

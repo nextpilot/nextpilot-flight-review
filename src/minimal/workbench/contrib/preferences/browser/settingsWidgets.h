@@ -41,7 +41,7 @@
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
 #include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
-#include "workbench/contrib/preferences/browser/settingsTreeModel.h"
+#include "workbench/contrib/preferences/browser/settingsTreeModels.h"
 
 #include <QHash>
 #include <QJsonValue>

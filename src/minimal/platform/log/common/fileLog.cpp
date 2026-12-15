@@ -1,4 +1,4 @@
-#include "log/common/fileLogger.h"
+#include "log/common/fileLog.h"
 
 #include <QDir>
 #include <QFile>

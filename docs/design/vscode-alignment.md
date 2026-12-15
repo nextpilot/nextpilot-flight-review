@@ -571,24 +571,31 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 62 条（目录 9 + 文件 54），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 51 条（A5 归位 dialogs/watermark 2 条、A6 归位 11 条后的存量），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
 
-### 19.3 存量台账（62 条）
+### 19.3 存量台账（51 条）
 
 **`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
-| A 层级/命名错位 | 25   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
+| A 层级/命名错位 | 11   | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
 | B 承载差异      | 37   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
-A 类里已经能直接落地的几组（先做，不碰逻辑）：
+（11 + 37 + 3 = 51，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条再减 A6 归位 11 条。）
 
-- `workbench/browser/`：`dialogs` → `parts/dialogs`、`watermarkView` → `editorGroupWatermark` 已在 A5 归位；`resources` → `media` 已在 A4 归位。该子树 A 类清零。
-- `workbench/services/`：`textmodel` → `textmodelResolver`、`history/common` → `history/browser`、`extensionContributions` → `extensions`。
-- `editor/`：`browser/contrib` → `contrib`、`common/documentSymbols` 与 `common/outlineModel` → `contrib/documentSymbols/browser`、`common/languageService` → `common/services`。
-- `platform/`：`contextview/common` → `contextview/browser`、`menusExtensionPoint` → `workbench/services/actions/common`、`preferencesValidation` → `workbench/services/preferences/common`。
+A 类保留项（按内容判定不是机械归位，不硬改）：
+
+- `workbench/browser/`：dialogs/watermark 已在 A5（PR !531）归位、`resources` → `media` 已在 A4 归位；该子树 A 类清零。
+- `workbench/services/extensionContributions`：内容对位 `platform/extensions/common/extensions.ts` 的 `IExtensionContributions` 家族，因声明层耦合 Ribbon 承载类型（editor/workbench 层）搬到 platform 会跨层倒挂，保留在 workbench；按文件名搬到 `services/extensions/common/extensions` 是对位 `extensionService.ts` 的另一物，属假归位。
+- `editor/browser/contrib`：内容只有 Scintilla 承载（基准无对位物），移到 `editor/contrib` 后 scintilla 仍是漂移，不构成归位。
+- `editor/common/codeLensModel`：纯逻辑契约层，与 `editor/common/symbols` 拆分类同属承载拆分，保留 common 层。
+- `platform/actions/menusExtensionPoint`、`platform/configuration/preferencesValidation`：内容对位 workbench 层基准，但归属 `ps_actions`(L3)/`ps_configuration` 契约 target，移动需拆 target 并改架构契约层号，属跨层重构。
+- `platform/quickinput/quickPick`、`platform/theme/colors/workbenchColors`：内容分别对位 `quickInput.ts:524 QuickPick`、`workbench/common/theme.ts`，基准无同名独立文件，属承载差异。
+- `workbench/common/{contributions,views}`：源码已对位基准单文件，两个子目录只是 CMake target 容器（`ps_contributions`/`ps_views`），删目录会打乱构建，属构建拆分。
+
+A6 归位结果（本批，按"语义对位 + 注释基准路径核对"口径）：归位 11 条——`textmodel/common` → `textmodelResolver/common`（含 dir）、`history/common` → `history/browser`、`editor/common/{documentSymbols,outlineModel}` → `editor/contrib/documentSymbols/browser`、`editor/common/languageService` → `editor/common/services`、`platform/contextview/{common→browser}/contextView`（含 dir）、`platform/log/fileLogger` → `fileLog`、`workbench/contrib/preferences/settingsTreeModel` → `settingsTreeModels`。归位前逐条核对内容语义与注释基准路径，修正 6 处过期注释：textmodelResolver 路径、codeLensModel 行号、fileLogger 行号、settingsTreeModel 对位物（实为 settingsTreeModels.ts:604）、quickPick 对位物（实为 quickInput.ts:524）、languageService 双基准确认。合并 A5 后基线降至 51 条。
 
 A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——VSCode 由 CSS 着色、基准无此渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 

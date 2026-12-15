@@ -39,7 +39,7 @@ namespace {
 using nextpilot::plotscope::workbench::IConfigurationPropertySchema;
 namespace wb = nextpilot::plotscope::workbench;
 
-// 显示名由账本层 settingsTreeModel.h 的 displayNameForRow 统一生成（对位 VSCode
+// 显示名由账本层 settingsTreeModels.h 的 displayNameForRow 统一生成（对位 VSCode
 // setting-item label 的 "组: 可读名"），此处不再重复定义。
 // 行标题：VSCode 的已修改标记是标题左侧竖线（CSS .is-configured .setting-item-modified-indicator），
 // 由行容器的样式承载，不再往标题文字里塞 "●"。

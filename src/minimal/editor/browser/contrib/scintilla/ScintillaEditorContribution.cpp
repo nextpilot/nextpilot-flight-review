@@ -5,7 +5,7 @@
 #include "platform/actions/common/actions.h" // MenuId::editorContext
 #include "platform/commands/common/commands.h"
 #include "platform/contextkey/browser/contextKeyService.h"
-#include "platform/contextview/common/contextView.h" // IContextMenuMenuDelegate / Extensions::ContextMenuService
+#include "platform/contextview/browser/contextView.h" // IContextMenuMenuDelegate / Extensions::ContextMenuService
 #include "platform/configuration/common/configurationService.h"
 #include "platform/files/common/files.h"
 #include "platform/quickinput/common/quickInput.h" // 面包屑 useQuickPick → quickAccess

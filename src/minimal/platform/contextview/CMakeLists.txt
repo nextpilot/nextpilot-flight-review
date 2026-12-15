@@ -1,7 +1,7 @@
 # ps_contextview（VSCode platform/contextview 对位）：右键菜单宿主契约 + QMenu 弹出实现。
 # 基准 browser/contextMenuService.ts + contextView.ts；只做弹出与命令反射，不裁决业务。
 add_library(ps_contextview STATIC
-    common/contextView.h
+    browser/contextView.h
     browser/contextMenuService.h
     browser/contextMenuService.cpp
 )

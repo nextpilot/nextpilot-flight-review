@@ -16,7 +16,7 @@
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/commands/common/commands.h"
 #include "platform/contextkey/browser/contextKeyService.h"
-#include "platform/contextview/common/contextView.h"
+#include "platform/contextview/browser/contextView.h"
 #include "platform/files/common/files.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/theme/common/themeService.h"
