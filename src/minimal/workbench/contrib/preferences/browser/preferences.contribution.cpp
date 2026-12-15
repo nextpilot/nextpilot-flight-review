@@ -4,9 +4,8 @@
 
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
-#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
+#include "workbench/services/preferences/common/preferencesEditorInput.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
-#include "workbench/contrib/preferences/browser/settingsCommands.h"
 #include "base/common/errors.h"
 #include "workbench/common/contributions.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"

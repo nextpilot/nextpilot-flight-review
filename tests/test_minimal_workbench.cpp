@@ -10,7 +10,7 @@
 #include "platform/configuration/common/configurationService.h"
 #include "platform/configuration/common/configurationRegistry.h" // E9：ConfigurationScope 7 值契约
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
-#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
+#include "workbench/services/preferences/common/preferencesEditorInput.h"
 #include "base/common/fuzzyScorer.h"
 #include "workbench/common/views.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"

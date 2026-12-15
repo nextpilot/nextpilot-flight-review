@@ -39,8 +39,7 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "workbench/common/editor/editorInput.h"
-#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
-#include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
+#include "workbench/services/preferences/common/preferencesEditorInput.h"
 #include "workbench/contrib/preferences/browser/settingsTreeModels.h"
 
 #include <QHash>
@@ -137,7 +136,7 @@ private:
     };
 
     // 搜索查询解析结果，对位 VSCode settingsTreeModels.ts 的 IParsedQuery。
-    // 解析逻辑抽到纯逻辑层 settingsSearchQuery.h（可 headless 单测）；此处用别名承接。
+    // 解析逻辑在 settingsTreeModels.h（对位基准同文件 parseQuery，可 headless 单测）；此处用别名承接。
     using ParsedQuery = ParsedSettingsQuery;
     static ParsedQuery parseSearchQuery(const QString &raw);
     void buildToc(); // 构建分层目录树（全部 → 配置组 → category）

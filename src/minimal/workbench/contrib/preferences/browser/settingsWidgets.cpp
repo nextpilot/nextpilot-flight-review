@@ -5,7 +5,7 @@
 
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 
-#include "platform/configuration/common/configurationRegistry.h" // parseScope / storageLayerFor
+#include "platform/configuration/common/configurationRegistry.h"         // parseScope / storageLayerFor
 #include "workbench/services/preferences/common/preferencesValidation.h" // PreferenceValidator（A 校验）
 
 #include <QApplication>
@@ -90,7 +90,7 @@ bool hasOverrideElsewhere(IConfigurationService *svc, const QString &key, Config
 
 SettingsEditorWidget::ParsedQuery SettingsEditorWidget::parseSearchQuery(const QString &raw)
 {
-    // 委托纯逻辑层（settingsSearchQuery.h）：逐字对位 VSCode parseQuery 五前缀正则 +
+    // 委托 settingsTreeModels.h 的 parseSettingsQuery：逐字对位 VSCode parseQuery 五前缀正则 +
     // 引号包裹 + 逗号分隔 + @modified。UI 与逻辑共用同一实现，逻辑层可 headless 单测。
     return parseSettingsQuery(raw);
 }

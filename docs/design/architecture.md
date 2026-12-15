@@ -737,7 +737,7 @@ Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过
   先查 EditorPane 面再回退 customEditor 面（对位基准把 EditorPane 与 customEditor 分开，
   md 预览等仍走 customEditor，两套契约并存各自迁移另立项）。这是工作台内对设置页的
   唯一身份特判点（按 viewType 命中 EditorPane 面），其余编辑器无 id 特判。
-- **独立输入类** `SettingsEditor2Input`（`contrib/preferences/browser/settingsEditor2Input.h`，对位基准
+- **独立输入类** `SettingsEditor2Input`（`services/preferences/common/preferencesEditorInput.h`，对位基准
   `preferencesEditorInput.ts:21-64`）：`SettingsEditor2Input : EditorInput`，typeId
   `workbench.input.settings2`、合成资源 `vscode-settings:settingseditor`、name `Settings`，
   构造时经注入的 IConfigurationService 建立**真实** `Settings2EditorModel`（对位基准

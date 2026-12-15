@@ -40,13 +40,13 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 [W53 对位表](../docs/design/vscode-alignment.md)）；W53 按 A–I 九项 1:1 对齐后清单：
 
 - `minimal/workbench/contrib/preferences/browser/`：
-  `preferences.contribution.{h,cpp}`（命令族 + EditorPane 注册）、
+  `preferences.contribution.{h,cpp}`（命令族 id/target 解析 + EditorPane 注册）、
   `settingsEditor2.{h,cpp}`（EditorPane 身份 + viewState）、
-  `settingsEditor2Input.h`（独立输入类，对位 `SettingsEditor2Input`）、
   `settingsWidgets.{h,cpp}`（校验/搜索/TOC/虚拟化渲染/默认值）、
-  `settingsCommands.h`（命令族纯逻辑）、
-  `settingsSearchQuery.h`（检索语法 tokenizer）、
   `settingsTreeModel.h`（虚拟化数据账本）。
+- `minimal/workbench/services/preferences/common/preferencesEditorInput.h`：设置页独立输入类
+  （对位 `preferencesEditorInput.ts` 的 `SettingsEditor2Input`）；`preferencesModels.h`：设置页数据模型
+  `Settings2EditorModel`（对位 `preferencesModels.ts`）。
 - `minimal/workbench/services/preferences/common/preferencesValidation.{h,cpp}`：值校验器
   （string pattern / number 区间 / enum / 类型，对位基准 createValidator；命名空间 `workbench`）。
 - `minimal/workbench/browser/editor.{h,cpp}`：`IEditorPaneRegistry` / `EditorPaneDescriptor`

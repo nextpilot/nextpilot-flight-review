@@ -1,7 +1,7 @@
 // W53 组4-G：EditorPane 注册表契约验收（headless）。
 // 对位 VSCode 1.148.0 vs/workbench/browser/editor.ts:89-153 EditorPaneRegistry。
 #include "workbench/browser/editor.h"
-#include "workbench/contrib/preferences/browser/settingsEditor2Input.h"
+#include "workbench/services/preferences/common/preferencesEditorInput.h"
 
 #include "doctest_compat.h"
 

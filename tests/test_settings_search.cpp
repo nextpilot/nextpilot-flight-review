@@ -1,6 +1,6 @@
 // W53 组1-B：设置搜索语法解析契约验收（对位 VSCode settingsTreeModels.ts parseQuery）。
 // 纯逻辑 header-only，自检式 doctest，headless 可跑。
-#include "workbench/contrib/preferences/browser/settingsSearchQuery.h"
+#include "workbench/contrib/preferences/browser/settingsTreeModels.h"
 
 #include <QString>
 
