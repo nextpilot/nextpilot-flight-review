@@ -1,5 +1,4 @@
 #include "explorerFileContrib.h"
-#include "explorerModel.h"
 #include "explorerIndentGuides.h"
 #include "explorerViewlet.h"
 #include "product.h"
@@ -15,11 +14,13 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "platform/configuration/common/configurationService.h"
 
+#include <QAbstractProxyModel>
 #include <QApplication>
 #include <QStandardItemModel>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileSystemModel>
 #include <QLabel>
 #include <QShortcut>
 #include <QSignalSpy>
@@ -347,19 +348,32 @@ TEST_CASE("test file explorer")
 
     auto *tree = workbench->findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
     CHECK(tree != nullptr);
-    // E2 起底层为自研 ExplorerModel（QAbstractItemModel：排除表过滤 + 懒加载，
-    // QFileSystemModel+QSFPM 组合在 Qt 6.8.3 有过滤场景下持久索引越界崩溃）：
-    // rootPath 经模型读回，rowCount/fetchMore 走模型 index（根层为 invalid rootIndex）。
+    // A3 起 tree 挂 FileIconProxyModel（QIdentityProxyModel），底层才是 QFileSystemModel：
+    // rootPath 取 sourceModel，rowCount/fetchMore 走 view 的 proxy index（rootIndex 已是 proxy index）。
     QAbstractItemModel *viewModel = tree ? tree->model() : nullptr;
-    auto *model =
-        viewModel ? qobject_cast<nextpilot::plotscope::workbench::files::ExplorerModel *>(viewModel) : nullptr;
+    QFileSystemModel *model = qobject_cast<QFileSystemModel *>(viewModel);
+    if (!model && viewModel)
+    {
+        auto *proxy = qobject_cast<QAbstractProxyModel *>(viewModel);
+        if (proxy)
+            model = qobject_cast<QFileSystemModel *>(proxy->sourceModel());
+    }
     CHECK(model != nullptr);
     CHECK(viewModel != nullptr);
     if (model && viewModel)
     {
         CHECK(model->rootPath() == dir.path());
         const QModelIndex root = tree->rootIndex();
-        // 根层在 buildTree 同步加载（fetchMore 对本地目录同步 readdir），无需事件循环等待。
+        // QFileSystemModel 异步填充目录：Windows CI 上转一次事件循环不够，
+        // rowCount 仍可能是 0。按 test_gui 的宽限期写法等到有子项，超时仍走原断言。
+        QElapsedTimer waiter;
+        waiter.start();
+        while (waiter.elapsed() < 2000 && viewModel->rowCount(root) < 1)
+        {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+            while (viewModel->canFetchMore(root))
+                viewModel->fetchMore(root);
+        }
         CHECK(viewModel->rowCount(root) >= 1);
     }
 
@@ -661,7 +675,7 @@ TEST_CASE("explorer indentGuides hover screenshots")
     QAbstractItemModel *viewModel = tree->model();
     REQUIRE(viewModel != nullptr);
 
-    // 懒加载树：多轮 expandAll + 事件循环，直到三层都可见。
+    // QFileSystemModel 懒加载：多轮 expandAll + 事件循环，直到三层都可见。
     const QModelIndex root = tree->rootIndex();
     for (int round = 0; round < 6; ++round)
     {

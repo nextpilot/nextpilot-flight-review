@@ -133,9 +133,7 @@ add_library(ps_workbench_browser OBJECT
     ../contrib/files/browser/copyRelativePath.h
     ../contrib/files/browser/trashFile.cpp
     ../contrib/files/browser/trashFile.h
-    # --- E2：自研文件树模型（对位 explorerModel.ts）+ files.contribution.h 默认排除表 ---
-    ../contrib/files/browser/explorerModel.cpp
-    ../contrib/files/browser/explorerModel.h
+    # --- E2/E2-R1：files.contribution.h 默认排除表（决策纯函数）---
     ../contrib/files/browser/files.contribution.h
     # --- files.autoSave 自动保存控制器（对位 files.contribution.ts auto save，F13）---
     ../contrib/files/browser/autoSaveController.cpp
