@@ -3,7 +3,7 @@
 #include "workbench/browser/editor.h" // W53-G：EditorPane 注册面（与 customEditor 分开）
 #include "parts/editor/editorPart.h"
 #include "workbench/browser/layout.h"
-#include "workbench/services/history/common/historyService.h"
+#include "workbench/services/history/browser/historyService.h"
 #include "workbench/services/themes/browser/workbenchThemeService.h"
 #include "platform/notification/common/notification.h"
 #include "platform/storage/common/storage.h"

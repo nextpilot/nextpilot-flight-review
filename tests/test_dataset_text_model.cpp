@@ -21,7 +21,7 @@
 #include "platform/instantiation/common/extensions.h"
 #include "platform/instantiation/common/instantiationService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
-#include "workbench/services/textmodel/common/textModelResolverService.h"
+#include "workbench/services/textmodelResolver/common/textModelResolverService.h"
 #include "workbench/workbench.common.main.h"
 
 using namespace nextpilot::plotscope;

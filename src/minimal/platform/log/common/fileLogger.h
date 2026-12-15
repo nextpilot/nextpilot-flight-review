@@ -1,6 +1,6 @@
 #pragma once
 
-// 对位 VSCode `vs/platform/log/common/log.ts:28 ILogger` 与 `fileLog.ts:13 FileLogger`。
+// 对位 VSCode `vs/platform/log/common/log.ts:28 ILogger` 与 `fileLog.ts:16 FileLogger`。
 //
 // 基准 `LogService`（logService.ts:10）是门面，内部持有一个 `ILogger` 并把 trace/debug/
 // info/warn/error/flush 全部转发给它；真正落盘的是 `FileLogger`（fileLog.ts）：消息先进

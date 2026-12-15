@@ -5,7 +5,7 @@
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "DatasetTextModelProvider.h"
-#include "workbench/services/textmodel/common/textModelResolverService.h"
+#include "workbench/services/textmodelResolver/common/textModelResolverService.h"
 #include "product.h"
 #include "workbench.h"
 #include "platform/actions/common/actions.h"

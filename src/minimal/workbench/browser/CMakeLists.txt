@@ -151,8 +151,8 @@ add_library(ps_workbench_browser OBJECT
     ../services/editor/browser/openWithEditorPicker.h
     # IHistoryService 导航历史（对位基准 workbench/services/history）：editorService 打开成功后
     # 经 notifyOpened 入栈，goBack/goForward 重开；与 editorService 同库避免跨库符号。
-    ../services/history/common/historyService.cpp
-    ../services/history/common/historyService.h
+    ../services/history/browser/historyService.cpp
+    ../services/history/browser/historyService.h
     # IWorkingCopyService / IWorkingCopyBackupService / Tracker 已下沉为独立 L3 服务库
     # ps_working_copy_service（见 services/workingCopy/CMakeLists.txt），本目标改为链接它：
     # L3 的 ps_editor_scintilla 也需调用同一服务，服务归位后避免 L3→L5 倒挂。

@@ -1,6 +1,6 @@
 #pragma once
 
-// 对位 VSCode workbench/services/textmodel/common/textModelResolverService.ts：
+// 对位 VSCode workbench/services/textmodelResolver/common/textModelResolverService.ts：
 // ITextModelService 的通用实现（TextModelResolverService）。
 //
 // 归属裁定（PM 授权）：本服务是 workbench 服务，实现与注册都归 minimal

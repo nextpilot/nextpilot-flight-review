@@ -2,7 +2,7 @@
 #include "platform/log/common/logService.h"
 #include "platform/markers/common/markerService.h"
 #include "workbench/services/search/common/searchService.h"
-#include "workbench/services/history/common/historyService.h"
+#include "workbench/services/history/browser/historyService.h"
 #include "workbench/services/workingCopy/common/workingCopyBackupService.h"
 #include "workbench/services/workingCopy/common/workingCopyService.h"
 #include "workbench/services/workingCopy/common/workingCopyBackupTracker.h"

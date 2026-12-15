@@ -223,7 +223,7 @@ add_subdirectory(minimal/platform/telemetry)
 add_subdirectory(minimal/workbench/services/configuration)
 add_subdirectory(minimal/workbench/services/notification)
 add_subdirectory(minimal/workbench/services/dialogs)
-add_subdirectory(minimal/workbench/services/textmodel)
+add_subdirectory(minimal/workbench/services/textmodelResolver)
 add_subdirectory(minimal/workbench/services/workingCopy)
 
 # B7 core 已消亡：类型全部迁入 libs/*，消费者直接链对应库。

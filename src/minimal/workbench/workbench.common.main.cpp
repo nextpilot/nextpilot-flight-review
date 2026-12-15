@@ -26,7 +26,7 @@
 // 编辑区 Cut/Copy/Paste 命令经此契约取剪贴板，不直接摸 QApplication::clipboard。
 #include "platform/clipboard/browser/clipboardService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
-#include "workbench/services/textmodel/common/textModelResolverService.h"
+#include "workbench/services/textmodelResolver/common/textModelResolverService.h"
 #include "editor/common/languageService.h"
 #include "workbench/services/output/common/output.h"
 #include "platform/notification/common/notification.h"

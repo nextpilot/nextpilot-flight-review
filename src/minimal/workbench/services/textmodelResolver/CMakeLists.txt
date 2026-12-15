@@ -1,5 +1,5 @@
 # ps_textmodel_resolver：ITextModelService 通用实现（对位基准
-# workbench/services/textmodel/common/textModelResolverService.ts）。
+# workbench/services/textmodelResolver/common/textModelResolverService.ts）。
 # 领域 contrib 只经 registerTextModelContentProvider 贡献 scheme provider，
 # 不得自注册 ITextModelService（注册在 workbench.common.main.cpp，Delayed）。
 add_library(ps_textmodel_resolver STATIC

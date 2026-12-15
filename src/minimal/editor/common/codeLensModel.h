@@ -8,8 +8,8 @@
 //     interface CodeLensList { lenses; dispose? }
 //     interface CodeLensProvider { onDidChange?; provideCodeLenses; resolveCodeLens? }
 //   src/vs/editor/common/languageFeatureRegistry.ts  LanguageFeatureRegistry<CodeLensProvider>
-//   src/vs/editor/contrib/codelens/browser/codelens.ts:36-95
-//     CodeLensModel + getCodeLensModel(registry, model, token)：按 provider rank 收集，
+//   src/vs/editor/contrib/codelens/browser/codelens.ts:23-96
+//     CodeLensModel(23) + getCodeLensModel(50, registry, model, token)：按 provider rank 收集，
 //     再按 lineNumber → provider-rank → column 排序。
 //   src/vs/editor/common/config/editorOptions.ts:6319  editor.codeLens（默认 true）。
 //

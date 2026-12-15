@@ -1,6 +1,7 @@
 #pragma once
 
-// quickPick.h —— 对位 VSCode src/vs/platform/quickinput/browser/quickPick.ts 的项模型与过滤。
+// quickPick.h —— 对位 VSCode src/vs/platform/quickinput/browser/quickInput.ts:524 的
+// QuickPick 类（基准 1.148.0 无独立 quickPick.ts，QuickPick 与 InputBox 同在 quickInput.ts）。
 // 本类实现 common/quickInput.h 的 IQuickPick 契约；UI 渲染交给 QuickInputController，
 // 过滤逻辑在本类内（可脱离 Qt 显示单测，对位基准 QuickPick 不直接持有 DOM）。
 
@@ -16,7 +17,7 @@ namespace nextpilot::plotscope::quickinput {
 
 class QuickInputController;
 
-// 对位基准 QuickPick（quickPick.ts）：items / value / active / selected 的语义载体。
+// 对位基准 QuickPick（quickInput.ts:524）：items / value / active / selected 的语义载体。
 // setXxx 写入后立即刷新 controller（若在显示），并 fire 对应事件。
 class QuickPick final : public IQuickPick
 {

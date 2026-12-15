@@ -9,7 +9,7 @@
 
 #include "doctest/doctest.h"
 
-#include "workbench/services/history/common/historyService.h"
+#include "workbench/services/history/browser/historyService.h"
 #include "workbench/services/search/common/searchService.h"
 #include "workbench/services/editor/common/editorService.h"
 

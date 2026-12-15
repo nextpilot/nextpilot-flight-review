@@ -1,8 +1,9 @@
 #pragma once
 
-// 对位 VSCode 1.148.0 settingsTree.ts:2677 SettingsTree（继承 WorkbenchObjectTree）的
-// 虚拟化行为：行数据（模型）与行控件（视口池）分离——数据行数随配置条目增长，
-// 而实例化的行控件数只随可见行数增长；渲染模板复用（renderTemplate/renderElement）。
+// 对位 VSCode 1.148.0 settingsTreeModels.ts:604 SettingsTreeModel 与其树元素
+// （SettingsTreeGroupElement:70 / SettingsTreeSettingElement:117）：行数据（模型）与行控件
+// （视口池）分离——数据行数随配置条目增长，而实例化的行控件数只随可见行数增长。
+// 虚拟化视图载体对位 settingsTree.ts:2677 SettingsTree（继承 WorkbenchObjectTree）。
 // 纯逻辑层（header-only），可 headless 单测。
 //
 // 形态差异（如实登记）：基准用 DOM 的 WorkbenchObjectTree + ITreeRenderer 做行模板复用；
