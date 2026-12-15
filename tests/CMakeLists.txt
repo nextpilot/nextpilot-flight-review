@@ -165,6 +165,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_cli_argv PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_cli_argv TEST_PREFIX "cli.argv.")
 
+    # ps_test_editor_core：editor common/core E0 组①纯数据结构 13 文件契约验收
+    # （对位基准 1.148.0 core 2d/ranges/misc/text + stringBuilder），纯 Qt Core headless。
+    add_executable(ps_test_editor_core test_editor_core.cpp)
+    target_include_directories(ps_test_editor_core PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core PRIVATE Qt6::Core ps_test_main)
+    set_target_properties(ps_test_editor_core PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core TEST_PREFIX "editor.core.")
+
     # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
     add_executable(ps_test_cli_args test_cli_args.cpp)
     target_link_libraries(ps_test_cli_args PRIVATE ps_cli_core ps_environment Qt6::Core ps_test_main)
