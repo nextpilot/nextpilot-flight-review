@@ -10,6 +10,7 @@
 #include <QApplication>
 #include <QEvent>
 #include <QEventLoop>
+#include <QFrame>
 #include <QKeyEvent>
 #include <QLayoutItem>
 #include <QPainter>
@@ -60,6 +61,19 @@ AxisResult layoutAxis(int viewportSize, int viewSize, int anchorOffset, int anch
         return {afterBoundary, true}; // 翻到锚点另一侧
     return {0, false};                // 超大：贴可视区起点
 }
+
+// E3 外观②：菜单分组分隔线（对位基准 contextMenuService.ts 的 Separator.join 语义：
+// IMenuService 项在 group 边界处插入分隔）。承载为哨兵 id 的空 IAction，由
+// ContextViewWidget::render 画成水平线（ActionBar 不产生视图项）。
+constexpr const char *kSeparatorActionId = "menu.separator";
+base::IAction separatorAction()
+{
+    base::IAction action;
+    action.id = QString::fromLatin1(kSeparatorActionId);
+    return action;
+}
+bool isSeparatorAction(const base::IAction &action) { return action.id == QLatin1String(kSeparatorActionId); }
+
 } // namespace
 
 MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, const QRect &screenAvailable,
@@ -129,11 +143,37 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
     while (QLayoutItem *item = m_layout->takeAt(0))
         delete item->widget();
 
-    const QList<QAction *> qas = m_actions->push(QList<base::IAction>(actions.begin(), actions.end()));
-    for (int i = 0; i < qas.size(); ++i)
+    // E3 外观②：分隔线项不进 ActionBar（无触发职责），单独画水平线。
+    std::vector<base::IAction> itemActions;
+    std::vector<int> itemPositions; // itemActions[i] 在 actions 中的下标
+    for (int i = 0; i < int(actions.size()); ++i)
     {
-        QAction *qa = qas.at(i);
+        if (!isSeparatorAction(actions.at(i)))
+        {
+            itemActions.push_back(actions.at(i));
+            itemPositions.push_back(i);
+        }
+    }
+
+    const QList<QAction *> qas = m_actions->push(QList<base::IAction>(itemActions.begin(), itemActions.end()));
+    for (int i = 0; i < int(actions.size()); ++i)
+    {
         const base::IAction &item = actions.at(i);
+        if (isSeparatorAction(item))
+        {
+            // 分组分隔线（对位基准 monaco-menu 的 separator）：1px 水平线，上下留隙。
+            auto *line = new QFrame(this);
+            line->setObjectName(QStringLiteral("contextView.separator"));
+            line->setFrameShape(QFrame::HLine);
+            line->setFrameShadow(QFrame::Sunken);
+            line->setFixedHeight(1);
+            m_layout->addWidget(line);
+            continue;
+        }
+        const int itemIdx = int(std::find(itemPositions.begin(), itemPositions.end(), i) - itemPositions.begin());
+        if (itemIdx >= int(qas.size()))
+            continue;
+        QAction *qa = qas.at(itemIdx);
         // QToolButton 承载基准 ActionBar 的 viewItem（QAction 是数据+触发器，需可见视图项）。
         auto *btn = new QToolButton(this);
         btn->setDefaultAction(qa);
@@ -336,8 +376,20 @@ std::vector<base::IAction> ContextMenuService::transformActions(const IContextMe
 
     if (m_menuService && !delegate.menuId().isEmpty())
     {
-        for (const auto &a : m_menuService->getMenuActions(delegate.menuId(), m_contextKeyService))
+        const QList<actions::MenuAction> menuActions =
+            m_menuService->getMenuActions(delegate.menuId(), m_contextKeyService);
+        // 对位基准 getFlatContextMenuActions 的分组拼接（IMenuService 按组返回 Separator）：
+        // group 变化即插分隔线；同组内不插。group 为空的项归"无组"，相邻空组间不插。
+        QString lastGroup;
+        bool haveLastGroup = false;
+        for (const auto &a : menuActions)
+        {
+            if (haveLastGroup && a.group != lastGroup)
+                result.push_back(separatorAction());
+            lastGroup = a.group;
+            haveLastGroup = true;
             result.push_back(toAction(a, m_commandService));
+        }
     }
     return result;
 }

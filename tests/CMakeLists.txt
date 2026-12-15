@@ -131,6 +131,57 @@ target_link_libraries(ps_test_explorer_refresh PRIVATE ps_test_main
 set_target_properties(ps_test_explorer_refresh PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_refresh TEST_PREFIX "explorer_refresh." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# [E3 ①] EmptyView 空态占位（"No Folder Opened" + New File/Folder 可达入口；空态切换）。
+add_executable(ps_test_explorer_emptyview test_explorer_emptyview.cpp)
+target_include_directories(ps_test_explorer_emptyview PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_emptyview PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_explorer_emptyview PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_explorer_emptyview TEST_PREFIX "explorer_emptyview." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E3 ②] OPEN EDITORS 子视图（默认隐藏 / 列表同步 / dirty 徽章 / 既有命令关闭）。
+add_executable(ps_test_open_editors_view test_open_editors_view.cpp)
+target_include_directories(ps_test_open_editors_view PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_open_editors_view PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey ps_editor_group_model
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_open_editors_view PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_open_editors_view TEST_PREFIX "open_editors_view." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E3 ③] explorer.* / files.exclude schema 注册与消费（默认值逐字 / 自定义 pattern 隐藏）。
+add_executable(ps_test_explorer_settings test_explorer_settings.cpp)
+target_include_directories(ps_test_explorer_settings PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_settings PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_explorer_settings PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_explorer_settings TEST_PREFIX "explorer_settings." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E3 ⑤] 拖拽目标判定纯函数（drop 落点裁决 / 自包含防护）。
+add_executable(ps_test_explorer_dragdrop test_explorer_dragdrop.cpp)
+target_include_directories(ps_test_explorer_dragdrop PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_dragdrop PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_explorer_dragdrop PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_explorer_dragdrop TEST_PREFIX "explorer_dragdrop." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# [E3 ⑥] inline 编辑（basename 选中 / Enter / Escape / 滚动取消 / create 落盘）。
+add_executable(ps_test_explorer_inline_edit test_explorer_inline_edit.cpp)
+target_include_directories(ps_test_explorer_inline_edit PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_explorer_inline_edit PRIVATE ps_test_main
+    ps_actions ps_contextview ps_contextkey
+    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+set_target_properties(ps_test_explorer_inline_edit PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_explorer_inline_edit TEST_PREFIX "explorer_inline_edit." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # W50-4（IL27DI）：编辑器选型入口 OpenWithEditorPicker。
 add_executable(ps_test_open_with_picker test_open_with_picker.cpp)
 target_link_libraries(ps_test_open_with_picker PRIVATE ps_test_main

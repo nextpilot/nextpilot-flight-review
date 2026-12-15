@@ -1,8 +1,11 @@
 #pragma once
 
-#include <QPoint>
+#include <QModelIndex>
+#include <QStringList>
 #include <QWidget>
 #include <functional>
+#include <memory>
+#include <vector>
 
 class QFileSystemModel;
 class QIdentityProxyModel;
@@ -10,6 +13,13 @@ class QTreeView;
 class QKeyEvent;
 class QFileInfo;
 class QBoxLayout;
+class QListWidget;
+class QStackedLayout;
+class QStyledItemDelegate;
+
+namespace nextpilot::plotscope::base {
+class IDisposable;
+}
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
@@ -34,6 +44,20 @@ void setActiveExplorerView(ExplorerViewPaneContainer *view);
 // identity 代理不过滤、不受影响（E1 已实证稳定）。
 // 双击文件 → 走工作台编辑器推荐链路：先 IEditorResolverService::resolveEditor，
 // 文本回退内置文本编辑器，无匹配给诊断消息。
+//
+// E3 结构补齐（issue IL2RZS，六项的容器承载）：
+//   ① EmptyView：工作区根未打开/无子项时占位（"No Folder Opened" + New File/Folder
+//      按钮直呼既有命令，对位基准 emptyView.ts 的空态占位）；
+//   ② OPEN EDITORS 子视图：对接 EditorPart 组模型（数据源 EditorService::openedEditors
+//      对位基准 IEditorService.getEditors），列表/dirty 徽章/中键关闭/右键菜单
+//      openEditorsContext；默认隐藏，标题条开合；
+//   ③ explorer.* 配置消费（autoReveal/confirmDelete/incrementalNaming/enableDragAndDrop/
+//      openEditors.visible/openEditors.sortOrder；schema 在 explorerFileContrib 注册）；
+//   ④ 外观：行高 22px 委托（基准 delegate 22px）、twistie chevron（drawBranches 自绘）；
+//   ⑤ 多选（ExtendedSelection，选中集写 context keys 参与删除/剪切/粘贴）+ 拖拽
+//      （树内拖=移动、Ctrl 拖=复制、外部拖入=导入；目标判定在 explorerDropTarget.h 纯函数）；
+//   ⑥ inline 编辑（rename/newFile/newFolder 走树内编辑器：默认选中 basename、Enter/Escape、
+//      输入即换图标、滚动取消；对位基准 InlineEditInputBox）。
 class ExplorerViewPaneContainer final : public QWidget
 {
     Q_OBJECT
@@ -41,10 +65,13 @@ class ExplorerViewPaneContainer final : public QWidget
 public:
     ExplorerViewPaneContainer(nextpilot::plotscope::workbench::Workbench &workbench, QString rootPath,
                               QWidget *parent = nullptr);
-    ~ExplorerViewPaneContainer();
+    ~ExplorerViewPaneContainer() override;
 
     QString rootPath() const { return m_rootPath; }
     bool openFile(const QString &path);
+    // 空态判定（EmptyView 页面当前可见）：inline 编辑需要可见树行，空态下命令
+    // （newFile/newFolder）降级 dialog 输入——fileActions handler 读回。
+    bool isEmptyState() const;
 
     // 对位基准 workbench.files.action.refreshFilesExplorer（explorerView.ts:1156）：
     // 重建对象图强制重扫并按旧展开集恢复（外部新增文件重新可见）。
@@ -55,9 +82,25 @@ public:
     // 键位分发装配口：由容器注入（闭包持有 proxy/model/context/commands），返回 true = 已处理。
     void setKeyDispatcher(std::function<bool(QKeyEvent *)> dispatcher) { m_keyDispatcher = std::move(dispatcher); }
 
+    // inline 编辑入口（fileActions.contribution 的 rename/newFile/newFolder 命令改走这里；
+    // 对位基准 ExplorerView 的 rename/edit/New File 流程）：
+    //   startInlineRename     对位 F2 / renameFile：行内输入，默认选中 basename。
+    //   startInlineCreateFile 对位 explorer.newFile：在聚焦目录（或树根）下行内输入，
+    //                         Enter 创建空文件并选中。
+    //   startInlineCreateFolder 对位 explorer.newFolder：Enter 创建目录并选中。
+    void startInlineRename(const QString &path);
+    void startInlineCreateFile(const QString &parentDir);
+    void startInlineCreateFolder(const QString &parentDir);
+
 private slots:
     // 文件树右键 → contextMenuService.showContextMenu（explorer/context）。
     void onCustomContextMenu(const QPoint &pos);
+    // OPEN EDITORS 条目右键 → openEditorsContext（对位基准 MenuId.OpenEditorsContext）。
+    void onOpenEditorsContextMenu(const QPoint &pos);
+
+protected:
+    // inline 编辑器的 Escape 事件过滤（revert 取消；对位基准 InlineEditInputBox）。
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     // 把聚焦资源写入 context keys（键位分发与右键菜单共用同一通道；对位基准
@@ -68,10 +111,58 @@ private:
     // files.exclude 视图层落地：对 proxyParent 下已加载行应用 setRowHidden
     // （排除表命中隐藏；QFileSystemModel 懒加载/外部增删经 rowsInserted 陆续到达，
     // 逐批覆盖；layoutChanged 会清 hidden 标记，需重应用）。对位基准
-    // explorerViewer.ts FilesFilter 的隐藏效果。
+    // explorerViewer.ts FilesFilter 的隐藏效果。排除集含用户 files.exclude 配置。
     void applyExcludeHiding(const QModelIndex &proxyParent);
     // 递归版：layoutChanged 后对根层 + 已展开的已加载层重应用。
     void applyExcludeHidingRecursive(const QModelIndex &proxyParent);
+
+    // ---- E3 ①：EmptyView 空态占位 ----
+    // 空态判定：工作区根未打开（rootPath 空）或根无子项（模型层口径，排除行不计数）。
+    // rowsInserted/modelReset/rootIndex 变化后同步占位显隐。
+    void updateEmptyState();
+    // EmptyView 按钮落点：以树根为聚焦资源执行 newFile/newFolder 命令。
+    void runEmptyViewCommand(const QString &commandId);
+
+    // ---- E3 ②：OPEN EDITORS 子视图 ----
+    void buildOpenEditors();
+    // 从 EditorPart 组模型刷新列表（title/dirty/active 对位基准 OpenEditorsView）。
+    void refreshOpenEditors();
+    // 条目点击 → 激活该编辑器（openEditor 幂等置前）；中键 → 关闭该编辑器
+    // （激活 + 既有 close 命令，禁碰页签本体）。
+    void activateOpenEditor(int row);
+    void closeOpenEditor(int row);
+
+    // ---- E3 ⑤：多选 ----
+    // 选中集（第 0 列，源路径；对位基准 getMultiSelectedResources：无多选时 = 焦点项）。
+    QStringList selectedPaths() const;
+    // 把选中集写入 context keys（explorerResourceMultiSelection；单选时保持既有单键语义）。
+    void setSelectionContextKeys() const;
+
+    // ---- E3 ⑤：拖拽 ----
+    // drop 落点（树视图 dropEvent 转译后的统一入口）：目标判定（explorerDropTarget.h
+    // 纯函数 findValidDropTarget 对位基准 findValidPasteFileTarget）→ handleDrop。
+    bool handleDropAt(const QStringList &paths, const QString &targetPath, bool copy, bool fromExternal);
+    // 确认 + 执行（树内拖=移动、Ctrl 拖=复制、外部拖入=导入；增量命名与 paste 同口径）。
+    bool handleDrop(const QStringList &paths, const QString &targetDir, bool copy, bool fromExternal);
+
+    // ---- E3 ⑥：inline 编辑状态 ----
+    enum class InlineMode
+    {
+        None,
+        Rename,
+        CreateFile,
+        CreateFolder
+    };
+    void startInlineEdit(InlineMode mode, const QModelIndex &proxyIndex, const QString &initialName);
+    void finishInlineEdit(const QString &text); // Enter 提交（rename/create 的统一落点）
+    void cancelInlineEdit();                    // Escape/滚动/失焦取消
+
+    // ---- E3 ③：explorer.* 配置读回 ----
+    bool settingBool(const QString &key, bool fallback) const;
+    QString settingString(const QString &key, const QString &fallback) const;
+    int settingInt(const QString &key, int fallback) const;
+    // 编辑器-文件映射缺失前的 autoReveal 消费：打开文件成功后按配置 reveal/选中。
+    void revealInTree(const QString &path);
 
     nextpilot::plotscope::workbench::Workbench &m_workbench;
     QString m_rootPath;
@@ -80,6 +171,38 @@ private:
     QTreeView *m_tree = nullptr;
     QBoxLayout *m_layout = nullptr;
     std::function<bool(QKeyEvent *)> m_keyDispatcher;
+
+    // E3 ①：树与空态占位共居的堆叠层（page0=树，page1=EmptyView）。
+    QStackedLayout *m_stack = nullptr;
+    QWidget *m_emptyView = nullptr;
+
+    // E3 ②：OPEN EDITORS 子视图（标题条 + 列表；默认隐藏）。
+    QWidget *m_openEditorsPane = nullptr;
+    QListWidget *m_openEditorsList = nullptr;
+    // 已订阅 onDidModelChange 的组模型（refreshOpenEditors 懒补订，防重复订阅）。
+    QSet<const void *> m_groupModelSubscribed;
+    // 列表行 → (viewType, resource, mime, dirty)：refreshOpenEditors 填充。
+    struct OpenEditorRow
+    {
+        QString viewType;
+        QString resource;
+        QString mime;
+        QString title;
+        bool dirty = false;
+        bool active = false;
+    };
+    QList<OpenEditorRow> m_openEditorRows;
+
+    // E3 ⑥：inline 编辑态。
+    InlineMode m_inlineMode = InlineMode::None;
+    QModelIndex m_inlineIndex; // rename：目标行；create：父目录行
+    QString m_inlineParent;    // create 的父目录
+    QStyledItemDelegate *m_delegate = nullptr;
+
+    // E3 ③：配置订阅句柄（dispose 撤销；explorer.* 变化时重应用显隐/列表）。
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_configSubscription;
+    // E3 ②：组模型变化订阅句柄（OPEN EDITORS 列表同步；析构撤销）。
+    std::vector<std::unique_ptr<nextpilot::plotscope::base::IDisposable>> m_groupModelSubscriptions;
 };
 
 } // namespace nextpilot::plotscope::workbench::files

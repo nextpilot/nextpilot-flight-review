@@ -48,4 +48,27 @@ inline bool isExcludedByDefaults(const QString &name)
     return false;
 }
 
+// E3 配置化：用户 files.exclude（schema 默认值 = 同一张表，object 形态 pattern→true）
+// 叠加在默认表上。取值口径对位基准 FileFilter：对象键为 pattern，值为 false 的键
+// 等价于把该 pattern 反排除（对默认表中的同一 pattern 生效）。
+//
+//   userExclude 值 = IConfigurationService::getValue("files.exclude").toObject()
+//   （键 = glob pattern，bool）。
+inline bool isExcludedByName(const QString &name, const QStringList &extraPatterns, const QStringList &negatedPatterns)
+{
+    for (const QString &pattern : defaultFilesExcludePatterns())
+    {
+        if (!matchesExcludePattern(pattern, name))
+            continue;
+        // 用户以同名 pattern 显式置 false：反排除（对位基准配置合并语义）。
+        if (negatedPatterns.contains(pattern))
+            continue;
+        return true;
+    }
+    for (const QString &pattern : extraPatterns)
+        if (matchesExcludePattern(pattern, name))
+            return true;
+    return false;
+}
+
 } // namespace nextpilot::plotscope::workbench::files

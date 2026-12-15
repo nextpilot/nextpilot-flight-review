@@ -16,6 +16,9 @@ class IWorkbenchContributionsRegistry;
 class ViewsRegistry;
 class ViewProviderService;
 class EditorResolverService;
+namespace settings {
+class ConfigurationService;
+}
 }
 
 namespace nextpilot::plotscope::workbench::files {
@@ -60,6 +63,8 @@ private:
     nextpilot::plotscope::workbench::ViewsRegistry *m_declarations = nullptr;
     nextpilot::plotscope::workbench::ViewProviderService *m_providers = nullptr;
     nextpilot::plotscope::workbench::EditorResolverService *m_editorResolver = nullptr;
+    // E3：explorer.* / files.exclude 设置 schema 声明面（declare/undeclare 对称）。
+    nextpilot::plotscope::workbench::settings::ConfigurationService *m_configSpecs = nullptr;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_viewRegistration;
 };
 

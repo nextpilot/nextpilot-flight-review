@@ -22,6 +22,10 @@ class ContextKeyService;
 class CommandsRegistry;
 } // namespace nextpilot::plotscope::commands
 
+namespace nextpilot::plotscope::configuration {
+class ConfigurationService;
+} // namespace nextpilot::plotscope::configuration
+
 namespace nextpilot::plotscope::dialogs {
 class IDialogService;
 } // namespace nextpilot::plotscope::dialogs
@@ -37,6 +41,7 @@ namespace nextpilot::plotscope::workbench {
 class IEditorService;
 class IEditorResolverService;
 class IWorkbenchContribution;
+class IConfigurationService;
 class MenuRegistry;
 class IViewsService;
 } // namespace nextpilot::plotscope::workbench
@@ -106,6 +111,8 @@ private:
     dialogs::IDialogService *m_dialogService = nullptr;
     // 对位基准 @IClipboardService：Copy/Paste 命令经契约读写系统剪贴板，不直接摸 QClipboard。
     clipboard::IClipboardService *m_clipboard = nullptr;
+    // E3 ③：explorer.confirmDelete / incrementalNaming 配置消费面（workbench 消费面接口）。
+    workbench::IConfigurationService *m_configuration = nullptr;
     std::vector<std::unique_ptr<base::IDisposable>> m_registrations;
 };
 
