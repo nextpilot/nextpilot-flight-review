@@ -294,10 +294,8 @@ TEST_CASE("editor peekView: IPeekViewService 互斥语义（对位 :37-57 regist
     int w1Close = 0;
     int w2Close = 0;
     int w3Close = 0;
-    QObject::connect(&w1, &editor::PeekViewWidget::onDidClose,
-                     [&w1Close](editor::PeekViewWidget *) { ++w1Close; });
-    QObject::connect(&w2, &editor::PeekViewWidget::onDidClose,
-                     [&w2Close](editor::PeekViewWidget *) { ++w2Close; });
+    QObject::connect(&w1, &editor::PeekViewWidget::onDidClose, [&w1Close](editor::PeekViewWidget *) { ++w1Close; });
+    QObject::connect(&w2, &editor::PeekViewWidget::onDidClose, [&w2Close](editor::PeekViewWidget *) { ++w2Close; });
 
     svc->addExclusiveWidget(&editor, &w1);
     QApplication::processEvents();
@@ -323,8 +321,7 @@ TEST_CASE("editor peekView: IPeekViewService 互斥语义（对位 :37-57 regist
     // 后续注册会 dispose 表内旧 widget（w1 已 disposed → 守卫防回环，计数不变）。
     TestPeekView w3(&editor);
     w3.create();
-    QObject::connect(&w3, &editor::PeekViewWidget::onDidClose,
-                     [&w3Close](editor::PeekViewWidget *) { ++w3Close; });
+    QObject::connect(&w3, &editor::PeekViewWidget::onDidClose, [&w3Close](editor::PeekViewWidget *) { ++w3Close; });
     svc->addExclusiveWidget(&editor, &w3);
     QApplication::processEvents();
     CHECK(w1Close == 1);
@@ -342,7 +339,8 @@ TEST_CASE("editor peekView: peekView.* 色表（对位 :280-297 registerColor ×
     using theme::resolveDefaultColorForScheme;
 
     // peekViewTitle.background (:280) { dark:'#252526', light:'#F3F3F3' }。
-    const auto titleBgDark = resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitle.background"));
+    const auto titleBgDark =
+        resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitle.background"));
     REQUIRE(titleBgDark.has_value());
     CHECK(titleBgDark->name(QColor::HexRgb).toUpper() == QStringLiteral("#252526"));
     const auto titleBgLight =
@@ -351,13 +349,14 @@ TEST_CASE("editor peekView: peekView.* 色表（对位 :280-297 registerColor ×
     CHECK(titleBgLight->name(QColor::HexRgb).toUpper() == QStringLiteral("#F3F3F3"));
 
     // peekViewTitleLabel.foreground (:281) { dark: white, light: black }。
-    const auto titleFg = resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitleLabel.foreground"));
+    const auto titleFg =
+        resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitleLabel.foreground"));
     REQUIRE(titleFg.has_value());
     CHECK(titleFg->name(QColor::HexRgb).toUpper() == QStringLiteral("#FFFFFF"));
 
     // peekViewTitleDescription.foreground (:282) { dark:'#ccccccb3' }（#RRGGBBAA 基准语义）。
-    const auto titleInfo = resolveDefaultColorForScheme(ColorScheme::DARK,
-                                                        QStringLiteral("peekViewTitleDescription.foreground"));
+    const auto titleInfo =
+        resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewTitleDescription.foreground"));
     REQUIRE(titleInfo.has_value());
     CHECK(titleInfo->red() == 0xcc);
     CHECK(titleInfo->green() == 0xcc);
@@ -376,14 +375,14 @@ TEST_CASE("editor peekView: peekView.* 色表（对位 :280-297 registerColor ×
     CHECK(gutterBg->name(QColor::HexRgb).toUpper() == QStringLiteral("#001F33"));
 
     // peekViewResult.selectionBackground (:288) { dark:'#3399ff33', hc: null }（alpha 0x33）。
-    const auto selBg = resolveDefaultColorForScheme(ColorScheme::DARK,
-                                                    QStringLiteral("peekViewResult.selectionBackground"));
+    const auto selBg =
+        resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewResult.selectionBackground"));
     REQUIRE(selBg.has_value());
     CHECK(static_cast<int>(std::lround(selBg->alphaF() * 255)) == 0x33);
 
     // peekViewEditor.matchHighlightBackground (:296) { dark:'#ff8f0099' }。
-    const auto matchBg = resolveDefaultColorForScheme(ColorScheme::DARK,
-                                                      QStringLiteral("peekViewEditor.matchHighlightBackground"));
+    const auto matchBg =
+        resolveDefaultColorForScheme(ColorScheme::DARK, QStringLiteral("peekViewEditor.matchHighlightBackground"));
     REQUIRE(matchBg.has_value());
     CHECK(static_cast<int>(std::lround(matchBg->alphaF() * 255)) == 0x99);
 }

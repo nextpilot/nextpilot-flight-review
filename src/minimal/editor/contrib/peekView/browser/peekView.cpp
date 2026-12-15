@@ -20,11 +20,9 @@
 #include "platform/instantiation/common/extensions.h"
 #include "platform/theme/common/colorUtils.h"
 
-namespace nextpilot::plotscope::editor
-{
+namespace nextpilot::plotscope::editor {
 
-namespace
-{
+namespace {
 
 // 对位 :40 `Map<ICodeEditor, { widget, listener }>`（载体差异 1）：
 // listener 是 widget.onDidClose(remove) 的订阅 → QMetaObject::Connection。
@@ -130,26 +128,28 @@ void PeekViewService::addExclusiveWidget(scintillaeditor::ScintillaEditorWidget 
         _widgets.erase(existing);
     }
     // 对位 :48-55 remove()：data.widget === widget 才删（防止后续 widget 的关闭误删）。
-    _widgets.insert(editor, PeekServiceEntry{widget, QObject::connect(
-        widget, &PeekViewWidget::onDidClose, this, [this, editor, widget]() {
-            const auto it = _widgets.constFind(editor);
-            if (it != _widgets.constEnd() && it->widget == widget)
-            {
-                if (it->listener)
-                {
-                    QObject::disconnect(it->listener);
-                }
-                _widgets.erase(it);
-            }
-        })});
+    _widgets.insert(
+        editor,
+        PeekServiceEntry{widget, QObject::connect(widget, &PeekViewWidget::onDidClose, this, [this, editor, widget]() {
+                             const auto it = _widgets.constFind(editor);
+                             if (it != _widgets.constEnd() && it->widget == widget)
+                             {
+                                 if (it->listener)
+                                 {
+                                     QObject::disconnect(it->listener);
+                                 }
+                                 _widgets.erase(it);
+                             }
+                         })});
 }
 
 void registerPeekViewService()
 {
     using namespace nextpilot::plotscope::instantiation;
-    registerSingleton(IPeekViewServiceId, SyncDescriptor<IPeekViewService>(
-        [](const ServicesAccessor &) -> IPeekViewService * { return new PeekViewService(); },
-        true)); // supportsDelayedInstantiation，对位 InstantiationType.Delayed
+    registerSingleton(IPeekViewServiceId,
+                      SyncDescriptor<IPeekViewService>(
+                          [](const ServicesAccessor &) -> IPeekViewService * { return new PeekViewService(); },
+                          true)); // supportsDelayedInstantiation，对位 InstantiationType.Delayed
 }
 
 int peekOpenedPeekWidgets(const scintillaeditor::ScintillaEditorWidget *editor)
@@ -238,9 +238,8 @@ void PeekViewWidget::applyStyles() // 对位 :152 _applyStyles
     if (headElement != nullptr && m_peekOptions.headerBackgroundColor.has_value())
     {
         // 对位 :155-157 head backgroundColor（HexArgb 保 alpha）。
-        headElement->setStyleSheet(
-            QStringLiteral("QWidget#head { background-color: %1; }")
-                .arg(m_peekOptions.headerBackgroundColor->name(QColor::HexArgb)));
+        headElement->setStyleSheet(QStringLiteral("QWidget#head { background-color: %1; }")
+                                       .arg(m_peekOptions.headerBackgroundColor->name(QColor::HexArgb)));
     }
     if (primaryHeading != nullptr && m_peekOptions.primaryHeadingColor.has_value())
     {
@@ -258,8 +257,7 @@ void PeekViewWidget::applyStyles() // 对位 :152 _applyStyles
     {
         // 对位 :164-166 body borderColor（基准 CSS .peekview .body 的 border-top 承载）。
         bodyElement->setStyleSheet(
-            QStringLiteral("QFrame#body { border-top: 1px solid %1; }")
-                .arg(options_.frameColor->name(QColor::HexRgb)));
+            QStringLiteral("QFrame#body { border-top: 1px solid %1; }").arg(options_.frameColor->name(QColor::HexRgb)));
     }
 }
 
@@ -342,7 +340,7 @@ void PeekViewWidget::fillHead(QWidget *container, bool noCloseAction) // 对位 
         _closeAction->setObjectName(QStringLiteral("peekview.close"));
         // QWidget::style() 显式作用域：派生 style(const IStyles&) 重载遮蔽了无参 QWidget::style。
         _closeAction->setIcon(QWidget::style()->standardIcon(QStyle::SP_TitleBarCloseButton)); // Codicon.close 对位
-        _closeAction->setToolTip(QStringLiteral("Close")); // nls 'label.close'
+        _closeAction->setToolTip(QStringLiteral("Close"));                                     // nls 'label.close'
         _closeAction->setAutoRaise(true);
         barLayout->addWidget(_closeAction);
         QObject::connect(_closeAction, &QToolButton::clicked, this, [this]() { dispose(); });
@@ -364,8 +362,8 @@ void PeekViewWidget::setTitle(const QString &primaryHeading_, const QString &sec
 {
     if (primaryHeading != nullptr && secondaryHeading != nullptr)
     {
-        primaryHeading->setText(primaryHeading_);                 // innerText
-        primaryHeading->setToolTip(primaryHeading_);              // setAttribute('title')
+        primaryHeading->setText(primaryHeading_);    // innerText
+        primaryHeading->setToolTip(primaryHeading_); // setAttribute('title')
         if (!secondaryHeading_.isEmpty())
         {
             secondaryHeading->setText(secondaryHeading_);
@@ -407,8 +405,8 @@ void PeekViewWidget::doLayout(int heightInPixel, int widthInPixel) // 对位 :25
     // 对位 :259 bodyHeight = Math.round(height - (headHeight + 1))（+1 是 border-top 宽）
     const int bodyHeight = static_cast<int>(std::lround(heightInPixel - (headHeight + 1)));
 
-    doLayoutHead(headHeight, widthInPixel);   // 对位 :261
-    doLayoutBody(bodyHeight, widthInPixel);   // 对位 :262
+    doLayoutHead(headHeight, widthInPixel); // 对位 :261
+    doLayoutBody(bodyHeight, widthInPixel); // 对位 :262
 }
 
 void PeekViewWidget::doLayoutHead(int heightInPixel, int widthInPixel) // 对位 :265
@@ -456,18 +454,18 @@ void registerPeekViewColors()
                   defaults4(opt("#F3F3F3"), opt("#252526"), opt(QColor(Qt::black)), opt(QColor(Qt::white))),
                   "Background color of the peek view title area.");
     // peekViewTitleForeground (:281)
-    registerColor("peekViewTitleLabel.foreground",
-                  defaults4(opt(QColor(Qt::black)), opt(QColor(Qt::white)), opt(QColor(Qt::white)),
-                            optRef("editorForeground")),
-                  "Color of the peek view title.");
+    registerColor(
+        "peekViewTitleLabel.foreground",
+        defaults4(opt(QColor(Qt::black)), opt(QColor(Qt::white)), opt(QColor(Qt::white)), optRef("editorForeground")),
+        "Color of the peek view title.");
     // peekViewTitleInfoForeground (:282)
     registerColor("peekViewTitleDescription.foreground",
                   defaults4(opt("#616161"), opt("#ccccccb3"), opt("#FFFFFF99"), opt("#292929")),
                   "Color of the peek view title info.");
     // peekViewBorder (:283)
     registerColor("peekView.border",
-                  defaults4(optRef("editorInfoForeground"), optRef("editorInfoForeground"),
-                            optRef("contrastBorder"), optRef("contrastBorder")),
+                  defaults4(optRef("editorInfoForeground"), optRef("editorInfoForeground"), optRef("contrastBorder"),
+                            optRef("contrastBorder")),
                   "Color of the peek view borders and arrow.");
     // peekViewResultsBackground (:285)
     registerColor("peekViewResult.background",
@@ -479,17 +477,15 @@ void registerPeekViewColors()
                   "Foreground color for line nodes in the peek view result list.");
     // peekViewResultsFileForeground (:287)
     registerColor("peekViewResult.fileForeground",
-                  defaults4(opt("#1E1E1E"), opt(QColor(Qt::white)), opt(QColor(Qt::white)),
-                            optRef("editorForeground")),
+                  defaults4(opt("#1E1E1E"), opt(QColor(Qt::white)), opt(QColor(Qt::white)), optRef("editorForeground")),
                   "Foreground color for file nodes in the peek view result list.");
     // peekViewResultsSelectionBackground (:288) { hcDark: null, hcLight: null }
-    registerColor("peekViewResult.selectionBackground", defaults4(opt("#3399ff33"), opt("#3399ff33"),
-                                                                  std::nullopt, std::nullopt),
+    registerColor("peekViewResult.selectionBackground",
+                  defaults4(opt("#3399ff33"), opt("#3399ff33"), std::nullopt, std::nullopt),
                   "Background color of the selected entry in the peek view result list.");
     // peekViewResultsSelectionForeground (:289)
     registerColor("peekViewResult.selectionForeground",
-                  defaults4(opt("#6C6C6C"), opt(QColor(Qt::white)), opt(QColor(Qt::white)),
-                            optRef("editorForeground")),
+                  defaults4(opt("#6C6C6C"), opt(QColor(Qt::white)), opt(QColor(Qt::white)), optRef("editorForeground")),
                   "Foreground color of the selected entry in the peek view result list.");
     // peekViewEditorBackground (:290)
     registerColor("peekViewEditor.background",
@@ -514,8 +510,7 @@ void registerPeekViewColors()
                   "Match highlight color in the peek view editor.");
     // peekViewEditorMatchHighlightBorder (:297) { dark: null, light: null }
     registerColor("peekViewEditor.matchHighlightBorder",
-                  defaults4(std::nullopt, std::nullopt, optRef("activeContrastBorder"),
-                            optRef("activeContrastBorder")),
+                  defaults4(std::nullopt, std::nullopt, optRef("activeContrastBorder"), optRef("activeContrastBorder")),
                   "Match highlight border in the peek view editor.");
 }
 

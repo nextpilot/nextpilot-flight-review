@@ -49,13 +49,11 @@ class QFrame;
 class QLabel;
 class QToolButton;
 
-namespace nextpilot::plotscope::scintillaeditor
-{
+namespace nextpilot::plotscope::scintillaeditor {
 class ScintillaEditorWidget;
 }
 
-namespace nextpilot::plotscope::editor
-{
+namespace nextpilot::plotscope::editor {
 
 // ===== IPeekViewService（对位 :31-35 createDecorator + interface）=====
 
@@ -83,9 +81,9 @@ int peekOpenedPeekWidgets(const scintillaeditor::ScintillaEditorWidget *editor);
 // 对位 :82 `export interface IPeekViewStyles extends IStyles`。
 struct IPeekViewStyles : IStyles
 {
-    std::optional<QColor> headerBackgroundColor;   // :83
-    std::optional<QColor> primaryHeadingColor;     // :84
-    std::optional<QColor> secondaryHeadingColor;   // :85
+    std::optional<QColor> headerBackgroundColor; // :83
+    std::optional<QColor> primaryHeadingColor;   // :84
+    std::optional<QColor> secondaryHeadingColor; // :85
 };
 
 // 对位 :88 `export type IPeekViewOptions = IOptions & IPeekViewStyles & { supportOnTitleClick }`。
@@ -101,8 +99,8 @@ struct IPeekViewOptions : IOptions
 inline IPeekViewOptions defaultPeekViewOptions()
 {
     IPeekViewOptions o;
-    o.headerBackgroundColor = QColor(Qt::white);            // Color.white
-    o.primaryHeadingColor = QColor(0x33, 0x33, 0x33);       // '#333333'
+    o.headerBackgroundColor = QColor(Qt::white);              // Color.white
+    o.primaryHeadingColor = QColor(0x33, 0x33, 0x33);         // '#333333'
     o.secondaryHeadingColor = QColor(0x6c, 0x6c, 0x6c, 0xb3); // '#6c6c6cb3'（#RRGGBBAA 基准语义）
     return o;
 }
@@ -122,15 +120,15 @@ public:
     void style(const IStyles &styles) override; // 对位 :138 override style（头注 5）
 
     void setTitle(const QString &primaryHeading, const QString &secondaryHeading = QString()); // 对位 :225
-    void setMetaTitle(const QString &value); // 对位 :237
+    void setMetaTitle(const QString &value);                                                   // 对位 :237
 
 Q_SIGNALS:
     // 对位 :102-103 `Emitter<PeekViewWidget>` 的 onDidClose 事件。
     void onDidClose(PeekViewWidget *widget);
 
 protected:
-    void applyStyles() override;                    // 对位 :152 override _applyStyles
-    void fillContainer(QFrame *container) override; // 对位 :169 _fillContainer
+    void applyStyles() override;                                   // 对位 :152 override _applyStyles
+    void fillContainer(QFrame *container) override;                // 对位 :169 _fillContainer
     void fillHead(QWidget *container, bool noCloseAction = false); // 对位 :182 _fillHead
     // 对位 :211 _fillTitleIcon（基准空实现，派生类挂钩）。
     virtual void fillTitleIcon(QWidget *container) { Q_UNUSED(container) }
@@ -150,13 +148,13 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override; // 对位 :186 title click listener（头注 9）
 
     // 对位 :106-112 protected DOM 成员 → QWidget 成员（字段名逐字，去下划线对位本仓先例）。
-    QWidget *headElement = nullptr;      // :106 _headElement
-    QWidget *titleElement = nullptr;     // :107 _titleElement
-    QLabel *primaryHeading = nullptr;    // :108 _primaryHeading
-    QLabel *secondaryHeading = nullptr;  // :109 _secondaryHeading
-    QLabel *metaHeading = nullptr;       // :110 _metaHeading
-    QWidget *actionbarWidget = nullptr;  // :111 _actionbarWidget（ActionBar → 容器 QWidget，头注 3）
-    QFrame *bodyElement = nullptr;       // :112 _bodyElement
+    QWidget *headElement = nullptr;     // :106 _headElement
+    QWidget *titleElement = nullptr;    // :107 _titleElement
+    QLabel *primaryHeading = nullptr;   // :108 _primaryHeading
+    QLabel *secondaryHeading = nullptr; // :109 _secondaryHeading
+    QLabel *metaHeading = nullptr;      // :110 _metaHeading
+    QWidget *actionbarWidget = nullptr; // :111 _actionbarWidget（ActionBar → 容器 QWidget，头注 3）
+    QFrame *bodyElement = nullptr;      // :112 _bodyElement
 
     // 基准 options 即 IPeekViewOptions、对派生类可见（基座 options_ 只存 IOptions 面）。
     IPeekViewOptions m_peekOptions;
@@ -164,7 +162,7 @@ protected:
 private:
     int peekLineHeight() const; // 对位 :258 editor.getOption(EditorOption.lineHeight)（头注 7）
 
-    bool _disposed = false;             // :104 `private disposed?: true`
+    bool _disposed = false;              // :104 `private disposed?: true`
     QToolButton *_closeAction = nullptr; // 对位 :204 Action('peekview.close')（头注 3）
 };
 
