@@ -1,4 +1,5 @@
-#include "platform/theme/common/colorUtils.h"
+#include "workbench/common/theme.h"
+#include "platform/theme/common/colorUtils.h" // registerColor / ColorDefaults（platform 提供的机制）
 
 // 1:1 照抄 VSCode `vs/workbench/common/theme.ts` 的边框类真实 ColorId + 默认色值：
 //   panel.border            (:PANEL_BORDER)    { dark/light: #808080 35% 透明 }
@@ -12,10 +13,11 @@
 //   editorGroupHeader.tabsBackground { dark:#252526, light:#F3F3F3 }
 // 基准 hcDark/hcLight 一律是 contrastBorder，本仓无高对比 scheme，保留字段不填值。
 //
-// 为何落在平台的色表聚合点：ColorRegistry 只有一处注册面（colorUtils.cpp 的
-// ensureBuiltinColors 聚合），对应基准 `colorRegistry.ts` 顶层 `export * from`。
-// 为放这四个 token 单独新建 workbench/common 的实现库会反向拉依赖，故与其余色表同处
-// colors/，文件名按基准文件（workbench/theme.ts）命名以便回查。
+// 归位说明：基准该文件在 workbench/common/theme.ts，颜色是模块顶层 `export const X =
+// registerColor(...)`——谁 import 谁注册，workbench 色表由 workbench 层自己注册，platform
+// 只提供 registerColor 机制（colorRegistry.ts）。本文件对位该落位：编译进 ps_workbench_theme，
+// 由 WorkbenchThemeService 装配期调用 registerWorkbenchColors()（对位模块加载即注册），
+// 不再由 platform/theme 的 ensureBuiltinColors() 聚合——那是 platform 反向依赖 workbench。
 //
 // 术语沿用基准原名：这些 id 是 VSCode 的边框语义位，不是自造名；此前 UI 借用
 // tree.indentGuidesStroke（#585858，缩进参考线专用）画分隔线，导致深色下三处线条

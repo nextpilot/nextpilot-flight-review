@@ -13,7 +13,8 @@ add_library(ps_theme STATIC
     common/colors/editorColors.cpp
     common/colors/miscColors.cpp
     common/colors/chartsColors.cpp
-    common/colors/workbenchColors.cpp
+    # workbench 色表（panel.border 等）归位到 workbench/common/theme.cpp（ps_workbench_theme）；
+    # 基准 theme.ts 属 workbench 层，platform 只留 registerColor 机制与 platform 色表。
     common/iconRegistry.cpp
     common/iconRegistry.h
     ../../editor/common/languages/supports/tokenization.cpp

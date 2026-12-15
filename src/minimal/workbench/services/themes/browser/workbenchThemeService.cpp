@@ -2,6 +2,7 @@
 #include "base/browser/ui/themeIconRenderer.h"
 #include "platform/theme/common/theme.h"
 #include "platform/theme/common/colorUtils.h"
+#include "workbench/common/theme.h" // workbench 色表自注册（对位基准 theme.ts 模块加载即注册）
 
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
@@ -133,8 +134,10 @@ QString themeName(WorkbenchThemeService::Theme theme)
 WorkbenchThemeService::WorkbenchThemeService(ConfigurationService &settings, QObject *parent)
     : QObject(parent), m_settings(settings)
 {
-    // 对位 colorRegistry.ts 模块加载即注册所有 colors/*。
+    // 对位 colorRegistry.ts 模块加载即注册所有 colors/*：platform 色表由 ensureBuiltinColors
+    // 聚合，workbench 色表由 workbench/common/theme.ts（本仓 theme.cpp）自己注册。
     themeApi::ensureBuiltinColors();
+    themeApi::colors::registerWorkbenchColors();
     m_current = load();
     if (!s_instances.isEmpty())
         qWarning() << "[WorkbenchThemeService] multiple instances; static delegate follows the newest one";

@@ -1,8 +1,6 @@
 #include "editor/contrib/codelens/browser/BuiltinCodeLensProvider.h"
-#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
-
-#include "editor/common/codeLensModel.h"
-#include "editor/common/languages.h"
+#include "editor/common/languages.h"                  // 符号契约（SymbolKind 等，A6b 归位）
+#include "editor/contrib/codelens/browser/codelens.h" // CodeLens 契约（A9 归位同名 codelens.ts）
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 
 #include <QString>

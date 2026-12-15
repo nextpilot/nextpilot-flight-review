@@ -1,7 +1,6 @@
 #include "ScintillaEditorWidget.h"
 
-#include "BreadcrumbsPickerWidget.h"
-#include "BreadcrumbsWidget.h"
+#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 #include "editor/contrib/find/browser/findWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
@@ -1727,7 +1726,10 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
         path = findBreadcrumbPath(model->roots(), currentLine(), m_breadcrumbKindConfig);
     if (!m_breadcrumbs)
     {
-        m_breadcrumbs = new BreadcrumbsWidget(this, m_theme);
+        // base 面包屑控件靠注入取色回调取 breadcrumb.* token（对位基准外部着色），
+        // 由本 editor 层把 IThemeService 适配成 BreadcrumbColorProvider。
+        m_breadcrumbs = new BreadcrumbsWidget(
+            this, [this](const QString &token) { return m_theme ? m_theme->color(token) : QColor(); });
         m_breadcrumbs->setGeometry(0, 0, width(), kBreadcrumbsHeight);
         connect(m_breadcrumbs, &BreadcrumbsWidget::segmentPicked, this, &ScintillaEditorWidget::onBreadcrumbPicked);
         connect(m_breadcrumbs, &BreadcrumbsWidget::copyPathRequested, this, &ScintillaEditorWidget::copyBreadcrumbPath);
@@ -1797,7 +1799,8 @@ void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const Q
     }
     if (m_breadcrumbPicker)
         m_breadcrumbPicker->close();
-    m_breadcrumbPicker = new BreadcrumbsPickerWidget(this);
+    m_breadcrumbPicker = new BreadcrumbsPickerWidget(
+        this, [this](const QString &token) { return m_theme ? m_theme->color(token) : QColor(); });
     connect(m_breadcrumbPicker, &BreadcrumbsPickerWidget::picked, this, [this](int line) { revealLine(line); });
     m_breadcrumbPicker->setInput(input, m_breadcrumbSortOrder);
     if (m_breadcrumbPicker->topLevelItemCount() > 0)

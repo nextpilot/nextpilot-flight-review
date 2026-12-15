@@ -1,19 +1,22 @@
 #pragma once
 
-#include "breadcrumbModel.h"
+#include "workbench/browser/parts/editor/breadcrumbsModel.h"
 
 #include <QColor>
 #include <QWidget>
+#include <QTreeWidget>
 
 #include <functional>
 
 class QHBoxLayout;
-
-namespace nextpilot::plotscope::workbench {
-class IThemeService;
-}
+class QKeyEvent;
+class QTreeWidgetItem;
 
 namespace nextpilot::plotscope::scintillaeditor {
+
+// 主题取色回调：对位基准 base/breadcrumbsWidget.ts 靠 CSS 类名外部着色（base 层不认识
+// IThemeService）。Qt 侧无 CSS 变量，改由宿主注入取色函数；base 控件不反向依赖 workbench。
+using BreadcrumbColorProvider = std::function<QColor(const QString &token)>;
 
 // 面包屑条高度：对位 VSCode breadcrumbs 控制条 22px（breadcrumbscontrol.css 的
 // picker line-height:22px / item height:100%）。
@@ -25,7 +28,7 @@ class BreadcrumbsWidget final : public QWidget
 {
     Q_OBJECT
 public:
-    explicit BreadcrumbsWidget(QWidget *parent = nullptr, workbench::IThemeService *theme = nullptr);
+    explicit BreadcrumbsWidget(QWidget *parent = nullptr, BreadcrumbColorProvider colorProvider = {});
 
     // 推入路径：fileName 为文件名段，symbols 为符号链，icons 控制是否渲染图标，
     // sortOrder 供 picker 弹层内排序使用，onJump(line) 点击符号段时回调（1 基行）。
@@ -52,11 +55,36 @@ protected:
 private:
     void clearSegments();
     QHBoxLayout *m_layout = nullptr;
-    workbench::IThemeService *m_theme = nullptr;
+    BreadcrumbColorProvider m_colorProvider;
     QList<BreadcrumbSymbol> m_symbols;
     QString m_fileName;
     QString m_sortOrder = QStringLiteral("position");
     bool m_icons = true;
+};
+
+// 面包屑符号 picker：对位 VSCode BreadcrumbsOutlinePicker（breadcrumbsControl.ts 内的类，
+// 基准无独立文件，故并入本 breadcrumbsWidget 同名文件）。点击某符号段后在其下方弹出，
+// 树列出该符号为根的子孙符号，键盘上下导航、回车 reveal；焦点行高亮对应焦点预览。
+class BreadcrumbsPickerWidget final : public QTreeWidget
+{
+    Q_OBJECT
+public:
+    explicit BreadcrumbsPickerWidget(QWidget *parent = nullptr, BreadcrumbColorProvider colorProvider = {});
+
+    // 以 symbol 为根构造符号树；sortOrder 取 position/name/type，对应三路排序。
+    void setInput(const BreadcrumbSymbol &symbol, const QString &sortOrder);
+
+signals:
+    void picked(int line);
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void activate(QTreeWidgetItem *item);
+    void closeSafely();
+    BreadcrumbColorProvider m_colorProvider;
 };
 
 } // namespace nextpilot::plotscope::scintillaeditor

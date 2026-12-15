@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BreadcrumbsWidget.h"
+#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 
 #include <QVector>
 

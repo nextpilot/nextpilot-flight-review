@@ -7,6 +7,12 @@ add_library(ps_base_browser STATIC
     ../../workbench/browser/parts/compositeBar.h
     ui/actionbar/actionbar.cpp
     ui/actionbar/actionbar.h
+    # 面包屑通用控件（对位基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts）：
+    # Widget + Picker（基准内的 BreadcrumbsOutlinePicker）+ 符号路径逻辑，取色靠注入回调，
+    # 不反向依赖 workbench/editor service（对位基准 CSS 外部着色）。
+    ui/breadcrumbs/breadcrumbsWidget.cpp
+    ui/breadcrumbs/breadcrumbsWidget.h
+    # breadcrumbsModel.h 归位 workbench/browser/parts/editor（基准 breadcrumbsModel.ts）。
     # Qt 适配特例（基准没有对应物）：ThemeIcon 在 VSCode 由 CSS 着色，Qt 侧只能烘焙成 QIcon。
     ui/themeIconRenderer.cpp
     ui/themeIconRenderer.h

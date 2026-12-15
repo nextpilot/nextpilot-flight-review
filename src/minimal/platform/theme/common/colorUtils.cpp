@@ -90,19 +90,20 @@ void registerBaseColors();
 void registerEditorColors();
 void registerMiscColors();
 void registerChartsColors();
-void registerWorkbenchColors();
+// workbench 色表（panel.border / tab.border 等）不在本聚合内：基准里它们由
+// workbench/common/theme.ts 自己注册，platform 只提供 registerColor 机制。
+// 由 WorkbenchThemeService 装配期调 theme::colors::registerWorkbenchColors()。
 } // namespace colors
 
 void ensureBuiltinColors()
 {
-    // 模块加载即注册；幂等，装配期/首次取色时调用一次。
+    // 模块加载即注册 platform 色表；幂等，装配期/首次取色时调用一次。
     static std::once_flag flag;
     std::call_once(flag, [] {
         colors::registerBaseColors();
         colors::registerEditorColors();
         colors::registerMiscColors();
         colors::registerChartsColors();
-        colors::registerWorkbenchColors();
     });
 }
 

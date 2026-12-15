@@ -2,8 +2,7 @@
 #include "ScintillaEditorContribution.h"
 #include "ScintillaEditorProvider.h"
 #include "ScintillaEditorWidget.h"
-#include "BreadcrumbsPickerWidget.h"
-#include "BreadcrumbsWidget.h"
+#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
@@ -11,7 +10,7 @@
 #include "editor/common/services/languageService.h"
 #include "editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
-#include "editor/common/codeLensModel.h"
+#include "editor/contrib/codelens/browser/codelens.h"
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollProvider.h"
 #include "platform/clipboard/browser/clipboardService.h"
@@ -1437,7 +1436,7 @@ TEST_CASE("scintilla editor: breadcrumb appearance matches VSCode")
     }
     FakeThemeService theme;
     // 直接构造裸 widget 推入路径，隔离验证外观（不依赖 editor 的 model/配置装配）。
-    scintillaeditor::BreadcrumbsWidget crumbs(nullptr, &theme);
+    scintillaeditor::BreadcrumbsWidget crumbs(nullptr, [&theme](const QString &token) { return theme.color(token); });
     QList<scintillaeditor::BreadcrumbSymbol> path;
     scintillaeditor::BreadcrumbSymbol fn;
     fn.name = QStringLiteral("render");

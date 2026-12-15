@@ -1,19 +1,25 @@
-#include "BreadcrumbsWidget.h"
+#include "breadcrumbsWidget.h"
 
 #include "base/browser/ui/themeIconRenderer.h"
 #include "base/common/themables.h"
-#include "platform/theme/common/themeService.h"
 
+#include <QApplication>
+#include <QCollator>
 #include <QContextMenuEvent>
 #include <QEnterEvent>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPixmap>
 #include <QSizePolicy>
+#include <QTimer>
+#include <QTreeWidgetItem>
 
+#include <algorithm>
 #include <functional>
 #include <utility>
 
@@ -32,9 +38,9 @@ class BreadcrumbItem : public QWidget
 {
 public:
     BreadcrumbItem(const QString &text, const QString &iconId, bool showIcon,
-                   nextpilot::plotscope::workbench::IThemeService *theme, QWidget *parent,
+                   const BreadcrumbColorProvider &colorProvider, QWidget *parent,
                    std::function<void(const QPoint &)> onPicked)
-        : QWidget(parent), m_text(text), m_iconId(iconId), m_showIcon(showIcon), m_theme(theme),
+        : QWidget(parent), m_text(text), m_iconId(iconId), m_showIcon(showIcon), m_colorProvider(colorProvider),
           m_onPicked(std::move(onPicked))
     {
         setObjectName(QStringLiteral("editor.scintilla.breadcrumb.item"));
@@ -64,7 +70,7 @@ public:
     void applyTheme()
     {
         auto colorOr = [this](const char *token, const char *fallback) -> QColor {
-            const QColor c = m_theme ? m_theme->color(QString::fromLatin1(token)) : QColor();
+            const QColor c = m_colorProvider ? m_colorProvider(QString::fromLatin1(token)) : QColor();
             return c.isValid() ? c : QColor(QString::fromLatin1(fallback));
         };
         m_fg = colorOr("breadcrumb.foreground", "#CC616161");
@@ -110,7 +116,7 @@ private:
     QString m_text;
     QString m_iconId;
     bool m_showIcon = false;
-    nextpilot::plotscope::workbench::IThemeService *m_theme = nullptr;
+    BreadcrumbColorProvider m_colorProvider;
     std::function<void(const QPoint &)> m_onPicked;
     QLabel *m_iconLabel = nullptr;
     QLabel *m_textLabel = nullptr;
@@ -123,8 +129,8 @@ private:
 class BreadcrumbSeparator : public QLabel
 {
 public:
-    explicit BreadcrumbSeparator(nextpilot::plotscope::workbench::IThemeService *theme, QWidget *parent)
-        : QLabel(parent), m_theme(theme)
+    explicit BreadcrumbSeparator(const BreadcrumbColorProvider &colorProvider, QWidget *parent)
+        : QLabel(parent), m_colorProvider(colorProvider)
     {
         setObjectName(QStringLiteral("editor.scintilla.breadcrumb.separator"));
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -133,7 +139,7 @@ public:
 
     void applyTheme()
     {
-        const QColor fg = m_theme ? m_theme->color(QStringLiteral("breadcrumb.foreground")) : QColor();
+        const QColor fg = m_colorProvider ? m_colorProvider(QStringLiteral("breadcrumb.foreground")) : QColor();
         if (fg.isValid())
         {
             const QIcon icon = nextpilot::plotscope::base::renderThemeIcon(
@@ -147,12 +153,13 @@ public:
     }
 
 private:
-    nextpilot::plotscope::workbench::IThemeService *m_theme = nullptr;
+    BreadcrumbColorProvider m_colorProvider;
 };
 
 } // namespace
 
-BreadcrumbsWidget::BreadcrumbsWidget(QWidget *parent, workbench::IThemeService *theme) : QWidget(parent), m_theme(theme)
+BreadcrumbsWidget::BreadcrumbsWidget(QWidget *parent, BreadcrumbColorProvider colorProvider)
+    : QWidget(parent), m_colorProvider(std::move(colorProvider))
 {
     setObjectName(QStringLiteral("editor.scintilla.breadcrumbs"));
     setAttribute(Qt::WA_StyledBackground, true);
@@ -212,7 +219,7 @@ void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbS
 
     // 段始终可点击（icons 只控制是否渲染图标），点击一律发 segmentPicked 弹 picker。
     auto addSegment = [this](const QString &text, const QString &iconId, std::function<void(const QPoint &)> onPicked) {
-        auto *item = new BreadcrumbItem(text, iconId, m_icons, m_theme, this, std::move(onPicked));
+        auto *item = new BreadcrumbItem(text, iconId, m_icons, m_colorProvider, this, std::move(onPicked));
         m_layout->addWidget(item);
     };
 
@@ -225,7 +232,7 @@ void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbS
     for (int i = 0; i < symbols.size(); ++i)
     {
         const BreadcrumbSymbol &symbol = symbols[i];
-        m_layout->addWidget(new BreadcrumbSeparator(m_theme, this));
+        m_layout->addWidget(new BreadcrumbSeparator(m_colorProvider, this));
 
         const int idx = i;
         addSegment(symbol.name, breadcrumbSymbolIconId(symbol.kind),
@@ -234,6 +241,118 @@ void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbS
     setFixedHeight(kBreadcrumbsHeight);
     show();
     raise();
+}
+
+// ---- BreadcrumbsPickerWidget（对位 breadcrumbsControl.ts 内的 BreadcrumbsOutlinePicker）----
+
+BreadcrumbsPickerWidget::BreadcrumbsPickerWidget(QWidget *parent, BreadcrumbColorProvider colorProvider)
+    : QTreeWidget(parent), m_colorProvider(std::move(colorProvider))
+{
+    setWindowFlags(Qt::Popup | Qt::FramelessWindowHint);
+    setAttribute(Qt::WA_DeleteOnClose, true);
+    setHeaderHidden(true);
+    setRootIsDecorated(true);
+    setIndentation(14);
+    setSelectionBehavior(QAbstractItemView::SelectRows);
+    setSelectionMode(QAbstractItemView::SingleSelection);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setFocusPolicy(Qt::StrongFocus);
+    setObjectName(QStringLiteral("editor.scintilla.breadcrumbs.picker"));
+    qApp->installEventFilter(this);
+    connect(this, &QTreeWidget::itemClicked, this, &BreadcrumbsPickerWidget::activate);
+    connect(this, &QTreeWidget::itemDoubleClicked, this, &BreadcrumbsPickerWidget::activate);
+}
+
+// 对位 VSCode DocumentSymbolComparator：name/type/position 三路均带次排序键，
+// name 用 Intl.Collator{numeric:true} 等价的 QCollator{numeric}。
+static bool breadcrumbLessBy(const BreadcrumbSymbol &a, const BreadcrumbSymbol &b, const QString &sortOrder)
+{
+    QCollator collator;
+    collator.setNumericMode(true);
+    const int byName = collator.compare(a.name, b.name);
+    const int byType = static_cast<int>(a.kind) - static_cast<int>(b.kind);
+    const int byPos = a.line - b.line;
+    if (sortOrder == QLatin1String("name"))
+        return byName != 0 ? byName < 0 : byPos < 0;
+    if (sortOrder == QLatin1String("type"))
+        return byType != 0 ? byType < 0 : (byName != 0 ? byName < 0 : byPos < 0);
+    return byPos != 0 ? byPos < 0 : byName < 0;
+}
+
+void BreadcrumbsPickerWidget::setInput(const BreadcrumbSymbol &symbol, const QString &sortOrder)
+{
+    clear();
+    QList<BreadcrumbSymbol> top = symbol.children;
+    std::sort(top.begin(), top.end(), [&sortOrder](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
+        return breadcrumbLessBy(a, b, sortOrder);
+    });
+    std::function<QTreeWidgetItem *(const BreadcrumbSymbol &)> add =
+        [&](const BreadcrumbSymbol &s) -> QTreeWidgetItem * {
+        auto *item = new QTreeWidgetItem(this);
+        item->setText(0, s.name);
+        item->setData(0, Qt::UserRole, s.line);
+        const QColor iconColor = m_colorProvider ? m_colorProvider(QStringLiteral("breadcrumb.foreground")) : QColor();
+        item->setIcon(0, nextpilot::plotscope::base::renderThemeIcon(
+                             nextpilot::plotscope::base::themeIconFromId(breadcrumbSymbolIconId(s.kind)),
+                             iconColor.isValid() ? iconColor : QColor(QStringLiteral("#858585"))));
+        QList<BreadcrumbSymbol> kids = s.children;
+        std::sort(kids.begin(), kids.end(), [&sortOrder](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
+            return breadcrumbLessBy(a, b, sortOrder);
+        });
+        for (const auto &kid : kids)
+            item->addChild(add(kid));
+        return item;
+    };
+    for (const auto &s : top)
+        add(s);
+    if (topLevelItem(0))
+    {
+        setCurrentItem(topLevelItem(0));
+        topLevelItem(0)->setSelected(true);
+    }
+    if (top.isEmpty())
+        hide();
+}
+
+void BreadcrumbsPickerWidget::activate(QTreeWidgetItem *item)
+{
+    if (!item)
+        return;
+    emit picked(item->data(0, Qt::UserRole).toInt());
+    closeSafely();
+}
+
+void BreadcrumbsPickerWidget::closeSafely()
+{
+    // WA_DeleteOnClose 会在 close() 内删除自身；事件分发中同步删除不安全，推迟到下一轮。
+    QTimer::singleShot(0, this, [this]() { close(); });
+}
+
+void BreadcrumbsPickerWidget::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+    {
+        activate(currentItem());
+        return;
+    }
+    if (event->key() == Qt::Key_Escape)
+    {
+        closeSafely();
+        return;
+    }
+    QTreeWidget::keyPressEvent(event);
+}
+
+bool BreadcrumbsPickerWidget::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::MouseButtonPress)
+    {
+        auto *me = static_cast<QMouseEvent *>(event);
+        if (!rect().contains(mapFromGlobal(me->globalPos())))
+            closeSafely();
+    }
+    return QTreeWidget::eventFilter(watched, event);
 }
 
 } // namespace nextpilot::plotscope::scintillaeditor

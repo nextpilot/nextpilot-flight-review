@@ -31,6 +31,9 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
 add_library(ps_workbench_theme OBJECT
     ../services/themes/browser/workbenchThemeService.cpp
     ../services/themes/browser/workbenchThemeService.h
+    # workbench 语义色注册，对位基准 workbench/common/theme.ts（模块加载即 registerColor）。
+    ../common/theme.cpp
+    ../common/theme.h
     ../services/themes/common/themeExtensionPoints.cpp
     ../services/themes/common/themeExtensionPoints.h
     # 文件类型图标资源下沉到 theme 层（P1-5 依赖倒置）：fileIconFor 在本库消费，

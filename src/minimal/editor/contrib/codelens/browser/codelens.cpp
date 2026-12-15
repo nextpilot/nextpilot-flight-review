@@ -1,4 +1,4 @@
-#include "editor/common/codeLensModel.h"
+#include "editor/contrib/codelens/browser/codelens.h"
 
 namespace nextpilot::plotscope::editor {
 

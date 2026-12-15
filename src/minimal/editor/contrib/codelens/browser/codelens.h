@@ -1,6 +1,9 @@
 #pragma once
 
-// codeLensModel.h —— Code Lens 的纯逻辑契约层（对位 VSCode 1.148.0）。
+// codelens.h —— Code Lens 的纯逻辑契约层（对位 VSCode 1.148.0）。
+// 归位落点：editor/contrib/codelens/browser/codelens.h，对位基准同名 codelens.ts（其
+// CodeLensModel :23 + getCodeLensModel :50 + languages.ts 的 CodeLens 契约族）。
+// 原误放 editor/common/codeLensModel，按内容归位到基准同名文件 codelens.ts。
 //
 // 基准出处（1.148.0 实测）：
 //   src/vs/editor/common/languages.ts:2484-2502
