@@ -3,7 +3,7 @@
 #include "ParserProviders.h"
 
 #include "platform/instantiation/common/instantiationService.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/services/extensions/common/extensions.h"
 
 #include <QDebug>

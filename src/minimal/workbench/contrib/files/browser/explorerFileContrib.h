@@ -1,7 +1,7 @@
 #pragma once
 
 #include "workbench/common/contributions.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 

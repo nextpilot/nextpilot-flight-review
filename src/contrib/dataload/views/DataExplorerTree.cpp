@@ -21,7 +21,7 @@
 #include "platform/notification/common/notification.h"
 #include "workbench/common/views.h"
 #include "workbench/services/editor/common/editorService.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 
 #include <QAbstractItemView>
 #include <QAction>

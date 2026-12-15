@@ -11,7 +11,7 @@
 #include "workbench/common/views.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

@@ -1,9 +1,13 @@
 #pragma once
 
 // contributes 声明层契约（对位 VSCode platform/extensions/common/extensions.ts 的
-// IExtensionContributions 家族）。基准该文件在 platform 层；本仓声明层耦合 Ribbon 承载类型
-// （UiAction/ActivityItem/ThemeTokenSpec/IStatusbarEntry，均 editor/workbench 层），
-// 搬到 platform 会跨层倒挂，故按 C++ 承载语言差异保留在 workbench/services/extensions/common。
+// IExtensionContributions 家族）。路径与文件名 1:1 归位到 platform/extensions/common/extensions。
+// namespace 沿用 workbench（C++ namespace vs TS module 的语言差异，对位 configurationRegistry
+// 归位 platform 后保留原 namespace 的先例），以免破坏四十余处消费者语义。
+// 头内三个产品自有承载字段（actions/activities/themeTokens，类型 UiAction/ActivityItem/
+// ThemeTokenSpec 定义在 editor/browser/services/contribution.h）依赖 editor 层纯数据结构；
+// 由 L3 target ps_contributions 编译（platform 目录源文件由上层 target 编译有先例：
+// ps_configuration 编译 workbench/services/preferences/preferencesValidation.cpp），无平台倒挂。
 // 从 workbench/common/contributions.h 合并体拆出（该文件基准 contributions.ts 只留 Registry 骨架）。
 
 #include "platform/configuration/common/configurationRegistry.h"

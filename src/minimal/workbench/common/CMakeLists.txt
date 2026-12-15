@@ -15,9 +15,11 @@ add_library(ps_contributions STATIC
     # 放这里而非 code/node，是为让 src/contrib 能合法 include workbench/common/cliCommands.h。
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.h
-    # contributes 声明层（对位基准 extensions.ts 的 IExtensionContributions 家族）。
-    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common/extensionContributions.cpp
-    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/extensions/common/extensionContributions.h
+    # contributes 声明层：已 1:1 归位到 platform/extensions/common/extensions.{h,cpp}
+    # （对位基准 extensions.ts 的 IExtensionContributions 家族）；仍由本 L3 target 编译，
+    # 因头内承载三个 editor 层产品字段（actions/activities/themeTokens）。
+    ${CMAKE_SOURCE_DIR}/src/minimal/platform/extensions/common/extensions.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/platform/extensions/common/extensions.h
 )
 target_include_directories(ps_contributions PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # isKnownMenuPlace（menus extension point 的 place 白名单）由 ps_actions 提供；显式直链。

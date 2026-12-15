@@ -2,7 +2,7 @@
 
 #include "base/common/lifecycle.h"
 #include "workbench/common/contributions.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 #include "platform/instantiation/common/instantiation.h"
 
 #include <memory>

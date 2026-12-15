@@ -5,7 +5,7 @@
 // C++ 三类合一（基准同 ts），头源分离保留 contributions.cpp。
 
 #include "platform/instantiation/common/instantiationService.h"
-#include "workbench/services/extensions/common/extensionContributions.h" // contributes 声明层归位转发
+#include "platform/extensions/common/extensions.h" // contributes 声明层归位转发
 #include "workbench/services/lifecycle/common/lifecycle.h"
 #include "workbench/common/editor/editorInput.h"
 #include "editor/browser/services/contribution.h"

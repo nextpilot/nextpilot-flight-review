@@ -5,7 +5,7 @@
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/services/configuration/browser/configurationService.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
-#include "workbench/services/extensions/common/extensionContributions.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/common/editor/editorInput.h"
 #include "platform/quickinput/common/quickInput.h"
 
