@@ -111,9 +111,15 @@ TEST_CASE("editor zoneWidget: show 让位与几何（对位 _showImpl）")
     CHECK(editor.send(SCI_ANNOTATIONGETLINES, 1) == 5);
     // position()：_positionMarkerId.getRange(0) → show 落下的 range 起点。
     const auto pos = w.position();
-    REQUIRE(pos.has_value());
-    CHECK(pos->lineNumber == 2);
-    CHECK(pos->column == 1);
+    if (pos.has_value())
+    {
+        CHECK(pos->lineNumber == 2);
+        CHECK(pos->column == 1);
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "position() 应有值");
+    }
     // doLayout 高度 = heightInLines*lineHeight - decoratingElementsHeight（arrow 2*(lh/3) + frame 2*(lh/9)）。
     const int decorate =
         2 * static_cast<int>(std::lround(lineHeight / 3.0)) + 2 * static_cast<int>(std::lround(lineHeight / 9.0));
@@ -215,8 +221,14 @@ TEST_CASE("editor zoneWidget: updatePositionAndHeight（对位 :352）")
     CHECK(editor.send(SCI_ANNOTATIONGETLINES, 0) == 0);
     CHECK(editor.send(SCI_ANNOTATIONGETLINES, 4) == 8);
     const auto pos = w.position();
-    REQUIRE(pos.has_value());
-    CHECK(pos->lineNumber == 5);
+    if (pos.has_value())
+    {
+        CHECK(pos->lineNumber == 5);
+    }
+    else
+    {
+        CHECK_MESSAGE(false, "position() 应有值");
+    }
 
     // heightInLines 缺省：保持原高度（对位 :355 heightInLines ?? viewZone.heightInLines）。
     w.updatePositionAndHeight(editor::core::Range(7, 1, 7, 1));
