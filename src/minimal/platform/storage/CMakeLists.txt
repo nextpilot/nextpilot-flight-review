@@ -6,8 +6,7 @@
 # 承载基准事件，故本目标开启 AUTOMOC。落盘为基准的 state.vscdb + ItemTable（Qt6::Sql）。
 add_library(ps_storage STATIC
     common/storage.h
-    common/abstractStorageService.h
-    common/abstractStorageService.cpp
+    common/storage.cpp
     ../userDataProfile/common/userDataProfile.h
     ../workspace/common/workspace.h
     common/storageService.h

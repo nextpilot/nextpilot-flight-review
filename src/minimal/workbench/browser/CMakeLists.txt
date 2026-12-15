@@ -80,6 +80,8 @@ add_library(ps_workbench_browser OBJECT
     # VSCode editorStatus.ts：编辑器活动状态栏项（selection/indent/encoding/EOL/mode/info）。
     parts/editor/editorStatus.cpp
     parts/editor/editorStatus.h
+    # VSCode multiEditorTabsControl.ts：页签双击语义（pin / 组尺寸切换分支，header-only）。
+    parts/editor/multiEditorTabsControl.h
     parts/statusbar/statusbarPart.cpp
     parts/statusbar/statusbarPart.h
     # VSCode 通知中心 UI（onDidChangeNotification → toast + 中心列表 + 进度 + 行为按钮）。

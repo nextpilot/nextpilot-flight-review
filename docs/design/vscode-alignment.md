@@ -571,19 +571,19 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 
 名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 58497 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4911 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 46 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条、A10 归位存储骨架 2 条后为 45 条，再补登记 E3 遗留的 2 条后为 47 条；A12 归位扩展管理落地子类后为 46 条），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 44 条（A5 归位 2 条、A6 归位 11 条、A8 归位 3 条、A7 拆除 editor/common/symbols 4 条并改登 3 条、A10 归位存储骨架 2 条后为 45 条，再补登记 E3 遗留的 2 条后为 47 条；A12 归位扩展管理落地子类后为 46 条；A13 归位页签双击语义后为 45 条），对应「基准缺 7600 个源文件」；名字基线 55 条（类名 55 + 命令 id 0，A5 归位删去 2 个类名）。
 
-### 19.3 存量台账（46 条）
+### 19.3 存量台账（44 条）
 
 **`tools/ci/vscode-dir-baseline.txt` 是台账唯一真源**：每条带基准对位物与归类注释，归位后删行即可，本节只维护分类与顺序，不逐条复制，避免两处维护再长出新的漂移。
 
 | 类              | 条数 | 含义                                 | 消化方式               |
 | --------------- | ---- | ------------------------------------ | ---------------------- |
 | A 层级/命名错位 | 8    | 基准有明确对位物，纯移动或改名即可   | 一子树一个 issue，先做 |
-| B 承载差异      | 35   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
+| B 承载差异      | 33   | VSCode 有对位概念，C++/Qt 侧形态不同 | 需重构，按需排期       |
 | C 产品自有      | 3    | VSCode 无对应概念                    | 保留位置，不再重议     |
 
-（8 + 35 + 3 = 46，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条减 A6 归位 11 条、再减 A8 归位 3 条。）
+（8 + 33 + 3 = 44，与 `tools/ci/vscode-dir-baseline.txt` 实际条目一致；A 类从 A5 后的 22 条减 A6 归位 11 条、再减 A8 归位 3 条。）
 
 A 类保留项（按内容判定不是机械归位，不硬改）：
 
@@ -603,6 +603,10 @@ A10 存储骨架归位（本批）：
 "platform/storage/common/storageBackend" 对位基准 base/parts/storage/common/storage.ts（IStorageDatabase / IStorage / Storage / MigratingStorage），"platform/storage/common/sqliteStorageDatabase" 对位 base/parts/storage/node/storage.ts 的 SQLiteStorageDatabase——两者都属 base 层，此前放在 platform 是层级错位。已搬到 base/parts/storage/{common,node}/storage.{h,cpp}（基准同名目录同名文件），新 target ps_storage_base（L0，只依赖 Qt Core/Sql + ps_foundation），ps_storage(L3) 改为链它。同时把类型名改回基准原名：IStorageChangeEvent / IStorageItemsChangeEvent / IUpdateRequest / IStorageOptions（原为无 I 前缀的同义名），并删掉 base 侧对 platform/storage/common/storage.h 的多余 include——该 include 无任何实际使用，却让 base 反向依赖 platform。台账 47 → 45 条（B 类 36 → 34）；同批补登记 E3 提交遗留、main 上已让门禁变红的 2 条文件（files/browser/fileOperations、files/browser/explorerDropTarget，均为函数级上提的承载拆分）与 1 个类名（ExplorerItemDelegate，Qt 视图委托，DOM 渲染无对位类），台账回到 47 条、名字 55 → 56 条。
 
 A12 扩展管理骨架按基准拆开（本批）：基准把 `IExtensionManagementService` 的实现分两层——`common/abstractExtensionManagementService.ts` 的 `AbstractExtensionManagementService`（pendingExtensions 集合、install/uninstall 编排、onDidInstallExtension/onDidUninstallExtension 两个事件），与 `node/extensionManagementService.ts` 的 `ExtensionManagementService`（真正落盘）。本仓此前只有一层 `common/localExtensionManagementService`（类名 `LocalExtensionManagementService`），骨架与落地糊在一个类里，文件名基准没有。本批按基准拆开：新增 `platform/extensionManagement/common/abstractExtensionManagementService.{h,cpp}`（`AbstractExtensionManagementService`，`ILocalExtension` / `PendingExtension` 同时回基准原名），落地子类归位 `platform/extensionManagement/node/extensionManagementService.{h,cpp}`（`ExtensionManagementService extends AbstractExtensionManagementService`，覆写 `installVSIX` / `uninstallExtension`）；`install()` 返回值由路径字符串改为 `ILocalExtension`（对位基准 `Promise<ILocalExtension>`），CLI 与测试同步。目录台账该条删除（47 → 46 条，B 类 36 → 35）。未对位的基准成员（gallery 下载、签名校验、profile、extensions tips）理由写实：本仓扩展是 native/declarative、无 JS 宿主，装了也用不了。同批修掉本文件两处 0x0C（正文字面里混入了 f 的转义写法，把 files/browser 前缀吃成 les/browser）。
+
+A13 页签双击语义归位（本批）：基准的双击分支写在 `workbench/browser/parts/editor/multiEditorTabsControl.ts:1261-1287` 的 `create()` 内联回调里（`MultiEditorTabsControl` 类），没有独立模型文件；台账原注释写成 `editorTabsControl.ts` 也是错的（那是抽象基类，双击分支不在其中）。本仓原把这段决策放 `workbench/common/editor/tabDoubleClickModel.h`（自由函数 + common 层），属层级与命名双错位。本批按基准拆开搬：文件归位 `workbench/browser/parts/editor/multiEditorTabsControl.h`（基准同名文件同层），决策函数收进对位类 `MultiEditorTabsControl::onTabDoubleClick`（基准同名类），取值域枚举作为嵌套 `DoubleClickTabAction`；header-only 承载（与原实现一致、无 Qt Widgets 依赖，与 `editorInput.h` 同风格）。`workbench.cpp` 的 ADS tabBar 双击回调改调该类，`editorPart.cpp` 里未使用的 include 删除。台账 46 → 45 条（B 类 35 → 34）。
+
+A14 存储骨架并回 storage.ts（本批）：基准把 `IStorageService` 契约、三个事件结构（`IStorageValueChangeEvent` / `IStorageTargetChangeEvent` / `IWillSaveStateEvent`）与 `AbstractStorageService`（storage.ts:330）抽象骨架全放在同一个 `platform/storage/common/storage.ts` 里。本仓原按 C++ 编译单元把骨架拆成独立的 `abstractStorageService.{h,cpp}`，属承载拆分、不是层级错位；按"能并回基准同名文件就并回"的口径，本批把它并回 `platform/storage/common/storage.{h,cpp}`（类声明与事件结构进 storage.h，实现进新建的 storage.cpp），`storageService.h` 的 include 改指 storage.h，CMake 源清单同步。台账 45 → 44 条（B 类 34 → 33）。
 
 A4 归位结果：`workbench/browser/resources` 改名为 `media`（`icons/` 摊平，两个 qrc 与之同步），`services/themes/browser/resources` 的 58 个文件类型图标并入同一 `media/`（`:/icons/` 别名不变），`base/browser/ui/themeIcon/themeIconRenderer` 去掉目录层落 `base/browser/ui/`；最后一条按性质从 A 类改判 B 类——基准 `ThemeIcon` 只是 `base/common/themables.ts:27` 的数据接口 + `:32` 的命名空间工具（`asClassName`/`asCSSSelector`/`isThemeIcon`，类实现只在扩展宿主 `api/common/extHostTypes.ts:1849`），着色由 CSS 完成、基准无渲染件，Qt 侧只能烘焙 QIcon，且不能并入 `base/common/themables`（common 层不得依赖 Qt）。
 

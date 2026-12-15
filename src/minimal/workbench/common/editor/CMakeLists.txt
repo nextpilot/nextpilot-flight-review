@@ -5,7 +5,6 @@ add_library(ps_editor_group_model STATIC
     editorGroupModel.cpp
     editorGroupModel.h
     editorInput.h
-    tabDoubleClickModel.h
 )
 target_include_directories(ps_editor_group_model PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_editor_group_model PUBLIC ps_foundation Qt6::Core)

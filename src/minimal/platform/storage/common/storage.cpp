@@ -1,4 +1,4 @@
-#include "platform/storage/common/abstractStorageService.h"
+#include "platform/storage/common/storage.h"
 
 #include <QJsonDocument>
 

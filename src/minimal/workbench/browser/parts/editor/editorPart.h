@@ -79,7 +79,7 @@ public:
     // 编辑器页签双击（对位基准 multiEditorTabsControl.ts:1261 的双击 pin / 切组尺寸）：
     // 壳在 ADS tabBar 上装事件过滤器捕获 MouseButtonDblClick，把命中的页签索引交给
     // 组合根注入的 handler——由它查 groupModel 的 pinned 态与配置，执行 pin 或（本仓
-    // 无 ADS 对位的）组尺寸切换。纯决策逻辑在 tabDoubleClickModel.h。
+    // 无 ADS 对位的）组尺寸切换。纯决策逻辑在 multiEditorTabsControl.h。
     void setTabDoubleClickHandler(std::function<void(int tabIndex)> handler)
     {
         m_tabDoubleClickHandler = std::move(handler);

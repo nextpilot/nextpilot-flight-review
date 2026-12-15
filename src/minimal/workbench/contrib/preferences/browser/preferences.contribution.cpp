@@ -210,7 +210,7 @@ IExtensionContributions settingsContributes()
         // 对位基准 editor.ts:67 / common/editor.ts:1355 的 DoubleClickTabToToggleEditorGroupSizes：
         // maximize/expand/off，默认 expand。双击已固定页签时按此决定切组尺寸；双击未固定页
         // 一律 pin（与配置无关）。本仓 ADS 无组尺寸概念，切组尺寸分支如实裁剪，见
-        // tabDoubleClickModel.h 与 vscode-alignment.md。
+        // multiEditorTabsControl.h 与 vscode-alignment.md。
         IConfigurationPropertySchema dblClickTab;
         dblClickTab.key = QStringLiteral("workbench.editor.doubleClickTabToToggleEditorGroupSizes");
         dblClickTab.type = QStringLiteral("string");

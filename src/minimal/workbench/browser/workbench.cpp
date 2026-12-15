@@ -61,7 +61,7 @@
 #endif
 #include "parts/activitybar/activitybarPart.h"
 #include "parts/editor/editorPart.h"
-#include "workbench/common/editor/tabDoubleClickModel.h"
+#include "parts/editor/multiEditorTabsControl.h"
 #include "workbench/browser/layout.h"
 #include "parts/panel/panelPart.h"
 #include "parts/auxiliarybar/auxiliaryBarPart.h"
@@ -766,7 +766,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         [showEditorMenu](const QPoint &screenPos) { showEditorMenu(screenPos, MenuId::editorTitle(), -1); });
     // 页签双击（对位基准 multiEditorTabsControl.ts:1261）：未固定页 → pin（预览转永久）；
     // 已固定页 → 按 workbench.editor.doubleClickTabToToggleEditorGroupSizes 切组尺寸。
-    // 决策逻辑在 tabDoubleClickModel.h（逐字对位基准分支，可单测）。
+    // 决策逻辑在 parts/editor/multiEditorTabsControl.h（对位基准 multiEditorTabsControl.ts:1261，可单测）。
     m_parts.editor->setTabDoubleClickHandler([this](int tabIndex) {
         workbench::EditorInputPtr input = m_parts.editor->inputAt(tabIndex);
         const bool hasEditor = static_cast<bool>(input);
@@ -776,21 +776,21 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             m_configurationSpecs
                 ? m_configurationSpecs
                       ->getValue(QStringLiteral("workbench.editor.doubleClickTabToToggleEditorGroupSizes"))
-                      .toString(workbench::defaultDoubleClickTabMode())
-                : workbench::defaultDoubleClickTabMode();
-        switch (workbench::decideDoubleClickTab(hasEditor, pinned, mode))
+                      .toString(workbench::MultiEditorTabsControl::defaultDoubleClickTabMode())
+                : workbench::MultiEditorTabsControl::defaultDoubleClickTabMode();
+        switch (workbench::MultiEditorTabsControl::onTabDoubleClick(hasEditor, pinned, mode))
         {
-            case workbench::DoubleClickTabAction::Pin:
+            case workbench::MultiEditorTabsControl::DoubleClickTabAction::Pin:
                 if (model && input)
                     (void)model->pin(input); // 真实状态变更：预览态 → 固定（fire EditorPin）
                 break;
-            case workbench::DoubleClickTabAction::ToggleGroup:
-            case workbench::DoubleClickTabAction::None:
+            case workbench::MultiEditorTabsControl::DoubleClickTabAction::ToggleGroup:
+            case workbench::MultiEditorTabsControl::DoubleClickTabAction::None:
             default:
                 // 形态差异如实登记：ADS 无 VSCode editor group 的 maximize/expand 尺寸概念，
                 // 本仓只有 splitEditor 的组分裂，无组宽度/最大化切换能力，故 ToggleGroup 无对位动作；
                 // None 为 off/无 editor 的基准无动作。二者都不造假命令、不画死键；配置与决策保留
-                // 以对位基准 schema 与分支语义（纯逻辑层 decideDoubleClickTab 可测三分支）。
+                // 以对位基准 schema 与分支语义（纯逻辑层 MultiEditorTabsControl::onTabDoubleClick 可测三分支）。
                 break;
         }
     });

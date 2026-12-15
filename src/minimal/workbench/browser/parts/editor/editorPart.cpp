@@ -8,8 +8,6 @@
 #include "../../../3rdparty/ads/src/DockManager.h"
 #include "../../../3rdparty/ads/src/DockWidget.h"
 
-#include "workbench/common/editor/tabDoubleClickModel.h"
-
 #include <QApplication>
 #include <QAction>
 #include <QDebug>

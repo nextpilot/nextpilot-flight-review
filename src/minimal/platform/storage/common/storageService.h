@@ -13,7 +13,7 @@
 //
 // `isNew(scope)` 对位 `AbstractStorageService.isNew`：读 `IS_NEW_KEY` 标记，不看文件是否存在。
 
-#include "platform/storage/common/abstractStorageService.h"
+#include "platform/storage/common/storage.h"
 #include "base/parts/storage/node/storage.h"
 #include "base/parts/storage/common/storage.h"
 

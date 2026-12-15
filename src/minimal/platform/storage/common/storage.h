@@ -10,17 +10,27 @@
 //     APPLICATION 落同一全局库（getStorage 分支已接通，接多 profile 时再拆库）。
 //   - store 不带官方第 4 个参数 `StorageTarget`：本仓没有 settings sync / 用户级跨机存储，
 //     target 无消费方；等出现消费者再加。
-//   - 未提供 onDidChangeValue 事件：当前无消费者，等出现消费者再加（不给空壳 API）。
+//   - 变更事件由 AbstractStorageService 的 `didChangeValue` / `didChangeTarget` / `willSaveState`
+//     信号承载（Qt signal 对位基准 Emitter）；`store` 仍不带 StorageTarget，target 映射只建骨架。
 //   - flush 不带 `reason`：本仓只在关闭路径统一 flush，没有"因何保存"的分支。
 //   - get 系列以空串/空对象兜底，不返回"未设置"：C++ 侧不为每个键引入 optional 返回。
+// 抽象骨架 AbstractStorageService（基准 storage.ts:330）与三个事件结构在本文件后半段声明、实现见 storage.cpp；
 // 实现 StorageService 在 storageService.h/.cpp（基准 platform/storage/common/storageService.ts）；
 // 后端 SQLiteStorage 在 sqliteStorage.h/.cpp，落 state.vscdb + ItemTable，与基准 node 侧同介质。
 
 #include "platform/instantiation/common/instantiation.h"
 
+#include "base/parts/storage/common/storage.h"
+#include "platform/userDataProfile/common/userDataProfile.h"
+#include "platform/workspace/common/workspace.h"
+
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
+#include <QVector>
+
+#include <functional>
+#include <optional>
 
 namespace nextpilot::plotscope::storage {
 
@@ -82,6 +92,114 @@ public:
 
     // 该 scope 本次启动前是否没有存储文件（官方 isNew，供"首次运行"分支）。
     virtual bool isNew(StorageScope scope) const = 0;
+};
+
+// 对位基准 IStorageValueChangeEvent（storage.ts:269）。
+struct StorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::Workspace;
+    QString key;
+    StorageTarget target = StorageTarget::USER;
+    bool external = false;
+};
+
+// 对位基准 IStorageTargetChangeEvent（storage.ts:299）。
+struct StorageTargetChangeEvent
+{
+    StorageScope scope = StorageScope::Workspace;
+};
+
+// 对位基准 IWillSaveStateEvent（storage.ts:26）。
+struct WillSaveStateEvent
+{
+    WillSaveStateReason reason = WillSaveStateReason::None;
+};
+
+// 对位基准 AbstractStorageService extends Disposable implements IStorageService。
+class AbstractStorageService : public QObject, public IStorageService
+{
+    Q_OBJECT
+public:
+    explicit AbstractStorageService(QObject *parent = nullptr);
+    ~AbstractStorageService() override = default;
+
+    // ---- 基准事件（Qt signal 承载）----
+    Q_SIGNAL void didChangeValue(const StorageValueChangeEvent &event);
+    Q_SIGNAL void didChangeTarget(const StorageTargetChangeEvent &event);
+    Q_SIGNAL void willSaveState(const WillSaveStateEvent &event);
+
+    // ---- IStorageService 通用实现（对位基准 AbstractStorageService 的具体方法）----
+    QString get(const QString &key, StorageScope scope, const QString &fallback = QString()) const override;
+    bool getBoolean(const QString &key, StorageScope scope, bool fallback) const override;
+    double getNumber(const QString &key, StorageScope scope, double fallback) const override;
+    QJsonObject getObject(const QString &key, StorageScope scope,
+                          const QJsonObject &fallback = QJsonObject{}) const override;
+    void store(const QString &key, const QJsonValue &value, StorageScope scope) override;
+    void remove(const QString &key, StorageScope scope) override;
+    void flush() override;
+    bool isNew(StorageScope scope) const override;
+
+    // 对位基准 storeAll(entries, external)：批量存，先暂停事件再统一发射。
+    void storeAll(const QList<StorageEntry> &entries, bool external = false);
+
+    // 对位基准 keys(scope, target?)：带 target 时按 TARGET_KEY 映射过滤（storage.ts:536-551）。
+    QStringList keys(StorageScope scope) const;
+    QStringList keys(StorageScope scope, StorageTarget target) const;
+
+    // 对位基准 `hasScope(scope)`（storage.ts:202，public）：判断服务是否正持有该 profile/工作区。
+    // C++ 无联合参数，用两个重载承载同一语义（§3.1 承载差异）。
+    virtual bool hasScope(const IAnyWorkspaceIdentifier &workspace) const = 0;
+    virtual bool hasScope(const IUserDataProfile &profile) const = 0;
+
+    // 对位基准 initialize()：模板方法，调 doInitialize() 由子类初始化后端。
+    void initialize();
+
+    // 对位基准 `switch(to, preserveData)`（storage.ts:693-706）：先发 willSaveState 让客户端落数，
+    // 再按目标是 profile 还是 workspace 分派。C++ 同样两入口（重载而非联合参数，见 §3.1）。
+    void switchTo(const IUserDataProfile &to, bool preserveData);
+    void switchTo(const IAnyWorkspaceIdentifier &to, bool preserveData);
+
+protected:
+    // ---- 基准 abstract 钩子（子类必须实现）----
+    virtual void doInitialize() = 0;
+    virtual IStorage *getStorage(StorageScope scope) const = 0;
+    virtual QString getLogDetails(StorageScope scope) const = 0;
+    virtual void switchToProfile(const IUserDataProfile &toProfile, bool preserveData) = 0;
+    virtual void switchToWorkspace(const IAnyWorkspaceIdentifier &toWorkspace, bool preserveData) = 0;
+
+    // ---- 基准 protected 骨架（当前实现范围见文件头注释）----
+    virtual bool shouldFlushWhenIdle() const { return true; }
+    void stopFlushWhenIdle();
+    void emitDidChangeValue(StorageScope scope, const IStorageChangeEvent &event);
+    void emitWillSaveState(WillSaveStateReason reason);
+    // 对位基准 updateKeyTarget(key, scope, target | undefined, external)：target 为空表示从映射里删除。
+    void updateKeyTarget(const QString &key, StorageScope scope, std::optional<StorageTarget> target,
+                         bool external = false);
+    // 对位基准 getKeyTargets(scope)：按 scope 缓存，TARGET_KEY 变更时失效（storage.ts:553-620）。
+    QJsonObject getKeyTargets(StorageScope scope) const;
+
+    // 对位基准 `canSwitchProfile(from, to)`（storage.ts:707-719）：同 id 或都用默认存储时不必切。
+    static bool canSwitchProfile(const IUserDataProfile &from, const IUserDataProfile &to);
+    // 对位基准 `switchData(oldItems, newStorage, scope)`（storage.ts:721+）：把旧值搬进新 storage，
+    // 暂停 emitter 后逐键重发变更事件。
+    void switchData(const QMap<QString, QString> &oldItems, IStorage *newStorage, StorageScope scope);
+
+protected:
+    // 对位基准 PauseableEmitter 的 pause/resume：批量变更期间暂停事件。
+    void withPausedEmitters(const std::function<void()> &fn);
+
+private:
+    // 对位基准 PauseableEmitter（base/common/event.ts:1544-1593）：暂停计数 + 事件队列，
+    // resume 到 0 时按入队顺序逐个 fire（基准默认不带 merge 函数，所以是延迟而不是合并）。
+    int m_emitPauseCount = 0;
+    QVector<StorageValueChangeEvent> m_valueEventQueue;
+    QVector<StorageTargetChangeEvent> m_targetEventQueue;
+    void fireValueEvent(const StorageValueChangeEvent &event);
+    void fireTargetEvent(const StorageTargetChangeEvent &event);
+
+    // 对位基准四个 scope 的 keyTargets 缓存（`_applicationKeyTargets` 等）。
+    mutable QHash<int, QJsonObject> m_keyTargetsCache;
+    bool m_initialized = false;
 };
 
 } // namespace nextpilot::plotscope::storage
