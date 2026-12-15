@@ -31,12 +31,12 @@ namespace nextpilot::plotscope::editor {
 
 // 对位 guessIndentation（base/common/guessIndentation.ts:14）：返回值对位
 // IGuessedIndentation { insertSpaces, tabSize }。
-struct GuessedIndentation
+struct IGuessedIndentation
 {
     bool insertSpaces = true;
     int tabSize = 4;
 };
 
-GuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces);
+IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces);
 
 } // namespace nextpilot::plotscope::editor

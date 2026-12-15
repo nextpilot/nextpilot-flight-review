@@ -6,7 +6,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-GuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces)
+IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces)
 {
     // 对位 base/common/guessIndentation.ts:14 guessIndentation（逐字算法）：
     //   - SIMPLE_INDENT_INCREASE = /^(\t+)\s*$/ 与 /^({2,} |{2,}\t)/ 系按行统计 tab 行
@@ -81,7 +81,7 @@ GuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSiz
         }
     }
 
-    GuessedIndentation out;
+    IGuessedIndentation out;
     // 基准 :88-99：比例判定 insertSpaces（tab 行数为 0 → spaces；1/3 阈值承载）。
     out.insertSpaces = linesUsingTabs == 0 || linesUsingSpaces > linesUsingTabs;
     out.tabSize = bestTabSize > 0 ? bestTabSize : 4; // 基准 defaultTabSize 承载
@@ -208,7 +208,7 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         // 对位 :224-236 model.detectIndentation(creationOpts...)：默认 4/true 起猜。
-        const GuessedIndentation guessed = guessIndentation(editor->content(), 4, true);
+        const IGuessedIndentation guessed = guessIndentation(editor->content(), 4, true);
         editor->setIndentation(guessed.tabSize, guessed.insertSpaces);
         return QVariant();
     }
