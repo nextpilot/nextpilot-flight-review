@@ -333,12 +333,12 @@ endif()
 # 最小发行体入口只依赖 minimal 自身：产品入口在 minimal/code（GUI/CLI 两个 target），顶层 code/ 已删除。
 add_subdirectory(minimal/code)
 
-# 产品目标：复用 minimal 的唯一入口 workbench.cpp，只多链接 contribution。
+# 产品目标：复用 minimal 的唯一入口 main.cpp，只多链接 contribution。
 # 不新增 main、不新增组合根；入口的产品身份仍是 minimal spec，产品差异只在链接面。
 if(TARGET ps_contrib_scripting)
     add_executable(plotscope
-        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/workbench.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-browser/workbench/windowsConsole.cpp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-main/main.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/minimal/code/electron-main/windowsConsole.cpp)
     # 应用身份 = 产品名，决定 settings.json 落盘目录（%LOCALAPPDATA%\plotscope）。
     target_compile_definitions(plotscope PRIVATE
         PS_PRODUCT_NAME="plotscope"

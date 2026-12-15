@@ -54,8 +54,10 @@ endfunction()
 
 if(PS_BUILD_MINIMAL)
     add_executable(plotscope-minimal
-        electron-browser/workbench/workbench.cpp
-        electron-browser/workbench/windowsConsole.cpp)
+        # 产品入口：对位 VSCode src/vs/code/electron-main/main.ts（进程入口 = 产品身份 +
+        # 命令行 + 事件循环 + 冒烟判据）；控制台路由是同层的进程级装置。
+        electron-main/main.cpp
+        electron-main/windowsConsole.cpp)
 
     # 应用身份 = 配置目录名（AppConfigLocation）。开发壳与产品目标分开命名，
     # 两份配置互不覆盖（对位 VSCode 稳定版/Insiders 分目录）。

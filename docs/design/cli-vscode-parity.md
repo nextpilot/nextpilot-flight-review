@@ -222,7 +222,7 @@
 
 - `src/minimal/code/node/cli.cpp` —— 改用 `argv.h` 接口，`main` 分发链对齐 `cli.ts`
 - `src/minimal/code/node/cliProcessMain.cpp` —— `CliMain` 类 + 7 命令分发对齐
-- `src/minimal/code/electron-browser/workbench/workbench.cpp` —— GUI 入口消费新接口
+- `src/minimal/code/electron-main/main.cpp` —— GUI 入口消费新接口
 - `src/minimal/platform/extensionManagement/common/extensionManagementCLI.h/.cpp` —— 若有签名偏差按基准校正
 - CMakeLists（CLI target + 测试注册）
 

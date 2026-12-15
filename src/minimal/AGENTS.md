@@ -65,7 +65,7 @@
 - `base/`：无业务、无平台装配的基础契约与小工具（VSCode `vs/base` 对位）。
 - `platform/`：可注入服务（instantiation、commands、configuration、theme、log、product、workspace 等）。
 - `workbench/common`：工作台契约与服务接口；`workbench/browser`：Parts、Layout、Workbench；`workbench/contrib`：壳内置功能。
-- `code/`：工作台装配入口 `code/electron-browser/workbench/workbench.cpp` 与 CLI 入口 `code/node/cli.cpp`。
+- `code/`：工作台装配入口 `code/electron-main/main.cpp` 与 CLI 入口 `code/node/cli.cpp`。
 
 ## 对位取证（施工纪律）
 
@@ -78,7 +78,7 @@
 
 - 壳不知道 PlotScope：不出现业务 id 字面量、不 include 任何业务头文件（含 `src/contrib`）、不链任何 `ps_contrib_*`、不写业务 op 分派表。
 - `plotscope-minimal` 闭包只含 `ps_minimal` + 外壳库；业务包一个都不许进。
-- `plotscope` 复用同一份工作台装配入口 `code/electron-browser/workbench/workbench.cpp`，产品差异只在链接面；不定义 `PS_PRODUCT_PLOTSCOPE`、不新增产品分支。
+- `plotscope` 复用同一份工作台装配入口 `code/electron-main/main.cpp`，产品差异只在链接面；不定义 `PS_PRODUCT_PLOTSCOPE`、不新增产品分支。
 - 中央区只认 editor：新入口统一 `IEditorService::openEditor`，输入是 `IResourceEditorInput`；`viewsContainers.area` 不接受 `central`。
 - 设置只有单一 Settings editor（`workbench.editor.settings2`）；owner 只声明 `contributes.configuration`，壳负责渲染与持久化。
 - 公开面是 `ps_minimal`；扩展只链它，不逐个链 `ps_workbench_browser` / `ps_workbench_theme`。

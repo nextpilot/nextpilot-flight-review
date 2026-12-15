@@ -28,10 +28,10 @@
 # 与 codicon 字体，只能把 `:/icons/<id>.svg` 当蒙版按 token 色烘焙成 QIcon（common 层不得依赖 Qt）。
 file src/minimal/base/browser/ui/themeIconRenderer
 
-# code/electron-browser/workbench：目录在基准里存在（partsSplash.ts / workbench.ts / workbench.html*），
-# 本件无对位——它是 Chromium `base::RouteStdioToConsole`（base/process/launch_win.cc）的逐条移植，
-# 负责把 stdio 挂到控制台窗口，VSCode 源码树内没有这份实现。
-file src/minimal/code/electron-browser/workbench/windowsConsole
+# code：产品入口已归位 electron-main/（对位 main.ts）。windowsConsole 无对位——它是 Chromium
+# base::RouteStdioToConsole（base/process/launch_win.cc）的逐条移植，把 stdio 挂到控制台窗口；
+# 基准靠 Electron 自身提供控制台，源码树内没有这份实现。
+file src/minimal/code/electron-main/windowsConsole
 
 # editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名，也不存在同名渲染件；
 # 贡献注册已归位 editor/contrib/find 与 workbench/contrib/{files,codeEditor}（Scintilla 不再是独立 contrib），

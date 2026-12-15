@@ -230,7 +230,7 @@ CONTRIB_FORBIDDEN_INCLUDE_PREFIXES = (
     "minimal/gui/",
     "gui/",
     "minimal/code/",
-    "code/electron-browser/",
+    "code/electron-main/",
 )
 
 TOOLBOX_LEGACY = True
