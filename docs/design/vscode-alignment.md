@@ -548,25 +548,30 @@ Lua 脚本运行/调试 1:1 接入 VSCode debug 贡献点；旧 `LuaEditorWidget
 - `QSvgRenderer` 在 DPR>1 pixmap 上无目标矩形渲染会把图放大 DPI 倍裁掉（仅剩左上角）：显式 `render(&p, QRectF(0,0,16,16))`。
 - overlay 高度此前按行数粗估：改为行 sizeHint 合计 + chrome sizeHint（含布局 spacing），滚动条不再在内容恰好放下时出现。
 
-## 19. 目录对位门禁与存量漂移台账（2026-12）
+## 19. 对位门禁与存量漂移台账（2026-12）
 
 ### 19.1 为什么需要这道门禁
 
-§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）这类自造结构可以静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
+§7 列的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`base/browser/ui/themeIcon`（基准无此目录）、`theme.set` 这类自造命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
 
 ### 19.2 门禁怎么判
 
 `tools/ci/check-vscode-alignment.py` 用 vendored 基准清单比对 `src/minimal` 下每棵与基准同名的顶层子树（当前 `base`、`code`、`editor`、`platform`、`workbench`），两个方向分开处置：
 
-| 方向             | 判据                                            | 处置                                                                    |
-| ---------------- | ----------------------------------------------- | ----------------------------------------------------------------------- |
-| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件 | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt` |
-| 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断              |
-| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                                    |
+| 方向             | 判据                                            | 处置                                                                     |
+| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件 | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`  |
+| 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断               |
+| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                                     |
+| 本仓自造类名     | 基准符号清单里没有同名类/接口/常量              | **FAIL**：改用基准原名，或登记 `class <名字>`                            |
+| 本仓自造命令 id  | 基准命令集没有，首段也不是登记过的自有命名空间  | **FAIL**：改用基准同名命令，或登记 `cmd` / `cmd-namespace`               |
+| 本仓自造函数名   | 基准里没有同名函数                              | **WARN** 聚合（`--list-symbols` 出明细），`--strict-functions` 可升 FAIL |
 
 基准清单 `tools/ci/vscode-tree-1.148.0.txt` 是 `src/vs` 全量路径（14138 条，源提交 `661626d0`），只有路径、不含 VSCode 源码，CI 无需 clone VSCode；升级基准时整文件重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
 
-基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前基线 72 条（目录 15 + 文件 57），对应「基准缺 7619 个源文件」。
+名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的**名字**共 57229 条（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id 4226 条。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 常量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成。
+
+基线只登记「多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。当前路径基线 72 条（目录 15 + 文件 57），对应「基准缺 7619 个源文件」；名字基线 61 条（类名 58 + 命令 id 3）。
 
 ### 19.3 存量台账（72 条）
 
@@ -586,3 +591,25 @@ A 类里已经能直接落地的几组（先做，不碰逻辑）：
 - `platform/`：`contextview/common` → `contextview/browser`、`menusExtensionPoint` → `workbench/services/actions/common`、`preferencesValidation` → `workbench/services/preferences/common`。
 
 B 类的典型是 Scintilla 引擎线（14 条）与文件/偏好拆分线（10 条）：VSCode 用 Monaco 单引擎、把命令与视图写在同一个 `.ts` 里，本仓按 C++ 编译单元拆开，改名改不出对位物，需要重构才有意义。C 类只有三条（`fileDialogService` 的 common 落位、`codeEditor` 的服务落位、`ps_native_abi`），是结构选择，不是错。
+
+### 19.4 名字台账（61 条）
+
+**`tools/ci/vscode-symbol-baseline.txt` 是名字侧的唯一真源**：`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行。当前 58 个类名 + 3 条命令 + 2 个自有命名空间：
+
+| 类                            | 条数 | 含义                                                               |
+| ----------------------------- | ---- | ------------------------------------------------------------------ |
+| Scintilla 编辑器承载          | 11   | VSCode 用 Monaco，`ScintillaEditorWidget` 这一族没有对位类         |
+| Qt / 视图控件承载             | 17   | VSCode 用 DOM 控件；`QtDialogHandler`、`ExplorerTreeView` 等       |
+| 取消 / 生命周期 / 主题辅助    | 5    | 基准里只有函数级或接口级对位物（`CancelledToken`、`NoneToken`）    |
+| 接口实现类（基准只有 `IXxx`） | 6    | `ClipboardService`、`EnvironmentService`、`LifecycleService` 等    |
+| 贡献类与产品自有承载          | 19   | `RibbonMenuGroup`、`AutoSaveController`、`SettingsEditorWidget` 等 |
+| 命令 id（待归位）             | 3    | 见下                                                               |
+| 自有命令命名空间              | 2    | `plot`、`ribbon`：VSCode 无此命名空间，长期有效                    |
+
+三条待归位的命令 id，语义在基准里都有对应命令，只是名字没沿用：
+
+- `theme.set` → `workbench.action.selectTheme`
+- `theme.toggle` → `workbench.action.toggleLightDarkThemes`
+- `workbench.action.newUntitledEditor` → `workbench.action.files.newUntitledFile`
+
+函数名侧默认只 WARN（当前 60 个）：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账。要收紧时跑 `--strict-functions`，它会把这些名字升成 FAIL，再按需登记。

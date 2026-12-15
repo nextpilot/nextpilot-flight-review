@@ -1,25 +1,33 @@
 #!/usr/bin/env python3
-"""目录对位守卫：本仓不得长出基准（VSCode 1.148.0）里不存在的目录与源文件。
+"""对位守卫：本仓不得长出基准（VSCode 1.148.0）里不存在的目录、源文件与名字。
 
 minimal 1:1 铁律此前有几道机器契约（arch-guard 的 include 边界、architecture-contract
 的依赖矩阵、workbench-guard 的壳行数、doc-drift 的已删类型与文档引用），它们都不校验
-「目录与源文件名是否和基准同名同层」——于是自造目录（`workbench/browser/dialogs`、
-`base/browser/ui/themeIcon`）能静默长出来，事后只能靠人眼看。这道守卫补的就是这个洞。
+「目录与源文件名是否和基准同名同层」「类名与命令 id 是否沿用基准原名」——于是自造目录
+（`workbench/browser/dialogs`、`base/browser/ui/themeIcon`）、自造名词（`workbench 里
+没有的类名`、`theme.set` 这种命令 id）能静默长出来，事后只能靠人眼看。这道守卫补的就是
+这两个洞。
 
-判据（两档，方向相反）：
+判据（三档，方向相反）：
 - FAIL「多出来的」：本仓子树里存在、而基准同层没有同名目录/源文件的路径。这是自造结构，
   必须归位（改成基准的名字与层级）或登记进 tools/ci/vscode-dir-baseline.txt 作为存量。
   方向选这条做阻断，是因为它数量可控、且正是漂移的实际来源。
+- FAIL「自造名字」：本仓 src/minimal 下声明的类/结构体名，以及命令 id，必须在基准符号清单
+  （tools/ci/vscode-symbols-1.148.0.txt）里找到同名物；找不到就得在
+  tools/ci/vscode-symbol-baseline.txt 登记。命令 id 另有一条口径：首段可以是登记过的产品
+  自有命名空间（`cmd-namespace`，例如 data / plot / script），此时只校验形状。
 - WARN「还没做的」：基准有、本仓还没有。这是迁移进度，不是错误，按目录聚合计数不阻断，
-  免得上千条缺失把真问题淹掉。
+  免得上千条缺失把真问题淹掉。函数名同样走 WARN：C++ 的 getter 与 VSCode 的 TS 函数不可比，
+  按名字逐条阻断会把 `path()` 这类实现细节变成噪声；需要收紧时用 --strict-functions。
 
 比对范围：本仓 src/minimal 下每个顶层目录，只要基准有同名 `src/vs/<name>`，就整棵比对
 （当前 base / code / editor / platform / workbench）。基准里 sessions、server、根级 d.ts
 本仓无对位概念，不比对；本仓自造而基准没有的顶层目录单独 FAIL，不能默默不比对。
 
-基准来源是仓库内置清单 tools/ci/vscode-tree-1.148.0.txt（src/vs 全量路径，14138 条，
-不含 VSCode 源码），所以 CI 无需 clone VSCode 即可比对；清单与基线的维护规则见
-docs/develop/push-gate.md 与 docs/design/vscode-alignment.md §19。
+基准来源是仓库内置清单 tools/ci/vscode-tree-1.148.0.txt（src/vs 全量路径，14138 条）
+与 tools/ci/vscode-symbols-1.148.0.txt（名字与命令 id，不含 VSCode 源码），所以 CI 无需
+clone VSCode 即可比对；清单与基线的维护规则见 docs/develop/push-gate.md 与
+docs/design/vscode-alignment.md §19。
 
 退出码：0 = 无新增漂移；1 = 有 FAIL；2 = 环境/清单问题。
 """
@@ -27,6 +35,7 @@ docs/develop/push-gate.md 与 docs/design/vscode-alignment.md §19。
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -38,6 +47,8 @@ STAGES = ("develop", "push", "ci")
 ROOT = Path(__file__).resolve().parents[2]
 TREE_FILE = "tools/ci/vscode-tree-1.148.0.txt"
 BASELINE_FILE = "tools/ci/vscode-dir-baseline.txt"
+SYMBOLS_FILE = "tools/ci/vscode-symbols-1.148.0.txt"
+SYMBOL_BASELINE_FILE = "tools/ci/vscode-symbol-baseline.txt"
 ALIGNMENT_DOC = "docs/design/vscode-alignment.md"
 
 MINIMAL_ROOT = "src/minimal"
@@ -46,6 +57,38 @@ VSCODE_ROOT = "src/vs"
 SOURCE_SUFFIXES = {".h", ".hpp", ".cpp", ".cc", ".cxx", ".inl"}
 IGNORED_NAMES = {"CMakeLists.txt", "AGENTS.md", "README.md"}
 REPORT_TOP_DIRS = 10
+REPORT_TOP_SYMBOLS = 8
+
+# C++ 侧名字提取：与本仓写法对齐（类/结构体声明、自由函数/成员函数、命令 id 字面量）
+RE_CXX_TYPE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{)")
+RE_CXX_FUNC = re.compile(
+    r"^\s*(?:(?:static|virtual|inline|constexpr|explicit|friend)\s+)*"
+    r"[A-Za-z_:<>,*&\s]*?[A-Za-z_]\w*(?:<[^;{}]*>)?\s*&\s*([A-Za-z_]\w*)\s*\("
+)
+RE_STR_LIT = re.compile(r'"([^"\\\n]{3,120})"')
+RE_CMD_SHAPE = re.compile(r"^[a-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$")
+RE_CMD_NAMESPACE = re.compile(r"^[a-z][A-Za-z0-9-]*$")
+RE_COMMAND_CONTEXT = re.compile(
+    r"executeCommand|registerCommand|CommandId|commandId|COMMAND_ID|command:|menuId|MenuId|registerAction",
+    re.IGNORECASE,
+)
+CXX_KEYWORDS = {
+    "if",
+    "for",
+    "while",
+    "switch",
+    "return",
+    "catch",
+    "sizeof",
+    "decltype",
+    "alignof",
+    "static_assert",
+    "defined",
+    "new",
+    "delete",
+    "throw",
+    "case",
+}
 
 FAIL = 0
 
@@ -77,29 +120,65 @@ def load_tree() -> list[str]:
     return read_lines(path)
 
 
-def load_baseline() -> tuple[set[str], set[str]]:
-    """读存量漂移基线，返回（已登记目录集合，已登记文件集合）。
+def load_baseline() -> dict[str, set[str]]:
+    """读存量漂移基线，按类别返回已登记项。
 
-    文件以「仓库相对路径去掉源码后缀」为 key，与扫描侧同一口径。
+    类别：`dir` / `file`（路径存量）、`class` / `function`（名字存量）、`cmd`（逐条命令 id
+    存量，带「待归位」含义）、`cmd-namespace`（产品自有命令命名空间，长期有效）。
+    路径类以「仓库相对路径去掉源码后缀」为 key，与扫描侧同一口径。
     """
     path = ROOT / BASELINE_FILE
-    if not path.is_file():
-        return set(), set()
-    dirs: set[str] = set()
-    files: set[str] = set()
-    for line in read_lines(path):
-        kind, _, value = line.partition(" ")
-        value = value.strip().rstrip("/")
-        if not value:
+    buckets: dict[str, set[str]] = {
+        "dir": set(),
+        "file": set(),
+        "class": set(),
+        "function": set(),
+        "cmd": set(),
+        "cmd-namespace": set(),
+    }
+    specs = (
+        (BASELINE_FILE, {"dir", "file"}),
+        (SYMBOL_BASELINE_FILE, {"class", "function", "cmd", "cmd-namespace"}),
+    )
+    for name, allowed in specs:
+        path = ROOT / name
+        if not path.is_file():
             continue
-        if kind == "dir":
-            dirs.add(value)
-        elif kind == "file":
-            files.add(value)
-        else:
-            print(f"ERROR: {BASELINE_FILE} 行格式须为 `dir <路径>` 或 `file <路径>`：{line}", file=sys.stderr)
-            raise SystemExit(2)
-    return dirs, files
+        for line in read_lines(path):
+            kind, _, value = line.partition(" ")
+            value = value.strip().rstrip("/")
+            if not value:
+                continue
+            if kind not in allowed:
+                print(
+                    f"ERROR: {name} 的行类别须为 {'/'.join(sorted(allowed))}：{line}",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
+            buckets[kind].add(value)
+    return buckets
+
+
+def load_symbols() -> tuple[set[str], set[str], Counter]:
+    """读内置符号清单，返回（符号名集合，命令 id 集合，按 kind 的名字计数）。"""
+    path = ROOT / SYMBOLS_FILE
+    if not path.is_file():
+        print(f"ERROR: 缺少基准符号清单 {SYMBOLS_FILE}，生成命令见 {ALIGNMENT_DOC} §19", file=sys.stderr)
+        raise SystemExit(2)
+    names: set[str] = set()
+    commands: set[str] = set()
+    kinds: Counter = Counter()
+    for line in read_lines(path):
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0] == "symbol":
+            kinds[parts[1]] += 1
+            names.add(parts[2])
+        elif len(parts) == 2 and parts[0] == "cmd":
+            commands.add(parts[1])
+    if not names or not commands:
+        print(f"ERROR: {SYMBOLS_FILE} 内容不完整（符号 {len(names)}、命令 {len(commands)}）", file=sys.stderr)
+        raise SystemExit(2)
+    return names, commands, kinds
 
 
 def tree_pairs(tree_paths: list[str]) -> tuple[list[tuple[str, str]], list[str]]:
@@ -217,20 +296,145 @@ def report_missing(local_root: str, base_root: str, base_keys: set[tuple[str, st
     return len(missing)
 
 
+def scan_symbols() -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
+    """扫本仓 src/minimal 的 C++ 源，返回（名字→出现文件，命令 id→出现文件）。
+
+    键为 `class:<名字>` / `function:<名字>`，值为仓库相对路径（只记前 3 处，够报错定位）。
+    """
+    root = ROOT / MINIMAL_ROOT
+    names: dict[str, list[str]] = {}
+    commands: list[tuple[str, str]] = []
+
+    def remember(key: str, rel: str) -> None:
+        bucket = names.setdefault(key, [])
+        if rel not in bucket and len(bucket) < 3:
+            bucket.append(rel)
+
+    if not root.is_dir():
+        return names, commands
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in SOURCE_SUFFIXES:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for line in text.splitlines():
+            match = RE_CXX_TYPE.match(line)
+            if match:
+                remember(f"class:{match.group(1)}", rel)
+            else:
+                match = RE_CXX_FUNC.match(line)
+                if match and match.group(1) not in CXX_KEYWORDS:
+                    remember(f"function:{match.group(1)}", rel)
+            if RE_COMMAND_CONTEXT.search(line):
+                for literal in RE_STR_LIT.finditer(line):
+                    value = literal.group(1)
+                    if RE_CMD_SHAPE.match(value):
+                        commands.append((value, rel))
+    return names, commands
+
+
+def check_symbols(
+    base_names: set[str],
+    base_commands: set[str],
+    local_names: dict[str, list[str]],
+    local_commands: list[tuple[str, str]],
+    baseline: dict[str, set[str]],
+    strict_functions: bool,
+    list_symbols: bool,
+) -> tuple[int, int]:
+    """FAIL/WARN 档：名字与命令 id 对位。返回（命中基准的命令数，函数 WARN 数）。"""
+    seen: set[str] = set()
+    seen_cmd: set[str] = set()
+
+    for key in sorted(local_names):
+        kind, _, name = key.partition(":")
+        where = "、".join(local_names[key])
+        seen.add(key)
+        if kind == "function" and not strict_functions:
+            continue
+        if name in base_names or name in baseline[kind]:
+            continue
+        if kind == "class":
+            fail(
+                f"{where}: 类名 {name} 在基准里不存在；应改用基准原名，或登记 `class {name}` 到 {SYMBOL_BASELINE_FILE}"
+            )
+        else:
+            fail(
+                f"{where}: 函数名 {name} 在基准里不存在；应改用基准原名，或登记 `function {name}` 到 {SYMBOL_BASELINE_FILE}"
+            )
+
+    functions: list[str] = []
+    for key in sorted(local_names):
+        if not key.startswith("function:"):
+            continue
+        name = key.split(":", 1)[1]
+        if name in base_names or name in baseline["function"] or strict_functions:
+            continue
+        functions.append(f"{name}（{'、'.join(local_names[key])}）")
+
+    commands_ok = 0
+    for command, where in sorted(set(local_commands)):
+        seen_cmd.add(command)
+        if command in base_commands or command in baseline["cmd"]:
+            commands_ok += 1
+            continue
+        namespace = command.split(".", 1)[0]
+        if namespace in baseline["cmd-namespace"] and RE_CMD_NAMESPACE.match(namespace):
+            commands_ok += 1
+            continue
+        fail(
+            f"{where}: 命令 id `{command}` 不在基准命令集里；应改用基准同名命令，"
+            f"或登记 `cmd {command}` / 产品自有命名空间 `cmd-namespace {namespace}`"
+        )
+
+    for name in sorted(baseline["class"]):
+        if f"class:{name}" not in local_names:
+            warn(f"{SYMBOL_BASELINE_FILE} 的 `class {name}` 已登记但当前扫描不再出现，请删掉该行")
+    for name in sorted(baseline["function"]):
+        if f"function:{name}" not in local_names:
+            warn(f"{SYMBOL_BASELINE_FILE} 的 `function {name}` 已登记但当前扫描不再出现，请删掉该行")
+    for command in sorted(baseline["cmd"]):
+        if command not in seen_cmd:
+            warn(f"{SYMBOL_BASELINE_FILE} 的 `cmd {command}` 已登记但当前扫描不再出现，请删掉该行")
+
+    if functions:
+        detail = "、".join(functions[:REPORT_TOP_SYMBOLS])
+        rest = len(functions) - REPORT_TOP_SYMBOLS
+        tail = f"，其余 {rest} 个" if rest > 0 else ""
+        warn(
+            f"{MINIMAL_ROOT}: 基准里没有的 C++ 函数名 {len(functions)} 个（不阻断，--strict-functions 可升为阻断）："
+            f"{detail}{tail}"
+        )
+        if list_symbols:
+            for item in functions:
+                print(f"  EXTRA-FUNCTION {item}")
+    return commands_ok, len(functions)
+
+
 def main() -> int:
     global FAIL
     FAIL = 0
     parser = argparse.ArgumentParser(add_help=True)
     add_common_args(parser)
     parser.add_argument("--list-missing", action="store_true", help="列出基准有、本仓缺的全部源文件")
+    parser.add_argument("--list-symbols", action="store_true", help="列出基准里没有的本仓函数名")
+    parser.add_argument("--strict-functions", action="store_true", help="把函数名不匹配从 WARN 升为 FAIL")
     args = parser.parse_args()
     context(args)  # 公共环境（PS_*）；本守卫是结构比对，不使用 diff scope
 
     tree_paths = load_tree()
-    base_dirs_flat, base_files_flat = load_baseline()
+    base_names, base_commands, base_kinds = load_symbols()
+    baseline = load_baseline()
+    base_dirs_flat = baseline["dir"]
+    base_files_flat = baseline["file"]
 
-    print("=== 目录对位守卫（check-vscode-alignment）===")
+    print("=== 对位守卫（check-vscode-alignment）===")
     print(f"基准：VSCode 1.148.0（{TREE_FILE}，src/vs 全量 {len(tree_paths)} 条路径）")
+    print(
+        f"      {SYMBOLS_FILE}：名字 {len(base_names)} 条（"
+        + "、".join(f"{kind} {count}" for kind, count in sorted(base_kinds.items()))
+        + f"）、命令 id {len(base_commands)} 条"
+    )
 
     pairs, unknown_tops = tree_pairs(tree_paths)
     for name in unknown_tops:
@@ -250,20 +454,32 @@ def main() -> int:
         check_extra(local_root, base_dirs, base_keys, local_dirs, local_keys, base_dirs_flat, base_files_flat, seen)
         missing_total += report_missing(local_root, base_root, base_keys, local_keys, args.list_missing)
 
+    local_names, local_commands = scan_symbols()
+    commands_ok, functions_warn = check_symbols(
+        base_names, base_commands, local_names, local_commands, baseline, args.strict_functions, args.list_symbols
+    )
+
     stale = sorted((base_dirs_flat | base_files_flat) - seen)
     for tag in stale:
         warn(f"{tag}: 基线已登记但当前扫描不再产生（多半已归位），请删掉该行")
 
     registered = len(base_dirs_flat) + len(base_files_flat)
+    symbol_registered = len(baseline["class"]) + len(baseline["function"]) + len(baseline["cmd"])
     if not args.list_missing:
         print(f"本仓已对位源文件 {local_total} 个；存量漂移登记 {registered} 条（{BASELINE_FILE}）")
-        print(f"基准缺 {missing_total} 个源文件（不阻断）")
+        print(
+            f"本仓已声明名字 {len(local_names)} 个、命令 id {len(set(local_commands))} 条；"
+            f"命中基准命令 {commands_ok} 条；名字存量登记 {symbol_registered} 条（{SYMBOL_BASELINE_FILE}）"
+        )
+        print(f"基准缺 {missing_total} 个源文件（不阻断）；函数名缺口 {functions_warn} 个（不阻断）")
 
     if FAIL:
-        print("=== 目录对位守卫未通过：出现基准里不存在的目录或源文件 ===")
-        print(f"处置：改成基准的名字与层级，或按文件头注释登记到 {BASELINE_FILE} 并同步 {ALIGNMENT_DOC} §19")
+        print("=== 对位守卫未通过：出现基准里不存在的目录、源文件或名字 ===")
+        print(
+            f"处置：改成基准的名字与层级，或登记到 {BASELINE_FILE} / {SYMBOL_BASELINE_FILE}，并同步 {ALIGNMENT_DOC} §19"
+        )
         return 1
-    print("=== 目录对位守卫通过：无新增自造目录/文件 ===")
+    print("=== 对位守卫通过：无新增自造目录/文件/名字 ===")
     return 0
 
 

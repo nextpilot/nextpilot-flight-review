@@ -56,18 +56,23 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
 
-## 目录对位（内置 VSCode 基准清单）
+## 对位（内置 VSCode 基准清单）
 
-`check-vscode-alignment.py` 校验 `src/minimal` 三棵子树（`base/browser`、`workbench/browser`、`workbench/services`）的目录与源文件名是否和 VSCode `1.148.0` 同名同层，`push` / `ci` 两个阶段都跑。
+`check-vscode-alignment.py` 校验两件事，`push` / `ci` 两个阶段都跑：一是 `src/minimal` 下的目录与源文件名是否和 VSCode `1.148.0` 同名同层，二是其中的类名与命令 id 是否沿用基准原名。
 
-- 基准是仓库内置的 `tools/ci/vscode-tree-1.148.0.txt`（只有路径、不含源码，1161 行，源提交 `661626d0`），**CI 与本地都不需要 clone VSCode**。
-- 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`（只登记「多出来的」存量，台账见 `docs/design/vscode-alignment.md` §19）。
-- 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）；看逐条明细加 `--list-missing`。
-- 升级基准：按下面两条命令重新生成清单并整文件替换，禁止手改单行。
+- 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
+- 基准清单两份，都在仓库里、只有名字与路径、不含源码，**CI 与本地都不需要 clone VSCode**：`tools/ci/vscode-tree-1.148.0.txt`（`src/vs` 全量路径 14138 条）与 `tools/ci/vscode-symbols-1.148.0.txt`（名字 57229 条、命令 id 4226 条），源提交同为 `661626d0`。
+- 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`。
+- 本仓声明的类名或命令 id 在基准里找不到同名物 → FAIL。改用基准原名，或登记 `tools/ci/vscode-symbol-baseline.txt`（命令 id 另有 `cmd-namespace` 可登记产品自有命名空间，如 `plot`、`ribbon`）。
+- 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）；逐条明细加 `--list-missing`。
+- 基准里没有的本仓 C++ 函数名 → 默认 WARN 聚合（逐条明细加 `--list-symbols`）；要收紧跑 `--strict-functions`，升为 FAIL。
+- 两级台账与分类见 `docs/design/vscode-alignment.md` §19。
+- 升级基准：先按 `docs/design/vscode-alignment.md` §19 的命令重生成路径清单，再重生成符号清单，两份都整文件替换、禁止手改单行。
 
 ```bash
 git clone --filter=blob:none --no-checkout --depth 1 --branch 1.148.0 https://github.com/microsoft/vscode.git vs
-git -C vs ls-tree -r --name-only HEAD -- src/vs/base/browser src/vs/workbench/browser src/vs/workbench/services
+git -C vs sparse-checkout init --cone && git -C vs sparse-checkout set src/vs && git -C vs read-tree -mu HEAD
+tools/ci/gen-vscode-symbols.py --tree vs --out tools/ci/vscode-symbols-1.148.0.txt
 ```
 
 ## vendored 第三方（ads / lua / saribbon）

@@ -1,0 +1,92 @@
+# VSCode 名字对位基线（挪不动的存量，供 check-vscode-alignment.py 使用）
+#
+# 判据见 docs/design/vscode-alignment.md §19.4：本仓 src/minimal 下声明的类名与命令 id
+# 必须能在 tools/ci/vscode-symbols-1.148.0.txt 找到同名物；找不到的要么改名归位，
+# 要么在这里登记一行。新增漂移会直接 FAIL，所以这张表只能缩小、不能随手加大。
+#
+# 行格式（空格分隔，一行一条）：
+#   class <类名>            本仓类/结构体名在基准里不存在（承载差异或产品自有）
+#   function <函数名>       本仓 C++ 函数名在基准里不存在（函数默认只 WARN，登记后可消音）
+#   cmd <命令 id>           逐条命令 id 存量；带「待归位」含义，能改就改
+#   cmd-namespace <首段>    产品自有命令命名空间，长期有效（该首段下的 id 只校验形状）
+#
+# 当前登记：类名 58 条、命令 id 3 条（均待归位）、自有命名空间 2 个。
+
+# --- 命令命名空间：产品自有，VSCode 无此命名空间 ---
+cmd-namespace plot
+cmd-namespace ribbon
+
+# --- 命令 id：语义在基准里有对应命令，名字没沿用，待归位 ---
+# VSCode 侧对应 workbench.action.selectTheme / workbench.action.toggleLightDarkThemes
+cmd theme.set
+cmd theme.toggle
+# VSCode 侧对应 workbench.action.files.newUntitledFile
+cmd workbench.action.newUntitledEditor
+
+# --- 类名：Scintilla 编辑器承载（VSCode 用 Monaco，无对位类）---
+class ScintillaEditorContribution
+class ScintillaEditorProvider
+class ScintillaEditorWidget
+class ScintillaFindWidget
+class ScintillaMinimap
+class ScintillaTextModel
+class ScintillaTextSnapshot
+class ScintillaViewModel
+class SimpleTextEditorModel
+class SyntheticTextModel
+class EditorDelegate
+
+# --- 类名：Qt / 视图控件承载（VSCode 用 DOM 控件，无对位类）---
+class ExplorerTreeView
+class FileIconProxyModel
+class LayoutGlyphButton
+class WatermarkView
+class TabDoubleClickFilter
+class RowHoverFilter
+class NotificationCard
+class KeybindingDialog
+class QtDialogHandler
+class Transformed
+class Handle
+class SubscriptionHandle
+class GroupsChangedSubscription
+class StatusBarItem
+class StatusbarEntryLabel
+class StatusMessageHandle
+class NoOpStatusHandle
+
+# --- 类名：取消 / 生命周期 / 主题辅助类（基准里只有函数级或接口级对位物）---
+class CancelledToken
+class NoneToken
+class LambdaDisposable
+class LambdaQuickAccessProvider
+class FixedSchemeTheme
+
+# --- 类名：基准只有 IXxx 接口，实现类名与基准实现不同（承载差异）---
+class ClipboardService
+class EnvironmentService
+class LifecycleService
+class CompositeBarItem
+class ContextViewWidget
+class CommandPalette
+
+# --- 类名：贡献类与产品自有承载（VSCode 对应贡献用别的类名或直接内联）---
+class AccessibilityStatusContribution
+class Action2Registration
+class AutoSaveController
+class BreadcrumbItem
+class BreadcrumbSeparator
+class BreadcrumbsPickerWidget
+class BuiltinSymbolCodeLensProvider
+class CppDocumentSymbolProvider
+class JavaScriptDocumentSymbolProvider
+class PythonDocumentSymbolProvider
+class EditorMenuDelegate
+class FileActionsContribution
+class MarkersStatusContribution
+class NativeProviderContribution
+class RibbonMenuGroup
+class RibbonMenuItem
+class SettingsEditorWidget
+class ToggleActivityBarVisibilityAction
+class WorkspaceSearchResultProvider
