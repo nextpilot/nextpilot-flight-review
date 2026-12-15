@@ -846,6 +846,28 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   否则 Settings 的 `application/json` selector 会抢走普通 JSON 文件。
 - 文本编辑器可编辑、修改即脏、Ctrl+S 保存同一文件；文件不可读或超过 5 MiB 时
   页面切只读并显示原因，正常文本不做只读特例。
+- E1 名实不符四项真实化（issue IL2RZQ，commit e420393a，对位 1.148.0 fileCommands.ts/fileActions.ts）：
+  paste 按 cut→移动（同盘 rename、失败回退复制+删除）/复制→递归复制、目标名冲突走
+  `explorer.incrementalNaming`、粘贴进自身子树被拒（`moveIntoSelf` 防护）三处语义对齐基准；
+  删除拆 `moveFileToTrash`（回收站，不可用降级前二次确认不静默真删）/`deleteFile`
+  （Shift+Delete 永久删除）两个 handler；`copyRelativeFilePath` 相对工作区树根；
+  Compare 系按铁律摘除——diff 编辑器未落地前不注册 `compareFiles`/`compareSelected`
+  命令与菜单项（gap 在 [E0] 挂账，待 diff 编辑器回接），`selectForCompare` 仅维护
+  context key 无用户可见承诺故保留。
+- E2 用户可见结构性缺失补齐（issue IL2RZR，commit 831f1b35，对位 1.148.0 explorerView.ts）：
+  FOLDERS 标题条 4 按钮（view/title menu：`createFileFromExplorer`/`createFolderFromExplorer`
+  按 `registerCommandAlias` 语义别名转发、`refreshFilesExplorer` 重建对象图按旧展开集恢复、
+  `collapseExplorerFolders`，图标 codicon new-file/new-folder/refresh/collapse-all，
+  order 10–40，后两条 f1:true 进命令面板）；文件树键位表 `explorerCommandForKey` 纯函数
+  （11 条键位逐字对位 fileActions.contribution.ts:55-142，when 由 `ExplorerKeyState`
+  在视图分发器求值）；explorer 命令进 F1 命令面板（newFile/newFolder/copyFilePath/
+  copyRelativeFilePath + 标题条 f1 两条）；dotfile 显示（模型层 `QDir::Hidden` 放行，
+  隐藏职责全部由 `files.exclude` 视图层 `setRowHidden` 落地）；目录图标 codicon
+  folder/folder-opened 两态随展开态（默认 Seti 主题 `hasFolderIcons=false` 的事实口径）。
+  E2-R1 载体回退（issue IL2SI4，commit 72b9ed2c）：评审裁决自研 ExplorerModel 过滤层
+  长期技术债过高，回退为 QFileSystemModel + identity 代理 + 视图层过滤
+  （QSortFilterProxyModel 叠加 QFileSystemModel 动态填充在 Qt 6.8.3 有持久索引越界
+  崩溃，7 探针实证）。
 - E3 结构补齐（issue IL2RZS，PR !535，对位 1.148.0 files.contribution.ts）：树空态
   QStackedLayout 切 EmptyView（"No Folder Opened" + New File/Folder 按钮）；
   OPEN EDITORS 子视图以 EditorPart 组模型为数据源（EditorPart 晚装配时懒补订），
