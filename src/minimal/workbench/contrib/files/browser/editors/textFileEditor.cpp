@@ -1,7 +1,7 @@
-#include "EditorProvider.h"
+#include "textFileEditor.h"
 
-#include "ScintillaEditorWidget.h"
-#include "ScintillaLexerFactory.h"
+#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/browser/widget/scintilla/ScintillaLexerFactory.h"
 #include "base/common/uri.h"
 #include "editor/common/services/languageService.h"
 #include "platform/files/common/files.h"
@@ -20,13 +20,13 @@
 #include <QMimeType>
 #include <QSaveFile>
 
-namespace nextpilot::plotscope::scintillaeditor {
+namespace nextpilot::plotscope::workbench::files {
 
 namespace {
 // 对位基准 TextFileEditor 的大文件上限（本仓既有取值 5 MiB，不随退役改变）：
-// 超过则正文不装载、编辑器只给提示（载入判定与提示同源，避免两处阈值漂移）。
+// 超过则正文不装载、编辑器只给提示（载入判定 提示同源，避免两处阈值漂移）。
 constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
-// 工作副本的 typeId 即本编辑器注册的 viewType（与 EditorContribution.cpp 的 kViewType 同源）：
+// 工作副本的 typeId 即本编辑器注册的 viewType（  EditorContribution.cpp 的 kViewType 同源）：
 // 默认编辑器归位后即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），不再用旧的 editor.scintilla / workbench.editor.text。
 constexpr const char *kWorkingCopyTypeId = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 QString refKeyOf(const workbench::IResourceEditorInput &ref) { return ref.resource + QLatin1Char('\n') + ref.mime; }
@@ -34,7 +34,7 @@ QString refKeyOf(const workbench::IResourceEditorInput &ref) { return ref.resour
 // 对位基准 TextFileEditor：文本编辑器只接文本 MIME，二进制资源由二进制编辑器承载
 // （1.148.0 textFileEditor.ts 的 FILE_IS_BINARY → openAsBinary）。本仓没有二进制编辑器，
 // 二进制 MIME 一律拒绝打开，由 ExplorerViewPaneContainer::openFile 报"没有可用的编辑器"。
-// 判定沿用退役前 TextEditorProvider::isTextMime 的口径（本仓既有行为，不随 Scintilla 化改变）。
+// 判定沿用退役前 TextTextFileEditor::isTextMime 的口径（本仓既有行为，不随 Scintilla 化改变）。
 bool isTextMime(const QString &mime)
 {
     if (mime.isEmpty())
@@ -50,16 +50,15 @@ bool isTextMime(const QString &mime)
 
 // 对位基准 TextFileWorkingCopy：一个文件一份模型（文本 + 脏态 + 保存），
 // 多组视图共享它。保存/脏态归 EditorInput（对位 VSCode editorInput.ts:249/63/72），
-// provider 只建输入与视图。Qt 以 QByteArray 承载文本（Scintilla 按字节，含内嵌 \0）。
+// provider 只建输入 视图。Qt 以 QByteArray 承载文本（Scintilla 按字节，含内嵌 \0）。
 // 对位 VSCode TextFileWorkingCopy：一个文件一份模型，同时是 EditorInput（工作台页签语义）
-// 与 IWorkingCopy（备份/崩溃恢复语义）。两个契约共用同一份 m_text/m_dirty，不复制状态。
-class EditorProvider::ScintillaEditorInput final : public workbench::EditorInput,
-                                                            public workbench::IWorkingCopy
+//   IWorkingCopy（备份/崩溃恢复语义）。两个契约共用同一份 m_text/m_dirty，不复制状态。
+class TextFileEditor::ScintillaEditorInput final : public workbench::EditorInput, public workbench::IWorkingCopy
 {
 public:
     // saveAs 产出的输入由 setText 填充、不读盘，fileService 可为空。
     explicit ScintillaEditorInput(const workbench::IResourceEditorInput &ref,
-                                  files::IFileService *fileService = nullptr)
+                                  nextpilot::plotscope::files::IFileService *fileService = nullptr)
         : m_ref(ref), m_fileService(fileService)
     {
     }
@@ -185,8 +184,8 @@ public:
         const foundation::URI uri = foundation::URI::file(m_ref.resource);
         if (m_fileService)
         {
-            files::IStat stat;
-            if (!m_fileService->resolve(uri, stat) || stat.type != files::FileType::File ||
+            nextpilot::plotscope::files::IStat stat;
+            if (!m_fileService->resolve(uri, stat) || stat.type != nextpilot::plotscope::files::FileType::File ||
                 stat.size > kMaxTextFileBytes)
             {
                 m_unavailable = true;
@@ -221,11 +220,11 @@ public:
 
 private:
     workbench::IResourceEditorInput m_ref;
-    files::IFileService *m_fileService = nullptr;
+    nextpilot::plotscope::files::IFileService *m_fileService = nullptr;
     QByteArray m_text;
     bool m_dirty = false;
     bool m_unavailable = false;
-    // 对位基准 EditorInput.onDidChangeDirty 的多个 listener；与单回调 m_dirtyCallback 并存。
+    // 对位基准 EditorInput.onDidChangeDirty 的多个 listener； 单回调 m_dirtyCallback 并存。
     struct DirtyListener
     {
         std::function<void(bool)> fn;
@@ -238,13 +237,11 @@ private:
     std::unique_ptr<base::IDisposable> m_registration;
 };
 
-EditorProvider::EditorProvider(workbench::IThemeService *theme,
-                                                 workbench::IStatusbarService *statusbar,
-                                                 workbench::IDebugService *debug, files::IFileService *fileService,
-                                                 workbench::ILanguageService *languages,
-                                                 workbench::IConfigurationService *configuration,
-                                                 std::function<void(const QPoint &screenPos)> contextMenuHandler,
-                                                 quickinput::IQuickInputService *quickInput)
+TextFileEditor::TextFileEditor(workbench::IThemeService *theme, workbench::IStatusbarService *statusbar,
+                               workbench::IDebugService *debug, nextpilot::plotscope::files::IFileService *fileService,
+                               workbench::ILanguageService *languages, workbench::IConfigurationService *configuration,
+                               std::function<void(const QPoint &screenPos)> contextMenuHandler,
+                               quickinput::IQuickInputService *quickInput)
     : m_theme(theme), m_statusbar(statusbar), m_debug(debug), m_fileService(fileService), m_languages(languages),
       m_configuration(configuration), m_contextMenuHandler(std::move(contextMenuHandler)), m_quickInput(quickInput)
 {
@@ -254,20 +251,19 @@ EditorProvider::EditorProvider(workbench::IThemeService *theme,
     QObject::connect(&m_syncTimer, &QTimer::timeout, [this]() { flushSync(); });
 }
 
-bool EditorProvider::canOpen(const workbench::IResourceEditorInput &ref) const
+bool TextFileEditor::canOpen(const workbench::IResourceEditorInput &ref) const
 {
     // 对位基准 TextFileEditor：文本编辑器只接文本 MIME；二进制资源拒绝（本仓无二进制编辑器）。
     // 资源是否已存在不影响 canOpen（新建/尚未落盘也要能打开），语言只决定 lexer。
     return isTextMime(ref.mime);
 }
 
-EditorProvider::ScintillaEditorInput *
-EditorProvider::inputFor(const workbench::IResourceEditorInput &ref)
+TextFileEditor::ScintillaEditorInput *TextFileEditor::inputFor(const workbench::IResourceEditorInput &ref)
 {
     return static_cast<ScintillaEditorInput *>(m_inputs.value(refKeyOf(ref)).get());
 }
 
-std::shared_ptr<workbench::EditorInput> EditorProvider::createInput(const workbench::IResourceEditorInput &ref)
+std::shared_ptr<workbench::EditorInput> TextFileEditor::createInput(const workbench::IResourceEditorInput &ref)
 {
     const QString key = refKeyOf(ref);
     const auto existing = m_inputs.constFind(key);
@@ -295,8 +291,8 @@ std::shared_ptr<workbench::EditorInput> EditorProvider::createInput(const workbe
     return input;
 }
 
-QWidget *EditorProvider::createView(const std::shared_ptr<workbench::EditorInput> &in,
-                                             const workbench::IResourceEditorInput &ref, QWidget *parent)
+QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput> &in,
+                                    const workbench::IResourceEditorInput &ref, QWidget *parent)
 {
     const QString key = refKeyOf(ref);
     if (!in || in->resource().resource != ref.resource || in->resource().mime != ref.mime)
@@ -307,7 +303,7 @@ QWidget *EditorProvider::createView(const std::shared_ptr<workbench::EditorInput
 
     auto *editor = new ScintillaEditorWidget(m_theme, ref, parent, m_statusbar, m_languages, m_configuration);
     // 对位 VSCode editor.onContextMenu：把工作台注入的右键 handler 下发到每个视图，
-    // 正文右键按 MenuId.EditorContext 弹菜单（与旧 TextEditorProvider 下发 handler 同构）。
+    // 正文右键按 MenuId.EditorContext 弹菜单（ 旧 TextTextFileEditor 下发 handler 同构）。
     editor->setContextMenuHandler(m_contextMenuHandler);
     // 对位 VSCode breadcrumbs.useQuickPick=true：装配层注入 IQuickInputService，editor 用它弹 quickAccess。
     if (m_quickInput)
@@ -367,13 +363,13 @@ QWidget *EditorProvider::createView(const std::shared_ptr<workbench::EditorInput
     return editor;
 }
 
-QWidget *EditorProvider::createEditor(const workbench::IResourceEditorInput &ref, QWidget *parent)
+QWidget *TextFileEditor::createEditor(const workbench::IResourceEditorInput &ref, QWidget *parent)
 {
     auto input = createInput(ref);
     return createView(input, ref, parent);
 }
 
-void EditorProvider::wireDirtyCallback(ScintillaEditorWidget *editor)
+void TextFileEditor::wireDirtyCallback(ScintillaEditorWidget *editor)
 {
     editor->setDirtyCallback([this, editor](bool dirty) {
         if (m_syncing)
@@ -384,7 +380,7 @@ void EditorProvider::wireDirtyCallback(ScintillaEditorWidget *editor)
         input->setText(editor->content());
         // 脏态广播只在 input.setDirty 翻转时经 input 的 dirtyCallback 发出（createInput 挂接），
         // input 是单一事实源。这里不再 emitDirty：否则 save 时 input.save→setDirty(false)
-        // 与 widget markSaved→markDirty(false) 两条链会各广播一次，单次保存变成两次。
+        //   widget markSaved→markDirty(false) 两条链会各广播一次，单次保存变成两次。
         input->setDirty(dirty);
     });
     // 对位 TextFileWorkingCopy 的内容变更驱动：每次文档修改都把文本写回输入并重启
@@ -400,7 +396,7 @@ void EditorProvider::wireDirtyCallback(ScintillaEditorWidget *editor)
     });
 }
 
-void EditorProvider::syncViews(ScintillaEditorWidget *source)
+void TextFileEditor::syncViews(ScintillaEditorWidget *source)
 {
     if (m_syncing || source == nullptr)
         return;
@@ -414,7 +410,7 @@ void EditorProvider::syncViews(ScintillaEditorWidget *source)
     m_syncTimer.start();
 }
 
-void EditorProvider::flushSync()
+void TextFileEditor::flushSync()
 {
     const QString key = m_pendingKey;
     ScintillaEditorWidget *source = m_pendingSource.data();
@@ -445,13 +441,13 @@ void EditorProvider::flushSync()
     }
 }
 
-void EditorProvider::emitDirty()
+void TextFileEditor::emitDirty()
 {
     if (m_dirtyCallback)
         m_dirtyCallback(isDirty());
 }
 
-bool EditorProvider::save(const workbench::IResourceEditorInput &ref)
+bool TextFileEditor::save(const workbench::IResourceEditorInput &ref)
 {
     // 兼容保留：工作台主路径已改走 EditorService.save(input) → EditorInput.save；
     // 这里转给输入（单一保存语义），视图清脏由 input 的 save listener 统一通知。
@@ -459,9 +455,9 @@ bool EditorProvider::save(const workbench::IResourceEditorInput &ref)
     return input != nullptr && input->save();
 }
 
-bool EditorProvider::saveAs(const workbench::IResourceEditorInput &ref)
+bool TextFileEditor::saveAs(const workbench::IResourceEditorInput &ref)
 {
-    // 兼容口（CustomTextEditorProvider::saveAs 为 bool，见 editorInput.h）：
+    // 兼容口（CustomTextTextFileEditor::saveAs 为 bool，见 editorInput.h）：
     // 转调输入的新契约（返回新资源身份的输入），成功则按新资源重键本 provider 的模型/视图表。
     // 工作台主路径走 EditorService.saveAs → EditorInput.saveAs，不经此口。
     for (auto it = m_inputs.begin(); it != m_inputs.end(); ++it)
@@ -470,7 +466,7 @@ bool EditorProvider::saveAs(const workbench::IResourceEditorInput &ref)
         if (!input)
             continue;
         // 用 saveAs 返回的新资源身份 input 替换模型表旧条目：旧 input 的 resource() 仍是
-        // 旧路径，按新键重插旧对象会让键与身份错位、脏态回写错文件。新 input 共享同一份文本。
+        // 旧路径，按新键重插旧对象会让键 身份错位、脏态回写错文件。新 input 共享同一份文本。
         auto savedAs = input->saveAs(ref);
         if (!savedAs)
             continue;
@@ -492,7 +488,7 @@ bool EditorProvider::saveAs(const workbench::IResourceEditorInput &ref)
     return false;
 }
 
-bool EditorProvider::isDirty() const
+bool TextFileEditor::isDirty() const
 {
     for (const auto &input : m_inputs)
         if (input && input->isDirty())
@@ -500,19 +496,16 @@ bool EditorProvider::isDirty() const
     return false;
 }
 
-void EditorProvider::setDirtyCallback(std::function<void(bool)> callback)
-{
-    m_dirtyCallback = std::move(callback);
-}
+void TextFileEditor::setDirtyCallback(std::function<void(bool)> callback) { m_dirtyCallback = std::move(callback); }
 
-workbench::IWorkingCopy *EditorProvider::workingCopyFor(const workbench::IResourceEditorInput &ref)
+workbench::IWorkingCopy *TextFileEditor::workingCopyFor(const workbench::IResourceEditorInput &ref)
 {
     // 对位基准 IWorkingCopyEditorHandler.isOpen：按资源返回已打开的工作副本；未打开返回 nullptr，
     // 由 restoreBackups 走 openEditor 重建后再读回。
     return inputFor(ref);
 }
 
-void EditorProvider::applyBackupToViews(const QString &key, const QByteArray &content)
+void TextFileEditor::applyBackupToViews(const QString &key, const QByteArray &content)
 {
     // 模型 → 视图单向写：replaceContentPreservingUndo 置 internalUpdate，避免回灌模型形成环；
     // 按资源键写全部已开视图（同资源多组共用一份恢复内容，对位基准共享 text model）。
@@ -532,4 +525,4 @@ void EditorProvider::applyBackupToViews(const QString &key, const QByteArray &co
     }
 }
 
-} // namespace nextpilot::plotscope::scintillaeditor
+} // namespace nextpilot::plotscope::workbench::files

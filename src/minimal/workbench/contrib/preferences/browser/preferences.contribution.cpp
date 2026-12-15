@@ -74,7 +74,7 @@ IExtensionContributions settingsContributes()
 
     // files.associations：文件 glob → 语言 id 的用户关联（对位基准
     // files.contribution.ts:205-211 的 FILES_ASSOCIATIONS_CONFIG）。
-    // 与 workbench.editorAssociations 同层声明，由 ILanguageService.updateMime() 消费：
+    // 与 workbench.editorAssociations 同层声明，  ILanguageService.updateMime() 消费：
     // 显式关联优先于 contributes.languages 的后缀声明（语言判定第一级）。
     {
         IConfigurationPropertySchema schema;
@@ -372,7 +372,7 @@ IExtensionContributions settingsContributes()
     }
 
     // workbench.settings.settingsSearchTocBehavior（对位基准 preferencesContribution.ts:124）：
-    // 搜索时 TOC 行为 hide/filter，默认 hide。由 SettingsEditorWidget::rebuild 读取。
+    // 搜索时 TOC 行为 hide/filter，默认 hide。  SettingsEditorWidget::rebuild 读取。
     {
         IConfigurationNode node;
         node.id = QStringLiteral("settings.search");
@@ -400,7 +400,7 @@ IExtensionContributions settingsContributes()
 namespace {
 
 // 对位基准 preferences.contribution.ts:1519 的 `registerWorkbenchContribution2(PreferencesActionsContribution.ID, PreferencesActionsContribution, BlockStartup)`：
-// 进程级注册一次，factory 由容器给 accessor，不在这里塞外部实例。
+// 进程级注册一次，factory  容器给 accessor，不在这里塞外部实例。
 struct SettingsContributionRegistration
 {
     SettingsContributionRegistration()
@@ -476,7 +476,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
         return;
     }
 
-    // 显示元数据由 registerWorkbenchActions 在 build 前统一声明；这里只注册 handler。
+    // 显示元数据  registerWorkbenchActions 在 build 前统一声明；这里只注册 handler。
 
     // 对位基准设置命令族：openSettings/openSettings2/openSettingsJson/openApplicationSettingsJson/
     // openGlobalSettings/openWorkspaceSettings/openWorkspaceSettingsFile/openRawDefaultSettings 全部
@@ -497,7 +497,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
             MenuId::commandPalette(),
             RibbonMenuItem(cmd, QString(), QString(), QVariant(), 0, QString::fromLatin1(kOwner)));
 
-    // 命令元数据在 Starting 就挂好（命令面板 build 时可见）；editorService 由 Workbench::build
+    // 命令元数据在 Starting 就挂好（命令面板 build 时可见）；editorService   Workbench::build
     // 才注册。对位 VSCode `ICommandHandler`：handler 首参是 ServicesAccessor，执行时现取服务，
     // 不捕获构造期的 InstantiationService 引用（消除悬空）。
     auto makeHandler = [](const QString &cmd) {
@@ -534,7 +534,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
                 const QString vt = editors->editorViewTypeFor(ref);
                 if (vt.isEmpty() || !editors->openEditor(vt, ref))
                     throw std::runtime_error("settings.json editor could not open");
-                // 保存后 reload 由 EditorProvider 在 editor 层接线（见 provider.cpp）：
+                // 保存后 reload   EditorProvider 在 editor 层接线（见 provider.cpp）：
                 // 打开的路径等于配置 filePath 时注入 savedCallback → reload → 设置页 refresh。
                 return QVariant(true);
             }

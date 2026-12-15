@@ -3,7 +3,7 @@
 // IProgressService、IFileService、IOutputService。纯契约测试，无业务依赖，工作台模式也建。
 #include "doctest/doctest.h"
 
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "base/common/cancellation.h"
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"

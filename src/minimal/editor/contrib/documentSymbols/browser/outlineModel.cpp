@@ -1,7 +1,7 @@
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 
-#include "editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h"
+#include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 
 #include <algorithm>
 #include <utility>

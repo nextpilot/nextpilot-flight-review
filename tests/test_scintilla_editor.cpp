@@ -1,6 +1,6 @@
 // Scintilla 编辑器贡献：lexer 工厂、语言推断、编辑器注册与文件读写冒烟。
-#include "EditorContribution.h"
-#include "EditorProvider.h"
+#include "workbench/contrib/files/browser/files.contribution.h"
+#include "workbench/contrib/files/browser/editors/textFileEditor.h"
 #include "ScintillaEditorWidget.h"
 #include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 #include "ScintillaLexerFactory.h"
@@ -8,7 +8,6 @@
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/services/languageService.h"
-#include "editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "editor/contrib/codelens/browser/codelens.h"
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
@@ -143,7 +142,7 @@ public:
 };
 
 // Scintilla 不自带后缀表，语言由 ILanguageService 判。本文件的产品路径都经它拿
-// languageId，故测试给一份只含 lua/python 的语言服务，语义与 EditorContribution 一致。
+// languageId，故测试给一份只含 lua/python 的语言服务，语义与 FilesContribution 一致。
 namespace {
 workbench::LanguageService *scintillaLanguages()
 {
@@ -353,7 +352,7 @@ TEST_CASE("test scintilla editor")
     }
 
     // Scintilla 接管所有本地文件（scheme=file），语言只决定 lexer、不决定能否打开。
-    scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+    workbench::files::TextFileEditor provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
     workbench::IResourceEditorInput luaRef{QStringLiteral("x.lua"), QStringLiteral("text/plain"),
                                            QStringLiteral("x.lua")};
     workbench::IResourceEditorInput txtRef{QStringLiteral("x.txt"), QStringLiteral("text/plain"),
@@ -585,7 +584,7 @@ TEST_CASE("test scintilla editor")
     resolver.declare(doc, QStringLiteral("core.scintillaEditor"));
 
     // 注册 provider（resolveEditor 只认已注册 provider 的声明，不看 canOpen）。
-    scintillaeditor::EditorProvider resolverProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+    workbench::files::TextFileEditor resolverProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
     auto registration = resolver.registerEditor(QStringLiteral("editor.scintilla"), &resolverProvider,
                                                 QStringLiteral("core.scintillaEditor"));
     CHECK(registration != nullptr);
@@ -614,7 +613,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local a = 1\n") > 0);
         }
         workbench::IResourceEditorInput syncRef{syncPath, QStringLiteral("text/plain"), QStringLiteral("sync.lua")};
-        scintillaeditor::EditorProvider syncProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+        workbench::files::TextFileEditor syncProvider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
         auto shared = syncProvider.createInput(syncRef);
         auto *view1 =
             static_cast<scintillaeditor::ScintillaEditorWidget *>(syncProvider.createView(shared, syncRef, nullptr));
@@ -726,7 +725,7 @@ TEST_CASE("test scintilla editor")
         const bool findBefore = commands::commandsRegistry().hasHandler(findId);
         const bool replaceBefore = commands::commandsRegistry().hasHandler(replaceId);
         {
-            scintillaeditor::EditorContribution contribution(services.accessor());
+            workbench::files::FilesContribution contribution(services.accessor());
             CHECK(commands::commandsRegistry().hasHandler(findId));
             CHECK(commands::commandsRegistry().hasHandler(replaceId));
             contribution.dispose();
@@ -766,7 +765,7 @@ TEST_CASE("test scintilla editor")
         QApplication::processEvents();
         CHECK(QApplication::focusWidget() == &editor);
 
-        scintillaeditor::EditorContribution contribution(services.accessor());
+        workbench::files::FilesContribution contribution(services.accessor());
         QString cmdError;
         CHECK(commands::commandsRegistry().execute(QStringLiteral("editor.action.startFindReplaceAction"), &cmdError));
         QApplication::processEvents();
@@ -966,9 +965,9 @@ TEST_CASE("test scintilla editor")
         instantiation::InstantiationService services(collection);
 
         {
-            scintillaeditor::EditorContribution contribution(services.accessor());
-            auto *provider = dynamic_cast<scintillaeditor::EditorProvider *>(
-                resolver.providerFor(QStringLiteral("default")));
+            workbench::files::FilesContribution contribution(services.accessor());
+            auto *provider =
+                dynamic_cast<workbench::files::TextFileEditor *>(resolver.providerFor(QStringLiteral("default")));
             REQUIRE(provider != nullptr);
 
             workbench::IResourceEditorInput ctxRef{ctxPath, QStringLiteral("text/plain"), QStringLiteral("ctx.lua")};
@@ -1021,7 +1020,7 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
 
     workbench::IWorkingCopy *wc = nullptr;
     {
-        scintillaeditor::EditorProvider provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
+        workbench::files::TextFileEditor provider(nullptr, nullptr, nullptr, nullptr, scintillaLanguages());
         auto input = provider.createInput(ref);
         REQUIRE(input != nullptr);
 
@@ -1646,7 +1645,7 @@ TEST_CASE("scintilla editor: code lens annotation real data")
     {
         QFile f(path);
         REQUIRE(f.open(QIODevice::WriteOnly));
-        // 真实符号：两个顶层函数，LineSymbolScanner 会扫描出 Function 符号。
+        // 真实符号：两个顶层函数，documentSymbols 的内置扫描器会扫出 Function 符号。
         f.write("def alpha():\n    return 1\ndef beta():\n    return 2\n");
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/x-python"), QStringLiteral("lens.py")};

@@ -109,7 +109,7 @@ def main() -> int:
         "#   符号按 kind 分布：" + "、".join(f"{kind} {counts[kind]}" for kind, _ in sorted(counts.items())),
         "# 收录口径：模块级声明（export 与非 export 都收，VSCode 的实现类常不 export）；",
         "#   排除 test/ 目录、*.test.ts、*.d.ts。",
-        "# 判据见 docs/design/vscode-alignment.md §19.4：本仓新增类名/命令 id 必须能在本清单找到同名物，",
+        "# 判据见 docs/design/vscode-alignment.md §8.4：本仓新增类名/命令 id 必须能在本清单找到同名物，",
         "#   否则要么改名归位，要么登记 tools/ci/vscode-symbol-baseline.txt。",
         "#",
         "# 生成命令（在 VSCode 副本内执行；CI 与本地日常都不需要副本）：",

@@ -1,8 +1,9 @@
-#include "EditorContribution.h"
+#include "files.contribution.h"
 
-#include "EditorProvider.h"
-#include "ScintillaEditorWidget.h"
-#include "platform/actions/common/actions.h" // MenuId::editorContext
+#include "editors/textFileEditor.h"
+#include "editor/contrib/find/browser/findController.h"          // actions.find / startFindReplaceAction
+#include "workbench/contrib/codeEditor/browser/toggleWordWrap.h" // editor.action.toggleWordWrap
+#include "platform/actions/common/actions.h"                     // MenuId::editorContext
 #include "platform/commands/common/commands.h"
 #include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextview/browser/contextView.h" // IContextMenuMenuDelegate / Extensions::ContextMenuService
@@ -18,13 +19,12 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 
-#include <QApplication>
 #include <QDebug>
 #include <QWidget>
 
 #include <memory>
 
-namespace nextpilot::plotscope::scintillaeditor {
+namespace nextpilot::plotscope::workbench::files {
 
 namespace {
 constexpr const char *kOwner = "core.scintillaEditor";
@@ -34,8 +34,7 @@ constexpr const char *kOwner = "core.scintillaEditor";
 constexpr const char *kViewType = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 } // namespace
 
-EditorContribution::EditorContribution(
-    const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
+FilesContribution::FilesContribution(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
 {
     using namespace nextpilot::plotscope;
     m_registry = accessor.get(workbench::Extensions::EditorResolverService);
@@ -164,50 +163,18 @@ EditorContribution::EditorContribution(
     }
     // 对位 VSCode breadcrumbs.useQuickPick=true：quickAccess 服务注入 provider，后者下发各视图。
     auto *quickInput = accessor.get(quickinput::Extensions::QuickInputService);
-    m_provider = std::make_unique<EditorProvider>(theme, m_statusbar, debug, accessor.get(files::kFileService),
-                                                           m_languages, configuration, std::move(contextMenuHandler),
-                                                           quickInput);
+    m_provider = std::make_unique<TextFileEditor>(theme, m_statusbar, debug,
+                                                  accessor.get(nextpilot::plotscope::files::kFileService), m_languages,
+                                                  configuration, std::move(contextMenuHandler), quickInput);
     m_registration = m_registry->registerEditor(editor, m_provider.get());
 
-    // 对位 VSCode `editor.action.toggleWordWrap`（workbench/contrib/codeEditor/browser/toggleWordWrap.ts:55）：
-    // 作用于当前聚焦的 Scintilla 编辑器；handler 现取焦点，不捕获构造期对象。
-    m_wordWrapCommand = nextpilot::plotscope::commands::commandsRegistry().registerCommand(
-        QStringLiteral("editor.action.toggleWordWrap"),
-        [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &) {
-            ScintillaEditorWidget *editor = ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
-            return QVariant(editor ? editor->toggleWordWrap() : false);
-        });
-
-    // 对位 VSCode `actions.find`（findController.ts:61 / Ctrl+F）：显示查找浮层。
-    m_findCommand = nextpilot::plotscope::commands::commandsRegistry().registerCommand(
-        QStringLiteral("actions.find"),
-        [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &args) {
-            ScintillaEditorWidget *editor = ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
-            // 对位基准 findController.ts:573/1022 的 `!editor.hasModel()` 早退：
-            // 无模型（空编辑器）不显示查找浮层。基准的 readOnly 早退无 C++ 对位
-            // （ScintillaEditorWidget 无 readOnly 选项，属 C++/Qt 差异豁免）。
-            if (!editor || !editor->hasModel())
-                return QVariant(false);
-            editor->revealFind(args.value(QStringLiteral("replace")).toBool());
-            return QVariant(true);
-        });
-
-    // 对位 VSCode `editor.action.startFindReplaceAction`（findController.ts:1004 / Ctrl+H）：
-    // 独立命令（基准 FIND_IDS.StartFindReplaceAction），显示带替换行的查找浮层。
-    // 键位在 workbench 默认表声明；这里只注册命令 handler，与 Ctrl+F 的两条命令并列。
-    m_findReplaceCommand = nextpilot::plotscope::commands::commandsRegistry().registerCommand(
-        QStringLiteral("editor.action.startFindReplaceAction"),
-        [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &) {
-            ScintillaEditorWidget *editor = ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
-            // 对位基准 findController.ts:1022 的 `!editor.hasModel()` 早退（readOnly 无 C++ 对位）。
-            if (!editor || !editor->hasModel())
-                return QVariant(false);
-            editor->revealFind(true);
-            return QVariant(true);
-        });
+    // 编辑区动作命令按基准落各自对位文件：wordWrap 在 workbench/contrib/codeEditor/browser/toggleWordWrap
+    // （对位 toggleWordWrap.ts），find 两条在 editor/contrib/find/browser/findController（对位 findController.ts）。
+    m_wordWrapAction = workbench::registerToggleWordWrapAction();
+    m_findActions = nextpilot::plotscope::editor::registerFindActions();
 }
 
-workbench::IWebviewEditor EditorContribution::editorDeclaration()
+workbench::IWebviewEditor FilesContribution::editorDeclaration()
 {
     workbench::IWebviewEditor editor;
     editor.viewType = QString::fromLatin1(kViewType);
@@ -224,19 +191,16 @@ workbench::IWebviewEditor EditorContribution::editorDeclaration()
     return editor;
 }
 
-void EditorContribution::dispose()
+void FilesContribution::dispose()
 {
     // IDisposable 析构不自动触发撤销 lambda（对位 VSCode dispose 契约）：
     // 必须显式 dispose() 再 reset()，否则命令/编辑器声明会残留在全局注册表。
-    if (m_findReplaceCommand)
-        m_findReplaceCommand->dispose();
-    m_findReplaceCommand.reset();
-    if (m_findCommand)
-        m_findCommand->dispose();
-    m_findCommand.reset();
-    if (m_wordWrapCommand)
-        m_wordWrapCommand->dispose();
-    m_wordWrapCommand.reset();
+    if (m_findActions)
+        m_findActions->dispose();
+    m_findActions.reset();
+    if (m_wordWrapAction)
+        m_wordWrapAction->dispose();
+    m_wordWrapAction.reset();
     if (m_registration)
         m_registration->dispose();
     m_registration.reset();
@@ -251,7 +215,7 @@ void EditorContribution::dispose()
     }
 }
 
-} // namespace nextpilot::plotscope::scintillaeditor
+} // namespace nextpilot::plotscope::workbench::files
 
 namespace {
 
@@ -259,9 +223,9 @@ namespace {
 // 构造函数标 noexcept —— registerWorkbenchContribution2 只是往 registry 塞 descriptor，
 // 不抛异常；同时满足 clang-tidy 23 的 bugprone-throwing-static-initialization（静态初
 // 始化不可抛），避免在升级后的 CI 上报 finding。对位 PlotEditorContribution.cpp 的同款修法。
-struct EditorContributionRegistrar
+struct FilesContributionRegistrar
 {
-    EditorContributionRegistrar() noexcept
+    FilesContributionRegistrar() noexcept
     {
         using namespace nextpilot::plotscope;
         workbench::registerWorkbenchContribution2(
@@ -270,11 +234,11 @@ struct EditorContributionRegistrar
                 // make_unique 内的 new 由 std 管理异常语义，
                 // 避免 clang-tidy 23 的 unhandled-exception-at-new；
                 // release 后裸指针交回 descriptor factory，语义不变。
-                return std::make_unique<scintillaeditor::EditorContribution>(a).release();
+                return std::make_unique<workbench::files::FilesContribution>(a).release();
             },
             workbench::WorkbenchPhase::BlockStartup);
     }
 };
-[[maybe_unused]] const EditorContributionRegistrar g_editorContributionRegistered;
+[[maybe_unused]] const FilesContributionRegistrar g_filesContributionRegistered;
 
 } // namespace

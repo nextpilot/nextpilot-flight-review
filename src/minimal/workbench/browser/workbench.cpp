@@ -22,7 +22,7 @@
 #include "workbench/browser/parts/dialogs/dialogHandler.h"
 #include "workbench/browser/parts/notifications/notificationsCenter.h"
 #include "workbench/services/dialogs/common/dialogService.h"
-#include "workbench/services/dialogs/common/fileDialogService.h"
+#include "workbench/services/dialogs/browser/fileDialogService.h"
 // 工作台在装配期构造 ViewsService/EditorService：accessor 取三个视图注册表需要完整类型。
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
@@ -2887,7 +2887,7 @@ QList<CommandPalette::Item> Workbench::buildSymbolItems(const QString &query) co
     // 对位 GotoSymbolQuickAccessProvider（editor/contrib/quickAccess/browser/
     // gotoSymbolQuickAccess.ts）：符号唯一来源是 IOutlineModelService.getOrCreate(model)，
     // 壳不解析任何语言语法——provider 归语言层（ps_language_service 的
-    // BuiltinDocumentSymbolProviders），与 ILanguageService 同一条线。
+    // documentSymbols.h 的 registerBuiltinDocumentSymbolProviders），与 ILanguageService 同一条线。
     ICodeEditor *editor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
     if (!editor || !editor->hasModel())
         return items;

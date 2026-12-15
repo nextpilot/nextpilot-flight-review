@@ -1,4 +1,4 @@
-#include "workbench/services/dialogs/common/fileDialogService.h"
+#include "workbench/services/dialogs/browser/fileDialogService.h"
 
 #include <QDir>
 #include <QStandardPaths>

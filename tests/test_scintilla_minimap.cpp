@@ -7,7 +7,7 @@
 // （size 三档）与 `computeContainedMinimapLineCount`（fill/fit 的 desiredRatio），
 // `vs/editor/browser/viewParts/minimap/minimap.ts` 的点击命中（命中行居中 reveal）。
 
-#include "EditorProvider.h"
+#include "workbench/contrib/files/browser/editors/textFileEditor.h"
 #include "ScintillaEditorWidget.h"
 #include "ScintillaMinimap.h"
 

@@ -1,8 +1,10 @@
 #pragma once
 
 // 对位 VSCode base/common/lifecycle.ts：Disposable 家族（工作台基础设施）。
-// C++ 承载：TS 的 IDisposable/toDisposable/DisposableStore 用 std::function + 容器实现，
-// 无 Qt 依赖，headless 可用；方法名与语义对位基准。
+// C++ 承载：TS 的 IDisposable/toDisposable/DisposableStore 用 std::function + 容器实现；
+// Qt 依赖只有 QString（Promise 终态原因字符串），不含任何 QWidget，headless 可用。
+
+#include <QString>
 
 #include <cstddef>
 #include <functional>
@@ -11,8 +13,6 @@
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
-
-class QString;
 
 namespace nextpilot::plotscope::base {
 
@@ -172,7 +172,7 @@ private:
 };
 
 // 对位基准 Promise fulfilled 的 resolve value：事件载荷。
-// C++ 无语言级 Promise，基准 resolve(value) 以事件载荷承载（见 asyncReference.h）。
+// C++ 无语言级 Promise，基准 resolve(value) 以事件载荷承载（见本文件 AsyncReferenceCollection 段）。
 template <typename T> struct AsyncResolvedEvent
 {
     T *object = nullptr;
@@ -311,4 +311,223 @@ private:
     std::shared_ptr<State> m_state;
 };
 
+// 终态事件的极简订阅表：fire 一次后清空订阅（终态只结算一次）。订阅句柄只清自己那格，
+// 因此退订、fire 之后退订、宿主先析构后句柄才释放都安全（句柄不反查宿主）。
+// 基准这两条事件是 Promise 内建语义（.then/.catch 只结算一次）；C++ 无语言级 Promise，
+// 在此用本地订阅表承载，不 include event.h —— 否则 lifecycle.h ↔ event.h 形成头文件环
+//（event.h 需要本文件的 IDisposable/DisposableStore）。
+template <typename P> class TerminalEvent
+{
+public:
+    using Listener = std::function<void(const P &)>;
+
+    // 订阅本事件（const：AsyncReference/Deferred 的 onDidXxx 都是 const 观察方法）。
+    std::unique_ptr<IDisposable> add(Listener listener) const
+    {
+        if (!listener)
+            return toDisposable([] {});
+        auto slot = std::make_shared<Slot>();
+        slot->listener = std::move(listener);
+        m_slots.push_back(slot);
+        return toDisposable([slot] { slot->listener = nullptr; });
+    }
+
+    void fire(const P &payload)
+    {
+        // 变量名避开 Qt 的 slots 宏（展开为空，会把 for-range 打坏）。
+        auto pending = std::move(m_slots);
+        m_slots.clear();
+        for (auto &slot : pending)
+        {
+            auto listener = slot->listener;
+            slot->listener = nullptr;
+            if (listener)
+                listener(payload);
+        }
+    }
+
+private:
+    struct Slot
+    {
+        Listener listener;
+    };
+    mutable std::vector<std::shared_ptr<Slot>> m_slots; // add() 是 const，靠 mutable 追加订阅
+};
+
+// 每个 key 一份的延迟值：持有对象所有权 + 两个终态事件。
+// 对位 ReferenceCollection<Promise<T>> 里的 Promise 格（Promise<T> 的 C++ 承载）。
+template <typename T> class Deferred final
+{
+public:
+    using ResolveListener = typename IReference<T>::ResolveListener;
+    using RejectListener = typename IReference<T>::RejectListener;
+
+    void resolve(std::shared_ptr<T> object)
+    {
+        if (m_settled)
+            return;
+        m_settled = true;
+        m_object = std::move(object);
+        m_resolved.fire(AsyncResolvedEvent<T>{m_object.get()});
+    }
+
+    void reject(const QString &reason)
+    {
+        if (m_settled)
+            return;
+        m_settled = true;
+        // Promise 保留 rejection 值：晚到的 .then(_, onRejected) 也要拿到原始原因，
+        // 不能被占位符替换（对位 Promise 的 rejected 状态携带 reason）。
+        m_reason = reason;
+        m_rejected.fire(reason);
+    }
+
+    bool isSettled() const { return m_settled; }
+    T *object() const { return m_object.get(); }
+    // 所有权转移：已 resolve 时取回对象（调用方接管共享引用），Deferred 壳仍保持 settled。
+    // 供"Deferred 事件携带裸指针、包装层需要共享接管"的桥接场景（textModelResolverService）。
+    std::shared_ptr<T> takeObject() { return std::move(m_object); }
+    // 已 settle 且为 reject 时返回原始原因；resolve 或未 settle 时为空。
+    QString rejectionReason() const { return m_settled && !m_object ? m_reason : QString(); }
+
+    std::function<std::unique_ptr<IDisposable>(ResolveListener)> onDidResolve() const
+    {
+        return [this](ResolveListener listener) { return m_resolved.add(std::move(listener)); };
+    }
+
+    std::function<std::unique_ptr<IDisposable>(RejectListener)> onDidReject() const
+    {
+        return [this](RejectListener listener) { return m_rejected.add(std::move(listener)); };
+    }
+
+private:
+    std::shared_ptr<T> m_object;
+    QString m_reason;
+    bool m_settled = false;
+    TerminalEvent<AsyncResolvedEvent<T>> m_resolved;
+    TerminalEvent<QString> m_rejected;
+};
+
+// 异步借条：对位基准 AsyncReferenceCollection.acquire() 在 await 成功后返回的
+// IReference<T>。持有一份同步 ReferenceCollection 引用；转发 Deferred 的两个终态
+// 事件，失败时自动归还引用（对位基准 acquire 的 catch 分支）。
+template <typename T> class AsyncReference final : public IReference<T>
+{
+public:
+    using ResolveListener = typename IReference<T>::ResolveListener;
+    using RejectListener = typename IReference<T>::RejectListener;
+
+    explicit AsyncReference(std::unique_ptr<IReference<Deferred<T>>> ref) : m_ref(std::move(ref))
+    {
+        if (!m_ref || !m_ref->object())
+            return;
+        Deferred<T> &deferred = *m_ref->object();
+        m_resolveSub = deferred.onDidResolve()([this](const AsyncResolvedEvent<T> &e) { acceptResolved(e); });
+        m_rejectSub = deferred.onDidReject()([this](const QString &reason) { acceptRejected(reason); });
+        // 对位已 settled 的 Promise 上 .then()：晚订阅也立即拿到结果。
+        if (deferred.isSettled())
+        {
+            if (T *object = deferred.object())
+                acceptResolved(AsyncResolvedEvent<T>{object});
+            else
+                acceptRejected(deferred.rejectionReason()); // 保留原始原因，不用占位符
+        }
+    }
+
+    AsyncReference(const AsyncReference &) = delete;
+    AsyncReference &operator=(const AsyncReference &) = delete;
+
+    T *object() override { return m_object; }
+
+    std::function<std::unique_ptr<IDisposable>(ResolveListener)> onDidResolve() const override
+    {
+        return [this](ResolveListener listener) -> std::unique_ptr<IDisposable> {
+            auto sub = m_resolved.add(listener);
+            if (m_settled && m_object && listener)
+                listener(AsyncResolvedEvent<T>{m_object});
+            return sub;
+        };
+    }
+
+    std::function<std::unique_ptr<IDisposable>(RejectListener)> onDidReject() const override
+    {
+        return [this](RejectListener listener) -> std::unique_ptr<IDisposable> {
+            auto sub = m_rejected.add(listener);
+            if (m_settled && !m_object && listener)
+                listener(m_reason);
+            return sub;
+        };
+    }
+
+    void dispose() override
+    {
+        if (m_disposed)
+            return;
+        if (!m_settled)
+        {
+            m_settled = true;
+            m_reason = QStringLiteral("cancelled");
+            m_rejected.fire(m_reason);
+        }
+        m_disposed = true;
+        release();
+    }
+
+private:
+    void acceptResolved(const AsyncResolvedEvent<T> &e)
+    {
+        if (m_settled || m_disposed)
+            return;
+        m_settled = true;
+        m_object = e.object;
+        m_resolved.fire(e); // 保留引用，直到调用方 dispose
+    }
+
+    void acceptRejected(const QString &reason)
+    {
+        if (m_settled || m_disposed)
+            return;
+        m_settled = true;
+        m_reason = reason;
+        m_rejected.fire(reason);
+        m_disposed = true;
+        release();
+    }
+
+    void release()
+    {
+        m_resolveSub.reset();
+        m_rejectSub.reset();
+        m_ref.reset();
+    }
+
+    std::unique_ptr<IReference<Deferred<T>>> m_ref;
+    std::unique_ptr<IDisposable> m_resolveSub;
+    std::unique_ptr<IDisposable> m_rejectSub;
+    TerminalEvent<AsyncResolvedEvent<T>> m_resolved;
+    TerminalEvent<QString> m_rejected;
+    T *m_object = nullptr;
+    QString m_reason;
+    bool m_settled = false;
+    bool m_disposed = false;
+};
+
+// 对位基准 AsyncReferenceCollection<T>（lifecycle.ts:714）：构造包装一个
+// ReferenceCollection<Promise<T>>，acquire 取引用、await 成功后返回 IReference<T>，
+// reject 时归还引用。C++ 承载：Promise<T> → Deferred<T>；组合而非继承（基准是
+// `constructor(private referenceCollection)`），不引入 destroyReferencedObject 空实现。
+template <typename T> class AsyncReferenceCollection
+{
+public:
+    explicit AsyncReferenceCollection(ReferenceCollection<Deferred<T>> &collection) : m_collection(collection) {}
+
+    std::unique_ptr<IReference<T>> acquire(const std::string &key)
+    {
+        auto ref = m_collection.acquire(key);
+        return std::make_unique<AsyncReference<T>>(std::move(ref));
+    }
+
+private:
+    ReferenceCollection<Deferred<T>> &m_collection;
+};
 } // namespace nextpilot::plotscope::base

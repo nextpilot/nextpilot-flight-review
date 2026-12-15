@@ -15,7 +15,7 @@
 //
 // 承载差异：基准是 `export const DocumentSymbolProviderRegistry = new LanguageFeatureRegistry<...>()`
 // 一个常量实例；本仓没有模板化的 feature registry，按语言特性各留一个具名注册表类
-// （同类见 editor/common/codeLensModel.h 的 CodeLensProviderRegistry），语义一致。
+// （同类见 editor/contrib/codelens/browser/codelens.h 的 CodeLensProviderRegistry），语义一致。
 
 #include "editor/common/languages.h"
 
@@ -42,5 +42,13 @@ public:
 private:
     QList<DocumentSymbolProvider *> m_providers;
 };
+
+// 对位基准：VSCode 的 DocumentSymbolProvider 由各语言扩展在 activate 时注册（cpp / python /
+// typescript-language-features）；本仓无 JS 宿主与语言服务器，内置 provider 由语言层自身一次性
+// 注册，壳不介入装配。为何不是静态自注册 TU：ps_language_service 是 STATIC 库，"无人引用"的
+// 对象文件会被链接器丢弃，静态注册器不执行，故改为显式函数，由 OutlineModelService 构造期调用。
+//
+// 幂等：重复调用只注册一次（内部 std::once_flag）。
+void registerBuiltinDocumentSymbolProviders();
 
 } // namespace nextpilot::plotscope::editor

@@ -2,7 +2,7 @@
 
 #include "workbench/common/editor/editorInput.h"
 #include "PlotEditorWidget.h" // DataProvider 嵌套类型
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "editor/common/services/resolverService.h"
 
 #include <QHash>
@@ -50,7 +50,7 @@ private:
     std::function<void(bool)> m_dirtyCallback;
 };
 
-// 绘图页作为 customEditor provider：契约形状对齐 EditorProvider / ProtocolEditorProvider。
+// 绘图页作为 customEditor provider：约约形状对齐 EditorProvider / ProtocolEditorProvider。
 // 只接管 *.psplot，保存/脏标记/另存/只读四语义由 widget 实现。
 class PlotEditorProvider final : public nextpilot::plotscope::workbench::CustomTextEditorProvider
 {
@@ -75,7 +75,7 @@ public:
     void setCursorTimeCallback(std::function<void(double)> callback) { m_cursorTimeCallback = std::move(callback); }
     // 数据注入点：宿主按 datasetOrigin + table.column 提供通道；每个新建 editor 都挂上。
     void setDataProvider(PlotEditorWidget::DataProvider provider) { m_dataProvider = std::move(provider); }
-    // VSCode 契约注入：ITextModelService 把 dataset 通道虚拟文档解析成 ITextModel，
+    // VSCode 约约注入：ITextModelService 把 dataset 通道虚拟文档解析成 ITextModel，
     // provider 由此构造 DataProvider；绘图页不认识 dataset 门面。
     void setTextModelService(nextpilot::plotscope::editor::ITextModelService *service) { m_textModelService = service; }
     // 右键菜单注入（全 UI 统一机制）：经 IContextMenuService 弹 ContextView 菜单。

@@ -28,12 +28,6 @@ add_library(ps_language_service STATIC
     core/editorColorRegistry.cpp
     core/editorColorRegistry.h
     # provider / 扫描器归位 contrib 对位目录（其他 AI 的 A6b 归位）。
-    ../contrib/codelens/browser/BuiltinCodeLensProvider.cpp
-    ../contrib/codelens/browser/BuiltinCodeLensProvider.h
-    ../contrib/documentSymbols/browser/LineSymbolScanner.cpp
-    ../contrib/documentSymbols/browser/LineSymbolScanner.h
-    ../contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.cpp
-    ../contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders.h
 )
 target_include_directories(ps_language_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # ILanguageContribution 来自 ps_contributions；IConfigurationService 契约头来自 ps_configuration。

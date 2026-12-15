@@ -750,7 +750,7 @@ Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过
   `EditorPaneRegistry::getEditorPane(input)` 按输入 typeId 反查 pane（对位基准按 input 类反查），
   `registerEditorPane` 第二参为输入 typeId。不再用裸 `IResourceEditorInput` + viewType 直开设置页。
 - **配置外部变更监听**：`SettingsEditorWidget` 构造时订阅 `onDidChangeConfiguration`
-  （`changed` + 配置服务 reload 广播的全量变更），`settings.json` 由 `EditorProvider`
+  （`changed` + 配置服务 reload 广播的全量变更），`settings.json` 由 `TextFileEditor`
   保存监听器识别 basename 后触发 `reloadConfiguration()`，设置页随变更 `refresh()`——
   不再只有主动 `refresh()` 一条路径（对位基准配置服务变更事件驱动设置页刷新）。
 - **`contributes.configuration`**：`IConfigurationNode` + 扁平点号键 `IConfigurationPropertySchema`（归位 `platform/configuration/common/configurationRegistry.h`）

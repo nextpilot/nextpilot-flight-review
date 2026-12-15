@@ -1,12 +1,12 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
 # ps_editor_scintilla —— 内置 Scintilla 文本编辑器（对位 VSCode editor/browser/widget + editor/contrib）。
-# 从 src/contrib/scintillaeditor 归位 minimal：控件核心落 editor/browser/widget/scintilla，贡献注册
-# （EditorContribution/Provider）直接落 editor/contrib/——Scintilla 是编辑器贡献，两者共用同一 target。
+# 从 src/contrib/scintillaeditor 归位 minimal：Scintilla 控件核心落 editor/browser/widget/scintilla；
+# 文本编辑器本体与 files 贡献落 workbench/contrib/files（对位基准 textFileEditor.ts / files.contribution.ts），
+# 二者同编进本 target（自注册 TU 需与测试/产品显式链接的同一 target 承载，目录落点仍按基准）。
 # 层号 L3（见 tools/ci/architecture_contract.py LAYER_EXACT）：只链 L0-L3 的契约库，
 # 不再链 ps_minimal(L5) 门面——避免 L3→L5 倒挂；符号由产品入口在最终链接时统一解析。
 set(_scintilla_widget_dir ${CMAKE_CURRENT_SOURCE_DIR})
-set(_scintilla_contrib_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib)
 # 编辑器贡献（对位 VSCode editor/contrib/<feature>/browser/<feature>.ts，类名逐字）：
 set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/browser)
 set(_editor_codelens_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codelens/browser)
@@ -29,6 +29,16 @@ add_library(ps_editor_scintilla OBJECT
     # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts，此处仅保留 editor 侧装配与取色适配。
     ${_editor_find_dir}/findWidget.cpp
     ${_editor_find_dir}/findWidget.h
+    ${_editor_find_dir}/findController.cpp
+    ${_editor_find_dir}/findController.h
+    # 内置文本编辑器本体与 files 贡献（对位 textFileEditor.ts / files.contribution.ts）：
+    # 目录落点按基准在 workbench/contrib/files，但自注册 TU 必须与本 target 同链接面，
+    # 故源随本 target 编译（target 边界≠层边界，同 breakpointEditorContribution 先例）。
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/editors/textFileEditor.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/editors/textFileEditor.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/files.contribution.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/codeEditor/browser/toggleWordWrap.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/codeEditor/browser/toggleWordWrap.h
     ${_editor_zonewidget_dir}/zoneWidget.cpp
     ${_editor_zonewidget_dir}/zoneWidget.h
     ${_scintilla_widget_dir}/ScintillaMinimap.cpp
@@ -51,14 +61,9 @@ add_library(ps_editor_scintilla OBJECT
     ${_debug_browser_dir}/breakpointEditorContribution.cpp
     ${_debug_browser_dir}/breakpointEditorContribution.h
     ${_debug_browser_dir}/debug.contribution.cpp
-    ${_scintilla_contrib_dir}/EditorProvider.cpp
-    ${_scintilla_contrib_dir}/EditorProvider.h
-    ${_scintilla_contrib_dir}/EditorContribution.cpp
-    ${_scintilla_contrib_dir}/EditorContribution.h
 )
 target_include_directories(ps_editor_scintilla PUBLIC
     ${_scintilla_widget_dir}
-    ${_scintilla_contrib_dir}
     ${CMAKE_SOURCE_DIR}/src/minimal
 )
 target_link_libraries(ps_editor_scintilla PUBLIC

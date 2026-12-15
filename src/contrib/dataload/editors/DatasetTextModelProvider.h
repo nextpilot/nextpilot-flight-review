@@ -12,7 +12,7 @@
 
 #include "DatasetTextModel.h"
 
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "editor/common/services/resolverService.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
 

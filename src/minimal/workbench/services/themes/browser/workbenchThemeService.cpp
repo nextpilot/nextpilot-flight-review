@@ -177,7 +177,7 @@ WorkbenchThemeService::Theme WorkbenchThemeService::load() const
 {
     // 产品决策（偏离 VSCode 1.148.0 Dark Modern 深色首屏）：本产品以绘图为主而非写代码，
     // 浅色底更利于图形/曲线辨识，故无用户配置时默认 light。如实标注为对基准的有意偏离，
-    // 不包装成 1:1 对齐（对齐口径见 docs/design/vscode-alignment.md §16 A4）。
+    // 不包装成 1:1 对齐（对齐口径见 docs/design/vscode-alignment.md §7.1）。
     // 已有配置仍按用户选择读取，不覆盖（尊重 user settings）。
     const QString name = m_settings.value(QString::fromLatin1(kThemeKey), QStringLiteral("light")).toString();
     return name == QStringLiteral("light") ? theme::ColorScheme::LIGHT : theme::ColorScheme::DARK;

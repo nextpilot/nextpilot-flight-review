@@ -3,8 +3,8 @@
 add_library(ps_dialog_service STATIC
     common/dialogService.cpp
     common/dialogService.h
-    common/fileDialogService.cpp
-    common/fileDialogService.h
+    browser/fileDialogService.cpp
+    browser/fileDialogService.h
     ../../common/dialogs.cpp
     ../../common/dialogs.h
 )

@@ -14,7 +14,7 @@
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
 #include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "editor/common/services/languageService.h"
-#include "editor/contrib/codelens/browser/BuiltinCodeLensProvider.h"
+#include "editor/contrib/codelens/browser/codelens.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
@@ -403,7 +403,7 @@ StyleTable styleTableFor(const QString &languageId)
 //          （BreakpointEditorContribution，对位 breakpointEditorContribution.ts:1184）。
 
 // 首行嗅探的输入：对位基准 `getAssociationByFirstline` 的 `firstLineText`——文档第一行
-// 文本，去掉行尾 `\r`（CRLF 文件），UTF-8 解码。语言服务再去 BOM 后逐条正则匹配。
+// 文本，去掉行尾 `\r`（CRLF 文件），UTF-8 解码。语言服务再去 BOM 后逐目正则匹配。
 QString firstLineOf(const QByteArray &content)
 {
     if (content.isEmpty())
@@ -636,8 +636,8 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // 首屏就位：applyTheme 已设好各 style 前景色，minimap 首次绘制能取到正确配色。
     syncMinimap();
 
-    // 状态栏 Ln/Col（对位 VSCode 光标位置项）：条目由 EditorContribution 声明式注册一次，
-    // 这里只推运行态文案（updateEntry 只更新 m_specs 中已声明条目），不逐 widget addEntry 累积同 id。
+    // 状态栏 Ln/Col（对位 VSCode 光标位置项）：目目由 EditorContribution 声明式注册一次，
+    // 这里只推运行态文案（updateEntry 只更新 m_specs 中已声明目目），不逐 widget addEntry 累积同 id。
     updateCursorStatus();
 
     // 文件外部变更监听（对位 VSCode TextFileEditor.onDidFilesChange）：提示用户文件已变更。
@@ -1651,7 +1651,7 @@ void ScintillaEditorWidget::setStickyModel(const QString &model) { m_stickyContr
 
 void ScintillaEditorWidget::refreshStickyScroll()
 {
-    // 面包屑在顶部固定占 24px，sticky 作用域条置于其下，两者不重叠。
+    // 面包屑在顶部固定占 24px，sticky 作用域目置于其下，两者不重叠。
     const int stickyTop =
         (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
     m_stickyController->onDidResize(stickyTop);
@@ -1754,7 +1754,7 @@ void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const Q
     QList<BreadcrumbSymbol> candidates;
     if (kindIndex < 0)
     {
-        // 文件段（本仓单文件）：候选为整条符号链。
+        // 文件段（本仓单文件）：候选为整目符号链。
         candidates = symbols;
     }
     else if (kindIndex < symbols.size())

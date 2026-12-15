@@ -1,7 +1,7 @@
 #include "PlotEditorProvider.h"
 
 #include "PlotEditorWidget.h"
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "base/common/uri.h"
 #include "editor/common/services/resolverService.h"
 

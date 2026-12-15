@@ -14,8 +14,8 @@
 // contrib/browser，本文件只放契约。
 //
 // 与基准的差异（已登记 tools/ci/vscode-dir-baseline.txt）：基准 languages.ts 是含 CodeLens、
-// CompletionItem 等全部语言特性的单文件；本仓按特性分文件（CodeLens 契约在
-// editor/common/codeLensModel.h），故本文件只是 languages.ts 的子集。
+// CompletionItem 等全部语言特性的单文件；本仓按特性分文件（CodeLens 契约已并入本文件，
+// 模型侧在 contrib/codelens/browser/codelens.h），故本文件只是 languages.ts 的子集。
 //
 // 本仓承载说明（同 codeEditor.h 的"实现范围声明"范式）：
 //   * ITextModel → OutlineTarget（uri + languageId + 源码字节）。基准 provider 拿模型读
@@ -106,4 +106,39 @@ public:
     virtual QList<DocumentSymbol> provideDocumentSymbols(const OutlineTarget &target) = 0;
 };
 
+// ==================== Code Lens 契约（对位基准同文件 languages.ts:2484-2502） ====================
+
+// 对位基准 languages.ts:2484 Command（本仓只保留 id/title，arguments 用字符串列表承载）。
+struct CodeLensCommand
+{
+    QString id;
+    QString title;
+    QStringList arguments;
+};
+
+// 对位基准 languages.ts:2484 CodeLens。
+struct CodeLens
+{
+    Range range;
+    QString id;
+    CodeLensCommand command;
+    bool hasCommand = false;
+};
+
+// 对位基准 languages.ts:2490 CodeLensList（本仓同步返回，dispose 语义由 provider 自行管理）。
+struct CodeLensList
+{
+    QList<CodeLens> lenses;
+};
+
+// 对位基准 languages.ts:2495 CodeLensProvider。
+// languageIds 空 = 不限语言（对位 '*' selector）。
+class CodeLensProvider
+{
+public:
+    virtual ~CodeLensProvider() = default;
+    virtual QString displayName() const { return QString(); }
+    virtual QStringList languageIds() const = 0;
+    virtual CodeLensList provideCodeLenses(const OutlineTarget &target) = 0;
+};
 } // namespace nextpilot::plotscope::editor

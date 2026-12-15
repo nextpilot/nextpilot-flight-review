@@ -8,7 +8,7 @@
 // registerTextModelContentProvider(scheme, provider) 贡献内容来源，
 // **不得自注册 ITextModelService**（对位基准 notebook 等 contrib 的做法）。
 
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "editor/common/services/resolverService.h"
 #include "platform/files/common/files.h"
 #include "platform/uriIdentity/common/uriIdentity.h"

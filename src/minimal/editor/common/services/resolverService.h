@@ -6,7 +6,7 @@
 // ITextEditorModel 继承 platform/editor/common/editor.h 的 IResolvableEditorModel。
 // 方法名逐字对齐基准。
 
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"
 #include "base/common/uri.h"
@@ -69,7 +69,7 @@ inline bool isResolvedTextEditorModel(const ITextEditorModel *model)
 
 // 对位基准 ITextModelContentProvider（resolverService.ts:44）。
 // 基准 provideTextContent 返回 Promise<ITextModel|null>；C++ 承载：
-// shared_ptr<Deferred<ITextModel>>（Promise→Deferred 语言适配，见 base/common/asyncReference.h）。
+// shared_ptr<Deferred<ITextModel>>（Promise→Deferred 语言适配，见 base/common/lifecycle.h 的 AsyncReferenceCollection 段）。
 // settle 为空对象 = 无内容（对位基准 resolve(null)）。**持有约定**：provider 须持有返回的
 // Deferred 直至 settle（领域挂起语义，如等数据集到达），resolver 只桥接终态、不代持。
 class ITextModelContentProvider

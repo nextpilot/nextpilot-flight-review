@@ -1,76 +1,24 @@
 #pragma once
 
-// codelens.h —— Code Lens 的纯逻辑契约层（对位 VSCode 1.148.0）。
-// 归位落点：editor/contrib/codelens/browser/codelens.h，对位基准同名 codelens.ts（其
-// CodeLensModel :23 + getCodeLensModel :50 + languages.ts 的 CodeLens 契约族）。
-// 原误放 editor/common/codeLensModel，按内容归位到基准同名文件 codelens.ts。
+// codelens.h —— Code Lens 模型与 provider 注册表（对位 VSCode 1.148.0）。
 //
-// 基准出处（1.148.0 实测）：
-//   src/vs/editor/common/languages.ts:2484-2502
-//     interface CodeLens { range; id?; command? }
-//     interface CodeLensList { lenses; dispose? }
-//     interface CodeLensProvider { onDidChange?; provideCodeLenses; resolveCodeLens? }
-//   src/vs/editor/common/languageFeatureRegistry.ts  LanguageFeatureRegistry<CodeLensProvider>
+// 基准出处：
 //   src/vs/editor/contrib/codelens/browser/codelens.ts:23-96
 //     CodeLensModel(23) + getCodeLensModel(50, registry, model, token)：按 provider rank 收集，
 //     再按 lineNumber → provider-rank → column 排序。
+//   src/vs/editor/common/languageFeatureRegistry.ts  LanguageFeatureRegistry<CodeLensProvider>
 //   src/vs/editor/common/config/editorOptions.ts:6319  editor.codeLens（默认 true）。
 //
-// 本仓承载说明（同 documentSymbols.h 的"实现范围声明"范式）：
-//   * ITextModel → OutlineTarget（uri + languageId + 源码字节），provider 读它产 lens。
-//   * Promise<CodeLensList> → 同步返回（§3.1 承载差异 C++ 无 Promise）。
-//   * CancellationToken → 省略（单进程同步调用无取消点）。
-//   * IDisposable → register/unregister 成对（无 service 容器可回收）。
-//   * onDidChange 事件 → 由 widget 在内容变化时主动重算替代（同步轮询语义等价）。
-//
-// 【合理裁剪 · 如实登记】VSCode 核心对通用代码没有内置 CodeLensProvider：通用 lens 全部
-// 来自扩展/LSP（extHostLanguageFeatures）。本仓无扩展系统/LSP（已裁决裁剪），故通用代码
-// 在无 provider 注册时没有任何 lens 显示——这与基准核心行为一致，不是缺口。本仓额外提供
-// 一个基于真实 DocumentSymbol 的内置 provider（BuiltinCodeLensProvider），其数据源真实，
-// 语义对位基准 chat 的内置 provider（而非写死"N references"的假数据）。
+// 契约侧（CodeLens / CodeLensList / CodeLensProvider）按基准留在 editor/common/languages.h；
+// 本文件只承载模型、注册表与聚合排序，层级与命名对位基准 codelens.ts。
 
 #include "editor/common/languages.h"
 
-#include <QByteArray>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 namespace nextpilot::plotscope::editor {
-
-// 对位基准 languages.ts:2484 Command（本仓只保留 id/title，arguments 用字符串列表承载）。
-struct CodeLensCommand
-{
-    QString id;
-    QString title;
-    QStringList arguments;
-};
-
-// 对位基准 languages.ts:2484 CodeLens。
-struct CodeLens
-{
-    Range range;
-    QString id;
-    CodeLensCommand command;
-    bool hasCommand = false;
-};
-
-// 对位基准 languages.ts:2490 CodeLensList（本仓同步返回，dispose 语义由 provider 自行管理）。
-struct CodeLensList
-{
-    QList<CodeLens> lenses;
-};
-
-// 对位基准 languages.ts:2495 CodeLensProvider。
-// languageIds 空 = 不限语言（对位 '*' selector）。
-class CodeLensProvider
-{
-public:
-    virtual ~CodeLensProvider() = default;
-    virtual QString displayName() const { return QString(); }
-    virtual QStringList languageIds() const = 0;
-    virtual CodeLensList provideCodeLenses(const OutlineTarget &target) = 0;
-};
 
 // 一条已解析的 lens + 其 provider 序号（对位 codelens.ts CodeLensItem.symbol/provider）。
 struct CodeLensItem
@@ -143,5 +91,11 @@ inline CodeLensModel getCodeLensModel(const CodeLensProviderRegistry &registry, 
 
 // 对位基准 editorOptions.ts:6319 editor.codeLens（默认 true）。
 inline bool defaultCodeLensEnabled() { return true; }
+
+// 本仓内置 Code Lens provider 的注册入口：基准里通用 lens 全靠扩展/LSP，核心自带的 provider 也都
+// 从真实语义数据产 lens。本仓对齐这一做法——从已注册的 DocumentSymbolProvider 取真实符号，为每个
+// 顶层符号在其定义行产一条 lens。由 CodeLensController 构造期显式注册（STATIC 库，避免静态自注册
+// TU 被裁剪）；幂等（内部 std::once_flag）。
+void registerBuiltinCodeLensProvider();
 
 } // namespace nextpilot::plotscope::editor

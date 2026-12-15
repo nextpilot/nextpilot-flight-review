@@ -16,7 +16,7 @@
 #include "DatasetTextModel.h"
 #include "DatasetTextModelContribution.h"
 #include "DatasetTextModelProvider.h"
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "platform/files/common/files.h"
 #include "platform/files/common/fileService.h"
 #include "platform/instantiation/common/extensions.h"

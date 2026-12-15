@@ -18,7 +18,7 @@
 #include "platform/commands/common/commands.h"
 #include "platform/dialogs/common/dialogs.h"
 #include "workbench/services/dialogs/common/dialogService.h"
-#include "workbench/services/dialogs/common/fileDialogService.h"
+#include "workbench/services/dialogs/browser/fileDialogService.h"
 #include "platform/environment/common/environment.h"
 #include "platform/log/common/logService.h"
 #include "platform/files/common/files.h"

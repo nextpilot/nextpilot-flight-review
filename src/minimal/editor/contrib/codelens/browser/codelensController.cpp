@@ -6,7 +6,7 @@
 
 #include "editor/common/languages.h"
 #include "editor/common/services/languageService.h"
-#include "editor/contrib/codelens/browser/BuiltinCodeLensProvider.h"
+#include "editor/contrib/codelens/browser/codelens.h"
 #include "platform/configuration/common/configurationService.h"
 
 #include "Scintilla.h"

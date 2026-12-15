@@ -46,9 +46,10 @@ REMOVED_TYPES = (
     "ViewRegistry",
     "ContributesDoc",
     # 手写文本编辑器整条线退役后的已删类型/死 viewType：活代码复活即违规。
-    # 前三个是类型名；最后一个是字符串 viewType（词边界命中字符串字面量，抓死配置回潮）。
+    # 前两个是类型名；最后一个是字符串 viewType（词边界命中字符串字面量，抓死配置回潮）。
+    # TextFileEditor 不在此列：它是基准 vs/workbench/contrib/files/browser/editors/textFileEditor.ts
+    # 的原名，现由 Scintilla 承载并按基准重建，与退役的手写实现不同源。
     "AbstractTextEditor",
-    "TextFileEditor",
     "TextFileInput",
     "workbench.editor.text",
 )

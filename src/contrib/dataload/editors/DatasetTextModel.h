@@ -7,7 +7,7 @@
 
 #include "Dataset.h"
 
-#include "base/common/asyncReference.h"
+#include "base/common/lifecycle.h"
 #include "base/common/event.h"
 #include "editor/common/model.h"
 #include "editor/common/services/resolverService.h"
