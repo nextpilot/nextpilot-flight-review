@@ -1377,9 +1377,18 @@ bool ExplorerViewPaneContainer::openFile(const QString &path)
     }
 
     const bool opened = editors->openEditor(viewType, ref) != nullptr;
-    if (opened)
-        revealInTree(info.absoluteFilePath()); // E3 ③：explorer.autoReveal 消费点
-    return opened;
+    if (!opened)
+    {
+        // E2 既有口径不得回退（main 基线行为）：viewType 命中但 provider 拒收
+        // （如 binary 被 default 编辑器 canOpen 拒绝）时写 file-explorer 诊断消息，
+        // 不静默失败。
+        m_workbench.appendMessage(QStringLiteral("warn"), QStringLiteral("file-explorer"),
+                                  QStringLiteral("编辑器打开失败（viewType=%1）：%2").arg(viewType, ref.resource),
+                                  ref.resource);
+        return false;
+    }
+    revealInTree(info.absoluteFilePath()); // E3 ③：explorer.autoReveal 消费点
+    return true;
 }
 
 void ExplorerViewPaneContainer::refreshTree()
