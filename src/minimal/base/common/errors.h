@@ -138,4 +138,15 @@ inline QString getErrorMessage(const std::exception &error) { return QString::fr
 // 对位基准 errors.ts:131 getErrorCode：C++ std::exception 无 code 字段，回退类名。
 inline QString getErrorCode(const std::exception &error) { return QString::fromUtf8(typeid(error).name()); }
 
+// 对位基准 errors.ts:348 BugIndicatingError extends Error：标识代码 bug（而非用户输入）的错误。
+// C++ 承载：std::runtime_error 子类，默认消息与基准一致。
+class BugIndicatingError : public std::runtime_error
+{
+public:
+    explicit BugIndicatingError(const QString &message = QString())
+        : std::runtime_error((message.isEmpty() ? QStringLiteral("An unexpected bug occurred.") : message).toStdString())
+    {
+    }
+};
+
 } // namespace nextpilot::plotscope::foundation

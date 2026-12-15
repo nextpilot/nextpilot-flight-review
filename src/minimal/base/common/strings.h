@@ -6,9 +6,13 @@
 #include "base/common/charCode.h"
 #include "base/common/uint.h"
 
+#include <QString>
+
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>
+#include <vector>
 
 namespace nextpilot::plotscope::foundation {
 namespace strings {
@@ -746,6 +750,69 @@ inline bool isEmojiImprecise(unsigned int x)
             (x >= 9728 && x <= 10175) || (x == 11088) || (x == 11093) || (x >= 127744 && x <= 128591) ||
             (x >= 128640 && x <= 128764) || (x >= 128992 && x <= 129008) || (x >= 129280 && x <= 129535) ||
             (x >= 129648 && x <= 129782));
+}
+
+// 对位基准 strings.ts:259 splitLines(str)：按 \r\n|\r|\n 切行。
+inline std::vector<QString> splitLines(const QString &str)
+{
+    std::vector<QString> lines;
+    QString current;
+    for (int i = 0; i < str.size(); i++)
+    {
+        const QChar c = str[i];
+        if (c == u'\n')
+        {
+            lines.push_back(current);
+            current.clear();
+        }
+        else if (c == u'\r')
+        {
+            if (i + 1 < str.size() && str[i + 1] == u'\n')
+            {
+                i++;
+            }
+            lines.push_back(current);
+            current.clear();
+        }
+        else
+        {
+            current.append(c);
+        }
+    }
+    lines.push_back(current);
+    return lines;
+}
+
+// 对位基准 strings.ts:469 commonPrefixLength(a, b)：公共前缀长度（按 UTF-16 码元）。
+inline int commonPrefixLength(const QString &a, const QString &b)
+{
+    const int len = std::min(a.size(), b.size());
+    int i = 0;
+    for (; i < len; i++)
+    {
+        if (a[i].unicode() != b[i].unicode())
+        {
+            return i;
+        }
+    }
+    return len;
+}
+
+// 对位基准 strings.ts:486 commonSuffixLength(a, b)：公共后缀长度（按 UTF-16 码元）。
+inline int commonSuffixLength(const QString &a, const QString &b)
+{
+    const int len = std::min(a.size(), b.size());
+    int i = 0;
+    const int aLastIndex = a.size() - 1;
+    const int bLastIndex = b.size() - 1;
+    for (; i < len; i++)
+    {
+        if (a[aLastIndex - i].unicode() != b[bLastIndex - i].unicode())
+        {
+            return i;
+        }
+    }
+    return len;
 }
 
 } // namespace strings

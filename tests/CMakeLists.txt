@@ -233,6 +233,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_core_g2 PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_editor_core_g2 TEST_PREFIX "editor.core.")
 
+    # ps_test_editor_core_g3：editor common/core E0 组③编辑描述层（editOperation + edits/ 6 文件）
+    # 与 abstractText 链（positionToOffsetImpl/positionToOffset/abstractText），含 base/common
+    # 的 errors/arrays/arraysFind/assert/strings 依赖子集，纯 Qt Core headless。
+    add_executable(ps_test_editor_core_g3 test_editor_core_g3.cpp)
+    target_include_directories(ps_test_editor_core_g3 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_g3 PRIVATE Qt6::Core ps_test_main)
+    set_target_properties(ps_test_editor_core_g3 PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_g3 TEST_PREFIX "editor.coreG3.")
+
     # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
     add_executable(ps_test_cli_args test_cli_args.cpp)
     target_link_libraries(ps_test_cli_args PRIVATE ps_cli_core ps_environment Qt6::Core ps_test_main)
