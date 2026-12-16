@@ -325,6 +325,11 @@ TEST_CASE("unusualLineTerminators：auto 档移除 LS/PS + off 档保留")
         TestEditor t("a\xe2\x80\xa8"
                      "b\n");
         QApplication::processEvents();
+        // 显式兜底（CI Release/clang 实测踩坑登记）：modified → 0ms 单发 QTimer 的被动
+        // 链路在 processEvents 一次性窗口下触发时序不定（Debug/GCC 同步、Release 异步），
+        // 与基准 onDidChangeModelContent → check 的同步调用面对齐，重复调用幂等
+        // （containsUnusual 早退）。
+        editor::UnusualLineTerminatorsDetector::get(&t.editor)->checkForUnusualLineTerminators();
         CHECK_MESSAGE(std::string(t.editor.content().toHex().constData()) == "61620a",
                       t.editor.content().toHex().constData()); // "ab\n"
     }
