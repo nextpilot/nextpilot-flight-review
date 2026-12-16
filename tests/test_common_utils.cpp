@@ -14,6 +14,7 @@
 #include "base/common/ime.h"
 #include "base/common/iterator.h"
 #include "base/common/jsonc.h"
+#include "base/common/keyCodes.h"
 #include "base/common/lazy.h"
 #include "base/common/linkedText.h"
 #include "base/common/marshallingIds.h"
@@ -509,5 +510,32 @@ TEST_SUITE("common_utils")
         CHECK(supportedAudioFormats.size() == 5);
         CHECK(std::get<1>(supportedAudioFormats.back()) == QStringLiteral("WAV"));
         CHECK(std::get<2>(supportedAudioFormats.back()) == QStringLiteral("wav"));
+    }
+
+    TEST_CASE("keyCodes：映射表与 KeyCodeUtils/ScanCodeUtils")
+    {
+        CHECK(KeyCodeUtils::toString(KeyCode::KeyA) == QStringLiteral("A"));
+        CHECK(KeyCodeUtils::fromString(QStringLiteral("a")) == KeyCode::KeyA);
+        CHECK(KeyCodeUtils::fromString(QStringLiteral("no-such-key")) == KeyCode::Unknown);
+        CHECK(KeyCodeUtils::toUserSettingsUS(KeyCode::Delete) == QStringLiteral("Delete"));
+        CHECK(KeyCodeUtils::toUserSettingsGeneral(KeyCode::Delete) == QStringLiteral("Delete"));
+        CHECK(KeyCodeUtils::fromUserSettings(QStringLiteral("Delete")) == KeyCode::Delete);
+
+        CHECK(ScanCodeUtils::lowerCaseToEnum(QStringLiteral("keya")) == ScanCode::KeyA);
+        CHECK(ScanCodeUtils::toEnum(QStringLiteral("KeyA")) == ScanCode::KeyA);
+        CHECK(ScanCodeUtils::toString(ScanCode::KeyA) == QStringLiteral("KeyA"));
+        CHECK(ScanCodeUtils::toEnum(QStringLiteral("NoSuchScanCode")) == ScanCode::None);
+
+        CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::KeyA)] == KeyCode::KeyA);
+        CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::ControlLeft)] == KeyCode::Ctrl);
+        CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::Enter)] == ScanCode::Enter);
+        CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::KeyA)] == ScanCode::KeyA);
+
+        CHECK(EVENT_KEY_CODE_MAP[65] == KeyCode::KeyA);
+        CHECK(NATIVE_WINDOWS_KEY_CODE_TO_KEY_CODE.at(QStringLiteral("VK_A")) == KeyCode::KeyA);
+        CHECK(SCAN_CODE_STR_TO_EVENT_KEY_CODE.at(QStringLiteral("KeyA")) == 65u);
+
+        CHECK(KeyCodeUtils::toElectronAccelerator(KeyCode::UpArrow).value() == QStringLiteral("Up"));
+        CHECK_FALSE(KeyCodeUtils::toElectronAccelerator(KeyCode::Numpad0).has_value());
     }
 }
