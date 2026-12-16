@@ -566,9 +566,39 @@ TEST_CASE("editor e1-c2: gotoSymbol（对位 referencesModel + goToCommands 注�
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.gotoNextSymbolFromResult")) !=
           nullptr);
 
-    // _executeDefinitionProvider / _executeReferenceProvider（goToSymbol.ts :120-160）。
-    CHECK((runCommand(QStringLiteral("_executeDefinitionProvider")).toInt()) == (1));
-    CHECK((runCommand(QStringLiteral("_executeReferenceProvider")).toInt()) == (3));
+    // _execute*Provider 十命令（goToSymbol.ts :101-160 registerModelAndPositionCommand
+    // 面）：返回 _sortedAndDeduped 的 Location 数组形状（{uri, range{...}}）。
+    const QVariant defLinks = runCommand(QStringLiteral("_executeDefinitionProvider"));
+    CHECK(defLinks.canConvert<QVariantList>());
+    CHECK((defLinks.toList().size()) == (1));
+    if (!defLinks.toList().isEmpty())
+    {
+        const QVariantMap loc = defLinks.toList().first().toMap();
+        CHECK(loc.contains(QStringLiteral("uri")));
+        CHECK(loc.value(QStringLiteral("range")).toMap().contains(QStringLiteral("startLineNumber")));
+    }
+    CHECK((runCommand(QStringLiteral("_executeReferenceProvider")).toList().size()) == (3));
+    // _executeDeclarationProvider（:121-124，API 面在 goToSymbol.h 已承载）。
+    CHECK((runCommand(QStringLiteral("_executeDeclarationProvider")).toList().size()) == (0)); // 无 provider 注册
+
+    // CommandsRegistry 别名面（:310/:339/:372/:859 四条 alias，转发目标动作执行）。
+    runCommand(QStringLiteral("editor.action.goToDeclaration"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.openDeclarationToTheSide"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.previewDeclaration"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.showReferences"), QVariantMap());
+
+    // editor.action.findReferences（:834-855）：args {uri, position} 契约驱动
+    // → ReferencesModel('References') → toggleWidget。
+    QVariantMap frArgs;
+    frArgs.insert(QStringLiteral("uri"), editor->modelUri());
+    QVariantMap frPos;
+    frPos.insert(QStringLiteral("lineNumber"), 1);
+    frPos.insert(QStringLiteral("column"), 4);
+    frArgs.insert(QStringLiteral("position"), frPos);
+    runCommand(QStringLiteral("editor.action.findReferences"), frArgs);
+    editor::ReferencesController *frRefs = editor::ReferencesController::get(editor);
+    REQUIRE(frRefs != nullptr);
+    CHECK(frRefs->isWidgetOpen());
 
     // goToDefinition reveal（goto 分支 → 首目标 reveal）。
     runCommand(QStringLiteral("editor.action.revealDefinition"));
@@ -931,4 +961,196 @@ TEST_CASE("editor e1-c2 gaps: lightBulb/hover widgets（呈现面存在性）")
     CHECK(ids.contains(QStringLiteral("editor.contrib.autoFormat")));
     CHECK(ids.contains(QStringLiteral("editor.contrib.quickFixEditor")));
     CHECK(ids.contains(QStringLiteral("editor.contrib.gotodefinitionatposition")));
+}
+
+// ==================== E1-C 收口（suggest 备选/tab completions + goToLocations） ====================
+
+TEST_CASE(
+    "editor e1-c2 收口: suggest 备选保留 + toggle 记账（对位 suggestAlternatives.ts + suggestController.ts :478-1115）")
+{
+    TestEditor t("fo\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    TestCompletionProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    editor::SuggestController *controller = editor::SuggestController::get(editor);
+    REQUIRE(controller != nullptr);
+
+    // 17 命令注册面（:842-1115：新增 toggleExplainMode/toggleSuggestionFocus/
+    // insertBestCompletion/insertNextSuggestion/insertPrevSuggestion）。
+    for (const char *id : {"toggleExplainMode", "toggleSuggestionFocus", "insertBestCompletion", "insertNextSuggestion",
+                           "insertPrevSuggestion"})
+    {
+        CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QLatin1String(id)) != nullptr);
+    }
+
+    // toggle 记账面（toggleDetails/toggleDetailsFocus/toggleExplainMode 呈现面 gap →
+    // 记账翻转，头注载体差异 5 先例扩展）。
+    CHECK_FALSE(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleExplainMode"));
+    CHECK(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleExplainMode"));
+    CHECK_FALSE(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleSuggestionFocus"));
+    CHECK(controller->detailsFocusVisible());
+
+    // KeepAlternativeSuggestions（:478-493）：accept 后备选集记账 → insertNext/
+    // insertPrev 循环插入（undo-then-insert 同构，载体差异 7）。光标置于词尾
+    // （word 区间面 → accept 替换 word 而非单点插入）。备选记账面 = 'hasOtherSuggestions'
+    // context key（对位 suggestAlternatives.ts :14 OtherSuggestions RawContextKey）。
+    editor->send(SCI_SETSEL, 2, 2);
+    CHECK(controller->triggerSuggest(false));
+    controller->selectLastSuggestion();            // index 2 = "bar"（snippet 殿后，Bottom 排序）
+    CHECK(controller->acceptSelectedSuggestion()); // 插入 bar + 备选保留
+    CHECK(controller->alternatives().hasOtherSuggestions());
+    // 备选循环在 CompletionModel.items()（过滤+排序面）上：filtered = [foo, foobar]
+    // （snippet "bar" 被 word 前缀过滤）——末项回环 move 2→1 = foobar（对位 :64-75
+    // _moveIndex 在 CompletionModel 上移位 + 末项回环仍算有备选，基准 :69-81）。
+    runCommand(QStringLiteral("insertNextSuggestion")); // undo(bar) + 插入 foobar（move 2→1）
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f6261720a",
+                  editor->content().toHex().constData()); // "foobar\n"
+    runCommand(QStringLiteral("insertPrevSuggestion"));   // undo(foobar) + 插入 foo（move 1→0）
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f0a",
+                  editor->content().toHex().constData()); // "foo\n"
+
+    // 光标移动复位监听（对位 suggestAlternatives.ts :21/:61 onDidChangeCursorPosition
+    // → reset）：光标一动备选集清账（事件源 statusChanged → 走 revealPosition 面）。
+    editor->revealPosition(1, 1);
+    CHECK_FALSE(controller->alternatives().hasOtherSuggestions());
+
+    // hideSuggestWidget → :313 alternatives.reset（cancelSuggestWidget 复位挂点）。
+    editor->send(SCI_SETSEL, 2, 2);
+    CHECK(controller->triggerSuggest(false));
+    controller->selectLastSuggestion();
+    CHECK(controller->acceptSelectedSuggestion());
+    CHECK(controller->alternatives().hasOtherSuggestions());
+    runCommand(QStringLiteral("hideSuggestWidget"));
+    CHECK_FALSE(controller->alternatives().hasOtherSuggestions());
+
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 收口: insertBestCompletion（对位 triggerSuggestAndAcceptBest :609-668）")
+{
+    TestEditor t("fo bar\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    TestCompletionProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    // fallback 'tab' 探针（对位 :614-619 executeCommand(arg.fallback)，缺省 'tab'）。
+    static int s_tabProbeCalls = 0;
+    s_tabProbeCalls = 0;
+    nextpilot::plotscope::commands::commandsRegistry().registerCommand(QStringLiteral("tab"),
+                                                                       [](const QVariantMap &) -> QVariant {
+                                                                           ++s_tabProbeCalls;
+                                                                           return QVariant();
+                                                                       });
+
+    // 光标词尾（对位 WordContextKey.AtEnd 前置——前置 key 装配未实现，命令面直发）。
+    editor->send(SCI_SETSEL, 2, 2);
+    CHECK(runCommand(QStringLiteral("insertBestCompletion")).toBool());
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f206261720a",
+                  editor->content().toHex().constData()); // "foo bar\n"（memory 未注入 → topScore 首项）
+    CHECK(s_tabProbeCalls == 0);                          // 产生编辑 → 不走 fallback。
+
+    // 复跑：光标置于 "foo" 词尾（word 区间 (1,1)-(1,4)，textNow "foo" == insertText
+    // "foo"）→ makesTextEdit=false → 执行 fallback 'tab'（对位 :655-657），文档不变。
+    editor->send(SCI_SETSEL, 3, 3);
+    runCommand(QStringLiteral("insertBestCompletion"));
+    CHECK(s_tabProbeCalls == 1); // fallback 已执行（对位 :618 executeCommand('tab')）。
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f206261720a",
+                  editor->content().toHex().constData()); // "foo bar\n" 不变。
+
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 收口: editor.action.goToLocations（对位 :770-806 + GenericGoToLocationAction :735）")
+{
+    TestEditor t("line1\nline2\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    // args 按基准形状：resource uri + position{lineNumber,column} + locations
+    // （Location[] = {uri, range{startLineNumber,startColumn,endLineNumber,endColumn}}）。
+    const QString uri = editor->modelUri();
+    QVariantMap pos;
+    pos.insert(QStringLiteral("lineNumber"), 1);
+    pos.insert(QStringLiteral("column"), 1);
+
+    const auto makeLoc = [&uri](int ln, int cl) {
+        QVariantMap range;
+        range.insert(QStringLiteral("startLineNumber"), ln);
+        range.insert(QStringLiteral("startColumn"), cl);
+        range.insert(QStringLiteral("endLineNumber"), ln);
+        range.insert(QStringLiteral("endColumn"), cl);
+        QVariantMap loc;
+        loc.insert(QStringLiteral("uri"), uri);
+        loc.insert(QStringLiteral("range"), range);
+        return loc;
+    };
+
+    QVariantMap args;
+    args.insert(QStringLiteral("uri"), uri);
+    args.insert(QStringLiteral("position"), pos);
+    args.insert(QStringLiteral("locations"), QVariantList{makeLoc(2, 5)});
+
+    // 单目标 + 不传 multiple：gotoLocation 缺省回落 'peek'（载体差异 4：配置键未实现，
+    // editorOptions.ts:2252 默认值）且 count==1 → goto 分支首目标跳转（:209-215）。
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK((editor->currentLine()) == (2));
+    CHECK((editor->currentColumn()) == (5));
+
+    // 多目标 + 不传 multiple：默认 'peek' 且 count>1 → peek 分支（:176-179）。
+    args.insert(QStringLiteral("locations"), QVariantList{makeLoc(2, 5), makeLoc(2, 1)});
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    editor::ReferencesController *refs = editor::ReferencesController::get(editor);
+    REQUIRE(refs != nullptr);
+    CHECK(refs->isWidgetOpen());
+    refs->closeWidget();
+
+    // 多目标 multiple='goto'：跳首目标，不开 peek（:209-215 + :229-233 put 记账面）。
+    args.insert(QStringLiteral("multiple"), QStringLiteral("goto"));
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK((editor->currentLine()) == (2));
+    CHECK((editor->currentColumn()) == (5));
+    CHECK_FALSE(refs->isWidgetOpen());
+
+    // 多目标 multiple='gotoAndPeek'：跳首目标后再开 peek（:216-220）。
+    args.insert(QStringLiteral("multiple"), QStringLiteral("gotoAndPeek"));
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK((editor->currentLine()) == (2));
+    CHECK((editor->currentColumn()) == (5));
+    CHECK(refs->isWidgetOpen());
+    refs->closeWidget();
+
+    // peek 分支：openInPeek → ReferencesController.toggleWidget（:230 peek 分支）。
+    args.insert(QStringLiteral("multiple"), QStringLiteral("goto"));
+    args.insert(QStringLiteral("openInPeek"), true);
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK(refs->isWidgetOpen());
+    refs->closeWidget();
+
+    // 空 locations → 无结果面（:141-146 MessageController 呈现面未实现 → 空分支早退）。
+    args.insert(QStringLiteral("locations"), QVariantList{});
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK_FALSE(refs->isWidgetOpen());
+
+    // peekLocations（:808-830）：goToLocations 的 openInPeek=true 薄封装（转发）。
+    QVariantMap peekArgs;
+    peekArgs.insert(QStringLiteral("uri"), uri);
+    peekArgs.insert(QStringLiteral("position"), pos);
+    peekArgs.insert(QStringLiteral("locations"), QVariantList{makeLoc(2, 5)});
+    runCommand(QStringLiteral("editor.action.peekLocations"), peekArgs);
+    refs = editor::ReferencesController::get(editor);
+    REQUIRE(refs != nullptr);
+    CHECK(refs->isWidgetOpen());
+
+    // showReferences（:859 registerCommandAlias → peekLocations）：别名面直达转发。
+    QVariantMap aliasArgs;
+    aliasArgs.insert(QStringLiteral("uri"), uri);
+    aliasArgs.insert(QStringLiteral("position"), pos);
+    aliasArgs.insert(QStringLiteral("locations"), QVariantList{makeLoc(2, 1)});
+    runCommand(QStringLiteral("editor.action.showReferences"), aliasArgs);
+    CHECK(refs->isWidgetOpen());
 }

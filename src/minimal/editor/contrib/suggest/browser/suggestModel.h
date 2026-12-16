@@ -61,6 +61,8 @@ public:
     bool hasFocusedSuggestion() const { return m_visible && !m_items.items.isEmpty(); }
     // 呈现面数据源（载体差异 1）。
     const CompletionItemModel &items() const { return m_items; }
+    // 对位 :128 _completionModel（trigger 时 set 后持有；重排面同步更新）。
+    const CompletionModel &completionModel() const { return m_completionModel; }
     SuggestState state() const { return m_state; }
 
     // memory 服务（select 排序）+ localityBonus（wordDistance 开关）。
@@ -79,6 +81,7 @@ private:
     bool m_visible = false;
     int m_selectedIndex = -1;
     CompletionItemModel m_items;
+    CompletionModel m_completionModel; // 对位 :128 _completionModel
     SuggestMemoryService *m_memory = nullptr;
     bool m_localityBonus = false;
     OvertypingCapturer m_overtypingCapturer;

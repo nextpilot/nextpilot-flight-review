@@ -23,8 +23,9 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 getDefinitionsAtPosition（:63）：recursive 语义 = registry 递归链（本仓 registry
-// 无递归提供者面——参数保留，语义登记 gap）。
+// 对位 getDefinitionsAtPosition（:63）：recursive 参数按基准 _execute*_recursive
+// 变体（goToSymbol.ts :106-160）透传 true；本仓 registry 无递归提供者面 →
+// 参数承载但递归链空转（语义如实登记）。
 QList<LocationLink> getDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
                                              bool recursive = false);
 // 对位 getDeclarationsAtPosition（:70）。
