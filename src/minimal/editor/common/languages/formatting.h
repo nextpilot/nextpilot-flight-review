@@ -59,6 +59,29 @@ private:
     QList<DocumentFormattingEditProvider *> m_providers;
 };
 
+// 对位 languages.ts OnTypeFormattingEditProvider（:2040 系，E1-C2 gap 清理补录）：
+// 打字触发格式化（provider 逐字符消费，triggerCharacters 收敛为空 = 全字符面）。
+class OnTypeFormattingEditProvider
+{
+public:
+    virtual ~OnTypeFormattingEditProvider() = default;
+    virtual QStringList languageIds() const = 0;
+    virtual QList<TextEdit> provideOnTypeFormattingEdits(const OutlineTarget &target, int line1,
+                                                         int column1, QChar ch) = 0;
+};
+
+class OnTypeFormattingEditProviderRegistry
+{
+public:
+    static OnTypeFormattingEditProviderRegistry &instance();
+    void registerProvider(OnTypeFormattingEditProvider *provider);
+    void unregisterProvider(OnTypeFormattingEditProvider *provider);
+    QList<OnTypeFormattingEditProvider *> allFor(const QString &languageId) const;
+
+private:
+    QList<OnTypeFormattingEditProvider *> m_providers;
+};
+
 class DocumentRangeFormattingEditProviderRegistry
 {
 public:

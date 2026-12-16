@@ -17,8 +17,9 @@
 //      （呈现面 workbench 装配，登记 gap）。
 //   2. HoverOperation 的异步节流（startWithTimeout/Delayed 模式 :50-90）不承载——同步
 //      compute 承载（同 linkedEditing 差异 2 触发面收敛）。
-//   3. glyph hover（glyphHoverComputer/Controller/Widget）不承载——本仓编辑器无
-//      margin hover 挂点（登记 gap，对位基准 hoverContribution.ts :22 的
+//   3. glyph hover（glyphHoverComputer/Widget）→ contentHoverWidget.h 同构覆层承载
+//      （E1-C2 gap 清理补录：dwellStart 信号 x < 正文左缘判定 margin，对位基准
+//      hoverContribution.ts :22 的
 //      GlyphHoverController 注册分支）。
 //   4. markdownHoverParticipant/markerHoverParticipant 两 participant：本仓以
 //      HoverProvider 契约统一承载（participant 机制 = provider registry 同构，载体差异）。
@@ -27,6 +28,7 @@
 #include <QVariant>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/contrib/hover/browser/contentHoverWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
@@ -55,8 +57,10 @@ private:
 };
 
 // 对位 contentHoverController.ts :90 ContentHoverController。
-class ContentHoverController final : public IEditorContribution
+// QObject 挂载：widget 呈现 + dwell 挂点（载体差异 1 清理后 widget 面存在）。
+class ContentHoverController final : public QObject, public IEditorContribution
 {
+    Q_OBJECT
 public:
     static constexpr const char *ID = "editor.contrib.contentHoverController"; // 对位 :91
 
@@ -80,6 +84,7 @@ public:
     int verbosityLevel() const { return m_verbosity; }
 
 private:
+    ContentHoverWidget *m_widget = nullptr; // 呈现面（载体差异 1 清理补录）
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
     bool m_visible = false;
     int m_verbosity = 0;

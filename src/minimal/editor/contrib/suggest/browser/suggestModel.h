@@ -6,13 +6,15 @@
 // 基准出处：suggestModel.ts :40 State（Idle/Triggered/Manual/Auto）、:60 SuggestModel
 // （ID 面、:120 trigger、:200 cancel、:240 selectNext/selectPrev/selectNextPage/
 // selectPrevPage/selectFirst/selectLast/focus 面、wordContextKey 记账）、
-// suggestOvertypingCapturer.ts / wordDistance.ts（打字捕获/词距排序——登记 gap）。
+// suggestOvertypingCapturer.ts / wordDistance.ts / suggestMemory.ts 同目录承载
+// （E1-C2 gap 清理补录：overtyping 捕获、wordDistance 打分、memory 排序）。
 //
 // 载体差异（登记）：
-//   1. State 状态机的自动触发（onDidType 触发字符/打字捕获 overtypingCapturer）不承载
-//      ——trigger/cancel 显式调用承载（同 linkedEditing 差异 2 触发面收敛）。
-//   2. wordDistance.ts（词距打分）与 suggestMemory.ts（记忆排序）不承载——登记 gap
-//      （基准默认语义为 score 排序，completionModel 已承载）。
+//   1. State 状态机的自动触发（onDidType 触发字符）不承载——trigger/cancel 显式调用
+//      承载（同 linkedEditing 差异 2 触发面收敛）；overtypingCapturer 经 capture/lock/
+//      unlock 显式挂点承载（载体差异见 suggestOvertypingCapturer.h）。
+//   2. wordDistance/suggestMemory 经可选服务指针接入（setMemory/setLocalityBonus），
+//      未注入时走基准默认语义（score 排序）。
 //   3. wordContextKey（ctxSuggestWidgetVisible 等 context key）→ 模型 bool 记账面。
 
 #include <QString>
@@ -20,6 +22,9 @@
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/suggest/browser/completionModel.h"
 #include "editor/contrib/suggest/browser/suggest.h"
+#include "editor/contrib/suggest/browser/suggestOvertypingCapturer.h"
+#include "editor/contrib/suggest/browser/suggestMemory.h"
+#include "editor/contrib/suggest/browser/wordDistance.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -58,12 +63,25 @@ public:
     const CompletionItemModel &items() const { return m_items; }
     SuggestState state() const { return m_state; }
 
+    // gap 清理接入面：memory 服务（select 排序）+ localityBonus（wordDistance 开关）。
+    void setMemory(SuggestMemoryService *memory) { m_memory = memory; }
+    void setLocalityBonus(bool localityBonus) { m_localityBonus = localityBonus; }
+    // overtypingCapturer 挂点（载体差异 1：显式调用承载）。
+    OvertypingCapturer &overtypingCapturer() { return m_overtypingCapturer; }
+
+    // 对位 suggestModel.ts onDidType 面（E1-C2 gap 清理补录）：打字字符命中任一
+    // provider 触发字符 → trigger(true)（quickSuggestions 自动触发语义）。
+    bool onDidType(const QString &ch);
+
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
     SuggestState m_state = SuggestState::Idle;
     bool m_visible = false;
     int m_selectedIndex = -1;
     CompletionItemModel m_items;
+    SuggestMemoryService *m_memory = nullptr;
+    bool m_localityBonus = false;
+    OvertypingCapturer m_overtypingCapturer;
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -1,5 +1,11 @@
 #include "editor/contrib/codeAction/browser/codeActionCommands.h"
 
+#include "editor/contrib/codeAction/browser/lightBulbWidget.h"
+
+#include <QAction>
+#include <QCursor>
+#include <QMenu>
+
 #include "editor/browser/editorExtensions.h"
 
 #include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
@@ -207,6 +213,98 @@ public:
         return manualTriggerAtCurrentPosition(editor, filter, autoApply);
     }
 };
+
+
+namespace {
+
+// 对位 codeActionModel.ts :120 CodeActionModel + lightBulbWidget 装配
+// （'editor.contrib.quickFixEditor' 类贡献面，E1-C2 gap 清理补录）：
+// 光标漂移 → 当行 quickfix 探测 → 灯泡呈现；灯泡点击 → QMenu 快速修复面
+// （载体差异 2：quick pick UI 收敛为 QMenu）。
+class QuickFixLightBulbContribution final : public QObject, public IEditorContribution
+{
+public:
+    static constexpr const char *ID = "editor.contrib.quickFixEditor";
+
+    explicit QuickFixLightBulbContribution(ScintillaEditorWidget *editor, QObject *parent = nullptr)
+        : QObject(parent), m_editor(editor), m_bulb(new LightBulbWidget(editor, this))
+    {
+        editor->setSelectionChangedCallback([this]() { updateBulb(); });
+        // 灯泡点击 → QMenu（载体差异 2）。
+        connect(m_bulb, &LightBulbWidget::clicked, this,
+                [this]() { showQuickFixMenu(); });
+    }
+
+    void dispose() override { m_editor = nullptr; }
+
+    static QuickFixLightBulbContribution *get(ScintillaEditorWidget *editor)
+    {
+        return static_cast<QuickFixLightBulbContribution *>(
+            editor->getContribution(QString::fromUtf8(ID)));
+    }
+
+private:
+    void updateBulb()
+    {
+        if (!m_editor || !m_editor->hasModel())
+            return;
+        const int line1 = m_editor->currentLine() + 1;
+        const int column1 = m_editor->currentColumn() + 1;
+        Range range;
+        range.startLineNumber = line1;
+        range.startColumn = column1;
+        range.endLineNumber = line1;
+        range.endColumn = column1;
+        // 对位基准 :60 行更新面：当行 quickfix 探测（Auto 触发 + quickfix kind 门）。
+        CodeActionFilter filter;
+        filter.include = QStringLiteral("quickfix");
+        const CodeActionSet actions =
+            getCodeActions(m_editor, range, CodeActionTriggerType::Auto, filter);
+        m_currentLine = line1;
+        m_cachedActions = actions.actions;
+        m_bulb->updateAtLine(line1, !actions.actions.isEmpty());
+    }
+
+    void showQuickFixMenu()
+    {
+        // 对位基准 quickFix 呈现面（quick pick）→ QMenu 承载（载体差异 2）。
+        if (!m_editor || m_cachedActions.isEmpty())
+            return;
+        QMenu menu(m_editor);
+        QList<QAction *> synced;
+        for (const CodeActionItem &item : m_cachedActions)
+        {
+            QAction *act = menu.addAction(item.action.title);
+            const CodeAction snapshot = item.action;
+            connect(act, &QAction::triggered, this,
+                    [this, snapshot]() { applyCodeAction(m_editor, snapshot); });
+            synced.append(act);
+        }
+        menu.exec(QCursor::pos());
+    }
+
+    ScintillaEditorWidget *m_editor = nullptr;
+    LightBulbWidget *m_bulb = nullptr;
+    int m_currentLine = 0;
+    QList<CodeActionItem> m_cachedActions;
+};
+
+struct QuickFixLightBulbRegistrar
+{
+    QuickFixLightBulbRegistrar()
+    {
+        registerEditorContribution(
+            QStringLiteral("editor.contrib.quickFixEditor"),
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
+                return new QuickFixLightBulbContribution(editor, editor);
+            },
+            EditorContributionInstantiation::BeforeFirstInteraction);
+    }
+};
+
+const QuickFixLightBulbRegistrar s_quickFixLightBulbRegistrar; // NOLINT(bugprone-throwing-static-initialization)
+
+} // namespace
 
 struct CodeActionCommandsRegistrar
 {

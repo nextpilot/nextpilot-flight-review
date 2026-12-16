@@ -26,6 +26,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "editor/common/core/position.h"
+
 #include "editor/common/languages.h"
 #include "editor/common/languages/formatting.h"
 
@@ -474,6 +476,9 @@ struct CompletionItem
     QStringList tags; // 对位 tags?: ReadonlyArray<CompletionItemTag>
     bool commitCharactersSet = false;
     QString commitCharacters;
+    bool preselect = false; // 对位 languages.ts CompletionItem.preselect?: boolean
+    int score = 0;          // 载体差异：基准 CompletionItem.score: FuzzyScore 由 completionModel
+                            // 填充（suggest.ts :66 非契约字段但被 memory/inline 消费）→ int 承载
 };
 
 // 对位 languages.ts CompletionList（:1860）。
@@ -497,6 +502,62 @@ public:
 inline LanguageFeatureRegistry<CompletionItemProvider> &completionItemProviderRegistry()
 {
     static LanguageFeatureRegistry<CompletionItemProvider> registry; // NOLINT(bugprone-throwing-static-initialization)
+    return registry;
+}
+
+// ==================== 内联补全（inlineCompletions 特性区块，languages.ts :739-1000 系） ====================
+// 对位基准 languages.ts InlineCompletionTriggerKind / InlineCompletionContext /
+// InlineCompletion / InlineCompletionsProvider（内部面收敛：changeHint / modelInfo /
+// providerOptions / 事件面不承载，登记）。
+
+// 对位 languages.ts :741 InlineCompletionTriggerKind。
+enum class InlineCompletionTriggerKind
+{
+    Automatic = 0, // 编辑中自动触发（单条即可）
+    Explicit = 1,  // 用户手势显式触发（多条可循环）
+};
+
+// 对位 :767 InlineCompletionContext（载体收敛：triggerKind + selectedSuggestionInfo 三元）。
+struct InlineCompletionContext
+{
+    InlineCompletionTriggerKind triggerKind = InlineCompletionTriggerKind::Automatic;
+    bool hasSelectedSuggestionInfo = false; // 对位 selectedSuggestionInfo?: SelectedSuggestionInfo
+    core::Position selectedSuggestionPosition; // 载体差异：SelectedSuggestionInfo 位置二元
+};
+
+// 对位 :836 InlineCompletion（insertText/snippet 二态 + range + command 收敛）。
+struct InlineCompletion
+{
+    QString insertText;
+    bool isSnippet = false;       // 对位 insertText: { snippet } 二态
+    Range range;                  // 对位 range?: IRange（同必须行内语义）
+    bool hasRange = false;
+    QString commandId;            // 对位 command?: Command → id 承载
+};
+
+// 对位 :1000 系 InlineCompletions<T> 集合面。
+struct InlineCompletions
+{
+    QList<InlineCompletion> items;
+};
+
+// 对位 :975 系 InlineCompletionsProvider（provideInlineCompletions /
+// handleItemDidShow / disposeInlineCompletions 三方法面）。
+class InlineCompletionsProvider
+{
+public:
+    virtual ~InlineCompletionsProvider() = default;
+    virtual QStringList languageIds() const { return {QStringLiteral("*")}; } // 对位 selector '*'
+    virtual InlineCompletions provideInlineCompletions(const OutlineTarget &target,
+                                                       int line1, int column1,
+                                                       const InlineCompletionContext &context) = 0;
+    virtual void handleItemDidShow(const InlineCompletions &completions, int index) { Q_UNUSED(completions); Q_UNUSED(index); }
+    virtual void disposeInlineCompletions(const InlineCompletions &completions) { Q_UNUSED(completions); }
+};
+
+inline LanguageFeatureRegistry<InlineCompletionsProvider> &inlineCompletionsProviderRegistry()
+{
+    static LanguageFeatureRegistry<InlineCompletionsProvider> registry; // NOLINT(bugprone-throwing-static-initialization)
     return registry;
 }
 

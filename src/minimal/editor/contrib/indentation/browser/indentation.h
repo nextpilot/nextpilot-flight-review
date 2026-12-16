@@ -23,7 +23,8 @@
 //      （base/common/guessIndentation.ts）算法逐字承载（tab/空格计数 + tabSize 众数）。
 //   4. ReindentLines/ReindentSelectedLines 依赖基准 AutoIndent 引擎
 //      （ILanguageConfigurationService 的 indent 规则）——本仓语言层无该引擎，
-//      登记不承载（gap，随语言生态 E3 拉起）。
+//      基本承载经 format.triggerOnTypeFormatting（'\n' 缩进继承 + 括号加深，
+//      E1-C2 gap 清理补录）；语言生态 indentRules 全量面随 E3 拉起）。
 
 #include "editor/browser/editorExtensions.h"
 

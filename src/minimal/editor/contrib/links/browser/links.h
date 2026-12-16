@@ -9,14 +9,15 @@
 // :557 openLinkOccurrence、:527 OpenLinkAction（'editor.action.openLink'），注册 :576-577。
 //
 // 载体差异（登记）：
-//   1. 基准以 decorations + ClickLinkGesture（Ctrl 悬停高亮、点击打开）承载鼠标交互，
-//      并按 debounce 调度计算；本仓编辑器无 decoration 收集/鼠标手势挂点——计算收敛为
-//      按需（openLink/查询时），呈现面（悬停下划线）由 workbench 装配（登记 gap）。
+//   1. 基准 ClickLinkGesture + 悬停下划线装饰 → gotoSymbol/link/clickLinkGesture
+//      （eventFilter 承载）+ SCI indicator 槽位 9 承载（E1-C2 gap 清理补录；
+//      debounce 不承载——同步按需计算，同差异 2）。
 //   2. debounce（languageFeatureDebounce 1000-4000ms）不承载——同步按需计算。
 //   3. openLinkOccurrence 的 OpenerService → QDesktopServices::openUrl 承载；
 //      内部 scheme（file:）走 QUrl::fromLocalFile。
 
 #include <QList>
+#include <QObject>
 #include <QString>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
@@ -58,15 +59,19 @@ public:
 bool getLinks(const OutlineTarget &target, LinksList &out);
 
 // 对位 links.ts :66 LinkDetector（编辑器贡献，载体差异 1：按需计算面）。
-class LinkDetector final : public IEditorContribution
+// QObject 挂载：ClickLinkGesture 信号链（Ctrl 悬停装饰/点击打开，载体差异 1）。
+class LinkDetector final : public QObject, public IEditorContribution
 {
+    Q_OBJECT
+public:
 public:
     static constexpr const char *ID = "editor.linkDetector"; // 对位 :67 static readonly ID
 
-    explicit LinkDetector(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit LinkDetector(scintillaeditor::ScintillaEditorWidget *editor,
+                          QObject *parent = nullptr);
 
-    // 对位 IEditorContribution.dispose：本贡献无订阅面，置空宿主引用（幂等）。
-    void dispose() override { m_editor = nullptr; }
+    // 对位 IEditorContribution.dispose：断链 + 清装饰 + 置空宿主引用（幂等）。
+    void dispose() override;
 
     // 对位 links.ts :69 static get(editor)：按贡献 id 取。
     static LinkDetector *get(scintillaeditor::ScintillaEditorWidget *editor);
@@ -76,10 +81,18 @@ public:
     // 对位 :557 openLinkOccurrence(link, openToSide=false)：解析 → 打开。
     bool openLinkOccurrence(Link &link, QString &error); // resolve 回填语义（对位 :39 resolve 可变）
 
+    // 对位 links.ts :503-525 updateDecorations 面（Ctrl 悬停 → 链接下划线装饰；
+    // E1-C2 gap 清理补录）。position = Scintilla 字节偏移；-1 = 清装饰。
+    void updateDecorations(int position, bool hasTriggerModifier);
+    void removeDecorations();
+
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
     LinksList m_lastList; // 对位 activeLinksList（缓存最近一次计算结果）
     bool m_computed = false;
+    bool m_hasDecorations = false;
+    int m_decoratedStart = -1;
+    int m_decoratedEnd = -1;
 };
 
 } // namespace nextpilot::plotscope::editor

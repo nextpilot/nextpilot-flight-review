@@ -11,8 +11,9 @@
 // 载体差异（登记）：
 //   1. IQuickPick picker（workbench quickinput，ps_workbench_browser）不可反向依赖——
 //      本文件为纯逻辑承载：provideFromEditor(query) 直接产候选 + accept 语义；
-//      picker 呈现与 onDidChangeValue/onDidAccept 事件接线由 workbench 装配
-//      （对位基准 workbench/contrib/codeEditor 的 provider 注册面，登记 gap）。
+//      picker 呈现与事件接线 → workbench 同构承载（workbench.cpp
+//      m_gotoProvider/m_symbolsProvider/m_commandsProvider 注册 ':' '@' '>' 三面，
+//      E1-C2 gap 清理收敛——基准 workbench/contrib/codeEditor provider 注册面语义）。
 //   2. 'quick-access-range-highlight' 装饰（:206-220 ModelDecorationOptions）不承载
 //      （本仓编辑器无 decoration 收集面）——高亮语义收敛为 reveal + 临时选区。
 

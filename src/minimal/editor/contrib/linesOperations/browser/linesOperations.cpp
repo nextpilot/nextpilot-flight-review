@@ -110,12 +110,64 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         // 对位 :203-237 + moveLinesCommand：平移选区行。SCI_MOVESELECTEDLINESUP/DOWN
-        // 承载（autoIndent 不重排——头注 2）。
+        // 承载；移动后按新邻居行缩进重排（头注 2 gap 清理补录——moveLinesCommand
+        // autoIndent 语义的基本承载：取目标位置邻行前导空白回填）。
+        const int selStartLine =
+            static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONSTART)));
+        const int selEndLine =
+            static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONEND)));
+        editor->send(SCI_BEGINUNDOACTION);
         editor->send(m_up ? SCI_MOVESELECTEDLINESUP : SCI_MOVESELECTEDLINESDOWN);
+        reindentMovedLines(editor, selStartLine, selEndLine, m_up);
+        editor->send(SCI_ENDUNDOACTION);
         return QVariant();
     }
 
 private:
+    // 对位 moveLinesCommand.getIndentAdjustment/edit 学面（autoIndent 语义基本承载）：
+    // 移动后的行以目的位置邻行的前导空白重排。
+    static void reindentMovedLines(ScintillaEditorWidget *editor, int selStartLine, int selEndLine,
+                                   bool up)
+    {
+        const int movedFirst = up ? selStartLine - 1 : selStartLine + 1;
+        const int movedLast = up ? selEndLine - 1 : selEndLine + 1;
+        const int neighbor = up ? movedFirst + 1 : movedFirst - 1;
+        if (neighbor < 0 || neighbor > static_cast<int>(editor->send(SCI_GETLINECOUNT)) - 1)
+            return;
+        const QByteArray neighborIndent = leadingWhitespace(editor, neighbor);
+        for (int line = qMin(movedFirst, movedLast); line <= qMax(movedFirst, movedLast); ++line)
+        {
+            if (line < 0 || line > static_cast<int>(editor->send(SCI_GETLINECOUNT)) - 1)
+                continue;
+            replaceLeadingWhitespace(editor, line, neighborIndent);
+        }
+    }
+
+    static QByteArray leadingWhitespace(ScintillaEditorWidget *editor, int line)
+    {
+        const int len = static_cast<int>(editor->send(SCI_LINELENGTH, line));
+        QByteArray buf(len, '\0');
+        editor->send(SCI_GETLINE, line, reinterpret_cast<sptr_t>(buf.data()));
+        buf.truncate(len);
+        int i = 0;
+        for (; i < buf.size(); ++i)
+        {
+            if (buf.at(i) != ' ' && buf.at(i) != '\t')
+                break;
+        }
+        return buf.left(i);
+    }
+
+    static void replaceLeadingWhitespace(ScintillaEditorWidget *editor, int line,
+                                         const QByteArray &indent)
+    {
+        const int lineStart = static_cast<int>(editor->send(SCI_POSITIONFROMLINE, line));
+        const QByteArray current = leadingWhitespace(editor, line);
+        if (current == indent)
+            return;
+        scintillaEdit::replaceRange(editor, lineStart, lineStart + current.size(), indent);
+    }
+
     bool m_up;
 };
 

@@ -1,7 +1,7 @@
 #include "editor/contrib/links/browser/links.h"
 
 #include "editor/browser/editorExtensions.h"
-#include <QDesktopServices>
+#include "editor/contrib/gotoSymbol/browser/link/clickLinkGesture.h"
 
 #include <QDesktopServices>
 #include <QRegularExpression>
@@ -73,7 +73,91 @@ bool getLinks(const OutlineTarget &target, LinksList &out)
     return false;
 }
 
-LinkDetector::LinkDetector(ScintillaEditorWidget *editor) : m_editor(editor) {}
+namespace {
+
+// 链接悬停装饰 indicator 槽位（本仓 indicator 分配：9 = 链接悬停专用槽，登记）。
+constexpr int kLinkIndicator = 9;
+
+} // namespace
+
+LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent)
+    : QObject(parent)
+    , m_editor(editor)
+{
+    // 对位 links.ts :81-90 构造：ClickLinkGesture 装配——悬停装饰 + Ctrl+click 打开
+    // （E1-C2 gap 清理补录，载体差异 1）。
+    auto *gesture = new ClickLinkGesture(editor, this);
+    connect(gesture, &ClickLinkGesture::onMouseMoveOrRelevantKeyDown, this,
+            [this](const ClickLinkMouseEvent &e) {
+                updateDecorations(e.position, e.hasTriggerModifier);
+            });
+    connect(gesture, &ClickLinkGesture::onExecute, this, [this](const ClickLinkMouseEvent &e) {
+        if (e.position < 0)
+            return;
+        const int line1 =
+            static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, e.position)) + 1;
+        const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, e.position)) + 1;
+        Link link;
+        if (!getLinkOccurrence(line1, column1, link))
+            return;
+        QString error;
+        openLinkOccurrence(link, error);
+        removeDecorations();
+    });
+    connect(gesture, &ClickLinkGesture::onCancel, this, [this]() { removeDecorations(); });
+}
+
+void LinkDetector::dispose()
+{
+    removeDecorations();
+    m_editor = nullptr;
+}
+
+void LinkDetector::updateDecorations(int position, bool hasTriggerModifier)
+{
+    // 对位 links.ts :503-525 updateDecorations：Ctrl 悬停 → 命中链接 → 下划线装饰。
+    if (!m_editor || position < 0 || !hasTriggerModifier)
+    {
+        removeDecorations();
+        return;
+    }
+    const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
+    const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
+    Link link;
+    if (!getLinkOccurrence(line1, column1, link))
+    {
+        removeDecorations();
+        return;
+    }
+    const Range &r = link.range();
+    const int start = posOf(m_editor, r.startLineNumber, r.startColumn);
+    const int end = posOf(m_editor, r.endLineNumber, r.endColumn);
+    if (start == m_decoratedStart && end == m_decoratedEnd && m_hasDecorations)
+        return; // 同链接已装饰（基准装饰漂移记账面）
+    removeDecorations();
+    m_editor->send(SCI_SETINDICATORCURRENT, kLinkIndicator);
+    m_editor->send(SCI_INDICSETSTYLE, kLinkIndicator, INDIC_PLAIN); // 下划线面
+    m_editor->send(SCI_INDICSETFORE, kLinkIndicator, 0x4444AA);
+    m_editor->send(SCI_INDICATORFILLRANGE, start, end - start);
+    m_decoratedStart = start;
+    m_decoratedEnd = end;
+    m_hasDecorations = true;
+}
+
+void LinkDetector::removeDecorations()
+{
+    // 对位基准 removeDecorations（装饰收集清理）。dispose 幂等（宿主已置空即静默返回）。
+    if (!m_editor)
+        return;
+    if (m_hasDecorations && m_decoratedStart >= 0 && m_decoratedEnd > m_decoratedStart)
+    {
+        m_editor->send(SCI_SETINDICATORCURRENT, kLinkIndicator);
+        m_editor->send(SCI_INDICATORCLEARRANGE, m_decoratedStart, m_decoratedEnd - m_decoratedStart);
+    }
+    m_hasDecorations = false;
+    m_decoratedStart = -1;
+    m_decoratedEnd = -1;
+}
 
 LinkDetector *LinkDetector::get(ScintillaEditorWidget *editor)
 {

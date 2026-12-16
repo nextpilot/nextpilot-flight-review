@@ -11,13 +11,14 @@
 //
 // 载体差异（登记）：
 //   1. RenameWidget（renameWidget.ts 悬浮输入框 + CONTEXT_RENAME_INPUT_VISIBLE）不承载
-//      ——widget 呈现面由 workbench 装配（登记 gap）；控制器暴露 trigger/accept(newName)/
+//      ——renameWidget.{h,cpp} 覆层承载（E1-C2 gap 清理补录，载体差异见 renameWidget.h）；
+//      控制器暴露 trigger/accept(newName)/
 //      cancel 编程面，accept 直接以给定名执行（对位 :380 accept(newName) 路径）。
 //   2. RenameCommand 三命令的 precondition CONTEXT_RENAME_INPUT_VISIBLE → 控制器
 //      isRenaming() 记账（载体差异：context key → bool）。
 //   3. focusNext/PreviousRenameSuggestion 随 widget 不承载（差异 1，输入框联想列表）。
 //   4. _executeDocumentRenameProvider/_executePrepareRename 的 (uri, position) 参数经
-//      QVariangMap {uri, lineNumber, column} 承载；跨文档解析面属 workbench（登记 gap），
+//      QVariantMap {uri, lineNumber, column} 承载；跨文档解析面属 workbench（语义登记），
 //      uri 不匹配当前编辑器时返回空。
 
 #include <QList>
@@ -25,13 +26,15 @@
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
+#include "editor/contrib/rename/browser/renameWidget.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
 
 // 对位 rename.ts :150 RenameController。
-class RenameController final : public IEditorContribution
+class RenameController final : public QObject, public IEditorContribution
 {
+    Q_OBJECT
 public:
     static constexpr const char *ID = "editor.contrib.renameController"; // 对位 :150
 
@@ -40,7 +43,7 @@ public:
     void dispose() override;
     static RenameController *get(scintillaeditor::ScintillaEditorWidget *editor);
 
-    // 对位 :170 run：prepareRename 校验 → 进入改名态（widget 呈现面不承载，差异 1）。
+    // 对位 :170 run：prepareRename 校验 → 进入改名态（renameWidget 呈现，差异 1 清理）。
     bool run();
     // 对位 :280 accept(newName)：provider edits 应用（多位置，含 undo 单组）；返回是否成功。
     bool accept(const QString &newName);
@@ -60,6 +63,7 @@ private:
     Range m_prepareRange;
     int m_positionLine1 = 0;
     int m_positionColumn1 = 0;
+    RenameWidget *m_widget = nullptr; // 输入框呈现面（E1-C2 gap 清理补录）
 };
 
 } // namespace nextpilot::plotscope::editor

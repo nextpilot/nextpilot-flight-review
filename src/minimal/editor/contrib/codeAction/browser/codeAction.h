@@ -9,8 +9,9 @@
 // （activeCodeActions 状态 + trigger 语义）。
 //
 // 载体差异（登记）：
-//   1. lightBulbWidget（灯泡浮层）/codeActionMenu/codeActionKeybindingResolver 呈现与
-//      交互面不承载——动作收集 + 应用语义承载（呈现面 workbench 装配，登记 gap）。
+//   1. lightBulbWidget 灯泡呈现 → 同目录 lightBulbWidget.{h,cpp} 承载（E1-C2 gap
+//      清理补录，点击 → QMenu 快速修复面）；codeActionMenu/codeActionKeybindingResolver
+//      键位解析面随 workbench 拉起（语义登记）。
 //   2. progress 报告（:130 progress.report(provider)）不承载（同步承载无进度点）。
 //   3. applyCodeAction 的 SignalSound/AudioCue 与 telemetry 不承载（载体 gap）。
 

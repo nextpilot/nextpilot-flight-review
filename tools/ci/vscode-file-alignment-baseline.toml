@@ -134,7 +134,19 @@ file = [
     # fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），
     # editor 层不可反向链接——editor 层内联子序列打分承载（同构语义，下沉后切换）。
     "src/minimal/editor/common/fuzzyScorerLite",
+    # E1-C2 gap 清理批次（widget/挂点承载，对位基准同目录文件）：
+    "src/minimal/editor/contrib/gotoSymbol/browser/link/clickLinkGesture",
+    "src/minimal/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition",
+    "src/minimal/editor/contrib/rename/browser/renameWidget",
+    "src/minimal/editor/contrib/parameterHints/browser/parameterHintsWidget",
+    "src/minimal/editor/contrib/hover/browser/contentHoverWidget",
+    "src/minimal/editor/contrib/codeAction/browser/lightBulbWidget",
+    "src/minimal/editor/contrib/suggest/browser/suggestMemory",
+    "src/minimal/editor/contrib/suggest/browser/wordDistance",
+    "src/minimal/editor/contrib/suggest/browser/suggestOvertypingCapturer",
+    "src/minimal/editor/contrib/suggest/browser/suggestInlineCompletions",
 ]
+
 
 class = [
     # ==================== 名字类：基准 1.148.0 全库没有的公共面名字 ====================

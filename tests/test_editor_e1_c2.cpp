@@ -4,6 +4,7 @@
 // 模式沿用 test_editor_e1_commands（QApplication 静态实例 + offscreen + TestEditor 基座）。
 
 #include <QApplication>
+#include <QMouseEvent>
 #include <QTemporaryDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -651,4 +652,220 @@ TEST_CASE("editor e1-c2: 贡献注册表完整性（对位 codeEditorContributio
     {
         CHECK(ids.contains(QLatin1String(expected)));
     }
+}
+
+// ==================== E1-C2 gap 清理批次回归 ====================
+
+#include "editor/contrib/suggest/browser/suggestMemory.h"
+#include "editor/contrib/suggest/browser/wordDistance.h"
+#include "editor/contrib/suggest/browser/suggestOvertypingCapturer.h"
+#include "editor/contrib/suggest/browser/suggestInlineCompletions.h"
+#include "editor/contrib/gotoSymbol/browser/link/clickLinkGesture.h"
+#include "editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.h"
+#include "editor/contrib/hover/browser/contentHoverWidget.h"
+#include "editor/contrib/codeAction/browser/lightBulbWidget.h"
+#include "editor/contrib/format/browser/format.h"
+
+TEST_CASE("editor e1-c2 gaps: suggestMemory（对位 NoMemory/LRUMemory/PrefixMemory/Service）")
+{
+    editor::core::Position pos{1, 4};
+    editor::CompletionItem a, b;
+    a.label = QStringLiteral("foo");
+    a.kind = editor::CompletionItemKind::Function;
+    a.insertText = QStringLiteral("foo");
+    b.label = QStringLiteral("bar");
+    b.kind = editor::CompletionItemKind::Variable;
+    b.insertText = QStringLiteral("bar");
+
+    // LRUMemory：memorize → select 命中 recency。
+    editor::LRUMemory lru;
+    lru.memorize(QStringLiteral("cpp"), pos, a);
+    QList<editor::CompletionItem> items{a, b};
+    CHECK(lru.select(QStringLiteral("cpp"), pos, QString(), items) == 0);
+    lru.memorize(QStringLiteral("cpp"), pos, b);
+    CHECK(lru.select(QStringLiteral("cpp"), pos, QString(), items) == 1);
+
+    // 行尾空白 → 回退默认 select（LRUMemory :87-89 面）。
+    CHECK(lru.select(QStringLiteral("cpp"), pos, QStringLiteral(" "), items) == 0);
+
+    // PrefixMemory：前缀键命中 + 子前缀回退。
+    editor::PrefixMemory prefix;
+    prefix.memorize(QStringLiteral("cpp"), pos, b);
+    CHECK(prefix.select(QStringLiteral("cpp"), pos, QStringLiteral("bar"), items) == 1);
+
+    // SuggestMemoryService：默认 'first' 策略（无配置注入）。
+    editor::SuggestMemoryService service;
+    CHECK(service.select(QStringLiteral("cpp"), pos, QString(), items) == 0);
+}
+
+TEST_CASE("editor e1-c2 gaps: wordDistance/overtypingCapturer（对位同构承载）")
+{
+    TestEditor t("{\nint foo;\nint bar = foo;\n}\n");
+
+    // localityBonus 关 → None（恒 0）。
+    auto none = editor::createWordDistance(&t.editor, editor::core::Position{3, 13}, false);
+    editor::CompletionItem item;
+    item.label = QStringLiteral("foo");
+    CHECK(none->distance(editor::core::Position{3, 13}, item) == 0);
+
+    // 开 → 括号域命中：Keyword 恒远（2<<20），普通词按块距返回。
+    editor::CompletionItem kw;
+    kw.kind = editor::CompletionItemKind::Keyword;
+    kw.label = QStringLiteral("int");
+    auto local = editor::createWordDistance(&t.editor, editor::core::Position{3, 13}, true);
+    CHECK(local->distance(editor::core::Position{3, 13}, kw) == (2 << 20));
+
+    // overtypingCapturer：捕获 → take 回放 → 锁定保持旧账 → 空选区清账。
+    editor::OvertypingCapturer capturer;
+    capturer.capture(QStringLiteral("old"), false, false);
+    CHECK(capturer.take(0) == QStringLiteral("old"));
+    capturer.lock();
+    capturer.capture(QStringLiteral("x"), false, false); // 锁定不捕获（旧账保持）
+    CHECK(capturer.take(0) == QStringLiteral("old"));
+    capturer.unlock();
+    capturer.capture(QString(), false, true); // 空选区清账
+    CHECK(capturer.take(0).isEmpty());
+}
+
+TEST_CASE("editor e1-c2 gaps: suggestInlineCompletions（对位 provideInlineCompletions）")
+{
+    TestEditor t("fo\n");
+    TestCompletionProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    editor::SuggestInlineCompletions inlineCompletions;
+    inlineCompletions.registerSelf();
+
+    editor::OutlineTarget target;
+    target.uri = t.editor.modelUri();
+    target.languageId = t.editor.languageId();
+    target.source = t.editor.content();
+
+    editor::InlineCompletionContext ctx;
+    ctx.triggerKind = editor::InlineCompletionTriggerKind::Automatic;
+    const editor::InlineCompletions out =
+        inlineCompletions.provideInlineCompletions(target, 1, 3, ctx);
+    // 词尾 "fo" → 前缀收集命中（供 inline 呈现的 items 面）。
+    CHECK(out.items.size() >= 1);
+
+    // selectedSuggestionInfo → 早退。
+    ctx.hasSelectedSuggestionInfo = true;
+    CHECK(inlineCompletions.provideInlineCompletions(target, 1, 3, ctx).items.isEmpty());
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 gaps: suggestModel.onDidType（触发字符挂点）")
+{
+    TestEditor t("");
+    class TriggerCharProvider final : public editor::CompletionItemProvider
+    {
+    public:
+        QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
+        QStringList triggerCharacters() const override { return {QStringLiteral(".")}; }
+        editor::CompletionList provideCompletionItems(const editor::OutlineTarget &, int, int,
+                                                      const editor::CompletionContext &) override
+        {
+            editor::CompletionItem item;
+            item.label = QStringLiteral("member");
+            editor::CompletionList list;
+            list.suggestions.append(item);
+            return list;
+        }
+    };
+    TriggerCharProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    editor::SuggestModel model(&t.editor);
+    CHECK_FALSE(model.onDidType(QStringLiteral("x"))); // 非触发字符
+    CHECK(model.onDidType(QStringLiteral(".")));        // 触发字符 → auto 触发
+    CHECK(model.isSuggestWidgetVisible());
+    model.cancel();
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 gaps: clickLinkGesture/goToDefinitionAtPosition（挂点面）")
+{
+    TestEditor t("int foo;\nint bar = foo;\n");
+
+    // goToDefinitionAtPosition 贡献：注册面 + 光标装饰路径。
+    auto *contribution = editor::GotoDefinitionAtPositionEditorContribution::get(&t.editor);
+    CHECK(contribution != nullptr);
+    TestDefinitionProvider definitionProvider;
+    editor::definitionProviderRegistry().registerProvider(&definitionProvider);
+    contribution->startFindDefinitionFromCursor(1, 6);
+    QApplication::processEvents();
+    editor::definitionProviderRegistry().unregisterProvider(&definitionProvider);
+    contribution->dispose();
+
+    // ClickLinkGesture：非触发修饰键的 mouse move → 无装饰事件断言（信号面存在性）。
+    editor::ClickLinkGesture gesture(&t.editor);
+    bool executed = false;
+    QObject::connect(&gesture, &editor::ClickLinkGesture::onExecute,
+                     [&executed]() { executed = true; });
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(10, 10), Qt::LeftButton,
+                        Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(&t.editor, &release);
+    CHECK_FALSE(executed); // 无 Ctrl → 不执行
+}
+
+TEST_CASE("editor e1-c2 gaps: triggerOnTypeFormatting/autoIndent（'\\n' 缩进继承）")
+{
+    TestEditor t("    int a;\n");
+
+    // 换行 autoIndent：光标移至第 2 行行首 → 缩进继承上一行。
+    const int pos = static_cast<int>(t.editor.positionFromLineColumn(1, 0));
+    t.editor.send(SCI_SETCURRENTPOS, pos);
+    CHECK(editor::triggerOnTypeFormatting(&t.editor, QLatin1Char('\n')));
+    const QString line2 = QString::fromUtf8(reinterpret_cast<const char *>(
+        t.editor.send(SCI_GETRANGEPOINTER, pos,
+                      static_cast<int>(t.editor.send(SCI_LINELENGTH, 1)))));
+    CHECK(line2.startsWith(QStringLiteral("    ")));
+
+    // provider 路径：OnTypeFormatting provider 注册后按 provider 编辑应用。
+    class OnTypeProvider final : public editor::OnTypeFormattingEditProvider
+    {
+    public:
+        QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
+        QList<editor::TextEdit> provideOnTypeFormattingEdits(const editor::OutlineTarget &, int line1,
+                                                             int column1, QChar ch) override
+        {
+            Q_UNUSED(line1);
+            Q_UNUSED(column1);
+            Q_UNUSED(ch);
+            editor::TextEdit edit;
+            edit.range = editor::Range{1, 1, 1, 1};
+            edit.newText = QStringLiteral("// typed");
+            return {edit};
+        }
+    };
+    OnTypeProvider provider;
+    editor::OnTypeFormattingEditProviderRegistry::instance().registerProvider(&provider);
+    CHECK(editor::triggerOnTypeFormatting(&t.editor, QLatin1Char(';')));
+    CHECK(t.editor.content().startsWith("// typed"));
+    editor::OnTypeFormattingEditProviderRegistry::instance().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 gaps: lightBulb/hover widgets（呈现面存在性）")
+{
+    TestEditor t("int a;\n");
+    editor::LightBulbWidget bulb(&t.editor);
+    bulb.updateAtLine(1, true);
+    CHECK(bulb.isVisible());
+    bulb.updateAtLine(1, false);
+    CHECK_FALSE(bulb.isVisible());
+
+    editor::ContentHoverWidget hover(&t.editor);
+    hover.showAt({QStringLiteral("hover text")}, 1, 1);
+    CHECK(hover.isVisible());
+    hover.hide();
+    CHECK_FALSE(hover.isVisible());
+
+    // FormatOnType 贡献注册面。
+    const auto contributions = editor::EditorExtensionsRegistry::getEditorContributions();
+    QStringList ids;
+    for (const auto &c : contributions)
+        ids << c.id;
+    CHECK(ids.contains(QStringLiteral("editor.contrib.autoFormat")));
+    CHECK(ids.contains(QStringLiteral("editor.contrib.quickFixEditor")));
+    CHECK(ids.contains(QStringLiteral("editor.contrib.gotodefinitionatposition")));
 }

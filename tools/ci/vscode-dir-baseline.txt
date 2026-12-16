@@ -81,23 +81,26 @@ file src/minimal/editor/contrib/quickAccess/browser/gotoLineQuickAccess
 file src/minimal/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess
 file src/minimal/editor/contrib/quickAccess/browser/commandsQuickAccess
 # gotoSymbol：goToSymbol.ts 计算面 + referencesModel + symbolNavigation + goToCommands
-# + peek/referencesController 分文件（基准同目录布局）；link/clickLinkGesture 与
-# goToDefinitionAtPosition（鼠标手势/装饰悬停）不承载（登记 gap）。
+# + peek/referencesController + link/clickLinkGesture + link/goToDefinitionAtPosition
+# 分文件（基准同目录布局；手势 = eventFilter 承载、悬停定义 = SCI indicator 槽位 8，
+# E1-C2 gap 清理补录）。
 file src/minimal/editor/contrib/gotoSymbol/browser/goToSymbol
 file src/minimal/editor/contrib/gotoSymbol/browser/referencesModel
 file src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation
 file src/minimal/editor/contrib/gotoSymbol/browser/goToCommands
 file src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController
-# hover：基准 22 文件收敛三文件（hoverActionIds 常量逐字 + contentHoverComputer/
-# hoverOperation/participants 合并承载 + hoverActions 13 动作）；glyph hover 与
-# widget 呈现面不承载（登记 gap）。
+# hover：基准 22 文件收敛四文件（hoverActionIds 常量逐字 + contentHoverComputer/
+# hoverOperation/participants 合并承载 + hoverActions 13 动作 + contentHoverWidget
+# 覆层——glyph/margin hover 以 dwellStart 信号同构承载，E1-C2 gap 清理补录）。
 file src/minimal/editor/contrib/hover/browser/hoverActionIds
 file src/minimal/editor/contrib/hover/browser/contentHoverComputer
 # hoverActions 类声明在 cpp（无独立头，登记差异）。
 file src/minimal/editor/contrib/hover/browser/hoverActions
 # suggest：suggest.ts/completionModel.ts/suggestModel.ts/suggestController.ts 四文件
-# 同名承载；suggestInlineCompletions/suggestMemory/wordDistance/suggestCommitCharacters
-# 不承载（登记 gap）。
+# 同名承载 + suggestMemory.ts/wordDistance.ts/suggestOvertypingCapturer.ts/
+# suggestInlineCompletions.ts 四文件同构承载（memory 存储/词距本地扫描/捕获/内联补全，
+# E1-C2 gap 清理补录；suggestCommitCharacters 面——commitCharacters 契约已在
+# languageProviders.h，命令面随 E3 配置单元拉起）。
 file src/minimal/editor/contrib/suggest/browser/suggest
 file src/minimal/editor/contrib/suggest/browser/completionModel
 file src/minimal/editor/contrib/suggest/browser/suggestModel

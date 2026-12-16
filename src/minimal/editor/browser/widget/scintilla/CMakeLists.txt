@@ -74,6 +74,16 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActions.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggest.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestMemory.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/wordDistance.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestOvertypingCapturer.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestInlineCompletions.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/rename/browser/renameWidget.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/parameterHints/browser/parameterHintsWidget.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverWidget.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/lightBulbWidget.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/completionModel.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestModel.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestController.cpp
@@ -108,6 +118,16 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActionIds.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggest.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestMemory.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/wordDistance.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestOvertypingCapturer.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestInlineCompletions.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/link/clickLinkGesture.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/rename/browser/renameWidget.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/parameterHints/browser/parameterHintsWidget.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverWidget.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/lightBulbWidget.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/completionModel.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestModel.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestController.h

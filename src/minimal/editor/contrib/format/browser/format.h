@@ -14,7 +14,7 @@
 //      （基准 executeEdits undo stop 语义同构）。
 //   2. 基准无 provider 时 alertFormattingEditFailure（NotificationService 弹窗）；
 //      本仓 editor 层无 notifications 服务——静默返回 false，呈现面由 workbench
-//      命令结果承载（登记 gap）。
+//      命令结果承载（载体差异，notifications 面随 workbench 拉起）。
 //   3. 选区格式化的 minimumFormattingRange 裁剪逻辑（formatActions.ts :260）按基准
 //      语义：无选区 → 光标行。
 
@@ -28,5 +28,11 @@ namespace nextpilot::plotscope::editor {
 bool executeFormatDocumentProvider(scintillaeditor::ScintillaEditorWidget *editor);
 // 对位 formattingEdit.ts executeFormatRangeProvider。
 bool executeFormatRangeProvider(scintillaeditor::ScintillaEditorWidget *editor, const core::Range &range);
+
+// 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts :66 调度
+// （E1-C2 gap 清理补录）：charAdded 挂点 → OnTypeFormatting provider 编辑应用；
+// 无 provider 时换行走基本 autoIndent（缩进继承 + 括号加深，基准语言配置默认面）。
+// 返回是否发生编辑。
+bool triggerOnTypeFormatting(scintillaeditor::ScintillaEditorWidget *editor, QChar ch);
 
 } // namespace nextpilot::plotscope::editor

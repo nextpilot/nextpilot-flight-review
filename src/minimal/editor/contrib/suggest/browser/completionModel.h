@@ -10,7 +10,6 @@
 // 载体差异（登记）：
 //   1. kind 配置权重（editor.suggest.filter/sort 配置面）不承载——基准默认语义
 //      （score 降序 + label 升序 + snippetSortOrder）承载。
-//   2. highlight 位置面（FuzzyScore positions → 渲染高亮）不承载（呈现面 gap）。
 
 #include <QList>
 
@@ -32,9 +31,17 @@ public:
     int filteredCount() const { return m_filtered.size(); }
     int rawCount() const { return m_raw.size(); }
 
+    // highlight 位置面（对位基准 FuzzyScore.positions → 渲染高亮；与 items() 平行）。
+    // highlightPositions(i) 返回第 i 个过滤项 label 的命中下标序列（升序）。
+    QList<int> highlightPositions(int index) const
+    {
+        return (index >= 0 && index < m_highlights.size()) ? m_highlights[index] : QList<int>();
+    }
+
 private:
     QList<CompletionItem> m_raw;
     QList<CompletionItem> m_filtered;
+    QList<QList<int>> m_highlights;
 };
 
 } // namespace nextpilot::plotscope::editor

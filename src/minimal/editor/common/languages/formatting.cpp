@@ -58,4 +58,34 @@ DocumentRangeFormattingEditProviderRegistry::allFor(const QString &languageId) c
     return out;
 }
 
+// ---- OnTypeFormattingEditProviderRegistry ----
+
+OnTypeFormattingEditProviderRegistry &OnTypeFormattingEditProviderRegistry::instance()
+{
+    static OnTypeFormattingEditProviderRegistry s_instance; // NOLINT(bugprone-throwing-static-initialization)
+    return s_instance;
+}
+
+void OnTypeFormattingEditProviderRegistry::registerProvider(OnTypeFormattingEditProvider *provider)
+{
+    if (provider && !m_providers.contains(provider))
+        m_providers.prepend(provider); // 后注册优先（基准 registry 语义）
+}
+
+void OnTypeFormattingEditProviderRegistry::unregisterProvider(OnTypeFormattingEditProvider *provider)
+{
+    m_providers.removeAll(provider);
+}
+
+QList<OnTypeFormattingEditProvider *> OnTypeFormattingEditProviderRegistry::allFor(const QString &languageId) const
+{
+    QList<OnTypeFormattingEditProvider *> out;
+    for (OnTypeFormattingEditProvider *p : m_providers)
+    {
+        if (p->languageIds().isEmpty() || p->languageIds().contains(languageId))
+            out.append(p);
+    }
+    return out;
+}
+
 } // namespace nextpilot::plotscope::editor

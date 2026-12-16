@@ -13,7 +13,8 @@
 //
 // 载体差异（登记）：
 //   1. ParameterHintsWidget（悬浮签名面板 + Context.Visible/MultipleSignatures context key）
-//      不承载——呈现面由 workbench 装配（登记 gap）；模型 onHintsChanged 语义以结果缓存 +
+//      parameterHintsWidget 覆层承载（E1-C2 gap 清理补录，载体差异见
+//      parameterHintsWidget.h）；模型 onHintsChanged 语义以结果缓存 +
 //      hints() 读取面承载。
 //   2. 事件订阅面（onDidBlurEditorWidget/onDidChangeModel/... onDidType 触发字符重触发）
 //      不承载（同 linkedEditing 差异 2：单回调挂点），trigger 收敛为命令/action 显式调用。
@@ -24,6 +25,7 @@
 #include <QString>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/contrib/parameterHints/browser/parameterHintsWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
@@ -34,6 +36,9 @@ class ParameterHintsModel
 {
 public:
     explicit ParameterHintsModel(scintillaeditor::ScintillaEditorWidget *editor);
+
+    // 宿主编辑器访问面（charAdded 触发字符钩子消费，E1-C2 gap 清理补录）。
+    scintillaeditor::ScintillaEditorWidget *editor() const { return m_editor; }
 
     // 对位 :104 cancel(silent)：清结果；silent=false 额外 fire undefined（载体：hints 置空）。
     void cancel(bool silent = false);
@@ -53,8 +58,9 @@ private:
 };
 
 // 对位 parameterHints.ts :19 ParameterHintsController。
-class ParameterHintsController final : public IEditorContribution
+class ParameterHintsController final : public QObject, public IEditorContribution
 {
+    Q_OBJECT
 public:
     static constexpr const char *ID = "editor.controller.parameterHints"; // 对位 :21
 
@@ -73,7 +79,10 @@ public:
     const ParameterHintsModel &model() const { return m_model; }
 
 private:
+    void renderHints(); // 对位 model.onChangedHints → widget.render 事件链
+
     ParameterHintsModel m_model;
+    ParameterHintsWidget *m_widget = nullptr;
 };
 
 // 对位 provideSignatureHelp.ts :25 provideSignatureHelp：registry 序逐 provider，

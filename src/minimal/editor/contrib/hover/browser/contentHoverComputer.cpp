@@ -1,5 +1,9 @@
 #include "editor/contrib/hover/browser/contentHoverComputer.h"
 
+#include "editor/contrib/hover/browser/contentHoverWidget.h"
+
+#include "Scintilla.h"
+
 namespace nextpilot::plotscope::editor {
 
 namespace {
@@ -45,12 +49,47 @@ bool ContentHoverComputer::compute(const Range &range, ContentHoverResult &out)
     return true;
 }
 
-ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
+    : m_editor(editor), m_widget(new ContentHoverWidget(editor, this))
+{
+    // 对位 hoverContribution 装配面（E1-C2 gap 清理补录）：dwellStart（鼠标悬停）
+    // → 正文区 hover 计算 + widget 呈现；dwellEnd/margin → 清理。
+    connect(editor, &ScintillaEditBase::dwellStart, this,
+            [this](int x, int y) {
+                if (!m_editor || !m_editor->hasModel())
+                    return;
+                // x 落在行号/折叠等边槽（< 正文左缘）→ glyph hover 路径（载体差异 3）。
+                const long position = m_editor->send(SCI_POSITIONFROMPOINTCLOSE, x, y);
+                if (position < 0)
+                    return;
+                const long textStart =
+                    m_editor->send(SCI_POINTXFROMPOSITION, 0,
+                                   m_editor->send(SCI_POSITIONFROMLINE,
+                                                  m_editor->send(SCI_LINEFROMPOSITION, position)));
+                const int line1 =
+                    static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
+                const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
+                Range range;
+                range.startLineNumber = line1;
+                range.startColumn = column1;
+                range.endLineNumber = line1;
+                range.endColumn = column1;
+                if (showContentHover(range))
+                {
+                    if (x < textStart)
+                        m_widget->showAtGlyph(m_lastResult.contents, x, y);
+                    else
+                        m_widget->showAt(m_lastResult.contents, line1, column1);
+                }
+            });
+    connect(editor, &ScintillaEditBase::dwellEnd, this, [this]() { hideContentHover(); });
+}
 
 void ContentHoverController::dispose()
 {
     // 对位 :110 dispose：隐藏 + 清宿主（幂等）。
     hideContentHover();
+    m_widget->hide();
     m_editor = nullptr;
 }
 
@@ -73,6 +112,8 @@ bool ContentHoverController::showContentHover(const Range &range)
     }
     m_lastResult = result;
     m_visible = true;
+    // 对位 widget.show（呈现面差异 1 清理补录）：dwell 挂点已定位呈现；
+    // 编程路径（showContentHover 直调）由调用方决定呈现位置——此处保持记账态。
     return true;
 }
 

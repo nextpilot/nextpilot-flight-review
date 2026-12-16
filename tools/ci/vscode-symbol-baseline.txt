@@ -182,3 +182,24 @@ class PeekTypeDefinitionAction
 class RevealDefinitionAsideAction
 class ShowNextParameterHintCommand
 class ShowPrevParameterHintCommand
+
+# E1-C2 gap 清理批次载体差异（widget/挂点/纯逻辑承载）：
+class ClickLinkGesture
+class ClickLinkMouseEvent
+class GotoDefinitionAtPositionEditorContribution
+class RenameWidget
+class ParameterHintsWidget
+class ContentHoverWidget
+class LightBulbWidget
+class QuickFixLightBulbContribution
+class FormatOnType
+class WordDistance
+class NoneWordDistance
+class OvertypingCapturer
+class Memory
+class NoMemory
+class LRUMemory
+class PrefixMemory
+class SuggestMemoryService
+class InlineCompletionResults
+class SuggestInlineCompletions

@@ -7,6 +7,7 @@
 // 子序列跳字命中次之（对位 allowNonContiguousMatches=true 面），不匹配 -1
 // （对位基准 NO_MATCH 哨兵）。等 base/common 编译归属下沉后切换回 scoreFuzzy。
 
+#include <QList>
 #include <QString>
 
 namespace nextpilot::plotscope::editor {
@@ -31,6 +32,33 @@ inline int fuzzyScoreLite(const QString &target, const QString &query)
         ++matches;
     }
     return matches * 100 - static_cast<int>(t.size() - q.size()); // 紧凑度奖励
+}
+
+// 带命中位置变体（对位基准 scoreFuzzy FuzzyScore.positions 输出面——completionModel
+// highlight 渲染消费，E1-C2 gap 清理补录）。命中字符的下标序列（升序）。
+inline QList<int> fuzzyScorePositions(const QString &target, const QString &query)
+{
+    QList<int> positions;
+    if (query.isEmpty())
+        return positions;
+    const QString t = target.toLower();
+    const QString q = query.toLower();
+    if (t.startsWith(q))
+    {
+        for (int i = 0; i < q.size(); ++i)
+            positions.append(i); // 连续前缀：0..q.size()-1
+        return positions;
+    }
+    int ti = 0;
+    for (const QChar &qc : q)
+    {
+        const int found = t.indexOf(qc, ti);
+        if (found < 0)
+            return {}; // 不匹配 → 空表（基准 NO_MATCH 语义）
+        positions.append(found);
+        ti = found + 1;
+    }
+    return positions;
 }
 
 } // namespace nextpilot::plotscope::editor

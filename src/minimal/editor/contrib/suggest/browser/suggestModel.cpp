@@ -2,6 +2,10 @@
 
 #include "Scintilla.h"
 
+#include <algorithm>
+
+#include <memory>
+
 namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::ScintillaEditorWidget;
@@ -37,11 +41,69 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
     }
     CompletionModel model;
     model.set(items.items, prefix, options.snippetSortOrder);
+    // 对位 suggestModel.ts _suggestMemoryService/WordDistance 面（E1-C2 gap 清理补录）：
+    // memory select 决定初始选中项；localityBonus 开 → wordDistance 重排。
+    if (m_memory)
+    {
+        m_selectedIndex =
+            m_memory->select(m_editor->languageId(), core::Position{line1, column1 + prefix.size()},
+                             QString(), model.items());
+    }
+    if (m_localityBonus)
+    {
+        std::unique_ptr<WordDistance> distance =
+            createWordDistance(m_editor, core::Position{line1, column1}, m_localityBonus);
+        if (distance)
+        {
+            // 对位 completionModel _createCachedFilteredItems 的 distance 消费面：以
+            // 词距微调排序（distance 小者靠前，同分保持 score 序）。
+            const QList<CompletionItem> filtered = model.items();
+            struct Weighted
+            {
+                CompletionItem item;
+                int dist = 0;
+            };
+            QList<Weighted> weighted;
+            for (const CompletionItem &item : filtered)
+                weighted.append(Weighted{item, distance->distance(core::Position{line1, column1}, item)});
+            std::stable_sort(weighted.begin(), weighted.end(),
+                             [](const Weighted &a, const Weighted &b) { return a.dist < b.dist; });
+            CompletionItemModel reweighted = items;
+            reweighted.items.clear();
+            for (const Weighted &w : weighted)
+                reweighted.items.append(w.item);
+            m_items = reweighted;
+            return true;
+        }
+    }
     m_items = items;
     m_visible = true;
     m_state = auto_ ? SuggestState::Auto : SuggestState::Manual;
     m_selectedIndex = -1;
     return true;
+}
+
+bool SuggestModel::onDidType(const QString &ch)
+{
+    // 对位 suggestModel.ts :100-118 onDidType：字符命中 provider 触发字符 → auto 触发。
+    if (!m_editor || !m_editor->hasModel())
+        return false;
+    bool hasTrigger = false;
+    for (CompletionItemProvider *provider :
+         completionItemProviderRegistry().allFor(m_editor->languageId()))
+    {
+        if (provider->triggerCharacters().contains(ch))
+        {
+            hasTrigger = true;
+            break;
+        }
+    }
+    if (!hasTrigger)
+        return false;
+    CompletionOptions options;
+    options.triggerKind = CompletionTriggerKind::TriggerCharacter;
+    options.triggerCharacter = ch;
+    return trigger(true, options);
 }
 
 void SuggestModel::cancel()

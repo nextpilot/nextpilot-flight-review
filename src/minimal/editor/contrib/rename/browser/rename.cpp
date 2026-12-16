@@ -1,5 +1,7 @@
 #include "editor/contrib/rename/browser/rename.h"
 
+#include "editor/contrib/rename/browser/renameWidget.h"
+
 #include "editor/browser/editorExtensions.h"
 #include "platform/commands/common/commands.h"
 #include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
@@ -46,7 +48,15 @@ bool applyRenameEdits(ScintillaEditorWidget *editor, const QList<RenameLocation>
 
 } // namespace
 
-RenameController::RenameController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+RenameController::RenameController(ScintillaEditorWidget *editor)
+    : m_editor(editor), m_widget(new RenameWidget(editor, this))
+{
+    // 对位 rename.ts :380 accept(newName)/cancelRenameInput 与 widget 回调链
+    // （E1-C2 gap 清理补录）。
+    m_widget->setCallbacks(
+        [this](const QString &newName) { accept(newName); },
+        [this]() { cancel(); });
+}
 
 void RenameController::dispose()
 {
@@ -78,10 +88,22 @@ bool RenameController::run()
             return true;
         }
     }
-    // 无 prepareRename 实现：直接进入改名态（widget 面 gap），范围 = 光标词形区间。
-    Range wordRange{m_positionLine1, m_positionColumn1, m_positionLine1, m_positionColumn1};
+    // 无 prepareRename 实现：直接进入改名态，范围 = 光标词形区间（SCI word 起止）。
+    const long pos = static_cast<int>(m_editor->positionFromLineColumn(m_positionLine1,
+                                                                     m_positionColumn1));
+    const long wordStart = m_editor->send(SCI_WORDSTARTPOSITION, pos, 1);
+    const long wordEnd = m_editor->send(SCI_WORDENDPOSITION, pos, 1);
+    Range wordRange;
+    wordRange.startLineNumber = m_positionLine1 + 1;
+    wordRange.startColumn = static_cast<int>(m_editor->send(SCI_GETCOLUMN, wordStart)) + 1;
+    wordRange.endLineNumber = m_positionLine1 + 1;
+    wordRange.endColumn = static_cast<int>(m_editor->send(SCI_GETCOLUMN, wordEnd)) + 1;
     m_prepareRange = wordRange;
     m_renaming = true;
+    // 对位 beginRename 输入框打开语义（E1-C2 gap 清理补录）：renameWidget 呈现。
+    const QString currentName = QString::fromUtf8(reinterpret_cast<const char *>(
+        m_editor->send(SCI_GETRANGEPOINTER, wordStart, wordEnd - wordStart)));
+    m_widget->showAt(m_prepareRange, currentName);
     return true;
 }
 
