@@ -22,7 +22,10 @@ struct BrandedService
 
 // 对位基准 instantiation.ts:33 IConstructorSignature<T, Args>：构造签名契约。
 // C++ 以模板 struct 承载构造签名（T 为产出类型，Args 为显式构造参数包）。
-template <class T, class... Args> struct IConstructorSignature
+// clang-format off
+template <class T, class... Args>
+struct IConstructorSignature
+// clang-format on
 {
 };
 
@@ -31,7 +34,10 @@ template <class T> struct ServiceTypeTag
     static QString value() { return QString::fromLatin1(typeid(T).name()); }
 };
 
-template <class T> class ServiceIdentifier
+// clang-format off
+template <class T>
+class ServiceIdentifier
+// clang-format on
 {
 public:
     constexpr explicit ServiceIdentifier(const char *name) : m_name(name) {}

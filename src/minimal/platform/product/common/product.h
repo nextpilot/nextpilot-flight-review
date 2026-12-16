@@ -13,6 +13,8 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
+#include <optional>
 
 namespace nextpilot::plotscope::product {
 
@@ -50,6 +52,14 @@ struct IProductConfiguration
     QList<ProductPanelPlacement> defaultPanels;
     // 模块清单（mod.* id）：装配层据此装载模块；工作台不遍历、不解析。
     QStringList moduleIds;
+};
+
+// 对位基准 product.ts:10 IPackageConfiguration（package.json 的版本/依赖面）。
+struct IPackageConfiguration
+{
+    QString version;
+    std::optional<QString> copilotRuntimeVersion;
+    std::optional<QVariant> dependencies; // Readonly<Record<string,string>>
 };
 
 } // namespace nextpilot::plotscope::product

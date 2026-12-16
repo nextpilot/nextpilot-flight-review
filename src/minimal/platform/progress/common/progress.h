@@ -86,7 +86,10 @@ struct IProgressRunner
 
 // 对位基准 IProgress<T>（progress.ts:113）：report(item)。
 // 本仓以 IProgressStep 为 T 的具化；保留 typename 形参使基准泛型面可延展。
-template <typename T = IProgressStep> class IProgress
+// clang-format off
+template <typename T = IProgressStep>
+class IProgress
+// clang-format on
 {
 public:
     virtual ~IProgress() = default;

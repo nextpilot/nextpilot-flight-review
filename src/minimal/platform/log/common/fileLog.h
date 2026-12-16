@@ -15,6 +15,7 @@
 #include "base/common/lifecycle.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QString>
 
 #include <memory>
@@ -65,5 +66,50 @@ public:
 // 默认日志文件路径（对位 VSCode 把窗口日志写到 userData/logs）。C++ 承载：
 // QStandardPaths::AppDataLocation + "/logs/plotscope.log"，可在测试中覆盖。
 QString defaultLogFilePath();
+
+// 对位基准 fileLog.ts:105 FileLoggerService extends AbstractLoggerService implements ILoggerService。
+// 基准按 resource 懒创建 FileLogger（doCreateLogger），logLevel/logsHome/fileService 注入。
+// 本仓无 ILoggerService/AbstractLoggerService/LogLevel 具名类型，以本类承载"按路径管理多个
+// FileLogger 并统一 flush"的服务面；logLevel 用 QString 承载，logsHome 用 QString 目录。
+class FileLoggerService
+{
+public:
+    FileLoggerService(QString logLevel, QString logsHome)
+        : m_logLevel(std::move(logLevel)), m_logsHome(std::move(logsHome))
+    {
+    }
+
+    // 对位基准 doCreateLogger(resource, logLevel, options)：按资源路径取/建 logger。
+    ILogger *loggerFor(const QString &resource)
+    {
+        auto it = m_loggers.constFind(resource);
+        if (it != m_loggers.constEnd())
+            return it.value().get();
+        auto logger = std::make_shared<FileLogger>(resource);
+        ILogger *raw = logger.get();
+        m_loggers.insert(resource, std::move(logger));
+        return raw;
+    }
+
+    // 对位基准 ILoggerService.flush()：刷所有 logger。
+    void flush()
+    {
+        for (auto &logger : m_loggers)
+            logger->flush();
+    }
+
+    void log(const QString &resource, const QString &level, const QString &message)
+    {
+        loggerFor(resource)->log(level, message);
+    }
+
+    const QString &logLevel() const { return m_logLevel; }
+    const QString &logsHome() const { return m_logsHome; }
+
+private:
+    QString m_logLevel;
+    QString m_logsHome;
+    QHash<QString, std::shared_ptr<ILogger>> m_loggers;
+};
 
 } // namespace nextpilot::plotscope::log
