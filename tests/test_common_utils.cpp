@@ -5,6 +5,7 @@
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口、
 // 相等比较器族与结构化 key、序列迭代工具。
+#include "base/common/collections.h"
 #include "base/common/controlFlow.h"
 #include "base/common/envfile.h"
 #include "base/common/equals.h"
@@ -18,8 +19,12 @@
 #include "base/common/keybindingParser.h"
 #include "base/common/keybindings.h"
 #include "base/common/lazy.h"
+#include "base/common/layout.h"
+#include "base/common/linkedList.h"
 #include "base/common/linkedText.h"
 #include "base/common/marshallingIds.h"
+#include "base/common/media.h"
+#include "base/common/mime.h"
 #include "base/common/navigator.h"
 #include "base/common/numbers.h"
 #include "base/common/objects.h"
@@ -634,5 +639,150 @@ TEST_SUITE("common_utils")
         CHECK(scanChord->scanCode() == ScanCode::KeyA);
 
         CHECK_FALSE(KeybindingParser::parseKeybinding(QString()).has_value());
+    }
+
+    TEST_CASE("collections：groupBy/diffSets/equalSets/diffMaps/intersection/SetWithKey")
+    {
+        const std::vector<int> numbers{1, 2, 3, 4, 5};
+        const auto grouped = groupBy<QString>(
+            numbers, [](int value) { return value % 2 == 0 ? QStringLiteral("even") : QStringLiteral("odd"); });
+        CHECK(grouped.at(QStringLiteral("even")).size() == 2);
+        CHECK(grouped.at(QStringLiteral("odd")).size() == 3);
+
+        const auto groupedMap = groupByMap<int>(numbers, [](int value) { return value % 2; });
+        CHECK(groupedMap.at(0).size() == 2);
+
+        const std::set<int> before{1, 2, 3};
+        const std::set<int> after{3, 4};
+        const auto setDiff = diffSets(before, after);
+        CHECK(setDiff.first.size() == 2);
+        CHECK(setDiff.second.size() == 1);
+        CHECK(setDiff.second.front() == 4);
+
+        CHECK(equalSets(std::set<int>{1, 2}, std::set<int>{2, 1}));
+        CHECK_FALSE(equalSets(std::set<int>{1}, std::set<int>{1, 2}));
+
+        const std::map<QString, int> mapBefore{{QStringLiteral("a"), 1}, {QStringLiteral("b"), 2}};
+        const std::map<QString, int> mapAfter{{QStringLiteral("b"), 9}, {QStringLiteral("c"), 3}};
+        const auto mapDiff = diffMaps(mapBefore, mapAfter);
+        CHECK(mapDiff.first.size() == 1);
+        CHECK(mapDiff.first.front() == 1);
+        CHECK(mapDiff.second.size() == 1);
+        CHECK(mapDiff.second.front() == 3);
+
+        const std::set<int> common = intersection(before, std::vector<int>{2, 3, 9});
+        CHECK(common.size() == 2);
+        CHECK(common.count(3) == 1);
+
+        SetWithKey<QString> keys({QStringLiteral("Ab"), QStringLiteral("ab"), QStringLiteral("Cd")},
+                                 [](const QString &value) { return value.toLower(); });
+        CHECK(keys.size() == 2);
+        CHECK(keys.has(QStringLiteral("AB")));
+        keys.add(QStringLiteral("AB"));
+        CHECK(keys.size() == 2);
+        CHECK(keys.values().front() == QStringLiteral("AB"));
+        CHECK(keys.remove(QStringLiteral("cd")));
+        CHECK_FALSE(keys.remove(QStringLiteral("cd")));
+        CHECK(keys.size() == 1);
+        keys.clear();
+        CHECK(keys.size() == 0);
+    }
+
+    TEST_CASE("linkedList：push/unshift/shift/pop/peek/摘除闭包")
+    {
+        LinkedList<int> list;
+        CHECK(list.isEmpty());
+        CHECK_FALSE(list.pop().has_value());
+
+        list.push(1);
+        list.push(2);
+        list.unshift(0);
+        CHECK(list.size() == 3);
+        CHECK(list.values() == std::vector<int>{0, 1, 2});
+        CHECK(*list.peek() == 2);
+
+        CHECK(*list.shift() == 0);
+        CHECK(*list.pop() == 2);
+        CHECK(list.size() == 1);
+        CHECK(list.values() == std::vector<int>{1});
+
+        std::function<void()> remove = list.push(7);
+        CHECK(list.size() == 2);
+        remove();
+        remove();
+        CHECK(list.size() == 1);
+        CHECK(list.values() == std::vector<int>{1});
+
+        list.clear();
+        CHECK(list.isEmpty());
+        CHECK(list.size() == 0);
+    }
+
+    TEST_CASE("mime：扩展名映射 / 归一化 / 文本流判定")
+    {
+        CHECK(Mimes::text == QStringLiteral("text/plain"));
+        CHECK(Mimes::unknown == QStringLiteral("application/unknown"));
+
+        CHECK(getMediaMime(QStringLiteral("/a/b/pic.PNG")).value() == QStringLiteral("image/png"));
+        CHECK_FALSE(getMediaMime(QStringLiteral("/a/b/pic.unknown-ext")).has_value());
+        CHECK(getMediaOrTextMime(QStringLiteral("/a/b/readme.TXT")).value() == QStringLiteral("text/plain"));
+        CHECK(getMediaOrTextMime(QStringLiteral("/a/b/movie.mp4")).value() == QStringLiteral("video/mp4"));
+        CHECK(getExtensionForMimeType(QStringLiteral("image/jpeg")).value() == QStringLiteral(".jpe"));
+        CHECK(getExtensionForMimeType(QStringLiteral("text/csv")).value() == QStringLiteral(".csv"));
+        CHECK_FALSE(getExtensionForMimeType(QStringLiteral("no/such")).has_value());
+
+        CHECK(normalizeMimeType(QStringLiteral("Text/HTML;Charset=UTF-8")) ==
+              QStringLiteral("text/html;Charset=UTF-8"));
+        CHECK(normalizeMimeType(QStringLiteral("TEXT/PLAIN")) == QStringLiteral("text/plain"));
+        CHECK(normalizeMimeType(QStringLiteral("not-a-mime")) == QStringLiteral("not-a-mime"));
+        CHECK_FALSE(normalizeMimeType(QStringLiteral("not-a-mime"), true).has_value());
+        CHECK(normalizeMimeType(QStringLiteral("IMAGE/PNG"), true).value() == QStringLiteral("image/png"));
+
+        CHECK(isTextStreamMime(QStringLiteral("application/vnd.code.notebook.stdout")));
+        CHECK_FALSE(isTextStreamMime(QStringLiteral("text/plain")));
+    }
+
+    TEST_CASE("layout：一维 ok/flipped/overlap 与二维翻转")
+    {
+        // anchor 在视口 0..100 内 offset=30 size=20
+        const ILayoutAnchor before{30, 20, std::nullopt, LayoutAnchorPosition::Before};
+        const ILayoutResult okAfter = layout(100, 40, before);
+        CHECK(okAfter.position == 50);
+        CHECK(okAfter.result == QStringLiteral("ok"));
+
+        // 视口只剩 20，视图 40 放不下 → 翻到 anchor 之前
+        const ILayoutResult flipped =
+            layout(100, 40, ILayoutAnchor{60, 20, std::nullopt, LayoutAnchorPosition::Before});
+        CHECK(flipped.position == 20);
+        CHECK(flipped.result == QStringLiteral("flipped"));
+
+        // 前后都放不下 → overlap 贴视口末端
+        const ILayoutResult overlap = layout(100, 120, before);
+        CHECK(overlap.position == 0);
+        CHECK(overlap.result == QStringLiteral("overlap"));
+
+        // position=After（基准 else 分支）放得下即贴 anchor 之前
+        const ILayoutResult afterBranch =
+            layout(100, 20, ILayoutAnchor{50, 20, std::nullopt, LayoutAnchorPosition::After});
+        CHECK(afterBranch.position == 30);
+        CHECK(afterBranch.result == QStringLiteral("ok"));
+
+        // ALIGN 模式下 before/after 边界都用 offset
+        const ILayoutResult aligned =
+            layout(100, 10, ILayoutAnchor{20, 30, LayoutAnchorMode::ALIGN, LayoutAnchorPosition::Before});
+        CHECK(aligned.position == 20);
+
+        const IRect viewport{0, 0, 200, 200};
+        const IRect anchor{50, 50, 20, 20};
+        const ILayout2DResult byDefault = layout2d(viewport, ISize{40, 30}, anchor);
+        CHECK(byDefault.anchorAlignment == AnchorAlignment::LEFT);
+        CHECK(byDefault.anchorPosition == AnchorPosition::BELOW);
+        CHECK(byDefault.top == 70);
+        CHECK(byDefault.left == 50);
+
+        ILayout2DOptions options;
+        options.anchorPosition = AnchorPosition::ABOVE;
+        const ILayout2DResult above = layout2d(viewport, ISize{40, 30}, anchor, &options);
+        CHECK(above.top == 20);
     }
 }
