@@ -1292,7 +1292,7 @@ inline QString escapeControlAndFormatCharacters(const QString &str)
     for (const QChar ch : str)
     {
         const ushort code = ch.unicode();
-        const QChar::Category category = QChar::category(ch);
+        const QChar::Category category = ch.category();
         const bool controlOrFormat = category == QChar::Other_Control || category == QChar::Other_Format;
         const bool separator = code == 0x2028 || code == 0x2029;
         if (controlOrFormat || separator)

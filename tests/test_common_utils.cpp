@@ -5,9 +5,14 @@
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/idGenerator.h"
+#include "base/common/ime.h"
 #include "base/common/lazy.h"
+#include "base/common/linkedText.h"
+#include "base/common/marshallingIds.h"
+#include "base/common/navigator.h"
 #include "base/common/numbers.h"
 #include "base/common/range.h"
+#include "base/common/search.h"
 #include "base/common/stopwatch.h"
 
 #include <QString>
@@ -171,5 +176,83 @@ TEST_SUITE("common_utils")
     {
         CHECK_FALSE(randomChance(0));
         CHECK(randomChance(1));
+    }
+
+    TEST_CASE("ArrayNavigator：起点前为 null，next/previous/last 游走")
+    {
+        ArrayNavigator<QString> nav({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")});
+
+        CHECK_FALSE(nav.current().has_value());
+        CHECK(nav.next().value() == QStringLiteral("a"));
+        CHECK(nav.next().value() == QStringLiteral("b"));
+        CHECK(nav.last().value() == QStringLiteral("c"));
+        CHECK_FALSE(nav.next().has_value());
+        CHECK(nav.first().value() == QStringLiteral("a"));
+        CHECK(nav.previous().value() == QStringLiteral("a"));
+        CHECK_FALSE(nav.previous().has_value());
+    }
+
+    TEST_CASE("ArrayNavigator：显式 start/end 窗口")
+    {
+        ArrayNavigator<QString> nav({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, 1, 2);
+
+        CHECK(nav.first().value() == QStringLiteral("b"));
+        CHECK(nav.next().value() == QStringLiteral("b"));
+        CHECK(nav.next().value() == QStringLiteral("c"));
+        CHECK(nav.next().has_value());
+        CHECK(nav.last().value() == QStringLiteral("c"));
+    }
+
+    TEST_CASE("buildReplaceStringWithCasePreserved：大小写与连接符")
+    {
+        CHECK(buildReplaceStringWithCasePreserved(QStringList{QStringLiteral("FOO")}, QStringLiteral("bar")) ==
+              QStringLiteral("BAR"));
+        CHECK(buildReplaceStringWithCasePreserved(QStringList{QStringLiteral("foo")}, QStringLiteral("BAR")) ==
+              QStringLiteral("bar"));
+        CHECK(buildReplaceStringWithCasePreserved(QStringList{QStringLiteral("Foo")}, QStringLiteral("bar")) ==
+              QStringLiteral("Bar"));
+        CHECK(buildReplaceStringWithCasePreserved(QStringList{QStringLiteral("foo-bar")}, QStringLiteral("x-y")) ==
+              QStringLiteral("x-y"));
+        CHECK(buildReplaceStringWithCasePreserved(std::nullopt, QStringLiteral("bar")) == QStringLiteral("bar"));
+    }
+
+    TEST_CASE("parseLinkedText：文本、链接、标题")
+    {
+        const LinkedText parsed = parseLinkedText(QStringLiteral("见 [文档](https://a.b \"标题\") 结尾"));
+        REQUIRE(parsed.nodes.size() == 3);
+        CHECK(std::get<QString>(parsed.nodes[0]) == QStringLiteral("见 "));
+
+        const ILink &link = std::get<ILink>(parsed.nodes[1]);
+        CHECK(link.label == QStringLiteral("文档"));
+        CHECK(link.href == QStringLiteral("https://a.b"));
+        CHECK(link.title.value() == QStringLiteral("标题"));
+
+        CHECK(std::get<QString>(parsed.nodes[2]) == QStringLiteral(" 结尾"));
+        CHECK(parsed.toString() == QStringLiteral("见 文档 结尾"));
+
+        const LinkedText plain = parseLinkedText(QStringLiteral("command:foo"));
+        REQUIRE(plain.nodes.size() == 1);
+        CHECK(std::get<QString>(plain.nodes[0]) == QStringLiteral("command:foo"));
+    }
+
+    TEST_CASE("IME：enable/disable 广播变更")
+    {
+        IMEImpl ime;
+        int changes = 0;
+        auto subscription = ime.onDidChange()([&changes]() { ++changes; });
+
+        CHECK(ime.enabled());
+        ime.disable();
+        CHECK_FALSE(ime.enabled());
+        ime.enable();
+        CHECK(ime.enabled());
+        CHECK(changes == 2);
+    }
+
+    TEST_CASE("MarshalledId：从 Uri = 1 起递增")
+    {
+        CHECK(static_cast<int>(MarshalledId::Uri) == 1);
+        CHECK(static_cast<int>(MarshalledId::Regexp) == 2);
+        CHECK(static_cast<int>(MarshalledId::ChatResponsePullRequestPart) == 27);
     }
 }
