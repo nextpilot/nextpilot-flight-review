@@ -41,6 +41,7 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
     }
     CompletionModel model;
     model.set(items.items, prefix, options.snippetSortOrder);
+    m_completionModel = model; // 对位 :128 _completionModel = new CompletionModel(...)。
     // 对位 suggestModel.ts _suggestMemoryService/WordDistance 面：
     // memory select 决定初始选中项；localityBonus 开 → wordDistance 重排。
     if (m_memory)
@@ -73,6 +74,9 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
             for (const Weighted &w : weighted)
                 reweighted.items.append(w.item);
             m_items = reweighted;
+            CompletionModel reweightedModel;
+            reweightedModel.set(reweighted.items, prefix, options.snippetSortOrder);
+            m_completionModel = reweightedModel; // 重排面同步更新（对位 _completionModel）。
             return true;
         }
     }

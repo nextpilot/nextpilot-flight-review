@@ -13,9 +13,9 @@
 // /focusAndAcceptSuggestion/toggleSuggestionDetails/toggleExplainMode/toggleSuggestionFocus
 // /insertBestCompletion/insertNextSuggestion/insertPrevSuggestion 前 16 逐字登记，
 // resetSuggestSize widget 尺寸面不承载），注册 :835/:841/:1040-1115；
-// :609-668 triggerSuggestAndAcceptBest、:689-694 acceptNext/PrevSuggestion、
-// :478-493 KeepAlternativeSuggestions 备选保留；suggestAlternatives.ts 承载见
-// suggestAlternatives.h。
+// :609-668 triggerSuggestAndAcceptBest、:677 acceptSelectedSuggestion 两参签名、
+// :689-694 acceptNext/PrevSuggestion、:478-493 KeepAlternativeSuggestions 备选保留；
+// suggestAlternatives.ts 承载见 suggestAlternatives.h。
 //
 // 载体差异（登记）：
 //   1. suggestWidget.ts/suggestWidgetRenderer/suggestWidgetDetails/suggestWidgetStatus
@@ -25,18 +25,28 @@
 //   3. suggestCommitCharacters（:860 acceptNextChar/acceptNextWord 打字续接）不承载
 //      ——charAdded 挂点承载（SuggestModel.onDidType）。
 //   4. acceptAlternativeSelectedSuggestion（Shift+Enter 变体）同 accept 语义承载，
-//      keepAlternatives=false（对位 :681 flags 分支，overtype 面差异载体 gap）。
+//      keepAlternativeSuggestions=false / alternativeOverwriteConfig=true（对位 :890
+//      x.acceptSelectedSuggestion(false, true)）；overtype 呈现面差异登记。
 //   5. triggerSuggestAndAcceptBest（:609-668）同步承载：onDidTrigger/onDidSuggest/
 //      onDidCancel 事件等待（:644-662）收敛为同步调用（trigger 已同步填 items）；
-//      fallback（:614-619 executeCommand('tab')）不承载——本仓无 commandService 面，
-//      Tab 原生缩进语义由宿主按键链承载，返回 false 表未接受（登记 gap）；
-//      pushUndoStop（:657）随 replaceRange undo 单组语义不承载。
+//      fallback（:614-619 executeCommand(arg.fallback)，光标未动时）承载为
+//      commandsRegistry().executeById(fallback)，缺省 'tab'（命令面 args 展开
+//      {fallback:'tab', ...arg} 同构）；'tab' 命令本仓未注册时 executeById 静默
+//      （宿主 Tab 缩进语义由按键链承载，登记）；pushUndoStop（:657）随 replaceRange
+//      undo 单组语义不承载；返回 bool 为测试观察面（基准返回 void）。
 //   6. insertBestCompletion/insertNextSuggestion/insertPrevSuggestion 的前置
-//      context key（tabCompletion='on'、WordContextKey.AtEnd、InSnippetMode）
-//      不承载——命令面直发（contextkey 系统载体 gap，同 suggestModel 差异 3）。
-//   7. KeepAlternativeSuggestions 回调（:479-493 undo-then-insert 循环）承载为
-//      SCI_UNDO + 重插入（单组 undo 语义同构）；备选集复位挂点由 cancelSuggestWidget
-//      显式承载（对位 :313，光标监听面载体差异 1 见 suggestAlternatives.h）。
+//      context key（tabCompletion='on'、WordContextKey.AtEnd、InSnippetMode）未实现
+//      ——缺的是 suggest 域 key 绑定与命令前置装配段（platform/contextkey 服务与
+//      ICommandOptions.precondition 载体在仓：contextKeyService.h、editorExtensions.h
+//      :135；config.editor.tabCompletion 键未实现，配置项清单未登记该键）——
+//      命令面直发，语义登记为"未实现待补"。
+//   7. KeepAlternativeSuggestions 回调（:479-493 undo-then-insert）承载：先比
+//      modelVersionNow 与当前文本（载体差异 8）→ 未被用户 undo 则 SCI_UNDO 再重插
+//      下一条；备选集复位挂点：光标变更监听（suggestAlternatives.h 载体差异 4）+
+//      cancelSuggestWidget 显式挂点（对位 :313）。
+//   8. modelVersionNow 比对（:481-489）载体：Scintilla 无 model.getAlternativeVersionId
+//      面（单调计数在 undo 时同样递增，无法区分用户已 undo）→ 以插入前整文档快照
+//      承载：回调时文档已恢复快照（用户手动 undo 过）→ 跳过 SCI_UNDO。
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
@@ -50,7 +60,6 @@ class SuggestController final : public QObject, public IEditorContribution
 {
     Q_OBJECT
 public:
-public:
     static constexpr const char *ID = "editor.contrib.suggestController"; // 对位 :115
 
     explicit SuggestController(scintillaeditor::ScintillaEditorWidget *editor);
@@ -60,10 +69,11 @@ public:
 
     // 对位 :180 triggerSuggest(auto)。
     bool triggerSuggest(bool auto_ = false);
-    // 对位 :210-260 acceptSelectedSuggestion（:675-681 签名：Tab 分支
-    // keepAlternativeSuggestions=true；Shift+Enter 变体 false，载体差异 4）：
-    // 选中项 insertText 插入 + 模型复位 + 备选保留（载体差异 7）。
-    bool acceptSelectedSuggestion(bool keepAlternatives = true);
+    // 对位 :677 acceptSelectedSuggestion(keepAlternativeSuggestions,
+    // alternativeOverwriteConfig)：Tab 分支 (true, false)（:846/:1010）；Shift+Enter
+    // 变体 (false, true)（:890，载体差异 4）：选中项 insertText 插入 + 模型复位 +
+    // 备选保留（载体差异 7）。
+    bool acceptSelectedSuggestion(bool keepAlternativeSuggestions = true, bool alternativeOverwriteConfig = false);
     // 对位 :280 cancelSuggestWidget。
     void cancelSuggestWidget();
     // 对位 :300 游标面（模型委托）。
@@ -86,10 +96,10 @@ public:
     // 对位 :689-694 acceptNextSuggestion/acceptPrevSuggestion（备选集委托）。
     void acceptNextSuggestion() { m_alternatives.next(); }
     void acceptPrevSuggestion() { m_alternatives.prev(); }
-    // 对位 :609-668 triggerSuggestAndAcceptBest（载体差异 5：同步承载，fallback
-    // 不承载 → items 空/不 makesTextEdit 返回 false）。
-    bool triggerSuggestAndAcceptBest();
-    // 备选集（载体差异 7）访问面。
+    // 对位 :609-668 triggerSuggestAndAcceptBest(arg: {fallback})（载体差异 5：
+    // 同步承载；fallback 缺省 'tab'，items 空/不 makesTextEdit 时执行）。
+    bool triggerSuggestAndAcceptBest(const QVariantMap &arg = QVariantMap());
+    // 备选集访问面（'hasOtherSuggestions' 经 context key，见 suggestAlternatives.h）。
     const SuggestAlternatives &alternatives() const { return m_alternatives; }
     // 呈现面数据源（载体差异 1）。
     const SuggestModel &model() const { return m_model; }
