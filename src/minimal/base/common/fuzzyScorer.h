@@ -52,9 +52,9 @@ struct FuzzyScore
 // 对位 fuzzyScorer.ts:341 IItemScore。
 struct IItemScore
 {
-    int score = 0;                                                // 对位 :346 score
-    std::optional<std::vector<filters::IMatch>> labelMatch;       // 对位 :351 labelMatch?
-    std::optional<std::vector<filters::IMatch>> descriptionMatch; // 对位 :356 descriptionMatch?
+    int score = 0;                                                            // 对位 :346 score
+    std::optional<std::vector<foundation::filters::IMatch>> labelMatch;       // 对位 :351 labelMatch?
+    std::optional<std::vector<foundation::filters::IMatch>> descriptionMatch; // 对位 :356 descriptionMatch?
 };
 
 // 对位 fuzzyScorer.ts:17 FuzzyScorerCache：缓存键（基准的字符串化 hash 键）到条目分数的映射。
@@ -78,13 +78,14 @@ inline constexpr int LABEL_PREFIX_SCORE_THRESHOLD = 1 << 17;
 inline constexpr int LABEL_SCORE_THRESHOLD = 1 << 16;
 
 // 对位 fuzzyScorer.ts:383-388 缓存键分段常量。
-inline const hash::ConstantStringHash
+inline const foundation::hash::ConstantStringHash
     ALLOW_NON_CONTIGUOUS_MATCHES_KEY_HASH(QStringLiteral("allowNonContiguousMatches"));
-inline const hash::ConstantStringHash DESCRIPTION_KEY_HASH(QStringLiteral("description"));
-inline const hash::ConstantStringHash LABEL_KEY_HASH(QStringLiteral("label"));
-inline const hash::ConstantStringHash VALUES_KEY_HASH(QStringLiteral("values"));
-inline const hash::ConstantStringHash EXPECT_CONTIGUOUS_MATCH_KEY_HASH(QStringLiteral("expectContiguousMatch"));
-inline const hash::ConstantStringHash VALUE_KEY_HASH(QStringLiteral("value"));
+inline const foundation::hash::ConstantStringHash DESCRIPTION_KEY_HASH(QStringLiteral("description"));
+inline const foundation::hash::ConstantStringHash LABEL_KEY_HASH(QStringLiteral("label"));
+inline const foundation::hash::ConstantStringHash VALUES_KEY_HASH(QStringLiteral("values"));
+inline const foundation::hash::ConstantStringHash
+    EXPECT_CONTIGUOUS_MATCH_KEY_HASH(QStringLiteral("expectContiguousMatch"));
+inline const foundation::hash::ConstantStringHash VALUE_KEY_HASH(QStringLiteral("value"));
 
 // 对位 fuzzyScorer.ts:822 IPreparedQueryPiece。
 struct IPreparedQueryPiece
@@ -222,13 +223,13 @@ inline int getCacheHash(const QString &label, const std::optional<QString> &desc
 }
 
 // 对位 fuzzyScorer.ts:582 createMatches(offsets)：把命中下标合并成区间。
-inline std::vector<filters::IMatch> createMatches(const std::optional<std::vector<int>> &offsets)
+inline std::vector<foundation::filters::IMatch> createMatches(const std::optional<std::vector<int>> &offsets)
 {
-    std::vector<filters::IMatch> ret;
+    std::vector<foundation::filters::IMatch> ret;
     if (!offsets)
         return ret;
 
-    std::optional<filters::IMatch> last;
+    std::optional<foundation::filters::IMatch> last;
     for (const int pos : *offsets)
     {
         if (last && last->end == pos)
@@ -238,7 +239,7 @@ inline std::vector<filters::IMatch> createMatches(const std::optional<std::vecto
         }
         else
         {
-            last = filters::IMatch{pos, pos + 1};
+            last = foundation::filters::IMatch{pos, pos + 1};
             ret.push_back(*last);
         }
     }
@@ -247,7 +248,7 @@ inline std::vector<filters::IMatch> createMatches(const std::optional<std::vecto
 }
 
 // 对位 fuzzyScorer.ts:631 matchOverlaps(matchA, matchB)。
-inline bool matchOverlaps(const filters::IMatch &matchA, const filters::IMatch &matchB)
+inline bool matchOverlaps(const foundation::filters::IMatch &matchA, const foundation::filters::IMatch &matchB)
 {
     if (matchA.end < matchB.start)
         return false; // A 在 B 之前结束
@@ -259,14 +260,15 @@ inline bool matchOverlaps(const filters::IMatch &matchA, const filters::IMatch &
 }
 
 // 对位 fuzzyScorer.ts:601 normalizeMatches(matches)：按 start 排序并合并重叠区间。
-inline std::vector<filters::IMatch> normalizeMatches(std::vector<filters::IMatch> matches)
+inline std::vector<foundation::filters::IMatch> normalizeMatches(std::vector<foundation::filters::IMatch> matches)
 {
-    std::sort(matches.begin(), matches.end(),
-              [](const filters::IMatch &a, const filters::IMatch &b) { return a.start - b.start; });
+    std::sort(
+        matches.begin(), matches.end(),
+        [](const foundation::filters::IMatch &a, const foundation::filters::IMatch &b) { return a.start - b.start; });
 
-    std::vector<filters::IMatch> normalizedMatches;
-    std::optional<filters::IMatch> currentMatch;
-    for (const filters::IMatch &match : matches)
+    std::vector<foundation::filters::IMatch> normalizedMatches;
+    std::optional<foundation::filters::IMatch> currentMatch;
+    for (const foundation::filters::IMatch &match : matches)
     {
         if (!currentMatch || !matchOverlaps(*currentMatch, match))
         {
@@ -287,8 +289,8 @@ inline std::vector<filters::IMatch> normalizeMatches(std::vector<filters::IMatch
 // 对位 fuzzyScorer.ts:287 FuzzyScore2：`[score, IMatch[]]`，score 为 undefined 表示不匹配。
 struct FuzzyScore2
 {
-    std::optional<int> score;             // 对位 :287 score?: number
-    std::vector<filters::IMatch> matches; // 对位 :287 IMatch[]
+    std::optional<int> score;                         // 对位 :287 score?: number
+    std::vector<foundation::filters::IMatch> matches; // 对位 :287 IMatch[]
 };
 
 // 对位 fuzzyScorer.ts:289 NO_SCORE2。
@@ -298,14 +300,14 @@ inline const FuzzyScore2 NO_SCORE2{};
 inline FuzzyScore2 doScoreFuzzy2Single(const QString &target, const IPreparedQueryPiece &query, int patternStart,
                                        int wordStart)
 {
-    static const filters::FuzzyScoreOptions options{true,
-                                                    true}; // 对位 {firstMatchCanBeWeak: true, boostFullMatch: true}
-    const std::optional<filters::FuzzyScore> score = filters::fuzzyScore(
+    static const foundation::filters::FuzzyScoreOptions options{
+        true, true}; // 对位 {firstMatchCanBeWeak: true, boostFullMatch: true}
+    const std::optional<foundation::filters::FuzzyScore> score = foundation::filters::fuzzyScore(
         query.normalized, query.normalizedLowercase, patternStart, target, target.toLower(), wordStart, options);
     if (!score)
         return NO_SCORE2;
 
-    return FuzzyScore2{(*score)[0], filters::createMatches(&*score)};
+    return FuzzyScore2{(*score)[0], foundation::filters::createMatches(&*score)};
 }
 
 // 对位 fuzzyScorer.ts:303 doScoreFuzzy2Multiple：任一片段不匹配即整体不匹配。
@@ -313,7 +315,7 @@ inline FuzzyScore2 doScoreFuzzy2Multiple(const QString &target, const std::vecto
                                          int patternStart, int wordStart)
 {
     int totalScore = 0;
-    std::vector<filters::IMatch> totalMatches;
+    std::vector<foundation::filters::IMatch> totalMatches;
 
     for (const IPreparedQueryPiece &queryPiece : query)
     {
@@ -359,8 +361,8 @@ inline IItemScore doScoreItemFuzzySingle(const QString &label, const std::option
         if (labelScore != -1)
         {
             // label 前缀命中给更高的基础分，让输入文件名时优先命中文件而非路径中间段
-            const std::optional<std::vector<filters::IMatch>> labelPrefixMatch =
-                filters::matchesPrefix(query.normalized, label);
+            const std::optional<std::vector<foundation::filters::IMatch>> labelPrefixMatch =
+                foundation::filters::matchesPrefix(query.normalized, label);
             int baseScore = 0;
             if (labelPrefixMatch && !labelPrefixMatch->empty())
             {
@@ -413,12 +415,12 @@ inline IItemScore doScoreItemFuzzySingle(const QString &label, const std::option
             for (const int pos : labelDescriptionPositions)
                 offsets.push_back(pos);
 
-            const std::vector<filters::IMatch> labelDescriptionMatches = createMatches(offsets);
-            std::vector<filters::IMatch> labelMatch;
-            std::vector<filters::IMatch> descriptionMatch;
+            const std::vector<foundation::filters::IMatch> labelDescriptionMatches = createMatches(offsets);
+            std::vector<foundation::filters::IMatch> labelMatch;
+            std::vector<foundation::filters::IMatch> descriptionMatch;
 
             // 把合并区间按 descriptionPrefixLength 拆回 label 与 description
-            for (const filters::IMatch &h : labelDescriptionMatches)
+            for (const foundation::filters::IMatch &h : labelDescriptionMatches)
             {
                 if (h.start < descriptionPrefixLength && h.end > descriptionPrefixLength)
                 {
@@ -453,8 +455,8 @@ inline IItemScore doScoreItemFuzzyMultiple(const QString &label, const std::opti
                                            bool allowNonContiguousMatches)
 {
     int totalScore = 0;
-    std::vector<filters::IMatch> totalLabelMatches;
-    std::vector<filters::IMatch> totalDescriptionMatches;
+    std::vector<foundation::filters::IMatch> totalLabelMatches;
+    std::vector<foundation::filters::IMatch> totalDescriptionMatches;
 
     for (const IPreparedQueryPiece &queryPiece : query)
     {
@@ -492,9 +494,10 @@ inline IItemScore doScoreItemFuzzy(const QString &label, const std::optional<QSt
     {
         IItemScore result;
         result.score = PATH_IDENTITY_SCORE;
-        result.labelMatch = std::vector<filters::IMatch>{{0, label.size()}};
+        result.labelMatch = std::vector<foundation::filters::IMatch>{{0, static_cast<int>(label.size())}};
         if (description)
-            result.descriptionMatch = std::vector<filters::IMatch>{{0, description->size()}};
+            result.descriptionMatch =
+                std::vector<foundation::filters::IMatch>{{0, static_cast<int>(description->size())}};
         return result;
     }
 
@@ -535,8 +538,8 @@ IItemScore scoreItemFuzzy(const T &item, const IPreparedQuery &query, bool allow
 }
 
 // 对位 fuzzyScorer.ts:745 compareByMatchLength。
-inline int compareByMatchLength(const std::optional<std::vector<filters::IMatch>> &matchesA,
-                                const std::optional<std::vector<filters::IMatch>> &matchesB)
+inline int compareByMatchLength(const std::optional<std::vector<foundation::filters::IMatch>> &matchesA,
+                                const std::optional<std::vector<foundation::filters::IMatch>> &matchesB)
 {
     const bool aEmpty = !matchesA || matchesA->empty();
     const bool bEmpty = !matchesB || matchesB->empty();

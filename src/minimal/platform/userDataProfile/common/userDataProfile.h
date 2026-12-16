@@ -9,6 +9,7 @@
 #include "base/common/uri.h"
 
 #include <QHash>
+#include <QMap>
 #include <QList>
 #include <QString>
 #include <QVariant>
@@ -71,7 +72,7 @@ struct IParsedUserDataProfileTemplate
     QString name;
     std::optional<QString> icon;
     std::optional<ISettingsDictionary> settings;
-    QVariant globalState; // IStringDictionary<string>
+    QMap<QString, QString> globalState; // 基准 types.ts IStringDictionary<string>
 };
 
 // userDataProfile.ts:109 ISystemProfileTemplate extends IParsedUserDataProfileTemplate。
@@ -136,8 +137,8 @@ struct StoredUserDataProfile
 // userDataProfile.ts:227 StoredProfileAssociations。
 struct StoredProfileAssociations
 {
-    QVariant workspaces;   // IStringDictionary<string>
-    QVariant emptyWindows; // IStringDictionary<string>
+    QMap<QString, QString> workspaces;   // 基准 types.ts IStringDictionary<string>
+    QMap<QString, QString> emptyWindows; // 基准 types.ts IStringDictionary<string>
 };
 
 // userDataProfile.ts:138 IUserDataProfilesService（轻量方法面）。

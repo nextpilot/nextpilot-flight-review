@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include "base/common/uri.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/log/common/fileLog.h"
 #include "base/common/lifecycle.h"
@@ -8,6 +9,7 @@
 #include <QVector>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -32,6 +34,28 @@ enum class LogLevel
     Info,
     Warning,
     Error,
+};
+
+// 对位 VSCode `LoggerGroup`（vs/platform/log/common/log.ts:228）：logger 分组描述。
+// 基准为 type 别名，两个只读字段；id / name。
+struct LoggerGroup
+{
+    QString id;
+    QString name;
+};
+
+// 对位 VSCode `ILoggerResource`（vs/platform/log/common/log.ts:285）：已注册 logger
+// 的描述面。字段与基准逐名对位（resource / id 必填，其余可选）。
+struct ILoggerResource
+{
+    foundation::URI resource;
+    QString id;
+    std::optional<QString> name;
+    std::optional<LogLevel> logLevel;
+    std::optional<bool> hidden;
+    std::optional<QString> when;
+    std::optional<QString> extensionId;
+    std::optional<LoggerGroup> group;
 };
 
 // 级别字符串 ↔ 枚举：Message.level 沿用字符串（视图着色），门面方法按枚举记录。

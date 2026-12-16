@@ -9,16 +9,23 @@
 //   - TS `?:` 可选字段 -> std::optional<T>
 //   - TS `readonly` -> 语义标记（字段保留可赋值，供聚合初始化/反序列化）
 //   - TS `URI` -> foundation::URI；`UriComponents` -> foundation::UriComponents
-//   - TS `Promise`/`Event`/复杂外部对象（IConfigurationService、NativeParsedArgs、
-//     ISandboxConfiguration、IPartsSplash、ILoggerResource、PerformanceMark、
-//     PolicyDefinition/Value、IWorkspaceIdentifier、IUserDataProfile、VSBuffer）
-//     -> void* / QVariant 承载字段位置，字段名保持基准并注明。
+//   - 本仓已有真类型的字段一律用真类型：VSBuffer、IPartsSplash、PerformanceMark、
+//     ILoggerResource、LogLevel、IWorkspaceIdentifier / ISingleFolderWorkspaceIdentifier，
+//     NativeParsedArgs 按基准以继承承载；
+//   - 仅基准的内联对象字面量类型（profiles、policiesData）与跨子树未搬类型
+//     （ISandboxConfiguration，vs/base/parts/sandbox）用 QVariant / void* 占位，并逐处注明。
 //
 // 依赖方向：editor.h include 本文件（取 IPoint/IRectangle），故本文件不反向
 // include editor.h；IPath<T> 的默认参数 IEditorOptions 用 editor:: 前置声明承载。
 
+#include "base/common/buffer.h"
+#include "base/common/performance.h"
 #include "base/common/uri.h"
+#include "platform/environment/common/argv.h"
 #include "platform/files/common/files.h"
+#include "platform/log/common/logService.h"
+#include "platform/userDataProfile/common/userDataProfile.h"
+#include "platform/workspace/common/workspace.h"
 
 #include <QList>
 #include <QMap>
@@ -27,8 +34,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace nextpilot::plotscope::window {
 
@@ -103,7 +112,11 @@ struct IOpenedWindow
 // ---- window.ts:93 IOpenedMainWindow ---------------------------------------
 struct IOpenedMainWindow : IOpenedWindow
 {
-    std::optional<QVariant> workspace; // IAnyWorkspaceIdentifier（跨子树对象，QVariant 承载）
+    // 基准 window.ts:93 IAnyWorkspaceIdentifier = IWorkspaceIdentifier | ISingleFolderWorkspaceIdentifier | IEmptyWorkspaceIdentifier；
+    // 本字段基准原文为两选一，故用两种标识类型的 variant 承载。
+    std::optional<std::variant<::nextpilot::plotscope::workspace::IWorkspaceIdentifier,
+                               ::nextpilot::plotscope::workspace::ISingleFolderWorkspaceIdentifier>>
+        workspace;
     bool dirty = false;
     std::optional<foundation::URI> iconPath;
 };
@@ -307,7 +320,8 @@ template <class T = editor::IEditorOptions>
 struct IPath : IPathData<T>
 // clang-format on
 {
-    std::optional<foundation::URI> runtimeFileUri; // IPath.fileUri?: URI（覆盖 IPathData 的 UriComponents）
+    // 基准 IPath 覆盖 IPathData::fileUri（UriComponents → URI）：C++ 以同名字段遮蔽基类字段承载。
+    std::optional<foundation::URI> fileUri;
 };
 
 // ---- window.ts:544 IPathsToWaitFor / :549 IPathsToWaitForData -------------
@@ -318,8 +332,9 @@ struct IPathsToWaitForData
 };
 struct IPathsToWaitFor : IPathsToWaitForData
 {
-    QList<IPath<>> runtimePaths;              // IPathsToWaitFor.paths: IPath[]（覆盖 Data 的 IPathData[]）
-    foundation::URI runtimeWaitMarkerFileUri; // waitMarkerFileUri: URI
+    // 基准覆盖 IPathsToWaitForData 的两个字段：paths 收窄为 IPath[]、waitMarkerFileUri 收窄为 URI。
+    QList<IPath<>> paths;
+    foundation::URI waitMarkerFileUri;
 };
 
 // ---- window.ts:554 IOpenFileRequest ---------------------------------------
@@ -384,33 +399,40 @@ struct IWindowFolderLocation
 };
 
 // ---- window.ts:613 INativeWindowConfiguration -----------------------------
-// extends IWindowConfiguration, NativeParsedArgs, ISandboxConfiguration。
-// NativeParsedArgs / ISandboxConfiguration / VSBuffer / ILoggerResource /
-// PerformanceMark / PolicyDefinition/Value / IWorkspaceIdentifier /
-// IUserDataProfile 均为跨子树复杂对象，用 void*/QVariant 承载字段位置，字段名保持基准。
-struct INativeWindowConfiguration : IWindowConfiguration
+// extends IWindowConfiguration, NativeParsedArgs, ISandboxConfiguration：
+// IWindowConfiguration 与 NativeParsedArgs 按基准以真继承承载；ISandboxConfiguration 属
+// vs/base/parts/sandbox（跨子树未搬），按承载差异保留字段位并注明。
+struct INativeWindowConfiguration : IWindowConfiguration, environment::NativeParsedArgs
 {
-    void *nativeParsedArgs = nullptr;     // NativeParsedArgs（argv.h）
-    void *sandboxConfiguration = nullptr; // ISandboxConfiguration
+    // 基准 window.ts:613 以 extends ISandboxConfiguration 承载，该契约在
+    // base/parts/sandbox/common/sandboxTypes.ts:21（未搬入本仓），故保留字段位。
+    void *sandboxConfiguration = nullptr;
     int mainPid = 0;
-    std::optional<QVariant> handle; // VSBuffer
+    std::optional<base::VSBuffer> handle;
     QString machineId;
     QString sqmId;
     QString devDeviceId;
     bool isPortable = false;
     QString execPath;
     std::optional<QString> backupPath;
-    QVariant profiles; // { home; all: UriDto<IUserDataProfile>[]; profile }
+    // 基准 window.ts:622 为内联匿名对象 { home: UriComponents; all: readonly UriDto<IUserDataProfile>[];
+    // profile: UriDto<IUserDataProfile> }，基准无具名类型，按仓内约定用 std::tuple 保留字段类型。
+    std::tuple<foundation::UriComponents, std::vector<foundation::UriDto<storage::IUserDataProfile>::type>,
+               foundation::UriDto<storage::IUserDataProfile>::type>
+        profiles;
     QString homeDir;
     QString tmpDir;
     QString userDataDir;
-    std::optional<QVariant> partsSplash; // IPartsSplash
-    std::optional<QVariant> workspace;   // IWorkspaceIdentifier | ISingleFolderWorkspaceIdentifier
+    // IPartsSplash 位于 platform/theme/common，该头拉入 Qt Gui（QColor/QIcon）；window.h 被只链 Qt Core 的目标包含，故按承载差异用 QVariant 占位。
+    std::optional<QVariant> partsSplash;
+    std::optional<std::variant<::nextpilot::plotscope::workspace::ISingleFolderWorkspaceIdentifier,
+                               ::nextpilot::plotscope::workspace::IWorkspaceIdentifier>>
+        workspace;
     std::optional<IWindowFolderLocation> folderLocation;
-    std::optional<QString> folderLocationMissing; // { readonly label: string }
+    std::optional<QString> folderLocationMissing; // 基准 window.ts:641 内联 { readonly label: string }
     std::optional<bool> isInitialStartup;
-    int logLevel = 0;        // LogLevel
-    QList<QVariant> loggers; // UriDto<ILoggerResource>[]
+    ::nextpilot::plotscope::log::LogLevel logLevel = ::nextpilot::plotscope::log::LogLevel::Off;
+    std::vector<foundation::UriDto<::nextpilot::plotscope::log::ILoggerResource>::type> loggers;
     std::optional<bool> fullscreen;
     std::optional<bool> maximized;
     std::optional<bool> accessibilitySupport;
@@ -418,10 +440,12 @@ struct INativeWindowConfiguration : IWindowConfiguration
     std::optional<bool> autoDetectHighContrast;
     std::optional<bool> autoDetectColorScheme;
     std::optional<bool> isCustomZoomLevel;
-    QList<QVariant> perfMarks; // PerformanceMark[]
+    std::vector<base::PerformanceMark> perfMarks;
     std::optional<IPathsToWaitFor> filesToWait;
     IOSConfiguration os;
-    QVariant policiesData; // IStringDictionary<{ definition; value }>
+    // 基准 window.ts:664 IStringDictionary<{ definition: PolicyDefinition; value: PolicyValue }>；
+    // PolicyDefinition 位于 platform/policy/common/policy.ts:24（未搬入本仓）。
+    QVariant policiesData;
     std::optional<bool> isSessionsWindow;
 };
 
