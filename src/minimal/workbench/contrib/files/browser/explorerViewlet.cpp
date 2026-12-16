@@ -1,10 +1,10 @@
 #include "platform/notification/common/notification.h"
 #include "explorerViewlet.h"
 #include "explorerFileContrib.h"
-#include "files.contribution.h"                // files.exclude 默认表决策纯函数（对位 files.contribution.ts）
+#include "files.contribution.h" // files.exclude 默认表决策纯函数（对位 files.contribution.ts）
 #include "platform/files/common/fileService.h" // copyRecursive（对位 fileService.ts copy 的递归语义）
 #include "fileActions.h"                       // 粘贴/拖拽目标裁决与增量命名（对位 fileActions.ts）
-#include "fileActions.contribution.h"          // 键位表纯函数（对位 fileActions.contribution.ts 键位规则）
+#include "fileActions.contribution.h" // 键位表纯函数（对位 fileActions.contribution.ts 键位规则）
 
 #include "workbench.h"
 #include "workbench/services/editor/common/editorService.h"

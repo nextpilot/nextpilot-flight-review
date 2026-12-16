@@ -88,8 +88,8 @@ public:
     }
 
     template <class Fn, class... Args>
-    auto invokeFunction(Fn &&fn, Args &&...args)
-        -> decltype(fn(std::declval<ServicesAccessor &>(), std::declval<Args>()...))
+    auto invokeFunction(Fn &&fn,
+                        Args &&...args) -> decltype(fn(std::declval<ServicesAccessor &>(), std::declval<Args>()...))
     {
         ServicesAccessor a = accessor();
         return fn(a, std::forward<Args>(args)...);

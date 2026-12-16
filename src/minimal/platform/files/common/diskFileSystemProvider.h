@@ -18,10 +18,50 @@
 #include <QVector>
 
 namespace nextpilot::plotscope::files {
-// 对位基准 DiskFileSystemProvider（platform/files/common/diskFileSystemProvider.ts）：
+
+// 对位基准 diskFileSystemProvider.ts:18 IDiskFileSystemProviderOptions：
+// watcher?: { recursive?: IRecursiveWatcherOptions; forceUniversal?: boolean }。
+// 本仓无独立 IRecursiveWatcherOptions（watcher 统一由 QFileSystemWatcher 承载），
+// 保留 forceUniversal 与 recursion 承载位，字段名逐字对齐基准。
+struct IDiskFileSystemProviderOptions
+{
+    struct WatcherOptions
+    {
+        bool recursive = false;      // 对位 watcher.recursive
+        bool forceUniversal = false; // 对位 watcher.forceUniversal
+    };
+    std::optional<WatcherOptions> watcher;
+};
+
+// 对位基准 diskFileSystemProvider.ts:40 AbstractDiskFileSystemProvider extends Disposable
+// implements Pick<IFileSystemProvider,'watch'|'onDidChangeFile'|'onDidWatchError'>。
+// 基类持有 onDidChangeFile/onDidWatchError 两个事件面与 options；watch 由派生类实现
+// （基准为 watchUniversal/watchNonRecursive 两路，本仓具体类用 QFileSystemWatcher 承载）。
+class AbstractDiskFileSystemProvider : public IFileSystemProvider, public base::Disposable
+{
+public:
+    explicit AbstractDiskFileSystemProvider(std::optional<IDiskFileSystemProviderOptions> options = {})
+        : m_options(std::move(options))
+    {
+    }
+
+    // 对位基准 onDidChangeFile（基类 Emitter）
+    foundation::Event<QVector<IFileChange>> onDidChangeFile() const override { return m_onDidChangeFile.event(); }
+
+    // 对位基准 onDidWatchError（基类 Emitter）
+    foundation::Event<QString> onDidWatchError() const override { return m_onDidWatchError.event(); }
+
+protected:
+    // 对位基准 _onDidChangeFile / _onDidWatchError（受保护的 Emitter）
+    mutable foundation::Emitter<QVector<IFileChange>> m_onDidChangeFile;
+    mutable foundation::Emitter<QString> m_onDidWatchError;
+    std::optional<IDiskFileSystemProviderOptions> m_options;
+};
+
+// 对位基准 NodeDiskFileSystemProvider（node/diskFileSystemProvider.ts）：
 // file: scheme 的本地磁盘提供者，QFileInfo/QDir/QFile 承载 stat/readdir/readFile。
 // 让 IFileSystemProvider 契约有真实实现与消费端，而非只有接口空壳。
-class DiskFileSystemProvider final : public IFileSystemProvider
+class DiskFileSystemProvider final : public AbstractDiskFileSystemProvider
 {
 public:
     DiskFileSystemProvider()
@@ -34,8 +74,6 @@ public:
         QObject::connect(&m_watcher, &QFileSystemWatcher::directoryChanged,
                          [this](const QString &path) { onDirectoryChanged(path); });
     }
-
-    foundation::Event<QVector<IFileChange>> onDidChangeFile() const override { return m_emitter.event(); }
 
     // 对位基准 watch(resource, options)：QFileSystemWatcher.addPath 按路径去重，
     // 返回的 disposable 只 removePath 本次路径（对位基准 IDisposable 撤销）。
@@ -82,7 +120,8 @@ public:
         return true;
     }
 
-    bool readFile(const foundation::URI &resource, foundation::CancellationToken &token, QByteArray &out) const override
+    bool readFile(const foundation::URI &resource, foundation::CancellationToken &token, QByteArray &out,
+                  const IFileAtomicReadOptions &) const override
     {
         (void)token; // 本地同步读一次完成，无中途取消点（对位基准 token 可选）
         QFile file(resource.path());
@@ -112,7 +151,7 @@ private:
         IFileChange change;
         change.resource = foundation::URI::file(path);
         change.type = type;
-        m_emitter.fire(QVector<IFileChange>{change});
+        m_onDidChangeFile.fire(QVector<IFileChange>{change});
     }
 
     // 目录变更：对位基准 watcher 的 ADDED/DELETED——用当前文件集合与上次快照比对。
@@ -132,11 +171,10 @@ private:
                 changes.append({foundation::URI::file(path), FileChangeType::Deleted, {}});
         m_dirSnapshot.insert(dirPath, current);
         if (!changes.isEmpty())
-            m_emitter.fire(changes);
+            m_onDidChangeFile.fire(changes);
     }
 
     QFileSystemWatcher m_watcher;
-    foundation::Emitter<QVector<IFileChange>> m_emitter;
     QHash<QString, QSet<QString>> m_dirSnapshot;
 };
 } // namespace nextpilot::plotscope::files

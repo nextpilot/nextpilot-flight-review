@@ -4,7 +4,7 @@
 // 方法名/参数语义对齐基准；Promise<T> → 同步返回、Event<T> → 回调句柄、泛型 T → QJsonValue
 // 均为 C++ vs TS 语言差异（合法例外），功能语义一致。
 
-#include "base/common/lifecycle.h"                               // IDisposable（Event 订阅句柄，语言差异承载）
+#include "base/common/lifecycle.h" // IDisposable（Event 订阅句柄，语言差异承载）
 #include "platform/configuration/common/configurationRegistry.h" // ConfigurationScope / IConfigurationNode（归位基准）
 #include "platform/instantiation/common/instantiation.h"
 
@@ -115,14 +115,14 @@ template <typename T = QJsonValue> struct IInspectValue
 template <typename T = QJsonValue> struct IConfigurationValue
 {
     QString key;
-    bool declared = false;        // 是否仍在某 owner 的 configuration 声明中
-    QString declaredOwner;        // 声明者（未声明为空串）
-    QString scope;                // 声明的 VSCode ConfigurationScope（决定哪些层参与合并）
-    IInspectValue<T> user;        // ConfigurationTarget::User / Application
-    IInspectValue<T> workspace;   // ConfigurationTarget::Workspace
-    IInspectValue<T> document;    // ConfigurationTarget::WorkspaceFolder
-    T defaultValue;               // 声明默认值（未声明 = Undefined）
-    T value;                      // 对位基准 IConfigurationValue.value（合并结果）
+    bool declared = false;      // 是否仍在某 owner 的 configuration 声明中
+    QString declaredOwner;      // 声明者（未声明为空串）
+    QString scope;              // 声明的 VSCode ConfigurationScope（决定哪些层参与合并）
+    IInspectValue<T> user;      // ConfigurationTarget::User / Application
+    IInspectValue<T> workspace; // ConfigurationTarget::Workspace
+    IInspectValue<T> document;  // ConfigurationTarget::WorkspaceFolder
+    T defaultValue;             // 声明默认值（未声明 = Undefined）
+    T value;                    // 对位基准 IConfigurationValue.value（合并结果）
 };
 
 // QJsonValue 具化便利名（对位 std::string = basic_string<char>：模板具化简写，非等效承载者）。

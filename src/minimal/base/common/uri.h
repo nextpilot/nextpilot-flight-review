@@ -9,6 +9,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace nextpilot::plotscope::foundation {
 
 // 对位基准 URI 类（uri.ts:102）：不可变值语义，各段只读。
@@ -104,6 +106,17 @@ private:
     QString m_path;
     QString m_query;
     QString m_fragment;
+};
+
+// 对位基准 uri.ts:426 UriComponents：URI 的可序列化分量形式。
+// 基准 IMarkdownString.baseUri / uris 用 UriComponents 承载，故在此补齐具名契约。
+struct UriComponents
+{
+    QString scheme;
+    std::optional<QString> authority;
+    std::optional<QString> path;
+    std::optional<QString> query;
+    std::optional<QString> fragment;
 };
 
 } // namespace nextpilot::plotscope::foundation
