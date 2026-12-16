@@ -184,9 +184,12 @@ static void testNotification()
     filterSub->dispose();
 
     // prompt：choices → actions（对位基准 prompt），run 回调触发。
+    // choice 用基准具名类型 IPromptChoice 构造（label/run/isSecondary）。
     int chosen = 0;
-    auto pH = ns.prompt(Severity::Warning, QStringLiteral("选择"),
-                        {{QStringLiteral("确定"), [&]() { chosen = 1; }, false, false, {}}});
+    IPromptChoice confirm;
+    confirm.label = QStringLiteral("确定");
+    confirm.run = [&]() { chosen = 1; };
+    auto pH = ns.prompt(Severity::Warning, QStringLiteral("选择"), {confirm});
     CHECK(pH != nullptr);
     const auto &last = ns.model().notifications().last()->data();
     CHECK(last.actions.primary.size() == 1);
@@ -246,8 +249,10 @@ static void testNotification()
         IPromptOptions popts;
         popts.neverShowAgain =
             INeverShowAgainOptions{QStringLiteral("once.id"), false, NeverShowAgainScope::Application};
-        auto ph = persisted.prompt(Severity::Warning, QStringLiteral("p"),
-                                   {{QStringLiteral("Go"), []() {}, false, false, {}}}, popts);
+        IPromptChoice go;
+        go.label = QStringLiteral("Go");
+        go.run = []() {};
+        auto ph = persisted.prompt(Severity::Warning, QStringLiteral("p"), {go}, popts);
         CHECK(ph != nullptr);
         CHECK(notifyCount == 1); // NoOp：未真正显示
     }
