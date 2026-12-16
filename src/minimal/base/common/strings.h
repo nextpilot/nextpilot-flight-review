@@ -6,12 +6,17 @@
 #include "base/common/charCode.h"
 #include "base/common/uint.h"
 
+#include <QMap>
+#include <QRegularExpression>
 #include <QString>
+#include <QStringList>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace nextpilot::plotscope::foundation {
@@ -828,6 +833,661 @@ inline int firstNonWhitespaceIndex(const QString &str)
         }
     }
     return -1;
+}
+
+// 对位基准 strings.ts:11 isFalsyOrWhitespace(str)：空或全空白为真。
+inline bool isFalsyOrWhitespace(const QString &str) { return str.isEmpty() || str.trimmed().isEmpty(); }
+
+// 对位基准 strings.ts:27 format(value, ...args)：把 {n} 替换成第 n 个实参，越界保留原样。
+inline QString format(const QString &value, const QStringList &args)
+{
+    if (args.isEmpty())
+        return value;
+    QString out;
+    out.reserve(value.size());
+    for (int i = 0; i < value.size();)
+    {
+        if (value[i] == QLatin1Char('{'))
+        {
+            const int close = value.indexOf(QLatin1Char('}'), i + 1);
+            if (close > i)
+            {
+                const QString inner = value.mid(i + 1, close - i - 1);
+                bool ok = false;
+                const int idx = inner.toInt(&ok);
+                if (ok && idx >= 0 && idx < args.size())
+                {
+                    out += args.at(idx);
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+        out += value[i];
+        ++i;
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:45 format2(template, values)：把 {name} 替换成 record 里的值。
+inline QString format2(const QString &tpl, const QMap<QString, QString> &values)
+{
+    if (values.isEmpty())
+        return tpl;
+    QString out;
+    out.reserve(tpl.size());
+    for (int i = 0; i < tpl.size();)
+    {
+        if (tpl[i] == QLatin1Char('{'))
+        {
+            const int close = tpl.indexOf(QLatin1Char('}'), i + 1);
+            if (close > i)
+            {
+                const QString key = tpl.mid(i + 1, close - i - 1);
+                auto it = values.constFind(key);
+                if (it != values.constEnd())
+                {
+                    out += *it;
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+        out += tpl[i];
+        ++i;
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:58 htmlAttributeEncodeValue(value)：转义 HTML 属性值。
+inline QString htmlAttributeEncodeValue(const QString &value)
+{
+    QString out;
+    out.reserve(value.size());
+    for (const QChar ch : value)
+    {
+        switch (ch.unicode())
+        {
+            case '<': out += QStringLiteral("&lt;"); break;
+            case '>': out += QStringLiteral("&gt;"); break;
+            case '"': out += QStringLiteral("&quot;"); break;
+            case '\'': out += QStringLiteral("&apos;"); break;
+            case '&': out += QStringLiteral("&amp;"); break;
+            default: out += ch;
+        }
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:75 escape(html)：把 < > & 转成实体。
+inline QString escape(const QString &html)
+{
+    QString out;
+    out.reserve(html.size());
+    for (const QChar ch : html)
+    {
+        switch (ch.unicode())
+        {
+            case '<': out += QStringLiteral("&lt;"); break;
+            case '>': out += QStringLiteral("&gt;"); break;
+            case '&': out += QStringLiteral("&amp;"); break;
+            default: out += ch;
+        }
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:89 escapeRegExpCharacters(value)：给正则元字符加反斜杠。
+inline QString escapeRegExpCharacters(const QString &value)
+{
+    const QString specials = QStringLiteral("\\{}*+?|^$.[]()");
+    QString out;
+    out.reserve(value.size() * 2);
+    for (const QChar ch : value)
+    {
+        if (specials.contains(ch))
+            out += QLatin1Char('\\');
+        out += ch;
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:96 count(value, substr)：子串出现次数。
+inline int count(const QString &value, const QString &substr)
+{
+    if (substr.isEmpty())
+        return 0;
+    int result = 0;
+    int index = value.indexOf(substr);
+    while (index != -1)
+    {
+        ++result;
+        index = value.indexOf(substr, index + substr.size());
+    }
+    return result;
+}
+
+// 对位基准 strings.ts:1407 Ellipsis。
+inline const QString Ellipsis = QString(QChar(0x2026));
+
+// 对位基准 strings.ts:106 truncate(value, maxLength, suffix)。
+inline QString truncate(const QString &value, int maxLength, const QString &suffix = Ellipsis)
+{
+    if (value.size() <= maxLength)
+        return value;
+    return value.left(maxLength) + suffix;
+}
+
+// 对位基准 strings.ts:114 truncateMiddle(value, maxLength, suffix)。
+inline QString truncateMiddle(const QString &value, int maxLength, const QString &suffix = Ellipsis)
+{
+    if (value.size() <= maxLength)
+        return value;
+    int prefixLength = static_cast<int>(std::floor(std::ceil(maxLength / 2.0) - suffix.size() / 2.0));
+    const int suffixLength = static_cast<int>(std::ceil(std::floor(maxLength / 2.0) - suffix.size() / 2.0));
+    int suffixStart = value.size() - suffixLength;
+
+    // 代理对不能被截断在中间：命中时把切点挪到整字边界
+    if (value.size() > prefixLength && isHighSurrogate(value.at(prefixLength - 1).unicode()) &&
+        isLowSurrogate(value.at(prefixLength).unicode()))
+        --prefixLength;
+    if (suffixStart > 0 && suffixStart < value.size() && isHighSurrogate(value.at(suffixStart - 1).unicode()) &&
+        isLowSurrogate(value.at(suffixStart).unicode()))
+        ++suffixStart;
+
+    return value.left(prefixLength) + suffix + value.mid(suffixStart);
+}
+
+// 对位基准 strings.ts:148 ltrim(haystack, needle)：去掉开头连续的 needle。
+inline QString ltrim(const QString &haystack, const QString &needle)
+{
+    if (haystack.isEmpty() || needle.isEmpty())
+        return haystack;
+    int offset = 0;
+    while (haystack.mid(offset).startsWith(needle))
+        offset += needle.size();
+    return haystack.mid(offset);
+}
+
+// 对位基准 strings.ts:173 rtrim(haystack, needle)：去掉结尾连续的 needle。
+inline QString rtrim(const QString &haystack, const QString &needle)
+{
+    if (haystack.isEmpty() || needle.isEmpty())
+        return haystack;
+    int end = haystack.size();
+    while (end >= needle.size() && haystack.left(end).endsWith(needle))
+        end -= needle.size();
+    return haystack.left(end);
+}
+
+// 对位基准 strings.ts:138 trim(haystack, needle = ' ')。
+inline QString trim(const QString &haystack, const QString &needle = QStringLiteral(" "))
+{
+    return rtrim(ltrim(haystack, needle), needle);
+}
+
+// 对位基准 strings.ts:198 convertSimple2RegExpPattern(pattern)：简单通配转正则源串。
+inline QString convertSimple2RegExpPattern(const QString &pattern)
+{
+    QString out;
+    out.reserve(pattern.size());
+    for (const QChar ch : pattern)
+    {
+        if (ch == QLatin1Char('*'))
+        {
+            out += QStringLiteral(".*");
+            continue;
+        }
+        if (QStringLiteral("-\\{}+?|^$.,[]()# ").contains(ch))
+            out += QLatin1Char('\\');
+        out += ch;
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:255 joinStrings(items, separator)：跳过未给/空值后拼接。
+inline QString joinStrings(const QStringList &items, const QString &separator)
+{
+    QStringList kept;
+    for (const QString &item : items)
+        if (!item.isNull())
+            kept.push_back(item);
+    return kept.join(separator);
+}
+
+// 对位基准 strings.ts:263 splitLinesIncludeSeparators(str)：按行切分且保留行尾换行符。
+inline QStringList splitLinesIncludeSeparators(const QString &str)
+{
+    QStringList lines;
+    int start = 0;
+    for (int i = 0; i < str.size(); ++i)
+    {
+        const QChar ch = str.at(i);
+        if (ch == QLatin1Char('\r') || ch == QLatin1Char('\n'))
+        {
+            int end = i + 1;
+            if (ch == QLatin1Char('\r') && end < str.size() && str.at(end) == QLatin1Char('\n'))
+                ++end;
+            lines.push_back(str.mid(start, end - start));
+            start = end;
+            i = end - 1;
+        }
+    }
+    lines.push_back(str.mid(start));
+    return lines;
+}
+
+// 对位基准 strings.ts:298 getLeadingWhitespace(str, start, end)：前导空白。
+inline QString getLeadingWhitespace(const QString &str, int start = 0, int end = -1)
+{
+    const int actualEnd = end < 0 ? str.size() : end;
+    for (int i = start; i < actualEnd; ++i)
+    {
+        const QChar ch = str.at(i);
+        if (ch != QLatin1Char(' ') && ch != QLatin1Char('\t'))
+            return str.mid(start, i - start);
+    }
+    return str.mid(start, actualEnd - start);
+}
+
+// 对位基准 strings.ts:312 lastNonWhitespaceIndex(str, startIndex)。
+inline int lastNonWhitespaceIndex(const QString &str, int startIndex = -2)
+{
+    const int actualStart = startIndex == -2 ? str.size() - 1 : startIndex;
+    for (int i = actualStart; i >= 0; --i)
+    {
+        const QChar ch = str.at(i);
+        if (ch != QLatin1Char(' ') && ch != QLatin1Char('\t'))
+            return i;
+    }
+    return -1;
+}
+
+// 对位基准 strings.ts:322 getIndentationLength(str)：缩进长度。
+inline int getIndentationLength(const QString &str)
+{
+    const int idx = firstNonWhitespaceIndex(str);
+    return idx == -1 ? str.size() : idx;
+}
+
+// 对位基准 strings.ts:351 compare(a, b)：字典序比较。
+inline int compare(const QString &a, const QString &b)
+{
+    const int result = a.compare(b);
+    return result < 0 ? -1 : (result > 0 ? 1 : 0);
+}
+
+// 对位基准 strings.ts:361 compareSubstring(a, b, aStart, aEnd, bStart, bEnd)。
+inline int compareSubstring(const QString &a, const QString &b, int aStart = 0, int aEnd = -1, int bStart = 0,
+                            int bEnd = -1)
+{
+    const int actualAEnd = aEnd < 0 ? a.size() : aEnd;
+    const int actualBEnd = bEnd < 0 ? b.size() : bEnd;
+    for (; aStart < actualAEnd && bStart < actualBEnd; ++aStart, ++bStart)
+    {
+        const ushort codeA = a.at(aStart).unicode();
+        const ushort codeB = b.at(bStart).unicode();
+        if (codeA < codeB)
+            return -1;
+        if (codeA > codeB)
+            return 1;
+    }
+    const int aLen = actualAEnd - aStart;
+    const int bLen = actualBEnd - bStart;
+    if (aLen < bLen)
+        return -1;
+    if (aLen > bLen)
+        return 1;
+    return 0;
+}
+
+// 对位基准 strings.ts:435-445 ASCII 字符类判定。
+inline bool isAsciiDigit(int code) { return code >= '0' && code <= '9'; }
+inline bool isLowerAsciiLetter(int code) { return code >= 'a' && code <= 'z'; }
+inline bool isUpperAsciiLetter(int code) { return code >= 'A' && code <= 'Z'; }
+
+// 对位基准 strings.ts:385 compareSubstringIgnoreCase。
+inline int compareSubstringIgnoreCase(const QString &a, const QString &b, int aStart = 0, int aEnd = -1, int bStart = 0,
+                                      int bEnd = -1)
+{
+    const int actualAEnd = aEnd < 0 ? a.size() : aEnd;
+    const int actualBEnd = bEnd < 0 ? b.size() : bEnd;
+    for (; aStart < actualAEnd && bStart < actualBEnd; ++aStart, ++bStart)
+    {
+        int codeA = a.at(aStart).unicode();
+        int codeB = b.at(bStart).unicode();
+        if (codeA == codeB)
+            continue;
+        if (codeA >= 128 || codeB >= 128)
+            return compare(a.mid(aStart, actualAEnd - aStart).toLower(), b.mid(bStart, actualBEnd - bStart).toLower());
+        if (isLowerAsciiLetter(codeA))
+            codeA -= 32;
+        if (isLowerAsciiLetter(codeB))
+            codeB -= 32;
+        const int diff = codeA - codeB;
+        if (diff == 0)
+            continue;
+        return diff;
+    }
+    const int aLen = actualAEnd - aStart;
+    const int bLen = actualBEnd - bStart;
+    if (aLen < bLen)
+        return -1;
+    if (aLen > bLen)
+        return 1;
+    return 0;
+}
+
+// 对位基准 strings.ts:381 compareIgnoreCase(a, b)。
+inline int compareIgnoreCase(const QString &a, const QString &b)
+{
+    return compareSubstringIgnoreCase(a, b, 0, a.size(), 0, b.size());
+}
+
+// 对位基准 strings.ts:447 equalsIgnoreCase(a, b)。
+inline bool equalsIgnoreCase(const QString &a, const QString &b)
+{
+    return a.size() == b.size() && compareSubstringIgnoreCase(a, b) == 0;
+}
+
+// 对位基准 strings.ts:451 equals(a, b, ignoreCase)。
+inline bool equals(const QString &a, const QString &b, bool ignoreCase = false)
+{
+    return a == b || (ignoreCase && equalsIgnoreCase(a, b));
+}
+
+// 对位基准 strings.ts:455 startsWithIgnoreCase / :460 endsWithIgnoreCase。
+inline bool startsWithIgnoreCase(const QString &str, const QString &candidate)
+{
+    const int len = candidate.size();
+    return len <= str.size() && compareSubstringIgnoreCase(str, candidate, 0, len) == 0;
+}
+
+inline bool endsWithIgnoreCase(const QString &str, const QString &candidate)
+{
+    const int len = str.size();
+    const int start = len - candidate.size();
+    return start >= 0 && compareSubstringIgnoreCase(str, candidate, start, len) == 0;
+}
+
+// 对位基准 strings.ts:644-671 字素长度与字符计数（本仓字素迭代承载为 GraphemeIterator）。
+inline int nextCharLength(const QString &str, int initialOffset)
+{
+    GraphemeIterator iterator(str.toStdU16String(), initialOffset);
+    return iterator.nextGraphemeLength();
+}
+
+inline int prevCharLength(const QString &str, int initialOffset)
+{
+    GraphemeIterator iterator(str.toStdU16String(), initialOffset);
+    return iterator.prevGraphemeLength();
+}
+
+// 对位基准 strings.ts:654 getCharContainingOffset(str, offset)：返回包含该偏移的字符区间。
+inline std::pair<int, int> getCharContainingOffset(const QString &str, int offset)
+{
+    if (offset > 0 && offset < str.size() && isLowSurrogate(str.at(offset).unicode()))
+        --offset;
+    const int endOffset = offset + nextCharLength(str, offset);
+    const int startOffset = endOffset - prevCharLength(str, endOffset);
+    return {startOffset, endOffset};
+}
+
+// 对位基准 strings.ts:663 charCount(str)：字素数。
+inline int charCount(const QString &str)
+{
+    const std::u16string units = str.toStdU16String();
+    GraphemeIterator iterator(units, 0);
+    int length = 0;
+    while (!iterator.eol())
+    {
+        ++length;
+        iterator.nextGraphemeLength();
+    }
+    return length;
+}
+
+// 对位基准 strings.ts:683 containsRTL(str)：含 RTL 字符区段。
+inline bool containsRTL(const QString &str)
+{
+    static const QRegularExpression re(QStringLiteral(
+        "[\\x{05BE}\\x{05C0}\\x{05C3}\\x{05C6}\\x{05D0}-\\x{05F4}\\x{0608}\\x{060B}\\x{060D}\\x{061B}-\\x{064A}"
+        "\\x{066D}-\\x{066F}\\x{0671}-\\x{06D5}\\x{06E5}\\x{06E6}\\x{06EE}\\x{06EF}\\x{06FA}-\\x{0710}"
+        "\\x{0712}-\\x{072F}\\x{074D}-\\x{07A5}\\x{07B1}\\x{07EA}\\x{07F4}\\x{07F5}\\x{07FA}\\x{07FE}-\\x{0815}"
+        "\\x{081A}\\x{0824}\\x{0828}\\x{0830}-\\x{0858}\\x{085E}-\\x{088E}\\x{08A0}-\\x{08C9}\\x{200F}\\x{FB1D}"
+        "\\x{FB1F}-\\x{FB28}\\x{FB2A}-\\x{FD3D}\\x{FD50}-\\x{FDC7}\\x{FDF0}-\\x{FDFC}\\x{FE70}-\\x{FEFC}]"));
+    return re.match(str).hasMatch();
+}
+
+// 对位基准 strings.ts:695 isBasicASCII(str)：仅含 32-126 与 \n \r \t。
+inline bool isBasicASCII(const QString &str)
+{
+    for (const QChar ch : str)
+    {
+        const ushort code = ch.unicode();
+        if (code == '\t' || code == '\n' || code == '\r')
+            continue;
+        if (code < 0x20 || code > 0x7E)
+            return false;
+    }
+    return true;
+}
+
+// 对位基准 strings.ts:699 UNUSUAL_LINE_TERMINATORS。
+inline const QRegularExpression UNUSUAL_LINE_TERMINATORS(QStringLiteral("[\\x{2028}\\x{2029}]"));
+
+// 对位基准 strings.ts:703 containsUnusualLineTerminators(str)。
+inline bool containsUnusualLineTerminators(const QString &str)
+{
+    return UNUSUAL_LINE_TERMINATORS.match(str).hasMatch();
+}
+
+// 对位基准 strings.ts:713 escapeControlAndFormatCharacters(str)：
+// 把控制/格式/行分隔/段分隔字符替换成可见的 \u{…}。
+inline QString escapeControlAndFormatCharacters(const QString &str)
+{
+    QString out;
+    out.reserve(str.size());
+    for (const QChar ch : str)
+    {
+        const ushort code = ch.unicode();
+        const QChar::Category category = QChar::category(ch);
+        const bool controlOrFormat = category == QChar::Other_Control || category == QChar::Other_Format;
+        const bool separator = code == 0x2028 || code == 0x2029;
+        if (controlOrFormat || separator)
+            out += QStringLiteral("\\u{") + QString::number(code, 16) + QLatin1Char('}');
+        else
+            out += ch;
+    }
+    return out;
+}
+
+// 对位基准 strings.ts:784 lcut(text, n, prefix)。
+inline QString lcut(const QString &text, int n, const QString &prefix = {})
+{
+    const QString trimmed = text.trimmed().isEmpty() ? QString() : QString(text).remove(QRegularExpression("^\\s+"));
+    if (trimmed.size() < n)
+        return trimmed;
+    // 词边界位置取断裂点：从末尾往前找满足"剩余长度 ≥ n"的边界
+    int i = 0;
+    const QRegularExpression boundary(QStringLiteral("\\b"));
+    QRegularExpressionMatchIterator it = boundary.globalMatch(trimmed);
+    while (it.hasNext())
+    {
+        const QRegularExpressionMatch m = it.next();
+        if (trimmed.size() - m.capturedEnd() < n)
+            break;
+        i = m.capturedEnd();
+    }
+    if (i == 0)
+        return trimmed;
+    return prefix + QString(trimmed.mid(i)).remove(QRegularExpression("^\\s+"));
+}
+
+// 对位基准 strings.ts:814 rcut(text, n, suffix)。
+inline QString rcut(const QString &text, int n, const QString &suffix = {})
+{
+    QString trimmed = text;
+    while (trimmed.size() > 0 && trimmed.at(trimmed.size() - 1).isSpace())
+        trimmed.chop(1);
+    if (trimmed.size() <= n)
+        return trimmed;
+    int lastGoodBreak = 0;
+    bool foundBoundaryAfterN = false;
+    const QRegularExpression boundary(QStringLiteral("\\b"));
+    QRegularExpressionMatchIterator it = boundary.globalMatch(trimmed);
+    while (it.hasNext())
+    {
+        const QRegularExpressionMatch m = it.next();
+        if (m.capturedEnd() > n)
+        {
+            foundBoundaryAfterN = true;
+            break;
+        }
+        lastGoodBreak = m.capturedEnd();
+    }
+    if (!foundBoundaryAfterN)
+        return trimmed;
+    if (lastGoodBreak == 0)
+        return suffix;
+    QString result = trimmed.left(lastGoodBreak);
+    while (result.size() > 0 && result.at(result.size() - 1).isSpace())
+        result.chop(1);
+    if (result.size() < lastGoodBreak / 2)
+        return trimmed;
+    return result + suffix;
+}
+
+// 对位基准 strings.ts:891 removeAnsiEscapeCodes(str)：剥掉 CSI/OSC/ESC 控制序列。
+inline QString removeAnsiEscapeCodes(const QString &str)
+{
+    static const QRegularExpression controlSequences(
+        QStringLiteral("(?:\\x1b\\[|\\x9b)[=?>!]?[\\d;:]*[\"$#'* ]?[a-zA-Z@^`{}|~]"
+                       "|(?:\\x1b\\]|\\x9d).*?(?:\\x1b\\\\|\\x07|\\x9c)"
+                       "|\\x1b(?:[ #%()*+\\-./]?[a-zA-Z0-9|}~@])"));
+    QString result = str;
+    return result.remove(controlSequences);
+}
+
+// 对位基准 strings.ts:909 removeAnsiEscapeCodesFromPrompt(str)：
+// 先剥控制序列，再删掉 shell 提示符里的 \[ … \] 非打印段。
+inline QString removeAnsiEscapeCodesFromPrompt(const QString &str)
+{
+    QString result = removeAnsiEscapeCodes(str);
+    static const QRegularExpression promptNonPrintable(QStringLiteral("\\\\\\[.*?\\\\\\]"));
+    return result.remove(promptNonPrintable);
+}
+
+// 对位基准 strings.ts:930 fuzzyContains(target, query)：query 各字符按序散落在 target 内即命中。
+inline bool fuzzyContains(const QString &target, const QString &query)
+{
+    if (target.isEmpty() || query.isEmpty())
+        return false;
+    if (target.size() < query.size())
+        return false;
+    const QString targetLower = target.toLower();
+    const QString queryLower = query.toLower();
+    int lastIndex = -1;
+    for (const QChar ch : queryLower)
+    {
+        const int index = targetLower.indexOf(ch, lastIndex + 1);
+        if (index < 0)
+            return false;
+        lastIndex = index;
+    }
+    return true;
+}
+
+// 对位基准 strings.ts:960 containsUppercaseCharacter(target, ignoreEscapedChars)。
+inline bool containsUppercaseCharacter(const QString &target, bool ignoreEscapedChars = false)
+{
+    if (target.isEmpty())
+        return false;
+    QString value = target;
+    if (ignoreEscapedChars)
+        value.remove(QRegularExpression(QStringLiteral("\\\\.{1}")));
+    return value.toLower() != value;
+}
+
+// 对位基准 strings.ts:972 uppercaseFirstLetter(str)。
+inline QString uppercaseFirstLetter(const QString &str)
+{
+    if (str.isEmpty())
+        return str;
+    return QString(str.at(0).toUpper()) + str.mid(1);
+}
+
+// 对位基准 strings.ts:976 getNLines(str, n = 1)：取前 n 行（不含第 n 行末尾换行）。
+inline QString getNLines(const QString &str, int n = 1)
+{
+    if (n == 0)
+        return {};
+    int idx = -1;
+    do
+    {
+        idx = str.indexOf(QLatin1Char('\n'), idx + 1);
+        --n;
+    } while (n > 0 && idx >= 0);
+    if (idx == -1)
+        return str;
+    if (idx > 0 && str.at(idx - 1) == QLatin1Char('\r'))
+        --idx;
+    return str.left(idx);
+}
+
+// 对位基准 strings.ts:1001 singleLetterHash(n)：'a'-'z'、'A'-'Z' 循环取字母。
+inline QString singleLetterHash(int n)
+{
+    const int lettersCnt = 'Z' - 'A' + 1;
+    n = n % (2 * lettersCnt);
+    if (n < 0)
+        n += 2 * lettersCnt;
+    if (n < lettersCnt)
+        return QString(QChar('a' + n));
+    return QString(QChar('A' + n - lettersCnt));
+}
+
+// 对位基准 strings.ts:1254 noBreakWhitespace。
+inline const QString noBreakWhitespace = QString(QChar(0xA0));
+
+// 对位基准 strings.ts:1181 getLeftDeleteOffset(offset, str)：按字素/emoji 规则算左删后的偏移。
+inline int getLeftDeleteOffset(int offset, const QString &str)
+{
+    if (offset == 0)
+        return 0;
+    // emoji 修饰符（肤色）、变体选择符与键帽：连同基底一并删掉
+    int end = offset;
+    bool sawModifier = false;
+    while (end > 0)
+    {
+        const int prevLen = prevCharLength(str, end);
+        const unsigned int codePoint = getPrevCodePoint(str.toStdU16String(), end);
+        const bool isModifier =
+            (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF) || codePoint == 0xFE0F || codePoint == 0x20E3;
+        if (!isModifier)
+        {
+            if (sawModifier)
+            {
+                // 修饰符之前必须是可作基底的 emoji，否则不算一次 emoji 删除
+                if (!isEmojiImprecise(codePoint))
+                    return offset - prevCharLength(str, offset);
+            }
+            end -= prevLen;
+            break;
+        }
+        sawModifier = true;
+        end -= prevLen;
+        if (end == 0)
+            return offset - prevCharLength(str, offset);
+    }
+    return end;
+}
+
+// 对位基准 strings.ts:1432 multibyteAwareBtoa(str)：多字节安全的 base64 编码。
+inline QString multibyteAwareBtoa(const QString &str)
+{
+    const QByteArray utf16(reinterpret_cast<const char *>(str.utf16()), str.size() * 2);
+    return QString::fromLatin1(utf16.toBase64());
 }
 
 } // namespace strings
