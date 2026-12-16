@@ -20,7 +20,6 @@
  *   - configure {"topics":"/speed"} 只出一张表
  */
 
-
 namespace
 {
 struct BatchView

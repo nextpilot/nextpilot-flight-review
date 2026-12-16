@@ -20,7 +20,6 @@
  *   - ##DZ 压缩块（含转置还原）能出数据，行数与 ##DT 原文一致
  */
 
-
 namespace
 {
 struct BatchView
