@@ -1,68 +1,87 @@
 #pragma once
 
-// editorNavigationQuickAccess.h —— 对位 VSCode
-// `editor/contrib/quickAccess/browser/editorNavigationQuickAccess.ts`（1.148.0）。
-//
-// 基准出处：IQuickAccessTextEditorContext（:30）、IEditorNavigationQuickAccessOptions
-// （:40）、AbstractEditorNavigationQuickAccessProvider（:50 abstract provideWithoutTextEditor/
-// :82 doProvide/:138 provideWithTextEditor abstract、:160 canAcceptInBackground、:193
-// addDecorations/clearDecorations、:206 'quick-access-range-highlight' 装饰）。
-//
-// 载体差异（登记）：
-//   1. IQuickPick picker（workbench quickinput，ps_workbench_browser）不可反向依赖——
-//      本文件为纯逻辑承载：provideFromEditor(query) 直接产候选 + accept 语义；
-//      picker 呈现与事件接线 → workbench 同构承载（workbench.cpp
-//      m_gotoProvider/m_symbolsProvider/m_commandsProvider 注册 ':' '@' '>' 三面，
-//      与基准 workbench/contrib/codeEditor 的 provider 注册面语义一致）。
-//   2. 'quick-access-range-highlight' 装饰（:206-220 ModelDecorationOptions）不承载
-//      （本仓编辑器无 decoration 收集面）——高亮语义收敛为 reveal + 临时选区。
+// 对位 VSCode src/vs/editor/contrib/quickAccess/browser/editorNavigationQuickAccess.ts
+// （1.148.0）。基类负责 picker 配置（关标签/描述/详情匹配与按标签排序）、按活动编辑器
+// 重建候选、跳转定位与视口快照恢复；子类只回答"有哪些候选"。
+//   IEditorNavigationQuickAccessOptions          → :24
+//   IQuickAccessTextEditorContext                → :34
+//   AbstractEditorNavigationQuickAccessProvider  → :50（provide :56、doProvide :88、
+//   canProvideWithTextEditor :112、provideWithTextEditor :118、provideWithoutTextEditor :126、
+//   gotoLocation :128、getModel :140、onDidActiveTextEditorControlChange :162、
+//   activeTextEditorControl :167）
 
-#include <QString>
+#include <functional>
+#include <memory>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "base/common/cancellation.h"
+#include "base/common/lifecycle.h"
+#include "editor/browser/editorBrowser.h"
+#include "editor/common/editorCommon.h"
+#include "platform/quickinput/common/quickAccess.h"
+#include "platform/quickinput/common/quickInput.h"
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 editorNavigationQuickAccess.ts :40 IEditorNavigationQuickAccessOptions。
-struct EditorNavigationQuickAccessOptions
+// 对位 :24 IEditorNavigationQuickAccessOptions。
+struct IEditorNavigationQuickAccessOptions
 {
     bool canAcceptInBackground = false;
 };
 
-// 对位 :30 IQuickAccessTextEditorContext（picker → editor 上下文；载体：编辑器直取）。
-struct QuickAccessTextEditorContext
+// 对位 :34 IQuickAccessTextEditorContext。
+struct IQuickAccessTextEditorContext
 {
-    scintillaeditor::ScintillaEditorWidget *editor = nullptr;
+    // 对位 :38 editor：当前活动编辑器。
+    workbench::ICodeEditor *editor = nullptr;
+    // 对位 :43 restoreViewState?：本次未真正跳转就关闭时恢复原视口。
+    std::function<void()> restoreViewState;
 };
 
 // 对位 :50 AbstractEditorNavigationQuickAccessProvider。
-class AbstractEditorNavigationQuickAccessProvider
+class AbstractEditorNavigationQuickAccessProvider : public workbench::IQuickAccessProvider
 {
 public:
     explicit AbstractEditorNavigationQuickAccessProvider(
-        const EditorNavigationQuickAccessOptions &options = EditorNavigationQuickAccessOptions())
-        : m_options(options)
-    {
-    }
-    virtual ~AbstractEditorNavigationQuickAccessProvider() = default;
+        const IEditorNavigationQuickAccessOptions &options = IEditorNavigationQuickAccessOptions());
+    ~AbstractEditorNavigationQuickAccessProvider() override = default;
+
+    // 对位 :56 provide(picker, token, runOptions)。
+    std::unique_ptr<base::IDisposable> provide(quickinput::IQuickPick *picker,
+                                               const foundation::CancellationToken &token,
+                                               const quickinput::IQuickAccessProviderRunOptions &runOptions) override;
 
 protected:
-    // 对位 :56 provide / :138 provideWithTextEditor：query → 候选由子类实现。
-    // 返回 false = 基准 provideWithoutTextEditor 路径（无编辑器）。
-    virtual bool provideWithTextEditor(const QuickAccessTextEditorContext &context, const QString &query,
-                                       QString &error) = 0;
+    // 对位 :112 canProvideWithTextEditor(editor)：默认可在文本编辑器上工作。
+    virtual bool canProvideWithTextEditor(workbench::ICodeEditor *editor) const;
 
-    // 对位 :160 getModel(editor)：无模型返回空（基准 getModel → null 同构）。
-    static bool hasModel(scintillaeditor::ScintillaEditorWidget *editor) { return editor && editor->hasModel(); }
+    // 对位 :118 provideWithTextEditor(context, picker, token, runOptions)。
+    virtual std::unique_ptr<base::IDisposable>
+    provideWithTextEditor(const IQuickAccessTextEditorContext &context, quickinput::IQuickPick *picker,
+                          const foundation::CancellationToken &token,
+                          const quickinput::IQuickAccessProviderRunOptions &runOptions) = 0;
 
-    // 对位 :190 goToLocation(picker, {range, preserveFocus})：setSelection(…, JUMP) →
-    // revealRangeInCenter(range, ScrollType.Smooth) → 非 preserveFocus 时 focus()。
-    void goToLocation(scintillaeditor::ScintillaEditorWidget *editor, const core::Range &range, bool preserveFocus);
+    // 对位 :126 provideWithoutTextEditor(picker, token)。
+    virtual std::unique_ptr<base::IDisposable> provideWithoutTextEditor(quickinput::IQuickPick *picker,
+                                                                        const foundation::CancellationToken &token) = 0;
 
-    // 对位 :193 addDecorations/clearDecorations：临时选区承载（reveal 后清）。
-    void addDecorations(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column);
+    // 对位 :128 gotoLocation(context, {range, preserveFocus})：选区 → 居中 → 必要时回焦。
+    void gotoLocation(const IQuickAccessTextEditorContext &context, const core::Range &range, bool preserveFocus);
 
-    const EditorNavigationQuickAccessOptions m_options;
+    // 对位 :140 getModel(editor)。
+    ITextModel *getModel(workbench::ICodeEditor *editor) const;
+
+    // 对位 :162 onDidActiveTextEditorControlChange：活动编辑器控制变化事件。
+    virtual std::unique_ptr<base::IDisposable> onDidActiveTextEditorControlChange(std::function<void()> listener) = 0;
+    // 对位 :167 activeTextEditorControl：当前活动编辑器。
+    virtual workbench::ICodeEditor *activeTextEditorControl() const = 0;
+
+private:
+    // 对位 :88 doProvide(picker, token, runOptions)：按当前活动编辑器装配一次候选。
+    std::unique_ptr<base::IDisposable> doProvide(quickinput::IQuickPick *picker,
+                                                 const foundation::CancellationToken &token,
+                                                 const quickinput::IQuickAccessProviderRunOptions &runOptions);
+
+    const IEditorNavigationQuickAccessOptions m_options;
 };
 
 } // namespace nextpilot::plotscope::editor

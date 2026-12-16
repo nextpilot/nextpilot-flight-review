@@ -1,58 +1,58 @@
 #pragma once
 
-// gotoLineQuickAccess.h —— 对位 VSCode
-// `editor/contrib/quickAccess/browser/gotoLineQuickAccess.ts`（1.148.0）。
-//
-// 基准出处：AbstractGotoLineQuickAccessProvider（:23 GO_TO_LINE_PREFIX ':'/
-// GO_TO_OFFSET_PREFIX '::'/:118 parsePosition —— ::<offset> 记法、1/0 基偏移切换、
-// 负偏移反向、行列 ':l,c' 语法）、toRange（:170）。
-//
-// 载体差异（登记）：
-//   1. picker 呈现/0 基偏移切换按钮（IQuickInputButton + storageService 记忆）不承载
-//      ——useZeroBasedOffset 以构造参数承载；装配面由 workbench ':' provider 同构承载
-//      （同 editorNavigationQuickAccess）。
-//   2. ScrollType.Smooth reveal 与相对行号临切（:160-165）不承载——revealPosition 承载。
+// 对位 VSCode src/vs/editor/contrib/quickAccess/browser/gotoLineQuickAccess.ts（1.148.0）。
+//   AbstractGotoLineQuickAccessProvider → :23（GO_TO_LINE_PREFIX ':' :24、
+//   GO_TO_OFFSET_PREFIX '::' :25、provideWithoutTextEditor :55、provideWithTextEditor :63、
+//   toRange :154、parsePosition :161）
 
 #include <QString>
 
+#include <memory>
+
+#include "base/common/cancellation.h"
 #include "editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h"
 
 namespace nextpilot::plotscope::editor {
 
 // 对位 :23 AbstractGotoLineQuickAccessProvider。
+// 前缀、活动编辑器来源与 0 基偏移记忆由工作台的 provider 子类给出。
 class AbstractGotoLineQuickAccessProvider : public AbstractEditorNavigationQuickAccessProvider
 {
 public:
     static constexpr const char *GO_TO_LINE_PREFIX = ":";    // 对位 :24
     static constexpr const char *GO_TO_OFFSET_PREFIX = "::"; // 对位 :25
 
-    explicit AbstractGotoLineQuickAccessProvider(bool useZeroBasedOffset = false)
-        : AbstractEditorNavigationQuickAccessProvider(EditorNavigationQuickAccessOptions{true}),
-          m_useZeroBasedOffset(useZeroBasedOffset)
-    {
-    }
+    AbstractGotoLineQuickAccessProvider();
 
-    // 对位 :118-170 parsePosition(editor, value)：返回 {lineNumber, column, inOffsetMode,
-    // label}。解析规则逐字：':' 前缀；'::' 进入偏移模式；NaN → 提示语；负偏移反向计数；
-    // 'l:c' 行列语法；超界收敛到文档末行。
+    // 对位 :154 toRange(lineNumber, column)：单点区间。
+    static core::Range toRange(int lineNumber = 1, int column = 1);
+
+    // 对位 :161 parsePosition(editor, value)：'::<offset>' 偏移记法、'line,col' / 'line:col' /
+    // 'line#col' 行列语法、负值倒推、列按可见列解析到末列。lineNumber 为 0 表示无有效位置。
     struct ParsedPosition
     {
-        int lineNumber = 0; // 0 = 无效（基准 partial<IPosition> 无值）
+        int lineNumber = 0;
         int column = 0;
         bool inOffsetMode = false;
         QString label;
     };
-    ParsedPosition parsePosition(scintillaeditor::ScintillaEditorWidget *editor, const QString &value) const;
+    ParsedPosition parsePosition(workbench::ICodeEditor *editor, const QString &value) const;
 
-    // 对位 :96-110 provideWithTextEditor：query 去前缀 → parsePosition → reveal。
-    bool provideWithTextEditor(const QuickAccessTextEditorContext &context, const QString &query,
-                               QString &error) override;
+protected:
+    // 对位 :55 provideWithoutTextEditor(picker)。
+    std::unique_ptr<base::IDisposable> provideWithoutTextEditor(quickinput::IQuickPick *picker,
+                                                                const foundation::CancellationToken &token) override;
 
-    // 对位 :170 toRange。
-    static void toRange(int lineNumber, int column, core::Range &out);
+    // 对位 :63 provideWithTextEditor(context, picker, token)。
+    std::unique_ptr<base::IDisposable>
+    provideWithTextEditor(const IQuickAccessTextEditorContext &context, quickinput::IQuickPick *picker,
+                          const foundation::CancellationToken &token,
+                          const quickinput::IQuickAccessProviderRunOptions &runOptions) override;
 
 private:
-    bool m_useZeroBasedOffset; // 载体差异 1：useZeroBasedOffset 存储面 → 构造参数
+    // 对位 :29 useZeroBasedOffset：基准由 storageService 承载，本仓由子类记忆。
+    virtual bool useZeroBasedOffset() const = 0;
+    virtual void setUseZeroBasedOffset(bool value) = 0;
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -432,13 +432,83 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
     TestEditor t("l1\nl2\nl3\nl4\nl5\n");
     scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
 
+    // 基准 provider 的 activeTextEditorControl / 0 基偏移记忆由工作台子类给出；
+    // 测试侧给出同形子类，只为驱动基类的解析面。
+    class TestGotoLineProvider final : public editor::AbstractGotoLineQuickAccessProvider
+    {
+    public:
+        explicit TestGotoLineProvider(workbench::ICodeEditor *target) : m_target(target) {}
+
+        QString prefix() const override { return QStringLiteral(":"); }
+        QString placeholder() const override { return QStringLiteral("Go to line"); }
+
+    protected:
+        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
+        onDidActiveTextEditorControlChange(std::function<void()>) override
+        {
+            return ::nextpilot::plotscope::base::toDisposable([]() {});
+        }
+        bool useZeroBasedOffset() const override { return m_zeroBased; }
+        void setUseZeroBasedOffset(bool value) override { m_zeroBased = value; }
+
+    private:
+        workbench::ICodeEditor *m_target;
+        bool m_zeroBased = false;
+    };
+
+    class TestGotoSymbolProvider final : public editor::AbstractGotoSymbolQuickAccessProvider
+    {
+    public:
+        explicit TestGotoSymbolProvider(workbench::ICodeEditor *target) : m_target(target) {}
+
+        QString prefix() const override { return QStringLiteral("@"); }
+        QString placeholder() const override { return QStringLiteral("Go to symbol"); }
+
+        QList<editor::GotoSymbolQuickPickItem> symbolsFor(workbench::ICodeEditor *target, const QString &query) const
+        {
+            return provideSymbols(target, query);
+        }
+
+    protected:
+        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
+        onDidActiveTextEditorControlChange(std::function<void()>) override
+        {
+            return ::nextpilot::plotscope::base::toDisposable([]() {});
+        }
+
+    private:
+        workbench::ICodeEditor *m_target;
+    };
+
+    class TestCommandsProvider final : public editor::AbstractEditorCommandsQuickAccessProvider
+    {
+    public:
+        explicit TestCommandsProvider(workbench::ICodeEditor *target) : m_target(target) {}
+
+        QString prefix() const override { return QStringLiteral(">"); }
+        QString placeholder() const override { return QStringLiteral("Go to command"); }
+
+    protected:
+        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
+        onDidActiveTextEditorControlChange(std::function<void()>) override
+        {
+            return ::nextpilot::plotscope::base::toDisposable([]() {});
+        }
+
+    private:
+        workbench::ICodeEditor *m_target;
+    };
+
     // gotoLine：行号解析（gotoLineQuickAccess.ts parsePosition）。
-    editor::AbstractGotoLineQuickAccessProvider gotoLine;
+    TestGotoLineProvider gotoLine(editor);
     auto parsed = gotoLine.parsePosition(editor, QStringLiteral("3"));
     CHECK((parsed.lineNumber) == (3));
     parsed = gotoLine.parsePosition(editor, QStringLiteral("3:2"));
     CHECK((parsed.column) == (2));
-    // '::offset' 偏移模式（1 基 → 0 基换算）。
+    // ':offset' 偏移模式（1 基 → 0 基换算）。
     parsed = gotoLine.parsePosition(editor, QStringLiteral(":1"));
     CHECK(parsed.inOffsetMode);
     CHECK((parsed.lineNumber) == (1));
@@ -448,13 +518,11 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
     CHECK_FALSE(parsed.label.isEmpty());
 
     // gotoSymbol：'@' 前缀符号查询（无 provider → 空表）。
-    editor::AbstractGotoSymbolQuickAccessProvider gotoSymbol;
-    const editor::QuickAccessTextEditorContext ctx{editor};
-    QString error;
-    CHECK(gotoSymbol.provideWithTextEditor(ctx, QStringLiteral("@"), error));
+    TestGotoSymbolProvider gotoSymbol(editor);
+    CHECK(gotoSymbol.symbolsFor(editor, QStringLiteral("@")).isEmpty());
 
     // commands：'>' 编辑器动作全量。
-    editor::AbstractEditorCommandsQuickAccessProvider commands;
+    TestCommandsProvider commands(editor);
     const auto items = commands.getEditorCommands(QStringLiteral(""));
     CHECK(items.size() > 10);
     CHECK_FALSE(commands.getEditorCommands(QStringLiteral("Rename Symbol")).isEmpty());

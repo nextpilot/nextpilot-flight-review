@@ -1,28 +1,25 @@
 #pragma once
 
-// gotoSymbolQuickAccess.h —— 对位 VSCode
-// `editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.ts`（1.148.0）。
-//
-// 基准出处：AbstractGotoSymbolQuickAccessProvider（:48 PREFIX '@'、SCOPE_PREFIX '@:'、
-// :73 provideWithTextEditor、:141 doProvideWithEditorSymbols —— DocumentSymbolProvider
-// 全量拉取 + prepareQuery（@: 范围过滤）+ fuzzyScorer 打分排序）、
-// IGotoSymbolQuickPickItem（:28）。
-//
-// 载体差异（登记）：
-//   1. picker 呈现/ariaLabel/gotoToSymbol 的 peek 分支（:300 accept → Peek/GoToLocation）
-//      候选产出 + 命中跳转语义承载；装配面由 workbench '@' provider 同构承载
-//      （同 editorNavigationQuickAccess）。
-//   2. 拉取源：DocumentSymbolProviderRegistry（documentSymbols.h 先例）——基准
-//      ILanguageFeaturesService.documentSymbolProvider 同构。
+// 对位 VSCode src/vs/editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.ts（1.148.0）。
+//   AbstractGotoSymbolQuickAccessProvider → :48（PREFIX '@' :49、SCOPE_PREFIX '@:' :50、
+//   provideWithoutTextEditor :60、provideWithTextEditor :73、doProvideWithEditorSymbols :141、
+//   filterBySymbolKind :247）
 
+#include <QList>
 #include <QString>
 
+#include <memory>
+
+#include "base/common/cancellation.h"
 #include "editor/common/languages.h"
 #include "editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h"
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 :28 IGotoSymbolQuickPickItem（候选承载：符号 + 容器路径）。
+// 对位 :28 IGotoSymbolQuickPickItem：符号、容器路径与定位区间。
+// 基准项自带 location，由 picker 的 selectedItems 取回；本仓项非泛型，跳转行为挂在项自身的
+// accept 上（同 platform/quickinput/browser/pickerQuickAccess.ts 的 IGotoSymbolQuickPickItem
+// 承载方式）。
 struct GotoSymbolQuickPickItem
 {
     QString name;
@@ -40,18 +37,22 @@ public:
     static constexpr const char *PREFIX = "@";        // 对位 :49
     static constexpr const char *SCOPE_PREFIX = "@:"; // 对位 :50
 
-    AbstractGotoSymbolQuickAccessProvider()
-        : AbstractEditorNavigationQuickAccessProvider(EditorNavigationQuickAccessOptions{true})
-    {
-    }
+    AbstractGotoSymbolQuickAccessProvider();
+
+protected:
+    // 对位 :60 provideWithoutTextEditor(picker)。
+    std::unique_ptr<base::IDisposable> provideWithoutTextEditor(quickinput::IQuickPick *picker,
+                                                                const foundation::CancellationToken &token) override;
+
+    // 对位 :73 provideWithTextEditor(context, picker, token, runOptions)。
+    std::unique_ptr<base::IDisposable>
+    provideWithTextEditor(const IQuickAccessTextEditorContext &context, quickinput::IQuickPick *picker,
+                          const foundation::CancellationToken &token,
+                          const quickinput::IQuickAccessProviderRunOptions &runOptions) override;
 
     // 对位 :141 doProvideWithEditorSymbols：符号全量拉取 + query 打分过滤（'@:' 前缀 =
     // 按符号类别过滤，基准 :247 filterBySymbolKind）。
-    QList<GotoSymbolQuickPickItem> provideSymbols(scintillaeditor::ScintillaEditorWidget *editor,
-                                                  const QString &query) const;
-
-    bool provideWithTextEditor(const QuickAccessTextEditorContext &context, const QString &query,
-                               QString &error) override;
+    QList<GotoSymbolQuickPickItem> provideSymbols(workbench::ICodeEditor *editor, const QString &query) const;
 
 private:
     // 对位 :247 filterBySymbolKind：'@:' 后缀为符号类别子串（大小写不敏感）。

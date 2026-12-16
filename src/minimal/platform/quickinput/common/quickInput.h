@@ -17,6 +17,7 @@
 #include <QString>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -91,6 +92,11 @@ struct IQuickPickItem
     bool picked = false;     // IQuickPickItem.picked，基准 92
     bool alwaysShow = false; // IQuickPickItem.alwaysShow，基准 96
     bool pickable = true;    // IQuickPickItem.pickable，基准 100
+    // 对位基准 IGotoLineQuickPickItem.lineNumber / column（gotoLineQuickAccess.ts:26/27）：
+    // 基准靠 IQuickPick<T> 泛型让项携带 goto 目标，本仓项非泛型（同 accept/trigger 的语言差异），
+    // 字段名与语义照基准。
+    std::optional<int> lineNumber;
+    std::optional<int> column;
     // 对位基准 IPickerQuickAccessItem.accept / trigger（browser/pickerQuickAccess.ts:44/57）：
     // 基准靠 IQuickPick<T extends IQuickPickItem> 泛型保住项的子类型字段，本仓 IQuickPickItem
     // 非泛型、setItems 与 onDidTriggerItemButton 只承载基础项类型，行为只能挂在基础项上，

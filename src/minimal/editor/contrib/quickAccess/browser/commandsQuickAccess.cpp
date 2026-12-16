@@ -1,14 +1,32 @@
 #include "editor/contrib/quickAccess/browser/commandsQuickAccess.h"
 
+#include <functional>
+#include <utility>
+#include <vector>
+
 #include "editor/browser/editorExtensions.h"
 #include "editor/common/fuzzyScorerLite.h"
 #include "platform/commands/common/commands.h"
+#include "platform/quickinput/common/quickInput.h"
 
 namespace nextpilot::plotscope::editor {
 
+using base::DisposableStore;
+using base::IDisposable;
+using base::toDisposable;
+using quickinput::IQuickAccessProviderRunOptions;
+using quickinput::IQuickPick;
+using quickinput::IQuickPickDidAcceptEvent;
+using quickinput::IQuickPickItem;
+
+AbstractEditorCommandsQuickAccessProvider::AbstractEditorCommandsQuickAccessProvider()
+    : AbstractEditorNavigationQuickAccessProvider(IEditorNavigationQuickAccessOptions{/* canAcceptInBackground */ true})
+{
+}
+
 QList<CommandQuickPickItem> AbstractEditorCommandsQuickAccessProvider::getEditorCommands(const QString &query) const
 {
-    // 对位 commandsQuickAccess.ts :30-60 getEditorCommands：编辑器动作全量 + query 打分。
+    // 对位 :30-60 getEditorCommands：编辑器动作全量 + query 打分。
     QList<CommandQuickPickItem> matched;
     const QString value = query.trimmed();
     const std::vector<EditorAction *> actions = EditorExtensionsRegistry::getEditorActions();
@@ -35,15 +53,67 @@ QList<CommandQuickPickItem> AbstractEditorCommandsQuickAccessProvider::getEditor
     return matched;
 }
 
-bool AbstractEditorCommandsQuickAccessProvider::provideWithTextEditor(const QuickAccessTextEditorContext &,
-                                                                      const QString &query, QString &)
+std::unique_ptr<IDisposable>
+AbstractEditorCommandsQuickAccessProvider::provideWithoutTextEditor(IQuickPick *picker,
+                                                                    const foundation::CancellationToken &)
 {
-    // 对位基准 accept 路径：首候选经 CommandsRegistry 执行（runEditorCommand 同构）。
-    const QList<CommandQuickPickItem> items = getEditorCommands(query);
-    if (items.isEmpty())
-        return true;
-    nextpilot::plotscope::commands::commandsRegistry().executeById(items.first().commandId, QVariantMap(), nullptr);
-    return true;
+    const QString label = QStringLiteral("No matching commands.");
+    IQuickPickItem item;
+    item.label = label;
+    item.ariaLabel = label;
+    picker->setAriaLabel(label);
+    picker->setItems(quickinput::toQuickPickInputs({item}));
+    return toDisposable([]() {});
+}
+
+std::unique_ptr<IDisposable> AbstractEditorCommandsQuickAccessProvider::provideWithTextEditor(
+    const IQuickAccessTextEditorContext &, IQuickPick *picker, const foundation::CancellationToken &,
+    const IQuickAccessProviderRunOptions &)
+{
+    auto *disposables = new DisposableStore();
+
+    picker->setAriaLabel(QStringLiteral("Go to command. Type a command name, then press Enter to run it."));
+
+    // 输入变化即重算候选（基准 picker.items 填充面）。
+    auto updatePicker = std::make_shared<std::function<void()>>();
+    *updatePicker = [this, picker, updatePicker]() {
+        const QList<CommandQuickPickItem> commands = getEditorCommands(picker->value());
+        std::vector<IQuickPickItem> items;
+        items.reserve(static_cast<size_t>(commands.size()));
+        for (const CommandQuickPickItem &command : commands)
+        {
+            IQuickPickItem item;
+            item.id = command.commandId;
+            item.label = command.label;
+            item.description = command.commandDescription;
+            item.accept = [commandId = command.commandId]() {
+                commands::commandsRegistry().executeById(commandId, QVariantMap(), nullptr);
+            };
+            items.push_back(std::move(item));
+        }
+        picker->setItems(quickinput::toQuickPickInputs(std::move(items)));
+    };
+
+    disposables->add(picker->onDidChangeValue()([updatePicker](const QString &) { (*updatePicker)(); }).release());
+
+    disposables->add(picker
+                         ->onDidAccept()([picker](const IQuickPickDidAcceptEvent &event) {
+                             auto items = picker->activeItems();
+                             if (items.empty())
+                                 items = picker->selectedItems();
+                             if (items.empty())
+                                 return;
+                             const IQuickPickItem &item = items.front();
+                             if (item.accept)
+                                 item.accept();
+                             if (!event.inBackground)
+                                 picker->hide();
+                         })
+                         .release());
+
+    (*updatePicker)();
+
+    return std::unique_ptr<IDisposable>(disposables);
 }
 
 } // namespace nextpilot::plotscope::editor

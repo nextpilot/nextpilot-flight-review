@@ -1,13 +1,29 @@
 #include "editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.h"
 
+#include <algorithm>
+#include <functional>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "Scintilla.h"
 #include "editor/common/fuzzyScorerLite.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
-#include "Scintilla.h"
+#include "platform/quickinput/common/quickInput.h"
+#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
-namespace {
+using base::DisposableStore;
+using base::IDisposable;
+using base::toDisposable;
+using quickinput::IQuickAccessProviderRunOptions;
+using quickinput::IQuickPick;
+using quickinput::IQuickPickDidAcceptEvent;
+using quickinput::IQuickPickItem;
 using scintillaeditor::ScintillaEditorWidget;
+
+namespace {
 
 // 递归展平 DocumentSymbol（基准 doProvideWithEditorSymbols 对 children 递归遍历）。
 void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel, QList<GotoSymbolQuickPickItem> &out)
@@ -24,6 +40,12 @@ void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel
 
 } // namespace
 
+AbstractGotoSymbolQuickAccessProvider::AbstractGotoSymbolQuickAccessProvider()
+    : AbstractEditorNavigationQuickAccessProvider(
+          IEditorNavigationQuickAccessOptions{/* canAcceptInBackground */ true}) // 对位 :52
+{
+}
+
 bool AbstractGotoSymbolQuickAccessProvider::filterBySymbolKind(const QString &query, QString &kindFilter)
 {
     // 对位 :247-250 filterBySymbolKind：'@:' 前缀（query 去掉 '@' 后以 ':' 开头）。
@@ -33,10 +55,11 @@ bool AbstractGotoSymbolQuickAccessProvider::filterBySymbolKind(const QString &qu
     return true;
 }
 
-QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(ScintillaEditorWidget *editor,
+QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(workbench::ICodeEditor *codeEditor,
                                                                                      const QString &query) const
 {
     QList<GotoSymbolQuickPickItem> out;
+    ScintillaEditorWidget *editor = dynamic_cast<ScintillaEditorWidget *>(codeEditor);
     if (!editor || !editor->hasModel())
         return out;
 
@@ -80,20 +103,71 @@ QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSym
     return matched;
 }
 
-bool AbstractGotoSymbolQuickAccessProvider::provideWithTextEditor(const QuickAccessTextEditorContext &context,
-                                                                  const QString &query, QString &)
+std::unique_ptr<IDisposable>
+AbstractGotoSymbolQuickAccessProvider::provideWithoutTextEditor(IQuickPick *picker,
+                                                                const foundation::CancellationToken &)
 {
-    // 对位 :73-140 provideWithTextEditor：候选产出；空 query = 全量（基准 picker.items
-    // 全量填充），命中首个候选即跳转（装配面 picker 的 onDidAccept 收敛为"首候选"语义，
-    // 载体差异 1）。
-    const QList<GotoSymbolQuickPickItem> items = provideSymbols(context.editor, query);
-    if (items.isEmpty())
-        return true;
-    const GotoSymbolQuickPickItem &first = items.first();
-    const core::Range range(first.selectionRange.startLineNumber, first.selectionRange.startColumn,
-                            first.selectionRange.endLineNumber, first.selectionRange.endColumn);
-    goToLocation(context.editor, range, false);
-    return true;
+    // 对位 :60-67：没有文本编辑器时只给一条提示项。
+    const QString label = QStringLiteral("Open a text editor first to go to a symbol.");
+    IQuickPickItem item;
+    item.label = label;
+    item.ariaLabel = label;
+    picker->setAriaLabel(label);
+    picker->setItems(quickinput::toQuickPickInputs({item}));
+    return toDisposable([]() {});
+}
+
+std::unique_ptr<IDisposable>
+AbstractGotoSymbolQuickAccessProvider::provideWithTextEditor(const IQuickAccessTextEditorContext &context,
+                                                             IQuickPick *picker, const foundation::CancellationToken &,
+                                                             const IQuickAccessProviderRunOptions &)
+{
+    auto *disposables = new DisposableStore();
+
+    picker->setAriaLabel(QStringLiteral("Go to symbol. Type a symbol name, then press Enter to go there."));
+
+    // 输入变化即按当前 query 重算候选（基准 doProvideWithEditorSymbols 的 items 填充面）。
+    auto updatePicker = std::make_shared<std::function<void()>>();
+    *updatePicker = [this, context, picker, updatePicker]() {
+        const QList<GotoSymbolQuickPickItem> symbols = provideSymbols(context.editor, picker->value());
+        std::vector<IQuickPickItem> items;
+        items.reserve(static_cast<size_t>(symbols.size()));
+        for (const GotoSymbolQuickPickItem &symbol : symbols)
+        {
+            IQuickPickItem item;
+            item.label = symbol.name;
+            item.description = symbol.containerLabel;
+            item.detail = symbolKindLabel(symbol.kind);
+            item.ariaLabel = QStringLiteral("%1, %2").arg(symbol.name, symbolKindLabel(symbol.kind));
+            const core::Range range(symbol.selectionRange.startLineNumber, symbol.selectionRange.startColumn,
+                                    symbol.selectionRange.endLineNumber, symbol.selectionRange.endColumn);
+            item.accept = [this, context, range]() { gotoLocation(context, range, false); };
+            items.push_back(std::move(item));
+        }
+        picker->setItems(quickinput::toQuickPickInputs(std::move(items)));
+    };
+
+    disposables->add(picker->onDidChangeValue()([updatePicker](const QString &) { (*updatePicker)(); }).release());
+
+    // 接受项由项的 accept 承担跳转，随后关闭面板（基准 onDidAccept 的 hide 面）。
+    disposables->add(picker
+                         ->onDidAccept()([picker](const IQuickPickDidAcceptEvent &event) {
+                             auto items = picker->activeItems();
+                             if (items.empty())
+                                 items = picker->selectedItems();
+                             if (items.empty())
+                                 return;
+                             const IQuickPickItem &item = items.front();
+                             if (item.accept)
+                                 item.accept();
+                             if (!event.inBackground)
+                                 picker->hide();
+                         })
+                         .release());
+
+    (*updatePicker)();
+
+    return std::unique_ptr<IDisposable>(disposables);
 }
 
 } // namespace nextpilot::plotscope::editor
