@@ -22,8 +22,13 @@
  */
 
 using nextpilot::plotscope::base::ActionBar;
-using nextpilot::plotscope::base::ActionBarOptions;
+using nextpilot::plotscope::base::ActionsOrientation;
 using nextpilot::plotscope::base::IAction;
+using nextpilot::plotscope::base::IActionBarOptions;
+using nextpilot::plotscope::base::IActionOptions;
+using nextpilot::plotscope::base::KeyCode;
+using nextpilot::plotscope::base::prepareActions;
+using nextpilot::plotscope::base::Separator;
 using nextpilot::plotscope::workbench::Action2;
 using nextpilot::plotscope::workbench::IAction2Options;
 using nextpilot::plotscope::workbench::IMenuItem;
@@ -148,7 +153,7 @@ TEST_CASE("test actions")
         IAction second;
         second.id = QStringLiteral("ap.second");
         second.label = QStringLiteral("第二");
-        ActionBarOptions atHead;
+        IActionOptions atHead;
         atHead.index = 0;
         QAction *head = bar.push(second, atHead);
         OK(bar.getAction(0) == head && bar.getAction(1) == action, "index=0 插入到头部");
@@ -221,5 +226,35 @@ TEST_CASE("test actions")
         OK(menus.getMenuItems(MenuId::commandPalette()).isEmpty(), "dispose 撤销命令面板贡献点项");
         OK(keybindings.sequenceFor(QStringLiteral("test.action2")).isEmpty(), "dispose 撤销键位规则");
         delete reg;
+    }
+
+    // 对位 actionbar.ts:626 prepareActions：去首尾分隔条目 + 压缩连续分隔条目。
+    SUBCASE("prepareActions 去首尾分隔与压缩连续分隔")
+    {
+        auto item = [](const QString &id) {
+            IAction a;
+            a.id = id;
+            a.label = id;
+            return a;
+        };
+        const IAction sep = Separator();
+
+        const QList<IAction> dirty{sep, item(QStringLiteral("a")), sep, sep, item(QStringLiteral("b")), sep};
+        const QList<IAction> cleaned = prepareActions(dirty);
+        OK(cleaned.size() == 3, "首尾分隔被去掉、连续分隔压成一条");
+        OK(cleaned.at(0).id == QStringLiteral("a") && cleaned.at(1).id == Separator::ID() &&
+               cleaned.at(2).id == QStringLiteral("b"),
+           "结果顺序为 a / 分隔 / b");
+
+        OK(prepareActions({}).isEmpty(), "空列表原样返回");
+        OK(prepareActions({sep, sep}).isEmpty(), "全部分隔条目时返回空列表");
+
+        // 对位 actionbar.ts:43 IActionBarOptions 默认值（:117 / :118-121）。
+        const IActionBarOptions defaults;
+        OK(defaults.orientation == ActionsOrientation::HORIZONTAL, "orientation 默认 HORIZONTAL");
+        OK(defaults.triggerKeys.keys.size() == 2 && defaults.triggerKeys.keys.at(0) == KeyCode::Enter &&
+               defaults.triggerKeys.keys.at(1) == KeyCode::Space,
+           "triggerKeys 默认 Enter / Space");
+        OK(!defaults.triggerKeys.keyDown, "triggerKeys.keyDown 默认 false");
     }
 }

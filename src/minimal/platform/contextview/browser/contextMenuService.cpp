@@ -120,7 +120,7 @@ ContextViewWidget::ContextViewWidget(QWidget *parent) : QWidget(parent, Qt::Popu
     m_layout->setContentsMargins(4, 4, 4, 4);
     m_layout->setSpacing(0);
     // ActionBar 容器是本 widget：QAction parent 归它，生命周期随视图。
-    m_actions = new base::ActionBar(this, this);
+    m_actions = new base::ActionBar(this, base::IActionBarOptions{}, this);
     setAttribute(Qt::WA_DeleteOnClose, false); // 生命周期由 handler 持有
 }
 

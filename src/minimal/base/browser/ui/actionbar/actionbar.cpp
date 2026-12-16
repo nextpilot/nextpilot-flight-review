@@ -7,7 +7,12 @@
 
 namespace nextpilot::plotscope::base {
 
-ActionBar::ActionBar(QObject *container, QObject *parent) : QObject(parent), m_container(container) {}
+ActionBar::ActionBar(QObject *container, const IActionBarOptions &options, QObject *parent)
+    : QObject(parent), m_container(container), m_options(options)
+{
+    // 对位 actionbar.ts:117-121：orientation 与 triggerKeys 缺省值已由 IActionBarOptions 承载；
+    // options.context / ariaLabel / ariaRole / focusOnlyEnabledItems 原样保存，供调用方读取。
+}
 
 ActionBar::~ActionBar()
 {
@@ -42,7 +47,7 @@ void ActionBar::update(QAction *action, const IAction &item)
     }
 }
 
-QAction *ActionBar::push(const IAction &item, const ActionBarOptions &options)
+QAction *ActionBar::push(const IAction &item, const IActionOptions &options)
 {
     // QAction parent 归宿主容器（对位基准 viewItem 挂在 domNode 下，生命周期随宿主）；
     // 无宿主时归本 ActionBar，由 clear()/析构统一释放。
@@ -64,14 +69,14 @@ QAction *ActionBar::push(const IAction &item, const ActionBarOptions &options)
     return action;
 }
 
-QList<QAction *> ActionBar::push(const QList<IAction> &items, const ActionBarOptions &options)
+QList<QAction *> ActionBar::push(const QList<IAction> &items, const IActionOptions &options)
 {
     QList<QAction *> created;
     created.reserve(items.size());
     int index = options.index;
     for (const IAction &item : items)
     {
-        ActionBarOptions one;
+        IActionOptions one;
         one.index = index;
         created << push(item, one);
         if (index >= 0)
@@ -133,6 +138,51 @@ void ActionBar::clear()
         if (action->parent() == this)
             delete action.data();
     }
+}
+
+// 对位 actionbar.ts:626 prepareActions(actions)：去首尾分隔条目 + 压缩连续分隔条目。
+// 判定口径与基准一致：按 `id === Separator.ID`，不看 cssClass 或 enabled。
+QList<IAction> prepareActions(QList<IAction> actions)
+{
+    if (actions.isEmpty())
+        return actions;
+
+    // actionbar.ts:631-644 去掉前置分隔条目
+    int firstIndexOfAction = -1;
+    for (int i = 0; i < actions.size(); ++i)
+    {
+        if (actions.at(i).id == Separator::ID())
+            continue;
+        firstIndexOfAction = i;
+        break;
+    }
+    if (firstIndexOfAction == -1)
+        return {};
+    actions = actions.mid(firstIndexOfAction);
+
+    // actionbar.ts:648-656 去掉尾部分隔条目
+    for (int h = actions.size() - 1; h >= 0; --h)
+    {
+        if (actions.at(h).id == Separator::ID())
+            actions.removeAt(h);
+        else
+            break;
+    }
+
+    // actionbar.ts:658-669 压缩连续分隔条目（保留每组分隔的第一条）
+    bool foundAction = false;
+    for (int k = actions.size() - 1; k >= 0; --k)
+    {
+        const bool isSeparator = actions.at(k).id == Separator::ID();
+        if (isSeparator && !foundAction)
+            actions.removeAt(k);
+        else if (!isSeparator)
+            foundAction = true;
+        else if (isSeparator)
+            foundAction = false;
+    }
+
+    return actions;
 }
 
 } // namespace nextpilot::plotscope::base
