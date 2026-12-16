@@ -50,6 +50,7 @@
 #include "base/common/jsonSchema.h"
 #include "base/common/network.h"
 #include "base/common/uriTemplate.h"
+#include "base/common/validation.h"
 #include "base/common/ports.h"
 #include "base/common/uuid.h"
 #include "base/common/verifier.h"
@@ -1504,4 +1505,99 @@ TEST_CASE("jsonSchema：结构承载与递归引用字段")
     equals.schemas = {nameProperty, nameProperty};
     equals.id = QStringLiteral("_0");
     CHECK(equals.schemas.size() == 2);
+}
+
+TEST_CASE("validation：基本类型 / 对象 / 数组 / 元组 / 联合 / 枚举 / 字面量 / 惰性 / $ref")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // 基本类型：命中与不命中，错误消息带实际 typeof
+    CHECK(std::holds_alternative<QVariant>(vString()->validate(QVariant(QStringLiteral("a")))));
+    const auto stringError = vString()->validate(QVariant(1));
+    REQUIRE(std::holds_alternative<ValidationError>(stringError));
+    CHECK(std::get<ValidationError>(stringError).message == QStringLiteral("Expected string, but got number"));
+    CHECK(vNumber()->validate(QVariant(1.5)).index() == 0);
+    CHECK(vBoolean()->validate(QVariant(true)).index() == 0);
+    CHECK(vObjAny()->validate(QVariant(QVariantMap{})).index() == 0);
+    CHECK(vObjAny()->validate(QVariant(1)).index() == 1);
+
+    // vUndefined：只接受无效 QVariant
+    CHECK(vUndefined()->validate(QVariant()).index() == 0);
+    CHECK(vUndefined()->validate(QVariant(QStringLiteral("x"))).index() == 1);
+
+    // 枚举与字面量
+    CHECK(std::get<QVariant>(vEnum({QStringLiteral("a"), QStringLiteral("b")})->validate(QVariant(QStringLiteral("b"))))
+              .toString() == QStringLiteral("b"));
+    const auto enumError = vEnum({QStringLiteral("a")})->validate(QVariant(QStringLiteral("z")));
+    REQUIRE(std::holds_alternative<ValidationError>(enumError));
+    CHECK(std::get<ValidationError>(enumError).message == QStringLiteral("Expected one of: a"));
+    CHECK(std::get<QVariant>(vLiteral(QStringLiteral("lit"))->validate(QVariant(QStringLiteral("lit")))).toString() ==
+          QStringLiteral("lit"));
+    CHECK(vLiteral(QStringLiteral("lit"))->validate(QVariant(QStringLiteral("other"))).index() == 1);
+
+    // 数组：逐元素校验并保留顺序，错误带下标
+    const auto arrayValidator = vArray(vString());
+    const auto arrayValue = arrayValidator->validate(QVariant(QVariantList{QStringLiteral("x"), QStringLiteral("y")}));
+    REQUIRE(std::holds_alternative<QVariant>(arrayValue));
+    CHECK(std::get<QVariant>(arrayValue).toList().size() == 2);
+    const auto arrayError = arrayValidator->validate(QVariant(QVariantList{QStringLiteral("x"), QVariant(2)}));
+    REQUIRE(std::holds_alternative<ValidationError>(arrayError));
+    CHECK(std::get<ValidationError>(arrayError).message ==
+          QStringLiteral("Error in element 1: Expected string, but got number"));
+
+    // 元组：长度必须一致
+    const auto tupleValidator = vTuple({vString(), vNumber()});
+    CHECK(tupleValidator->validate(QVariant(QVariantList{QStringLiteral("a"), 1.0})).index() == 0);
+    const auto tupleLengthError = tupleValidator->validate(QVariant(QVariantList{QStringLiteral("a")}));
+    REQUIRE(std::holds_alternative<ValidationError>(tupleLengthError));
+    CHECK(std::get<ValidationError>(tupleLengthError).message ==
+          QStringLiteral("Expected tuple of length 2, but got 1"));
+
+    // 联合：首个命中即返回；oneOf 中过滤 undefined
+    const auto unionValidator = vUnion({vNumber(), vString()});
+    CHECK(std::get<QVariant>(unionValidator->validate(QVariant(QStringLiteral("s")))).toString() ==
+          QStringLiteral("s"));
+    CHECK(unionValidator->validate(QVariant(true)).index() == 1);
+    const auto unionSchema = vUnion({vString(), vUndefined()})->getJSONSchema();
+    REQUIRE(unionSchema.oneOf.has_value());
+    CHECK(unionSchema.oneOf->size() == 1);
+
+    // 对象：必填缺失报错、可缺省字段缺省时跳过、schema 的 required 只列必填
+    const auto objValidator =
+        vObj({{QStringLiteral("name"), vString()}, {QStringLiteral("age"), vOptionalProp(vNumber())}});
+    const auto objValue = objValidator->validate(QVariant(QVariantMap{{QStringLiteral("name"), QStringLiteral("n")}}));
+    REQUIRE(std::holds_alternative<QVariant>(objValue));
+    CHECK(std::get<QVariant>(objValue).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("n"));
+    CHECK_FALSE(std::get<QVariant>(objValue).toMap().contains(QStringLiteral("age")));
+    const auto objError = objValidator->validate(QVariant(QVariantMap{}));
+    REQUIRE(std::holds_alternative<ValidationError>(objError));
+    CHECK(std::get<ValidationError>(objError).message ==
+          QStringLiteral("Error in property 'name': Expected string, but got undefined"));
+    const auto objSchema = objValidator->getJSONSchema();
+    REQUIRE(objSchema.required.has_value());
+    CHECK(objSchema.required->size() == 1);
+    CHECK(objSchema.required->at(0) == QStringLiteral("name"));
+    REQUIRE(objSchema.properties.has_value());
+    CHECK(objSchema.properties->size() == 2);
+
+    // 惰性：每次校验都重新取 validator
+    int calls = 0;
+    const auto lazyValidator = vLazy([&calls]() {
+        ++calls;
+        return vString();
+    });
+    CHECK(lazyValidator->validate(QVariant(QStringLiteral("v"))).index() == 0);
+    CHECK(calls == 1);
+
+    // $ref：校验委托给被包装者，schema 只带 $ref
+    const auto refValidator = vWithJsonSchemaRef(QStringLiteral("#/$defs/x"), vString());
+    CHECK(refValidator->validate(QVariant(QStringLiteral("v"))).index() == 0);
+    CHECK(refValidator->getJSONSchema().ref_.value() == QStringLiteral("#/$defs/x"));
+
+    // validateOrThrow：通过时返回内容，失败时抛出带原消息的异常
+    CHECK(objValidator->validateOrThrow(QVariant(QVariantMap{{QStringLiteral("name"), QStringLiteral("n")}}))
+              .toMap()
+              .value(QStringLiteral("name"))
+              .toString() == QStringLiteral("n"));
+    CHECK_THROWS_AS(objValidator->validateOrThrow(QVariant(QVariantMap{})), std::runtime_error);
 }
