@@ -3,7 +3,7 @@
 #include "workbench/browser/part.h"
 #include "workbench/browser/parts/editor/editorGroupWatermark.h"
 #include "workbench/common/editor/editorGroupModel.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QHash>
 #include <QIcon>

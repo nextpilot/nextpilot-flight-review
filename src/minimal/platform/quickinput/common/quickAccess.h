@@ -6,7 +6,6 @@
 // C++ 承载：TS 的 provider ctor 工厂用 LambdaQuickAccessProvider（闭包）适配，
 // 属语言差异，不改契约名与机制语义。
 
-#include "platform/quickinput/browser/commandsQuickAccess.h"
 #include "base/common/lifecycle.h"
 
 #include <algorithm>

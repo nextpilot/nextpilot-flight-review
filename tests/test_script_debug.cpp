@@ -16,7 +16,7 @@
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/log/common/logService.h"
 #include "workbench/contrib/debug/common/debugModel.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QApplication>
 #include <QFile>

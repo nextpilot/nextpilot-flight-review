@@ -6,7 +6,7 @@
 #include "ScintillaEditorWidget.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "platform/configuration/common/configurationService.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 
 #include "Scintilla.h"
 

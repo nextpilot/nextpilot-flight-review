@@ -25,11 +25,6 @@ except = ['@layers.browser']
 reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
-path = 'src/minimal/platform/quickinput/common/**'
-except = ['@layers.browser']
-reason = '环境泄漏待收敛（IL32ZI）'
-
-[[rule]]
 path = 'src/minimal/platform/extensionManagement/common/**'
 except = ['@layers.browser', '@layers.node']
 reason = '环境泄漏待收敛（IL32ZI）'
@@ -57,7 +52,7 @@ reason = '环境泄漏待收敛（IL32ZI）'
 [[rule]]
 path = 'src/minimal/base/browser/ui/breadcrumbs/breadcrumbsWidget.h'
 except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
+reason = '控件直接用符号链数据结构，待按基准拆成 item 接口（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
@@ -65,27 +60,12 @@ except = ['@workbench']
 reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
-path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.h'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
-
-[[rule]]
-path = 'src/minimal/editor/contrib/stickyScroll/browser/stickyScrollController.cpp'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
-
-[[rule]]
 path = 'src/minimal/platform/extensionManagement/node/extensionManagementService.h'
 except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
+reason = '原生扩展扫描类型仍在工作台契约里，待下沉（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/extensions.cpp'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
-
-[[rule]]
-path = 'src/minimal/platform/extensions/common/extensions.h'
 except = ['@workbench']
 reason = '反向依赖待收敛（IL32OA）'
 

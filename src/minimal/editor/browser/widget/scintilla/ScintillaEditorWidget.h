@@ -1,11 +1,10 @@
 #pragma once
 
-#include "workbench/common/editor/editorInput.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "platform/editor/common/editor.h"
+#include "editor/browser/editorBrowser.h"
 #include "base/common/lifecycle.h"
 
 #include "ScintillaEditBase.h"
-#include "workbench/browser/parts/editor/breadcrumbsModel.h"
 #include "editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "editor/contrib/codelens/browser/codelens.h"

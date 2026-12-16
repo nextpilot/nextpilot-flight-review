@@ -2,6 +2,9 @@
 
 // 对位 VSCode src/vs/editor/browser/editorBrowser.ts 的 ICodeEditor，以及
 // src/vs/editor/browser/services/codeEditorService.ts 的 ICodeEditorService。
+// 契约在基准属 editor 层，故文件落在 editor/browser：放在 workbench/services/editor/common
+// 会让 editor / platform 侧为拿它反向 include workbench。
+// namespace 沿用 nextpilot::plotscope::workbench（C++ namespace 与 TS module 的语言差异，全仓既有承载方式）。
 //
 // 实现范围声明（同 debugService.h 骨架范式）：契约名/方法名逐字对齐基准；本仓无
 // URI / ITextModel / Position / Selection 全套，以字符串 uri + int 行号承载；只实现

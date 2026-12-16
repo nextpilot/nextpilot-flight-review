@@ -9,7 +9,7 @@
 #include "LuaEngine.h"
 #include "workbench/common/contributions.h"
 #include "workbench/contrib/debug/common/debugModel.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QList>
 #include <memory>

@@ -11,7 +11,7 @@
 // 从 workbench/common/contributions.h 合并体拆出（该文件基准 contributions.ts 只留 Registry 骨架）。
 
 #include "platform/configuration/common/configurationRegistry.h"
-#include "workbench/common/editor/editorInput.h"
+#include "platform/editor/common/editor.h"
 #include "editor/browser/services/contribution.h"
 
 #include <QByteArray>

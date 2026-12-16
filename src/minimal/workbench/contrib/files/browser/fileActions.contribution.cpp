@@ -25,7 +25,7 @@
 #include "workbench/common/contributions.h"
 #include "workbench/services/lifecycle/common/lifecycle.h" // WorkbenchPhase
 #include "workbench/services/editor/common/editorService.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 #include "workbench/services/views/common/viewsService.h" // Extensions::ViewsService（refresh 命令先 openView）
 #include "explorerViewlet.h"                              // activeExplorerView（refresh/collapse 命令的视图读回面）
 #include "explorerFileContrib.h"                          // fileExplorerViewId（view == 该 id 的 view/title 条目）

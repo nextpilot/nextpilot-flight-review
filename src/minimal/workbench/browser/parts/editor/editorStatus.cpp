@@ -1,7 +1,7 @@
 #include "parts/editor/editorStatus.h"
 
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 #include "editor/browser/services/contribution.h"
 #include "platform/instantiation/common/instantiation.h"
 

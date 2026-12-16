@@ -1,12 +1,14 @@
 #pragma once
 
 // 对位 vscode.workbench/common/editor/editorInput.ts：编辑器契约集合。
-// IResourceEditorInput（基准 editor.ts:94）/ EditorInput（基准 editorInput.ts:61 的 abstract
+// IResourceEditorInput 已按基准归位 platform/editor/common/editor.h（本文件 include 转发）；
+// EditorInput（基准 editorInput.ts:61 的 abstract
 // class，去掉 I 前缀对齐）/ CustomTextEditorProvider（基准扩展 API 契约 vscode.CustomTextEditorProvider，
 // extHostCustomEditors.ts:189 registerCustomEditorProvider 的 provider 形）三个契约
 // 在基准同属 editorInput 主题，按 1:1 归并到同一文件；语义/签名与基准对位。
 
 #include "base/common/lifecycle.h"
+#include "platform/editor/common/editor.h"
 
 #include <QString>
 #include <functional>
@@ -16,24 +18,6 @@ class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 class IWorkingCopy;
-
-// 对位基准 IResourceEditorInput（vs/platform/editor/common/editor.ts:94）：编辑器打开目标
-// 的纯数据引用。基准字段 resource（URI）/ label（显示名）——Qt 以 QString 承载（C++ 语言
-// 形式差异）；mime 是本仓 customEditors.selector.mime 的运行层匹配键（基准 selector 用
-// filenamePattern，属轮10声明层议题），保留但注明非基准字段。
-struct IResourceEditorInput
-{
-    QString resource; // 对位基准 resource:URI（文件路径 / 自定义 scheme），语义归 owner
-    QString mime;     // 本仓 selector.mime 匹配键（非基准字段，见上）
-    QString label;    // 对位基准 label:显示名
-};
-
-// 同一性只认资源身份（resource + mime），label 只是显示名：
-// 同一个文件换标题仍是同一个输入，不能被判成另一个资源。
-inline bool operator==(const IResourceEditorInput &a, const IResourceEditorInput &b)
-{
-    return a.resource == b.resource && a.mime == b.mime;
-}
 
 // 对位 vscode.EditorInput：一个资源的身份与共享模型。
 // 同一资源在多个组各开一份视图时，视图共享同一个输入；模型归输入，视图只管页面。

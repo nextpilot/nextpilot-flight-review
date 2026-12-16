@@ -13,7 +13,7 @@
 #include "workbench/contrib/accessibility/browser/accessibilityStatus.h"
 #include "workbench/contrib/markers/browser/markers.contribution.h"
 #include "platform/markers/common/markerService.h"
-#include "workbench/services/editor/common/codeEditor.h"
+#include "editor/browser/editorBrowser.h"
 #include "workbench/services/notification/common/notificationService.h"
 #include "platform/instantiation/common/instantiation.h"
 
