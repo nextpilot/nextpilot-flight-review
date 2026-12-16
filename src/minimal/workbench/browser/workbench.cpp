@@ -7,6 +7,8 @@
 #include "workbench/services/workingCopy/common/workingCopyService.h"
 #include "workbench/services/workingCopy/common/workingCopyBackupTracker.h"
 #include "workbench/contrib/debug/browser/debugService.h"
+#include "workbench/contrib/codeEditor/browser/quickaccess/gotoLineQuickAccess.h"
+#include "workbench/contrib/codeEditor/browser/quickaccess/gotoSymbolQuickAccess.h"
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"
@@ -1590,12 +1592,27 @@ void Workbench::buildCommandLayer()
         };
         m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
     }
-    registerQuickAccess(
-        QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
-        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildLineItems(filter); });
-    registerQuickAccess(
-        QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
-        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildSymbolItems(filter); });
+    // 行号 / 符号 provider（对位基准 GotoLineQuickAccessProvider /
+    // GotoSymbolQuickAccessProvider）：前缀、活动编辑器、0 基偏移记忆都归 provider，
+    // 壳只把 ICodeEditorService 交给它。
+    {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = QStringLiteral(":");
+        descriptor.placeholder = QStringLiteral("输入行号，如 42");
+        descriptor.ctor = [this]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<workbench::GotoLineQuickAccessProvider>(m_parts.editor.get());
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    }
+    {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = QStringLiteral("@");
+        descriptor.placeholder = QStringLiteral("输入符号名，如 setupUi");
+        descriptor.ctor = [this]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<workbench::GotoSymbolQuickAccessProvider>(m_parts.editor.get());
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    }
     registerQuickAccess(QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
                         [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
                             return buildWorkspaceSymbolItems(filter);

@@ -19,6 +19,10 @@ add_library(ps_workbench_contrib OBJECT
     files/browser/files.contribution.cpp
     codeEditor/browser/toggleWordWrap.cpp
     codeEditor/browser/toggleWordWrap.h
+    codeEditor/browser/quickaccess/gotoLineQuickAccess.cpp
+    codeEditor/browser/quickaccess/gotoLineQuickAccess.h
+    codeEditor/browser/quickaccess/gotoSymbolQuickAccess.cpp
+    codeEditor/browser/quickaccess/gotoSymbolQuickAccess.h
     debug/browser/breakpointEditorContribution.cpp
     debug/browser/breakpointEditorContribution.h
     debug/browser/debug.contribution.cpp

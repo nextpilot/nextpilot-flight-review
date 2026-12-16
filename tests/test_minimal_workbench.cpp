@@ -491,45 +491,55 @@ TEST_CASE("test minimal workbench")
         CHECK(window->editorPart()->getActiveCodeEditor() == codeEditor);
 
         {
-            // ":" 行号 provider：候选 id 编码「行列」，accept 后光标落到该位置。
+            // ":" 行号 provider（对位基准 GotoLineQuickAccessProvider）：候选项自带行/列，
+            // 文案按基准给出；accept 后光标落到该位置。
             const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral(":"));
             REQUIRE(descriptor != nullptr);
             auto provider = descriptor->ctor();
             nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
             auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
                                             IQuickAccessProviderRunOptions{});
+            const auto visibleLabels = [](nextpilot::plotscope::quickinput::QuickPick *target) {
+                QStringList labels;
+                for (const auto &entry : target->visibleItems())
+                    if (const auto *entryItem = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&entry))
+                        labels << entryItem->label;
+                return labels;
+            };
             picker.setValue(QStringLiteral(":42"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.42,1")));
+            CHECK(visibleLabels(&picker).size() == 1);
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("Type a column to go to")));
             picker.accept();
             CHECK(codeEditor->currentLine() == 42);
-            // 非法行号不崩、无候选。
+            // 非法行号：只给提示项，不跳转。
             picker.setValue(QStringLiteral(":abc"));
-            CHECK(visibleIds(&picker).isEmpty());
+            CHECK(visibleLabels(&picker).size() == 1);
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("Type a line number")));
+            // 越界行号夹到末行。
             picker.setValue(QStringLiteral(":99999"));
-            CHECK(visibleIds(&picker).isEmpty());
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("Type a column to go to")));
 
-            // 行列双值：对位 GotoLineQuickAccessProvider.parsePosition 的 `line,col` /
-            // `line:col` / `line#col` 三种分隔符（gotoLineQuickAccess.ts:201）。
+            // 行列双值：对位 parsePosition 的 `line,col` / `line:col` / `line#col` 三种分隔符。
             picker.setValue(QStringLiteral(":5:3"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.5,3")));
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("line 5 at column 3")));
             picker.accept();
             CHECK(codeEditor->currentLine() == 5);
             picker.setValue(QStringLiteral(":7#2"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.7,2")));
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("line 7 at column 2")));
             picker.setValue(QStringLiteral(":9,4"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.9,4")));
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("line 9 at column 4")));
 
             // 负行号从末行倒推（夹具补到 50 个换行 = 51 行）。
             picker.setValue(QStringLiteral(":-1"));
-            CHECK(visibleIds(&picker).size() == 1);
+            CHECK(visibleLabels(&picker).size() == 1);
             picker.accept();
             CHECK(codeEditor->currentLine() == 51);
 
             // "::offset" 字符偏移模式（对位基准 GO_TO_OFFSET_PREFIX）：0 → 第 1 行。
             picker.setValue(QStringLiteral("::0"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.1,1")));
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("line 1")));
             picker.setValue(QStringLiteral("::abc"));
-            CHECK(visibleIds(&picker).isEmpty());
+            CHECK(visibleLabels(&picker).first().contains(QStringLiteral("Type an offset")));
         }
 
         {
@@ -541,7 +551,11 @@ TEST_CASE("test minimal workbench")
             auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
                                             IQuickAccessProviderRunOptions{});
             picker.setValue(QStringLiteral("@Config"));
-            CHECK(visibleIds(&picker).contains(QStringLiteral("symbol.4,7")));
+            const auto items = picker.visibleItems();
+            REQUIRE(items.size() == 1);
+            const auto *first = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&items.front());
+            REQUIRE(first != nullptr);
+            CHECK(first->label == QStringLiteral("Config"));
             picker.accept();
             CHECK(codeEditor->currentLine() == 4); // 第 4 行
         }

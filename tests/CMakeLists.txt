@@ -80,14 +80,14 @@ ps_doctest_discover_tests(ps_test_trash_file TEST_PREFIX "trash_file." ENVIRONME
 add_executable(ps_test_file_actions_semantics test_file_actions_semantics.cpp)
 target_link_libraries(ps_test_file_actions_semantics PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_file_actions_semantics PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_file_actions_semantics TEST_PREFIX "file_actions_semantics." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_quick_input PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_quick_input TEST_PREFIX "quickinput." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -96,7 +96,7 @@ ps_doctest_discover_tests(ps_test_quick_input TEST_PREFIX "quickinput." ENVIRONM
 add_executable(ps_test_context_menu test_context_menu.cpp)
 target_link_libraries(ps_test_context_menu PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_context_menu PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_context_menu TEST_PREFIX "contextmenu." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -109,13 +109,13 @@ set_target_properties(ps_test_explorer_exclude PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_explorer_exclude TEST_PREFIX "explorer_exclude." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # 文件树键位表（纯函数映射逐键 + 真实树按键注入驱动命令；对位基准键位规则）。
-# explorerCommandForKey 符号由 ps_workbench_browser（已并入 fileActions.contribution.cpp）提供。
+# explorerCommandForKey 符号由 ps_workbench_browser ps_workbench_contrib ps_editor_scintilla（已并入 fileActions.contribution.cpp）提供。
 add_executable(ps_test_explorer_keys test_explorer_keys.cpp)
 target_include_directories(ps_test_explorer_keys PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_keys PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_explorer_keys PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_keys TEST_PREFIX "explorer_keys." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -125,8 +125,8 @@ add_executable(ps_test_explorer_refresh test_explorer_refresh.cpp)
 target_include_directories(ps_test_explorer_refresh PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_refresh PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_explorer_refresh PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_refresh TEST_PREFIX "explorer_refresh." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -136,8 +136,8 @@ add_executable(ps_test_explorer_emptyview test_explorer_emptyview.cpp)
 target_include_directories(ps_test_explorer_emptyview PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_emptyview PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_explorer_emptyview PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_emptyview TEST_PREFIX "explorer_emptyview." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -147,8 +147,8 @@ add_executable(ps_test_open_editors_view test_open_editors_view.cpp)
 target_include_directories(ps_test_open_editors_view PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_open_editors_view PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey ps_editor_group_model
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_open_editors_view PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_open_editors_view TEST_PREFIX "open_editors_view." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -158,8 +158,8 @@ add_executable(ps_test_explorer_settings test_explorer_settings.cpp)
 target_include_directories(ps_test_explorer_settings PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_settings PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_explorer_settings PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_settings TEST_PREFIX "explorer_settings." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -176,8 +176,8 @@ add_executable(ps_test_explorer_inline_edit test_explorer_inline_edit.cpp)
 target_include_directories(ps_test_explorer_inline_edit PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_inline_edit PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
-    ps_editor_scintilla ps_workbench_contrib
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_configuration
+    ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
 set_target_properties(ps_test_explorer_inline_edit PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_inline_edit TEST_PREFIX "explorer_inline_edit." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -185,7 +185,7 @@ ps_doctest_discover_tests(ps_test_explorer_inline_edit TEST_PREFIX "explorer_inl
 # 编辑器选型入口 OpenWithEditorPicker。
 add_executable(ps_test_open_with_picker test_open_with_picker.cpp)
 target_link_libraries(ps_test_open_with_picker PRIVATE ps_test_main
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
     Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_open_with_picker PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -290,7 +290,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 
     # 中央区多页签识别：先画布后脚本编辑器（A0-M6c 阻塞项回归）。
     add_executable(ps_test_editor_part test_editor_part.cpp)
-    target_link_libraries(ps_test_editor_part PRIVATE ps_workbench_browser ps_workbench_theme Qt6::Widgets Qt6::Core ps_test_main)
+    target_link_libraries(ps_test_editor_part PRIVATE ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme Qt6::Widgets Qt6::Core ps_test_main)
     set_target_properties(ps_test_editor_part PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_part TEST_PREFIX "editor_part." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -308,14 +308,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # Workbench::startup 最小验收：组合根在 minimal 内，入口不再手工装配。
     add_executable(ps_test_workbench_startup test_workbench_startup.cpp)
     target_link_libraries(ps_test_workbench_startup PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_workbench_startup PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_workbench_startup TEST_PREFIX "workbench_startup." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # Ribbon 当前页保持：重建/命令执行后页签不被打回第 0 页。
     add_executable(ps_test_ribbon_page test_ribbon_page.cpp)
     target_link_libraries(ps_test_ribbon_page PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_ribbon_page PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_ribbon_page TEST_PREFIX "ribbon." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -323,7 +323,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # minimal 可扩展闭环：父服务容器 + 贡献阶段 + hello 扩展激活。
     add_executable(ps_test_workbench_extensions test_workbench_extensions.cpp)
     target_link_libraries(ps_test_workbench_extensions PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_contrib_examples_hello Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_workbench_extensions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_workbench_extensions TEST_PREFIX "workbench_extensions." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -331,8 +331,8 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # minimal 工作台基线：壳服务、设置入口、真实 settings 落盘/恢复。
     add_executable(ps_test_minimal_workbench test_minimal_workbench.cpp)
     target_link_libraries(ps_test_minimal_workbench PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
-        ps_editor_scintilla ps_workbench_contrib
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Sql)
     set_target_properties(ps_test_minimal_workbench PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_minimal_workbench TEST_PREFIX "minimal_workbench." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -341,7 +341,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # accessibilityStatus prominent + AccessibilityService 全套契约。两模式都编（minimal 设施）。
     add_executable(ps_test_statusbar_contributions test_statusbar_contributions.cpp)
     target_link_libraries(ps_test_statusbar_contributions PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_accessibility_service ps_statusbar ps_textmodel_resolver
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_accessibility_service ps_statusbar ps_textmodel_resolver
         ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_statusbar_contributions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_statusbar_contributions TEST_PREFIX "statusbar_contrib." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -349,7 +349,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # files.autoSave 控制器四模式触发语义（F13），回调注入假状态驱动。
     add_executable(ps_test_auto_save test_auto_save.cpp)
     target_link_libraries(ps_test_auto_save PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_accessibility_service ps_statusbar ps_textmodel_resolver
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_accessibility_service ps_statusbar ps_textmodel_resolver
         ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_auto_save PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_auto_save TEST_PREFIX "auto_save." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -363,8 +363,8 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 防抖同步用例的作用对象是 Scintilla 编辑器（手写文本编辑器退役后按同口径迁移），
     # 故链接 ps_editor_scintilla 以取 provider/widget 头与实现。
     target_link_libraries(ps_test_editor_multiview PRIVATE
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
-        ps_editor_scintilla ps_workbench_contrib ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
 
@@ -393,17 +393,17 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_editor_input PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_editor_input COMMAND ps_test_settings_editor_input)
 
-    # EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser）。
+    # EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser ps_workbench_contrib ps_editor_scintilla）。
     add_executable(ps_test_editor_pane_registry test_editor_pane_registry.cpp)
     target_link_libraries(ps_test_editor_pane_registry PRIVATE
-        ps_test_main ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_test_main ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_configuration Qt6::Widgets Qt6::Gui Qt6::Core)
     add_test(NAME ps_test_editor_pane_registry COMMAND ps_test_editor_pane_registry)
 
     # Settings 入口 QTest 最小试点：真实鼠标/键盘事件，独立于 test_minimal_workbench。
     add_executable(ps_test_settings_qtest test_settings_qtest.cpp)
     target_link_libraries(ps_test_settings_qtest PRIVATE
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_settings_qtest PROPERTIES AUTOMOC ON)
     add_test(NAME ps_test_settings_qtest COMMAND ps_test_settings_qtest)
@@ -413,7 +413,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     add_executable(ps_test_scintilla_editor test_scintilla_editor.cpp)
     # contrib 现在只依赖 statusbar 公开接口（IStatusbarService），不再链外壳实现。
     target_link_libraries(ps_test_scintilla_editor PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_scintilla_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_scintilla_editor TEST_PREFIX "scintilla_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -421,7 +421,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # E1 zoneWidget 浮层基座：show/hide/relayout/annotation 让位/sash 边界。
     add_executable(ps_test_editor_zone_widget test_editor_zone_widget.cpp)
     target_link_libraries(ps_test_editor_zone_widget PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_zone_widget PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_zone_widget TEST_PREFIX "editor.zoneWidget." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -429,7 +429,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 编辑器命令面：folding/linesOperations/wordOperations/cursorUndo/comment/indentation。
     add_executable(ps_test_editor_commands test_editor_commands.cpp)
     target_link_libraries(ps_test_editor_commands PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_commands PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_commands TEST_PREFIX "editor.commands." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -438,7 +438,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # gotoSymbol/codeAction/hover/suggest 的命令面与模型逻辑。
     add_executable(ps_test_editor_language_contribs test_editor_language_contribs.cpp)
     target_link_libraries(ps_test_editor_language_contribs PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_language_contribs PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_language_contribs TEST_PREFIX "editor.contribs." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -447,7 +447,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 呈现/动作面 + 贡献注册面。
     add_executable(ps_test_editor_bracket_matching test_editor_bracket_matching.cpp)
     target_link_libraries(ps_test_editor_bracket_matching PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_bracket_matching PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_bracket_matching TEST_PREFIX "editor.bracketMatching." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -456,7 +456,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # toggleTabFocusMode / wordPartOperations / unusualLineTerminators / inPlaceReplace。
     add_executable(ps_test_editor_basic_interactions test_editor_basic_interactions.cpp)
     target_link_libraries(ps_test_editor_basic_interactions PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_basic_interactions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_basic_interactions TEST_PREFIX "editor.basicInteractions." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -464,7 +464,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # E1 peekView：头部 title/meta/body 契约、IPeekViewService 互斥、peekView.* 色表。
     add_executable(ps_test_editor_peek_view test_editor_peek_view.cpp)
     target_link_libraries(ps_test_editor_peek_view PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_editor_peek_view PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_peek_view TEST_PREFIX "editor.peekView." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -472,7 +472,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # Scintilla minimap：editor.minimap.size 三档（proportional / fill / fit）的可见行为回归。
     add_executable(ps_test_scintilla_minimap test_scintilla_minimap.cpp)
     target_link_libraries(ps_test_scintilla_minimap PRIVATE ps_test_main
-        ps_editor_scintilla ps_workbench_contrib
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_scintilla_minimap PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_scintilla_minimap TEST_PREFIX "minimap." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -481,8 +481,8 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 断言名即 issue ⑦ 的验收项名（TEST_PREFIX 留空，CTest 名 = TEST_CASE 名）。
     add_executable(ps_test_language_association test_language_association.cpp)
     target_link_libraries(ps_test_language_association PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_contributions ps_views ps_language_service ps_configuration
-        ps_editor_scintilla ps_workbench_contrib Qt6::Widgets Qt6::Gui Qt6::Core)
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_contributions ps_views ps_language_service ps_configuration
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_language_association PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_language_association ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -511,7 +511,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 
     add_executable(ps_test_native_extensions test_native_extensions.cpp)
     target_link_libraries(ps_test_native_extensions PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Core)
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Core)
     target_compile_definitions(ps_test_native_extensions PRIVATE
         PS_FIXTURE_SAMPLE_LIB="$<TARGET_FILE:ps_fixture_native_sample>"
         PS_FIXTURE_NOSYM_LIB="$<TARGET_FILE:ps_fixture_native_nosym>"
@@ -561,8 +561,8 @@ endif()
 # 内置 File Explorer：声明、QFileSystemModel 根、文本打开与无匹配诊断。
 add_executable(ps_test_file_explorer test_file_explorer.cpp)
     target_link_libraries(ps_test_file_explorer PRIVATE ps_test_main
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
-        ps_editor_scintilla ps_workbench_contrib
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla
         Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Test)
     set_target_properties(ps_test_file_explorer PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_file_explorer TEST_PREFIX "file_explorer." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -579,7 +579,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     # 同时链 scripting contrib 与内置编辑器 ps_editor_scintilla 的公开面，测跨包协作接缝。
     add_executable(ps_test_script_debug test_script_debug.cpp)
     target_link_libraries(ps_test_script_debug PRIVATE
-        ps_contrib_scripting ps_headless_services ps_editor_scintilla ps_workbench_contrib ps_minimal
+        ps_contrib_scripting ps_headless_services ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
         ps_commands ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_script_debug PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_script_debug TEST_PREFIX "script_debug.")
@@ -591,7 +591,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
         test_history_search.cpp
         test_working_copy_backup.cpp)
     target_link_libraries(ps_test_history_search PRIVATE
-        ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
+        ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
         ps_commands ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Sql)
     set_target_properties(ps_test_history_search PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_history_search TEST_PREFIX "history_search.")
@@ -629,7 +629,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     add_executable(ps_test_protocol_editor test_protocol_editor.cpp)
     target_include_directories(ps_test_protocol_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/contrib/protocol)
     target_link_libraries(ps_test_protocol_editor PRIVATE ps_test_main
-        ps_contrib_protocol ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_contrib_protocol ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_minimal Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_protocol_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_protocol_editor TEST_PREFIX "protocol_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -637,7 +637,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     add_executable(ps_test_plot_editor test_plot_editor.cpp)
     target_include_directories(ps_test_plot_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/contrib/plotting)
     target_link_libraries(ps_test_plot_editor PRIVATE ps_test_main
-        ps_contrib_plot ps_contrib_dataload fastplot ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_contrib_plot ps_contrib_dataload fastplot ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_minimal Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_plot_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_plot_editor TEST_PREFIX "plot_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -675,11 +675,11 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
         ${CMAKE_SOURCE_DIR}/src/contrib/dataload
         ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(ps_test_dataset_text_model PRIVATE
-        ps_contrib_dataload ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_test_main Qt6::Core)
+        ps_contrib_dataload ps_minimal ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_test_main Qt6::Core)
     set_target_properties(ps_test_dataset_text_model PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_dataset_text_model TEST_PREFIX "dataset_text_model.")
 
-    # Windows：业务测试里 ps_editor_part 链 ps_workbench_browser，需要 ads.dll 与 Qt DLL；
+    # Windows：业务测试里 ps_editor_part 链 ps_workbench_browser ps_workbench_contrib ps_editor_scintilla，需要 ads.dll 与 Qt DLL；
     # 测试目录也要走一遍部署，否则 ctest 直接 0xc0000135。
     ps_deploy_windows_runtime_all()
 
@@ -984,12 +984,12 @@ endif()
 # —— GUI 类测试串行化（抖动治理）——
 # 这批用例各自要起完整 QApplication + MainWindow + dock 布局，在 offscreen 平台上还会
 # 共用平台插件与字体缓存的全局状态。CI 用 ctest -j$(nproc)，4 核上十几个这类进程一起
-# 起来会争 CPU/内存与这些共享资源：ps_workbench_browser 出现过「同一提交一次 SEGFAULT、重跑即过」的
+# 起来会争 CPU/内存与这些共享资源：ps_workbench_browser ps_workbench_contrib ps_editor_scintilla 出现过「同一提交一次 SEGFAULT、重跑即过」的
 # 抖动。RESOURCE_LOCK 只让持锁者之间互斥，纯逻辑测试照常并行，总时长几乎不变。
 set(_ps_gui_tests
     ps_state_view
     ps_transform_field
-    ps_workbench_browser
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla
     fastplot
     fastplot_api
     fastplot_dataset
@@ -1015,6 +1015,6 @@ ps_deploy_windows_runtime_all()
 # 快捷键归属回归：键位由全局派发载体独占（见 test_workbench_keybindings.cpp 头部）。
 add_executable(ps_test_workbench_keybindings test_workbench_keybindings.cpp)
 target_link_libraries(ps_test_workbench_keybindings PRIVATE ps_test_main
-    ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
+    ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views Qt6::Widgets Qt6::Gui Qt6::Core)
 set_target_properties(ps_test_workbench_keybindings PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_workbench_keybindings TEST_PREFIX "workbench_keybindings." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
