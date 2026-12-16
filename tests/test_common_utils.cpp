@@ -40,6 +40,7 @@
 #include "base/common/media.h"
 #include "base/common/ports.h"
 #include "base/common/uuid.h"
+#include "base/common/verifier.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -49,6 +50,7 @@
 #include <doctest/doctest.h>
 
 #include <future>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <thread>
@@ -982,5 +984,46 @@ TEST_SUITE("common_utils")
         CHECK(isErrorWithActions(
             QJsonObject{{QStringLiteral("message"), QStringLiteral("x")}, {QStringLiteral("actions"), QJsonArray{}}}));
         CHECK_FALSE(isErrorWithActions(QJsonObject{{QStringLiteral("message"), QStringLiteral("x")}}));
+    }
+
+    TEST_CASE("verifier：布尔/数值/集合/枚举/对象 校验回落默认值")
+    {
+        BooleanVerifier booleanVerifier(false);
+        CHECK(booleanVerifier.verify(QVariant(true)));
+        CHECK_FALSE(booleanVerifier.verify(QVariant(QStringLiteral("true"))));
+
+        NumberVerifier numberVerifier(-1.0);
+        CHECK(numberVerifier.verify(QVariant(2.5)) == 2.5);
+        CHECK(numberVerifier.verify(QVariant(7)) == 7.0);
+        CHECK(numberVerifier.verify(QVariant(QStringLiteral("7"))) == -1.0);
+
+        SetVerifier<int> setVerifier(QSet<int>{});
+        CHECK(setVerifier.verify(QVariant::fromValue(QSet<int>{1, 2})).size() == 2);
+        CHECK(setVerifier.verify(QVariant(1)).isEmpty());
+
+        EnumVerifier<QString> enumVerifier(QStringLiteral("off"), {QStringLiteral("on"), QStringLiteral("off")});
+        CHECK(enumVerifier.verify(QVariant(QStringLiteral("on"))) == QStringLiteral("on"));
+        CHECK(enumVerifier.verify(QVariant(QStringLiteral("nope"))) == QStringLiteral("off"));
+
+        std::map<QString, std::function<QVariant(const QVariant &)>> fieldVerifiers;
+        BooleanVerifier fieldBoolean(false);
+        NumberVerifier fieldNumber(0.0);
+        fieldVerifiers.insert({QStringLiteral("enabled"), [&fieldBoolean](const QVariant &value) {
+                                   return QVariant(fieldBoolean.verify(value));
+                               }});
+        fieldVerifiers.insert({QStringLiteral("count"),
+                               [&fieldNumber](const QVariant &value) { return QVariant(fieldNumber.verify(value)); }});
+
+        ObjectVerifier<QVariantMap> objectVerifier(QVariantMap{}, fieldVerifiers);
+        const QVariantMap verified = objectVerifier.verify(
+            QVariant(QVariantMap{{QStringLiteral("enabled"), true}, {QStringLiteral("count"), QStringLiteral("bad")}}));
+        CHECK(verified.value(QStringLiteral("enabled")).toBool());
+        CHECK(verified.value(QStringLiteral("count")).toDouble() == 0.0);
+
+        const QVariantMap fallback = objectVerifier.verify(QVariant(QStringLiteral("not-an-object")));
+        CHECK(fallback.isEmpty());
+
+        const QVariantMap direct = verifyObject<QVariantMap>(fieldVerifiers, QVariantMap{});
+        CHECK(direct.size() == 2);
     }
 }
