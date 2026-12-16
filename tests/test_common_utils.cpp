@@ -16,6 +16,10 @@
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/codicons.h"
+#include "base/common/defaultAccount.h"
+#include "base/common/desktopEnvironmentInfo.h"
+#include "base/common/managedSettings.h"
+#include "base/common/policy.h"
 #include "base/common/codiconsUtil.h"
 #include "base/common/hotReload.h"
 #include "base/common/symbols.h"
@@ -1668,4 +1672,74 @@ TEST_CASE("hotReload：开关 / 未启用时空登记 / 启用后登记与注销
 
     // symbols：MicrotaskDelay 是“交给 microtask”的同一性标记，同一 TU 内唯一
     CHECK(&MicrotaskDelay == &MicrotaskDelay);
+}
+
+TEST_CASE("policy / defaultAccount / desktopEnvironmentInfo / managedSettings")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // policy：系统策略文件路径、类别显示名表、value 回调承载
+    CHECK(LINUX_SYSTEM_POLICY_FILE_PATH == QStringLiteral("/etc/vscode/policy.json"));
+    CHECK(PolicyCategoryData().size() == 5);
+    CHECK(PolicyCategoryData().at(PolicyCategory::Extensions).key == QStringLiteral("extensionsConfigurationTitle"));
+    CHECK(PolicyCategoryData().at(PolicyCategory::IntegratedTerminal).value == QStringLiteral("Integrated Terminal"));
+    CHECK(PolicyCategoryData().at(PolicyCategory::InteractiveSession).value == QStringLiteral("Chat"));
+
+    IPolicy policy;
+    policy.name = QStringLiteral("chat.mcp");
+    policy.category = PolicyCategory::InteractiveSession;
+    policy.minimumVersion = QStringLiteral("1.148");
+    policy.value = [](const IPolicyData &data) -> QVariant { return QVariant(data.mcp.value_or(false)); };
+    CHECK(policy.value(IPolicyData{}).toBool() == false);
+
+    // defaultAccount：可选字段缺省、readonly 结构可整体赋值
+    IDefaultAccount account;
+    account.authenticationProvider =
+        IDefaultAccountAuthenticationProvider{QStringLiteral("github"), QStringLiteral("GitHub"), false};
+    account.accountName = QStringLiteral("latercomer");
+    account.sessionId = QStringLiteral("session");
+    CHECK_FALSE(account.enterprise);
+    CHECK_FALSE(account.entitlementsData.has_value());
+
+    IEntitlementsData entitlements;
+    entitlements.access_type_sku = QStringLiteral("free");
+    entitlements.chat_enabled = true;
+    entitlements.organization_login_list = {QStringLiteral("nextpilot")};
+    entitlements.quota_snapshots =
+        std::map<QString, IQuotaSnapshotData>{{QStringLiteral("chat"), IQuotaSnapshotData{}}};
+    CHECK(entitlements.quota_snapshots->at(QStringLiteral("chat")).unlimited == false);
+    CHECK_FALSE(entitlements.limited_user_quotas.has_value());
+
+    // desktopEnvironmentInfo：Windows 上没有 XDG_CURRENT_DESKTOP / DESKTOP_SESSION，落到 UNKNOWN
+    CHECK(getDesktopEnvironment() == DesktopEnvironment::UNKNOWN);
+
+    // managedSettings：缺省与空数组都返回 undefined
+    CHECK_FALSE(extraKnownMarketplacesToConfigDict(std::nullopt).has_value());
+    CHECK_FALSE(extraKnownMarketplacesToConfigDict(std::vector<std::variant<QString, IExtraKnownMarketplaceEntry>>{})
+                    .has_value());
+
+    // managedSettings：纯字符串项、github 无 override、git + ref + autoUpdate、原型污染键跳过
+    std::vector<std::variant<QString, IExtraKnownMarketplaceEntry>> entries;
+    entries.emplace_back(QStringLiteral("plain-market"));
+    entries.emplace_back(QStringLiteral("__proto__"));
+    entries.emplace_back(QStringLiteral("constructor"));
+    entries.push_back(IExtraKnownMarketplaceEntry{QStringLiteral("gh"),
+                                                  std::nullopt,
+                                                  {{QStringLiteral("source"), QStringLiteral("github")},
+                                                   {QStringLiteral("repo"), QStringLiteral("microsoft/vscode")}}});
+    entries.push_back(IExtraKnownMarketplaceEntry{QStringLiteral("git-ref"),
+                                                  true,
+                                                  {{QStringLiteral("source"), QStringLiteral("git")},
+                                                   {QStringLiteral("url"), QStringLiteral("example.com/x.git")},
+                                                   {QStringLiteral("ref"), QStringLiteral("main")}}});
+    const auto dict = extraKnownMarketplacesToConfigDict(entries);
+    REQUIRE(dict.has_value());
+    CHECK(dict->size() == 3);
+    CHECK(dict->at(QStringLiteral("plain-market")) == QStringLiteral("plain-market"));
+    CHECK(dict->at(QStringLiteral("gh")) == QStringLiteral("microsoft/vscode"));
+    INFO(dict->at(QStringLiteral("git-ref")).toStdString());
+    CHECK(dict->at(QStringLiteral("git-ref")) ==
+          QStringLiteral("{\"source\":\"example.com/x.git#main\",\"autoUpdate\":true}"));
+    CHECK(dict->count(QStringLiteral("__proto__")) == 0);
+    CHECK(dict->count(QStringLiteral("constructor")) == 0);
 }
