@@ -17,6 +17,7 @@
 #include <QColor>
 #include <QHash>
 #include <QString>
+#include <QVariantMap>
 
 #include <memory>
 #include <optional>
@@ -27,6 +28,12 @@ namespace nextpilot::plotscope::theme {
 
 // 对位 colorUtils.ts:19 `export type ColorIdentifier = string`。
 using ColorIdentifier = QString;
+
+// 对位 colorUtils.ts:143-144 两个 JSON schema 交叉类型（ColorRegistry 私有字段类型）。
+// 基准为 IJSONSchema & {...} 的交叉类型；本仓无 base/common/jsonSchema.ts 对位文件，
+// 以 QVariantMap 承载 schema 对象形状，保留基准具名 type。
+using IJSONSchemaWithSnippets = QVariantMap;
+using IJSONSchemaForColors = QVariantMap;
 
 // 对位 colorUtils.ts:84 `ColorValue = Color | string | ColorIdentifier | ColorTransform`。
 // 本仓：QColor=Color 字面量；QString=hex 串或 ColorIdentifier 引用；ColorTransform=派生色。

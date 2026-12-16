@@ -84,7 +84,10 @@ private:
 };
 
 // RawContextKey<T>（对位 contextkey.ts 的 RawContextKey<T>，与 ContextKeyExpr 同文件）
-template <typename T> class RawContextKey
+// clang-format off
+template <typename T>
+class RawContextKey
+// clang-format on
 {
 public:
     RawContextKey(QString key, T defaultValue) : m_key(std::move(key)), m_defaultValue(std::move(defaultValue)) {}
@@ -250,7 +253,10 @@ struct ContextKeyInfo
 };
 
 // 对位基准 contextkey.ts:2057 IContextKey<T>。
-template <typename T = ContextKeyValue> class IContextKey
+// clang-format off
+template <typename T = ContextKeyValue>
+class IContextKey
+// clang-format on
 {
 public:
     virtual ~IContextKey() = default;
@@ -267,7 +273,10 @@ public:
 };
 
 // 对位基准 contextkey.ts:2073 IReadableSet<T>。
-template <typename T> class IReadableSet
+// clang-format off
+template <typename T>
+class IReadableSet
+// clang-format on
 {
 public:
     virtual ~IReadableSet() = default;

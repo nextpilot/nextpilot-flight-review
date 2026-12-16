@@ -782,7 +782,10 @@ private:
 };
 
 // extensions.ts:533 ExtensionIdentifierMap<T>（大小写不敏感映射）。
-template <typename T> class ExtensionIdentifierMap
+// clang-format off
+template <typename T>
+class ExtensionIdentifierMap
+// clang-format on
 {
 public:
     void clear() { m_map.clear(); }
