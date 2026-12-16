@@ -4,6 +4,7 @@
 #pragma once
 
 #include "base/common/charCode.h"
+#include "base/common/normalization.h"
 #include "base/common/strings.h"
 
 #include <QString>
@@ -79,6 +80,25 @@ inline std::optional<std::vector<IMatch>> matchesContiguousSubString(const QStri
         return std::nullopt;
 
     return std::vector<IMatch>{{index, index + word.size()}};
+}
+
+// 对位 filters.ts:89 matchesBaseContiguousSubString：去重音后按连续子串匹配。
+inline std::optional<std::vector<IMatch>> matchesBaseContiguousSubString(const QString &word,
+                                                                         const QString &wordToMatchAgainst)
+{
+    if (word.size() == 0)
+        return emptyMatches;
+
+    if (word.size() > wordToMatchAgainst.size())
+        return std::nullopt;
+
+    const QString normalizedWord = normalization::tryNormalizeToBase(word);
+    const QString normalizedTarget = normalization::tryNormalizeToBase(wordToMatchAgainst);
+    const int index = normalizedTarget.indexOf(normalizedWord);
+    if (index == -1)
+        return std::nullopt;
+
+    return std::vector<IMatch>{{index, index + normalizedWord.size()}};
 }
 
 // 对位 filters.ts:142 isUpper(code)。
