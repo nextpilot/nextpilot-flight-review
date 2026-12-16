@@ -1,5 +1,4 @@
-// 对位基准 1.148.0 src/vs/base/common/assert.ts（本仓承载的子集，
-// 成员与实现逐字移植并带基准行号；未承载成员属其它依赖组，随对应组增量补全）。
+// 对位基准 1.148.0 src/vs/base/common/assert.ts（成员与实现逐成员移植并带基准行号）。
 // Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 #pragma once
 
@@ -7,9 +6,32 @@
 
 #include <QString>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 
 namespace nextpilot::plotscope::foundation {
+
+// 对位基准 assert.ts:22 ok(value?, message?)：值不真时抛错；有 message 时消息带括号。
+// 载体差异：TS 的 `new Error` → C++ std::runtime_error。
+inline void ok(bool value, const QString &message = QString())
+{
+    if (!value)
+    {
+        throw std::runtime_error((message.isEmpty() ? QStringLiteral("Assertion Failed")
+                                                    : QStringLiteral("Assertion failed (%1)").arg(message))
+                                     .toStdString());
+    }
+}
+
+// 对位基准 assert.ts:28 assertNever(value, message = 'Unreachable')：不可达分支。
+// 载体差异：TS 返回 never → C++ [[noreturn]]，值本身不参与运行。
+template <typename T> [[noreturn]] void assertNever(const T &, const QString &message = QStringLiteral("Unreachable"))
+{
+    throw std::runtime_error(message.toStdString());
+}
+
+// 对位基准 assert.ts:32 softAssertNever(value)：只做静态不可达标注，运行期 no-op。
+template <typename T> void softAssertNever(const T &) {}
 
 // 对位基准 assert.ts:44 assert(condition, messageOrError = 'unexpected state')：
 // 条件不满足时抛 BugIndicatingError（消息前缀 "Assertion Failed: "）。
@@ -20,6 +42,16 @@ inline void(assert)(bool condition, const QString &messageOrError = QStringLiter
     if (!condition)
     {
         throw BugIndicatingError(QStringLiteral("Assertion Failed: %1").arg(messageOrError));
+    }
+}
+
+// 对位基准 assert.ts:61 softAssert(condition, message = 'Soft Assertion Failed')：
+// 断言失败不上抛，交给 onUnexpectedError。
+inline void softAssert(bool condition, const QString &message = QStringLiteral("Soft Assertion Failed"))
+{
+    if (!condition)
+    {
+        onUnexpectedError(BugIndicatingError(message));
     }
 }
 

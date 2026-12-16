@@ -20,19 +20,22 @@ void ActionBar::update(QAction *action, const IAction &item)
 {
     if (!action)
         return;
-    action->setText(item.text);
-    action->setToolTip(item.toolTip.isEmpty() ? item.text : item.toolTip);
+    action->setText(item.label);
+    action->setToolTip(item.tooltip.isEmpty() ? item.label : item.tooltip);
     if (!item.icon.isNull())
         action->setIcon(item.icon);
-    action->setCheckable(item.checkable);
+    // 对位 ActionViewItem.render：checked 有值才把 QAction 置为可勾选（基准 `checked !== undefined`）。
+    action->setCheckable(item.checked.has_value());
+    if (item.checked.has_value())
+        action->setChecked(*item.checked);
     action->setShortcut(item.shortcut.isEmpty() ? QKeySequence() : QKeySequence(item.shortcut));
     if (!item.id.isEmpty())
         action->setData(item.id);
     // 对位 ActionViewItem.render 的重绑：trigger 变化时重建连接（保持原语义：仅 trigger 非空时动）。
-    if (item.trigger)
+    if (item.run)
     {
         QObject::disconnect(action, &QAction::triggered, nullptr, nullptr);
-        QObject::connect(action, &QAction::triggered, action, [fn = item.trigger]() {
+        QObject::connect(action, &QAction::triggered, action, [fn = item.run]() {
             if (fn)
                 fn();
         });

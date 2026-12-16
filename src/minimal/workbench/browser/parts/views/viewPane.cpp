@@ -61,8 +61,8 @@ QList<QAction *> ViewPane::titleActions(QWidget *parent, const QString &viewId)
 
         // 对位基准 ActionBar.push()：登记视图标题栏动作视图项（QAction parent = dock 宿主）。
         base::IAction spec;
-        spec.text = text;
-        spec.toolTip = text;
+        spec.label = text;
+        spec.tooltip = text;
         spec.icon = icon;
         QAction *action = bar->push(spec);
 

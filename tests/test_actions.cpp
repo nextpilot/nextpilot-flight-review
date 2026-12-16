@@ -112,13 +112,13 @@ TEST_CASE("test actions")
     {
         IAction item;
         item.id = QStringLiteral("ap.test");
-        item.text = QStringLiteral("测试");
-        item.checkable = true;
+        item.label = QStringLiteral("测试");
+        item.checked = true;
         item.shortcut = QStringLiteral("Ctrl+T");
         int fired = 0;
         int willRuns = 0;
         int didRuns = 0;
-        item.trigger = [&fired]() { ++fired; };
+        item.run = [&fired]() { ++fired; };
 
         ActionBar bar; // 无宿主：QAction parent = bar，dispose 统一销毁
         QAction *action = bar.push(item);
@@ -135,16 +135,19 @@ TEST_CASE("test actions")
         OK(fired == 1, "触发回调生效");
         OK(willRuns == 1 && didRuns == 1, "willRun/didRun 事件按序各发一次");
 
-        item.text = QStringLiteral("改名");
-        item.checkable = false;
+        item.label = QStringLiteral("改名");
+        item.checked = false;
         ActionBar::update(action, item);
         OK(action->text() == QStringLiteral("改名"), "就地更新文本");
-        OK(!action->isCheckable(), "就地更新勾选态");
+        OK(action->isCheckable() && !action->isChecked(), "checked=false 即可勾选且未勾选（基准 boolean）");
+        item.checked = std::nullopt;
+        ActionBar::update(action, item);
+        OK(!action->isCheckable(), "checked=undefined 即不可勾选（基准 undefined）");
 
         // 批量 push + index 插入（对位 push(ReadonlyArray<IAction>, options.index)）
         IAction second;
         second.id = QStringLiteral("ap.second");
-        second.text = QStringLiteral("第二");
+        second.label = QStringLiteral("第二");
         ActionBarOptions atHead;
         atHead.index = 0;
         QAction *head = bar.push(second, atHead);
@@ -219,5 +222,4 @@ TEST_CASE("test actions")
         OK(keybindings.sequenceFor(QStringLiteral("test.action2")).isEmpty(), "dispose 撤销键位规则");
         delete reg;
     }
-
 }

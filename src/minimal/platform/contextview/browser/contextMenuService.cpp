@@ -191,7 +191,7 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
         {
             // 对位基准 SubmenuEntryActionViewItem：submenu 项带展开箭头，点击弹子层 ContextView
             // （不是直接触发 run——基准 SubmenuAction.run 为空，展开由 viewItem 承担）。
-            btn->setText(item.text + QStringLiteral(" \u25B8")); // ▸
+            btn->setText(item.label + QStringLiteral(" \u25B8")); // ▸
             const std::vector<base::IAction> children = *item.actions;
             connect(btn, &QToolButton::clicked, this, [this, btn, children]() { showSubmenu(btn, children); });
         }
@@ -361,9 +361,9 @@ static base::IAction toAction(const actions::MenuAction &a, commands::ICommandSe
     }
     base::IAction action;
     action.id = a.command;
-    action.text = a.label;
+    action.label = a.label;
     // 对位基准 MenuItemAction.run → commandService.executeCommand(command.id)。
-    action.trigger = [cmdSvc, id = a.command]() {
+    action.run = [cmdSvc, id = a.command]() {
         if (cmdSvc)
             (void)cmdSvc->executeCommand(id, QVariantMap{});
     };

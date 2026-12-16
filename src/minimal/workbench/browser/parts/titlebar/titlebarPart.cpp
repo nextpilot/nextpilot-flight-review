@@ -638,7 +638,13 @@ void BrowserTitlebarPart::rebuild()
                 // 同一 sequence 会出现多个 WindowShortcut 持有者（实测每条键位 12 个），
                 // Qt 按 ambiguous shortcut 丢弃，且 Workbench 的全局派发载体还会被去重逻辑跳过，
                 // 结果就是「按了没反应」。键位提示只走 tooltip 文本。
-                auto *action = m_actionBar.push(base::IAction{actionId, text, text, ico, checkable, QString()});
+                base::IAction actionSpec;
+                actionSpec.id = actionId;
+                actionSpec.label = text;
+                actionSpec.tooltip = text;
+                actionSpec.icon = ico;
+                actionSpec.checked = checkable ? std::optional<bool>(true) : std::nullopt;
+                auto *action = m_actionBar.push(actionSpec);
                 if (!meta->shortcut.isEmpty())
                     action->setToolTip(QStringLiteral("%1 (%2)").arg(tooltip, meta->shortcut));
                 else

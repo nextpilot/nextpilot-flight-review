@@ -99,11 +99,11 @@ TEST_CASE("contextMenu.rendersItems: getActions 两项 → ContextView 两项，
             base::IAction x;
 
             x.id = QStringLiteral("cmd.x");
-            x.text = QStringLiteral("X");
-            x.trigger = [this]() { ++(*fired); };
+            x.label = QStringLiteral("X");
+            x.run = [this]() { ++(*fired); };
             base::IAction y;
             y.id = QStringLiteral("cmd.y");
-            y.text = QStringLiteral("Y");
+            y.label = QStringLiteral("Y");
             return {x, y};
         }
     } delegate;
@@ -338,7 +338,7 @@ TEST_CASE("contextMenu.submenuRenders: submenu 渲染为可展开项（对位 me
     std::vector<base::IAction> children;
     base::IAction leaf;
     leaf.id = QStringLiteral("cmd.leaf");
-    leaf.text = QStringLiteral("叶项");
+    leaf.label = QStringLiteral("叶项");
     children.push_back(leaf);
     base::SubmenuAction sub(QStringLiteral("submenuitem.x"), QStringLiteral("展开菜单"), children);
     CHECK(base::isSubmenuAction(sub));
@@ -468,7 +468,7 @@ TEST_CASE("contextMenu.showAtIntegrates: showAt 贴右缘锚点→菜单实际 g
     std::vector<base::IAction> actions;
     base::IAction item;
     item.id = QStringLiteral("cmd.integ");
-    item.text = QStringLiteral("集成项");
+    item.label = QStringLiteral("集成项");
     actions.push_back(item);
 
     ContextViewWidget view;
