@@ -1,13 +1,18 @@
 // 对位验收：base/common 下 idGenerator / functional / hierarchicalKind /
-// stopwatch / range / lazy / numbers 的成员面。
+// stopwatch / range / lazy / numbers / marshallingIds / ime / navigator /
+// search / linkedText / controlFlow / uuid / jsonc / envfile / parsers /
+// equals / iterator 的成员面。
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
-// 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口。
+// 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口、
+// 相等比较器族与结构化 key、序列迭代工具。
 #include "base/common/controlFlow.h"
 #include "base/common/envfile.h"
+#include "base/common/equals.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/idGenerator.h"
 #include "base/common/ime.h"
+#include "base/common/iterator.h"
 #include "base/common/jsonc.h"
 #include "base/common/lazy.h"
 #include "base/common/linkedText.h"
@@ -27,6 +32,7 @@
 
 #include <doctest/doctest.h>
 
+#include <optional>
 #include <stdexcept>
 #include <thread>
 
@@ -378,5 +384,106 @@ TEST_SUITE("common_utils")
         const QJsonDocument document = parse(content);
         CHECK(document.object().value(QStringLiteral("url")).toString() == QStringLiteral("https://a.b//c"));
         CHECK(document.object().value(QStringLiteral("n")).toArray().size() == 2);
+    }
+
+    TEST_CASE("equals：严格/数组/结构/key/ifDefined")
+    {
+        CHECK(strictEquals(1, 1));
+        CHECK_FALSE(strictEquals(1, 2));
+
+        const EqualityComparer<int> strict = strictEqualsC<int>();
+        CHECK(strict(3, 3));
+        CHECK_FALSE(strict(3, 4));
+
+        const std::vector<int> left{1, 2, 3};
+        const std::vector<int> right{1, 2, 3};
+        const std::vector<int> other{1, 2, 4};
+        CHECK(arrayEquals(left, right));
+        CHECK_FALSE(arrayEquals(left, other));
+
+        const std::vector<QString> upper{QStringLiteral("A"), QStringLiteral("b")};
+        const std::vector<QString> lower{QStringLiteral("a"), QStringLiteral("B")};
+        CHECK(arrayEquals(upper, lower,
+                          [](const QString &a, const QString &b) { return a.compare(b, Qt::CaseInsensitive) == 0; }));
+
+        const EqualityComparer<std::vector<int>> arrayC = arrayEqualsC<int>();
+        CHECK(arrayC(left, right));
+        CHECK_FALSE(arrayC(left, other));
+
+        const QJsonObject objectA{
+            {QStringLiteral("a"), 1}, {QStringLiteral("b"), QJsonArray{1, 2}}, {QStringLiteral("c"), QJsonObject{}}};
+        const QJsonObject objectB{
+            {QStringLiteral("c"), QJsonObject{}}, {QStringLiteral("b"), QJsonArray{1, 2}}, {QStringLiteral("a"), 1}};
+        const QJsonObject objectC{{QStringLiteral("a"), 1}};
+
+        CHECK(structuralEquals(objectA, objectB));
+        CHECK_FALSE(structuralEquals(objectA, objectC));
+        CHECK(structuralEqualsC()(QJsonArray{1, QJsonArray{2}}, QJsonArray{1, QJsonArray{2}}));
+
+        CHECK(getStructuralKey(objectA) == getStructuralKey(objectB));
+        CHECK(getStructuralKey(objectA) != getStructuralKey(objectC));
+
+        CHECK(jsonStringifyEquals(QJsonValue(1), QJsonValue(1)));
+        CHECK_FALSE(jsonStringifyEquals(QJsonValue(1), QJsonValue(QStringLiteral("1"))));
+
+        const std::optional<int> some = 7;
+        const std::optional<int> none;
+        CHECK(equalsIfDefined<int>(some, some, strict));
+        CHECK(equalsIfDefined<int>(none, none, strict));
+        CHECK_FALSE(equalsIfDefined<int>(some, none, strict));
+    }
+
+    TEST_CASE("Iterable：single/reverse/slice/consume/map/filter/reduce")
+    {
+        using namespace nextpilot::plotscope::base::Iterable;
+
+        CHECK(is(std::vector<int>{1}));
+        CHECK_FALSE(is(1));
+
+        CHECK(empty<int>().empty());
+        CHECK(single(5).size() == 1);
+        CHECK(wrap(std::vector<int>{1, 2}).size() == 2);
+        CHECK(wrap(9).front() == 9);
+        CHECK(from<int>(nullptr).empty());
+
+        const std::vector<int> numbers{1, 2, 3, 4};
+        CHECK(reverse(numbers).front() == 4);
+        CHECK(length(numbers) == 4);
+        CHECK_FALSE(isEmpty(&numbers));
+        CHECK(isEmpty<int>(nullptr));
+        CHECK(*first(numbers) == 1);
+
+        CHECK(some(numbers, [](int value, int) { return value == 3; }));
+        CHECK_FALSE(some(numbers, [](int value, int) { return value == 9; }));
+        CHECK(every(numbers, [](int value, int) { return value > 0; }));
+        CHECK(*find(numbers, [](int value) { return value > 2; }) == 3);
+
+        const std::vector<int> evens = filter(numbers, [](int value) { return value % 2 == 0; });
+        CHECK(evens.size() == 2);
+        CHECK(evens.front() == 2);
+
+        const std::vector<int> doubled = map<int>(numbers, [](int value, int index) { return value * 10 + index; });
+        CHECK(doubled[0] == 10);
+        CHECK(doubled[3] == 43);
+
+        const std::vector<int> flattened =
+            flatMap<int>(std::vector<int>{1, 2}, [](int value, int) { return std::vector<int>{value, value}; });
+        CHECK(flattened.size() == 4);
+
+        const std::vector<int> concatenated = concat<int>(std::vector<int>{1, 2}, 3);
+        CHECK(concatenated.size() == 3);
+        CHECK(concatenated.back() == 3);
+
+        CHECK(reduce<int>(numbers, [](int acc, int value) { return acc + value; }, 0) == 10);
+
+        CHECK(slice(numbers, 1).size() == 3);
+        CHECK(slice(numbers, -2).size() == 2);
+        CHECK(slice(numbers, 1, 3).size() == 2);
+
+        const auto consumed = consume(numbers, 2);
+        CHECK(consumed.first.size() == 2);
+        CHECK(consumed.second.size() == 2);
+        CHECK(consume(numbers, 0).second.size() == 4);
+        CHECK(consume(numbers).second.empty());
     }
 }
