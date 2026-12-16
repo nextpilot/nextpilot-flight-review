@@ -74,12 +74,14 @@ struct IProgressStep
 };
 
 // 对位基准 IProgressRunner（progress.ts:101）：total/worked/done。
+// 三方法给空默认实现，使基准的 emptyProgressRunner 空对象可直接以本类型实例化
+// （基准 Object.freeze<IProgressRunner>({total(){},worked(){},done(){}}) 空实现的字面承载）。
 struct IProgressRunner
 {
     virtual ~IProgressRunner() = default;
-    virtual void total(int) = 0;
-    virtual void worked(int) = 0;
-    virtual void done() = 0;
+    virtual void total(int) {}
+    virtual void worked(int) {}
+    virtual void done() {}
 };
 
 // 对位基准 IProgress<T>（progress.ts:113）：report(item)。
@@ -205,17 +207,8 @@ protected:
 };
 
 // 对位基准 progress.ts:107 emptyProgressRunner：Object.freeze 的三方法皆空 runner。
-// 实现类型置于 detail 且带 template 前缀，只暴露基准具名的 emptyProgressRunner 对象本身，
-// 不额外引入公共 class 名（基准无 EmptyProgressRunner 这一具名类型）。
-namespace detail {
-template <typename = void> struct EmptyProgressRunner final : IProgressRunner
-{
-    void total(int) override {}
-    void worked(int) override {}
-    void done() override {}
-};
-} // namespace detail
-inline const detail::EmptyProgressRunner<> emptyProgressRunner{};
+// 直接以基准具名接口 IProgressRunner 实例化，不引入任何基准不存在的自造类名。
+inline const IProgressRunner emptyProgressRunner{};
 
 // 对位基准 progress.ts:148 UnmanagedProgress extends Disposable：RAII 式进度报告器，
 // dispose 时收束 withProgress 的延迟任务。
