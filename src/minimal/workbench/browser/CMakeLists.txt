@@ -213,6 +213,14 @@ add_library(ps_workbench_browser OBJECT
     # 命令候选来源（对位 workbench/contrib/quickaccess/browser/commandsQuickAccess.ts）。
     ../contrib/quickaccess/browser/commandsQuickAccess.cpp
     ../contrib/quickaccess/browser/commandsQuickAccess.h
+    # 默认前缀 / 工作区符号（对位 workbench/contrib/search/browser/）。
+    ../contrib/search/browser/anythingQuickAccess.cpp
+    ../contrib/search/browser/anythingQuickAccess.h
+    ../contrib/search/browser/symbolsQuickAccess.cpp
+    ../contrib/search/browser/symbolsQuickAccess.h
+    # 帮助（对位 platform/quickinput/browser/helpQuickAccess.ts）：平台层 provider，注册在壳里。
+    ../../platform/quickinput/browser/helpQuickAccess.cpp
+    ../../platform/quickinput/browser/helpQuickAccess.h
     ../contrib/keybindings/browser/keybindings.contribution.cpp
     ../contrib/keybindings/browser/keybindings.contribution.h
     # 业务对话框/面板都已迁出外壳，归各自的 contributions 声明；外壳只通过命令/意图触发。

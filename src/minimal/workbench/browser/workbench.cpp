@@ -9,6 +9,9 @@
 #include "workbench/contrib/debug/browser/debugService.h"
 #include "workbench/contrib/codeEditor/browser/quickaccess/gotoLineQuickAccess.h"
 #include "workbench/contrib/codeEditor/browser/quickaccess/gotoSymbolQuickAccess.h"
+#include "workbench/contrib/search/browser/anythingQuickAccess.h"
+#include "workbench/contrib/search/browser/symbolsQuickAccess.h"
+#include "platform/quickinput/browser/helpQuickAccess.h"
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"
@@ -1560,27 +1563,27 @@ void Workbench::buildCommandLayer()
     // 几个前缀共用同一套 QuickPick 呈现。候选由 provider 在 provide() 里直接填 picker，
     // accept 也由 provider 注册在 picker 上——壳不再自持面板控件。
     // provider 的唯一注册来源是 QuickAccessRegistry（对位基准 Extensions.Quickaccess）。
-    const auto registerQuickAccess = [this](const QString &prefix, const QString &placeholder,
-                                            quickinput::PickerPicksFn getPicks) {
-        IQuickAccessProviderDescriptor descriptor;
-        descriptor.prefix = prefix;
-        descriptor.placeholder = placeholder;
-        descriptor.ctor = [prefix, placeholder, getPicks]() -> std::unique_ptr<IQuickAccessProvider> {
-            return std::make_unique<quickinput::LambdaPickerQuickAccessProvider>(prefix, placeholder, getPicks);
-        };
-        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
-    };
+    // 快速访问 provider 一律按基准具名类装配（Anything / Commands / GotoLine / GotoSymbol /
+    // Symbols / Help）：前缀、候选取数与 accept 都归 provider，壳只把取数函数与服务交给它们。
     // 默认前缀（对位 AnythingQuickAccessProvider）：快速切换候选与工作区文件候选同面板，
     // 过滤与排序由 provider 自己做（基类已关掉 picker 自带的匹配与排序）。
-    registerQuickAccess(QString(), QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"),
-                        [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
-                            quickinput::Picks picks = buildQuickItems();
-                            quickinput::Picks files = buildFileItems(QString());
-                            picks.insert(picks.end(), std::make_move_iterator(files.begin()),
-                                         std::make_move_iterator(files.end()));
-                            filterPicksByQuery(picks, filter);
-                            return picks;
-                        });
+    {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.placeholder = QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…");
+        descriptor.ctor = [this]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<AnythingQuickAccessProvider>(
+                QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"),
+                [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
+                    quickinput::Picks picks = buildQuickItems();
+                    quickinput::Picks files = buildFileItems(QString());
+                    picks.insert(picks.end(), std::make_move_iterator(files.begin()),
+                                 std::make_move_iterator(files.end()));
+                    filterPicksByQuery(picks, filter);
+                    return picks;
+                });
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    }
     // 命令 provider（对位基准 CommandsQuickAccessProvider）：候选取数与 accept 执行归该类，
     // 壳只把命令表 / 键位表 / 菜单贡献点交给它。
     {
@@ -1613,16 +1616,30 @@ void Workbench::buildCommandLayer()
         };
         m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
     }
-    registerQuickAccess(QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
-                        [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
-                            return buildWorkspaceSymbolItems(filter);
-                        });
-    registerQuickAccess(
-        QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
-        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildFileItems(filter); });
-    registerQuickAccess(
-        QStringLiteral("?"), QStringLiteral("输入文本全文搜索工作区"),
-        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildTextSearchItems(filter); });
+    // 工作区符号 provider（对位基准 SymbolsQuickAccessProvider）：'#' 前缀。
+    {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = QStringLiteral("#");
+        descriptor.placeholder = QStringLiteral("输入符号名，在工作区所有文件中搜索");
+        descriptor.ctor = [this]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<SymbolsQuickAccessProvider>(
+                QStringLiteral("输入符号名，在工作区所有文件中搜索"),
+                [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
+                    return buildWorkspaceSymbolItems(filter);
+                });
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    }
+    // 帮助 provider（对位基准 HelpQuickAccessProvider）：'?' 前缀，列出各前缀说明。
+    {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = QStringLiteral("?");
+        descriptor.placeholder = QStringLiteral("输入前缀查看可用的快速访问命令");
+        descriptor.ctor = [this]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<HelpQuickAccessProvider>();
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    }
 
     // 对位基准 SearchService 内建 file provider 登记：由工作台（对应 search contribution）
     // 经 registerSearchResultProvider 注册工作区 file scheme 的 file/text provider，

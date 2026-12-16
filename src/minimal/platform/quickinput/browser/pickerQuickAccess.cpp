@@ -131,18 +131,4 @@ std::unique_ptr<IDisposable> PickerQuickAccessProvider::provide(IQuickPick *pick
     return store;
 }
 
-LambdaPickerQuickAccessProvider::LambdaPickerQuickAccessProvider(QString prefix, QString placeholder,
-                                                                 PickerPicksFn getPicks)
-    : PickerQuickAccessProvider(std::move(prefix)), m_placeholder(std::move(placeholder)),
-      m_getPicks(std::move(getPicks))
-{
-}
-
-Picks LambdaPickerQuickAccessProvider::getPicks(const QString &filter, const IQuickAccessProviderRunOptions &options)
-{
-    if (m_getPicks)
-        return m_getPicks(filter, options);
-    return {};
-}
-
 } // namespace nextpilot::plotscope::quickinput

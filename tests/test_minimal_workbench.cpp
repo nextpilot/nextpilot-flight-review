@@ -561,14 +561,14 @@ TEST_CASE("test minimal workbench")
         }
 
         {
-            // "%" 文件 provider：列出工作区文件（sample.cpp / settings.json）。
-            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral("%"));
+            // 默认前缀（对位 AnythingQuickAccessProvider）：工作区文件候选在同一面板。
+            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QString());
             REQUIRE(descriptor != nullptr);
             auto provider = descriptor->ctor();
             nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
             auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
                                             IQuickAccessProviderRunOptions{});
-            picker.setValue(QStringLiteral("%sample.cpp"));
+            picker.setValue(QStringLiteral("sample.cpp"));
             bool sawFile = false;
             for (const QString &id : visibleIds(&picker))
                 if (id.startsWith(QStringLiteral("file|")) && id.contains(QStringLiteral("sample.cpp")))

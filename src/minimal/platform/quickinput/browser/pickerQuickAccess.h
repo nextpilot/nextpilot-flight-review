@@ -73,22 +73,8 @@ private:
     IPickerQuickAccessProviderOptions m_options;
 };
 
-// lambda 适配器（语言差异：TS 直接继承写子类，C++ 用闭包具名化），让工作台以闭包注册
-// 各前缀 provider。闭包就是基准的 _getPicks。
-using PickerPicksFn = std::function<Picks(const QString &filter, const IQuickAccessProviderRunOptions &options)>;
-
-class LambdaPickerQuickAccessProvider final : public PickerQuickAccessProvider
-{
-public:
-    LambdaPickerQuickAccessProvider(QString prefix, QString placeholder, PickerPicksFn getPicks);
-    QString placeholder() const override { return m_placeholder; }
-
-protected:
-    Picks getPicks(const QString &filter, const IQuickAccessProviderRunOptions &options) override;
-
-private:
-    QString m_placeholder;
-    PickerPicksFn m_getPicks;
-};
+// 取数函数签名：对位基准里各 provider 子类实现的 _getPicks(filter, disposables, token, runOptions)，
+// 本仓以闭包注入同签名（前缀、picker 生命周期仍由基类 PickerQuickAccessProvider 拥有）。
+using PickerPicksFn = std::function<Picks(const QString &filter, const IQuickAccessProviderRunOptions &runOptions)>;
 
 } // namespace nextpilot::plotscope::quickinput
