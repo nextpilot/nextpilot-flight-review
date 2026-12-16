@@ -16,7 +16,10 @@
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/codicons.h"
+#include "base/common/dataTransfer.h"
 #include "base/common/defaultAccount.h"
+#include "base/common/image.h"
+#include "base/common/keybindingLabels.h"
 #include "base/common/desktopEnvironmentInfo.h"
 #include "base/common/managedSettings.h"
 #include "base/common/policy.h"
@@ -1742,4 +1745,141 @@ TEST_CASE("policy / defaultAccount / desktopEnvironmentInfo / managedSettings")
           QStringLiteral("{\"source\":\"example.com/x.git#main\",\"autoUpdate\":true}"));
     CHECK(dict->count(QStringLiteral("__proto__")) == 0);
     CHECK(dict->count(QStringLiteral("constructor")) == 0);
+}
+
+TEST_CASE("image：MIME 嗅探与像素尺寸")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // PNG：签名 + IHDR（宽 4、高 3）
+    QByteArray png;
+    png.append("\x89PNG\r\n\x1a\n", 8);
+    png.append(QByteArray(4, '\0'));
+    png.append("IHDR", 4);
+    png.append("\x00\x00\x00\x04", 4);
+    png.append("\x00\x00\x00\x03", 4);
+    CHECK(detectImageMimeType(png).value() == QStringLiteral("image/png"));
+    const auto pngDimensions = readImageDimensions(VSBuffer::wrap(png));
+    REQUIRE(pngDimensions.has_value());
+    CHECK(pngDimensions->width == 4);
+    CHECK(pngDimensions->height == 3);
+
+    // GIF："GIF89a" + 小端宽高
+    QByteArray gif;
+    gif.append("GIF89a", 6);
+    gif.append("\x05\x00\x07\x00", 4);
+    CHECK(detectImageMimeType(gif).value() == QStringLiteral("image/gif"));
+    const auto gifDimensions = readImageDimensions(VSBuffer::wrap(gif));
+    REQUIRE(gifDimensions.has_value());
+    CHECK(gifDimensions->width == 5);
+    CHECK(gifDimensions->height == 7);
+
+    // JPEG：SOF0 段携带帧尺寸
+    QByteArray jpeg;
+    jpeg.append("\xFF\xD8", 2);                 // SOI
+    jpeg.append("\xFF\xE0\x00\x04\x00\x00", 6); // APP0，长度 4（跳过这两个字节后继续）
+    jpeg.append("\xFF\xC0\x00\x11\x08", 5);     // SOF0，长度 0x11，精度 8
+    jpeg.append("\x00\x10", 2);                 // 高 16
+    jpeg.append("\x00\x20", 2);                 // 宽 32
+    jpeg.append(QByteArray(8, '\0'));
+    CHECK(detectImageMimeType(jpeg).value() == QStringLiteral("image/jpeg"));
+    const auto jpegDimensions = readImageDimensions(VSBuffer::wrap(jpeg));
+    REQUIRE(jpegDimensions.has_value());
+    CHECK(jpegDimensions->width == 32);
+    CHECK(jpegDimensions->height == 16);
+
+    // 无法识别的负载
+    const QByteArray unknown("not-an-image");
+    CHECK_FALSE(detectImageMimeType(unknown).has_value());
+    CHECK_FALSE(readImageDimensions(VSBuffer::wrap(unknown)).has_value());
+}
+
+TEST_CASE("dataTransfer：字符串项 / 文件项 / 条目表 / MIME 匹配 / UriList")
+{
+    using namespace nextpilot::plotscope::base;
+
+    const auto stringItem = createStringDataTransferItem(QStringLiteral("hello"));
+    CHECK(stringItem.asString() == QStringLiteral("hello"));
+    CHECK_FALSE(stringItem.asFile().has_value());
+    CHECK(stringItem.value.toString() == QStringLiteral("hello"));
+
+    const auto fileItem =
+        createFileDataTransferItem(QStringLiteral("a.txt"), std::nullopt, []() { return QByteArray("ab"); });
+    CHECK(fileItem.asString().isEmpty());
+    REQUIRE(fileItem.asFile().has_value());
+    CHECK(fileItem.asFile()->name == QStringLiteral("a.txt"));
+    CHECK_FALSE(fileItem.asFile()->id.isEmpty());
+    CHECK(fileItem.asFile()->data() == QByteArray("ab"));
+
+    VSDataTransfer transfer;
+    CHECK(transfer.size() == 0);
+    transfer.append(QStringLiteral("text/plain"), stringItem);
+    CHECK(transfer.has(QStringLiteral("TEXT/PLAIN")));
+    CHECK(transfer.size() == 1);
+    CHECK(transfer.get(QStringLiteral("text/plain"))->asString() == QStringLiteral("hello"));
+    transfer.append(QStringLiteral("image/png"), fileItem);
+    CHECK(transfer.size() == 2);
+    CHECK(transfer.matches(QStringLiteral("image/*")));
+    CHECK(transfer.matches(QStringLiteral("*/*")));
+    CHECK(transfer.matches(QStringLiteral("files")));
+    CHECK_FALSE(transfer.matches(QStringLiteral("text/html")));
+    transfer.replace(QStringLiteral("text/plain"), fileItem);
+    CHECK(transfer.get(QStringLiteral("text/plain"))->asString().isEmpty());
+    transfer.remove(QStringLiteral("text/plain"));
+    CHECK_FALSE(transfer.has(QStringLiteral("text/plain")));
+
+    CHECK(matchesMimeType(QStringLiteral("IMAGE/*"), {QStringLiteral("image/png")}));
+    CHECK_FALSE(matchesMimeType(QStringLiteral("text/*"), {QStringLiteral("image/png")}));
+
+    const QString joined =
+        UriList::create({QVariant(QStringLiteral("a")), QVariant(QStringLiteral("a")), QVariant(QStringLiteral("b"))});
+    CHECK(joined == QStringLiteral("a\r\nb"));
+    CHECK(UriList::split(QStringLiteral("a\r\nb")).size() == 2);
+    const auto parsed = UriList::parse(QStringLiteral("a\r\n#comment\r\nb"));
+    REQUIRE(parsed.size() == 2);
+    CHECK(parsed.at(0) == QStringLiteral("a"));
+    CHECK(parsed.at(1) == QStringLiteral("b"));
+}
+
+TEST_CASE("keybindingLabels：四个标签提供者的修饰键样式与拼装")
+{
+    using namespace nextpilot::plotscope::base;
+
+    struct TestModifiers final : Modifiers
+    {
+        bool ctrl = false;
+        bool shift = false;
+        bool alt = false;
+        bool meta = false;
+        bool ctrlKey() const override { return ctrl; }
+        bool shiftKey() const override { return shift; }
+        bool altKey() const override { return alt; }
+        bool metaKey() const override { return meta; }
+    };
+
+    CHECK(UILabelProvider.modifierLabels.at(OperatingSystem::Windows).ctrlKey == QStringLiteral("Ctrl"));
+    CHECK(UILabelProvider.modifierLabels.at(OperatingSystem::Macintosh).metaKey == QStringLiteral("⌘"));
+    CHECK(UserSettingsLabelProvider.modifierLabels.at(OperatingSystem::Windows).metaKey == QStringLiteral("win"));
+    CHECK(UserSettingsLabelProvider.modifierLabels.at(OperatingSystem::Linux).metaKey == QStringLiteral("meta"));
+    // Electron 加速键只给 mac / windows，linux 缺省沿用 windows
+    CHECK(ElectronAcceleratorLabelProvider.modifierLabels.at(OperatingSystem::Linux).metaKey ==
+          QStringLiteral("Super"));
+
+    const KeyLabelProvider<TestModifiers> keyLabel = [](const TestModifiers &) {
+        return std::optional<QString>(QStringLiteral("A"));
+    };
+
+    TestModifiers chord;
+    chord.ctrl = true;
+    chord.shift = true;
+    const std::vector<TestModifiers> chords{chord};
+    CHECK(UserSettingsLabelProvider.toLabel(OperatingSystem::Windows, chords, keyLabel).value() ==
+          QStringLiteral("ctrl+shift+A"));
+    CHECK(AriaLabelProvider.toLabel(OperatingSystem::Windows, chords, keyLabel).value() ==
+          QStringLiteral("Control+Shift+A"));
+    // 空 chords 返回 undefined
+    CHECK_FALSE(UserSettingsLabelProvider.toLabel(OperatingSystem::Windows, {}, keyLabel).has_value());
+    // 键无法表达时整串返回 undefined
+    const KeyLabelProvider<TestModifiers> unknownKey = [](const TestModifiers &) { return std::optional<QString>(); };
+    CHECK_FALSE(UserSettingsLabelProvider.toLabel(OperatingSystem::Windows, chords, unknownKey).has_value());
 }
