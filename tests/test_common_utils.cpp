@@ -3,6 +3,7 @@
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口。
 #include "base/common/controlFlow.h"
+#include "base/common/envfile.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/idGenerator.h"
@@ -13,6 +14,7 @@
 #include "base/common/marshallingIds.h"
 #include "base/common/navigator.h"
 #include "base/common/numbers.h"
+#include "base/common/parsers.h"
 #include "base/common/range.h"
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
@@ -21,6 +23,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include <QStringList>
 
 #include <doctest/doctest.h>
 
@@ -253,6 +256,65 @@ TEST_SUITE("common_utils")
         ime.enable();
         CHECK(ime.enabled());
         CHECK(changes == 2);
+    }
+
+    TEST_CASE("parseEnvFile：export 前缀、引号、注释与转义")
+    {
+        const std::map<QString, QString> env = parseEnvFile(QStringLiteral("# 注释行\n"
+                                                                           "\n"
+                                                                           "FOO=bar\n"
+                                                                           "export BAZ = 'qux' # 行尾注释\n"
+                                                                           "QUOTED=\"a\\nb\"\n"
+                                                                           "URL=https://a.b/#frag\n"
+                                                                           "NOVALUE\n"));
+
+        CHECK(env.at(QStringLiteral("FOO")) == QStringLiteral("bar"));
+        CHECK(env.at(QStringLiteral("BAZ")) == QStringLiteral("qux"));
+        CHECK(env.at(QStringLiteral("QUOTED")) == QStringLiteral("a\nb"));
+        CHECK(env.at(QStringLiteral("URL")) == QStringLiteral("https://a.b/#frag"));
+        CHECK(env.find(QStringLiteral("NOVALUE")) == env.end());
+        CHECK(env.find(QStringLiteral("# 注释行")) == env.end());
+    }
+
+    TEST_CASE("ValidationStatus：只升不降 + isOK/isFatal")
+    {
+        ValidationStatus status;
+        CHECK(status.isOK());
+        CHECK_FALSE(status.isFatal());
+
+        status.setState(ValidationState::Warning);
+        CHECK(static_cast<int>(status.state()) == static_cast<int>(ValidationState::Warning));
+        status.setState(ValidationState::Info);
+        CHECK(static_cast<int>(status.state()) == static_cast<int>(ValidationState::Warning));
+        status.setState(ValidationState::Fatal);
+        CHECK(status.isFatal());
+        CHECK_FALSE(status.isOK());
+    }
+
+    TEST_CASE("Parser：问题上报委托给 IProblemReporter")
+    {
+        struct Reporter : IProblemReporter
+        {
+            ValidationStatus _status;
+            QStringList messages;
+
+            void info(const QString &message) override { messages << QStringLiteral("i:") + message; }
+            void warn(const QString &message) override { messages << QStringLiteral("w:") + message; }
+            void error(const QString &message) override { messages << QStringLiteral("e:") + message; }
+            void fatal(const QString &message) override { messages << QStringLiteral("f:") + message; }
+            ValidationStatus &status() override { return _status; }
+        };
+
+        auto reporter = std::make_shared<Reporter>();
+        Parser parser(reporter);
+
+        parser.warn(QStringLiteral("careful"));
+        reporter->status().setState(ValidationState::Error);
+
+        CHECK(reporter->messages == QStringList{QStringLiteral("w:careful")});
+        parser.reset();
+        CHECK(static_cast<int>(reporter->status().state()) == static_cast<int>(ValidationState::OK));
+        CHECK(parser.problemReporter().get() == reporter.get());
     }
 
     TEST_CASE("MarshalledId：从 Uri = 1 起递增")
