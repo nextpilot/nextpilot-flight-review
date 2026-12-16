@@ -252,7 +252,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 1. 新名字 = 表里加一行；加不出来就说明它不该被造。
 2. `⚠️` 行使用前必须核一次，核完改 `✅` 或删掉——不许“大概是这个路径”就写进文档或代码。
 3. 本表只覆盖本项目实际用到、需要写进设计与代码的名字，不追求覆盖全 VSCode。
-4. **目录/文件对位机器校验**：`tools/ci/check-vscode-alignment.py` 拿内置基准清单 `tools/ci/vscode-tree-1.148.0.txt` 比对 `src/minimal` 下与基准同名的五棵顶层子树（`base`、`code`、`editor`、`platform`、`workbench`）——本仓出现基准同层没有的目录或源文件即 FAIL，存量登记在 `tools/ci/vscode-dir-baseline.txt`（台账见 `tools/ci/vscode-dir-baseline.txt`）；基准有而本仓缺只报 WARN。造新目录/新文件前先 grep 基准清单，别等 CI 告诉你。
+4. **对位机器校验**：`tools/ci/check-vscode-alignment.py` 拿 vendored 基准索引比对 `src/minimal` 下与基准同名的五棵顶层子树（`base`、`code`、`editor`、`platform`、`workbench`）——本仓出现基准同层没有的目录或源文件、声明了基准全库都没有的新名字，都 FAIL，存量登记在 `tools/ci/vscode-alignment-baseline.toml`；基准有而本仓缺只报 WARN。造新目录/新文件前先 grep 基准清单，别等 CI 告诉你。
 5. **豁免登记单一事实源**：本表是所有 1:1 例外的唯一登记处。代码里确需就地标注豁免时，写注释 `// 1TO1-EXEMPT:<标记>`，且 `<标记>` 必须在本表出现（如 `ViewFactory`、`ViewProviderService`）。`tools/ci/check-doc-drift.py` 会校验代码标记与表登记一致——代码私自开豁免而表里没有 → CI 失败。合法例外仅 ads / saribbon / 语言差异 / 代码风格 / 破坏 headless 五类，其余一律整改。
 
 ### 7.1 未实现项与有意差异登记
@@ -284,26 +284,37 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 
 ### 8.2 门禁怎么判
 
-`tools/ci/check-vscode-alignment.py` 用 vendored 基准清单比对 `src/minimal` 下每棵与基准同名的顶层子树（当前 `base`、`code`、`editor`、`platform`、`workbench`），两个方向分开处置：
+`tools/ci/check-vscode-alignment.py` 用 vendored 基准索引比对 `src/minimal` 下每棵与基准同名的顶层子树（当前 `base`、`code`、`editor`、`platform`、`workbench`），结构与名字分开处置：
 
-| 方向             | 判据                                                               | 处置                                                                     |
-| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件                    | **FAIL**：改成基准名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`  |
-| 基准有、本仓缺   | 迁移未完成                                                         | **WARN** 按目录聚合计数（`--list-missing` 出明细），不阻断               |
-| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                                             | **FAIL**：不能靠新建顶层目录绕过比对                                     |
-| 本仓自造类名     | 基准符号清单里没有同名类/接口/常量                                 | **FAIL**：改用基准原名，或登记 `class <名字>`                            |
-| 本仓自造命令 id  | 基准命令集没有，首段也不是登记过的自有命名空间（注册点含跨行写法） | **FAIL**：改用基准同名命令，或登记 `cmd` / `cmd-namespace`               |
-| 本仓自造函数名   | 基准里没有同名函数                                                 | **WARN** 聚合（`--list-symbols` 出明细），`--strict-functions` 可升 FAIL |
+| 方向             | 判据                                            | 处置                                                    |
+| ---------------- | ----------------------------------------------- | ------------------------------------------------------- |
+| 本仓多出         | 基准同层无同名目录，或无同名 `.ts` 对应的源文件 | **FAIL**：改成基准名字与层级，或登记台账 `dir` / `file` |
+| 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数，不阻断                         |
+| 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                    |
 
-基准清单 `tools/ci/vscode-tree-1.148.0.txt` 是 `src/vs` 全量路径清单（源提交 `661626d0` = 1.148.0），只有路径、不含 VSCode 源码，CI 无需 clone VSCode；升级基准时整文件重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
+基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录，结构档靠它判「基准同层有没有」；`files` 是逐文件符号索引（每个 `.ts` 各自声明了哪些 `class/interface/enum/type/const/namespace/function` 与命令 id）。里面只有目录名、名字与名字所在文件，不含 VSCode 源码，CI 与本地都不需要 clone VSCode；整份由 `--gen` 从同一份副本一次重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
 
-名字侧用第二份清单 `tools/ci/vscode-symbols-1.148.0.txt`（同一个源提交）：类、接口、函数、枚举、命名空间、类型别名、顶层常量的名字（含不 export 的模块级声明——VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造），以及命令 id。命令 id 的取法取宽不取窄：注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、`名字: 'id'` 的对象字面量，以及 `Commands/Actions` 文件名里的点分字面量都算——基准集窄了只会把基准原名误报成漂移。两份清单都由 `tools/ci/gen-vscode-symbols.py` 从同一份 VSCode 副本整文件重生成，条数由脚本自己数。
+名字侧的收录口径取宽不取窄：模块级 `class/interface/function/enum/namespace/type/const` 声明，export 与非 export 都收（VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造）；命令 id 收注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、对象字面量点分 id，以及 `Commands/Actions` 文件名里的点分字面量。
 
-### 8.3 路径与文件台账（唯一真源 = `tools/ci/vscode-dir-baseline.txt`）
+审计判据是**名字归属三分类**（按字符串比，不做 C++ 语义解析）：
+
+| 归属        | 含义                              | 处置                                                                                                              |
+| ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `home`      | 名字就在本仓同名 `.ts` 的符号集里 | 通过                                                                                                              |
+| `elsewhere` | 基准有此名，但住在别的 `.ts`      | WARN，并指出基准住哪个文件；`--strict` 升 FAIL                                                                    |
+| `absent`    | 基准全库都没有                    | 公共面（头文件**顶格**声明的 `class/struct`、`enum`）FAIL；`.cpp` 内的工具类型、匿名命名空间私有类型、函数名 WARN |
+
+`elsewhere` 默认不 FAIL 的理由与函数名侧同源：名字是纯字符串，C++ 允许同名类型分住不同命名空间（`Range` 在基准 `editor/common/core/range.ts` 与 `editor/common/languages.ts` 都有），一刀切 FAIL 只能靠台账吞噪声。`--strict` 把「错位」与「命令 id 落在对位文件外」一并升 FAIL，用于专项归位。命令 id 全库没有、首段又不是登记过的自有命名空间，判 FAIL。
+
+`--list-files` 出逐文件对位全表，`--list-gaps` 出逐文件缺口，`--list-elsewhere` 出 elsewhere 明细。
+
+### 8.3 台账（唯一真源 = `tools/ci/vscode-alignment-baseline.toml`）
 
 **本节不记条数、不记逐批归位经过**：条数由守卫每次运行自报（过期条目会被 WARN），搬完代码删掉对应行即可；逐批过程进 issue 与 PR，不进本文件。
 
-台账只登记「本仓多出来的」：把豁免放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。每行注释必须写清三件事——基准对位物（文件:行）、为什么不能机械归位、什么条件下能删行。分类只表达「为什么还没搬」：
+台账一个文件两段。第一段是豁免（债务），键名固定 `dir` / `file` / `class` / `enum` / `function` / `elsewhere` 六个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大；第二段是声明，`command` 列产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 3。
+
+豁免只登记「本仓多出来的」：放在这一侧，是为了让「还没做的」继续以 WARN 可见，而不是被一份大基线整体掩盖。每行注释必须写清三件事——基准对位物（文件:行）、为什么不能机械归位、什么条件下能删行。分类只表达「为什么还没搬」：
 
 | 类              | 含义                                              | 消化方式           |
 | --------------- | ------------------------------------------------- | ------------------ |
@@ -318,40 +329,6 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 3. `Builtin` 在基准是「核心自带 vs 扩展贡献」的对照标记（`BuiltinCellStatusBarProviders` 与 `contributedStatusBarItemController` 并存才用它；cpp/js/python 的 document symbol provider 都写在语言扩展里，核心没有同名类）。本仓没有扩展宿主、不存在该对照，**类名一律不带 `Builtin`**，只在注册入口函数名保留 `registerBuiltin*` 标示装配路径（不是扩展 activate）。
 4. 层级倒挂（platform 依赖 workbench 等）优先按基准搬到同层，不靠台账豁免；豁免只给「搬了会跨层倒挂、且基准本身没有该拆分」的情形。
 
-### 8.4 名字台账（唯一真源 = `tools/ci/vscode-symbol-baseline.txt`）
+命令 id 必须沿用基准原名（基准无对位命令、仓库内又无调用者的，直接删除而不是登记）。函数名侧默认只 WARN：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账；要收紧时跑 `--strict`，它把这些名字升成 FAIL，再按需登记。
 
-`class` / `function` / `cmd` / `cmd-namespace` 四类行，能归位就删行；条数看守卫输出，不写进本文件。分类只用于判断归位的收益：
-
-| 类                            | 含义                                                               |
-| ----------------------------- | ------------------------------------------------------------------ |
-| Scintilla 编辑器承载          | VSCode 用 Monaco，`ScintillaEditorWidget` 这一族没有对位类         |
-| Qt / 视图控件承载             | VSCode 用 DOM 控件；`ExplorerTreeView`、`TabDoubleClickFilter` 等  |
-| 取消 / 生命周期 / 主题辅助    | 基准里只有函数级或接口级对位物（`CancelledToken`、`NoneToken`）    |
-| 接口实现类（基准只有 `IXxx`） | `ClipboardService`、`EnvironmentService`、`LifecycleService` 等    |
-| 贡献类与产品自有承载          | `RibbonMenuGroup`、`AutoSaveController`、`SettingsEditorWidget` 等 |
-| 自有命令命名空间              | `plot`、`ribbon`：VSCode 无此命名空间，长期有效                    |
-
-命令 id 必须沿用基准原名（基准无对位命令、仓库内又无调用者的，直接删除而不是登记）。函数名侧默认只 WARN：C++ 的 `path()`、`query()` 这类 getter 与 VSCode 的 TS 函数不可比，逐条登记只会把实现细节写成台账；要收紧时跑 `--strict-functions`，它把这些名字升成 FAIL，再按需登记。
-
-### 8.5 逐文件对位（v2）
-
-上一节的门禁判的是「全库有没有这个名字」，所以 VSCode 把 `MenuService` 声明在 `menuService.ts`、本仓写在 `actions.h` 里也能通过；也没有任何输出回答「某个文件对位哪个 `.ts`、还差哪几个符号」。v2 补的就是这一层。
-
-`tools/ci/check-vscode-file-alignment.py` 一个脚本两种模式（结构与 `check-3rdparty-vendoring.py` 相同）：
-
-| 模式 | 调用                         | 作用                                                                                                                                 |
-| ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 生成 | `--gen --tree <VSCode 副本>` | 重算 `tools/ci/vscode-file-index-1.148.0.json`：每个 `.ts` 声明了哪些 `class/interface/enum/type/const/namespace/function` 与命令 id |
-| 审计 | 默认 `--check`               | `develop` / `push` / `ci` 三阶段逐文件审计                                                                                           |
-
-审计判据是**名字归属三分类**（按字符串比，不做 C++ 语义解析）：
-
-| 归属        | 含义                              | 处置                                                                                                              |
-| ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `home`      | 名字就在本仓同名 `.ts` 的符号集里 | 通过                                                                                                              |
-| `elsewhere` | 基准有此名，但住在别的 `.ts`      | WARN，并指出基准住哪个文件；`--strict` 升 FAIL                                                                    |
-| `absent`    | 基准全库都没有                    | 公共面（头文件**顶格**声明的 `class/struct`、`enum`）FAIL；`.cpp` 内的工具类型、匿名命名空间私有类型、函数名 WARN |
-
-`elsewhere` 默认不 FAIL 的理由与函数名侧同源：名字是纯字符串，C++ 允许同名类型分住不同命名空间（`Range` 在基准 `editor/common/core/range.ts` 与 `editor/common/languages.ts` 都有），一刀切 FAIL 只能靠台账吞噪声。`--strict` 把「错位」与「命令 id 落在对位文件外」一并升 FAIL，用于专项归位。
-
-台账与索引都是机器真源，本文件不抄条数：当前登记量看 `tools/ci/vscode-file-alignment-baseline.toml`，索引规模看 `tools/ci/vscode-file-index-1.148.0.json`。
+台账与索引都是机器真源，本文件不抄条数：登记量看台账文件，索引规模看逐文件索引。

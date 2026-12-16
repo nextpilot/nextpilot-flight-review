@@ -12,7 +12,7 @@
 //
 // 层级归属：契约属 common（基准就放在 editor/common/languages.ts）。formatting 子集已先行
 // 分文件（common/languages/formatting.h，见其登记）；本文件承接其余 provider 契约，
-// 分节承载（每节 = languages.ts 的一个特性区块），登记 vscode-dir-baseline。
+// 分节承载（每节 = languages.ts 的一个特性区块），已登记为对位例外。
 //
 // 与基准的差异（逐条登记）：
 //   * ITextModel → OutlineTarget（uri + languageId + 源码字节），同 languages.h 先例。

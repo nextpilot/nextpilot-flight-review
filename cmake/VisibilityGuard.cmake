@@ -41,10 +41,10 @@ execute_process(
     ERROR_VARIABLE _ps_visibility_err
 )
 
-if(NOT _ps_visibility_rc EQUAL 0)
+if(NOT _ps_visibility_rc EQUAL 0 AND NOT _ps_visibility_rc EQUAL 2)
     string(STRIP "${_ps_visibility_out}${_ps_visibility_err}" _ps_visibility_msg)
     message(FATAL_ERROR
-        "目录可见性（v2）未通过，构建终止：\n${_ps_visibility_msg}\n"
+        "目录可见性与规则不符，构建终止（退出码 ${_ps_visibility_rc}：1 = 有违规，3 = 契约写错）：\n${_ps_visibility_msg}\n"
         "规则写在 tools/ci/architecture-visibility.toml；默认禁止跨目录引用，"
         "需要放行必须在 toml 里声明（[[public]] / [[allow]] / [[annotation]]）。")
 endif()

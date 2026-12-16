@@ -27,8 +27,6 @@ SKIP_CHECKERS = {
     "check_runtime.py",
     "check-product-bins.py",
     "architecture_contract.py",
-    # 生成器：必填 --tree / --out，不是阶段检查器。
-    "gen-vscode-symbols.py",
 }
 
 # argparse 自己的报错退出码也是 2，和检查器「声明跳过」的 2 撞车。这几条串能认出是参数问题。

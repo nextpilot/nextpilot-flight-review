@@ -544,24 +544,31 @@ def list_files(root: Path) -> list[Path]:
 
 
 def changed_paths(root: Path, scope: str) -> set[Path] | None:
-    """按 git 取本次改动的源文件。
+    """取本次改动的源文件。
 
-    `scope` 是门禁传下来的 diff 参数串（如 `<base>...HEAD`、`--cached`），给了就按它取，
-    否则退回工作区改动。不能用工作区状态单独顶：push 门禁跑的时候改动已经提交，
-    工作区是干净的，那会得出「没有改动」而误报通过。
+    `scope` 是门禁传下来的 diff 参数串（如 `<base>...HEAD`、`--cached`），给了就按它取；
+    没给（configure 期、手工直跑）才退回工作区状态。工作区状态不能顶替 scope：push 门禁
+    跑的时候改动已经提交，工作区是干净的，那会得出「没有改动」而误报通过。
     """
-    cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR"]
-    if scope:
-        cmd.extend(scope.split())
-    else:
-        cmd.append("HEAD")
-    try:
-        raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return None
     paths: set[Path] = set()
-    for text in raw.splitlines():
-        text = text.strip().strip('"')
+    if scope:
+        cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR", *scope.split()]
+        try:
+            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        entries = [line.strip().strip('"') for line in raw.splitlines()]
+    else:
+        cmd = ["git", "status", "--porcelain", "-uall"]
+        try:
+            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        entries = []
+        for line in raw.splitlines():
+            text = line[3:].strip().strip('"')
+            entries.append(text.split(" -> ", 1)[1] if " -> " in text else text)
+    for text in entries:
         path = (root / text).resolve()
         if path.suffix in guard().source_suffixes and path.is_file():
             paths.add(path)

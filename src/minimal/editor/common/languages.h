@@ -13,7 +13,7 @@
 // contrib/documentSymbols/browser/outlineModel.ts 对位物。common 层因此不再反向依赖
 // contrib/browser，本文件只放契约。
 //
-// 与基准的差异（已登记 tools/ci/vscode-dir-baseline.txt）：基准 languages.ts 是含 CodeLens、
+// 与基准的差异（已登记为对位例外）：基准 languages.ts 是含 CodeLens、
 // CompletionItem 等全部语言特性的单文件；本仓按特性分文件（CodeLens 契约已并入本文件，
 // 模型侧在 contrib/codelens/browser/codelens.h），故本文件只是 languages.ts 的子集。
 //

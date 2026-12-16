@@ -1,4 +1,4 @@
-# VSCode 逐文件对位台账（check-vscode-file-alignment.py 的唯一豁免来源）
+# VSCode 逐文件对位台账（check-vscode-alignment.py 的唯一豁免来源）
 #
 # 这张表登记「已核定、暂时挪不动的存量」。它只能缩小，不能随手加大：新增漂移会被守卫直接 FAIL，
 # 先归位，确属承载差异再登记；理由与归位条件写在该条上方的注释里。

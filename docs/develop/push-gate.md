@@ -48,7 +48,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 | 2      | 检查器声明跳过：本次没它要查的东西，或缺依赖/基准清单 | skip     |
 | 3      | 配置写错（契约 TOML、台账、索引内容不合法）           | FAIL     |
 
-「声明跳过」必须由检查器自己打印 `[skip]` 并明说原因。argparse 认不出参数的退出码也是 2，门禁按 `unrecognized arguments` / `the following arguments are required` 这类字样识别出来，直接记 FAIL——检查器与门禁的参数面对不上，等于它从来没跑过，这不是跳过。生成器（如 `gen-vscode-symbols.py`）不参与阶段调度，登记在 `SKIP_CHECKERS` 里。
+「声明跳过」必须由检查器自己打印 `[skip]` 并明说原因。argparse 认不出参数的退出码也是 2，门禁按 `unrecognized arguments` / `the following arguments are required` 这类字样识别出来，直接记 FAIL——检查器与门禁的参数面对不上，等于它从来没跑过，这不是跳过。不参与阶段调度的脚本（生成器等）登记在 `SKIP_CHECKERS` 里。
 
 `ci` 阶段的构建落在 `build/preflight-Release` 与 `build/preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 复用 `build/check` 里的 `compile_commands.json`。互不干扰，也不碰 `build/release/`（preset default 的日常构建目录）。
 
@@ -69,34 +69,22 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 ## 对位（内置 VSCode 基准清单）
 
-两道守卫并存，`push` / `ci` 两个阶段都跑：
-
-- **`check-vscode-alignment.py`（v1）** 用扁平名字清单判「全库有没有这个名字」。
-- **`check-vscode-file-alignment.py`（v2）** 用逐文件索引判「这个名字是不是住在本仓同名的那个文件里」，并给出逐文件覆盖。v2 的公共面判定与 v1 等价，差异在 `.cpp` 内的工具类型与函数名：v1 会 FAIL，v2 只 WARN。
-
-`check-vscode-alignment.py` 校验两件事：一是 `src/minimal` 下的目录与源文件名是否和 VSCode `1.148.0` 同名同层，二是其中的类名与命令 id 是否沿用基准原名。
+`check-vscode-alignment.py` 一道守卫，`develop` / `push` / `ci` 三个阶段都跑，按对位文件逐个源文件审计。
 
 - 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
-- 基准清单三份，都在仓库里、只有名字与路径、不含源码，**CI 与本地都不需要 clone VSCode**：`tools/ci/vscode-tree-1.148.0.txt`（`src/vs` 全量路径 14138 条）、`tools/ci/vscode-symbols-1.148.0.txt`（v1 用：名字 58497 条、命令 id 4911 条）、`tools/ci/vscode-file-index-1.148.0.json`（v2 用：8227 个 `.ts` 各自声明了哪些符号与命令 id），源提交同为 `661626d0`。
-- 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记 `tools/ci/vscode-dir-baseline.txt`。
-- 本仓声明的类名或命令 id 在基准里找不到同名物 → FAIL。改用基准原名，或登记 `tools/ci/vscode-symbol-baseline.txt`（命令 id 另有 `cmd-namespace` 可登记产品自有命名空间，如 `plot`、`ribbon`）。
-- 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）；逐条明细加 `--list-missing`。
-- 基准里没有的本仓 C++ 函数名 → 默认 WARN 聚合（逐条明细加 `--list-symbols`）；要收紧跑 `--strict-functions`，升为 FAIL。
-- 两级台账分别是 `tools/ci/vscode-dir-baseline.txt`、`tools/ci/vscode-symbol-baseline.txt`、`tools/ci/vscode-file-alignment-baseline.toml`。
+- 基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录（结构档判「基准同层有没有」），`files` 是每个 `.ts` 声明了哪些符号与命令 id。文件里只有目录名、名字与名字所在文件，不含 VSCode 源码，**CI 与本地都不需要 clone VSCode**；`--gen` 一次整文件重生成，禁止手改单行。
+- 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记台账。
+- 判据是名字归属三分类：名字在对位 `.ts` 里（`home`）通过；在基准别处（`elsewhere`）报 WARN 并指出基准住哪；全库都没有（`absent`）则公共面类名/枚举名 **FAIL**（头文件顶格声明为准，`.cpp` 内的工具类型与函数名只 WARN）。命令 id 全库没有且首段不是登记过的自有命名空间 **FAIL**。
+- 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）。`--strict` 把全部 WARN 升 FAIL；`--list-files` / `--list-gaps` / `--list-elsewhere` 出明细。
+- 台账 `tools/ci/vscode-alignment-baseline.toml` 一个文件两段：第一段豁免（债务，`dir` / `file` / `class` / `enum` / `function` / `elsewhere` 各一个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大）、第二段声明（`command` 产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小）。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 3——门禁把它记为 FAIL；只有缺基准索引、解释器太老这类环境问题才退 2，门禁记为跳过。
+- 一个脚本两种模式：`--gen --tree <副本>` 重算基准索引，只在升级基准时跑；默认 `--check` 审计。
 
-`check-vscode-file-alignment.py`（v2）按对位文件逐个源文件审计，一个脚本两种模式：
-
-- `--gen --tree <副本>`：从 VSCode 副本重算逐文件索引 JSON，只在升级基准时跑。
-- 默认（`--check`）：审计。判据是名字归属三分类——名字在对位 `.ts` 里（`home`）通过；在基准别处（`elsewhere`）报 WARN 并指出基准住哪；全库都没有（`absent`）则公共面类名/枚举名 **FAIL**（头文件顶格声明为准，`.cpp` 内的工具类型与函数名只 WARN），命令 id 全库没有且首段不是登记过的自有命名空间 **FAIL**。`--strict` 把全部 WARN 升 FAIL，`--list-files` / `--list-gaps` / `--list-elsewhere` 出明细。
-- 台账 `tools/ci/vscode-file-alignment-baseline.toml` 一个文件两段：第一段豁免（债务，`dir` / `file` / `class` / `enum` / `function` / `elsewhere` 各一个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大）、第二段声明（`command` 产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小）。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 3——门禁把它记为 FAIL；只有缺基准清单、解释器太老这类环境问题才退 2，门禁记为跳过。
-
-- 升级基准：先按 `tools/ci/gen-vscode-symbols.py` 的命令重生成路径清单，再重生成符号清单与逐文件索引，三份都整文件替换、禁止手改单行。
+升级基准（索引一次整文件重生成、禁止手改单行）：
 
 ```bash
 git clone --filter=blob:none --no-checkout --depth 1 --branch 1.148.0 https://github.com/microsoft/vscode.git vs
 git -C vs sparse-checkout init --cone && git -C vs sparse-checkout set src/vs && git -C vs read-tree -mu HEAD
-tools/ci/gen-vscode-symbols.py --tree vs --out tools/ci/vscode-symbols-1.148.0.txt
-tools/ci/check-vscode-file-alignment.py --gen --tree vs
+tools/ci/check-vscode-alignment.py --gen --tree vs
 ```
 
 ## vendored 第三方（ads / lua / saribbon）
