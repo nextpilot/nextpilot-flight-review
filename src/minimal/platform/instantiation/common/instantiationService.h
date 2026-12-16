@@ -8,7 +8,7 @@
 //     `_activeInstantiations` 防依赖成环。
 //   - `dispose()` 释放本容器造出的实例（外部灌入的实例不析构）。
 //
-// 本仓形式差异（已在架构守卫例外表登记）：
+// 本仓形式差异：
 //   - `accessor()` / `createInstanceRaw`：C++ 无 TS 的 `get()` 全局代理，取用面必须显式。
 //   - `diagnostics()`：注册/取用失败的诊断记录，基准无对应，排障用。
 //   - 服务标识在集合内以 `id.name()` 为键并保留 `typeTag` 校验，取代 `Map<ServiceIdentifier, any>`。

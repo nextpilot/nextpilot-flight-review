@@ -1,12 +1,12 @@
-//! M2.7 验收基准（harness = false，`cargo bench -p ps-abi` 或
-//! `cargo run --release -p ps-abi --bench bench_m27`）。
+//! 数据取数路径基准（harness = false，`cargo bench -p ps-abi` 或
+//! `cargo run --release -p ps-abi --bench bench_dataset_access`）。
 //!
-//! 场景 1（2.7.1）：Python push 的取数路径——100 万行 F64 列读成 f64 数组。
-//!   旧路径 = ps_dataset_value_at 逐元素 FFI；
-//!   新路径 = ps_dataset_column_raw 借出内部缓冲 + memcpy（含 null patch）。
+//! 场景 1：Python push 的取数路径——100 万行 F64 列读成 f64 数组。
+//!   逐元素 FFI = ps_dataset_value_at；
+//!   批量借出 = ps_dataset_column_raw 借出内部缓冲 + memcpy（含 null patch）。
 //!   两者都会把结果写 /dev/shm 文件（真实 push 还要写文件，一并计入）。
-//! 场景 2（2.7.2）：全景 100 万行 lod_minmax 帧——
-//!   重建（≈旧行为，每次全扫 O(n)）vs 金字塔命中（O(px·log₄n)）。
+//! 场景 2：全景 100 万行 lod_minmax 帧——
+//!   每次全扫（O(n)）vs 金字塔命中（O(px·log₄n)）。
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;

@@ -15,7 +15,7 @@
 //   IGroupEditorMoveEvent / IGroupEditorCloseEvent + 对应 isXxxEvent
 //   IReadonlyEditorGroupModel / IEditorGroupModel / EditorGroupModel
 //
-// C++ 承载差异（合法例外，登记见 vscode-alignment.md）：
+// C++ 承载差异（合法例外）：
 //   - EditorInput → std::shared_ptr<EditorInput>（基准用对象引用，本仓共享输入按值持有）。
 //   - Event<T> → 回调 + IDisposable 撤销句柄（本仓统一事件承载；headless 不依赖 QObject）。
 //   - `editor.matches(candidate)` → 相等或资源身份（IResourceEditorInput::operator==）比较。

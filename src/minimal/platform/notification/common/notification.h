@@ -11,7 +11,7 @@
 //   INotificationSourceFilter / INotificationService
 //   NoOpNotification / NoOpProgress / NoOpStatusHandle
 //
-// C++ 承载差异（合法例外，登记见 vscode-alignment.md）：
+// C++ 承载差异（合法例外）：
 //   - NotificationMessage(string|Error|NotificationText) → QString（富文本降级纯文本）。
 //   - Event<T> → 回调 + IDisposable 撤销句柄（本仓统一事件承载；headless 不依赖 QObject）。
 //   - IAction[] → INotificationChoice（label/run/isSecondary/keepOpen），对位 IPromptChoice。

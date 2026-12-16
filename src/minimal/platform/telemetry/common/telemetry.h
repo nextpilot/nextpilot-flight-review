@@ -67,7 +67,7 @@ public:
 
     virtual TelemetryLevel telemetryLevel() const = 0;
 
-    // === 功能裁剪豁免（基准有但 Null 实现无意义，见 vscode-alignment 豁免表）===
+    // === 功能裁剪豁免（基准有但 Null 实现无意义）===
     // sessionId / machineId / devDeviceId / firstSessionDate / setExperimentProperty /
     // setCommonProperty：遥测身份与公共属性，本仓不联网不上报，加入即空壳，暂不搬。
 };

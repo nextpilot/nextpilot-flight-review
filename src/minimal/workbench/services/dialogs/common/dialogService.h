@@ -8,8 +8,7 @@
 //   - Promise<T> → 同步值；
 //   - model.show() 触发 onWillShow，UI handler（BrowserDialogHandler）同步渲染并经 close 写回；
 //   - 无 handler（headless）时 state 未关闭，用安全默认结果兑现（confirm 默认 false，
-//     保持本仓既有 headless 契约；与基准 skipDialogs 返回 true 的差异属 headless 安全策略，
-//     已在 vscode-alignment.md 登记）。
+//     保持本仓既有 headless 契约；与基准 skipDialogs 返回 true 的差异属 headless 安全策略）。
 
 #include "platform/dialogs/common/dialogs.h"
 #include "workbench/common/dialogs.h"

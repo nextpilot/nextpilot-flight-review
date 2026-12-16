@@ -10,7 +10,7 @@
 //   - 基准事件 Event<T> → Qt signal（QObject 发射），AUTOMOC 已开启。
 //   - 基准 Disposable → QObject 析构中 clear()（dispose 语义）。
 //   - DOM 专属的焦点导航/ARIA/hoverDelegate/getWidth/getHeight 在 QAction 层无对应实体，
-//     补则空壳，按"形式空壳清零"不搬（登记 C 类）。
+//     未实现，不立空壳。
 //
 // IAction 仍是纯数据（base/common/actions.h）；QAction 创建/同步归本类（基准 ActionViewItem.render）。
 

@@ -56,7 +56,7 @@ struct IContextMenuDelegate
 // 对位基准 IContextMenuMenuDelegate（contextview.ts:80）：
 //   `{ menuId?, menuActionOptions?, contextKeyService?, getActions?() } & Omit<IContextMenuDelegate, 'getActions'>`
 // 即：不含必须的 getActions()（由 service 用 menuId 的菜单项填充），anchor/onHide 等公共面照旧。
-// C++ 承载：TS union 的两支做成 showContextMenu 两个重载（豁免第6条：联合类型→重载，同一实现两种入口）。
+// C++ 承载：TS union 的两支做成 showContextMenu 两个重载（联合类型→重载，同一实现两种入口）。
 // 这里独立列出公共面，不继承 IContextMenuDelegate——严格对位 `Omit<..., 'getActions'>`。
 struct IContextMenuMenuDelegate
 {

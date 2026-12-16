@@ -799,7 +799,7 @@ void Axes::paintCurves(QPainter &painter)
             // NaN / 非有限 y 是缺测信号：在此断开分段，不跨缺测连线。
             // 静默缺测（数据源未采样、无 NaN 标记，仅 x 时间跳跃）也是缺测：
             // x 间距超"正常间距中位数 × 3"即断开，与 LOD 路径 drawEnvelope
-            // 同一阈值逻辑，两条路径行为一致（#IKXFP8 补漏）。
+            // 同一阈值逻辑，两条路径行为一致。
             const double *px = nullptr;
             const double *py = nullptr;
             const bool direct = data->directAccess(&px, &py);

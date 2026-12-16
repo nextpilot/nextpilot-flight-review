@@ -1292,7 +1292,7 @@ TEST_CASE("test protocol")
         DOCTEST_INFO("编译层负例：未定义槽位/位域格式/width 越界/literal+delimiter 混写全部明确失败");
     }
 
-    // --- 7d) Fuzz 冒烟：随机模板 + 随机字节，不许崩/不许抛（第1条） ---
+    // --- Fuzz 冒烟：随机模板 + 随机字节，不许崩/不许抛 ---
     {
         // 默认 2000 轮（秒级）；PS_FUZZ_TIME 可指定持续秒数做长稳。
         const char *sec = std::getenv("PS_FUZZ_TIME");
@@ -1463,7 +1463,7 @@ TEST_CASE("test protocol")
 #else
             false;
 #endif
-        CHECK(sanitized || worstMs < 5.0); //  第1条：单轮解析 ≤ 5ms
+        CHECK(sanitized || worstMs < 5.0); // 单轮解析 ≤ 5ms
         fprintf(stdout,
                 "[ok] Fuzz 冒烟：%d 轮随机模板+随机字节，零崩溃零异常（解出 %d 次/结构化拒绝 %d 次，"
                 "单轮最坏 %.2fms）\n",

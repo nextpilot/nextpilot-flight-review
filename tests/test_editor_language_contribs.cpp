@@ -1,7 +1,6 @@
-// test_editor_e1_c2.cpp —— 批次回归：
-// editorState / links / linkedEditing / rename / parameterHints / quickAccess /
-// gotoSymbol / codeAction / hover / suggest。
-// 模式沿用 test_editor_e1_commands（QApplication 静态实例 + offscreen + TestEditor 基座）。
+// 语言类编辑器贡献：命令面与模型逻辑回归 —— editorState / links / linkedEditing /
+// rename / parameterHints / quickAccess / gotoSymbol / codeAction / hover / suggest。
+// 模式沿用 test_editor_commands（QApplication 静态实例 + offscreen + TestEditor 基座）。
 
 #include <QApplication>
 #include <QMouseEvent>

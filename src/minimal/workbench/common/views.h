@@ -160,7 +160,7 @@ private:
 // 对位 VSCode IViewDescriptorService（views.ts:612）：视图/容器描述与位置的只读查询面。
 // 本仓只落地"有底层数据可承载"的子集（7 项）；move*/reset/badge/getViewContainerModel 与
 // onDidChange* 事件依赖位置持久化、storage、badge 模型与事件设施，本仓均无——造空壳即
-// "形似质不似"，违背铁律，故不进契约（功能裁剪登记见 vscode-alignment 豁免表）。
+// "形似质不似"，违背铁律，故不进契约（功能裁剪，登记为豁免）。
 // C++ 承载：ReadonlyArray → QList，ViewContainer/IViewDescriptor → IViewContainer/IView。
 class IViewDescriptorService
 {

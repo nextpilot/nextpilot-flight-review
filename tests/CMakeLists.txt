@@ -224,34 +224,34 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_core PROPERTIES AUTOMOC OFF)
     ps_doctest_discover_tests(ps_test_editor_core TEST_PREFIX "editor.core.")
 
-    # ps_test_editor_core_g2：editor common/core E0 组②字符/词分类器 4 文件契约验收
+    # ps_test_editor_core_text_classifiers：字符/词分类器契约验收
     # （characterClassifier / wordCharacterClassifier / wordHelper / cursorColumns，
     # 含 base/common 的 charCode/uint/strings 依赖子集），纯 Qt Core headless。
-    add_executable(ps_test_editor_core_g2 test_editor_core_g2.cpp)
-    target_include_directories(ps_test_editor_core_g2 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-    target_link_libraries(ps_test_editor_core_g2 PRIVATE Qt6::Core ps_test_main)
-    set_target_properties(ps_test_editor_core_g2 PROPERTIES AUTOMOC OFF)
-    ps_doctest_discover_tests(ps_test_editor_core_g2 TEST_PREFIX "editor.core.")
+    add_executable(ps_test_editor_core_text_classifiers test_editor_core_text_classifiers.cpp)
+    target_include_directories(ps_test_editor_core_text_classifiers PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_text_classifiers PRIVATE Qt6::Core ps_test_main)
+    set_target_properties(ps_test_editor_core_text_classifiers PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_text_classifiers TEST_PREFIX "editor.core.textClassifiers.")
 
-    # ps_test_editor_core_g3：editor common/core E0 组③编辑描述层（editOperation + edits/ 6 文件）
+    # ps_test_editor_core_edit_operations：编辑描述层（editOperation + edits/ 6 文件）
     # 与 abstractText 链（positionToOffsetImpl/positionToOffset/abstractText），含 base/common
     # 的 errors/arrays/arraysFind/assert/strings 依赖子集，纯 Qt Core headless。
-    add_executable(ps_test_editor_core_g3 test_editor_core_g3.cpp)
-    target_include_directories(ps_test_editor_core_g3 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-    target_link_libraries(ps_test_editor_core_g3 PRIVATE Qt6::Core ps_test_main)
-    set_target_properties(ps_test_editor_core_g3 PROPERTIES AUTOMOC OFF)
-    ps_doctest_discover_tests(ps_test_editor_core_g3 TEST_PREFIX "editor.coreG3.")
+    add_executable(ps_test_editor_core_edit_operations test_editor_core_edit_operations.cpp)
+    target_include_directories(ps_test_editor_core_edit_operations PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_edit_operations PRIVATE Qt6::Core ps_test_main)
+    set_target_properties(ps_test_editor_core_edit_operations PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_edit_operations TEST_PREFIX "editor.core.editOperations.")
 
-    # ps_test_editor_core_g4：editor common/core E0 组④收口（textChange + text/
-    # getPositionOffsetTransformerFromTextModel + misc/indentation + editorColorRegistry），
+    # ps_test_editor_core_text_change：textChange（文本变更记录/压缩）+ text/
+    # getPositionOffsetTransformerFromTextModel + misc/indentation + editorColorRegistry，
     # editorColorRegistry 走 ps_theme colorUtils，headless。
-    add_executable(ps_test_editor_core_g4
-        test_editor_core_g4.cpp
+    add_executable(ps_test_editor_core_text_change
+        test_editor_core_text_change.cpp
         ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/core/editorColorRegistry.cpp)
-    target_include_directories(ps_test_editor_core_g4 PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-    target_link_libraries(ps_test_editor_core_g4 PRIVATE Qt6::Core Qt6::Gui ps_theme ps_test_main)
-    set_target_properties(ps_test_editor_core_g4 PROPERTIES AUTOMOC OFF)
-    ps_doctest_discover_tests(ps_test_editor_core_g4 TEST_PREFIX "editor.coreG4.")
+    target_include_directories(ps_test_editor_core_text_change PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+    target_link_libraries(ps_test_editor_core_text_change PRIVATE Qt6::Core Qt6::Gui ps_theme ps_test_main)
+    set_target_properties(ps_test_editor_core_text_change PROPERTIES AUTOMOC OFF)
+    ps_doctest_discover_tests(ps_test_editor_core_text_change TEST_PREFIX "editor.core.textChange.")
 
     # ps_test_cli_args：shouldSpawnCliProcess 判据逐字对位 cli.ts:33-42（8 字段）。
     add_executable(ps_test_cli_args test_cli_args.cpp)
@@ -426,22 +426,22 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_zone_widget PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_zone_widget TEST_PREFIX "editor.zoneWidget." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # E1 命令面批次：folding/linesOperations/wordOperations/cursorUndo/comment/indentation。
-    add_executable(ps_test_editor_e1_commands test_editor_e1_commands.cpp)
-    target_link_libraries(ps_test_editor_e1_commands PRIVATE ps_test_main
+    # 编辑器命令面：folding/linesOperations/wordOperations/cursorUndo/comment/indentation。
+    add_executable(ps_test_editor_commands test_editor_commands.cpp)
+    target_link_libraries(ps_test_editor_commands PRIVATE ps_test_main
         ps_editor_scintilla ps_workbench_contrib ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_editor_e1_commands PROPERTIES AUTOMOC ON)
-    ps_doctest_discover_tests(ps_test_editor_e1_commands TEST_PREFIX "editor.e1Commands." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_target_properties(ps_test_editor_commands PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_commands TEST_PREFIX "editor.commands." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # E1-C2 批次二：editorState/links/linkedEditing/rename/parameterHints/quickAccess/
-    # gotoSymbol/codeAction/hover/suggest 十单元命令面与模型逻辑。
-    add_executable(ps_test_editor_e1_c2 test_editor_e1_c2.cpp)
-    target_link_libraries(ps_test_editor_e1_c2 PRIVATE ps_test_main
+    # 语言类编辑器贡献：editorState/links/linkedEditing/rename/parameterHints/quickAccess/
+    # gotoSymbol/codeAction/hover/suggest 的命令面与模型逻辑。
+    add_executable(ps_test_editor_language_contribs test_editor_language_contribs.cpp)
+    target_link_libraries(ps_test_editor_language_contribs PRIVATE ps_test_main
         ps_editor_scintilla ps_workbench_contrib ps_minimal
         Qt6::Widgets Qt6::Gui Qt6::Core)
-    set_target_properties(ps_test_editor_e1_c2 PROPERTIES AUTOMOC ON)
-    ps_doctest_discover_tests(ps_test_editor_e1_c2 TEST_PREFIX "editor.e1C2." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    set_target_properties(ps_test_editor_language_contribs PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_language_contribs TEST_PREFIX "editor.contribs." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     # E2 bracketMatching：bracketPairsImpl 三查询 + BracketMatchingController
     # 呈现/动作面 + 贡献注册面。

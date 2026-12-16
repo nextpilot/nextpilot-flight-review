@@ -13,7 +13,7 @@
  *   - 解析器只从这里取自己 schema 声明的参数，不读全局。
  *
  * 两套形态都汇入同一个注册表（parserProviders），宿主对来源无感。
- * 本轮：C++ 路径实装；C 插件加载链按既有插件扫描规划落地，本头先定契约。
+ * C++ 路径已实装；C 插件加载链未实现，本头先定契约。
  */
 
 #include "ps_parser_spi.h" // 复用 PsError / PsValueType 定义

@@ -1,6 +1,6 @@
-// editor common/core 契约验收：字符/词分类器 4 文件
+// 编辑器 common/core 契约验收：字符/词分类器 4 文件
 // （characterClassifier / wordCharacterClassifier / wordHelper / cursorColumns，
-// 对位基准 1.148.0 逐字断言；依赖 base/common 的 charCode/uint/strings 子集同批验收）。
+// 对位基准 1.148.0 逐字断言；依赖 base/common 的 charCode/uint/strings 子集）。
 // 只链 Qt6::Core + ps_test_main，headless 可跑。
 
 #include "editor/common/core/characterClassifier.h"

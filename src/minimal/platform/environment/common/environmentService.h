@@ -11,7 +11,7 @@ public:
     // 构造参数载体：基准 environmentService.ts 的构造函数接收
     // (NativeParsedArgs, INativeEnvironmentPaths, IProductService) 三个注入依赖，C++ 侧以聚合
     // struct 承载同类输入。类内嵌套，作用域限定为 EnvironmentService::Options，不与基准任何
-    // 文件级类型重名——属语言承载差异（AGENTS.md 豁免第 6 条），已登记 vscode-alignment.md。
+    // 文件级类型重名——属语言承载差异。
     struct Options
     {
         QString appRoot;
