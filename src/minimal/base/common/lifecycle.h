@@ -4,11 +4,17 @@
 // C++ 承载：TS 的 IDisposable/toDisposable/DisposableStore 用 std::function + 容器实现；
 // Qt 依赖只有 QString（Promise 终态原因字符串），不含任何 QWidget，headless 可用。
 
+#include "base/common/errors.h"
+#include "base/common/uri.h"
+
 #include <QString>
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -132,6 +138,9 @@ public:
     }
 
     T *value() const { return m_isDisposed ? nullptr : m_value.get(); }
+
+    // 共享句柄视图：供 MandatoryMutableDisposable 判断"是否同一个值"。
+    const std::shared_ptr<T> &getShared() const { return m_value; }
 
     void clear() { set(nullptr); }
 
@@ -530,4 +539,444 @@ public:
 private:
     ReferenceCollection<Deferred<T>> &m_collection;
 };
+// 对位基准 lifecycle.ts:26 IDisposableTracker：disposable 生命周期追踪钩子。
+class IDisposableTracker
+{
+public:
+    virtual ~IDisposableTracker() = default;
+    virtual void trackDisposable(IDisposable *disposable) = 0;
+    virtual void setParent(IDisposable *child, IDisposable *parent) = 0;
+    virtual void markAsDisposed(IDisposable *disposable) = 0;
+    virtual void markAsSingleton(IDisposable *disposable) = 0;
+};
+
+// 对位基准 lifecycle.ts:49 GCBasedDisposableTracker：由垃圾回收报告泄漏。
+// 承载差异：C++ 无 FinalizationRegistry，改为在 tracker 析构时列出仍未解除登记的句柄。
+class GCBasedDisposableTracker final : public IDisposableTracker
+{
+public:
+    void trackDisposable(IDisposable *disposable) override { m_registry.insert(disposable); }
+
+    void setParent(IDisposable *child, IDisposable *parent) override
+    {
+        if (parent)
+            m_registry.erase(child);
+        else
+            trackDisposable(child);
+    }
+
+    void markAsDisposed(IDisposable *disposable) override { m_registry.erase(disposable); }
+    void markAsSingleton(IDisposable *disposable) override { m_registry.erase(disposable); }
+
+    const std::set<IDisposable *> &registry() const { return m_registry; }
+
+private:
+    std::set<IDisposable *> m_registry;
+};
+
+// 对位基准 lifecycle.ts:77 DisposableInfo：追踪表里的一条记录。
+struct DisposableInfo
+{
+    IDisposable *value = nullptr;
+    std::shared_ptr<foundation::Error> source; // 基准 `source: Error | null`
+    IDisposable *parent = nullptr;
+    bool isSingleton = false;
+    int idx = 0;
+};
+
+// 对位基准 lifecycle.ts:86 DisposableTracker：记录存活 disposable 及其父子关系，用于泄漏报告。
+class DisposableTracker final : public IDisposableTracker
+{
+public:
+    void trackDisposable(IDisposable *disposable) override
+    {
+        auto &data = getDisposableData(disposable);
+        if (!data.source)
+            data.source = std::make_shared<foundation::Error>();
+    }
+
+    void setParent(IDisposable *child, IDisposable *parent) override { getDisposableData(child).parent = parent; }
+
+    void markAsDisposed(IDisposable *disposable) override { m_livingDisposables.erase(disposable); }
+
+    void markAsSingleton(IDisposable *disposable) override { getDisposableData(disposable).isSingleton = true; }
+
+    // 对所有未被标记为单例的存活对象做根父溯源后返回泄漏集合。
+    std::vector<IDisposable *> getTrackedDisposables() const
+    {
+        std::vector<IDisposable *> leaking;
+        for (const auto &entry : m_livingDisposables)
+        {
+            if (!entry.second.source)
+                continue;
+            if (rootParentIsSingleton(entry.second))
+                continue;
+            leaking.push_back(entry.first);
+        }
+        return leaking;
+    }
+
+    std::size_t size() const { return m_livingDisposables.size(); }
+
+private:
+    DisposableInfo &getDisposableData(IDisposable *disposable)
+    {
+        auto it = m_livingDisposables.find(disposable);
+        if (it == m_livingDisposables.end())
+        {
+            DisposableInfo info;
+            info.value = disposable;
+            info.idx = s_idx++;
+            it = m_livingDisposables.emplace(disposable, info).first;
+        }
+        return it->second;
+    }
+
+    // 对位基准 getRootParent：沿 parent 链上溯，链上任一环节为单例即整条链视为单例。
+    bool rootParentIsSingleton(const DisposableInfo &data) const
+    {
+        const DisposableInfo *current = &data;
+        std::size_t guard = 0;
+        while (current->parent && guard++ < m_livingDisposables.size() + 1)
+        {
+            auto it = m_livingDisposables.find(current->parent);
+            if (it == m_livingDisposables.end())
+                return false;
+            current = &it->second;
+            if (current->isSingleton)
+                return true;
+        }
+        return current->isSingleton;
+    }
+
+    static int s_idx;
+    std::map<IDisposable *, DisposableInfo> m_livingDisposables;
+};
+
+// 对位基准 lifecycle.ts:229 setDisposableTracker(tracker | null)。
+inline IDisposableTracker *&disposableTracker()
+{
+    static IDisposableTracker *tracker = nullptr;
+    return tracker;
+}
+
+inline void setDisposableTracker(IDisposableTracker *tracker) { disposableTracker() = tracker; }
+
+// 对位基准 lifecycle.ts:271 trackDisposable(x)：登记并原样返回。
+template <typename T> T *trackDisposable(T *x)
+{
+    if (auto *tracker = disposableTracker())
+        tracker->trackDisposable(x);
+    return x;
+}
+
+// 对位基准 lifecycle.ts:276 markAsDisposed(disposable)。
+inline void markAsDisposed(IDisposable *disposable)
+{
+    if (auto *tracker = disposableTracker())
+        tracker->markAsDisposed(disposable);
+}
+
+// 对位基准 lifecycle.ts:280 setParentOfDisposable(child, parent)（module 内函数，本仓对外同名）。
+inline void setParentOfDisposable(IDisposable *child, IDisposable *parent)
+{
+    if (auto *tracker = disposableTracker())
+        tracker->setParent(child, parent);
+}
+
+// 对位基准 lifecycle.ts:296 markAsSingleton(singleton)：标为无需释放并原样返回。
+template <typename T> T *markAsSingleton(T *singleton)
+{
+    if (auto *tracker = disposableTracker())
+        tracker->markAsSingleton(singleton);
+    return singleton;
+}
+
+// 对位基准 lifecycle.ts:319 isDisposable(thing)：C++ 由类型系统判定，无需运行时探测。
+template <typename E> constexpr bool isDisposable() { return std::is_base_of_v<IDisposable, E>; }
+
+// 对位基准 lifecycle.ts:327-357 dispose 重载组：单个句柄与容器两种形态。
+template <typename T, typename = std::enable_if_t<std::is_base_of_v<IDisposable, T>>> T *dispose(T *disposable)
+{
+    if (disposable)
+        disposable->dispose();
+    return disposable;
+}
+
+template <typename Container, typename = decltype(std::declval<Container &>().begin())>
+Container &dispose(Container &disposables)
+{
+    for (auto &d : disposables)
+        dispose(d.get()); // 容器元素为 unique_ptr/shared_ptr 时取裸指针
+    disposables.clear();
+    return disposables;
+}
+
+// 对位基准 lifecycle.ts:359 disposeIfDisposable(disposables)：只释放其中是 disposable 的项。
+template <typename T> std::vector<T> disposeIfDisposable(std::vector<T> disposables)
+{
+    for (auto &d : disposables)
+        if constexpr (std::is_base_of_v<IDisposable, T>)
+            d.dispose();
+    return {};
+}
+
+// 对位基准 lifecycle.ts:371 combinedDisposable(...disposables)：合成一个句柄，释放时逐个释放。
+inline std::unique_ptr<IDisposable> combinedDisposable(std::vector<IDisposable *> disposables)
+{
+    return toDisposable([disposables] {
+        for (auto *d : disposables)
+            if (d)
+                d->dispose();
+    });
+}
+
+// 对位基准 lifecycle.ts:636 MandatoryMutableDisposable<T>：必须有值的 MutableDisposable。
+template <typename T> class MandatoryMutableDisposable final : public IDisposable
+{
+public:
+    explicit MandatoryMutableDisposable(std::shared_ptr<T> initialValue) { m_disposable.set(std::move(initialValue)); }
+
+    T *value() { return m_disposable.value(); }
+
+    // 对位基准 `set value(v)`：已 dispose 或与当前值相同则忽略。
+    void setValue(std::shared_ptr<T> value)
+    {
+        if (m_isDisposed || value == m_disposable.getShared())
+            return;
+        m_disposable.set(std::move(value));
+    }
+
+    void dispose() override
+    {
+        m_isDisposed = true;
+        m_disposable.dispose();
+    }
+
+private:
+    MutableDisposable<T> m_disposable;
+    bool m_isDisposed = false;
+};
+
+// 对位基准 lifecycle.ts:661 RefCountedDisposable：按引用计数决定释放时机。
+class RefCountedDisposable
+{
+public:
+    explicit RefCountedDisposable(IDisposable *disposable) : m_disposable(disposable) {}
+
+    RefCountedDisposable &acquire()
+    {
+        ++m_counter;
+        return *this;
+    }
+
+    RefCountedDisposable &release()
+    {
+        if (--m_counter == 0 && m_disposable)
+            m_disposable->dispose();
+        return *this;
+    }
+
+private:
+    IDisposable *m_disposable = nullptr;
+    int m_counter = 1;
+};
+
+// 对位基准 lifecycle.ts:740 ImmortalReference<T>：永不释放的引用。
+template <typename T> class ImmortalReference final : public IReference<T>
+{
+public:
+    explicit ImmortalReference(T *object) : m_object(object) {}
+
+    T *object() override { return m_object; }
+
+    std::function<std::unique_ptr<IDisposable>(typename IReference<T>::ResolveListener)> onDidResolve() const override
+    {
+        return [this](typename IReference<T>::ResolveListener listener) {
+            if (listener)
+                listener(AsyncResolvedEvent<T>{m_object});
+            return toDisposable([] {});
+        };
+    }
+
+    std::function<std::unique_ptr<IDisposable>(typename IReference<T>::RejectListener)> onDidReject() const override
+    {
+        return [](typename IReference<T>::RejectListener) { return toDisposable([] {}); };
+    }
+
+    void dispose() override { /* noop */ }
+
+private:
+    T *m_object = nullptr;
+};
+
+// 对位基准 lifecycle.ts:745 disposeOnReturn(fn)：段内注册的句柄在段末统一释放。
+template <typename Fn> void disposeOnReturn(Fn &&fn)
+{
+    DisposableStore store;
+    fn(store);
+    store.dispose();
+}
+
+// 对位基准 lifecycle.ts:757 DisposableMap<K, V>：按键托管 disposable。
+template <typename K, typename V> class DisposableMap final : public IDisposable
+{
+public:
+    DisposableMap() = default;
+    DisposableMap(const DisposableMap &) = delete;
+    DisposableMap &operator=(const DisposableMap &) = delete;
+
+    void dispose() override
+    {
+        m_isDisposed = true;
+        clearAndDisposeAll();
+    }
+
+    void clearAndDisposeAll()
+    {
+        if (m_store.empty())
+            return;
+        for (auto &entry : m_store)
+            if (entry.second)
+                entry.second->dispose();
+        m_store.clear();
+    }
+
+    bool has(const K &key) const { return m_store.find(key) != m_store.end(); }
+    std::size_t size() const { return m_store.size(); }
+
+    std::shared_ptr<V> get(const K &key) const
+    {
+        auto it = m_store.find(key);
+        return it == m_store.end() ? nullptr : it->second;
+    }
+
+    // 对位基准 set(key, value, skipDisposeOnOverwrite = false)。
+    void set(const K &key, std::shared_ptr<V> value, bool skipDisposeOnOverwrite = false)
+    {
+        if (!skipDisposeOnOverwrite)
+        {
+            auto existing = get(key);
+            if (existing)
+                existing->dispose();
+        }
+        m_store[key] = std::move(value);
+    }
+
+    void deleteAndDispose(const K &key)
+    {
+        auto existing = get(key);
+        if (existing)
+            existing->dispose();
+        m_store.erase(key);
+    }
+
+    std::shared_ptr<V> deleteAndLeak(const K &key)
+    {
+        auto it = m_store.find(key);
+        if (it == m_store.end())
+            return nullptr;
+        auto value = it->second;
+        m_store.erase(it);
+        return value;
+    }
+
+private:
+    std::map<K, std::shared_ptr<V>> m_store;
+    bool m_isDisposed = false;
+};
+
+// 对位基准 lifecycle.ts:855 DisposableSet<V>：托管一组 disposable。
+template <typename V> class DisposableSet final : public IDisposable
+{
+public:
+    void dispose() override
+    {
+        m_isDisposed = true;
+        clearAndDisposeAll();
+    }
+
+    void clearAndDisposeAll()
+    {
+        if (m_store.empty())
+            return;
+        for (auto &value : m_store)
+            if (value)
+                value->dispose();
+        m_store.clear();
+    }
+
+    bool has(const std::shared_ptr<V> &value) const
+    {
+        return std::find(m_store.begin(), m_store.end(), value) != m_store.end();
+    }
+
+    std::size_t size() const { return m_store.size(); }
+
+    void add(std::shared_ptr<V> value) { m_store.push_back(std::move(value)); }
+
+    void deleteAndDispose(const std::shared_ptr<V> &value)
+    {
+        auto it = std::find(m_store.begin(), m_store.end(), value);
+        if (it == m_store.end())
+            return;
+        if (*it)
+            (*it)->dispose();
+        m_store.erase(it);
+    }
+
+    std::shared_ptr<V> deleteAndLeak(const std::shared_ptr<V> &value)
+    {
+        auto it = std::find(m_store.begin(), m_store.end(), value);
+        if (it == m_store.end())
+            return nullptr;
+        auto leaked = *it;
+        m_store.erase(it);
+        return leaked;
+    }
+
+private:
+    std::vector<std::shared_ptr<V>> m_store; // 基准 Set<V>，按句柄去重
+    bool m_isDisposed = false;
+};
+
+// 对位基准 lifecycle.ts:941 thenIfNotDisposed<T>(promise, then)。
+// 承载差异：C++ 无 Promise，本仓以 Deferred<T> 承载（见本文件 Deferred 段）。
+template <typename T>
+std::unique_ptr<IDisposable> thenIfNotDisposed(Deferred<T> &promise, std::function<void(T *)> then)
+{
+    auto disposed = std::make_shared<bool>(false);
+    auto sub = std::make_shared<std::unique_ptr<IDisposable>>(
+        promise.onDidResolve()([disposed, then](const AsyncResolvedEvent<T> &e) {
+            if (*disposed)
+                return;
+            then(e.object);
+        }));
+    return toDisposable([disposed, sub] {
+        *disposed = true;
+        if (sub && *sub)
+            (*sub)->dispose();
+    });
+}
+
+// 对位基准 lifecycle.ts:959 thenRegisterOrDispose<T>(promise, store)：
+// settle 后按 store 是否已释放，决定把句柄登记进去还是立即释放。
+// 承载差异：基准返回 Promise<T>，C++ 返回订阅句柄以便调用方随时停止转发。
+template <typename T> std::unique_ptr<IDisposable> thenRegisterOrDispose(Deferred<T> &promise, DisposableStore &store)
+{
+    return promise.onDidResolve()([&store](const AsyncResolvedEvent<T> &e) {
+        if (!e.object)
+            return;
+        if (store.isDisposed())
+            e.object->dispose();
+        else
+            store.add(e.object);
+    });
+}
+
+// 对位基准 lifecycle.ts:970 DisposableResourceMap<V> extends DisposableMap<URI, V>。
+template <typename V> class DisposableResourceMap final : public DisposableMap<foundation::URI, V>
+{
+};
+
 } // namespace nextpilot::plotscope::base
