@@ -12,7 +12,10 @@
 #include "platform/quickinput/browser/pickerQuickAccess.h"
 
 #include <QHash>
+#include <QVariant>
 #include <QString>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace nextpilot::plotscope::commands {
@@ -86,6 +89,28 @@ private:
     commands::CommandsRegistry *m_commands;
     commands::KeybindingsRegistry *m_keybindings;
     mutable CommandsHistory m_commandsHistory;
+};
+
+// 对位基准 commandsQuickAccess.ts:360 ISerializedCommandHistory。
+struct ISerializedCommandHistory
+{
+    std::optional<bool> usesLRU;
+    QList<QPair<QString, int>> entries;
+};
+
+// 对位基准 commandsQuickAccess.ts:365 ICommandsQuickAccessConfiguration。
+struct ICommandsQuickAccessConfiguration
+{
+    struct CommandPalette
+    {
+        int history = 0;
+        bool preserveInput = false;
+    };
+    struct Workbench
+    {
+        CommandPalette commandPalette;
+    };
+    Workbench workbench;
 };
 
 } // namespace nextpilot::plotscope::quickinput

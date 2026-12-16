@@ -66,8 +66,8 @@ struct SyncDescriptor0
 
 // clang-format off
 template <class T>
-class SyncDescriptor final
-// clang-format on : public IDescriptor
+class SyncDescriptor final : public IDescriptor
+// clang-format on
 {
 public:
     // 对位基准 `new SyncDescriptor(Ctor, args)`：构造期只存工厂，实例化时由容器把
