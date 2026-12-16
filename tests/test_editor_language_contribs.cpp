@@ -932,3 +932,125 @@ TEST_CASE("editor e1-c2 gaps: lightBulb/hover widgets（呈现面存在性）")
     CHECK(ids.contains(QStringLiteral("editor.contrib.quickFixEditor")));
     CHECK(ids.contains(QStringLiteral("editor.contrib.gotodefinitionatposition")));
 }
+
+// ==================== E1-C 收口（suggest 备选/tab completions + goToLocations） ====================
+
+TEST_CASE(
+    "editor e1-c2 收口: suggest 备选保留 + toggle 记账（对位 suggestAlternatives.ts + suggestController.ts :478-1115）")
+{
+    TestEditor t("fo\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    TestCompletionProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    editor::SuggestController *controller = editor::SuggestController::get(editor);
+    REQUIRE(controller != nullptr);
+
+    // 17 命令注册面（:842-1115：新增 toggleExplainMode/toggleSuggestionFocus/
+    // insertBestCompletion/insertNextSuggestion/insertPrevSuggestion）。
+    for (const char *id : {"toggleExplainMode", "toggleSuggestionFocus", "insertBestCompletion", "insertNextSuggestion",
+                           "insertPrevSuggestion"})
+    {
+        CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QLatin1String(id)) != nullptr);
+    }
+
+    // toggle 记账面（toggleDetails/toggleDetailsFocus/toggleExplainMode 呈现面 gap →
+    // 记账翻转，头注载体差异 5 先例扩展）。
+    CHECK_FALSE(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleExplainMode"));
+    CHECK(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleExplainMode"));
+    CHECK_FALSE(controller->explainModeVisible());
+    runCommand(QStringLiteral("toggleSuggestionFocus"));
+    CHECK(controller->detailsFocusVisible());
+
+    // KeepAlternativeSuggestions（:478-493）：accept 后备选集记账 → insertNext/
+    // insertPrev 循环插入（undo-then-insert 同构，载体差异 7）。光标置于词尾
+    // （word 区间面 → accept 替换 word 而非单点插入）。
+    editor->send(SCI_SETSEL, 2, 2);
+    CHECK(controller->triggerSuggest(false));
+    controller->selectLastSuggestion();            // index 2 = "bar"（snippet 殿后，Bottom 排序）
+    CHECK(controller->acceptSelectedSuggestion()); // 插入 bar + 备选保留
+    CHECK(controller->alternatives().hasOtherSuggestions());
+    runCommand(QStringLiteral("insertNextSuggestion")); // undo(bar) + 插入 foo（move 2→0）
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f0a",
+                  editor->content().toHex().constData()); // "foo\n"
+    runCommand(QStringLiteral("insertPrevSuggestion"));   // undo(foo) + 插入 bar（move 0→2）
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "6261720a",
+                  editor->content().toHex().constData()); // "bar\n"
+
+    // hideSuggestWidget → :313 alternatives.reset（cancelSuggestWidget 复位挂点）。
+    runCommand(QStringLiteral("hideSuggestWidget"));
+    CHECK_FALSE(controller->alternatives().hasOtherSuggestions());
+
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 收口: insertBestCompletion（对位 triggerSuggestAndAcceptBest :609-668）")
+{
+    TestEditor t("fo bar\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    TestCompletionProvider provider;
+    editor::completionItemProviderRegistry().registerProvider(&provider);
+
+    // 光标词尾（对位 WordContextKey.AtEnd 前置——context key 载体差异 6，命令面直发）。
+    editor->send(SCI_SETSEL, 2, 2);
+    CHECK(runCommand(QStringLiteral("insertBestCompletion")).toBool());
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f206261720a",
+                  editor->content().toHex().constData()); // "foo bar\n"（memory 未注入 → topScore 首项）
+
+    // 复跑：光标置于 "foo" 词尾（word 区间 (1,1)-(1,4)，textNow "foo" == insertText
+    // "foo"）→ makesTextEdit=false → fallback（载体差异 5：不承载 → 返回 false 无操作）。
+    editor->send(SCI_SETSEL, 3, 3);
+    CHECK_FALSE(runCommand(QStringLiteral("insertBestCompletion")).toBool());
+    CHECK_MESSAGE(std::string(editor->content().toHex().constData()) == "666f6f206261720a",
+                  editor->content().toHex().constData()); // "foo bar\n"
+
+    editor::completionItemProviderRegistry().unregisterProvider(&provider);
+}
+
+TEST_CASE("editor e1-c2 收口: editor.action.goToLocations（对位 :770-806 + GenericGoToLocationAction :735）")
+{
+    TestEditor t("line1\nline2\n");
+    scintillaeditor::ScintillaEditorWidget *editor = &t.editor;
+
+    QVariantMap args;
+    args.insert(QStringLiteral("lineNumber"), 1);
+    args.insert(QStringLiteral("column"), 1);
+    QVariantList locs;
+    QVariantMap loc;
+    loc.insert(QStringLiteral("lineNumber"), 2);
+    loc.insert(QStringLiteral("column"), 5);
+    locs.append(loc);
+    args.insert(QStringLiteral("locations"), locs);
+
+    // goto 分支：显式 locations → 首目标 moveToLocation（:200 goto 分支）。
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK((editor->currentLine()) == (2));
+    CHECK((editor->currentColumn()) == (5));
+
+    // peek 分支：openInPeek → ReferencesController.toggleWidget（:230 peek 分支）。
+    args.insert(QStringLiteral("openInPeek"), true);
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    editor::ReferencesController *refs = editor::ReferencesController::get(editor);
+    REQUIRE(refs != nullptr);
+    CHECK(refs->isWidgetOpen());
+
+    // 空 locations → 无操作早退（noResultsMessage 呈现面 gap 登记）。
+    refs->closeWidget();
+    args.insert(QStringLiteral("locations"), QVariantList{});
+    runCommand(QStringLiteral("editor.action.goToLocations"), args);
+    CHECK_FALSE(refs->isWidgetOpen());
+
+    // peekLocations（:808-830）：goToLocations 的 openInPeek=true 薄封装（转发）。
+    QVariantMap peekArgs;
+    peekArgs.insert(QStringLiteral("lineNumber"), 1);
+    peekArgs.insert(QStringLiteral("column"), 1);
+    peekArgs.insert(QStringLiteral("locations"), locs);
+    runCommand(QStringLiteral("editor.action.peekLocations"), peekArgs);
+    refs = editor::ReferencesController::get(editor);
+    REQUIRE(refs != nullptr);
+    CHECK(refs->isWidgetOpen());
+}

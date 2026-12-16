@@ -96,6 +96,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/completionModel.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestModel.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestController.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/suggest/browser/suggestAlternatives.cpp
     ${_editor_folding_dir}/folding.h
     ${_editor_folding_dir}/foldingCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/linesOperations/browser/linesOperations.h

@@ -266,29 +266,57 @@ struct GoToCommandsRegistrar
             EditorContributionInstantiation::Lazy);
         // 对位 :735-840 registerAction2 四命令（载体差异 2：QVariantMap args）。
         auto &commands = nextpilot::plotscope::commands::commandsRegistry();
-        // 'editor.action.goToLocation'（:743）。
-        commands.registerCommand(QStringLiteral("editor.action.goToLocation"), [](const QVariantMap &args) -> QVariant {
-            auto *editor = EditorCommand::resolveFocusedEditor();
-            if (!editor || !editor->hasModel())
-                return QVariant();
-            const int line1 = args.value(QStringLiteral("lineNumber"), 1).toInt();
-            const int column1 = args.value(QStringLiteral("column"), 1).toInt();
-            editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(line1, column1));
-            editor->revealPosition(line1, column1);
-            return QVariant();
-        });
-        // 'editor.action.peekLocations'（:813）：引用集 peek。
-        commands.registerCommand(
-            QStringLiteral("editor.action.peekLocations"), [](const QVariantMap &args) -> QVariant {
-                auto *editor = EditorCommand::resolveFocusedEditor();
-                if (!editor || !editor->hasModel())
-                    return QVariant();
-                const bool compact = args.value(QStringLiteral("multipleResults")).toBool();
-                const QList<LocationLink> links =
-                    getReferencesAtPosition(editor, editor->currentLine(), editor->currentColumn(), compact);
-                openReferenceWidget(editor, sortedAndDeduped(links));
-                return QVariant();
-            });
+        // 'editor.action.goToLocation'（:743）→ 不承载独立命令：基准中该 id 只是
+        // GenericGoToLocationAction 的类 id（无 CommandsRegistry 注册），其 run 面
+        // 由 'editor.action.goToLocations' 命令承载（PM 对位修正：原自造"定位
+        // lineNumber/column"命令删除）。
+        // 'editor.action.peekLocations'（:808-830）：goToLocations 的 openInPeek=true
+        // 薄封装（转发语义，显式 locations 入参）。
+        commands.registerCommand(QStringLiteral("editor.action.peekLocations"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     QVariantMap fwd = args;
+                                     fwd.insert(QStringLiteral("openInPeek"), true); // 对位 :829 第 7 参 true。
+                                     return nextpilot::plotscope::commands::commandsRegistry().executeById(
+                                         QStringLiteral("editor.action.goToLocations"), fwd);
+                                 });
+        // 'editor.action.goToLocations'（:770-806）：显式位置集命令——对位
+        // GenericGoToLocationAction（:735）run 双分支：openInPeek → peek 面板；
+        // 否则首目标 moveToLocation。args：uri/position{lineNumber,column}/locations/
+        // multiple/noResultsMessage/openInPeek（载体差异 4：uri 不承载（单编辑器聚焦面）、
+        // multiple/noResultsMessage 随呈现面 gap 登记；locations 单文档承载）。
+        commands.registerCommand(QStringLiteral("editor.action.goToLocations"),
+                                 [](const QVariantMap &args) -> QVariant {
+                                     auto *editor = EditorCommand::resolveFocusedEditor();
+                                     if (!editor || !editor->hasModel())
+                                         return QVariant();
+                                     // 对位 :792-793：setPosition + revealPositionInCenterIfOutsideViewport。
+                                     const int line1 = args.value(QStringLiteral("lineNumber"), 1).toInt();
+                                     const int column1 = args.value(QStringLiteral("column"), 1).toInt();
+                                     editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(line1, column1));
+                                     editor->revealPosition(line1, column1);
+                                     // 对位 :796-805：locations → GenericGoToLocationAction（references 直填）。
+                                     QList<LocationLink> links;
+                                     const QVariantList locs = args.value(QStringLiteral("locations")).toList();
+                                     for (const QVariant &v : locs)
+                                     {
+                                         const QVariantMap loc = v.toMap();
+                                         LocationLink link;
+                                         link.uri = loc.value(QStringLiteral("uri")).toString();
+                                         const int ln = loc.value(QStringLiteral("lineNumber"), 1).toInt();
+                                         const int cl = loc.value(QStringLiteral("column"), 1).toInt();
+                                         link.range = Range{ln, cl, ln, cl};
+                                         link.targetSelectionRange = link.range;
+                                         link.hasTargetSelectionRange = true;
+                                         links.append(link);
+                                     }
+                                     if (links.isEmpty())
+                                         return QVariant(); // 对位 noResultsMessage 早退面（呈现面 gap 登记）。
+                                     if (args.value(QStringLiteral("openInPeek"), false).toBool())
+                                         openReferenceWidget(editor, links);
+                                     else
+                                         moveToLocation(editor, links); // 对位 goto 分支首目标。
+                                     return QVariant();
+                                 });
         // 'editor.action.findReferences'（:834）。
         commands.registerCommand(
             QStringLiteral("editor.action.findReferences"), [](const QVariantMap &args) -> QVariant {
