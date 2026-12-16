@@ -7,8 +7,7 @@
 # 死符号类（ScriptFacade/ChannelTransformConfig/WorkspaceDataConfig）与零消费端的
 # StorageService / WorkspacePreset 已物理删除；工作区落盘走 QSettings，不在此库。
 #
-# 层号 L1（见 tools/ci/architecture_contract.py LAYER_EXACT["ps_context"]）：
-# 只依赖同层 ps_dataset / ps_parser_core + Qt Core，不碰骨架业务类型。
+# 只依赖 ps_dataset / ps_parser_core + Qt Core，不碰骨架业务类型。
 add_library(ps_context STATIC
     IngestOrchestrator.cpp
     IngestOrchestrator.h

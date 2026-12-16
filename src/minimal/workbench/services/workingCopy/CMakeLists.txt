@@ -1,7 +1,7 @@
 # ps_working_copy_service：工作副本登记/脏态跟踪/备份恢复（对位基准 workbench/services/workingCopy）。
-# 本库是 service 实现面，层号 L3（arch-guard 的 ^ps_[a-z]+_service$ 规则认领）——
-# 独立成库而非并进 ps_workbench_browser(L5)，使 L3 的 ps_editor_scintilla 能合法调用
-# registerWorkingCopy/notifyChanged/notifySaved，不构成 L3→L5 倒挂。
+# 本库是 service 实现面（契约层）——独立成库而非并进 ps_workbench_browser，使
+# ps_editor_scintilla 能合法调用 registerWorkingCopy/notifyChanged/notifySaved，
+# 不构成倒挂。
 # 对位基准：workingCopyService.ts / workingCopyBackupService.ts / workingCopyBackupTracker.ts。
 add_library(ps_working_copy_service STATIC
     common/workingCopyService.cpp

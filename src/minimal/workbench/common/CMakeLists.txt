@@ -16,7 +16,7 @@ add_library(ps_contributions STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.h
     # contributes 声明层：已 1:1 归位到 platform/extensions/common/extensions.{h,cpp}
-    # （对位基准 extensions.ts 的 IExtensionContributions 家族）；仍由本 L3 target 编译，
+    # （对位基准 extensions.ts 的 IExtensionContributions 家族）；仍由本 target 编译，
     # 因头内承载三个 editor 层产品字段（actions/activities/themeTokens）。
     ${CMAKE_SOURCE_DIR}/src/minimal/platform/extensions/common/extensions.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/platform/extensions/common/extensions.h

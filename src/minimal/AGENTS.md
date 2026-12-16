@@ -84,5 +84,5 @@
 
 ## 守卫
 
-- `tools/ci/check-architecture-contract.py`、`cmake/ArchitectureContractGuard.cmake`、`cmake/LayerContractGuard.cmake`、`cmake/ArchitectureGuard.cmake` 在 configure / preflight 强制上述边界；规则数据只有 `tools/ci/architecture_contract.py` 一份，只加严，不为绕过加豁免。
+- `tools/ci/architecture-visibility.toml` 与 `cmake/WorkbenchLinkGuard.cmake` 在 configure / preflight 强制上述边界：前者管 include 面与业务登记面（源路径词汇），后者管链接面（target 词汇），只加严，不为绕过加豁免。
 - `src/minimal` 可产 lib/dll/object/exe 供第三方复用；外围 CMake 负责把 minimal 与 contrib 编在一起，不反向改 minimal 源码。

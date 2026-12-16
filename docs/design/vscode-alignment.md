@@ -280,7 +280,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 
 ### 8.1 为什么需要这道门禁
 
-维护规则里的机器契约（arch-guard 的 include 边界、architecture-contract 的依赖矩阵、doc-drift 的已删类型与文档引用）都只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`platform/contextview/common`（基准只有 `browser/` 层）、`theme.set`这类自造目录与命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
+既有的机器契约（目录可见性的 include 边界与登记面、doc-drift 的已删类型与文档引用）只管「引用与依赖边界」，没有一道校验**目录名与文件名是否和基准同名同层**，也没有一道校验**类名与命令 id 是否沿用基准原名**。于是 `browser/dialogs`（比基准少一层 `parts/`）、`platform/contextview/common`（基准只有 `browser/` 层）、`theme.set`这类自造目录与命令能静默长出，只能靠人眼发现——这就是「一直要求 1:1、细看处处漂移」的机器侧缺口。
 
 ### 8.2 门禁怎么判
 

@@ -6,7 +6,7 @@
 // 归位 platform 后保留原 namespace 的先例），以免破坏四十余处消费者语义。
 // 头内三个产品自有承载字段（actions/activities/themeTokens）与 actions 的 UiAction 同在本文件，
 // 都是纯数据，不依赖环境层；
-// 由 L3 target ps_contributions 编译（platform 目录源文件由上层 target 编译有先例：
+// 由 ps_contributions（契约层）编译（platform 目录源文件由上层 target 编译有先例：
 // ps_configuration 编译 workbench/services/preferences/preferencesValidation.cpp），无平台倒挂。
 // 从 workbench/common/contributions.h 合并体拆出（该文件基准 contributions.ts 只留 Registry 骨架）。
 

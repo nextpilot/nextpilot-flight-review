@@ -24,8 +24,8 @@ target_include_directories(ps_uischema PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../transform
     ${CMAKE_SOURCE_DIR}/src)
 # 只链真正用到的 foundation：SchemaEngine/FormSchema/Selection/PropertySchema 均不引用
-# actions/contributions/views。PUBLIC 只挂 foundation：挂那三个 L3 库会触发层契约倒挂
-# （L1 → L3），属过度链接。菜单图标在 uischema_widgets（MenuIcons.cpp）里，
+# actions/contributions/views。PUBLIC 只挂 foundation：挂那三个契约层库会触发倒挂
+# （机制库 → 契约层），属过度链接。菜单图标在 uischema_widgets（MenuIcons.cpp）里，
 # 若将来需要 MenuId 由调用方注入，不反向依赖 platform 实现。
 target_link_libraries(ps_uischema PUBLIC Qt6::Core Qt6::Gui ps_foundation)
 set_target_properties(ps_uischema PROPERTIES AUTOMOC ON)
@@ -38,6 +38,6 @@ add_library(ps_uischema_widgets STATIC
 )
 target_include_directories(ps_uischema_widgets PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 # MenuIcons.cpp 用 WorkbenchThemeService::themeColor 取主题色（符号在 ps_workbench_theme）；
-# 这也决定了 ps_uischema_widgets 的层号是 L3（见 architecture_contract.py），非 L1。
+# 这也决定了 ps_uischema_widgets 归机制层而不是地基层。
 target_link_libraries(ps_uischema_widgets PUBLIC ps_uischema ps_workbench_theme Qt6::Widgets)
 set_target_properties(ps_uischema_widgets PROPERTIES AUTOMOC ON)

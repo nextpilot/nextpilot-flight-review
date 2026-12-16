@@ -79,8 +79,8 @@ if(PS_BUILD_MINIMAL)
     # routeStdioToConsole(false) 接回父控制台。headless 命令行归 plotscope-minimal-cli。
     set_target_properties(plotscope-minimal PROPERTIES AUTOMOC ON WIN32_EXECUTABLE TRUE)
 
-    include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
     ps_guard_shell_links(plotscope-minimal)
+    ps_guard_required_links(plotscope-minimal ads::ads SARibbonBar::SARibbonBar)
     # 闭包层面也断言一次（直接面已由 ps_guard_shell_links 拦住，
     # 这里防 libs 层某个 INTERFACE 把 ps_contrib_* 传递进来）。
     ps_guard_closure_has_no_business(plotscope-minimal)

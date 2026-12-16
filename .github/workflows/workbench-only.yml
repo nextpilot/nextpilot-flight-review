@@ -97,5 +97,5 @@ jobs:
           ctest --test-dir build -N | tail -3
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
-      - name: 工作台守卫
-        run: python3 tools/ci/check-architecture-contract.py
+      - name: 目录可见性守卫（含业务登记面）
+        run: python3 tools/ci/check-architecture-visibility.py --all

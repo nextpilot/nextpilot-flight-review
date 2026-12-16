@@ -60,7 +60,7 @@ if(NOT PS_WORKBENCH_ONLY)
         engines/MarkerEngine.h
         ${CMAKE_CURRENT_BINARY_DIR}/BundledFilters.cpp
     )
-    # ps_uischema 提供 Transform.h，在 L4_ALLOWED 白名单。
+    # ps_uischema 提供 Transform.h；它不在业务 target 前缀集合里，链接守卫不拦。
     target_link_libraries(ps_contrib_scripting PUBLIC ps_uischema)
 endif()
 set_target_properties(ps_contrib_scripting PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

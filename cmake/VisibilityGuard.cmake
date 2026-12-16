@@ -1,8 +1,8 @@
-# VisibilityGuard.cmake —— 目录可见性（v2）configure 期硬守卫。
+# VisibilityGuard.cmake —— 目录可见性与业务登记面的 configure 期硬守卫。
 #
 # 真源是 tools/ci/architecture-visibility.toml，判定逻辑只在
 # tools/ci/check-architecture-visibility.py 里写一份，这里只负责在 configure 调它。
-# 与 v1 的 ArchitectureGuard / LayerContractGuard 并行运行，v2 稳定后 v1 整体退役。
+# 链接面的判据不在这里，在 cmake/WorkbenchLinkGuard.cmake。
 #
 # 关闭方式：-DPS_ARCH_VISIBILITY_GUARD=OFF（只用于临时排障，CI 一律开启）。
 # 扫描范围：默认只查本次改动过的文件（秒级）；全量用 -DPS_ARCH_VISIBILITY_FULL=ON，CI 跑全量。

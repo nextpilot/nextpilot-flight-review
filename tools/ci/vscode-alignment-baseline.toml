@@ -76,8 +76,8 @@ file = [
     # platform/storage/node/storageService：对位 common/storageService.ts 的 StorageService，
     # 落点在 node 子目录（见上方 dir 行理由）。
     "src/minimal/platform/storage/node/storageService",
-    # fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），
-    # editor 层不可反向链接——editor 层内联子序列打分承载（同构语义，下沉后切换）。
+    # fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（外壳），
+    # 编辑器源码不可反向链接——以编辑器内联子序列打分承载（同构语义，下沉后切换）。
     "src/minimal/editor/common/fuzzyScorerLite",
 ]
 

@@ -1,8 +1,13 @@
 # ============================================================================
-# 目录可见性契约 —— 一条规则说清一个源路径能引什么
+# 目录可见性契约 —— 一个源路径能引什么、该登记什么
 # ============================================================================
 #
-# 每条 [[rule]] 都是「这个路径」的完整交代：
+# 两节，词汇都是「源路径」，不出现任何 target 名：
+#   [[include]]  这个路径能 include 什么。
+#   [[token]]    这个路径的源码该出现什么登记点、不许出现什么。
+# 链接面不在这里：链接属性只存在于 target 上，判据写在 cmake/WorkbenchLinkGuard.cmake。
+#
+# [[include]] 每条交代一个源路径：
 #   path    源路径，写仓库根相对的 glob。命中多条规则时全部生效（合并判定）。
 #   allow   这个路径允许引的目标。
 #   forbid  这个路径禁止引的目标。
@@ -11,7 +16,14 @@
 #           （如 ILxxxx）的算「债」，条数由检查器统计，只许减不许增；
 #           没编号的算结构性例外（如入口装配），仍要写 reason。
 #
-# 判定顺序（对所有命中的规则合并后执行，与规则的书写顺序无关）：
+# [[token]] 每条交代一个源路径的登记面：
+#   path    源路径 glob；带 `~` 时按捕获值分组成「一个包」，require 按包判。
+#   require 这个包里必须出现的 token（同一包的源码合起来看，剥掉注释后匹配）。
+#   forbid  这个包里任何文件都不许出现的 token（逐文件判）。
+#   except  这些路径不参与本规则（例如教学示例、非业务目录）。
+#   note    一句话说明用途。
+#
+# 判定顺序（对所有 [[include]] 命中的规则合并后执行，与规则的书写顺序无关）：
 #   except 命中 → 放行
 #   否则 forbid 命中 → 拒绝
 #   否则 allow 命中 → 放行
@@ -36,9 +48,9 @@
 # 生效点：configure 期（cmake/VisibilityGuard.cmake，违约 FATAL_ERROR）、preflight、手动：
 #   python3 tools/ci/check-architecture-visibility.py         # 增量，只查改动文件
 #   python3 tools/ci/check-architecture-visibility.py --all   # 全量（带指纹缓存）
-# 契约写错退 2，有违规退 1。
+# 契约写错退 3，有违规退 1，本次无源文件改动退 2。
 #
-# 新增规则：找到那个源路径对应的 [[rule]]（没有就新加一条），把目标写进 allow / forbid，
+# 新增规则：找到那个源路径对应的 [[include]]（没有就新加一条），把目标写进 allow / forbid，
 # 写清 note。不要为了让检查通过把整包或整面塞进 allow。
 # ============================================================================
 
@@ -99,41 +111,41 @@ angle_roots = ['src/3rdparty']
 # ---------------------------------------------------------------- 骨架 minimal
 # 包方向：base ← platform ← editor ← workbench ← code，下层不许回头。
 
-[[rule]]
+[[include]]
 path = '@base'
 allow = ['@base']
 forbid = ['@platform', '@editor', '@workbench', '@code']
 note = 'base 是最底层，不引上层包'
 
-[[rule]]
+[[include]]
 path = '@platform'
 allow = ['@platform', '@base']
 forbid = ['@editor', '@workbench', '@code']
 note = 'platform 只引 base'
 
-[[rule]]
+[[include]]
 path = '@editor'
 allow = ['@editor', '@base', '@platform', '@third']
 forbid = ['@workbench', '@code']
 note = 'editor 只引 base / platform'
 
-[[rule]]
+[[include]]
 path = '@workbench'
 allow = ['@workbench', '@base', '@platform', '@editor', '@third']
 forbid = ['@code']
 note = 'workbench 引 base / platform / editor'
 
-[[rule]]
+[[include]]
 path = '@code'
 allow = ['@code', '@platform', '@workbench']
 note = '入口装配：code 组装整个骨架'
 
-[[rule]]
+[[include]]
 path = '@code-main'
 forbid = ['@code-eb']
 note = 'electron-main 不能引 electron-browser（对位 VSCode codeLayers）'
 
-[[rule]]
+[[include]]
 path = '@minimal'
 forbid = ['@contrib', '@plugin', '@toolbox']
 note = '骨架不依赖业务区、插件区与工具箱'
@@ -141,7 +153,7 @@ note = '骨架不依赖业务区、插件区与工具箱'
 # ---------------------------------------------------------------- 环境分层
 # 对位 VSCode codeLayers：common 是环境无关层，不许依赖 browser / node / electron-* / worker。
 
-[[rule]]
+[[include]]
 path = '@layers.common'
 forbid = ['@layers.browser', '@layers.node', '@electron-any', '@layers.worker']
 note = 'common 不许引环境实现'
@@ -149,22 +161,22 @@ note = 'common 不许引环境实现'
 # 环境层之间也是互斥的（同一张 codeLayers 表）：每层只能引自己的下层。
 # 这一组管的是包内跨环境的错配，比如 base/browser 引 base/node。
 
-[[rule]]
+[[include]]
 path = '@layers.browser'
 forbid = ['@layers.node', '@electron-any', '@layers.worker']
 note = 'browser 只引 common'
 
-[[rule]]
+[[include]]
 path = '@layers.node'
 forbid = ['@layers.browser', '@electron-any', '@layers.worker']
 note = 'node 只引 common'
 
-[[rule]]
+[[include]]
 path = '@layers.electron-browser'
 forbid = ['@layers.node', '@layers.electron-main', '@layers.electron-utility', '@layers.worker']
 note = 'electron-browser 只引 common / browser'
 
-[[rule]]
+[[include]]
 path = '@layers.electron-main'
 forbid = ['@layers.browser', '@layers.electron-browser', '@layers.worker']
 note = 'electron-main 只引 common / node / electron-utility'
@@ -172,7 +184,7 @@ note = 'electron-main 只引 common / node / electron-utility'
 # ---------------------------------------------------------------- 业务区
 # 能引骨架的公共头（四个包的 common）、少数几个契约面、解析契约库、第三方。
 
-[[rule]]
+[[include]]
 path = ['@contrib', '@toolbox']
 allow = [
     '@minimal-common-api',
@@ -191,24 +203,47 @@ note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下
 
 # 业务区按当前主题渲染图标：渲染件是 browser 面（QIcon），不在 common 白名单里，
 # 单点放行这一个头，不把 platform 的 browser 面整块开给业务区。
-[[rule]]
+[[include]]
 path = 'src/contrib/**'
 allow = ['src/minimal/platform/theme/browser/iconsStyleSheet.h']
 note = '业务区渲染主题图标（对位 platform/theme/browser/iconsStyleSheet.ts）'
 
-[[rule]]
+[[include]]
 path = 'src/contrib/~/**'
 allow = ['src/contrib/~/**', 'src/contrib/common/**']
 note = '业务区每个子包内部自引，并都能用业务公共库'
 
-[[rule]]
+[[include]]
 path = 'src/toolbox/~/**'
 allow = ['src/toolbox/~/**']
 note = '工具箱每个子包内部自引'
 
 # ---------------------------------------------------------------- 第三方
 
-[[rule]]
+[[include]]
 path = '@third'
 allow = ['@third']
 note = '第三方内部互引，不引 src 任何代码'
+
+# ---------------------------------------------------------------- token 面
+# 业务包的登记面：业务贡献一律经 Workbench Contribution 登记，不用 Extension 那套。
+# path 里的 `~` 捕获子包名，require 按子包判：新加一个业务包自动纳入，不用改契约。
+
+[[token]]
+path = 'src/contrib/~/**'
+except = [
+    'src/contrib/common/**',    # 业务公共库，不是包
+    'src/contrib/examples/**',  # 教学示例：故意走 IExtensionDescription 那条老路
+    'src/contrib/report/**',    # 报表页仍按 Extension 描述面登记，未转 Workbench Contribution
+    'src/contrib/recording/**', # 录制 sink 独立模块，不是贡献包
+]
+require = ['registerWorkbenchContribution2']
+forbid = [
+    'ExtensionDescription',
+    'activationEvents',
+    'contributes',
+    'registerBuiltinExtension',
+    'registerExtension',
+    'PS_REGISTER_EXTENSION',
+]
+note = '业务包按 Workbench Contribution 登记，不碰 Extension 描述面'

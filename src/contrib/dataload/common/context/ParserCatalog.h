@@ -14,14 +14,14 @@ namespace nextpilot::plotscope::context {
 // 单一真相：格式声明只有一份索引——宿主 `DatatypesRegistry`
 // （manifest `contributes.datatypes` + dataload 投影的内置解析器元数据）。
 // 本门面不再自己扫 `parserProviders` 建后缀表，改为经下面的 `IFormatIndex` 窄口读宿主索引：
-//   - `ps_context` 是 L1，不能 include minimal 的 `DatatypesRegistry`（壳层），故以窄接口隔离；
+//   - `ps_context` 属机制库，不能 include minimal 的 `DatatypesRegistry`（外壳侧类型），故以窄接口隔离；
 //   - 适配器由 dataload 启动期安装（`FormatIndexAdapter`），壳与业务互不反向依赖。
 // 未安装（无工作台宿主：纯 headless/单测）时各发现查询返回空；执行链仍走 `parserProviders`。
 //
 // 线程与生命周期契约：索引安装只发生在工作台启动期，此后按只读使用。
 namespace ParserCatalog {
 
-// 宿主格式索引的 L1 侧视图（不是新契约，只为隔离壳层类型）。
+// 宿主格式索引的机制库侧视图（不是新契约，只为隔离外壳侧类型）。
 class IFormatIndex
 {
 public:

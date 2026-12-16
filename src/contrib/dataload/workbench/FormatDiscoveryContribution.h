@@ -10,7 +10,7 @@
 // 合并完成后，把 `DatatypesRegistry` 适配成 `ParserCatalog::IFormatIndex` 装上，
 // 业务侧（UI/命令）仍经 `ParserCatalog` 查询，但不再有第二张后缀表。
 //
-// 分层：`ps_context` 是 L1，不能 include minimal 的 `DatatypesRegistry`，故以窄接口隔离；
+// 归属：`ps_context` 属机制库，不能 include minimal 的 `DatatypesRegistry`，故以窄接口隔离；
 // 适配器与投影都放在 dataload（同时看得见两侧），壳与业务互不反向依赖。
 
 #include "ParserCatalog.h"
@@ -34,7 +34,7 @@ namespace nextpilot::plotscope::contrib::data {
 // id + 展示名（aliases）+ 后缀。首行嗅探能力位（can_sniff）是执行面能力，不进声明。
 QList<nextpilot::plotscope::workbench::ILanguageContribution> parserProvidersAsDatatypes();
 
-// 宿主 `DatatypesRegistry` → L1 窄接口的适配器。
+// 宿主 `DatatypesRegistry` → 机制库窄接口的适配器。
 class FormatIndexAdapter final : public context::ParserCatalog::IFormatIndex
 {
 public:

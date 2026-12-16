@@ -33,6 +33,6 @@ Contribution **没有** `ExtensionDescription`、`activationEvents`、`contribut
 
 ## 边界
 
-- 包与包不互相 include、不互相链接；只经 L3 契约协作。
+- 包与包不互相 include、不互相链接；只经契约层协作。
 - 不直接碰 `MainWindow`，不 `new` 别的包的面板，不把运行态藏进 Widget。
 - 第三方 Extension 不属于这里：它走 `registerExtension` + 运行时扫描，住在 `src/plugin`（规划中）。

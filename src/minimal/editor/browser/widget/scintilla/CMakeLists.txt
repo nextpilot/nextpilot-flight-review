@@ -4,8 +4,8 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 # 从 src/contrib/scintillaeditor 归位 minimal：只承载 editor 层（editor/browser/widget/scintilla +
 # editor/contrib/<feature>/browser）。workbench 层的装配 TU（files/codeEditor/debug）归
 # ps_workbench_contrib，反向不成立——editor 层不依赖 workbench 层。
-# 层号 L3（见 tools/ci/architecture_contract.py LAYER_EXACT）：只链 L0-L3 的契约库，
-# 不再链 ps_minimal(L5) 门面——避免 L3→L5 倒挂；符号由产品入口在最终链接时统一解析。
+# 只链骨架契约库，不链 ps_minimal 门面——避免编辑器反向依赖装配层；
+# 符号由产品入口在最终链接时统一解析。
 set(_scintilla_widget_dir ${CMAKE_CURRENT_SOURCE_DIR})
 # 编辑器贡献（对位 VSCode editor/contrib/<feature>/browser/<feature>.ts，类名逐字）：
 set(_editor_folding_dir ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/folding/browser)

@@ -14,42 +14,47 @@
 # 这个文件里不许写 allow / forbid，结构性规则回主文件加。
 # ============================================================================
 
-[[rule]]
+[[include]]
 path = 'src/minimal/platform/actions/common/**'
 except = ['@layers.browser']
 reason = '环境泄漏待收敛（IL32ZI）'
 
-[[rule]]
+[[include]]
 path = 'src/minimal/platform/commands/common/**'
 except = ['@layers.browser']
 reason = '环境泄漏待收敛（IL32ZI）'
 
-[[rule]]
+[[include]]
+path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
+except = ['@workbench']
+reason = '反向依赖待收敛（IL32OA）'
+
+[[include]]
 path = 'src/contrib/dataload/commands/DatasetCommands.cpp'
 except = ['src/contrib/recording/**']
 reason = '命令面经 kRecordersService 调录制（IL347M）'
 
-[[rule]]
+[[include]]
 path = 'src/contrib/dataload/service/DatasetService.cpp'
 except = ['src/contrib/recording/**']
 reason = '构造注入录制旁路（IL347M）'
 
-[[rule]]
+[[include]]
 path = 'src/contrib/dataload/common/context/IngestOrchestrator.cpp'
 except = ['src/contrib/recording/**']
 reason = '摄入时 writeForSource 旁路（IL347M）'
 
-[[rule]]
+[[include]]
 path = 'src/contrib/dataload/workbench/DataWorkbenchContribution.cpp'
 except = ['src/contrib/recording/**']
 reason = '替 recording 装配服务（IL347M）'
 
-[[rule]]
+[[include]]
 path = 'src/minimal/code/electron-main/app.cpp'
 except = ['@code-eb', '@layers.browser']
 reason = '入口装配例外：主进程起 browser 侧窗口，读 electron-browser 侧状态'
 
-[[rule]]
+[[include]]
 path = 'src/minimal/code/electron-main/main.cpp'
 except = ['@layers.browser']
 reason = '入口装配例外：启动路径装配 browser 侧贡献'

@@ -26,7 +26,6 @@ SKIP_CHECKERS = {
     "preflightcheck.py",
     "check_runtime.py",
     "check-product-bins.py",
-    "architecture_contract.py",
 }
 
 # argparse 自己的报错退出码也是 2，和检查器「声明跳过」的 2 撞车。这几条串能认出是参数问题。

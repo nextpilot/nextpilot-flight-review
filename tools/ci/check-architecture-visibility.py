@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""目录可见性守卫（极简模型）。
+"""目录可见性守卫。
 
-规则只有两类声明，`from` / `to` 都是路径 glob，对「源文件路径 / 目标文件路径」
-（仓库根相对，例如 `src/minimal/...`）逐段匹配（`*` 一段，`**` 多段）：
+契约分两节，词汇都是源路径 glob（仓库根相对，例如 `src/minimal/...`），
+对路径逐段匹配（`*` 一段，`**` 多段）：
 
-  [[allow]]   默认拒绝；任一命中即放行。
-  [[forbid]]  优先级更高；任一命中即拒绝，`allow` 不豁免；`except` 列出可豁免的源路径。
+  [[include]]   这个路径能 include 什么。判定三步：forbid（含 except）→ allow → 默认拒绝。
+  [[token]]     这个路径的源码该登记什么。require 按包（path 里 `~` 的捕获值）合并判，
+                forbid 逐文件判，匹配前先剥掉注释。
 
-判定只有三步：forbid（含 except）→ allow → 默认拒绝。
+链接面不在本契约里：链接属性只存在于 target 上，判据写在 cmake/WorkbenchLinkGuard.cmake。
 
 退出码：0 通过；1 有违规；2 声明跳过（本次无源文件改动、或缺 Python 3.11+ 的
 tomllib）；3 契约写错（TOML 结构、索引内容不合法）——退回 3 是为了让门禁变红，
@@ -156,10 +157,22 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class TokenRule:
+    """一条登记面规则：这个路径的源码该出现什么 token、不许出现什么。"""
+
+    paths: tuple[str, ...]
+    requires: tuple[str, ...]
+    forbids: tuple[str, ...]
+    excepts: tuple[str, ...]
+    note: str
+
+
+@dataclass(frozen=True)
 class Contract:
     guard: Guard
     rules: tuple[Rule, ...]
     debt_budget: int | None
+    tokens: tuple[TokenRule, ...] = ()
     vars: tuple[tuple[str, tuple[str, ...]], ...] = ()
     vars_used: frozenset[str] = frozenset()
 
@@ -256,12 +269,12 @@ def parse_rules(
 ) -> list[Rule]:
     if "vars" in raw and exceptions_only:
         die(f"{label} 里不许定义 [vars]：变量只在主契约定义")
-    entries = raw.get("rule", [])
+    entries = raw.get("include", [])
     if not isinstance(entries, list):
-        die(f"{label} 的 [[rule]] 必须是数组表")
+        die(f"{label} 的 [[include]] 必须是数组表")
     rules: list[Rule] = []
     for index, entry in enumerate(entries):
-        where = f"{label} [[rule]][{index}]"
+        where = f"{label} [[include]][{index}]"
         if not isinstance(entry, dict):
             die(f"{where} 必须是表")
         excepts = patterns_of(entry.get("except"), f"{where}.except", table, used, allow_empty=True)
@@ -297,6 +310,91 @@ def parse_rules(
     return rules
 
 
+def parse_tokens(
+    raw: dict,
+    label: str,
+    table: dict[str, tuple[str, ...]],
+    used: set[str],
+) -> list[TokenRule]:
+    entries = raw.get("token", [])
+    if not isinstance(entries, list):
+        die(f"{label} 的 [[token]] 必须是数组表")
+    rules: list[TokenRule] = []
+    for index, entry in enumerate(entries):
+        where = f"{label} [[token]][{index}]"
+        if not isinstance(entry, dict):
+            die(f"{where} 必须是表")
+        paths = patterns_of(entry.get("path"), f"{where}.path", table, used)
+        for pattern in paths:
+            if pattern.count("~") > 1:
+                die(f"{where}.path 里只能有一个 `~`（多个 `~` 绑不出包名，拆成两条）")
+        requires = as_patterns(entry.get("require"), f"{where}.require", allow_empty=True)
+        forbids = as_patterns(entry.get("forbid"), f"{where}.forbid", allow_empty=True)
+        if not requires and not forbids:
+            die(f"{where} 至少写 require 或 forbid，否则这条规则没有判据")
+        excepts = patterns_of(entry.get("except"), f"{where}.except", table, used, allow_empty=True)
+        note = str(entry.get("note", ""))
+        if not note:
+            die(f"{where} 缺 note：登记面规则要写清用途")
+        rules.append(TokenRule(paths=paths, requires=requires, forbids=forbids, excepts=excepts, note=note))
+    return rules
+
+
+def strip_comments(text: str) -> str:
+    """剥掉 `//` 与 `/* */` 注释，字符串字面量原样保留（避免 URL 里的 // 被吞）。"""
+    out: list[str] = []
+    index, size = 0, len(text)
+    while index < size:
+        char = text[index]
+        if char in "\"'":
+            cursor = index + 1
+            while cursor < size and text[cursor] != char:
+                cursor += 2 if text[cursor] == "\\" else 1
+            out.append(text[index : cursor + 1])
+            index = cursor + 1
+        elif text.startswith("//", index):
+            while index < size and text[index] != "\n":
+                index += 1
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            index = size if end < 0 else end + 2
+            out.append(" ")
+        else:
+            out.append(char)
+            index += 1
+    return "".join(out)
+
+
+def check_tokens(contract: Contract, sources: list[Path], root: Path) -> tuple[int, list[str]]:
+    """按包判 require、逐文件判 forbid。返回（包数，违规清单）。"""
+    fails: list[str] = []
+    groups = 0
+    for rule in contract.tokens:
+        buckets: dict[str, list[Path]] = {}
+        for path in sources:
+            src = rel(path, root)
+            if any(match_glob(pattern, src) for pattern in rule.excepts):
+                continue
+            for pattern in rule.paths:
+                captured = bind(pattern, src)
+                if captured is None:
+                    continue
+                buckets.setdefault(captured, []).append(path)
+                break
+        for captured, files in sorted(buckets.items()):
+            groups += 1
+            texts = {path: strip_comments(path.read_text(encoding="utf-8", errors="replace")) for path in files}
+            for path, text in texts.items():
+                for token in rule.forbids:
+                    if token in text:
+                        fails.append(f"{rel(path, root)}: 登记面不许出现 {token}（{rule.note}）")
+            joined = "".join(texts.values())
+            for token in rule.requires:
+                if token not in joined:
+                    fails.append(f"{captured or rule.paths[0]}: 整包缺少登记 token {token}（{rule.note}）")
+    return groups, fails
+
+
 def load(path: Path, root: Path) -> Contract:
     raw = read_toml(path)
     if raw.get("schema") != SUPPORTED_SCHEMA:
@@ -308,7 +406,8 @@ def load(path: Path, root: Path) -> Contract:
     used: set[str] = set()
     rules = parse_rules(raw, "主契约", table, used)
     if not rules:
-        die("[[rule]] 段必填：每条写一个源路径以及它的 allow / forbid / except")
+        die("[[include]] 段必填：每条写一个源路径以及它的 allow / forbid / except")
+    tokens = parse_tokens(raw, "主契约", table, used)
 
     # 例外单独成册：主文件只留结构性规则，债与技术例外放例外文件。
     extra = raw.get("exceptions")
@@ -350,6 +449,7 @@ def load(path: Path, root: Path) -> Contract:
         guard=guard,
         rules=tuple(rules),
         debt_budget=budget,
+        tokens=tuple(tokens),
         vars=tuple(table.items()),
         vars_used=frozenset(used),
     )
@@ -575,6 +675,29 @@ def changed_paths(root: Path, scope: str) -> set[Path] | None:
     return paths
 
 
+def touched_paths(root: Path, scope: str) -> set[Path] | None:
+    """本次改动的全部文件（不过滤后缀）：判断契约本体有没有被改过。"""
+    if scope:
+        cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR", *scope.split()]
+        try:
+            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        entries = [line.strip().strip('"') for line in raw.splitlines()]
+    else:
+        try:
+            raw = subprocess.run(
+                ["git", "status", "--porcelain", "-uall"], cwd=root, capture_output=True, text=True, check=True
+            ).stdout
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        entries = []
+        for line in raw.splitlines():
+            text = line[3:].strip().strip('"')
+            entries.append(text.split(" -> ", 1)[1] if " -> " in text else text)
+    return {(root / text).resolve() for text in entries if text}
+
+
 def contract_files(contract_path: Path) -> list[Path]:
     """契约本体 + 例外文件；两者任意改动都要让缓存失效。"""
     files = [contract_path]
@@ -718,12 +841,18 @@ def main() -> int:
 
     only: set[Path] | None = None
     if not args.all:
-        only = changed_paths(root, args.scope)
-        if only is None:
-            print("=== 目录可见性：git 信息不可用，退回全量扫描 ===")
-        elif not only:
-            print("[skip] 目录可见性：本次无源文件改动")
-            return 2
+        # 改了契约本身却只查改动文件，等于新规则一条都没跑过：契约动了就跑全量。
+        touched = touched_paths(root, args.scope)
+        if touched is not None and any(path in touched for path in contract_files(CONTRACT)):
+            print("=== 目录可见性：契约文件有改动，本次跑全量 ===")
+            args.all = True
+        else:
+            only = changed_paths(root, args.scope)
+            if only is None:
+                print("=== 目录可见性：git 信息不可用，退回全量扫描 ===")
+            elif not only:
+                print("[skip] 目录可见性：本次无源文件改动")
+                return 2
 
     index, sources = build_index(root)
 
@@ -760,6 +889,10 @@ def main() -> int:
                 fails.append(f"{src_text}:{no}: {why} → {match.group(2)}")
 
     summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {passed} 条 ==="
+    token_groups, token_fails = check_tokens(contract, sources, root)
+    fails.extend(token_fails)
+    if contract.tokens:
+        summary += f"，登记面 {token_groups} 个包，违规 {len(token_fails)} 处"
     debt_entries = sum(1 for rule in contract.rules if rule.issue)
     over_budget = contract.debt_budget is not None and debt_entries > contract.debt_budget
     if args.all:

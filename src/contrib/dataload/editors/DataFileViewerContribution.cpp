@@ -28,7 +28,7 @@ DataFileViewerContribution::DataFileViewerContribution(
     editor.displayName = QStringLiteral("数据文件");
     editor.owner = QString::fromLatin1(kOwner);
     // 候选后缀从格式声明索引取，不写死：索引的唯一来源是 DatatypesRegistry
-    // （manifest contributes.datatypes + 内置解析器投影），ParserCatalog 是它在 L1 侧的
+    // （manifest contributes.datatypes + 内置解析器投影），ParserCatalog 是它在机制库侧的
     // 只读视图。工具箱把某个解析器链进产品后，候选后缀自动跟着出现，无需改本文件。
     // 构造期取一次即可：selector 是注册期快照（对位 contributes.customEditors.selector），
     // 不随索引后续增删变化。

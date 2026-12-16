@@ -73,7 +73,7 @@ TEST_CASE("data file viewer: 声明为 option，不抢 csv 默认打开")
     const workbench::IWebviewEditor editor = declared.at(0);
     CHECK(editor.viewType == QStringLiteral("workbench.editor.dataFileViewer"));
     CHECK(editor.priority == workbench::EditorPriority::Option);
-    // 声明面的候选后缀不写死：唯一来源是格式声明索引（DatatypesRegistry 的 L1 只读视图）。
+    // 声明面的候选后缀不写死：唯一来源是格式声明索引（DatatypesRegistry 的机制库只读视图）。
     // 本测试目标链入了 ULog 解析器，ulg/ulog 就应当出现在候选里——链进来即可见，
     // 与"产品目标链了哪些解析器就声明哪些"一致。
     const QStringList expected = context::ParserCatalog::patterns();

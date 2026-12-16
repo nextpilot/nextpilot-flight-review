@@ -26,7 +26,7 @@
 4. [编译与构建](building.md) 配环境并构建。
 5. [测试](testing.md) 跑一遍当前测试面。
 
-改分层、加目录前先读架构设计记录的分层与目录归属一节。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
+改分层、加目录前先读架构设计记录的分层与目录归属一节。它同时是目录归属的人类权威；机器规则在 `tools/ci/architecture-visibility.toml`（include 与登记面）和 `cmake/WorkbenchLinkGuard.cmake`（链接面）。
 
 ## 文档纪律
 

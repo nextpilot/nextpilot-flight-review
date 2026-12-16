@@ -6,8 +6,8 @@
 // QString 错误串返回（空串 = 合法，对位基准返回 '' 表示合法、string 表示错误）。
 //
 // 依赖说明：配置 schema（IConfigurationPropertySchema，含 pattern/minimum/maximum/enum 等字段）
-// 定义在 platform/configuration/common/configurationRegistry.h（L1 ps_configuration）；校验器在
-// workbench 层（L3）向下依赖该 L1 schema，是合法依赖方向，不构成倒挂。
+// 定义在 platform/configuration/common/configurationRegistry.h（ps_configuration，机制库）；校验器在
+// workbench 服务向下依赖该机制库 schema，是合法依赖方向，不构成倒挂。
 
 #include "platform/configuration/common/configurationRegistry.h"
 

@@ -140,6 +140,9 @@ option(PS_BUILD_TESTS "构建测试目标（关闭可显著缩短日常迭代构
 # Linux 无此问题（Qt 由 rpath/系统库解决），该开关在非 Windows 上不起作用。
 option(PS_DEPLOY_QT "Windows：构建后用 windeployqt 部署 Qt 运行库" ON)
 
+# 链接面守卫：函数与判据定义在这里，src/ 下的产物目录直接调用，所以先 include。
+include("${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake")
+
 # 顶层薄壳：src/ 工程本体 + 根 tests/ 测试。
 # 全部构建逻辑在 src/CMakeLists.txt（唯一事实源）。
 enable_testing()
@@ -168,28 +171,16 @@ endif()
 
 # === 边界守卫（configure 期硬失败）===
 # 必须在所有 target 定义之后调用，才能检查其链接关系。
-# 契约数据由唯一真源 tools/ci/architecture_contract.py 生成；CMake 侧不另抄规则。
-include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContract.cmake")
-
 # 规则与豁免说明见 cmake/LibBoundaryGuard.cmake 顶部与根 AGENTS.md 的仓库运维一节。
 include("${CMAKE_SOURCE_DIR}/cmake/LibBoundaryGuard.cmake")
 ps_lib_guard_boundary()
 
-# 全层依赖方向守卫：层定义来自架构契约，拦跨层倒挂与同层横向。
-include("${CMAKE_SOURCE_DIR}/cmake/LayerContractGuard.cmake")
-ps_layer_guard_contract()
+# 业务包直接链接面逐个判：目录树里定义的 target 全收，不写目标清单。
+ps_guard_business_links()
 
-# 三条铁律源码级守卫：include 黑名单 + 文件夹归属，
-# 专拦"纸面合规、源码偷编"（WorkbenchLinkGuard 只看 target 链接面，看不见 include）。
-include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureGuard.cmake")
-ps_arch_guard_contract()
-
-# 四层契约守卫：minimal / contrib / toolbox / plugin 的链接、登记与 include 面。
-include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContractGuard.cmake")
-
-# 目录可见性（v2）：与 v1 守卫并行，configure 期违约直接 FATAL。
+# 目录可见性：include 与登记面判据全在 tools/ci/architecture-visibility.toml，
+# configure 期违约直接 FATAL。
 include("${CMAKE_SOURCE_DIR}/cmake/VisibilityGuard.cmake")
-ps_architecture_guard_contract()
 
 # === 格式化工具（开发机用）===
 # 只提供显式的 `format` target（变更行格式化），不挂进默认构建：

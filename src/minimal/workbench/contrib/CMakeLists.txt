@@ -9,7 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 #   contrib/debug/browser/breakpointEditorContribution.ts -> debug/browser/breakpointEditorContribution
 #   contrib/debug/browser/debug.contribution.ts          -> debug/browser/debug.contribution
 #
-# 层级：workbench(L5) 依赖 editor(L3) 是基准方向（src/vs/workbench 可 import src/vs/editor）；
+# 方向：workbench 依赖 editor 是基准方向（src/vs/workbench 可 import src/vs/editor）；
 # 反向不成立，故这些 TU 不能留在 ps_editor_scintilla，统一由本库承载。
 # 单独成库而非并进 ps_workbench_browser：编辑器测试只需本库即可拿到 provider/命令注册，
 # 不必把 ADS + SARibbon 外壳整个链进测试进程。

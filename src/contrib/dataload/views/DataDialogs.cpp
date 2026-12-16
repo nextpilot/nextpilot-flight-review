@@ -54,7 +54,7 @@ QString guessFormat(const QString &path, const QStringList &ids)
 }
 
 // config_schema_json → 基础字段渲染。schema 形状：{"fields":[{"key","label","type","default","options"}...]}。
-// 不引 uischema_widgets（L4 包边界），只渲染常见的 string/number/bool/enum（覆盖内置解析器）。
+// 不引 uischema_widgets（业务包边界），只渲染常见的 string/number/bool/enum（覆盖内置解析器）。
 QJsonObject collectSchemaFields(QWidget *host, QFormLayout *form, const QString &schemaJson)
 {
     QJsonObject options;

@@ -164,9 +164,9 @@ add_library(ps_workbench_browser OBJECT
     # 经 notifyOpened 入栈，goBack/goForward 重开；与 editorService 同库避免跨库符号。
     ../services/history/browser/historyService.cpp
     ../services/history/browser/historyService.h
-    # IWorkingCopyService / IWorkingCopyBackupService / Tracker 已下沉为独立 L3 服务库
+    # IWorkingCopyService / IWorkingCopyBackupService / Tracker 已下沉为独立服务库
     # ps_working_copy_service（见 services/workingCopy/CMakeLists.txt），本目标改为链接它：
-    # L3 的 ps_editor_scintilla 也需调用同一服务，服务归位后避免 L3→L5 倒挂。
+    # ps_editor_scintilla 也需调用同一服务，服务归位后避免倒挂。
     ../services/extensions/browser/extensionService.cpp
     ../services/extensions/browser/extensionService.h
     # 外部扩展扫描 + 原生库加载（ps.native.v1，仅 QLibrary）。
@@ -265,7 +265,6 @@ set_target_properties(ps_workbench_browser PROPERTIES AUTOMOC ON AUTORCC ON)
 
 # 工作台链接护栏：函数定义见 cmake/WorkbenchLinkGuard.cmake，
 # 罩 ps_workbench_browser 与最小工作台 plotscope-minimal。
-include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
 ps_guard_shell_links(ps_workbench_browser)
 
 # （c8b），工作台目录不再持有引用模块呈现层头文件的源码。

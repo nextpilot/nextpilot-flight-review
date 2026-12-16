@@ -302,11 +302,11 @@ target_link_libraries(ps_minimal INTERFACE
 target_compile_features(ps_minimal INTERFACE cxx_std_17)
 
 # 工作台测试夹具：两种模式都编，但都不进 plotscope-minimal 链接闭包。
-# - hello：只依赖 ps_minimal 公开面，验证 minimal 的内置扩展闭环（架构契约标为教学示例）。
-# - Scintilla：内置编辑器 ps_editor_scintilla（已归位 minimal），只链 L0-L3 契约库 + vendored scintilla/lexilla，验证编辑器贡献注册。
+# - hello：只依赖 ps_minimal 公开面，验证 minimal 的内置扩展闭环（教学示例，不随产品链接）。
+# - Scintilla：内置编辑器 ps_editor_scintilla（已归位 minimal），只链 minimal 骨架库 + vendored scintilla/lexilla，验证编辑器贡献注册。
 add_subdirectory(contrib/examples/hello)
 
-# Scintilla 文本编辑器：已从 contrib 归位 minimal 内置编辑器（L3 ps_editor_scintilla）。
+# Scintilla 文本编辑器：已从 contrib 归位 minimal 内置编辑器（ps_editor_scintilla）。
 # 控件核心在 editor/browser/widget/scintilla，贡献注册直接放 editor/contrib/
 # （Scintilla 是编辑器贡献，不另套 feature 子目录）。
 add_subdirectory(minimal/editor/browser/widget/scintilla)
@@ -391,5 +391,4 @@ endif()
 # 空工作台独立产物：只链 ps_workbench_browser + libs + Qt，零模块（PS_BUILD_MINIMAL 默认 ON）。
 
 # 最小工作台闭包守卫：递归检查 plotscope-minimal，业务 target 一个都不许进。
-include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
 ps_guard_closure_has_no_business(plotscope-minimal)

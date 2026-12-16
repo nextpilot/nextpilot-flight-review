@@ -2,8 +2,8 @@
 
 // fuzzyScorerLite.h —— 载体差异文件（非基准文件，已登记为对位例外）：
 // 基准 quickAccess/suggest 的候选打分走 base/common/fuzzyScorer.ts 的 scoreFuzzy；
-// 本仓 base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），editor 层
-// （L3）不可反向链接。本头以 editor 层内联函数承载同构语义：连续前缀命中最高分，
+// 本仓 base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（外壳），编辑器
+// 源码不可反向链接。本头以编辑器内联函数承载同构语义：连续前缀命中最高分，
 // 子序列跳字命中次之（对位 allowNonContiguousMatches=true 面），不匹配 -1
 // （对位基准 NO_MATCH 哨兵）。等 base/common 编译归属下沉后切换回 scoreFuzzy。
 

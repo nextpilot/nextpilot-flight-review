@@ -61,7 +61,7 @@ PlotEditorContribution::PlotEditorContribution(const nextpilot::plotscope::insta
         delegate.actions = std::move(actions);
         ctxMenuSvc->showContextMenu(static_cast<const workbench::IContextMenuDelegate &>(delegate));
     });
-    // ITextModelService 由 dataset 侧按 VSCode registerSingleton 注入；绘图只经 L3 契约取用。
+    // ITextModelService 由 dataset 侧按 VSCode registerSingleton 注入；绘图只经工作台契约取用。
     m_provider->setTextModelService(accessor.get(editor::kTextModelService));
     m_registration = m_registry->registerEditor(editor, m_provider.get());
 

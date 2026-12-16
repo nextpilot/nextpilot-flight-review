@@ -11,9 +11,8 @@
 //   - 基准 ctor 为 `{ new(editor: ICodeEditor, ...services) }`，服务经 DI 装饰器注入；
 //     C++ 承载为工厂函数 `IEditorContribution *(ScintillaEditorWidget *)`，
 //     服务由各贡献构造函数自行取用（编辑器可提供）。
-//     工厂形参暂用具体编辑器类型而非 ICodeEditor：本仓 ICodeEditor 契约暂居
-//     workbench/services/editor（L5），editor 层（L3）不可反向包含——分层守卫
-//     check-arch-guard 强制；待 ICodeEditor 归位 editor/browser 后切换形参类型。
+//     工厂形参取具体编辑器类型 `ScintillaEditorWidget *` 而非 `ICodeEditor`：贡献实现
+//     直接吃编辑器控件，注册与实例化都只发生在 Scintilla 编辑器上。
 //   - 基准按模块顶层调用注册；C++ 以各贡献 .cpp 的静态初始化器承载（等价时点：
 //     main 之前完成注册，编辑器构造时注册表已就绪）。
 
