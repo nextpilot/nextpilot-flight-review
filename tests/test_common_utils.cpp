@@ -17,6 +17,7 @@
 #include "base/common/hierarchicalKind.h"
 #include "base/common/codiconsUtil.h"
 #include "base/common/prefixTree.h"
+#include "base/common/sseParser.h"
 #include "base/common/iconLabels.h"
 #include "base/common/types.h"
 #include "base/common/uri.h"
@@ -1292,5 +1293,41 @@ TEST_SUITE("common_utils")
         CHECK(removedSubtree.size() == 2);
         CHECK(tree.size() == 0);
         CHECK_FALSE(tree.root.children.has_value());
+    }
+
+    TEST_CASE("sseParser：分块解析 / 字段语义 / 事件派发与重连状态")
+    {
+        std::vector<ISSEEvent> events;
+        SSEParser parser([&events](const ISSEEvent &event) { events.push_back(event); });
+
+        parser.feed(QByteArray(": ping\n"
+                               "event: greet\n"
+                               "id: 7\n"
+                               "retry: 1500\n"
+                               "data: hello\n"
+                               "\n"));
+        REQUIRE(events.size() == 1);
+        CHECK(events.at(0).type == QStringLiteral("greet"));
+        CHECK(events.at(0).data == QStringLiteral("hello"));
+        CHECK(events.at(0).id.value_or(QString()) == QStringLiteral("7"));
+        CHECK(events.at(0).retry.value_or(0) == 1500);
+        CHECK(parser.getLastEventId().value_or(QString()) == QStringLiteral("7"));
+        CHECK(parser.getReconnectionTime().value_or(0) == 1500);
+
+        // 无 event 字段默认 message；多行 data 以换行连接
+        parser.feed(QByteArray("data: a\ndata: b\n\n"));
+        REQUIRE(events.size() == 2);
+        CHECK(events.at(1).type == QStringLiteral("message"));
+        CHECK(events.at(1).data == QStringLiteral("a\nb"));
+
+        // 跨块行拆分：CRLF 被切成两段时不产生空行事件
+        parser.feed(QByteArray("data: part1\r"));
+        parser.feed(QByteArray("\ndata: part2\r\n\r\n"));
+        REQUIRE(events.size() == 3);
+        CHECK(events.at(2).data == QStringLiteral("part1\npart2"));
+
+        // 只有注释/空行不派发事件
+        parser.feed(QByteArray(": keep-alive\n\n"));
+        CHECK(events.size() == 3);
     }
 }
