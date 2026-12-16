@@ -59,11 +59,11 @@ namespace {
 // 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
 // 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
 // 不按具体控件类型（原 QPlainTextEdit）判定——Scintilla 等任意编辑器都能承载这些命令。
-nextpilot::plotscope::workbench::ICodeEditor *focusedCodeEditor()
+nextpilot::plotscope::editor::ICodeEditor *focusedCodeEditor()
 {
     for (QWidget *widget = QApplication::focusWidget(); widget; widget = widget->parentWidget())
     {
-        if (auto *editor = qobject_cast<nextpilot::plotscope::workbench::ICodeEditor *>(widget))
+        if (auto *editor = qobject_cast<nextpilot::plotscope::editor::ICodeEditor *>(widget))
             return editor;
     }
     return nullptr;

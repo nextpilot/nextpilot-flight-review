@@ -122,7 +122,7 @@ AbstractGotoLineQuickAccessProvider::provideWithTextEditor(const IQuickAccessTex
 }
 
 AbstractGotoLineQuickAccessProvider::ParsedPosition
-AbstractGotoLineQuickAccessProvider::parsePosition(workbench::ICodeEditor *editor, const QString &value) const
+AbstractGotoLineQuickAccessProvider::parsePosition(editor::ICodeEditor *editor, const QString &value) const
 {
     ParsedPosition out;
 

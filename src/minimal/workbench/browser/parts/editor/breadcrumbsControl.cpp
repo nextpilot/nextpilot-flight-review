@@ -15,7 +15,7 @@
 
 namespace nextpilot::plotscope::workbench {
 
-BreadcrumbsControl::BreadcrumbsControl(QWidget *container, ::nextpilot::plotscope::workbench::ICodeEditor *editor,
+BreadcrumbsControl::BreadcrumbsControl(QWidget *container, ::nextpilot::plotscope::editor::ICodeEditor *editor,
                                        ::nextpilot::plotscope::editor::OutlineModelService *outlineService,
                                        IConfigurationService *configuration, ColorProvider colorProvider,
                                        ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput)
@@ -206,7 +206,7 @@ void BreadcrumbsControl::copyPath()
 }
 
 BreadcrumbsControlFactory::BreadcrumbsControlFactory(
-    QWidget *container, ::nextpilot::plotscope::workbench::ICodeEditor *editor,
+    QWidget *container, ::nextpilot::plotscope::editor::ICodeEditor *editor,
     ::nextpilot::plotscope::editor::OutlineModelService *outlineService, IConfigurationService *configuration,
     BreadcrumbsControl::ColorProvider colorProvider, ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput)
     : m_container(container), m_editor(editor), m_outlineService(outlineService), m_configuration(configuration),

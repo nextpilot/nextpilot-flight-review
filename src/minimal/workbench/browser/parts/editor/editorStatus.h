@@ -29,9 +29,11 @@ class StatusBarItem;
 class StatusbarService;
 } // namespace nextpilot::plotscope::statusbar
 
-namespace nextpilot::plotscope::workbench {
-
+namespace nextpilot::plotscope::editor {
 class ICodeEditorService;
+} // namespace nextpilot::plotscope::editor
+
+namespace nextpilot::plotscope::workbench {
 
 // 对位基准 EditorStatusContribution（editorStatus.ts:265）：进程级注册 + 实例。
 class EditorStatusContribution final : public IWorkbenchContribution, public base::IDisposable
@@ -54,7 +56,7 @@ private:
     std::unique_ptr<base::IDisposable> m_cursorSubscription;
 
     ::nextpilot::plotscope::statusbar::StatusbarService *m_statusbar = nullptr;
-    ICodeEditorService *m_editorService = nullptr;
+    ::nextpilot::plotscope::editor::ICodeEditorService *m_editorService = nullptr;
 
     // 6 个条目的更新句柄（addEntry 返回；dispose 时逐个释放）。
     ::nextpilot::plotscope::statusbar::StatusBarItem *m_selection = nullptr;

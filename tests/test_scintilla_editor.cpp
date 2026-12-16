@@ -184,7 +184,7 @@ void wireStatusbar(scintillaeditor::ScintillaEditorWidget &editor, workbench::IS
     const auto push = [&editor, statusbar]() {
         if (!statusbar)
             return;
-        const workbench::ICodeEditor &code = editor;
+        const editor::ICodeEditor &code = editor;
         const QByteArray text = code.modelValue();
         int lines = 1;
         for (const char ch : text)

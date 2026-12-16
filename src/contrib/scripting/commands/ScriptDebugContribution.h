@@ -34,9 +34,9 @@ public:
 
 private:
     // 当前编辑器：经 ICodeEditorService 取（对位 getFocusedCodeEditor || getActiveCodeEditor）。
-    workbench::ICodeEditor *activeEditor() const;
+    editor::ICodeEditor *activeEditor() const;
     // 取（或按需建）编辑器的 VM。VM 生命周期跟随本 contribution。
-    nextpilot::plotscope::script::LuaEngine *engineFor(workbench::ICodeEditor *editor);
+    nextpilot::plotscope::script::LuaEngine *engineFor(editor::ICodeEditor *editor);
 
     void registerCommands();
     void registerRibbon();
@@ -51,12 +51,12 @@ private:
 
     nextpilot::plotscope::commands::ICommandService *m_commands = nullptr;
     nextpilot::plotscope::log::LogService *m_log = nullptr;
-    workbench::ICodeEditorService *m_codeEditors = nullptr;
+    editor::ICodeEditorService *m_codeEditors = nullptr;
     workbench::IDebugService *m_debug = nullptr;
 
     // VM per tab：key 为编辑器（QObject 提供身份），值随 contribution 回收。
     // std::unordered_map（非 QHash）：value 是 move-only unique_ptr，QHash 要求可拷贝。
-    std::unordered_map<workbench::ICodeEditor *, std::unique_ptr<nextpilot::plotscope::script::LuaEngine>> m_vms;
+    std::unordered_map<editor::ICodeEditor *, std::unique_ptr<nextpilot::plotscope::script::LuaEngine>> m_vms;
     // 当前处于暂停态的调试 VM（控制命令作用于它，不依赖焦点）。
     nextpilot::plotscope::script::LuaEngine *m_pausedEngine = nullptr;
 

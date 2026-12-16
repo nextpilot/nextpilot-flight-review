@@ -8,10 +8,10 @@
 
 namespace nextpilot::plotscope::editor {
 class OutlineModelService;
+class ICodeEditor;
 } // namespace nextpilot::plotscope::editor
 
 namespace nextpilot::plotscope::workbench {
-class ICodeEditor;
 class IConfigurationService;
 } // namespace nextpilot::plotscope::workbench
 
@@ -188,7 +188,7 @@ inline QList<BreadcrumbSymbol> findBreadcrumbPath(const QList<::nextpilot::plots
 class BreadcrumbsModel
 {
 public:
-    BreadcrumbsModel(::nextpilot::plotscope::workbench::ICodeEditor *editor,
+    BreadcrumbsModel(::nextpilot::plotscope::editor::ICodeEditor *editor,
                      ::nextpilot::plotscope::workbench::IConfigurationService *configuration,
                      ::nextpilot::plotscope::editor::OutlineModelService *outlineService);
 
@@ -216,7 +216,7 @@ private:
     bool kindShown(::nextpilot::plotscope::editor::SymbolKind kind) const;
     QString configString(const QString &key, const QString &fallback) const;
 
-    ::nextpilot::plotscope::workbench::ICodeEditor *m_editor = nullptr;
+    ::nextpilot::plotscope::editor::ICodeEditor *m_editor = nullptr;
     ::nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
     ::nextpilot::plotscope::editor::OutlineModelService *m_outlineService = nullptr;
 };

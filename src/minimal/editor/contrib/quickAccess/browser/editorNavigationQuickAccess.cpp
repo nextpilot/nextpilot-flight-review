@@ -49,7 +49,7 @@ AbstractEditorNavigationQuickAccessProvider::doProvide(IQuickPick *picker, const
 {
     auto *disposables = new DisposableStore();
 
-    workbench::ICodeEditor *editor = activeTextEditorControl();
+    editor::ICodeEditor *editor = activeTextEditorControl();
     if (editor && canProvideWithTextEditor(editor))
     {
         IQuickAccessTextEditorContext context;
@@ -85,10 +85,7 @@ AbstractEditorNavigationQuickAccessProvider::doProvide(IQuickPick *picker, const
     return std::unique_ptr<IDisposable>(disposables);
 }
 
-bool AbstractEditorNavigationQuickAccessProvider::canProvideWithTextEditor(workbench::ICodeEditor *) const
-{
-    return true;
-}
+bool AbstractEditorNavigationQuickAccessProvider::canProvideWithTextEditor(editor::ICodeEditor *) const { return true; }
 
 void AbstractEditorNavigationQuickAccessProvider::gotoLocation(const IQuickAccessTextEditorContext &context,
                                                                const core::Range &range, bool preserveFocus)
@@ -102,7 +99,7 @@ void AbstractEditorNavigationQuickAccessProvider::gotoLocation(const IQuickAcces
         context.editor->focus();
 }
 
-ITextModel *AbstractEditorNavigationQuickAccessProvider::getModel(workbench::ICodeEditor *editor) const
+ITextModel *AbstractEditorNavigationQuickAccessProvider::getModel(editor::ICodeEditor *editor) const
 {
     return editor ? editor->getModel() : nullptr;
 }

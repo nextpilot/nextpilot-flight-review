@@ -54,10 +54,10 @@ class ScintillaViewModel;
 // 缩进、Lua/Python 语法高亮，颜色随工作台主题切换。契约形状对齐其它 customEditor
 // （save / dirty / 脏回调 / resource，见 ProtocolEditorProvider / PlotEditorProvider）。
 // 直接继承 ScintillaEditBase，不多包一层 QWidget。
-class ScintillaEditorWidget final : public ScintillaEditBase, public workbench::ICodeEditor
+class ScintillaEditorWidget final : public ScintillaEditBase, public editor::ICodeEditor
 {
     Q_OBJECT
-    Q_INTERFACES(nextpilot::plotscope::workbench::ICodeEditor)
+    Q_INTERFACES(nextpilot::plotscope::editor::ICodeEditor)
 public:
     ScintillaEditorWidget(nextpilot::plotscope::workbench::IThemeService *theme,
                           const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent = nullptr,

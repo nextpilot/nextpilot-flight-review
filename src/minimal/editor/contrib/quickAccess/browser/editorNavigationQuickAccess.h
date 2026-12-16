@@ -32,7 +32,7 @@ struct IEditorNavigationQuickAccessOptions
 struct IQuickAccessTextEditorContext
 {
     // 对位 :38 editor：当前活动编辑器。
-    workbench::ICodeEditor *editor = nullptr;
+    editor::ICodeEditor *editor = nullptr;
     // 对位 :43 restoreViewState?：本次未真正跳转就关闭时恢复原视口。
     std::function<void()> restoreViewState;
 };
@@ -52,7 +52,7 @@ public:
 
 protected:
     // 对位 :112 canProvideWithTextEditor(editor)：默认可在文本编辑器上工作。
-    virtual bool canProvideWithTextEditor(workbench::ICodeEditor *editor) const;
+    virtual bool canProvideWithTextEditor(editor::ICodeEditor *editor) const;
 
     // 对位 :118 provideWithTextEditor(context, picker, token, runOptions)。
     virtual std::unique_ptr<base::IDisposable>
@@ -68,12 +68,12 @@ protected:
     void gotoLocation(const IQuickAccessTextEditorContext &context, const core::Range &range, bool preserveFocus);
 
     // 对位 :140 getModel(editor)。
-    ITextModel *getModel(workbench::ICodeEditor *editor) const;
+    ITextModel *getModel(editor::ICodeEditor *editor) const;
 
     // 对位 :162 onDidActiveTextEditorControlChange：活动编辑器控制变化事件。
     virtual std::unique_ptr<base::IDisposable> onDidActiveTextEditorControlChange(std::function<void()> listener) = 0;
     // 对位 :167 activeTextEditorControl：当前活动编辑器。
-    virtual workbench::ICodeEditor *activeTextEditorControl() const = 0;
+    virtual editor::ICodeEditor *activeTextEditorControl() const = 0;
 
 private:
     // 对位 :88 doProvide(picker, token, runOptions)：按当前活动编辑器装配一次候选。

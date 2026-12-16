@@ -40,7 +40,7 @@ ScriptDebugContribution::ScriptDebugContribution(const ServicesAccessor &accesso
     using namespace nextpilot::plotscope;
     m_commands = accessor.get(workbench::Extensions::CommandService);
     m_log = accessor.get(workbench::Extensions::LogService);
-    m_codeEditors = accessor.get(workbench::Extensions::CodeEditorService);
+    m_codeEditors = accessor.get(editor::Extensions::CodeEditorService);
     m_debug = accessor.get(workbench::Extensions::DebugService);
     registerCommands();
     registerRibbon();
@@ -49,7 +49,7 @@ ScriptDebugContribution::ScriptDebugContribution(const ServicesAccessor &accesso
 
 ScriptDebugContribution::~ScriptDebugContribution() { unregister(); }
 
-workbench::ICodeEditor *ScriptDebugContribution::activeEditor() const
+editor::ICodeEditor *ScriptDebugContribution::activeEditor() const
 {
     // 对位 VSCode ToggleBreakpointAction.run：getFocusedCodeEditor() || getActiveCodeEditor()。
     if (!m_codeEditors)
@@ -58,7 +58,7 @@ workbench::ICodeEditor *ScriptDebugContribution::activeEditor() const
                                                  : m_codeEditors->getActiveCodeEditor();
 }
 
-script::LuaEngine *ScriptDebugContribution::engineFor(workbench::ICodeEditor *editor)
+script::LuaEngine *ScriptDebugContribution::engineFor(editor::ICodeEditor *editor)
 {
     if (!editor || !m_commands)
         return nullptr;
@@ -81,7 +81,7 @@ void ScriptDebugContribution::echo(const QString &text, const QString &level)
 
 void ScriptDebugContribution::runCurrent(bool debug)
 {
-    workbench::ICodeEditor *editor = activeEditor();
+    editor::ICodeEditor *editor = activeEditor();
     script::LuaEngine *engine = engineFor(editor);
     if (!editor || !engine)
     {
@@ -146,7 +146,7 @@ void ScriptDebugContribution::runCurrent(bool debug)
 void ScriptDebugContribution::toggleBreakpoint()
 {
     // 对位 VSCode ToggleBreakpointAction.run()：取聚焦编辑器 selectedLines 逐行增删断点。
-    workbench::ICodeEditor *editor = activeEditor();
+    editor::ICodeEditor *editor = activeEditor();
     if (!editor || !m_debug || !m_debug->canSetBreakpointsIn(editor->hasModel()))
         return;
     using namespace nextpilot::plotscope::workbench;

@@ -55,7 +55,7 @@ bool AbstractGotoSymbolQuickAccessProvider::filterBySymbolKind(const QString &qu
     return true;
 }
 
-QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(workbench::ICodeEditor *codeEditor,
+QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(editor::ICodeEditor *codeEditor,
                                                                                      const QString &query) const
 {
     QList<GotoSymbolQuickPickItem> out;

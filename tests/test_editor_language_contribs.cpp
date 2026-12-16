@@ -437,13 +437,13 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
     class TestGotoLineProvider final : public editor::AbstractGotoLineQuickAccessProvider
     {
     public:
-        explicit TestGotoLineProvider(workbench::ICodeEditor *target) : m_target(target) {}
+        explicit TestGotoLineProvider(editor::ICodeEditor *target) : m_target(target) {}
 
         QString prefix() const override { return QStringLiteral(":"); }
         QString placeholder() const override { return QStringLiteral("Go to line"); }
 
     protected:
-        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        editor::ICodeEditor *activeTextEditorControl() const override { return m_target; }
         std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
         onDidActiveTextEditorControlChange(std::function<void()>) override
         {
@@ -453,25 +453,25 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
         void setUseZeroBasedOffset(bool value) override { m_zeroBased = value; }
 
     private:
-        workbench::ICodeEditor *m_target;
+        editor::ICodeEditor *m_target;
         bool m_zeroBased = false;
     };
 
     class TestGotoSymbolProvider final : public editor::AbstractGotoSymbolQuickAccessProvider
     {
     public:
-        explicit TestGotoSymbolProvider(workbench::ICodeEditor *target) : m_target(target) {}
+        explicit TestGotoSymbolProvider(editor::ICodeEditor *target) : m_target(target) {}
 
         QString prefix() const override { return QStringLiteral("@"); }
         QString placeholder() const override { return QStringLiteral("Go to symbol"); }
 
-        QList<editor::GotoSymbolQuickPickItem> symbolsFor(workbench::ICodeEditor *target, const QString &query) const
+        QList<editor::GotoSymbolQuickPickItem> symbolsFor(editor::ICodeEditor *target, const QString &query) const
         {
             return provideSymbols(target, query);
         }
 
     protected:
-        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        editor::ICodeEditor *activeTextEditorControl() const override { return m_target; }
         std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
         onDidActiveTextEditorControlChange(std::function<void()>) override
         {
@@ -479,19 +479,19 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
         }
 
     private:
-        workbench::ICodeEditor *m_target;
+        editor::ICodeEditor *m_target;
     };
 
     class TestCommandsProvider final : public editor::AbstractEditorCommandsQuickAccessProvider
     {
     public:
-        explicit TestCommandsProvider(workbench::ICodeEditor *target) : m_target(target) {}
+        explicit TestCommandsProvider(editor::ICodeEditor *target) : m_target(target) {}
 
         QString prefix() const override { return QStringLiteral(">"); }
         QString placeholder() const override { return QStringLiteral("Go to command"); }
 
     protected:
-        workbench::ICodeEditor *activeTextEditorControl() const override { return m_target; }
+        editor::ICodeEditor *activeTextEditorControl() const override { return m_target; }
         std::unique_ptr<::nextpilot::plotscope::base::IDisposable>
         onDidActiveTextEditorControlChange(std::function<void()>) override
         {
@@ -499,7 +499,7 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
         }
 
     private:
-        workbench::ICodeEditor *m_target;
+        editor::ICodeEditor *m_target;
     };
 
     // gotoLine：行号解析（gotoLineQuickAccess.ts parsePosition）。

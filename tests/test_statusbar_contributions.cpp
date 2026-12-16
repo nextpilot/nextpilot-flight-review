@@ -73,7 +73,7 @@ TEST_CASE("statusbar-contrib: editorStatus 六项契约逐字对齐 VSCode 1.148
 {
     statusbar::StatusbarService service;
     ServiceIdentifier<statusbar::StatusbarService> sidStatus{"statusbar.specs"};
-    ServiceIdentifier<workbench::ICodeEditorService> sidCode{"codeEditorService"};
+    ServiceIdentifier<editor::ICodeEditorService> sidCode{"codeEditorService"};
 
     const auto accessor = makeAccessor({{sidStatus.name(), &service}}); // 无 codeEditorService：走兜底文案
     workbench::EditorStatusContribution contrib(accessor);

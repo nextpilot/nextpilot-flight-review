@@ -12,6 +12,10 @@
 
 namespace nextpilot::plotscope::workbench {
 
+// ICodeEditor/ICodeEditorService 契约在基准属 editor 层，已归位到 editor namespace。
+using nextpilot::plotscope::editor::ICodeEditor;
+using nextpilot::plotscope::editor::ICodeEditorService;
+
 // 对位 gotoSymbolQuickAccess.ts 的 GotoSymbolQuickAccessProvider。
 class GotoSymbolQuickAccessProvider final : public editor::AbstractGotoSymbolQuickAccessProvider
 {

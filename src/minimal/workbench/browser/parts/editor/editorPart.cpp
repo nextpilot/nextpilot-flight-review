@@ -244,7 +244,7 @@ QWidget *EditorPart::wrapWithBreadcrumbs(QWidget *content)
     if (known != m_hostByContent.constEnd())
         return known.value();
     // 只有代码编辑器内容需要面包屑；其它内容（设置页、欢迎页等）原样返回。
-    auto *editor = qobject_cast<workbench::ICodeEditor *>(content);
+    auto *editor = qobject_cast<editor::ICodeEditor *>(content);
     if (!editor || !m_configuration)
         return content;
 

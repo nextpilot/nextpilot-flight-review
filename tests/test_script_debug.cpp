@@ -77,15 +77,15 @@ private:
 };
 
 // 测试用 ICodeEditorService：注入一个当前编辑器（对位 getFocusedCodeEditor/getActiveCodeEditor）。
-class FakeCodeEditorService final : public workbench::ICodeEditorService
+class FakeCodeEditorService final : public editor::ICodeEditorService
 {
 public:
-    explicit FakeCodeEditorService(workbench::ICodeEditor *editor) : m_editor(editor) {}
-    workbench::ICodeEditor *getFocusedCodeEditor() const override { return m_editor; }
-    workbench::ICodeEditor *getActiveCodeEditor() const override { return m_editor; }
+    explicit FakeCodeEditorService(editor::ICodeEditor *editor) : m_editor(editor) {}
+    editor::ICodeEditor *getFocusedCodeEditor() const override { return m_editor; }
+    editor::ICodeEditor *getActiveCodeEditor() const override { return m_editor; }
 
 private:
-    workbench::ICodeEditor *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
 };
 
 const char *const kDebugCommandIds[] = {
@@ -107,8 +107,7 @@ TEST_CASE("script_debug: VSCode debug 命令与 Ribbon 由 contribution 注册�
     collection->set(workbench::Extensions::CommandService, commandService);
     collection->set(workbench::Extensions::LogService, &log);
     collection->set(workbench::Extensions::DebugService, static_cast<workbench::IDebugService *>(&debug));
-    collection->set(workbench::Extensions::CodeEditorService,
-                    static_cast<workbench::ICodeEditorService *>(&codeEditors));
+    collection->set(editor::Extensions::CodeEditorService, static_cast<editor::ICodeEditorService *>(&codeEditors));
     InstantiationService services(collection);
 
     QHash<QString, bool> before;
@@ -158,7 +157,7 @@ TEST_CASE("script_debug: Scintilla 实现 ICodeEditor 接缝 + DebugModel 断点
     scintillaeditor::ScintillaEditorWidget editor(nullptr, ref);
 
     // ICodeEditor 接缝：getModel().uri / getValue / getPosition().lineNumber / getSelections()。
-    auto *code = qobject_cast<workbench::ICodeEditor *>(&editor);
+    auto *code = qobject_cast<editor::ICodeEditor *>(&editor);
     REQUIRE(code != nullptr);
     CHECK(code->hasModel());
     CHECK(code->modelUri() == path);
@@ -214,7 +213,7 @@ TEST_CASE("script_debug: toggleBreakpoint 命令对位 VSCode ToggleBreakpointAc
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/x-lua"), QStringLiteral("bp.lua")};
     scintillaeditor::ScintillaEditorWidget editor(nullptr, ref);
     editor.send(SCI_GOTOPOS, 12); // 第 2 行起点
-    auto *code = qobject_cast<workbench::ICodeEditor *>(&editor);
+    auto *code = qobject_cast<editor::ICodeEditor *>(&editor);
     REQUIRE(code != nullptr);
     CHECK(code->currentLine() == 2);
 
@@ -226,8 +225,7 @@ TEST_CASE("script_debug: toggleBreakpoint 命令对位 VSCode ToggleBreakpointAc
     collection->set(workbench::Extensions::CommandService, static_cast<commands::ICommandService *>(&fake));
     collection->set(workbench::Extensions::LogService, &log);
     collection->set(workbench::Extensions::DebugService, static_cast<workbench::IDebugService *>(&debug));
-    collection->set(workbench::Extensions::CodeEditorService,
-                    static_cast<workbench::ICodeEditorService *>(&codeEditors));
+    collection->set(editor::Extensions::CodeEditorService, static_cast<editor::ICodeEditorService *>(&codeEditors));
     InstantiationService services(collection);
     // 断点 decoration 归 debug 区的编辑器贡献：按 id 取实例后注入 IDebugService
     // （对位 debug.contribution 的注册与 BreakpointEditorContribution.attach）。

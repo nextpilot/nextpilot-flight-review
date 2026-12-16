@@ -149,7 +149,10 @@
 
 using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::workbench;
+// ICodeEditor/ICodeEditorService 契约在基准属 editor 层，已归位到 editor namespace。
 using nextpilot::plotscope::commands::CommandPresentation;
+using nextpilot::plotscope::editor::ICodeEditor;
+using nextpilot::plotscope::editor::ICodeEditorService;
 using namespace nextpilot::plotscope::product;
 using nextpilot::plotscope::configuration::ConfigurationScope;
 using nextpilot::plotscope::storage::StorageScope;
@@ -1000,7 +1003,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
             // 对位 VSCode `collection.set(IDebugService/ICodeEditorService, instance)`。
             // DebugService 为进程单例；EditorPart 承载 ICodeEditorService（取聚焦/激活编辑器）。
             m_serviceCollection->set(Extensions::DebugService, static_cast<IDebugService *>(&DebugService::instance()));
-            m_serviceCollection->set(Extensions::CodeEditorService,
+            m_serviceCollection->set(nextpilot::plotscope::editor::Extensions::CodeEditorService,
                                      static_cast<ICodeEditorService *>(m_parts.editor.get()));
             // IStatusbarService 接口读回面已在 startup() 早期（:231）就位，供 Starting contribution 取用。
             // 声明读回面在激活前就位：rebuild / declareViewToggleCommands 依赖它。

@@ -9,7 +9,7 @@
 
 namespace nextpilot::plotscope::scintillaeditor {
 
-BreadcrumbsModel::BreadcrumbsModel(::nextpilot::plotscope::workbench::ICodeEditor *editor,
+BreadcrumbsModel::BreadcrumbsModel(::nextpilot::plotscope::editor::ICodeEditor *editor,
                                    ::nextpilot::plotscope::workbench::IConfigurationService *configuration,
                                    ::nextpilot::plotscope::editor::OutlineModelService *outlineService)
     : m_editor(editor), m_configuration(configuration), m_outlineService(outlineService)

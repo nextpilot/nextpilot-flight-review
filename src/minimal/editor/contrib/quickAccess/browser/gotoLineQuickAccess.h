@@ -36,7 +36,7 @@ public:
         bool inOffsetMode = false;
         QString label;
     };
-    ParsedPosition parsePosition(workbench::ICodeEditor *editor, const QString &value) const;
+    ParsedPosition parsePosition(editor::ICodeEditor *editor, const QString &value) const;
 
 protected:
     // 对位 :55 provideWithoutTextEditor(picker)。

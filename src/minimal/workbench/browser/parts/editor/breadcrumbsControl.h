@@ -51,7 +51,7 @@ public:
     // 取色回调由宿主按当前主题解析 breadcrumb.* token（base 控件不认主题服务）。
     using ColorProvider = ::nextpilot::plotscope::scintillaeditor::BreadcrumbColorProvider;
     // container 是宿主给的槽位控件（组内容容器顶部那一行），control 把 base 控件嵌进去。
-    BreadcrumbsControl(QWidget *container, ::nextpilot::plotscope::workbench::ICodeEditor *editor,
+    BreadcrumbsControl(QWidget *container, ::nextpilot::plotscope::editor::ICodeEditor *editor,
                        ::nextpilot::plotscope::editor::OutlineModelService *outlineService,
                        IConfigurationService *configuration, ColorProvider colorProvider,
                        ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput);
@@ -84,7 +84,7 @@ private:
     QString configString(const QString &key, const QString &fallback) const;
 
     QWidget *m_container = nullptr;
-    ::nextpilot::plotscope::workbench::ICodeEditor *m_editor = nullptr;
+    ::nextpilot::plotscope::editor::ICodeEditor *m_editor = nullptr;
     ::nextpilot::plotscope::editor::OutlineModelService *m_outlineService = nullptr;
     IConfigurationService *m_configuration = nullptr;
     ::nextpilot::plotscope::quickinput::IQuickInputService *m_quickInput = nullptr;
@@ -100,7 +100,7 @@ class BreadcrumbsControlFactory : public QObject
 {
     Q_OBJECT
 public:
-    BreadcrumbsControlFactory(QWidget *container, ::nextpilot::plotscope::workbench::ICodeEditor *editor,
+    BreadcrumbsControlFactory(QWidget *container, ::nextpilot::plotscope::editor::ICodeEditor *editor,
                               ::nextpilot::plotscope::editor::OutlineModelService *outlineService,
                               IConfigurationService *configuration, BreadcrumbsControl::ColorProvider colorProvider,
                               ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput);
@@ -122,7 +122,7 @@ private:
     bool isEnabled() const;
 
     QWidget *m_container = nullptr;
-    ::nextpilot::plotscope::workbench::ICodeEditor *m_editor = nullptr;
+    ::nextpilot::plotscope::editor::ICodeEditor *m_editor = nullptr;
     ::nextpilot::plotscope::editor::OutlineModelService *m_outlineService = nullptr;
     IConfigurationService *m_configuration = nullptr;
     BreadcrumbsControl::ColorProvider m_colorProvider;

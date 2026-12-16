@@ -12,6 +12,9 @@
 
 namespace nextpilot::plotscope::workbench {
 
+// ICodeEditor 契约在基准属 editor 层，已归位到 editor namespace。
+using nextpilot::plotscope::editor::ICodeEditor;
+
 namespace {
 
 // 名称/命令/tooltip 逐字照基准 1.148.0 editorStatus.ts。
@@ -49,7 +52,7 @@ QString selectionLabel(int line, int column) { return QStringLiteral("Ln %1, Col
 
 EditorStatusContribution::EditorStatusContribution(const instantiation::ServicesAccessor &accessor)
     : m_statusbar(accessor.get(Extensions::StatusbarSpecs)),
-      m_editorService(accessor.get(Extensions::CodeEditorService))
+      m_editorService(accessor.get(nextpilot::plotscope::editor::Extensions::CodeEditorService))
 {
     if (!m_statusbar)
         return;

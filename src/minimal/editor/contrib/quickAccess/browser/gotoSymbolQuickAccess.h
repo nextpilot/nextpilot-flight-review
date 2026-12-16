@@ -52,7 +52,7 @@ protected:
 
     // 对位 :141 doProvideWithEditorSymbols：符号全量拉取 + query 打分过滤（'@:' 前缀 =
     // 按符号类别过滤，基准 :247 filterBySymbolKind）。
-    QList<GotoSymbolQuickPickItem> provideSymbols(workbench::ICodeEditor *editor, const QString &query) const;
+    QList<GotoSymbolQuickPickItem> provideSymbols(editor::ICodeEditor *editor, const QString &query) const;
 
 private:
     // 对位 :247 filterBySymbolKind：'@:' 后缀为符号类别子串（大小写不敏感）。

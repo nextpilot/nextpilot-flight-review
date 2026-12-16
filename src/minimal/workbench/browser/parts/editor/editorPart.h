@@ -38,6 +38,10 @@ class IQuickInputService;
 
 namespace nextpilot::plotscope::workbench {
 
+// ICodeEditor/ICodeEditorService 契约在基准属 editor 层，已归位到 editor namespace。
+using nextpilot::plotscope::editor::ICodeEditor;
+using nextpilot::plotscope::editor::ICodeEditorService;
+
 class BreadcrumbsControlFactory;
 class IConfigurationService;
 class IThemeService;
