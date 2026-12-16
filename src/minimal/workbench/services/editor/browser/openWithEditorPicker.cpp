@@ -133,7 +133,7 @@ OpenWithPickResult OpenWithEditorPicker::pick(const IResourceEditorInput &ref, c
             break;
         }
 
-    // Promise→同步（dialogs §3.1 已登记）：事件回路等到 accept / button / hide。
+    // Promise→同步（已登记）：事件回路等到 accept / button / hide。
     // 基准 onDidAccept→返回 override；onDidTriggerItemButton→返回并持久关联；onDidHide→取消。
     bool accepted = false;
     bool buttonTriggered = false;

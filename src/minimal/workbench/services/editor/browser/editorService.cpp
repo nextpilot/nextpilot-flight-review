@@ -1,6 +1,6 @@
 #include "editorService.h"
 
-#include "workbench/browser/editor.h" // W53-G：EditorPane 注册面（与 customEditor 分开）
+#include "workbench/browser/editor.h" // EditorPane 注册面（与 customEditor 分开）
 #include "parts/editor/editorPart.h"
 #include "workbench/browser/layout.h"
 #include "workbench/services/history/browser/historyService.h"
@@ -51,7 +51,7 @@ QWidget *EditorService::openEditor(const QString &viewType, const IResourceEdito
         return nullptr;
     // parent = 中央区宿主；不留浮窗再 reparent。
     QWidget *parent = m_layout ? m_layout->dockHost(m_window, m_editor) : m_window;
-    // W53-G：EditorPane 与 customEditor 是两张独立的表（对位基准 IEditorPaneRegistry）。
+    // EditorPane 与 customEditor 是两张独立的表（对位基准 IEditorPaneRegistry）。
     // 先查 EditorPane 注册面；命中的 pane 由 descriptor 工厂建视图，不经过 customEditor provider。
     auto paneDescriptor = EditorPaneRegistry::instance().getEditorPaneByType(viewType);
     CustomTextEditorProvider *provider = paneDescriptor ? nullptr : m_resolver.providerFor(viewType);
@@ -272,7 +272,7 @@ EditorInputPtr EditorService::saveAs(const EditorInputPtr &input, const IResourc
     // 1) input.saveAs() 落盘并返回"新资源身份"的输入；
     // 2) 若与旧输入不再 matches（资源身份变了），替换所有持有它的组里的旧输入；
     // 3) 失败/取消（nullptr）则不替换。
-    // W53-G：viewState 保留由 IEditorPane.get/setViewState + EditorPaneRegistry 承载
+    // viewState 保留由 IEditorPane.get/setViewState + EditorPaneRegistry 承载
     // （workbench/browser/editor.h），对位基准 EditorPane 工作区 viewState，本处不再缺位。
     if (!input)
         return nullptr;

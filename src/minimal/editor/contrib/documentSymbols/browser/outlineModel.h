@@ -9,7 +9,7 @@
 //    不是 OutlineModel 的出处；旧注释指向该文件下的 outlineModel.ts，基准中并不存在。）
 //
 // 承载说明：
-//   * Promise<OutlineModel> → 同步返回（§3.1 承载差异）。
+//   * Promise<OutlineModel> → 同步返回（承载差异）。
 //   * 基准的 OutlineGroup/OutlineElement 是按"kind 分组 → 元素"的两级树；本仓 provider
 //     只产顶层符号，"@ 符号"面板需要的是扁平序列，故 OutlineModel 同时暴露 roots()（层级）
 //     与 asFlatList()（前序展开，等价基准 OutlineModel.asListOfDocumentSymbols()）。

@@ -55,7 +55,7 @@ void SidebarPart::setVisible(bool visible)
     for (ads::CDockWidget *dock : docks())
         dock->toggleView(visible);
     // 只切 dock 显隐时，分隔器仍给该段留着最小宽度的空条（活动栏看上去没贴边，
-    // 左侧残留一条空白与分隔线，issue [W4]）。收起/展开都要动分隔器几何。
+    // 左侧残留一条空白与分隔线）。收起/展开都要动分隔器几何。
     if (visible)
         expandSplitter();
     else

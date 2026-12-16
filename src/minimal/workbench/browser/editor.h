@@ -11,7 +11,7 @@
 //
 // 本注册表与 CustomTextEditorProvider（editorInput.h）是**两张独立的表**：基准用
 // IEditorPaneRegistry 把 EditorPane 与 customEditor 分开，本仓据此把设置页迁到 EditorPane 面，
-// customEditor 表（md 预览等）保持不变（IL2GJ3 §④-G）。
+// customEditor 表（md 预览等）保持不变。
 
 #include "base/common/lifecycle.h"
 #include "workbench/common/editor/editorInput.h"

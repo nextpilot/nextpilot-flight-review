@@ -162,7 +162,7 @@ bool readLanguageIcon(const QJsonObject &obj, const QString &path, ILanguageCont
     return true;
 }
 
-// configuration 条目字段（§4.1 白名单 + title/iconId/order/properties 容器字段）。
+// configuration 条目字段（白名单 + title/iconId/order/properties 容器字段）。
 bool isKnownConfigurationField(const QString &key)
 {
     static const QSet<QString> allowed = {QStringLiteral("id"), QStringLiteral("title"), QStringLiteral("iconId"),
@@ -170,7 +170,7 @@ bool isKnownConfigurationField(const QString &key)
     return allowed.contains(key);
 }
 
-// configuration 属性字段白名单（§4.1：type/default/enum/enumDescriptions/minimum/
+// configuration 属性字段白名单（type/default/enum/enumDescriptions/minimum/
 // maximum/pattern/description/markdownDescription/scope/order/editPresentation + category）。
 bool isKnownConfigurationPropertyField(const QString &key)
 {
@@ -190,7 +190,7 @@ bool isKnownConfigurationPropertyField(const QString &key)
     return allowed.contains(key);
 }
 
-// §4.1：tab/section/horizontal 这类布局节点禁入 configuration——排版归工作台（§5）。
+// ：tab/section/horizontal 这类布局节点禁入 configuration——排版归工作台。
 bool isForbiddenLayoutNode(const QString &key)
 {
     static const QSet<QString> forbidden = {QStringLiteral("tab"), QStringLiteral("section"),
@@ -198,7 +198,7 @@ bool isForbiddenLayoutNode(const QString &key)
     return forbidden.contains(key);
 }
 
-// §3.0.12：viewsContainers/views 只能落 sidebar/panel(bottom)/auxiliary/ribbon——
+// ：viewsContainers/views 只能落 sidebar/panel(bottom)/auxiliary/ribbon——
 // 中央区只接受编辑器。area 恒无 "central"，出现即拒该条 + 诊断（防回归）。
 bool isKnownContainerArea(const QString &area)
 {
@@ -253,7 +253,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
         return result;
     }
 
-    // 全局 id 唯一（§3）：命令 / 视图 / 容器 / 颜色 / 状态栏 id 共用一张表。
+    // 全局 id 唯一：命令 / 视图 / 容器 / 颜色 / 状态栏 id 共用一张表。
     QSet<QString> seenIds;
     auto claimId = [&seenIds, &result](const QString &id, const QString &path) -> bool {
         if (id.isEmpty())
@@ -403,7 +403,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 if (!requireId(obj, path, QStringLiteral("id"), result))
                     continue;
                 const QString id = obj.value(QStringLiteral("id")).toString();
-                // area 白名单（§3.0.12）：中央区只接受编辑器；非法 area 拒该条且不占坑。
+                // area 白名单：中央区只接受编辑器；非法 area 拒该条且不占坑。
                 const QString area = obj.value(QStringLiteral("area")).toString();
                 if (!isKnownContainerArea(area))
                 {
@@ -672,7 +672,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 {
                     if (isForbiddenLayoutNode(f.key()))
                     {
-                        // §4.1：布局节点禁入——诊断并拒该节点（整条），不是只跳字段。
+                        // ：布局节点禁入——诊断并拒该节点（整条），不是只跳字段。
                         addIssue(
                             result, path + QLatin1Char('.') + f.key(),
                             QStringLiteral("布局节点 %1 禁入 configuration，拒该节点（排版归工作台）").arg(f.key()));

@@ -129,7 +129,7 @@ namespace nextpilot::plotscope::commands {
 // 基准命令的 title/category/icon 来自 contributes.commands，when 来自 contributes.menus，
 // shortcut 来自 contributes.keybindings，分三处声明；本仓 C++ 无 package.json，命令由代码
 // 注册，故把命令的"呈现面"聚合为一条独立记录，与基准 ICommandMetadata（参数校验）分离。
-// 该类型与下面四个 API 属 SARibbon 合法豁免，已在 docs/design/vscode-alignment.md 登记。
+// 该类型与下面四个 API 属 SARibbon 合法豁免，已在  登记。
 struct CommandPresentation
 {
     QString id;

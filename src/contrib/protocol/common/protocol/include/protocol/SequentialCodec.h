@@ -17,7 +17,7 @@ namespace nextpilot::plotscope::protocol {
 // 顺序帧协议（layout:"sequential"）解码器——老 CustomProtocolLoader 的解码内核
 // 中立形态（不绑定具体数据层）。
 //
-// 架构边界（见 ARCHITECTURE §3.7.1）：
+// 架构边界：
 //   - 协议知识（段/变体/校验/表达式/时间戳）全在这里，是可单测的纯逻辑；
 //   - **不认识 Dataset / Rust / PsHostApi**——产出一中立的 channel→(t,v) 结构；
 //   - 谁消费这结构由上层决定：SPI 解析器把它转成 PsFrameBatch 吐给摄取管道，
@@ -36,7 +36,7 @@ struct ProtocolChannel
 
 struct CompiledProgram;
 
-// 解码错误分类（SPEC §8）。只有配置类在加载期致命；其余是运行期事件，流继续。
+// 解码错误分类。只有配置类在加载期致命；其余是运行期事件，流继续。
 struct DecodeError
 {
     enum Code
@@ -78,7 +78,7 @@ struct ProtocolDecodeResult
     quint64 skipped = 0;  // 定位时丢弃的前导字节
 };
 
-// 流式解码器（SPEC §7.3）：push 增量、NeedMore 保留尾巴、finish 收尾。
+// 流式解码器：push 增量、NeedMore 保留尾巴、finish 收尾。
 // 这是**唯一**的解析路径；decodeSequential 只是"一次喂完"的薄封装。
 class StreamDecoder
 {

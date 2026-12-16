@@ -119,7 +119,7 @@ void StatusbarPart::syncItem(const QString &id)
     if (!label || !m_service)
         return;
     // 文案/图标变化会改变 sizeHint，而 QStatusBar 只在 item 增删时重算条目几何
-    // （QStatusBarPrivate::reformat），不重排就会让变长的条目盖住相邻条目（W57）。
+    // （QStatusBarPrivate::reformat），不重排就会让变长的条目盖住相邻条目。
     const QSize before = label->sizeHint();
     // 内容按 overrideEntry 解析后呈现（vs/workbench/browser/parts/statusbar/statusbarPart.ts:271）。
     const workbench::IStatusbarEntry resolved = m_service->resolvedEntry(id);

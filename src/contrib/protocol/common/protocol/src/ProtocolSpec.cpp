@@ -17,7 +17,7 @@ QStringList typeNames()
             QStringLiteral("u32"), QStringLiteral("i32"), QStringLiteral("u64"), QStringLiteral("i64"),
             QStringLiteral("f32"), QStringLiteral("f64"), QStringLiteral("bool"), QStringLiteral("bcd"),
             QStringLiteral("char"),
-            // text 文本协议的类型名（SPEC §7）：char/string/rest 都是文本，number 是数值。
+            // text 文本协议的类型名：char/string/rest 都是文本，number 是数值。
             QStringLiteral("string"), QStringLiteral("number"), QStringLiteral("rest"), QStringLiteral("time")};
 }
 
@@ -90,7 +90,7 @@ bool parseType(const std::string &raw, TypeInfo &ti, std::string &err)
         ti = {ValueType::Text, 1};
         return true;
     }
-    // text 文本协议的三个类型名（SPEC §7）。文本没有字节宽概念，size 只用于"每元素 1 字节"的类比。
+    // text 文本协议的三个类型名。文本没有字节宽概念，size 只用于"每元素 1 字节"的类比。
     if (t == "string" || t == "str")
     {
         ti = {ValueType::Text, 1};
@@ -180,7 +180,7 @@ void checkEmit(const QJsonObject &seg, const QString &name, QStringList &errs)
 
 } // namespace
 
-// 通用段键校验（SPEC §2.1）——bin 与 text 两种形态同口径执行，
+// 通用段键校验——bin 与 text 两种形态同口径执行，
 // 此前这几项只在 checkTextSegment 里校验，bin 段写错类型会被静默放行。
 void checkCommonSegment(const QJsonObject &seg, const QString &name, const QMap<QString, int> &order,
                         const QSet<QString> &names, int selfIndex, bool textSeg, QStringList &errs)
@@ -497,7 +497,7 @@ QStringList validate(const QJsonObject &o)
             errs << QStringLiteral("endian 只能是 little/big（别名 le/be，解析层归一）");
     }
     {
-        // term 是候选集合：写了就硬校验，没写就不管（SPEC §7.2）。
+        // term 是候选集合：写了就硬校验，没写就不管。
         const QJsonValue tv = o.contains(QStringLiteral("term")) ? o.value(QStringLiteral("term"))
                                                                  : o.value(QStringLiteral("terminator"));
         if (!tv.isUndefined() && !tv.isNull())
@@ -521,7 +521,7 @@ QStringList validate(const QJsonObject &o)
     // series.payload 的段名：它是变体容器，允许被 length.fields 引用。
     const QString payloadName =
         o.value(QStringLiteral("series")).toObject().value(QStringLiteral("payload")).toString().trimmed();
-    // 形态由顶层 mode 显式声明，不靠段特征推断（SPEC §2.1.1）。
+    // 形态由顶层 mode 显式声明，不靠段特征推断。
     const bool docText = (o.value(QStringLiteral("mode")).toString() == QLatin1String("text"));
 
     QSet<QString> names;
@@ -562,7 +562,7 @@ QStringList validate(const QJsonObject &o)
 
         const bool textSeg = docText; // 不设 mixed：整份协议同一种形态
 
-        // 键黑白名单（SPEC §2.1.1）：bin 段禁文本词法键，text 段禁字节/位域键。
+        // 键黑白名单：bin 段禁文本词法键，text 段禁字节/位域键。
         if (docText)
         {
             static const char *binOnly[] = {"bit", "repeat", "until", "length", "endian"};
@@ -609,7 +609,7 @@ QStringList validate(const QJsonObject &o)
         }
         else if (count.isUndefined())
         {
-            // 标量省略 count = 1（SPEC §2.1），字节数由 type 推算
+            // 标量省略 count = 1，字节数由 type 推算
             fixedBytes.insert(name, typeBytes(seg.value(QStringLiteral("type")).toString()));
         }
         else if (literalSize(count, &n))
@@ -630,7 +630,7 @@ QStringList validate(const QJsonObject &o)
         if (!textSeg && !isDerived)
             checkCommonSegment(seg, name, order, names, order.value(name, 0), false, errs);
 
-        // 位域（SPEC §6）：宽度 <= 64，且 width + offset%8 <= 64，单次 loadBytes<=8 即可取完。
+        // 位域：宽度 <= 64，且 width + offset%8 <= 64，单次 loadBytes<=8 即可取完。
         if (seg.contains(QStringLiteral("bit")))
         {
             const QJsonValue bv = seg.value(QStringLiteral("bit"));

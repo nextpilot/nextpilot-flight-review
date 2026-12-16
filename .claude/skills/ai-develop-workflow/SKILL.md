@@ -13,16 +13,17 @@ main 是唯一长期分支，始终可发布、可回退。所有改动经短命
 
 `references/` 下的文件不会自动全文注入。到对应步骤时，必须 `Read` 对应文件后再执行。
 
-| 场景                                          | 必读                                |
-| --------------------------------------------- | ----------------------------------- |
-| 收到任何修改类指令，动手前                    | `references/change-confirmation.md` |
-| 写代码注释、文档、提交信息、PR 描述、回复文字 | `.claude/rules/terse-writing.md`    |
-| PM 建 issue / 更新 issue 正文                 | `references/issue-authoring.md`     |
-| issue 里要放截图、给 issue 配图               | `references/issue-image-hosting.md` |
-| Dev 领取、交接、PM 验收、关闭或重开 issue     | `references/issue-lifecycle.md`     |
-| 建分支、提交、rebase、推送、建 PR、合并       | `references/git-pr-delivery.md`     |
-| 推分支前过门禁、CI 红了怎么查                 | `docs/develop/push-gate.md`         |
-| 调用 Gitee API、排查平台错误                  | `references/gitee-operations.md`    |
+| 场景                                            | 必读                                |
+| ----------------------------------------------- | ----------------------------------- |
+| 收到任何修改类指令，动手前                      | `references/change-confirmation.md` |
+| 写代码注释、文档、提交信息、PR 描述、回复文字   | `.claude/rules/terse-writing.md`    |
+| PM 建 issue / 更新 issue 正文                   | `references/issue-authoring.md`     |
+| issue 里要放截图、给 issue 配图                 | `references/issue-image-hosting.md` |
+| Dev 领取、交接、PM 验收、关闭或重开 issue       | `references/issue-lifecycle.md`     |
+| 建分支、提交、rebase、推送、建 PR、合并         | `references/git-pr-delivery.md`     |
+| 推分支前过门禁、CI 红了怎么查                   | `docs/develop/push-gate.md`         |
+| 调用 Gitee API、排查平台错误                    | `references/gitee-operations.md`    |
+| 查 GitHub Actions 结果、取 job 日志、排查 CI 红 | `references/github-operations.md`   |
 
 **修改前确认的硬要求：** 先复述“改什么、怎么改、哪里含糊”，等用户明确同意后才动手。沉默、未回复、话题转移、仅提问都不算同意。
 
@@ -192,7 +193,7 @@ Verification: <编译与测试结果>
 ## 6. AI 执行纪律
 
 - AI 不直接 push `main`；标准任务走「issue → 特性分支 → PR → 合并 → 关 issue」全流程。
-- 简单修改可按 §4 免 issue，但必须走「特性分支 → PR → 验证 → 合并」。
+- 简单修改可按流程 B（简单修改，免 issue）走「特性分支 → PR → 验证 → 合并」。
 - 用户显式说「直接推 main / 强推」时可例外，但本项目 `main` 为保护分支，技术上大概率被拒，应提前说明。
 - PR 验证失败：修复后追加提交再推，不 amend 已推送的提交；推送后同步刷新 PR 描述。
 - 合并后先校验闭环（目标 issue 是否已关、源分支是否已删），不以推断代替校验；缺什么补什么。
@@ -210,5 +211,6 @@ Verification: <编译与测试结果>
 | `references/issue-lifecycle.md`     | 状态机、交接模板、关闭与重开                     |
 | `references/git-pr-delivery.md`     | 分支、提交、rebase、推送、PR、合并门槛           |
 | `references/gitee-operations.md`    | 令牌、API 端点、平台踩坑、合并后闭环校验         |
+| `references/github-operations.md`   | GitHub 镜像、CI 取证、job 日志与失败处置口径     |
 
 写作规范不在 `references/` 下，唯一正文是 `.claude/rules/terse-writing.md`。

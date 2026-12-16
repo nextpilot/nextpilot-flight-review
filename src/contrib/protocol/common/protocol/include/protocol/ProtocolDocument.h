@@ -78,7 +78,7 @@ struct LengthSpec
     ExprPtr expr;
 };
 
-// 位域窗口（SPEC §6）。位域段不推进字节游标，它是对某个字节区间的视图：
+// 位域窗口。位域段不推进字节游标，它是对某个字节区间的视图：
 //   base 为空 → 相对帧起点；base 指向一个已解析的容器段（典型：CAN 的 8 字节 data）。
 // order: lsb0 = DBC Intel（低位在前），msb0 = DBC Motorola（高位在前）。
 struct BitSpec
@@ -90,7 +90,7 @@ struct BitSpec
     std::string order = "lsb0";
 };
 
-// text 数值变换（SPEC §7.4）。只处理"非标准记法"，标准 CSV/NMEA 数值不需要它。
+// text 数值变换。只处理"非标准记法"，标准 CSV/NMEA 数值不需要它。
 struct TransformStep
 {
     // sexagesimal：4807.038 → 48 + 7.038/60（split 是分的小数位数）
@@ -105,7 +105,7 @@ struct TransformStep
     double maxVal = 0.0;
 };
 
-// 摘要校验（SPEC §10）：算什么（内置算子或 Lua 脚本）+ 算哪段原始字节。
+// 摘要校验：算什么（内置算子或 Lua 脚本）+ 算哪段原始字节。
 // 输入永远是记录的连续原始字节，不是字段值拼回去——分隔符被吃掉后拼回必错。
 struct DigestSpec
 {
@@ -141,7 +141,7 @@ struct SegmentDef
     std::string blockRef;       // type 指向 blocks 里的块名，编译期展开
     ExprPtr transformExpr;      // transform 写成非线性表达式时逐帧求值；线性形式折进 scale/offset
 
-    // ---- text 词法（SPEC §10）：format 驱动 scanf 式扫描 ----
+    // ---- text 词法：format 驱动 scanf 式扫描 ----
     std::string format; // 扩展 scanf 格式（"%d,%f,%[^,]"），空则退回 type/边界口径
 
     // ---- text 老词法（v2 遗留，仅兼容未迁完的模板；新模板不写这些）----

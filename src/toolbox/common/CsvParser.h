@@ -12,7 +12,7 @@ namespace nextpilot::plotscope::ext {
 //   - 空行跳过；时间列取不到值按 0 处理。
 //
 //   旧：自己开文件、自己建 Dataset；
-//   新：只把字节变成**批**，由 sink 吐给宿主（见 AGENTS.md §3 P0-1）。
+//   新：只把字节变成**批**，由 sink 吐给宿主（见  P0-1）。
 //
 // 于是同一份 CSV 解析实现，既能读文件也能读流；同一份字节还能同时喂多个解析器。
 class CsvParser final

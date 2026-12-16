@@ -264,7 +264,7 @@ DriverLocalizedStrings BrowserWindowDriver::getLocalizedStrings()
 }
 
 // 对位基准 getLogs：FileService 读 log 文件夹。本仓 minimal 尚无日志文件落盘
-// 契约（登记 §18 客观差异），返回空集。
+// 契约（登记  客观差异），返回空集。
 std::vector<DriverLogFile> BrowserWindowDriver::getLogs() { return {}; }
 
 // 对位基准 whenWorkbenchRestored：等 Restored 生命周期。本仓 startup() 同步完成

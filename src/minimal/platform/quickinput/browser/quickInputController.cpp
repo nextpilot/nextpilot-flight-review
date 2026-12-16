@@ -163,7 +163,7 @@ std::vector<IQuickPickItem> QuickInputController::pick(const std::vector<QuickPi
     });
 
     input.show();
-    // 基准 pick 走 onDidAccept 事件回路结算（C++ 承载：Promise→同步，见 dialogs.h §3.1）。
+    // 基准 pick 走 onDidAccept 事件回路结算（C++ 承载：Promise→同步，见 dialogs.h）。
     // 这里按当前活动项结算，等价于用户在唯一候选中回车；测试可先设 picked 项指定结果。
     if (result.empty() && options.canPickMany)
         result = input.selectedItems();

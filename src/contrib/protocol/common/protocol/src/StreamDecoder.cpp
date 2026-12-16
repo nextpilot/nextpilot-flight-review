@@ -737,7 +737,7 @@ bool attemptRecord(const CompiledProgram &prog, const uint8_t *p, size_t n, RecA
             }
         }
 
-        // ---- text：format 驱动（SPEC §10）----
+        // ---- text：format 驱动----
         if (seg.boundary == static_cast<int>(SegBoundary::Format) && !seg.textFormat.empty() && seg.digestKind == 0)
         {
             std::vector<TextFmtPart> parts;
@@ -812,7 +812,7 @@ bool attemptRecord(const CompiledProgram &prog, const uint8_t *p, size_t n, RecA
                 scanPos += lp;
                 if (hasVal && val.empty())
                 {
-                    // 空格子 = 缺值：数值给 NaN/0，文本给空串，不报错（SPEC §10）
+                    // 空格子 = 缺值：数值给 NaN/0，文本给空串，不报错
                     if (seg.type == ValueType::F32 || seg.type == ValueType::F64)
                         col.push(TypedValue::fromF(std::numeric_limits<double>::quiet_NaN(), seg.type));
                     else if (seg.type == ValueType::Text)
@@ -870,7 +870,7 @@ bool attemptRecord(const CompiledProgram &prog, const uint8_t *p, size_t n, RecA
                     }
                     else if (conv == 't' || conv == 'T')
                     {
-                        // 时间：统一出当天秒（SPEC §10）
+                        // 时间：统一出当天秒
                         double sec = 0.0;
                         int hh = 0, mm = 0;
                         double ss = 0.0;
@@ -1475,7 +1475,7 @@ bool attemptRecord(const CompiledProgram &prog, const uint8_t *p, size_t n, RecA
 void emitRecord(const CompiledProgram &prog, RecAttempt &r, int64_t t, ProtocolDecodeResult &out)
 {
     out.skipped += r.skipped;
-    // 段级 warn/skip 明细：即使整帧通过也要留痕（不许只计数，§9.7 第4条）。
+    // 段级 warn/skip 明细：即使整帧通过也要留痕（不许只计数， 第4条）。
     for (DecodeError &n : r.notes)
     {
         n.recordIndex = r.frameNo;

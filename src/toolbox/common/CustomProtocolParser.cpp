@@ -17,7 +17,7 @@ namespace nextpilot::plotscope::ext {
 namespace {
 
 // 解析器实例状态。模板从 configure 传入（v2 参数槽），绝不读全局文件——
-// 否则无法单测、无法重放、多实例串味（ARCHITECTURE §3.2 硬约束）。
+// 否则无法单测、无法重放、多实例串味（硬约束）。
 struct Ctx
 {
     QByteArray bytes;        // 累积的全部输入字节

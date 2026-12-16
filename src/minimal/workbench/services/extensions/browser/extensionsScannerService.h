@@ -5,7 +5,7 @@
 // 实现约束（讨论收敛，写死不留二选一）：
 //   - 只用 QLibrary::resolve + C 函数指针；禁用 QPluginLoader（绑定 Qt 插件 ABI）。
 //   - 库常驻、永不卸载：QLibrary 析构才触发 unload，因此宿主把每个实例存进
-//     进程级注册表、永不析构——事实上禁止 dlclose（对齐 A2 契约，防 UAF）。
+//     进程级注册表、永不析构——事实上禁止 dlclose（防 UAF）。
 //   - 四项校验全 fail-closed：abi 逐字比对 / struct_size >= sizeof(v1) /
 //     manifest providers[] 与 vtable 链 (id, role) 匹配（多缺都不行）/ probe()==0。
 //

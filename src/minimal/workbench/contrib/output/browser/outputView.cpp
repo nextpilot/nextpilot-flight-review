@@ -18,7 +18,7 @@ using nextpilot::plotscope::workbench::Workbench;
 
 namespace {
 
-// 级别 → 语义 token。颜色一律走 WorkbenchThemeService（§12.1：视图不认色值）。
+// 级别 → 语义 token。颜色一律走 WorkbenchThemeService（视图不认色值）。
 QString levelColor(const WorkbenchThemeService &theme, const QString &level)
 {
     if (level == QStringLiteral("error"))

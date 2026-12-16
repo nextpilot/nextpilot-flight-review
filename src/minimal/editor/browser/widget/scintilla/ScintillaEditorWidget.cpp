@@ -1046,7 +1046,7 @@ void ScintillaEditorWidget::notifyStatusChanged()
     m_statusbar->updateEntry(QStringLiteral("status.editor.indentation"),
                              m_insertSpaces ? QStringLiteral("Spaces: %1").arg(m_tabSize)
                                             : QStringLiteral("Tab Size: %1").arg(m_tabSize));
-    // F10/P2：文件信息项（status.editor.info）此前只在 editorStatus 构造期赋值一次，
+    // 文件信息项（status.editor.info）此前只在 editorStatus 构造期赋值一次，
     // 编辑内容变化后不刷新，实机确认为空。对位基准 editorStatus.ts 的 info 项随 model
     // 变化实时刷新：行数/字符数取全文，口径与构造期一致（getLineCount/getValue）。
     const QByteArray value = modelValue();
@@ -1245,7 +1245,7 @@ void ScintillaEditorWidget::updateCursorStatus()
 {
     if (!m_statusbar)
         return;
-    // F10/P2：文件信息项随内容/光标变化实时刷新。打字与光标移动走本函数（不走
+    // 文件信息项随内容/光标变化实时刷新。打字与光标移动走本函数（不走
     // notifyStatusChanged），此前只在状态栏命令/构造期刷 info，故实机恒空。
     // 对位基准 editorStatus.ts：info 项随 ITextModel 内容变化实时更新。
     // 先推 info 再推 selection，保持 selection 为最后一次推送（测试据此断言 Ln/Col）。
@@ -1354,7 +1354,7 @@ bool ScintillaEditorWidget::saveAs(const nextpilot::plotscope::workbench::IResou
     if (!writeTo(ref.resource))
         return false;
     m_ref = ref;
-    // S2：另存为换了资源身份——语言可能变（.lua→.py），须重建 lexer 与折叠层级；
+    // 另存为换了资源身份——语言可能变（.lua→.py），须重建 lexer 与折叠层级；
     // 文件监听须从旧路径改挂新路径，否则新文件外部变更永不提示、旧 lexer 残留。
     const QString firstLine = firstLineOf(content());
     const QString newLanguageId =

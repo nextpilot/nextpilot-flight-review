@@ -379,7 +379,7 @@ private:
     bool m_hasKnownContent = false;
 
     // 编辑器贡献装配（对位基准 CodeEditorContributions，codeEditorContributions.ts:14；
-    // 各控制器路径/类名逐字对位基准，见 docs/design/editor-qt-parity.md §拆分映射）：
+    // 各控制器路径/类名逐字对位基准，逐字对位编辑器对位表）：
     std::unique_ptr<nextpilot::plotscope::editor::CodeEditorContributions> m_contributions;
     nextpilot::plotscope::editor::FoldingController *m_foldingController = nullptr;
     nextpilot::plotscope::editor::CodeLensContribution *m_codeLensContribution = nullptr;

@@ -3,11 +3,11 @@
 // 对位 VSCode `vs/platform/theme/common/iconRegistry.ts`（IIconRegistry / IconRegistry /
 // IconContribution）。图标注册表：扩展与业务在装配期按 id 注册图标，工作台只按 id 取。
 //
-// 与基准的形态差异（C++ / Qt 语言差异，AGENTS §可豁免 6；仅豁免实现形式，功能结果一致）：
+// 与基准的形态差异（C++ / Qt 语言差异，仅豁免实现形式，功能结果一致）：
 //  - 基准 `defaults` 为 `ThemeIcon | IconDefinition`（codicon 字体字符），本仓以 `QIcon`
 //    承载图标图像；
 //  - 基准的图标字体注册（registerIconFont 等）与 JSON schema 发布无 Qt 对应机制、且本仓
-//    无消费者，按 AGENTS §结构.2「文件内容按本仓需要可裁剪」不实现。
+//    无消费者，按「文件内容按本仓需要可裁剪」不实现。
 // 其余契约——registerIcon 签名与「先到者为准 + 补 description」语义、deregisterIcon、
 // getIcons、getIcon、onDidChange 触发时机——逐条对位基准 iconRegistry.ts:94-147/191-240。
 

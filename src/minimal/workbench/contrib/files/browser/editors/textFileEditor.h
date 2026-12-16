@@ -67,7 +67,7 @@ private:
     class ScintillaEditorInput;
     ScintillaEditorInput *inputFor(const ::nextpilot::plotscope::workbench::IResourceEditorInput &ref);
     void wireDirtyCallback(ScintillaEditorWidget *editor);
-    // 跨视图同步（对位基准 TextFileWorkingCopy，仓内 §同文档多视图写死 150ms 防抖）：
+    // 跨视图同步（对位基准 TextFileWorkingCopy，同文档多视图写死 150ms 防抖）：
     // 模型随编辑即时更新，视图间对齐防抖到点执行，保留其它视图选区与 undo 栈。
     void syncViews(ScintillaEditorWidget *source);
     void flushSync();

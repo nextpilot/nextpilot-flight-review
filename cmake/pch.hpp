@@ -5,7 +5,7 @@
 // 少放一个高频头，收益立刻缩水。因此这里选 Qt 侧最通用的核心类型，
 // 不放项目自身头文件——项目头的改动频率远高于 Qt，PCH 命中率会崩。
 //
-// 注意：PCH 与 ccache 有交互，见 docs/develop/build-performance.md。
+// 注意：PCH 与 ccache 有交互，。
 
 #pragma once
 

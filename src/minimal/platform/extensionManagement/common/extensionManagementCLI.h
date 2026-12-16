@@ -15,7 +15,7 @@
 //   locateExtension     → locateExtension(root, ids)
 // C++ 承载差异：基准返回 Promise<void>，本仓同步返回 int 退出码（0=成功，非 0=失败）；
 // install/update 只走本地 VSIX（本仓 VSIX = 含 package.json 的扩展目录），无远程 gallery
-// （本仓无 JS 扩展宿主，下载 JS 扩展无用，登记见 vscode-alignment.md §3.1）。
+// （本仓无 JS 扩展宿主，下载 JS 扩展无用，登记）。
 // root 参数为本仓承载差异（基准从 ExtensionManagementService 取已安装列表）。
 
 #include <QString>

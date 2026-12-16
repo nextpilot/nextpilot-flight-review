@@ -72,7 +72,7 @@ bool PanelPart::setBottomPanelVisible(bool visible)
         return true;
     }
     // 显示：先放开最小高度，再按记录/默认高度铺开。只翻可见性标志时，ADS 会把
-    // 区域停在上一次被压扁的高度上，只剩页签条、内容区为 0（issue [W3]）。
+    // 区域停在上一次被压扁的高度上，只剩页签条、内容区为 0。
     // 先设区域最小高度、再改 splitter 段尺寸：只改 splitter 时后续布局会按旧
     // 最小尺寸再压回去（实测还是只剩一条页签栏）。
     const int target = m_lastHeight >= kPanelMinHeight ? m_lastHeight : kPanelDefaultHeight;

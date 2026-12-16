@@ -92,7 +92,7 @@ namespace {
 // 几何裁决（depth 口径 / guide 归属）在 explorerIndentGuides.h 纯函数，可单测。
 //
 // E3 外观②：twistie 由 Qt PE_IndicatorBranch 三角形改为基准 codicon chevron 形态
-// （chevron-right 折叠 / chevron-down 展开，主题前景色描边）。缩进几何与 W54 参考线
+// （chevron-right 折叠 / chevron-down 展开，主题前景色描边）。缩进几何与参考线
 // 完全不变：chevron 仍画在缩进列中心（twistieX = indent/2），guide 避让口径同旧三角形。
 class ExplorerTreeView final : public QTreeView
 {
@@ -141,7 +141,7 @@ protected:
         if (!fg.isValid())
             return;
 
-        // chevron 画在缩进列中心（与 W54 参考线同列；对位基准 twistie 位置）。
+        // chevron 画在缩进列中心（与参考线同列；对位基准 twistie 位置）。
         const int indent = indentation();
         const int twistieX = indent / 2;
         const int cx = rect.left() + twistieX;

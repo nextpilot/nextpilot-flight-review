@@ -1257,7 +1257,7 @@ void PlotEditorWidget::renderView(fastplot::Figure *figure, const QJsonObject &c
 QVector<PlotEditorWidget::SampleRef> PlotEditorWidget::resolveSamples(const QJsonObject &canvas)
 {
     // 契约内数据接入：canvas 声明 datasetOrigin + channels，宿主注入 provider 后取真实通道。
-    // 每条通道一条曲线：多通道画布不再只画第一条（W49）。
+    // 每条通道一条曲线：多通道画布不再只画第一条。
     const QString origin = canvas.value(QStringLiteral("datasetOrigin")).toString();
     const QJsonArray channels = canvas.value(QStringLiteral("channels")).toArray();
     if (m_dataProvider && !origin.isEmpty() && !channels.isEmpty())

@@ -601,7 +601,7 @@ Result<std::unique_ptr<FilterInstance>> FilterEngine::createInstance(const Filte
         return fail(err::NoClass, QStringLiteral("未找到过滤器 class: %1").arg(klass.id));
     }
 
-    // 调 create(params)。契约（script-automation.md §2.7）：create 用点号定义，
+    // 调 create(params)。契约：create 用点号定义，
     // 唯一参数就是 params 表；不能像 calculate 那样多压一个 self，否则脚本里
     // p.k / p.b / p.dt 全 nil（p 会拿到 class 表）。
     // 缺省参数先用 descriptor 的 default 补齐，保证"不传即用默认"。

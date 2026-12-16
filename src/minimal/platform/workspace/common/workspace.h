@@ -3,7 +3,7 @@
 // VSCode `IWorkspaceContextService`（platform/workspace/common/workspace.ts）的 C++ 1:1 对位。
 //
 // 基准词汇表：URI / IWorkspace / IWorkspaceFolder / WorkbenchState / WorkspaceIdentifier。
-// C++ 承载差异（合法例外，登记见 vscode-alignment.md §3.1）：
+// C++ 承载差异（合法例外，登记）：
 //   - URI → QString 本地路径（本仓无 URI 值类型传工作区根，toResource 用 QDir 拼接）。
 //   - Promise<IWorkspace> → 同步 IWorkspace 返回（getCompleteWorkspace/getWorkspace 同形）。
 //   - Event<T> → foundation::Event<T>（base/common/event.h 的统一事件承载，返回 IDisposable 退订）。

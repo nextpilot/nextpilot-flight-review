@@ -474,7 +474,7 @@ void EditorPart::adoptReturnedTab(ads::CDockWidget *dock)
     if (ads::CDockContainerWidget *container = area->dockContainer(); container && container->isFloating())
         return;
 
-    // **反方向手势**（[W29]）：用户把编辑器页签拖到侧栏/面板区。ADS 会先把这条页签挂进
+    // **反方向手势**：用户把编辑器页签拖到侧栏/面板区。ADS 会先把这条页签挂进
     // 侧区（该区里本来就有侧栏视图），同时把原编辑组那条 area 连根摘掉——组 area 悬空后，
     // 任何按"中央区还在"假设走的路径（重建页签栏、组间同步、布局校验）都会踩空崩溃。
     // 编辑器页签只属于编辑器区（对位基准：标签页只能在编辑器组之间移动，侧栏不收标签页），

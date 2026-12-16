@@ -16,7 +16,7 @@ bool isNullOrEmpty(const QJsonValue &value)
     return value.isString() && value.toString().isEmpty();
 }
 
-// 对位 preferencesValidation.ts toRegExp：解析失败兜底为匹配任意（/.*/），
+// 对位 preferencesValidation.ts toRegExp：解析失败兜底为匹配任意（.*/），
 // 避免一条坏正则把整个设置页渲染成空白。
 QRegularExpression toRegExp(const QString &pattern)
 {

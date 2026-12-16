@@ -226,7 +226,7 @@ SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<Settings2EditorModel>
 
     // 对位基准 SettingsEditor2：订阅 model.onDidChangeGroups → 分组数据变化时重建。
     m_groupsChangedSub = m_editorModel->onDidChangeGroups([this]() { refresh(); });
-    // W53-E：订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
+    // 订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
     m_configChangeSub = m_svc->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) { refresh(); });
 }
 
@@ -633,7 +633,7 @@ bool SettingsEditorWidget::matchesFilter(const IConfigurationPropertySchema &pro
     if (!idFilterMatches(query.idFilters, prop.key))
         return false;
 
-    // @tag: → category（本仓无独立 tags 声明面，category 即 tag 位，issue §④-B）。
+    // @tag: → category（本仓无独立 tags 声明面，category 即 tag 位）。
     // 逐 tag 独立匹配：任一 tag 命中即可（对位基准 .some）。
     if (!query.tags.isEmpty())
     {
@@ -648,7 +648,7 @@ bool SettingsEditorWidget::matchesFilter(const IConfigurationPropertySchema &pro
             return false;
     }
 
-    // @ext: → owner 扩展 id（无扩展 id 时按 owner 名，issue §④-B）；本仓 owner title 承载。
+    // @ext: → owner 扩展 id（无扩展 id 时按 owner 名）；本仓 owner title 承载。
     if (!query.extensionFilters.isEmpty())
     {
         const QString owner = m_ownerTitleByKey.value(prop.key);
@@ -663,7 +663,7 @@ bool SettingsEditorWidget::matchesFilter(const IConfigurationPropertySchema &pro
             return false;
     }
 
-    // @feature: → key 前缀 feature.（本仓无 feature 声明面，issue §④-B）；无命中即空集。
+    // @feature: → key 前缀 feature.（本仓无 feature 声明面）；无命中即空集。
     if (!query.featureFilters.isEmpty())
     {
         bool hit = false;

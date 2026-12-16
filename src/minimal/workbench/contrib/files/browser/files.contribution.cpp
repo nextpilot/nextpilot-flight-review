@@ -29,7 +29,7 @@ namespace nextpilot::plotscope::workbench::files {
 namespace {
 constexpr const char *kOwner = "core.scintillaEditor";
 // 默认编辑器归位：viewType 即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），旧的
-// "editor.scintilla" viewType 不再存在（issue §③.1）。对位基准 test.ts:1563 的
+// "editor.scintilla" viewType 不再存在。对位基准 test.ts:1563 的
 // registerEditor('*', { id: 'default', ... }) 注册范式。
 constexpr const char *kViewType = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 } // namespace

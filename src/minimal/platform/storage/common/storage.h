@@ -147,7 +147,7 @@ public:
     QStringList keys(StorageScope scope, StorageTarget target) const;
 
     // 对位基准 `hasScope(scope)`（storage.ts:202，public）：判断服务是否正持有该 profile/工作区。
-    // C++ 无联合参数，用两个重载承载同一语义（§3.1 承载差异）。
+    // C++ 无联合参数，用两个重载承载同一语义（承载差异）。
     virtual bool hasScope(const IAnyWorkspaceIdentifier &workspace) const = 0;
     virtual bool hasScope(const IUserDataProfile &profile) const = 0;
 
@@ -155,7 +155,7 @@ public:
     void initialize();
 
     // 对位基准 `switch(to, preserveData)`（storage.ts:693-706）：先发 willSaveState 让客户端落数，
-    // 再按目标是 profile 还是 workspace 分派。C++ 同样两入口（重载而非联合参数，见 §3.1）。
+    // 再按目标是 profile 还是 workspace 分派。C++ 同样两入口（重载而非联合参数）。
     void switchTo(const IUserDataProfile &to, bool preserveData);
     void switchTo(const IAnyWorkspaceIdentifier &to, bool preserveData);
 

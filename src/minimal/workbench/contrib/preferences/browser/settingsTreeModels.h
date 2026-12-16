@@ -8,7 +8,7 @@
 //
 // 形态差异（如实登记）：基准用 DOM 的 WorkbenchObjectTree + ITreeRenderer 做行模板复用；
 // 本仓用配置数据账本 + QAbstractScrollArea 视口裁剪 + 固定行池（见 settingsWidgets.cpp）
-// 达成等价的虚拟化行为，不替换控件库（IL2GJ3 §③ 排除项）。
+// 达成等价的虚拟化行为，不替换控件库（排除项）。
 
 #include "platform/configuration/common/configuration.h"
 

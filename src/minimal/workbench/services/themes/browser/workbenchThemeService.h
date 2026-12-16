@@ -37,10 +37,9 @@ class DatatypesRegistry; // 文件图标 datatype 兜底层（contributes.dataty
 // 设计：
 //   · **token 化**：颜色以语义 token 表达（text / textDim / accent ...），
 //     十六进制色值只在 platform/theme/common/colors 的 registerColor 调用里出现一次；
-//     视图代码一律 WorkbenchThemeService::color(token) / styleSheet()，符合根 AGENTS §12.1。
+//     视图代码一律 WorkbenchThemeService::color(token) / styleSheet()，符合根 。
 //   · **不认识第三方**：WorkbenchThemeService 只产出 token/色/QSS 并发 themeChanged；
-//     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（ARCHITECTURE §7：
-//     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
+//     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（//     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
 //   · **走命令**：workbench.action.selectTheme / workbench.action.toggleLightDarkThemes
 //     由 Workbench 注册命令，与 CLI/脚本同一条命令路径；本类只提供纯操作。
 class WorkbenchThemeService final : public QObject,
@@ -99,7 +98,7 @@ public:
     // 启动时调用：把 settings 里读到的初始值真正落到界面上。
     void applyCurrent();
 
-    // --- token 取色（§12.1：UI 颜色的唯一来源）---
+    // --- token 取色（UI 颜色的唯一来源）---
     // 当前主题（含扩展包兜底色）见上方 IWorkbenchThemeService::color。
     // 静态入口委托 theme::ColorRegistry + IColorTheme（对位基准取色机制，可测试）。
     static QColor color(Theme theme, const QString &token); // 指定主题
@@ -153,7 +152,7 @@ public:
     // 所有颜色同样来自 token，不含硬编码。
     QPalette palette() const;
     // 运行时内联样式：把 QSS 片段里的 $(token) 占位符替换成当前主题的实色。
-    // §12.1：内联样式必须当场 map，不能依赖启动扫描（后加的控件才不会残留旧主题色）。
+    // ：内联样式必须当场 map，不能依赖启动扫描（后加的控件才不会残留旧主题色）。
     QString mapStyleSheet(const QString &fragment) const;
 
     // app/theme 在 settings 中的键（app 作用域，跨工作区）。

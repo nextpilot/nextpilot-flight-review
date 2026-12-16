@@ -14,7 +14,7 @@ namespace {
 constexpr const char *kEditorAssociationsKey = "workbench.editorAssociations";
 // 默认编辑器 id 唯一来源：DEFAULT_EDITOR_ASSOCIATION.id（不再散落 "default" 字面量）。
 constexpr const char *kDefaultEditorId = DEFAULT_EDITOR_ASSOCIATION.id;
-// 持久化 id 变更：旧 Scintilla viewType 归位为 default 后，读旧关联时映射到默认 id（issue §④.5，不写回）。
+// 持久化 id 变更：旧 Scintilla viewType 归位为 default 后，读旧关联时映射到默认 id（不写回）。
 constexpr const char *kLegacyScintillaViewType = "editor.scintilla";
 
 // 简单 glob：仅支持 '*'（任意段）与 '?'（单字符），大小写不敏感。
@@ -260,7 +260,7 @@ QString EditorResolverService::editorAssociationFor(const IResourceEditorInput &
             best = it.value().toString();
         }
     }
-    // 旧持久化 id 迁移（issue §④.5）：editor.scintilla → default，仅读时映射，不写回用户配置。
+    // 旧持久化 id 迁移：editor.scintilla → default，仅读时映射，不写回用户配置。
     if (best == QLatin1String(kLegacyScintillaViewType))
         return QString::fromLatin1(kDefaultEditorId);
     return best;

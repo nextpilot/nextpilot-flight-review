@@ -75,7 +75,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
     const QString owner = QString::fromLatin1(kOwner);
 
     // --- 页 + 组（对齐老架构的呈现分组，纯展示元数据）---
-    // 绘图页只留绘图语义的组；播放组挂数据页、截图导出组挂文件页（W13）。
+    // 绘图页只留绘图语义的组；播放组挂数据页、截图导出组挂文件页。
     menus.registerMenu(QString::fromLatin1(kRibbonPage), QStringLiteral("绘图"), 3, owner);
     struct Group
     {
@@ -466,7 +466,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
             }))
         tokens.push_back(std::move(reg));
 
-    // 数据集 → 绘图 的数据通道（[W49]）：跨模块只经命令 id + QVariantMap 契约，
+    // 数据集 → 绘图 的数据通道：跨模块只经命令 id + QVariantMap 契约，
     // 绘图侧不认识 dataset 门面、不 include dataload 头文件（见 plotting/CMakeLists.txt）。
     // 入参：datasetOrigin（来源标识，file:... / stream:... / 数字 datasetId）、
     //       channels（QStringList，"table.column"）、title（页标题，可空）。

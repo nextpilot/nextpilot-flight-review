@@ -20,7 +20,7 @@ namespace nextpilot::plotscope::configuration {
 
 // 分层键空间：完整键 = "<scope前缀>/<相对路径>"（app/theme、ws/window/geometry）。
 // QVariant 承载，只落 JSON 可序列化类型；写入发 changed(scope,key)；QSaveFile 原子落盘。
-// 不存 QWidget、不知道"恢复"——只存取，恢复是上层编排（见 ARCHITECTURE.md §10）。
+// 不存 QWidget、不知道"恢复"——只存取，恢复是上层编排。
 class ConfigurationService : public QObject
 {
     Q_OBJECT

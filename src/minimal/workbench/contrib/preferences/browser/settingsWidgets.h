@@ -77,7 +77,7 @@ public:
 
     // ---- 测试驱动面 ----
     void setSearch(const QString &text);
-    QString searchText() const; // W53-G：viewState 恢复用（对位基准 viewState.query）
+    QString searchText() const; // viewState 恢复用（对位基准 viewState.query）
     void setModifiedFilter(bool on);
     void setJsonView(bool on);       // true = JSON 视图（只读文本），false = 属性表
     QString jsonText() const;        // 当前 JSON 视图内容（全部已声明键的 effective 值）
@@ -93,7 +93,7 @@ public:
     bool focusSection(const QString &section);
     // 最近一次聚焦的状态（空 = 未聚焦；否则为诊断串，命中和未命中都有可读反馈）。
     QString focusDiagnostic() const { return m_focusDiagnostic; }
-    // 本页签对应的资源（§3.0.12：中央区页签必须能回答"打开的是哪个 IResourceEditorInput"）。
+    // 本页签对应的资源（中央区页签必须能回答"打开的是哪个 IResourceEditorInput"）。
     IResourceEditorInput resource() const { return m_ref; }
     // 层级提示：默认 / user / workspace / document。
     QString layerHintOf(const QString &key) const;
@@ -101,14 +101,14 @@ public:
     QString resultCountText() const;
     // 清除全部过滤器（搜索框 / Modified / 目录 / 聚焦），对位 VSCode「Clear Filters」。
     void clearFilters();
-    // W53-F 测试探针：当前实际实例化的行控件数（含分组标题）。虚拟化下它 ≤ 账本总行数，
+    // 测试探针：当前实际实例化的行控件数（含分组标题）。虚拟化下它 ≤ 账本总行数，
     // 且随过滤可见行变化，而非随配置总数线性增长。
     int instantiatedRowCountForTest() const { return m_rows.size(); }
     // 当前是否处于「无结果」态（可见行 0 且属性集非空），供测试断言空态提示。
     bool hasNoResults() const;
-    // W53 测试探针：搜索时 TOC 是否可见（对位 settingsSearchTocBehavior hide/filter）。
+    // 测试探针：搜索时 TOC 是否可见（对位 settingsSearchTocBehavior hide/filter）。
     bool isTocVisibleForTest() const;
-    // W53 测试探针：某键控件的校验态（invalid + 错误文案）。对位 renderValidations。
+    // 测试探针：某键控件的校验态（invalid + 错误文案）。对位 renderValidations。
     struct ValidationStateForTest
     {
         bool invalid = false;
@@ -162,7 +162,7 @@ private:
     IConfigurationService *m_svc = nullptr;
     // 对位基准 SettingsEditor2 订阅 model.onDidChangeGroups → 重建分组。
     std::unique_ptr<base::IDisposable> m_groupsChangedSub;
-    // W53-E：订阅配置全量重载（settings.json 外部编辑保存后 reload），刷新生效值。
+    // 订阅配置全量重载（settings.json 外部编辑保存后 reload），刷新生效值。
     std::unique_ptr<base::IDisposable> m_configChangeSub;
     QHash<QString, QString> m_ownerTitleByKey;
     QHash<QString, bool> m_modifiedByKey;

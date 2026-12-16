@@ -239,7 +239,7 @@ int CliMain::fileWrite(const CliArgs &args) const
         return 1;
     }
     (void)args.fileChmod; // --file-chmod 的只读位恢复：基准按 POSIX mode 处理，Qt 无跨平台等价，
-                          // 如实登记为未实现（见设计文档 §6.3），不影响主写入流程。
+                          // 如实登记为未实现，不影响主写入流程。
     return 0;
 }
 

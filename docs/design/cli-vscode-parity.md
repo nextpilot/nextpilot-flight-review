@@ -10,7 +10,7 @@
 CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` + `format*` / `build*`，`cli.ts` / `cliProcessMain.ts` 的命令分发逐条对位。判据三条：
 
 1. `OPTIONS` 顶层键集合 == 基准 `OPTIONS` 顶层 145 键（脚本比对，差集为空）；本仓顶层额外登记的 `_` 是位置参数载体差异，单列说明、不计入对齐键数。
-2. 对位映射表（§2）每格给出基准文件 + 行号，本仓同名同路径。
+2. 对位映射表每格给出基准文件 + 行号，本仓同名同路径。
 3. `parseArgs` 语义、`buildHelpMessage` 形态、`buildVersionMessage` 三行、扩展管理 5 命令，逐项单测断言。
 
 ## 2. 文件 / 路径 / 类 / 函数对位映射表
@@ -27,7 +27,7 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 | `src/vs/platform/environment/node/argv.ts`                             | 50-260   | `src/minimal/platform/environment/node/argv.cpp`                                | `OPTIONS` 全表（基准顶层 145 键 + 4 子命令，另加 1 个位置参数载体键）                                             | ✅ 真做（键/type/alias/deprecates/args/allowEmptyValue/cat/global 逐字） |
 | `src/vs/platform/environment/node/argv.ts`                             | 262-269  | `src/minimal/platform/environment/node/argv.h`                                  | `ErrorReporter` 接口（四类回调 + getSubcommandReporter）                                                          | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 271-276  | `src/minimal/platform/environment/node/argv.cpp`                                | `ignoringReporter`                                                                                                | ✅ 真做                                                                  |
-| `src/vs/platform/environment/node/argv.ts`                             | 278-422  | `src/minimal/platform/environment/node/argv.cpp`                                | `parseArgs`                                                                                                       | ✅ 真做（见 §4 语义）                                                    |
+| `src/vs/platform/environment/node/argv.ts`                             | 278-422  | `src/minimal/platform/environment/node/argv.cpp`                                | `parseArgs`                                                                                                       | ✅ 真做（语义一致）                                                      |
 | `src/vs/platform/environment/node/argv.ts`                             | 424-437  | `src/minimal/platform/environment/node/argv.cpp`                                | `formatUsage`                                                                                                     | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 440-448  | `src/minimal/platform/environment/node/argv.cpp`                                | `formatOptions`                                                                                                   | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 450-469  | `src/minimal/platform/environment/node/argv.cpp`                                | `formatUsageTexts`                                                                                                | ✅ 真做                                                                  |
@@ -37,7 +37,7 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 | `src/vs/platform/environment/node/argv.ts`                             | 540-557  | `src/minimal/platform/environment/node/argv.cpp`                                | `buildStdinMessage`                                                                                               | ✅ 真做                                                                  |
 | `src/vs/platform/environment/node/argv.ts`                             | 559-561  | `src/minimal/platform/environment/node/argv.cpp`                                | `buildVersionMessage`                                                                                             | ✅ 真做                                                                  |
 | `src/vs/code/node/cli.ts`                                              | 33-42    | `src/minimal/code/node/cliArgs.h/.cpp`                                          | `shouldSpawnCliProcess(argv: NativeParsedArgs): bool`                                                             | ✅ 真做（8 字段判据集合逐字；C++ 承载于适配层，见下）                    |
-| `src/vs/code/node/cli.ts`                                              | 44-597   | `src/minimal/code/node/cli.cpp`                                                 | `main(argv)` 分发链                                                                                               | ✅ 真做（分支见 §5）                                                     |
+| `src/vs/code/node/cli.ts`                                              | 44-597   | `src/minimal/code/node/cli.cpp`                                                 | `main(argv)` 分发链                                                                                               | ✅ 真做（分支一致）                                                      |
 | `src/vs/code/node/cliProcessMain.ts`                                   | 82-355   | `src/minimal/code/node/cliProcessMain.cpp`                                      | `CliMain` 类 + `doRun` / `asExtensionIdOrVSIX`                                                                    | ✅ 真做                                                                  |
 | `src/vs/code/node/cliProcessMain.ts`                                   | 357-365  | `src/minimal/code/node/cliProcessMain.cpp`                                      | `main(argv)`                                                                                                      | ✅ 真做                                                                  |
 | `src/vs/platform/extensionManagement/common/extensionManagementCLI.ts` | —        | `src/minimal/platform/extensionManagement/common/extensionManagementCLI.h/.cpp` | 5 个公开方法（已存在，逐字对位）                                                                                  | ✅                                                                       |
@@ -119,15 +119,15 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 
 | 分支                                | 基准行  | 本仓行为                                                                                                                                                                         |
 | ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了（§6），登记 flag + 逐字提示                                                                                                                                           |
+| 子命令 `tunnel`/`serve-web`/`agent` | 55-89   | 客观做不了，登记 flag + 逐字提示                                                                                                                                                 |
 | `--help`                            | 93-96   | `buildHelpMessage` 真做                                                                                                                                                          |
 | `chat.help`                         | 99-102  | 子命令 help 真做（表登记）                                                                                                                                                       |
 | `--version`                         | 105-107 | `buildVersionMessage` 真做                                                                                                                                                       |
 | `--locate-shell-integration-path`   | 110-124 | 客观做不了（无终端脚本），登记 flag + 提示                                                                                                                                       |
 | `shouldSpawnCliProcess`             | 127-145 | 判据逐字（8 字段），结果存 `CliArgs::spawnCliProcess`，由 `CliMain::run` 与 GUI 入口用于识别扩展管理/遥测命令类；本仓单进程无 spawn 子进程语义，仅借用判据识别命令类别，如实标注 |
-| `--file-write`                      | 148-220 | 真做（读 argsFile JSON、校验、写出目标文件，见 §6.3 对位 Unix 直写路径）                                                                                                         |
-| `--file-chmod`                      | 148-220 | 字段解析真做；只读位恢复 ⚠️ 未实现（见 §6.1/§6.3），不包装成对齐                                                                                                                 |
-| GUI 主分支                          | 222-597 | 见 §5.3                                                                                                                                                                          |
+| `--file-write`                      | 148-220 | 真做（读 argsFile JSON、校验、写出目标文件，对位 Unix 直写路径）                                                                                                                 |
+| `--file-chmod`                      | 148-220 | 字段解析真做；只读位恢复 ⚠️ 未实现，不包装成对齐                                                                                                                                 |
+| GUI 主分支                          | 222-597 | GUI 主分支分发链                                                                                                                                                                 |
 
 ### 5.2 cliProcessMain.ts `CliMain.doRun`（`:306-350`）
 
@@ -158,8 +158,8 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 
 ### 6.1 真做（逐字对位，真实功能）
 
-- 全部文件/路径/类/接口/函数/方法（§2）
-- `OPTIONS` 全表（顶层 145 键 + 位置参数载体）+ `parseArgs` 六阶段语义 + unknown/empty/multiple 三类错误上报（deprecated 上报未断言，见 §9）
+- 全部文件/路径/类/接口/函数/方法
+- `OPTIONS` 全表（顶层 145 键 + 位置参数载体）+ `parseArgs` 六阶段语义 + unknown/empty/multiple 三类错误上报（deprecated 上报未断言）
 - help/version/stdin 提示的逐字形态；5 个 boolean 键的 `args` 占位符逐字
 - `shouldSpawnCliProcess` 判据 + `cliProcessMain` 7 命令分发
 - 扩展管理 5 方法接线
@@ -167,7 +167,7 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 
 ### 6.2 客观做不了（逐字登记 flag；执行层提示为设计目标，尚未落地）
 
-以下 flag / 子命令在 `argv.ts` 的 `OPTIONS` 表与 `NativeParsedArgs` 字段里**逐字登记、可解析**，但执行层**不输出**「无载体 / 不做」提示——登记字段不等于执行层对齐，二者分开看（缺口见 §7）。
+以下 flag / 子命令在 `argv.ts` 的 `OPTIONS` 表与 `NativeParsedArgs` 字段里**逐字登记、可解析**，但执行层**不输出**「无载体 / 不做」提示——登记字段不等于执行层对齐，二者分开看（缺口见下文清单）。
 
 | flag / 子命令                                                                                                                                     | 基准出处                          | 客观原因                                       | 处理（解析层已登记 / 执行层提示待补） |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------- | ------------------------------------- |
@@ -195,7 +195,7 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 
 ## 7. 已知缺口
 
-对位判据（§1 三条）已由单测断言；下列是尚未闭合的项，按原因分类，逐条给出当前状态：
+对位判据（三条）已由单测断言；下列是尚未闭合的项，按原因分类，逐条给出当前状态：
 
 | 缺口                               | 当前状态                                         | 原因                         |
 | ---------------------------------- | ------------------------------------------------ | ---------------------------- |

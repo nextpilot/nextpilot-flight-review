@@ -41,7 +41,7 @@ namespace nextpilot::plotscope::workbench {
 
 namespace {
 // 图标名 -> QIcon。资源由外壳统一管理（:/icons/<name>.svg）。
-// ribbon 按钮图标同样走 ThemeIcon + token：否则深色主题下图标仍是浅色主题的灰（[W5]）。
+// ribbon 按钮图标同样走 ThemeIcon + token：否则深色主题下图标仍是浅色主题的灰。
 QIcon iconFor(const QString &name) { return WorkbenchThemeService::iconFor({name}); }
 
 // VSCode Layout Controls 的四个 codicon 图元，按 16×16 逻辑网格直接绘制。
@@ -151,8 +151,8 @@ private:
 };
 
 // 图库（SARibbonGalleryGroup 是 QListView）的底色吃 palette Base：不灌就会露出
-// 系统浅色底，即数据页「数据源」组那块白方块（[W9]）。条目文字另有 QSS `::item`
-// 管（见 applyTheme 的选择器），palette 的 Text 压不到那条绘制路径（[W16]）。
+// 系统浅色底，即数据页「数据源」组那块白方块。条目文字另有 QSS `::item`
+// 管（见 applyTheme 的选择器），palette 的 Text 压不到那条绘制路径。
 void applyGalleryPalette(SARibbonGalleryGroup *group)
 {
     if (!group)
@@ -197,12 +197,12 @@ void BrowserTitlebarPart::applyTheme(const nextpilot::plotscope::workbench::IThe
     if (!m_bar)
         return;
     const QString panel = theme.color(QStringLiteral("dropdown.background")).name();
-    // 面板分隔线用基准的 panel.border（#808080 35%），不再借用树缩进参考线色（[W5]）。
+    // 面板分隔线用基准的 panel.border（#808080 35%），不再借用树缩进参考线色。
     const QString panelBorder = theme.color(QStringLiteral("panel.border")).name();
     // 按钮悬停底色沿用原来的浅灰阶，语义与边框分开，避免跟着边框一起变淡。
     const QString hoverBg = theme.color(QStringLiteral("tree.indentGuidesStroke")).name();
     // 分组标题（面板名）必须用不透明前景色：descriptionForeground 在深色下是
-    // #CCCCCCB3（70% 透明），压在 #252526 上会洗成灰、分辨不出（[W5]）。
+    // #CCCCCCB3（70% 透明），压在 #252526 上会洗成灰、分辨不出。
     const QString textDim = theme.color(QStringLiteral("foreground")).name();
     const QString text = theme.color(QStringLiteral("foreground")).name();
     const QString accent = theme.color(QStringLiteral("focusBorder")).name();
@@ -234,7 +234,7 @@ void BrowserTitlebarPart::applyTheme(const nextpilot::plotscope::workbench::IThe
 SARibbonBar { background: %1; color: %4; }
 SARibbonTabBar { background: transparent; color: %4; }
 /* SARibbon 自带主题把未选中页签写成 text-disabled（深色下就是灰），必须用同等
-   具体度的选择器覆盖，否则页签名在深色底上分辨率不足（[W5]）。 */
+   具体度的选择器覆盖，否则页签名在深色底上分辨率不足。 */
 SARibbonTabBar::tab { color: %4; }
 SARibbonTabBar::tab:!selected { color: %4; border: 1px solid transparent; }
 SARibbonTabBar::tab:selected { color: %4; }
@@ -253,7 +253,7 @@ SARibbonToolButton:checked { background: %5; color: %6; }
 /* 图库（数据源 / 应用）：SARibbonGalleryGroup 是 QListView，底色与条目文字都吃
    palette（QSS 的 `color` 只落到 WindowText，压不住条目绘制用的 Text）。底色/前景
    由 applyGalleryPalette() 灌，QSS 只留边框与圆角——带 background 的规则会把
-   palette 重新覆盖一遍，反而让条目文字回到 SARibbon 自带那套灰（[W9][W16]）。 */
+   palette 重新覆盖一遍，反而让条目文字回到 SARibbon 自带那套灰。 */
 SARibbonGallery { background: transparent; border: none; }
 SARibbonGalleryGroup { border: 1px solid %2; border-radius: 3px; }
 /* 条目由 delegate 走 CE_ItemViewItem 绘制：只有 ::item 子控件的前景色能压到这条路径

@@ -251,7 +251,7 @@ private:
 };
 
 // VSCode IFileDialogService 契约族，与 IDialogService 同文件。原生弹窗由 browser 层注入，
-// headless 走安全默认。Promise→同步、URI→foundation::URI 等承载差异见 vscode-alignment.md §3.1。
+// headless 走安全默认。Promise→同步、URI→foundation::URI 等承载差异。
 
 using foundation::URI;
 

@@ -301,7 +301,7 @@ void ExtensionService::bindContributedSurfaces(const IExtensionDescription &desc
     // 状态栏项不在声明面（VSCode 无 contributes.statusbar）：由各 contribution 运行时
     // 经 StatusbarService::addEntry 登记；deactivate 时按 extensionId 兜底撤销。
     // 数据格式声明进数据面：汇总仓内扩展点 contributes.datatypes（基准 1.148.0 无此贡献点、
-    // 也无对位物，见 docs/design/vscode-alignment.md §3.1）。
+    // 也无对位物）。
     // 同 id 后声明者覆盖内容、顺序保留首现位次，与 DatatypesRegistry::declare 同口径。
     m_datatypesRegistry.declare(description.contributes);
 }

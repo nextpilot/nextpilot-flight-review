@@ -1,6 +1,6 @@
 // A8b ContributionParser 单测：
 //   M1 —— commands + menus.commandPalette + 三坏输入；
-//   M2 —— viewsContainers / views / menus 其余 place / colors / statusbar + §3.0.14 畸形用例。
+//   M2 —— viewsContainers / views / menus 其余 place / colors / statusbar +  畸形用例。
 // 只链 ps_registry + Qt6::Core，不碰工作台、不碰命令层。
 
 #include "workbench/common/contributions.h"
@@ -349,7 +349,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.configurations.isEmpty());
     }
 
-    // ===== area:"central" 拒载 + 诊断（§3.0.12 中央区只接受编辑器，防回归）=====
+    // ===== area:"central" 拒载 + 诊断（中央区只接受编辑器，防回归）=====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "viewsContainers": [
@@ -434,7 +434,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.commands.isEmpty());
     }
 
-    // ===== §3.0.14 畸形用例 1：place 非法 =====
+    // =====  畸形用例 1：place 非法 =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({"menus":{"mystery":[{"command":"x"}]}})"),
                                                  QStringLiteral("bad.place"));
@@ -443,7 +443,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.menuItems.isEmpty());
     }
 
-    // ===== §3.0.14 畸形用例 2：views 非数组 / 空 id =====
+    // =====  畸形用例 2：views 非数组 / 空 id =====
     {
         ParseResult r =
             parseManifestContributes(fromJson(R"({"views":[{"name":"无 id"}]})"), QStringLiteral("bad.view"));
@@ -452,7 +452,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.views.isEmpty());
     }
 
-    // ===== §3.0.14 畸形用例 3：跨类型重复 id（容器 id == view id）→ 后到者跳过 =====
+    // =====  畸形用例 3：跨类型重复 id（容器 id == view id）→ 后到者跳过 =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "viewsContainers":[{"id":"dup.id","title":"容器"}],

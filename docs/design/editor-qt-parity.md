@@ -1,6 +1,6 @@
 # Editor 本体路线：vendored Scintilla 承载（editor-qt-parity）
 
-> 状态：决策记录（已定案）＋逐文件差距审计底账（非当期排期：现有 editor 功能已够用，缺项按需拉起）｜基线 `microsoft/vscode` tag `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`）
+> 状态：已定案的承载方案 ＋ 逐文件差距审计底账（非当期排期：现有 editor 功能已够用，缺项按需拉起）｜基线 `microsoft/vscode` tag `1.148.0`（commit `661626d0e72f97806550790a98fb87116c9db825`）
 >
 > 审计方法：基准侧 `git ls-tree -r --name-only 1.148.0 src/vs/editor/**` 全量枚举（*.ts）；本仓侧 `find src/minimal/editor` 全量枚举 + 逐关键词回查排除假命中。文件数为该口径实测，行号级对位由 `vscode-alignment.md` A 表口径承载。
 
@@ -19,7 +19,7 @@
 基准 editor 是**自绘 canvas**；本仓内核是 **Scintilla 消息式（SCI\_\*）**。这是铁律允许的**载体差异**，登记规则沿用 `vscode-alignment.md`：
 
 - **机制与命名逐字对位**：命令 id（`actions.find`）、设置键（`editor.minimap.*`）、类名、调用路径（`trigger(source, handlerId, payload)`）与基准一致；
-- **内核自带的能力不重复造**：见 §3 内核承载映射表；
+- **内核自带的能力不重复造**：内核承载映射表列出这些能力；
 - **内核没有的能力宿主自绘**：minimap 经 `SCI_GETSTYLEDTEXT` 自绘缩略图、sticky scroll 自绘（对位基准 viewParts），语义与基准一致；
 - **承载差异如实登记**：JS RegExp→Scintilla POSIX 正则、多选区→单区间、encoding 固定 UTF-8（未接入保存编码转换——记未实现不虚标）。
 
@@ -29,9 +29,9 @@
 
 | 层               |             基准 |                                                                                    本仓 |                                    缺项 |
 | ---------------- | ---------------: | --------------------------------------------------------------------------------------: | --------------------------------------: |
-| contrib          | 60 单元 342 文件 |                                                                                  7 单元 |     ≈54 单元 / ≈315 文件（四档，见 §5） |
-| common/core      |               35 |                                                                                       4 |                   31（逐文件，见 §4.1） |
-| common/services  |               34 | 4 件承载（resolverService、languageService 合并承载 registry/associations、model 契约） |                   30（逐文件，见 §4.2） |
+| contrib          | 60 单元 342 文件 |                                                                                  7 单元 |            ≈54 单元 / ≈315 文件（四档） |
+| common/core      |               35 |                                                                                       4 |                            31（逐文件） |
+| common/services  |               34 | 4 件承载（resolverService、languageService 合并承载 registry/associations、model 契约） |                            30（逐文件） |
 | common/model     |               43 |                                                      契约层（ITextModel/ITextSnapshot） |                  内核承载，仅补契约差集 |
 | common/languages |               20 |                                            languageService + supports/tokenization 子集 |                    待产品语言需要时盘点 |
 | browser/services |                9 |                                                                     1（contribution.h） |               8（codeEditorService 等） |
@@ -51,7 +51,7 @@
 
 > 已自绘替代的三个件：minimap（基准 Scintilla 无对应，经 `SCI_GETSTYLEDTEXT` 自绘）、sticky scroll（`StickyScrollWidget`）、breadcrumbs（`BreadcrumbsWidget`/Picker，含 `breadcrumbs.useQuickPick` 装配）。
 
-## 4. E0 层逐文件审计（无 GUI、headless 可测）
+## 4. 服务层逐文件审计（无 GUI、headless 可测）
 
 ### 4.1 `common/core`：31/35 缺
 
@@ -82,9 +82,9 @@
 | **B. 载体差异合并承载（≈7）**  | `editorWebWorker`、`editorWebWorkerMain`、`editorWorkerHost`、`editorWorker`、`textModelSync/textModelSync.impl`、`textModelSync/textModelSync.protocol`、`languageFeatureDebounce` 之外的 debounce 承载                                                                                                                                                                                                                                                                                                                                                                   | Qt 单进程无 Web Worker/IPC protocol：worker 系列以同步直调承载（登记差异，不立同名文件或立同名契约头注明同步承载）；textModelSync 依赖 sharing 通道，产品无远端场景暂缓 |
 | **C. 不适用（≈4）**            | `treeSitter/treeSitterLibraryService`、`treeSitter/treeSitterThemeService`、`treeViewsDnd`、`treeViewsDndService`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 无 treeSitter；treeViews DnD 服务归 workbench tree 层，本仓树组件另有承载                                                                                               |
 
-### 4.3 E0 结论
+### 4.3 结论
 
-E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（≈19 文件，其中可再滞后 4 项）≈ **46 文件**，全部 headless 可测；不触碰 GUI 与内核。这是缺项里性价比最高的一批（纯算法/契约，零 UI 风险），但**按 owner 决策当前不排期**，仅在对应 contrib 立项时按需先补其依赖的组。
+真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（≈19 文件，其中可再滞后 4 项）≈ **46 文件**，全部 headless 可测；不触碰 GUI 与内核。这是缺项里性价比最高的一批（纯算法/契约，零 UI 风险），但**按 owner 决策当前不排期**，仅在对应 contrib 立项时按需先补其依赖的组。
 
 ## 5. contrib 层四档缺项（60 单元口径）
 
@@ -109,23 +109,23 @@ E0 真实工作量 = ①②③④ 四组 core（31 文件）+ A 类 services（�
 
 ### 5.2 缺项四档（≈52 单元 / ≈310 文件）
 
-| 档                      | 单元数 | 内容（括号＝基准文件数）                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ≈文件数 |
-| ----------------------- | -----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
-| **C1 产品需要，应排期** |     21 | hover(26)、suggest(24)、codeAction(12)、gotoSymbol 命令面（gotoDefinition/Ctrl+Click，10）、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation 命令面（detectIndent/转换，5）、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2，单选区承载)、links(2)、linkedEditing(2)、bracketMatching 补全（配对高亮跳转；着色已有）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、folding 命令面（内核已承载交互） |    ~140 |
-| **C2 按需/低优先**      |     25 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1)                                       |     ~72 |
-| **C3 大型独立工程**     |      3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23)                                                                                                                                                                                                                                                                                                                  |     ~97 |
-| **C4 载体差异不适用**   |      2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层)                                                                                                                                                                                                                                                                                                                                                                                                                                      |       3 |
+| 档                    | 单元数 | 内容（括号＝基准文件数）                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ≈文件数 |
+| --------------------- | -----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| **产品需要，应排期**  |     21 | hover(26)、suggest(24)、codeAction(12)、gotoSymbol 命令面（gotoDefinition/Ctrl+Click，10）、linesOperations(8)、parameterHints(5)、quickAccess(5)、comment(5)、indentation 命令面（detectIndent/转换，5）、gotoError(4)、format(3)、wordOperations(3)、editorState(3)、rename(2)、cursorUndo(2)、multiCursor(2，单选区承载)、links(2)、linkedEditing(2)、bracketMatching 补全（配对高亮跳转；着色已有）、zoneWidget(1)+peekView(1)（浮层设施，多单元地基）、folding 命令面（内核已承载交互） |    ~140 |
+| **C2 按需/低优先**    |     25 | snippet(9)、semanticTokens(7)、smartSelect(4)、wordHighlighter(4)、dnd+dropOrPasteInto(12)、inlayHints(5)、unicodeHighlighter(2)、inPlaceReplace(2)、caretOperations(4)、wordPartOperations(3)、lineSelection(2)、insertFinalNewLine(2)、placeholderText(2)、middleScroll(2)、fontZoom(1)、message(2)、readOnlyMessage(1)、unusualLineTerminators(1)、anchorSelect(1)、sectionHeaders(1)、longLinesHelper(1)、inlineProgress(1)、toggleTabFocusMode(1)                                       |     ~72 |
+| **C3 大型独立工程**   |      3 | diff editor 整线（contrib/diffEditor 3 + structuralDiff 3 + diffEditorBreadcrumbs 1 + workbench 侧 diff 页）、inlineCompletions(69，AI 补全，产品暂无需求)、colorPicker(23)                                                                                                                                                                                                                                                                                                                  |     ~97 |
+| **C4 载体差异不适用** |      2 | gpu(1，Qt 无 GPU canvas)、floatingMenu(2，Copilot 浮层)                                                                                                                                                                                                                                                                                                                                                                                                                                      |       3 |
 
-依赖注记：C1 中 zoneWidget/peekView 是 hover/gotoError/peek 系的地基，先行；multiCursor 受"多选区→单区间"载体差异约束，逐字对位仅指命令 id/入口，选区语义按单区间登记差异。
+依赖注记：「产品需要」档里 zoneWidget/peekView 是 hover/gotoError/peek 系的地基，先行；multiCursor 受"多选区→单区间"载体差异约束，逐字对位仅指命令 id/入口，选区语义按单区间登记差异。
 
 ## 6. 分期路线（存档，非当期排期）
 
 > 本节仅作为将来按需拉起时的排序参考，当前不投入；触发条件由 owner 届时指定。
 
-- **E0 契约补全（headless）**：§4 的 ≈49 文件；成本最低、零 UI 风险，任何 contrib 立项前先补其依赖组。
-- **E1 contrib 铺开（C1 档 ~145 文件，23 单元）**：zoneWidget/peekView → folding → gotoSymbol/gotoError → bracketMatching 补全 → linesOperations/wordOperations/cursorUndo/comment/indentation/format（消息级小单元先行）→ hover → parameterHints → suggest → rename → codeAction → links/linkedEditing → quickAccess。每单元：同名同路径 + ctest + `--shot` 截图回归（复用 `--shot`/`BrowserWindowDriver`）。
-- **E2 diff editor**：Scintilla 双窗格承载基准 `diffEditor`，依赖 E1 选区/滚动机制成熟。
-- **E3 语言生态**：Lexilla lexer 覆盖面扩展 + `common/languages` 契约对位（20），随产品语言需要拉起。
+- **服务层契约补全（headless）**：服务层的 ≈49 文件；成本最低、零 UI 风险，任何 contrib 立项前先补其依赖组。
+- **contrib 铺开（产品需要档 ~145 文件，23 单元）**：zoneWidget/peekView → folding → gotoSymbol/gotoError → bracketMatching 补全 → linesOperations/wordOperations/cursorUndo/comment/indentation/format（消息级小单元先行）→ hover → parameterHints → suggest → rename → codeAction → links/linkedEditing → quickAccess。每单元：同名同路径 + ctest + `--shot` 截图回归（复用 `--shot`/`BrowserWindowDriver`）。
+- **diff editor**：Scintilla 双窗格承载基准 `diffEditor`，依赖 contrib 铺开的选区/滚动机制成熟。
+- **语言生态**：Lexilla lexer 覆盖面扩展 + `common/languages` 契约对位（20），随产品语言需要拉起。
 
 ## 7. 反向依赖登记
 

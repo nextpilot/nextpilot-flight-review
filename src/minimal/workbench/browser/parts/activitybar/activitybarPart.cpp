@@ -29,7 +29,7 @@
 
 namespace {
 // 图标一律走 ThemeIcon + 主题 token（`WorkbenchThemeService::iconFor`），
-// SVG 里写死的浅色灰在深色主题下几乎不可见（[W5]）。
+// SVG 里写死的浅色灰在深色主题下几乎不可见。
 QIcon activityIcon(const QString &name)
 {
     return nextpilot::plotscope::workbench::WorkbenchThemeService::iconFor({name});
@@ -313,7 +313,7 @@ void ActivitybarPart::syncViews(const QString &activityId)
         if (activityForPanel(it.key()) != activityId)
             continue;
         // 显隐一律走 Layout::setPageVisible：它会先把"停靠区已销毁"的 dock 挂回原位，
-        // 直接 toggleView(true) 会得到浮动窗口（[W14]）。
+        // 直接 toggleView(true) 会得到浮动窗口。
         m_layout->setPageVisible(it.key(), true);
     }
     for (const QString &id : m_sidebar->pageKeys())
@@ -337,7 +337,7 @@ bool ActivitybarPart::activate(const QString &activityId, RibbonSync sync)
         return false;
     const auto binding = activityBinding(activityId);
     // 切回被关掉的视图：ADS 隐藏页签会把 dock 从停靠区摘走，dockByKey 里随即失联，
-    // 只靠 syncViews 的 toggleView(true) 恢复不了（[W14] 活动栏点击不切换）。
+    // 只靠 syncViews 的 toggleView(true) 恢复不了（活动栏点击不切换）。
     // 按 VSCode 口径先 openView 补建实例（已开则内部复用），再由 syncViews 定显隐。
     if (m_views && m_layout)
     {

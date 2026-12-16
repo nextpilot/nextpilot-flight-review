@@ -5,7 +5,7 @@
 // 无通道概念——本文件补上基准的多通道注册/激活/追加契约，并让输出面板作为消费端
 // 走 IOutputService 的 active channel（对位基准 OutputViewPane.showChannel）。
 //
-// C++ 承载差异（合法例外，登记见 vscode-alignment.md §3.1）：
+// C++ 承载差异（合法例外，登记）：
 //   - URI → QString 本地路径（output channel 无文件实体，uri 承载为 "output:<id>"）。
 //   - Event<T> → foundation::Event<T>（返回 IDisposable 退订，统一事件承载）。
 //   - Promise → 同步返回（showChannel/saveOutputAs 等）。

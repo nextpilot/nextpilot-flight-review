@@ -22,11 +22,11 @@
 
 1. 根目录 [`AGENTS.md`](../../AGENTS.md) 的硬边界。
 2. [`../../src/README.md`](../../src/README.md) 看四个目录和三类接入。
-3. 架构设计记录 §0 看当前结构与启动链路。
+3. 架构设计记录的开头看当前结构与启动链路。
 4. [编译与构建](building.md) 配环境并构建。
 5. [测试](testing.md) 跑一遍当前测试面。
 
-改分层、加目录前先读架构设计记录 §11。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
+改分层、加目录前先读架构设计记录的分层与目录归属一节。它同时是目录归属的人类权威，机器规则在 `tools/ci/architecture_contract.py`。
 
 ## 文档纪律
 

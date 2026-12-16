@@ -26,7 +26,7 @@ namespace {
 // 对位基准 TextFileEditor 的大文件上限（本仓既有取值 5 MiB，不随退役改变）：
 // 超过则正文不装载、编辑器只给提示（载入判定 提示同源，避免两处阈值漂移）。
 constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
-// 工作副本的 typeId 即本编辑器注册的 viewType（  EditorContribution.cpp 的 kViewType 同源）：
+// 工作副本的 typeId 即本编辑器注册的 viewType（EditorContribution.cpp 的 kViewType 同源）：
 // 默认编辑器归位后即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），不再用旧的 editor.scintilla / workbench.editor.text。
 constexpr const char *kWorkingCopyTypeId = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 QString refKeyOf(const workbench::IResourceEditorInput &ref) { return ref.resource + QLatin1Char('\n') + ref.mime; }
@@ -303,7 +303,7 @@ QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput
 
     auto *editor = new ScintillaEditorWidget(m_theme, ref, parent, m_statusbar, m_languages, m_configuration);
     // 对位 VSCode editor.onContextMenu：把工作台注入的右键 handler 下发到每个视图，
-    // 正文右键按 MenuId.EditorContext 弹菜单（ 旧 TextTextFileEditor 下发 handler 同构）。
+    // 正文右键按 MenuId.EditorContext 弹菜单（旧 TextTextFileEditor 下发 handler 同构）。
     editor->setContextMenuHandler(m_contextMenuHandler);
     // 对位 VSCode breadcrumbs.useQuickPick=true：装配层注入 IQuickInputService，editor 用它弹 quickAccess。
     if (m_quickInput)
@@ -349,7 +349,7 @@ QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput
     // 裸捕获会在关闭页签后 saveAll/save 时回调悬垂指针 → QPointer 守卫使其自动失效。
     // （dirtyCallback 存在 widget 自身内、随 widget 一起销毁，无此问题，无需守卫。）
     QPointer<ScintillaEditorWidget> guarded(editor);
-    // W53-E：保存 settings.json 后 reload 配置 → 触发 onDidChangeConfiguration(reloaded) →
+    // 保存 settings.json 后 reload 配置 → 触发 onDidChangeConfiguration(reloaded) →
     // 设置页 refresh 生效值。判断 basename（本仓配置为单一 settings.json，键带分层前缀）。
     const bool isSettingsFile = QFileInfo(ref.resource).fileName() == QStringLiteral("settings.json");
     workbench::IConfigurationService *cfg = m_configuration; // 值捕获，避免 provider 析构后 this 悬垂

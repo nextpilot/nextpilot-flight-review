@@ -7,7 +7,7 @@
 /*
  * ULog 解析器（SPI 视图）。
  *
- * 架构定位（AGENTS.md §3 P0-1）：
+ * 架构定位：
  *   ng 曾有两条数据通路并存——
  *     A：data.load → IMessageParser::load()，驱动自己读文件、自己建 Dataset；
  *     B：Source → IngestPipeline → parser SPI → Dataset，生产零调用。

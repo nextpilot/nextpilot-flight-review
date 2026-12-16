@@ -455,7 +455,7 @@ bool checkFrame(std::vector<Rt> &fields, const std::map<int32_t, const Rt *> &by
     return true;
 }
 
-// 位窗口读取（SPEC §6）。
+// 位窗口读取。
 //   lsb0 = Intel：位号从字节最低位起递增，值按位号升序组装（低位在前）。
 //   msb0 = Motorola：位号从字节最高位起递增，先读到的是高位（大端位序）。
 static uint64_t readBitsLsb(const uint8_t *b, int64_t offset, int width)
@@ -1204,7 +1204,7 @@ nextpilot::plotscope::protocol::decodeSequentialCompiled(const QByteArray &bytes
                 continue;
             if (rt.raw.size() > 256)
             {
-                // 超 256 值要截断：必须留明细，不许只计数（§9.7 第4条）。
+                // 超 256 值要截断：必须留明细，不许只计数。
                 ++warnings;
                 DecodeError note;
                 note.code = DecodeError::None;

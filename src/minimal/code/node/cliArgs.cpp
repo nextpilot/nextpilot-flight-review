@@ -60,7 +60,7 @@ void fillFromNative(const NativeParsedArgs &native, CliArgs &args)
         args.telemetry = *native.telemetry;
 
     // 位置参数：基准 '_' 既可能是文件夹也可能是文件；产品当前仍按 folder 消费，
-    // 文件名由 --goto 分支承载（如实登记：位置参数接收文件是本地扩展，见设计文档 §5.3）。
+    // 文件名由 --goto 分支承载（如实登记：位置参数接收文件是本地扩展）。
     for (const QString &pos : native._)
         args.folders.append(pos);
 }

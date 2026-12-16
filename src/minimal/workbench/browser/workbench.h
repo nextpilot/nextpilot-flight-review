@@ -155,7 +155,7 @@ class Workbench : public SARibbonMainWindow, public IWorkbenchLayoutService
 {
     Q_OBJECT
 public:
-    // 无边框窗体：UseRibbonFrame = SARibbon 自绘边框（ framelesshelper 接管
+    // 无边框窗体：UseRibbonFrame = SARibbon 自绘边框（framelesshelper 接管
     // 拖拽/缩放/贴边），UseRibbonMenuBar = 用 ribbon 条而不是系统菜单栏。
     // spec：产品身份（标题/默认布局/模块清单）；工作台不按产品名分支，全部从 spec 取。
     //

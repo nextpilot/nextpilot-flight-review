@@ -665,7 +665,7 @@ void FileActionsContribution::registerMenus()
     // MenuId.EditorTitle）：与页签右键是两个独立菜单。基准该项含 Show Opened Editors /
     // Close All / Close Saved / Maximize Group / Lock Group / Configure Editors。
     // 本仓只挂已有真实命令的 Close All / Close Saved（U3 已实装的批量关闭）；其余
-    // 项无对应命令，按铁律不造假 UI，作为已知 gap 登记在 docs/design/vscode-alignment.md。
+    // 项无对应命令，按铁律不造假 UI，作为已知 gap 登记在 。
     const QString etMid = MenuId::editorTitle();
     auto addEditorTitle = [this, etMid](const QString &command, const QString &title, const QString &group, int order) {
         RibbonMenuItem item(command, group, QString(), QVariant(), order, QStringLiteral("core.workbench.files"));

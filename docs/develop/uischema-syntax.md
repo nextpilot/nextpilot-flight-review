@@ -9,14 +9,14 @@
 | 属性          | 类型             | 适用     | 说明                                                                   |
 | ------------- | ---------------- | -------- | ---------------------------------------------------------------------- |
 | `name`        | string           | 全部     | 唯一标识；数据字段支持点路径 `time.mode`，收集时写成嵌套 JSON          |
-| `type`        | string           | 全部     | 字段类型，见 §2                                                        |
+| `type`        | string           | 全部     | 字段类型                                                               |
 | `label`       | string           | 全部     | UI 上显示的文字（如"文件名"）；布局字段作标题/标签名；缺省由 name 生成 |
-| `options`     | object           | select   | 候选值，见 §4                                                          |
-| `default`     | value \| object  | 数据字段 | 默认值或其来源，见 §5                                                  |
-| `flags`       | string \| object | 全部     | 字段属性，见 §6                                                        |
+| `options`     | object           | select   | 候选值                                                                 |
+| `default`     | value \| object  | 数据字段 | 默认值或其来源                                                         |
+| `flags`       | string \| object | 全部     | 字段属性                                                               |
 | `unit`        | string           | number   | 单位，显示在控件右侧                                                   |
 | `description` | string           | 全部     | 说明，作控件 tooltip                                                   |
-| `fields`      | array            | 布局字段 | 子字段数组，递归，见 §3                                                |
+| `fields`      | array            | 布局字段 | 子字段数组，递归                                                       |
 
 数据属性（default/unit/description）在顶层，不进 flags——它们是值语义。
 

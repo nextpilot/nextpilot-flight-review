@@ -44,7 +44,7 @@ Axes::Axes(QWidget *parent)
         Q_EMIT legendCollapseChanged(collapsed);
     });
 
-    // P1 默认只要左轴 + 下轴；右轴/上轴按需 setVisible(true)。
+    // 默认只要左轴 + 下轴；右轴/上轴按需 setVisible(true)。
     m_axes[sideIndex(AxisSide::Left)].setVisible(true);
     m_axes[sideIndex(AxisSide::Bottom)].setVisible(true);
     m_axes[sideIndex(AxisSide::Right)].setVisible(false);

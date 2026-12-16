@@ -21,7 +21,7 @@ using nextpilot::plotscope::workbench::Workbench;
 
 namespace {
 
-// severity → 语义 token（视图不认色值，§12.1）。对位 VSCode markers 的 severity 着色。
+// severity → 语义 token（视图不认色值）。对位 VSCode markers 的 severity 着色。
 QString severityColor(const WorkbenchThemeService &theme, MarkerSeverity severity)
 {
     if (severity == MarkerSeverity::Error)

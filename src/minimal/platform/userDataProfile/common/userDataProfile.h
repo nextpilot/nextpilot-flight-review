@@ -20,7 +20,7 @@ struct IUserDataProfile
     QString globalStorageHome;
 
     // 对位基准 `isProfileUsingDefaultStorage(profile)`：`useDefaultFlags?.globalState === true`。
-    // 本仓只承载 globalStorageHome，故以"落默认全局目录"等价判定（§3.1 承载差异）。
+    // 本仓只承载 globalStorageHome，故以"落默认全局目录"等价判定（承载差异）。
     bool isUsingDefaultStorage() const;
 };
 

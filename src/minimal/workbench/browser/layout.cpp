@@ -46,7 +46,7 @@ ads::DockWidgetArea adsAreaFor(nextpilot::plotscope::workbench::ViewContainerLoc
 }
 
 // 图标名 -> QIcon（资源由外壳统一管理 :/icons/<name>.svg；缺失静默给空图标）。
-// 普通 ThemeIcon 按 color token 着色，避免深色主题下复用浅色主题的硬编码灰（[W5]）。
+// 普通 ThemeIcon 按 color token 着色，避免深色主题下复用浅色主题的硬编码灰。
 // `filetype:<resource>` 是文件类型图标通道（对位 VSCode setResource 套文件图标主题）：
 // Seti 图标自带 light/dark 官方配色，走 fileIconFor 保留原色，不参与单色重着色。
 // languages 非 null 时启用 languageIds 兜底层（对位 getIconClasses 的 languageService 参数）。
@@ -315,7 +315,7 @@ void Layout::applyDockTheme(const nextpilot::plotscope::workbench::IThemeService
     // 这里按 token 生成一套：四个区域各吃自己的底色（编辑器 editor.background、
     // 侧栏 sideBar.background、底部面板 panel.background），页签条吃
     // editorGroupHeader.tabsBackground，选中页签回到编辑器底——与基准同构，
-    // 四区不再都是同一个 dropdown.background（[W5]）。
+    // 四区不再都是同一个 dropdown.background。
     // 三条线各自对位基准语义位：组间分隔 editorGroup.border、页签分隔 tab.border、
     // 选中页签下划线 tab.selectedBorderTop。
     const QString qss =
@@ -572,7 +572,7 @@ void Layout::tagDockAreaRegion(ads::CDockAreaWidget *area,
         return;
     // Qt 侧没有 VSCode 的 partId，用动态属性把"这条 area 属于哪个区域"交给 QSS：
     // 侧栏吃 sideBar.background、底部面板吃 panel.background、编辑器区吃
-    // editor.background，四区不再共用同一个 dropdown.background（[W5]）。
+    // editor.background，四区不再共用同一个 dropdown.background。
     //
     // 用属性而不是 objectName：#id 选择器的结果会被 Qt 样式引擎缓存，事后改
     // objectName 不 repolish 就不生效；动态属性变更会自动 repolish。
@@ -717,7 +717,7 @@ bool Layout::setPageVisible(const QString &pageKey, bool visible)
     const QList<int> rootHSizes = rootHSplit ? rootHSplit->sizes() : QList<int>();
     // 旧布局可能把面板留成浮动窗口；打开时先收回所属停靠区，再切显隐。
     // 页签被关掉（toggleView(false) 后所在停靠区随之销毁）的 dock 已经没有 area，
-    // 直接 toggleView(true) 会让 ADS 新建一个浮动窗口（[W14] 活动栏切回视图看不见）。
+    // 直接 toggleView(true) 会让 ADS 新建一个浮动窗口（活动栏切回视图看不见）。
     // 先按 m_docksByArea 记录的归属重新挂回停靠区。
     if (visible && !dock->dockAreaWidget())
     {

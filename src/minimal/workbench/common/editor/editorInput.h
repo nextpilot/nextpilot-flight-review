@@ -112,7 +112,7 @@ public:
         (void)ref;
         return nullptr;
     }
-    // 保存成功后通知各视图刷新保存点。1TO1-EXEMPT:addSaveListener（登记见 vscode-alignment.md §3）。
+    // 保存成功后通知各视图刷新保存点。1TO1-EXEMPT:addSaveListener（登记）。
     // 基准 EditorInput（vs/workbench/common/editor/editorInput.ts:61）无 onDidSave/save-listener；
     // 本仓每视图各持独立 QTextDocument/Scintilla 保存点，输入 save() 落盘后须逐个通知清保存点，
     // VSCode 的 text model 为共享单例、保存点随模型统一失效故不需要此通道。默认空实现。
@@ -123,7 +123,7 @@ public:
 // 工作台持有表（EditorResolverService 运行层），扩展经 registerEditor 注册；
 // 工作台只拿不透明控件，不解释业务。
 //
-// 四语义（正文 §3.0.5）：isDirty / setDirtyCallback / saveAs / readonly——
+// 四语义：isDirty / setDirtyCallback / saveAs / readonly——
 // 工作台据此管脏标记、另存、只读页签；热退出与备份显式不做。
 class CustomTextEditorProvider
 {

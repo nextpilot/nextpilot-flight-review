@@ -29,7 +29,7 @@ namespace nextpilot::plotscope::fastplot {
 
 // 画布：背景 + 网格 + 四条轴 + 静态图层缓存。
 //
-// P1 只画"空坐标系"；曲线在 P2 通过 setCurves 接进来（数据零拷贝）。
+// 只画"空坐标系"；曲线通过 setCurves 接进来（数据零拷贝）。
 // 网格/轴这类"每帧都一样"的内容画进 QPixmap，只有视口/尺寸/配色变化才重画——
 // 这是 hover 与拖动不掉帧的前提。
 class Axes : public QWidget
@@ -75,7 +75,7 @@ public:
     bool boxVisible() const { return m_box; }
     void replot();
 
-    // ---- 曲线（P2）----
+    // ---- 曲线----
     // 按值移入并返回引用，便于连续调样式；曲线不拥有数据。
     Line &addCurve(Line curve);
     void clearCurves();

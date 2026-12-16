@@ -1,7 +1,7 @@
 # 数据层性能基线与回归守护
 
 > SCENE-02 / S8 交付。S1（时间轴 us→ns）落地后建立的"纳秒版"基线，作为后续
-> live 追加（S3）、列压缩（S5）等改动的回归对照。与 M2.7 验收基准
+> live 追加、列压缩等改动的回归对照。与 M2.7 验收基准
 > `bench_m27.rs` 并存，互不干扰。
 
 ## 跑基准
@@ -43,7 +43,7 @@ cargo bench -p ps-abi --bench bench_dataset -- --baseline /path/to/baseline.json
 | `column_raw`             | `columnRaw` 整列借出 + memcpy | 零拷贝借出内部缓冲                            |
 | `value_at`               | 随机行号访问                  | 逐元素 FFI，每轮 1000 次取均值                |
 | `append_batch`           | 批追加吞吐（批内有序）        | 每批 5 万行 × 20 批，含增量建塔；走零开销直通 |
-| `append_batch_unordered` | 乱序批追加吞吐（S2 reorder）  | 同上但批内时间逆序，度量入口 stable_sort 成本 |
+| `append_batch_unordered` | 乱序批追加吞吐                | 同上但批内时间逆序，度量入口 stable_sort 成本 |
 
 单位统一为微秒（us）。`append_batch` 与 `append_batch_unordered` 对拍可量化 reorder
 开销：批内有序时检测为 None、零开销直通；乱序时才付 O(k log k) 稳定排序。
@@ -73,7 +73,7 @@ cargo bench -p ps-abi --bench bench_dataset -- --baseline <受管基线路径>
 ```
 
 退出码非 0 即回归。基线文件由 CI 侧在稳定环境采集后作为受管产物保存，不提交到
-仓库。S3/S5 等改动合入前后各跑一次，对比报告数字。
+仓库。相关改动合入前后各跑一次，对比报告数字。
 
 ## 参考基线（沙箱环境，仅供趋势）
 
@@ -89,13 +89,13 @@ cargo bench -p ps-abi --bench bench_dataset -- --baseline <受管基线路径>
 | append_batch           |    ~275 |  ~3,500 |
 | append_batch_unordered |    ~264 |  ~3,300 |
 
-`append_batch_unordered` 与有序路径 p50 差异在噪声范围内（<10%），符合 S2 验收：
+`append_batch_unordered` 与有序路径 p50 差异在噪声范围内（<10%），符合乱序追加的验收口径：
 乱序 reorder 的相对追加吞吐下降 <10%；且有序追加完全不受影响（走零开销直通）。
 
 注：本环境 `column_raw` p50 在 265~308us 间波动、`lod_build` 在 5.3~6.0ms 间波动，
 是共享 CPU 噪声，不是代码退化。
 
-## S5 压缩列 LOD 对拍
+## 压缩列 LOD 对拍
 
 同环境、同 100 万行低基数 F64 值（周期 1009）下，原生列与 Dictionary 编码列各跑
 200 轮 LOD 命中查询、10 轮首帧建塔，取 p50：

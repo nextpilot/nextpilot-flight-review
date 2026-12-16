@@ -9,7 +9,7 @@
 //     ColorRegistry + WorkbenchThemeService::getColor/defines 已完整实现，非缺口；
 //   · 其余三项 —— 本文件补齐契约，并接进 WorkbenchThemeService 与 IconRegistry。
 //
-// C++ 承载差异（合法例外，登记见 vscode-alignment.md §3.1）：
+// C++ 承载差异（合法例外，登记）：
 //   - JSON schema / 富文本描述 / marketplace 下载 → 无消费者不引入（内容可裁剪）。
 //   - Color → QColor；IconDefinition → QIcon（Qt 值类型）。
 //   - Promise → 同步返回；Event → foundation::Event / Qt 信号。

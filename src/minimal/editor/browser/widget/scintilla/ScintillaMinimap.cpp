@@ -35,7 +35,7 @@ ScintillaMinimap::ScintillaMinimap(ScintillaEditorWidget *editor, QWidget *paren
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setCursor(Qt::PointingHandCursor);
     setToolTip(QStringLiteral("Minimap — 点击/拖动跳转到对应行"));
-    // P0-2：modified/verticalScrolled 逐键触发，合并到每帧一次重绘，避免大日志卡输入。
+    // modified/verticalScrolled 逐键触发，合并到每帧一次重绘，避免大日志卡输入。
     m_refreshTimer.setSingleShot(true);
     m_refreshTimer.setInterval(16); // ~60fps，与 VSCode 的 rAF 节流同量级。
     connect(&m_refreshTimer, &QTimer::timeout, this, [this]() { QWidget::update(); });
@@ -195,7 +195,7 @@ void ScintillaMinimap::paintEvent(QPaintEvent *)
         const char *data = buffer.constData();
         for (int col = 0; col < n; ++col)
         {
-            // P0-tidy：显式扩宽到 ptrdiff_t，消除 int 相乘后隐式扩宽的 finding。
+            // 显式扩宽到 ptrdiff_t，消除 int 相乘后隐式扩宽的 finding。
             const std::ptrdiff_t offset = static_cast<std::ptrdiff_t>(col) * 2;
             const char ch = data[offset];
             if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n')

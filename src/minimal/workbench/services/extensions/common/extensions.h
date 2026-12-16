@@ -106,7 +106,7 @@ public:
 
     // ── 以下三项是仓内扩展面（基准 `IExtensionService` 无对应方法）──────────────
     // 数据格式发现（contributes.datatypes）的唯一索引：manifest 声明与内置解析器元数据
-    // 都汇总到这一份，业务侧不再自建第二张后缀表。登记见 docs/design/vscode-alignment.md §3.1。
+    // 都汇总到这一份，业务侧不再自建第二张后缀表。登记。
     virtual const DatatypesRegistry &datatypesRegistry() const = 0;
     // 运行期声明数据格式（不伪装成扩展）：dataload 把内置解析器的运行期元数据投影进来。
     virtual void declareDatatypes(const QString &owner,

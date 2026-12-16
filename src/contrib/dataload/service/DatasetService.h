@@ -5,7 +5,7 @@
 // （live/file 同一"源+解析绑定+数据集"编排）；录制路归 ps_recording 模块
 // （DI 单例 rec::kRecordersService），本中枢只引用、不持有——dataload 只是引用。
 //
-// 装配形态（A3 契约化）：DatasetService 实现 IDatasetService 契约，由 DI 容器经
+// 装配形态：DatasetService 实现 IDatasetService 契约，由 DI 容器经
 // registerSingleton(kDatasetServiceId, ...) 持有生命周期；调用方统一经
 // ServicesAccessor::get(kDatasetServiceId) 取用，无进程级全局指针/双轨回退。
 

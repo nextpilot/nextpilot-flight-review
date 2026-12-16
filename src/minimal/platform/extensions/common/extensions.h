@@ -67,7 +67,7 @@ struct CommandPaletteMenuItem
     QString when;    // 上下文表达式，只存串，求值归命令层
 };
 
-// contributes.menus 其余 place[]（§3.0.1 固定枚举）：
+// contributes.menus 其余 place[]（固定枚举）：
 //   editor/context | view/title | view/item/context | menubar/<pageId>
 // 条目 {command, group, when}；label/icon/order 为本仓呈现扩展（VSCode 用命令 title）。
 // place 存原串；menubar/<pageId> 的 pageId 由外壳按 place 查页，不解析业务 id。
@@ -86,7 +86,7 @@ struct IMenu
 };
 
 // contributes.viewsContainers[] —— VSCode 视图容器（activity bar 入口）。
-// area 只认 sidebar/bottom/auxiliary（§3.0.12 中央区只接受编辑器）；
+// area 只认 sidebar/bottom/auxiliary（中央区只接受编辑器）；
 // 本仓 ribbon 页签也经此声明（area="ribbon"），因为它是容器不是内容。
 struct IViewContainer
 {
@@ -346,7 +346,7 @@ struct IExtensionContributions
     QList<ILanguageContribution> languages;
 
     // datatypes 声明（仓内扩展点，基准 1.148.0 无此键、也无对位物：VSCode 里"某种字节用哪个
-    // 解析器"是各扩展内部实现，不构成宿主契约。登记见 docs/design/vscode-alignment.md §3.1）。
+    // 解析器"是各扩展内部实现，不构成宿主契约。登记）。
     // 语义：**某数据格式由谁提供**——id + 后缀 + 首行特征 + 别名，宿主按后缀/首行发现
     // 解析器。contributes.languages 只承载编辑器语言，本键是解析器发现的唯一声明面，
     // DatatypesRegistry 消费本键；dataload 仍不 include 任何 toolbox、不 dlopen。
@@ -376,7 +376,7 @@ struct IExtensionContributions
 // dataload 据此发现"谁解析这种字节"，不再 include 任何 toolbox。
 //
 // 命名与对位：基准只有 `LanguagesRegistry`（收 `contributes.languages`），没有数据格式
-// 注册表，本类是仓内扩展点（见 docs/design/vscode-alignment.md §3.1）。取 `datatypes` +
+// 注册表，本类是仓内扩展点。取 `datatypes` +
 // `Registry` 的构词，与 `LanguagesRegistry` 平行但**不冒充**基准类型。
 // 消费源是 datatypes 而非 languages：languages 只承载编辑器语言语义。
 //

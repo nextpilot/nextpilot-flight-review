@@ -1,4 +1,4 @@
-// plotscope-minimal —— 最小工作台（一个没有插件的 VSCode 空壳）（契约 §19/§20：第二产品可复用的硬证据）。
+// plotscope-minimal —— 最小工作台（一个没有插件的 VSCode 空壳）（第二产品可复用的硬证据）。
 // 本文件是**进程入口**，对位 VSCode `src/vs/code/electron-main/main.ts`：只做控制台路由、
 // QApplication/资源初始化、产品身份、命令行解析与 `--help`/`--version` 这类早期分诊，
 // 然后把控制权交给 `CodeApplication`（对位 `app.ts`）。
@@ -39,7 +39,7 @@ int main(int argc, char *argv[])
 
     nextpilot::plotscope::product::IProductConfiguration spec;
     // 应用身份取产品名，不再写死 minimal：`QStandardPaths::AppConfigLocation` 直接拿
-    // applicationName 当目录名，写死 minimal 会让设置落到 %LOCALAPPDATA%\minimal（[W10]）。
+    // applicationName 当目录名，写死 minimal 会让设置落到 %LOCALAPPDATA%\minimal。
     // 与 CLI 同一套口径：产品名由 CMake 的 PS_PRODUCT_NAME 注入（cli.cpp 已如此）。
 #ifndef PS_PRODUCT_NAME
 #define PS_PRODUCT_NAME "plotscope"

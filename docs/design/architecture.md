@@ -1,13 +1,13 @@
 # PlotScope — 架构
 
-> **本文同时承担机制设计、决策记录与目录归属的权威说明。** 目录放哪、能依赖谁以 §11 为准；人类阅读入口见 [`src/README.md`](../../src/README.md)。
+> **本文是机制设计与目录归属的权威说明。** 目录放哪、能依赖谁以文中的分层与目录归属为准；人类阅读入口见 [`src/README.md`](../../src/README.md)。
 >
 > **现行实现基线**：VSCode `1.148.0`（tag `1.148.0`，commit `661626d0e72f97806550790a98fb87116c9db825`，2026-11-25）。
 > 宿主是 Qt/C++，不引入 Node / Electron，不实现 JS extension host。`src/minimal` 是可独立发布、可复用于其他应用的通用最小工作台，不认识 PlotScope 业务。
 > 工作台壳在 `src/minimal`；Workbench Contribution 在 `src/contrib`；官方内置 Extension 在 `src/toolbox`（默认全量编译编入，`PS_WORKBENCH_ONLY=ON` 时跳过）；第三方 Extension 规划在 `src/plugin`。
 > ADS 承载 docking、SARibbon 承载顶部 ribbon，保持现有实现，不按 VSCode 的 grid/titlebar 替换。
 >
-> **文档状态**：§5、§8、§9 描述现行机制；§2 是立项需求推导记录，§3–§4、§6–§7 保留业务设计意图，当前构建尚未包含其中的模块，接回时按 `src/contrib` / `src/toolbox` 契约重写，不能把存档当现状。
+> **文档状态**：只写当前机制与现状；尚未接回构建的业务设计在各节就地标注「未实现」，不当作现状引用。
 >
 > 边界由 configure 期守卫 `cmake/ArchitectureContractGuard.cmake`、`cmake/LayerContractGuard.cmake`、`cmake/ArchitectureGuard.cmake` 与 `cmake/WorkbenchLinkGuard.cmake` 强制。四类功能单元的前缀、层号、include 与登记规则只有一份机器真源 `tools/ci/architecture_contract.py`；规则只加严，不为绕过而加豁免。
 
@@ -83,7 +83,7 @@ gui_main
 
 ## 2. 需求 → 架构约束
 
-下表是从需求推出的架构约束。约束本身仍然成立，具体载体见 §5（贡献）、§8（分层）、§9（命令与贡献分发）。
+下表是从需求推出的架构约束。约束本身仍然成立，具体载体分散在贡献、分层、命令分发三类机制里。
 
 | 你的需求                                     | 架构约束                                             | 推论                                                         |
 | -------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ |
@@ -218,7 +218,7 @@ typedef struct PsParserVtable {
 
 #### 两类解析器，不要混
 
-|          | 数据摄取 Parser（§3.2 上文）                     | 协议检查器 IMessageParser（新增）                                                 |
+|          | 数据摄取 Parser（上文）                          | 协议检查器 IMessageParser（新增）                                                 |
 | -------- | ------------------------------------------------ | --------------------------------------------------------------------------------- |
 | 接口形态 | 纯 C ABI vtable（`ps_parser_spi.h`）             | C++ 接口类 `IMessageParser`（内置）+ C ABI 镜像 `ps_message_parser_spi.h`（插件） |
 | 产出     | `PsFrameBatch` 数值批 → Rust Dataset → 画图/分析 | `DecodedFrame` 可读字段树 → 协议检查对话框                                        |
@@ -659,7 +659,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
 数据地基同步补齐：`ITextModel`/`ITextEditorModel` 增 `getEncoding()/getEOL()/tabSize()/
 insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认实现不破坏既有实现）；
 新建 `platform/accessibility` 完整服务栈（`IAccessibilityService` 全套 + `AccessibilityService`
-配置驱动四开关 + 三事件），在组合根 `registerSingleton`。这两块是本仓此前缺的**功能契约**，
+配置驱动四开关 + 三事件），在组合根 `registerSingleton`。这两块是**功能契约**，
 不是结构性差异——按"补齐契约不跳过"落地。
 
 结构性差异（非缺契约）：codicon `$(bell)` 在 QLabel 无解析，降级为 Unicode 铃铛；
@@ -678,10 +678,10 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
 
 对位 `EditorGroupWatermark`（`vs/workbench/browser/parts/editor/editorGroupWatermark.ts`）：
 **编辑器组不随内容消失**，关掉组内最后一个编辑器后组变成"空组"，页签条不渲染、中央显示水印
-（字标 + 快捷键条目）。本仓此前的做法是"补一个『欢迎』占位 tab"，既不 1:1，也没解决关末页签
-之后布局塌陷的问题（资源管理器脱离左侧、中央区缩到中间一条）。
+（字标 + 快捷键条目）。补一个「欢迎」占位 tab 既不 1:1，也解决不了关末页签之后布局塌陷的问题
+（资源管理器脱离左侧、中央区缩到中间一条）。
 
-三条决策记录：
+三条判定：
 
 1. **空组 = 水印载体 dock。** 水印载体是一条常驻、不可关闭/移动/浮动/钉住的页签
    （`objectName` 前缀 `ps.dock.editor.watermark`，首组为裸前缀、其余组追加序号保证快照键唯一），
@@ -690,7 +690,7 @@ insertSpaces()/getLanguageId()` 契约（默认 UTF-8/LF/4/true/空，带默认�
    （`DockContainerWidget.cpp:1339`），塌陷就是这条链路造成的。空组态下这条页签是 area 里唯一
    页签，且不挂 `titleBarActions`、area 置 `HideSingleWidgetTitleBar` —— ADS 判据"单 dock 且
    `titleBarActions` 为空"于是隐藏整条标题栏，等效基准 `.tabs.hidden`。
-   承载差异登记为 `1TO1-EXEMPT:EditorGroupWatermarkDock`（见 `vscode-alignment.md` §3.1）。
+   承载差异登记为 `1TO1-EXEMPT:EditorGroupWatermarkDock`。
 2. **关闭路径先加后删。** 关最后一个编辑器前先把水印页签插入同一 area，再关编辑器页签；打开
    第一个编辑器时反向：先加真实页签、再摘水印页签。area 全程非空，所以 ADS 既不摘 area、也
    不重建、更不改根分割器方向。三条关闭路径（`closeCurrent` / `closeTabsWhere` / 页签 × 的
@@ -719,7 +719,7 @@ Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过
 **设置是一种编辑器**（照 VSCode，不是"设置页"）：
 
 - **viewType 核源码定死** `workbench.editor.settings2`（VSCode `SettingsEditor2.ID`；
-  以 VSCode 源码为准）。owner `core.settings`。**W53-G 后设置页走 EditorPane 注册面**：
+  以 VSCode 源码为准）。owner `core.settings`。**设置页走 EditorPane 注册面**：
   `SettingsEditor2` 实现 `IEditorPane`，经 `EditorPaneRegistry::registerEditorPane` 注册，
   不再出现在 `CustomTextEditorProvider`（`registerEditorProvider`）表；`editorService.openEditor`
   先查 EditorPane 面再回退 customEditor 面（对位基准把 EditorPane 与 customEditor 分开，
@@ -742,7 +742,7 @@ Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过
   保存监听器识别 basename 后触发 `reloadConfiguration()`，设置页随变更 `refresh()`——
   不再只有主动 `refresh()` 一条路径（对位基准配置服务变更事件驱动设置页刷新）。
 - **`contributes.configuration`**：`IConfigurationNode` + 扁平点号键 `IConfigurationPropertySchema`（归位 `platform/configuration/common/configurationRegistry.h`）
-  （字段白名单 §4.1 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
+  （字段白名单 + `category`）；禁 `tab/section/horizontal` 布局节点（排版归工作台）；
   属性键进共用 `seenIds`、**整条校验通过后再占坑**（被拒不占、后到递补）。
 - **`IConfigurationService`**（`workbench/common`，对位
   vs/platform/configuration 的同名服务）：minimal 只带 `core.settings` 的「通用」组，
@@ -750,7 +750,7 @@ Debugging / Toggle Terminal / Open Settings）过滤后 **shuffle 补位**；过
   持久化直接走壳的 `ConfigurationService`；完整产品若接业务声明，由 contributions
   提供 `IConfigurationNode`，不再走 assembly 中间层。
 - **Settings editor 归 minimal 壳**（`src/minimal/workbench/contrib/settings`）；
-  **中央区只认 editor**（§3.0.12）：新入口一律 `IEditorService::openEditor`；
+  **中央区只认 editor**：新入口一律 `IEditorService::openEditor`；
   内置命令 `workbench.action.openSettings` 的执行体即打开 settings 编辑器页签
   （`workbench.*` 保留前缀归工作台 handler，扩展 handler 让出）；页签必须能回答
   自己的 `IResourceEditorInput`。`viewsContainers.area` 白名单
@@ -839,7 +839,7 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   粘贴进自身子树被拒（`moveIntoSelf` 防护）；删除分 `moveFileToTrash`（回收站，不可用降级前
   二次确认，不静默真删）与 `deleteFile`（Shift+Delete 永久删除）两个 handler；
   `copyRelativeFilePath` 相对工作区树根。diff 编辑器未落地，`compareFiles` /
-  `compareSelected` 的命令与菜单项不注册（gap 在 [E0] 挂账），`selectForCompare` 只维护
+  `compareSelected` 的命令与菜单项不注册（gap 已挂账），`selectForCompare` 只维护
   context key、无用户可见承诺。
 - 文件树载体：`QFileSystemModel` + identity 代理 + 视图层过滤。自研 `ExplorerModel` 过滤层
   被否决（长期技术债过高）；`QSortFilterProxyModel` 叠加 `QFileSystemModel` 动态填充在
@@ -897,7 +897,7 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
 - **业务表是纯 `QObject` + 自有 `QMap`**，由 `IDatasetService` 独占持有并经契约显式传递；
   无生命周期的进程级能力表用函数内 static `QList` + register/unregister/find/ids。
 - 模块之间不互相认识：跨模块读数据走服务契约，不 include 别的实现头、不挂全局树、
-  不继承进程级门面（`AppContext` 的形态已被否决，见 §3.6）。
+  不继承进程级门面（`AppContext` 的形态已被否决）。
 
 **贡献体系纪律（无虚基类、无包装类、无 kind 字符串索引）**：
 
@@ -1078,19 +1078,9 @@ CMake 保证 CLI 只链 headless 那一半：`ldd` 验证 CLI 与 headless 测�
 
 ### 6.2 视图层声明 + provider 装配
 
-每个视图在自己所属呈现层的装配 TU 里声明并注册（同 TU 同次完成，A2c/A2d 定稿）。
-下面的 `PlotViewFactories.cpp` / `plot.workspace` 是历史示例：该呈现层已随 `plotting/gui/*`
-退役删除；现行装配见 `DataExplorerContribution` 等存活 Contribution 的 `initialize()`，
-机制（同 TU 声明 + 注册、viewId 字符串解耦）不变：
-
-```cpp
-// 历史示例：modules/plot/gui/PlotViewFactories.cpp（已删除）
-views->declareView({"plot.workspace", "plot", "plot"});
-views->registerViewProvider("plot.workspace", createPlotWorkspacePanel);
-```
-
-模块只发 viewId 字符串（`ui.openView("plot.workspace")`），
-不依赖 Qt Widgets——CLI 保持纯 Core。
+每个视图在自己所属呈现层的装配 TU 里声明并注册（同 TU 同次完成）：先 `declareView`
+再 `registerViewProvider`，写法见 `DataExplorerContribution::initialize()`。
+模块只发 viewId 字符串（`ui.openView("<viewId>")`），不依赖 Qt Widgets——CLI 保持纯 Core。
 
 **工程要点**：各呈现层必须是 **OBJECT 库**。静态库中未被引用的目标文件会被
 链接器丢弃、静态初始化不执行，装配会**静默失效**（声明/provider 缺席、功能消失
@@ -1135,8 +1125,8 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 1. **呈现层必须是 OBJECT 库**：装配 TU 的注册靠链接参与，STATIC 库会丢弃未引用目标文件。
 2. **每个需要领域面板的可执行文件都必须显式链接呈现层**——包括 GUI 测试。
-   这一点曾经踩坑：测试可执行文件没链 `ps_toolbox_automotive_gui`，`CanBrowserPanel.cpp.o`
-   根本没进测试二进制，装配自然不发生，表现为"views 声明在、provider 缺席"。
+   漏链的后果是 `CanBrowserPanel.cpp.o` 不进测试二进制、装配不发生，表现为"views 声明在、
+   provider 缺席"。
    headless 测试则**故意不链**，借此守住 CLI 不含 `libQt6Widgets`。
 
 `test_gui` 的闭环：扩展经 contributes.views 声明 → provider 装配生效 → 模块
@@ -1219,9 +1209,9 @@ QWidget *p = ui.openView("automotive.canBrowser");
 文件的自然终态，不是人为停止。
 
 **未实装**（无底层支撑，不造空按钮）：设备调试。协议检查不内嵌在本面板——
-它是独立对话框（`modules/protocol/gui/ProtocolInspectorDialog`，消费 IMessageParser，见 §3.2），
+它是独立对话框（`modules/protocol/gui/ProtocolInspectorDialog`，消费 IMessageParser），
 领域级形态归 `toolbox/<域>/gui/` 的领域面板机制。派生通道已在
-字段树右键菜单实装（走 `data.derive` 只读预览，见 §3.8）。
+字段树右键菜单实装（走 `data.derive` 只读预览）。
 
 **源右键菜单**只放有底层支撑的动作，全部走命令通道：`data.reload` / `data.export` /
 `data.clearCache`；"设为活动源"是状态切换，直接改活动源服务。
@@ -1351,7 +1341,7 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 - 三层作用域 `Shell / Panel / View`：求值从最内层 View 往外查，先命中者胜；**同名键
   内层覆盖外层**（View 盖 Panel、Panel 盖 Shell），清空内层逐级回退（D15）。
 - 同一 `when` 串启动期只解析一次，重复求值走编译缓存；上下文变化只重算结论。
-- 键名空间按域划分，模块只能写自己域内声明的键。细则见 §11「when 可见条件
+- 键名空间按域划分，模块只能写自己域内声明的键。细则见分层一节的「when 可见条件
   与三层作用域」。
 
 ### 6.11 下拉型动作：宿主与子项
@@ -1398,7 +1388,7 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 
 ## 8. 分层与依赖
 
-现行分层（完整物理映射、依赖矩阵与判定顺序见 §11）：
+现行分层（完整物理映射、依赖矩阵与判定顺序）：
 
 | 层  | 内容                                                           | 关键 target                                                                                                        |
 | :-: | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -1421,7 +1411,7 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 
 ### 8.1 机制资产清单
 
-写代码前先查本清单；清单里没有的机制，先在 §11 登记、在对应库实现并配契约测试，再开始用。禁止在业务代码里临时自造注册表或状态容器。
+写代码前先查本清单；清单里没有的机制，先登记、在对应库实现并配契约测试，再开始用。禁止在业务代码里临时自造注册表或状态容器。
 
 | 机制                                                      | 能力                                           | 纪律                                              |
 | --------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- |
@@ -1443,7 +1433,7 @@ minimal 壳的视觉尺寸集中在这里，避免各部件各写一套：
 二者都返回 `IDisposable`，由持有方在 dispose 时精确撤销。
 
 命令元数据（title/category/icon/shortcut）在 C++ 侧随命令注册一并登记
-（SARibbon 承载豁免，见 `vscode-alignment.md` §3.1）；本仓无 package.json，
+（SARibbon 承载豁免，已登记）；本仓无 package.json，
 不把声明拆成独立扩展点文档。工作区状态变化经 Qt 信号（`datasetAdded` /
 `datasetRemoved` 等）广播，视图订阅信号自行刷新，不经全局意图执行器。
 
@@ -1588,7 +1578,7 @@ L1  机制能力库                      base/browser 控件库 · instantiation
                                       parser / business_registry / uischema
                                       uischema_widgets / fastplot / arrow
      ↑
-L2  ——（空缺）                     原 core 过渡层已删除，编号保留以免历史引用断裂
+L2  ——（空缺）                     编号保留
      ↑
 L3  工作台契约与服务                workbench/common 契约（workbench / views / actions / contributions）
                                     workbench_actions · statusbar · platform/*_service

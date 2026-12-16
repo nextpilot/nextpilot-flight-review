@@ -31,7 +31,7 @@ constexpr const char *kRibbonGroup = "ribbon.group.data.common";
 constexpr const char *kDatasetAdd = "data.dataset.add";
 constexpr const char *kDatasetClear = "data.dataset.clear";
 constexpr const char *kDatasetList = "data.dataset.list";
-// 数据集 → 绘图（[W49]）：数据侧唯一出口，handler 经命令 id 交给绘图贡献执行。
+// 数据集 → 绘图：数据侧唯一出口，handler 经命令 id 交给绘图贡献执行。
 constexpr const char *kDatasetPlot = "data.dataset.plot";
 
 using namespace nextpilot::plotscope;

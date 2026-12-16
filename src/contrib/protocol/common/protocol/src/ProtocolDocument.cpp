@@ -939,7 +939,7 @@ bool parseSegment(const QJsonObject &o, const std::string &defaultEndian, SegSpe
         return false;
     }
 
-    // ---- text 词法（SPEC §10）：format 是新口径；老键仍收，供未迁完的模板过渡 ----
+    // ---- text 词法：format 是新口径；老键仍收，供未迁完的模板过渡 ----
     seg.format = o.value(QStringLiteral("format")).toString().toStdString();
     seg.literal = o.value(QStringLiteral("literal")).toString().toStdString();
     seg.key = o.value(QStringLiteral("key")).toString().toStdString();
@@ -1144,7 +1144,7 @@ bool parseDocument(const QJsonObject &root, ProtocolDocument &t, std::string &er
     t.endian = root.value(QStringLiteral("endian")).toString(QStringLiteral("little")).toStdString();
     t.mode = root.value(QStringLiteral("mode")).toString(QStringLiteral("bin")).toStdString();
     {
-        // 帧尾候选集合：声明了就硬校验，没声明就不管（SPEC §7.2）。
+        // 帧尾候选集合：声明了就硬校验，没声明就不管。
         const QJsonValue tv = root.contains(QStringLiteral("term")) ? root.value(QStringLiteral("term"))
                                                                     : root.value(QStringLiteral("terminator"));
         if (!tv.isUndefined() && !tv.isNull())
@@ -1180,7 +1180,7 @@ bool parseDocument(const QJsonObject &root, ProtocolDocument &t, std::string &er
     // 这是段级事实，不是文档级模式。
     if (!parseAliases(root, t.aliases, err))
         return false;
-    // 形态由顶层 mode 显式声明（SPEC §2.1.1），不再靠段特征推断。
+    // 形态由顶层 mode 显式声明，不再靠段特征推断。
     const bool docText = (t.mode == "text");
 
     // ---- v3 blocks：字段组。段用 type:"块名" 引用，编译期展开 ----

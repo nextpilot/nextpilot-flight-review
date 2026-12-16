@@ -8,7 +8,7 @@
 
 namespace nextpilot::plotscope::protocol {
 
-// ---------------------------------------------------------------- text：扩展 scanf 扫描（SPEC §10）
+// ---------------------------------------------------------------- text：扩展 scanf 扫描
 // 一个段 = 一个 format；format 里最多一个取值转换符（其余只能是字面 / %* 丢弃）。
 
 bool textCompileFormat(const std::string &f, std::vector<TextFmtPart> &out, std::string &err)

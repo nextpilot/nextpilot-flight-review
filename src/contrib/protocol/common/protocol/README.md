@@ -58,7 +58,7 @@ v3 是**重构**，不是兼容升级：旧键一律报"未知键"，没有迁�
 
 `format` 直接写扩展 scanf 语法：`%d` `%x` `%f` `%s` `%[^,]` `%t` `%5d` `%*d`，普通字符逐字匹配。text **必须先能定位帧首**（首段字面锚点或顶层 `terminator`），否则编译期直接报错。
 
-v2 词法键（`literal` / `key` / `width` / `rest` / `base` / `pattern` / `fixed` / `signed` / `sci` / `empty` / `repeater`）**全部删除**，替代见 SPEC §10.6。
+v2 词法键（`literal` / `key` / `width` / `rest` / `base` / `pattern` / `fixed` / `signed` / `sci` / `empty` / `repeater`）**全部删除**，替代见 SPEC「已删除的词法键」一节。
 
 ```jsonc
 {
@@ -116,6 +116,6 @@ v2 词法键（`literal` / `key` / `width` / `rest` / `base` / `pattern` / `fixe
 
 ## 旧键一律拒绝
 
-v1/v2 的 `size` / `counts` / `value` / `hidden` / `plot` / `hasValue` / `role` / `fromVariant` / `scale`（bin 段） / `emit` / `enum` / `range` / `checks` / `digest`（对象） / `repeat` / `until` / `length` / `derive`（段级）/ `as` / `literal` / `key` / `width` / `rest` / `base` / `pattern` / `empty` **一律报错，不做兼容映射**。想表达什么用哪个键，见 SPEC §11 对照表。
+v1/v2 的 `size` / `counts` / `value` / `hidden` / `plot` / `hasValue` / `role` / `fromVariant` / `scale`（bin 段） / `emit` / `enum` / `range` / `checks` / `digest`（对象） / `repeat` / `until` / `length` / `derive`（段级）/ `as` / `literal` / `key` / `width` / `rest` / `base` / `pattern` / `empty` **一律报错，不做兼容映射**。想表达什么用哪个键，见 SPEC「与 v2 的差异」对照表。
 
 > 容器格式（PCAP / MDF4 / BLF / PNG）、嵌套对象树、压缩加密不在 psproto 范围，由上层专门解析器处理。

@@ -212,7 +212,7 @@ public:
             if (!ic.isNull())
                 ic.paint(p, QRect(cardRight - iconZone + x, iconY, 16, 16));
         };
-        // 卡片按钮图标走主题读回接口 + Qt 渲染特例：直读 SVG 会带出浅色主题写死的灰（[W5]）。
+        // 卡片按钮图标走主题读回接口 + Qt 渲染特例：直读 SVG 会带出浅色主题写死的灰。
         const QIcon playIcon = workbench::renderThemeIcon({QStringLiteral("play"), std::nullopt});
         const QIcon pauseIcon = workbench::renderThemeIcon({QStringLiteral("pause"), std::nullopt});
         const QIcon settingsIcon = workbench::renderThemeIcon({QStringLiteral("settings"), std::nullopt});
@@ -361,7 +361,7 @@ public:
         m_filter->setClearButtonEnabled(true);
         m_filter->setObjectName(QStringLiteral("searchBox"));
         m_filter->setFixedHeight(30);
-        // 搜索框前置图标同样走主题读回接口：直读 SVG 在深色主题下几乎看不见（[W5]）。
+        // 搜索框前置图标同样走主题读回接口：直读 SVG 在深色主题下几乎看不见。
         const QIcon searchIcon = workbench::renderThemeIcon({QStringLiteral("search"), std::nullopt});
         if (!searchIcon.isNull())
             m_filter->addAction(searchIcon, QLineEdit::LeadingPosition);
@@ -388,7 +388,7 @@ public:
         m_empty->setObjectName(QStringLiteral("dataEmptyState"));
         auto *emptyLay = new QVBoxLayout(m_empty);
         // 标题与正文拆成两个 QLabel：单个 label 用 "\n" 换行时，布局按单行高度分配，
-        // 窄栏下两行会重叠、第三行被裁（见 issue [W6]）。上下加 stretch 实现居中，
+        // 窄栏下两行会重叠、第三行被裁。上下加 stretch 实现居中，
         // 正文随内容增高，避免被压扁。
         emptyLay->setContentsMargins(8, 8, 8, 8);
         emptyLay->setSpacing(8);

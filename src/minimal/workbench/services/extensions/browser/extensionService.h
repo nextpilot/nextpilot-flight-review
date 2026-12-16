@@ -41,7 +41,7 @@ public:
     QList<IExtensionDescription> getExtensions() const override;
 
     // 数据格式声明目录（仓内扩展点 contributes.datatypes 的汇总面；基准无对位物，
-    // 见 docs/design/vscode-alignment.md §3.1）：汇总所有登记的条目，
+    //）：汇总所有登记的条目，
     // 供宿主按后缀/首行发现"谁解析这种字节"。
     // 声明随 register/unregister 增量维护，无需 dataload 反查任何 toolbox。
     const DatatypesRegistry &datatypesRegistry() const override { return m_datatypesRegistry; }

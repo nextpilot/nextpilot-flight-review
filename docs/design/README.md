@@ -2,7 +2,7 @@
 
 这里放“为什么这样设计”，不放入门步骤。开发步骤见 [`../develop/`](../develop/README.md)。
 
-- [架构设计记录](architecture.md)：结构、机制、目录归属与决策记录；§11 是目录归属的人类权威。
+- [架构设计记录](architecture.md)：结构、机制、目录归属；目录归属以文中的分层一节为人类权威。
 - [数据层性能基线](data-layer-benchmark.md)：基准命令、指标、判据与回归锚点。
 - [VSCode 命名对位](vscode-alignment.md)：命名、服务契约与参考边界。
 - [Plot 恢复模型](plot-restore-model.md)：存档语义、恢复链和晚到绑定。

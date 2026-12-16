@@ -11,7 +11,7 @@
 // 与基准 `installVSIX`（common/extensionManagementCLI.ts:263）同一条路径——不是空壳，是基准
 // install 两条路径中本仓可落地的那条。
 //
-// 合法例外登记见 docs/design/vscode-alignment.md §3.1（本地 VSIX 承载 + 无 gallery）。
+// 合法例外登记见 （本地 VSIX 承载 + 无 gallery）。
 
 #include "platform/extensionManagement/common/abstractExtensionManagementService.h"
 #include "workbench/services/extensions/common/extensions.h"

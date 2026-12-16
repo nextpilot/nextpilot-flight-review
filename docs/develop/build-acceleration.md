@@ -367,7 +367,7 @@ cmake --preset default && cmake --build --preset default
 Windows/MSVC 下显式 `depend_mode = false`（正确性优先于命中速度），POSIX 保持 `true`；
 老机器上按旧模板生成的 conf 属模板产物，`write_conf` 会自动迁移，真手工定制仍保留。
 
-取证与处置（issue IL2K1T §⑤）：
+取证与处置：
 
 1. **先删 build-local 全量重建**——绝大多数情况到这一步即消失，别沿崩溃栈改代码。
 2. 需要在原陈旧目录上拿符号栈时，用 `tools/diag/relink-with-pdb.ps1` 对**同一批 .obj**

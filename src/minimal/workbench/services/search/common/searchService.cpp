@@ -81,7 +81,7 @@ QStringList collectFiles(const ISearchQuery &query, int limit)
 {
     // 收集全部候选后再按「路径深度升序 → 字典序」排序取前 limit，而不是在遍历中途按
     // limit 截断：QDirIterator 的深度优先顺序会让 build-* 等子目录先塞满配额，导致工作区
-    // 根目录的 CMakeLists.txt/README.md 等浅层文件进不了候选——实机对比 A7：Ctrl+P 搜
+    // 根目录的 CMakeLists.txt/README.md 等浅层文件进不了候选——实机对比：Ctrl+P 搜
     // "CMakeLists" 只见 build 下的 CMakeCache.txt/cmake_install.cmake，根目录 CMakeLists.txt 缺失。
     // 浅层优先对位 VSCode 快速打开的直觉（根文件比深层构建产物更可能是目标），且不改搜索排除规则。
     struct Candidate

@@ -272,7 +272,7 @@ Workbench::Workbench(const product::IProductConfiguration &spec, const QString &
     // 从 contentsRect 摆子件）。描边本体在 paintEvent。
     setContentsMargins(1, 1, 1, 1);
 
-    // 窗口标题来自产品 spec；工作台内不写死任何产品名（契约 §19/§20）。
+    // 窗口标题来自产品 spec；工作台内不写死任何产品名。
     setWindowTitle(m_spec.displayName);
     resize(1280, 800);
 
@@ -695,7 +695,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 注入点在 m_editorService 就位后（见下方 560 行附近的 set 段），此处先触碰单例完成装载。
     (void)HistoryService::instance();
 
-    // 工作台读回服务（裁定 52441633 §三 + 52442006 Step 4）：Ribbon 页组/视图声明
+    // 工作台读回服务：Ribbon 页组/视图声明
     // 经 workbench 接口；实现由装配层注册进服务容器。扩展主题 token 走 VSCode 原生
     // WorkbenchThemeService::registerExtensionTokens/Colors，不经工作台读回服务。
     // 尚未装配（build 前/冒烟极简装配）时保持 nullptr，各读回点退化为空。
@@ -993,13 +993,13 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 2.1) 主题管理（系统级 GUI 能力，生命周期归宿主）。
     //    WorkbenchThemeService 实现 IThemeService，只产出 token/色/palette 并发 themeChanged；
     //    SARibbon/ADS 选择器归 BrowserTitlebarPart/Layout，它们订阅后各自套用——守
-    //    ARCHITECTURE §7"绑定器是唯一知道 SARibbon/ADS 的地方"。
+    //    "绑定器是唯一知道 SARibbon/ADS 的地方"。
     if (services)
         m_serviceCollection->set(Extensions::ThemeService, static_cast<IThemeService *>(m_theme));
     QObject::connect(m_theme, &WorkbenchThemeService::themeChanged, this, [this](WorkbenchThemeService::Theme) {
         m_parts.ribbon->applyTheme(*m_theme);
         // 图标是按当时主题的 `foreground` 烘焙成位图的（Qt 侧特例，见 themeIconRenderer），
-        // 只换 QSS/palette 不会重着色，必须重建一次动作才能拿到新色（[W16]）。
+        // 只换 QSS/palette 不会重着色，必须重建一次动作才能拿到新色。
         // rebuild() 与装配尾部同一条幂等入口，先铲旧 category 再重建，不会累积。
         m_parts.ribbon->refresh();
         m_layout->applyDockTheme(*m_theme);
@@ -1386,7 +1386,7 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
         case Parts::Panel: {
             // VSCode 底部面板默认含 问题/输出/调试控制台 三个 tab（对位
             // builtinWorkbenchViewContributes 的三个内置 view；基准第四 tab Terminal 本仓
-            // 无终端实现，不造假 tab，差异登记 §3.1）。本仓 lazily 建：
+            // 无终端实现，不造假 tab，差异登记）。本仓 lazily 建：
             // 首次显示前把三个内置 view 都 openView 出来，否则面板只长出一个 tab，且
             // toggleBottomPanel 找不到 dock 时快捷键表现为"没反应"。下沉到服务实现，
             // 让 Action2 的 run 保持基准语义（accessor.get(layout).isVisible/setPartHidden）。
@@ -3547,10 +3547,10 @@ storage::IStorageService *Workbench::storage() const
 }
 
 namespace {
-// 运行态键名（每个名字都在 docs/design/vscode-alignment.md 有出处，铁律要求先补表再用）：
+// 运行态键名（每个名字都在  有出处，铁律要求先补表再用）：
 //   - `windowsState`：对位基准 windowsStateHandler.ts:72 的 `windowsState`（APPLICATION scope）
-//   - `layout.dockVersion` / `layout.adsLayout`：§3「无 VSCode 对位」，由 Layout 持有（ADS 豁免控件）
-//   - `titlebar.ribbonPage`：§3「无 VSCode 对位」，由 RibbonPart（对位 TitlebarPart）持有
+//   - `layout.dockVersion` / `layout.adsLayout`：「无 VSCode 对位」，由 Layout 持有（ADS 豁免控件）
+//   - `titlebar.ribbonPage`：「无 VSCode 对位」，由 RibbonPart（对位 TitlebarPart）持有
 // `workbench.` 前缀在基准里专属于 LayoutStateModel.STORAGE_PREFIX，本仓没有对应部件键，故不使用。
 const QString kWindowStateKey = QStringLiteral("windowsState");
 const QString kDockVersionKey = QStringLiteral("layout.dockVersion");

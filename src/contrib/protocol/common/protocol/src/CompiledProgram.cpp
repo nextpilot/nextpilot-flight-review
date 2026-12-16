@@ -479,7 +479,7 @@ struct Compiler
     }
 };
 
-// text 词法段编译（SPEC §7）：把候选定界符展开、字面量/重复/数值解释搬到段表，
+// text 词法段编译：把候选定界符展开、字面量/重复/数值解释搬到段表，
 // digest 的 from/to 端点在这里解析成段下标（-1 frame_start / -2 frame_end / -3 before:self）。
 // 段在"记录里有字符边界段"的上下文里，且声明了任何字符语义键（进制/定宽/校验/模式/变换/
 // 输出覆盖）→ 它就该按 token 解析，而不是按 type 宽度读字节。典型：NMEA 的 check 段
@@ -1189,7 +1189,7 @@ bool nextpilot::plotscope::protocol::compileProgram(const ProtocolDocument &doc,
             return c.fail("series.payload 引用了未知段");
     }
 
-    // 记录层形态由顶层 mode 决定（SPEC §2.1.1），不靠段特征推断。
+    // 记录层形态由顶层 mode 决定，不靠段特征推断。
     out.isText = (doc.mode == "text");
     // 有段用定界符切 token → 记录按"切分"解析（与是否称它为 text 无关）。
     for (const CompiledSeg &cs : out.segs)

@@ -163,7 +163,7 @@ int32_t ps_dataset_append_frame(PsDataset *ds, const char *table, const int64_t 
                                 const PsFrameColumn *columns, uint32_t column_count, char *err, uint32_t err_cap);
 /* 设置 live ring 字节预算；table 为 NULL 表示 Dataset 默认预算，bytes=0 取消 ring。 */
 int32_t ps_dataset_set_ring_budget(PsDataset *ds, const char *table, uint64_t bytes, char *err, uint32_t err_cap);
-/* ---- S4 对象列：payload 存内核池，跨 C ABI 只传不透明句柄（RFC D4，禁裸指针） ----
+/* ---- 对象列：payload 存内核池，跨 C ABI 只传不透明句柄（RFC D4，禁裸指针） ----
  * 句柄 = slot+1，slot 只增不复用；句柄生命周期绑定数据集，free 后失效，勿跨集持有。 */
 /* 写入 payload 返回句柄（>0），失败返回 0；type_tag 由调用方约定，内核只透传。 */
 uint64_t ps_dataset_blob_put(PsDataset *ds, const void *payload, uint32_t len, uint32_t type_tag, char *err,
@@ -258,7 +258,7 @@ int32_t ps_dataset_column_type(PsDataset *ds, const char *table, const char *col
 int32_t ps_dataset_column_raw(PsDataset *ds, const char *table, const char *column, const void **out_values,
                               uint64_t *out_count, uint32_t *out_type, const uint8_t **out_nulls);
 
-/* ---- S5 选择性列编码压缩 ---- */
+/* ---- 选择性列编码压缩 ---- */
 /* 对指定列开启压缩编码，按列显式选择；F64 绘图主通道不调用即保零拷贝。
  * codec 取 PsCodec；返回 0 成功，1 参数错误，2 表/列不存在，3 已编码，4 不适合该 codec。 */
 int32_t ps_dataset_column_encode(PsDataset *ds, const char *table, const char *column, uint32_t codec, char *err,
@@ -399,7 +399,7 @@ int32_t ps_cache_save_params(const char *path, const char *json, const char *sou
 int32_t ps_cache_load_params(const char *path, const char *source_sha256, char *out, uint32_t cap, char *err,
                              uint32_t err_cap);
 
-/* ---- S7 派生依赖图 IncrementalEngine（opaque handle）---- */
+/* ---- 派生依赖图 IncrementalEngine（opaque handle）---- */
 
 /* 不透明 DAG 句柄；用 ps_dag_create/free 管理，不跨边界传内部结构。 */
 typedef struct PsDag PsDag;

@@ -30,8 +30,8 @@ psproto 描述**字节流 / 文本流怎么变成通道**。它不管绘图、�
 | `maxsize`     |      | 单帧字节上限，默认 4096                                |
 | `term`        |      | 帧尾候选集（字符串或数组）；写了就硬校验               |
 | `terminator`  |      | `term` 的同义写法；两者同时出现时 `term` 优先          |
-| `blocks`      |      | 块定义表，见 §4                                        |
-| `derived`     |      | 派生量，见 §5                                          |
+| `blocks`      |      | 块定义表，见「`blocks`：字段组」                       |
+| `derived`     |      | 派生量，见「`derived`：顶层派生量」                    |
 | `series`      |      | 变体分发（`selector` + `variants`）                    |
 | `types`       |      | 类型别名：`type/unit/transform/expect` 的复用          |
 | `timestamp`   |      | 时间戳提取（`expr`/`unit`/`origin`/`raw`/`fallback`）  |
@@ -81,8 +81,8 @@ name / description / unit / output / type / count / transform / expect / on_mism
 四类取值，同一个键位：
 
 1. **内置类型**：`u8 i8 u16 i16 u32 i32 u64 i64 f32 f64 bool bcd char string str number num rest time`
-2. **`bit` / `rbit`**：位窗口，宽度与起始位写在 `count` 的 `"宽@偏移"` 形式（§3.3）
-3. **`blocks` 里的块名**：整体引用一个块（§4）
+2. **`bit` / `rbit`**：位窗口，宽度与起始位写在 `count` 的 `"宽@偏移"` 形式（见「位域：`bit` / `rbit`」）
+3. **`blocks` 里的块名**：整体引用一个块（见「`blocks`：字段组」）
 4. **`types` 里的别名**：复用别名的类型 / 单位 / 变换 / 约束
 
 ### 3.3 位域：`bit` / `rbit` + `count:"宽@偏移"`

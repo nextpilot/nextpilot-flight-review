@@ -137,7 +137,7 @@ TEST_CASE("quickinput.itemButton: 项内按钮点击触发 onDidTriggerItemButto
     CHECK(gotButtonLabel == QStringLiteral("Configure default editor"));
 }
 
-TEST_CASE("quickinput.pick: 一次性选择返回活动项（Promise→同步，dialogs §3.1 承载）")
+TEST_CASE("quickinput.pick: 一次性选择返回活动项（Promise→同步， 承载）")
 {
     (void)app();
     QuickInputController controller;

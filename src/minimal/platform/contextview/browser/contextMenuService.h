@@ -72,7 +72,7 @@ private:
 
 // 对位基准 ContextMenuHandler（contextMenuHandler.ts:26）：负责宿主/定位/渲染/blockMouse，
 // 不裁决业务。showContextMenu 用模态 exec 保证 delegate 在菜单存活期有效（对位基准
-// 事件回路；C++ 无 Promise，Promise→同步见 dialogs §3.1）。
+// 事件回路；C++ 无 Promise，Promise→同步）。
 class ContextMenuHandler final : public QObject
 {
     Q_OBJECT

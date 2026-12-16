@@ -17,7 +17,7 @@ class IConfigurationService;
 
 namespace nextpilot::plotscope::workbench::settings {
 
-// W53-G：设置页是 EditorPane（对位基准 SettingsEditor2 extends EditorPane，经
+// 设置页是 EditorPane（对位基准 SettingsEditor2 extends EditorPane，经
 // EditorPaneDescriptor.create 注册），不再走 CustomTextEditorProvider 注册面。
 // 保留 CustomTextEditorProvider 形态仅为复用 createEditor 工厂语义（代码复用，非注册面）。
 class SettingsEditor2 final : public nextpilot::plotscope::workbench::CustomTextEditorProvider,

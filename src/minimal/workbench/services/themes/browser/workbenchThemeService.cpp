@@ -46,7 +46,7 @@ const QString kFocusBorder = QStringLiteral("focusBorder");
 const QString kButtonFg = QStringLiteral("button.foreground");
 
 // QSS 模板：颜色一律写成 $(token) 占位符，渲染时由 mapStyleSheet 替换。
-// 遵守根 AGENTS §12.2：不给 QWidget 通配背景，只给顶层容器与明确命名的面板；
+// 遵守根 ：不给 QWidget 通配背景，只给顶层容器与明确命名的面板；
 // 子控件默认透明，避免 QLabel 在 dock 选中行上盖出色块。
 const QString kGlobalQss = QStringLiteral(R"(
 QMainWindow, QDialog {
@@ -95,7 +95,7 @@ QPushButton:checked, QPushButton:pressed {
 }
 /* 列表/树/表格不吃自己的底色：基准里这些视图是透明的，底色由所在 part
    （sideBar.background / panel.background）透出来，写死 input.background
-   反而比所在区域亮一档、看着像另一块面板（[W5]）。 */
+   反而比所在区域亮一档、看着像另一块面板。 */
 QTreeWidget, QTreeView, QTableView, QListView {
     background: transparent;
     color: $(foreground);
@@ -177,7 +177,7 @@ WorkbenchThemeService::Theme WorkbenchThemeService::load() const
 {
     // 产品决策（偏离 VSCode 1.148.0 Dark Modern 深色首屏）：本产品以绘图为主而非写代码，
     // 浅色底更利于图形/曲线辨识，故无用户配置时默认 light。如实标注为对基准的有意偏离，
-    // 不包装成 1:1 对齐（对齐口径见 docs/design/vscode-alignment.md §7.1）。
+    // 不包装成 1:1 对齐（对齐口径）。
     // 已有配置仍按用户选择读取，不覆盖（尊重 user settings）。
     const QString name = m_settings.value(QString::fromLatin1(kThemeKey), QStringLiteral("light")).toString();
     return name == QStringLiteral("light") ? theme::ColorScheme::LIGHT : theme::ColorScheme::DARK;

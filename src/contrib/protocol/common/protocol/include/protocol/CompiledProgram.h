@@ -9,7 +9,7 @@
 
 namespace nextpilot::plotscope::protocol {
 
-// psproto 的编译层（S2 后半）。
+// psproto 的编译层。
 //
 // 目的：模板只在启动时解析/校验一次，之后每帧解码走「段表 + 表达式字节码」，
 // 不再逐帧递归遍历 Expr 的 shared_ptr 树，也不再按名字查 map。
@@ -136,7 +136,7 @@ struct CompiledSeg
     // 输出形态（编译期定死，热路径只做一次 int 判断）
     int emitMode = 0; // 0=channel 1=aux 2=none
 
-    // 位域（SPEC §6）：段不推进字节游标，只对容器字节区间取一个位窗口。
+    // 位域：段不推进字节游标，只对容器字节区间取一个位窗口。
     bool hasBit = false;
     int32_t bitBaseSlot = -1; // -1 = 相对帧起点
     int64_t bitOffset = 0;    // 位偏移
@@ -150,7 +150,7 @@ struct CompiledSeg
 
     bool isText = false;
 
-    // ---- text 词法（SPEC §7）：段边界来自字面量/定界符，不是字节宽度 ----
+    // ---- text 词法：段边界来自字面量/定界符，不是字节宽度 ----
     bool isTextSeg = false;
     // text：扩展 scanf 格式（已把 type 简写折成转换符）；count 是整条格式的重复次数
     std::string textFormat;

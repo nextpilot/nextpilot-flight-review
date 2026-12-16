@@ -6,7 +6,7 @@ namespace nextpilot::plotscope::fastplot {
 
 // A/B 双游标测量（对齐老 PlottingCanvas：区间带 + ΔX 徽标 + A/B 直角三角 +
 // 逐曲线 Δy/k 读数框）。MATLAB 无原生对应，PJ4 也未拆——但它在 Axes 里是
-// 独立的状态域（ enabled/a/b/rows/triangle），按 Overlay 模式拆出。
+// 独立的状态域（enabled/a/b/rows/triangle），按 Overlay 模式拆出。
 class ABMeasureOverlay : public Overlay
 {
 public:

@@ -89,7 +89,7 @@ private:
 
 // 静态自注册 TU：对位 VSCode 模块副作用导入。构造函数 noexcept + factory 用
 // make_unique(...).release()——满足 LLVM 23 bugprone-throwing-static-initialization
-// 与 bugprone-unhandled-exception-at-new（见 AGENTS.md §7）。
+// 与 bugprone-unhandled-exception-at-new。
 struct McpRegistrar
 {
     McpRegistrar() noexcept

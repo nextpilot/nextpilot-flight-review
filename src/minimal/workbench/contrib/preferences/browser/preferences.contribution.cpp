@@ -450,7 +450,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
     m_declarations = declarations;
     m_editorResolver = editorResolver;
 
-    // W53-G：设置页走 EditorPane 注册面（对位基准 registerEditorPane(EditorPaneDescriptor.create(...))），
+    // 设置页走 EditorPane 注册面（对位基准 registerEditorPane(EditorPaneDescriptor.create(...))），
     // 不再 registerEditor 到 CustomTextEditorProvider 表——两张表分开（editorPaneIdentity 验收点）。
     m_provider = std::make_unique<SettingsEditor2>(*m_configuration);
     SettingsEditor2 *pane = static_cast<SettingsEditor2 *>(m_provider.get());
@@ -481,7 +481,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
     // 对位基准设置命令族：openSettings/openSettings2/openSettingsJson/openApplicationSettingsJson/
     // openGlobalSettings/openWorkspaceSettings/openWorkspaceSettingsFile/openRawDefaultSettings 全部
     // 显式贡献到 MenuId.CommandPalette（基准 preferences.contribution.ts:260-406）。
-    // 豁免（§③）：remote/folder/accessibility/natural-language/sync 本产品无承载，不注册。
+    // 豁免：remote/folder/accessibility/natural-language/sync 本产品无承载，不注册。
     const QStringList settingCommands = {
         SettingsCommands::openSettings(),
         SettingsCommands::openSettings2(),

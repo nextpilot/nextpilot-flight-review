@@ -304,11 +304,11 @@ bool ContextMenuHandler::showContextMenu(const IContextMenuDelegate &delegate)
         qApp->installEventFilter(m_view);
 
     // 对位基准 showContextView(...) + onHide(didCancel) 事件回路。
-    // C++ 承载（Promise→同步，dialogs §3.1 已登记）：模态 exec 保证 delegate 在菜单存活期有效，
+    // C++ 承载（Promise→同步， 已登记）：模态 exec 保证 delegate 在菜单存活期有效，
     // 关闭后同步回调 delegate.onHide(didCancel)——否则栈 delegate 在非模态返回后即悬垂。
     m_view->showAt(delegate.getAnchor());
     // 事件回路：blockMouse/Esc/QAction 触发 → close → closed() → quit。
-    // 对位基准 ContextView 的事件驱动 hide（C++ 承载 Promise→同步，dialogs §3.1）。
+    // 对位基准 ContextView 的事件驱动 hide（C++ 承载 Promise→同步）。
     QEventLoop loop;
     connect(m_view, &ContextViewWidget::closed, &loop, &QEventLoop::quit);
     loop.exec();
