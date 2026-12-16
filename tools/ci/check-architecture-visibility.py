@@ -22,6 +22,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NoReturn
 
 try:
     import tomllib
@@ -120,10 +121,19 @@ ANGLE_INDEX: dict[str, list[Path]] = {}
 
 
 # load() 之后由 main() 赋值的当前配置。
-GUARD: Guard | None = None
+# 运行时全局 guard（load_contract 里赋值；mypy 面以 _GUARD 占位承载）。
+_GUARD: Guard | None = None
 
 
-def die(message: str) -> None:
+def guard() -> Guard:
+    """当前契约 guard（load_contract 之后调用；未加载即契约错误）。"""
+    if _GUARD is None:
+        die("guard 未加载（load_contract 未调用）")
+    assert _GUARD is not None
+    return _GUARD
+
+
+def die(message: str) -> NoReturn:
     print(f"契约错误: {message}", file=sys.stderr)
     raise SystemExit(2)
 
@@ -155,13 +165,16 @@ def rel(path: Path, root: Path) -> str:
 
 def as_patterns(value: object, where: str, allow_empty: bool = False) -> tuple[str, ...]:
     """from / to / except 都接受字符串或字符串数组。"""
+    items: list[str]
     if isinstance(value, str):
-        value = [value]
-    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+        items = [value]
+    elif isinstance(value, list) and all(isinstance(item, str) and item for item in value):
+        items = value
+    else:
         die(f"{where} 必须是非空 glob 字符串，或 glob 字符串数组")
-    if not value and not allow_empty:
+    if not items and not allow_empty:
         die(f"{where} 不能为空")
-    return tuple(value)
+    return tuple(items)
 
 
 def collect_vars(raw: dict) -> dict[str, tuple[str, ...]]:
@@ -311,6 +324,7 @@ def load(path: Path, root: Path) -> Contract:
     for name, value in (("source_suffixes", suffixes), ("header_suffixes", headers)):
         if not isinstance(value, list) or not value or any(not isinstance(i, str) or not i for i in value):
             die(f"[guard].{name} 必须是非空字符串数组")
+    assert isinstance(suffixes, list) and isinstance(headers, list)
     angle_roots = guard_raw.get("angle_roots", [])
     if not isinstance(angle_roots, list) or any(not isinstance(i, str) or not i for i in angle_roots):
         die("[guard].angle_roots 必须是字符串数组（尖括号 include 的解析范围）")
@@ -341,11 +355,11 @@ def build_index(root: Path) -> tuple[dict[str, list[Path]], list[Path]]:
     index: dict[str, list[Path]] = {}
     angle: dict[str, list[Path]] = {}
     sources: list[Path] = []
-    roots = tuple(f"{item}/" for item in GUARD.angle_roots)
+    roots = tuple(f"{item}/" for item in guard().angle_roots)
     for path in list_files(root):
-        if path.suffix not in GUARD.source_suffixes:
+        if path.suffix not in guard().source_suffixes:
             continue
-        if path.suffix in GUARD.header_suffixes:
+        if path.suffix in guard().header_suffixes:
             index.setdefault(path.name, []).append(path)
             if roots and rel(path, root).startswith(roots):
                 angle.setdefault(path.name, []).append(path)
@@ -390,6 +404,8 @@ def explain(target: str, contract: Contract, root: Path) -> int:
         if state != "resolved":
             print(f"  {src_text}:{no}  {match.group(2)} → {state}")
             continue
+        if dst is None:
+            continue
         ok, why, _ = decide(src_text, rel(dst, root), contract)
         verdict = "放行" if ok else "拒绝"
         print(f"  {src_text}:{no}  {match.group(2)} → {rel(dst, root)}：{verdict}{('，' + why) if why else ''}")
@@ -413,6 +429,8 @@ def unused_report(contract: Contract, root: Path) -> int:
                 continue
             target, state = resolve(match.group(2), source, index, contract, root, angle=match.group(1) == "<")
             if state != "resolved":
+                continue
+            if target is None:
                 continue
             dst_text = rel(target, root)
             for ri, rule in enumerate(contract.rules):
@@ -508,7 +526,7 @@ def list_files(root: Path) -> list[Path]:
     for extra in ((), ("-o", "--exclude-standard")):
         try:
             raw = subprocess.run(
-                ["git", "ls-files", *extra, "-z", "--", GUARD.source_root],
+                ["git", "ls-files", *extra, "-z", "--", guard().source_root],
                 cwd=root,
                 capture_output=True,
                 text=True,
@@ -537,7 +555,7 @@ def changed_paths(root: Path) -> set[Path] | None:
         if " -> " in text:
             text = text.split(" -> ", 1)[1]
         path = (root / text).resolve()
-        if path.suffix in GUARD.source_suffixes and path.is_file():
+        if path.suffix in guard().source_suffixes and path.is_file():
             paths.add(path)
     return paths
 
@@ -560,8 +578,8 @@ def fingerprint(root: Path, contract_path: Path) -> str:
         if item.is_file():
             digest.update(item.name.encode())
             digest.update(item.read_bytes())
-    for path in sorted((root / GUARD.source_root).rglob("*")):
-        if not path.is_file() or path.suffix not in GUARD.source_suffixes:
+    for path in sorted((root / guard().source_root).rglob("*")):
+        if not path.is_file() or path.suffix not in guard().source_suffixes:
             continue
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if INCLUDE_RE.search(line):
@@ -611,7 +629,7 @@ def resolve(
         # 其余按系统头处理，避免 vendored 的 <assert.h> 被认成我们自己 src 下的同名头。
         index = ANGLE_INDEX
     else:
-        for candidate in (root / header, source.parent / header, root / GUARD.source_root / header):
+        for candidate in (root / header, source.parent / header, root / guard().source_root / header):
             if candidate.is_file():
                 return candidate, "resolved"
     if "/" in header:
@@ -656,8 +674,8 @@ def main() -> int:
     root = args.root.resolve()
 
     contract = load(CONTRACT, root)
-    global GUARD
-    GUARD = contract.guard
+    global _GUARD
+    _GUARD = contract.guard
     cache_path: Path = args.cache or (root / "build" / "architecture-visibility.cache")
     digest = None
     if args.all and not args.no_cache:
@@ -702,6 +720,8 @@ def main() -> int:
                 continue
             if state == "ambiguous":
                 fails.append(f"{src_text}:{no}: include 歧义 {match.group(2)}（多处同名头，写全路径）")
+                continue
+            if target is None:
                 continue
             resolved += 1
             ok, why, _ = decide(src_text, rel(target, root), contract)
