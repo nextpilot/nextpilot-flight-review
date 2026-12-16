@@ -13,7 +13,10 @@
 
 namespace nextpilot::plotscope::foundation {
 
-// 对位基准 URI 类（uri.ts:102）：不可变值语义，各段只读。
+// 对位基准 uri.ts:102 URI 类（uri.ts:426 的 UriComponents 定义在类后，故先前置声明）。
+// 不可变值语义，各段只读。
+struct UriComponents;
+
 class URI
 {
 public:
@@ -93,6 +96,16 @@ public:
         return out;
     }
 
+    // 对位基准 uri.ts:341 URI.from(components, strict?)。
+    static URI from(const UriComponents &components, bool strict = false);
+
+    // 对位基准 uri.ts:390 URI.toJSON()：URI 自身就是 UriComponents 形态。
+    UriComponents toJSON() const;
+
+    // 对位基准 uri.ts:404 URI.revive(data)：已是 URI 原样返回，UriComponents 走 from。
+    static URI revive(const URI &data) { return data; }
+    static URI revive(const UriComponents &data) { return from(data); }
+
     bool operator==(const URI &other) const
     {
         return m_scheme == other.m_scheme && m_authority == other.m_authority && m_path == other.m_path &&
@@ -116,11 +129,31 @@ struct UriComponents
     std::optional<QString> path;
     std::optional<QString> query;
     std::optional<QString> fragment;
+
+    // 段结构逐字段等值（uriIpc 判定“变换结果是否与原值同一”用；C++ 值语义下的引用同一性替代）。
+    bool operator==(const UriComponents &other) const
+    {
+        return scheme == other.scheme && authority == other.authority && path == other.path && query == other.query &&
+               fragment == other.fragment;
+    }
+    bool operator!=(const UriComponents &other) const { return !(*this == other); }
 };
 
 // 对位基准 uri.ts:434 isUriComponents(thing)：scheme 必为 string，其余段为 string 或未给。
 // C++ 无 unknown 运行时类型探测：按 UriComponents 形态构造即成立，故对合法值恒真。
 inline bool isUriComponents(const UriComponents &) { return true; }
+
+// 对位基准 uri.ts:341 URI.from(components, strict?)。
+// 载体差异：基准 strict 走 `_strict` 的 scheme 校验与 `_referenceResolution`，本仓 URI 构造不做
+// 路径引用解析也不校验 scheme，故 strict 形参保留但不参与计算。
+inline URI URI::from(const UriComponents &components, bool /*strict*/)
+{
+    return URI(components.scheme, components.authority.value_or(QString()), components.path.value_or(QString()),
+               components.query.value_or(QString()), components.fragment.value_or(QString()));
+}
+
+// 对位基准 uri.ts:390 URI.toJSON()：基准直接 `return this`（URI 实现 UriComponents 形态）。
+inline UriComponents URI::toJSON() const { return UriComponents{scheme(), authority(), path(), query(), fragment()}; }
 
 // 对位基准 uri.ts:636 uriToFsPath(uri, keepDriveLetterCasing)：
 // UNC 路径拼 `//authority/path`；盘符路径按需保留大小写；Windows 上把 `/` 换成 `\`。

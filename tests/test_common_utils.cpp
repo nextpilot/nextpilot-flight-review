@@ -15,7 +15,12 @@
 #include "base/common/errorMessage.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
+#include "base/common/codiconsUtil.h"
 #include "base/common/iconLabels.h"
+#include "base/common/types.h"
+#include "base/common/uri.h"
+#include "base/common/uriIpc.h"
+#include "base/common/uriTransformer.h"
 #include "base/common/idGenerator.h"
 #include "base/common/ime.h"
 #include "base/common/iterator.h"
@@ -62,6 +67,13 @@
 
 using namespace nextpilot::plotscope::base;
 using nextpilot::plotscope::foundation::BugIndicatingError;
+using nextpilot::plotscope::foundation::createURITransformer;
+using nextpilot::plotscope::foundation::transformAndReviveIncomingURIs;
+using nextpilot::plotscope::foundation::transformIncomingURIs;
+using nextpilot::plotscope::foundation::transformOutgoingURIs;
+using nextpilot::plotscope::foundation::URI;
+using nextpilot::plotscope::foundation::UriComponents;
+using nextpilot::plotscope::foundation::URITransformer;
 using nextpilot::plotscope::foundation::platform::IProcessEnvironment;
 
 TEST_SUITE("common_utils")
@@ -1137,5 +1149,105 @@ TEST_SUITE("common_utils")
         const auto plainMatched = matchesFuzzyIconAware(QStringLiteral("xyz"), plain);
         REQUIRE(plainMatched.has_value());
         CHECK(plainMatched->front().start == 0);
+    }
+
+    TEST_CASE("types：值域判定 / 断言工具 / 键存在性")
+    {
+        CHECK(isString(QVariant(QStringLiteral("x"))));
+        CHECK_FALSE(isString(QVariant(1)));
+        CHECK(isNumber(QVariant(1.5)));
+        CHECK_FALSE(isNumber(QVariant(qQNaN())));
+        CHECK_FALSE(isNumber(QVariant(QStringLiteral("1"))));
+        CHECK(isBoolean(QVariant(true)));
+        CHECK_FALSE(isBoolean(QVariant(1)));
+
+        CHECK(isStringArray(QVariant(QStringList{QStringLiteral("a"), QStringLiteral("b")})));
+        CHECK_FALSE(isStringArray(QVariant(QVariantList{QVariant(1)})));
+
+        CHECK(isObject(QVariant(QVariantMap{})));
+        CHECK_FALSE(isObject(QVariant(QVariantList{})));
+        CHECK(isEmptyObject(QVariant(QVariantMap{})));
+        CHECK_FALSE(isEmptyObject(QVariant(QVariantMap{{QStringLiteral("a"), 1}})));
+
+        CHECK(isUndefined(QVariant()));
+        CHECK(isUndefinedOrNull(QVariant::fromValue(nullptr)));
+        CHECK_FALSE(isUndefinedOrNull(QVariant(0)));
+        CHECK(isDefined(QVariant(0)));
+
+        CHECK_THROWS_AS(assertType(false), std::runtime_error);
+        CHECK_THROWS_AS(assertType(false, QStringLiteral("number")), std::runtime_error);
+        CHECK_NOTHROW(assertType(true));
+
+        CHECK(assertReturnsDefined(QVariant(3)).toInt() == 3);
+        CHECK_THROWS_AS(assertReturnsDefined(QVariant()), std::runtime_error);
+        CHECK_THROWS_AS(assertDefined(QVariant::fromValue(nullptr), QStringLiteral("must be defined")),
+                        std::runtime_error);
+        CHECK(assertReturnsAllDefined({QVariant(1), QVariant(2)}).size() == 2);
+        CHECK_THROWS_AS(assertReturnsAllDefined({QVariant(1), QVariant()}), std::runtime_error);
+
+        CHECK(isOneOf(QStringLiteral("a"), std::vector<QString>{QStringLiteral("a"), QStringLiteral("b")}));
+        CHECK_FALSE(isOneOf(QStringLiteral("c"), std::vector<QString>{QStringLiteral("a")}));
+
+        CHECK(upcast<QString>(QStringLiteral("x")) == QStringLiteral("x"));
+        typeCheck<QString>(QStringLiteral("x"));
+
+        CHECK(hasKey(QVariantMap{{QStringLiteral("a"), 1}, {QStringLiteral("b"), 2}},
+                     QVariantMap{{QStringLiteral("a"), true}}));
+        CHECK_FALSE(hasKey(QVariantMap{{QStringLiteral("a"), 1}}, QVariantMap{{QStringLiteral("z"), true}}));
+    }
+
+    TEST_CASE("codiconsUtil：图标字符登记与未知引用")
+    {
+        const ThemeIcon icon = registerIcon(QStringLiteral("test-bolt"), QVariant(0xe900));
+        CHECK(icon.id == QStringLiteral("test-bolt"));
+        CHECK(getCodiconFontCharacters().at(QStringLiteral("test-bolt")) == 0xe900);
+
+        const ThemeIcon alias = registerIcon(QStringLiteral("test-bolt-alias"), QVariant(QStringLiteral("test-bolt")));
+        CHECK(alias.id == QStringLiteral("test-bolt-alias"));
+        CHECK(getCodiconFontCharacters().at(QStringLiteral("test-bolt-alias")) == 0xe900);
+
+        CHECK_THROWS_AS(registerIcon(QStringLiteral("test-missing"), QVariant(QStringLiteral("nope"))),
+                        std::runtime_error);
+    }
+
+    TEST_CASE("uri：from / toJSON / revive 与 uriTransformer 远程本地互转")
+    {
+        const UriComponents components{QStringLiteral("file"), std::nullopt, QStringLiteral("/tmp/a.txt"), std::nullopt,
+                                       std::nullopt};
+        const URI uri = URI::from(components);
+        CHECK(uri.toString() == QStringLiteral("file:/tmp/a.txt"));
+        CHECK(uri.toJSON().scheme == components.scheme);
+        CHECK(uri.toJSON().path == components.path);
+        CHECK(URI::revive(uri) == uri);
+        CHECK(URI::revive(components) == uri);
+
+        URITransformer transformer = createURITransformer(QStringLiteral("ssh-remote+box"));
+        CHECK(transformer.transformOutgoingScheme(QStringLiteral("file")) == QStringLiteral("vscode-remote"));
+        CHECK(transformer.transformOutgoingScheme(QStringLiteral("vscode-local")) == QStringLiteral("file"));
+        CHECK(transformer.transformOutgoingScheme(QStringLiteral("http")) == QStringLiteral("http"));
+
+        const UriComponents outgoing = transformer.transformOutgoing(components);
+        CHECK(outgoing.scheme == QStringLiteral("vscode-remote"));
+        CHECK(outgoing.authority.value_or(QString()) == QStringLiteral("ssh-remote+box"));
+
+        const UriComponents incoming = transformer.transformIncoming(outgoing);
+        CHECK(incoming.scheme == QStringLiteral("file"));
+
+        // URI.revive 形态：$mid 标记 map 的深遍历变换
+        QVariantMap payload{{QStringLiteral("$mid"), static_cast<int>(MarshalledId::Uri)},
+                            {QStringLiteral("scheme"), QStringLiteral("file")},
+                            {QStringLiteral("path"), QStringLiteral("/tmp/a.txt")}};
+        const QVariant transformed = transformOutgoingURIs(payload, transformer);
+        const QVariantMap transformedMap = transformed.toMap();
+        CHECK(transformedMap.value(QStringLiteral("scheme")).toString() == QStringLiteral("vscode-remote"));
+        CHECK(transformedMap.value(QStringLiteral("authority")).toString() == QStringLiteral("ssh-remote+box"));
+
+        const QVariant revived = transformAndReviveIncomingURIs(transformed, transformer);
+        CHECK(revived.toMap().value(QStringLiteral("$mid")).toInt() == static_cast<int>(MarshalledId::Uri));
+        CHECK(revived.toMap().value(QStringLiteral("scheme")).toString() == QStringLiteral("file"));
+
+        // 无 URI 的载荷原样返回
+        const QVariant plain = QVariant(QStringLiteral("plain"));
+        CHECK(transformIncomingURIs(plain, transformer).toString() == QStringLiteral("plain"));
     }
 }
