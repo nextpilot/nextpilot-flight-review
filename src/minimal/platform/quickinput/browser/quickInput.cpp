@@ -178,8 +178,11 @@ std::vector<QuickPickInput> QuickPick::visibleItems() const
             matchesQuickPickItem(item, filterText, m_matchOnLabel, m_matchOnDescription, m_matchOnDetail))
             result.push_back(entry);
     }
-    if (m_sortByLabel)
+    if (m_sortByLabel && !filterText.isEmpty())
     {
+        // 对位基准 quickInputList.ts:803-808 sorter.compare：!sortByLabel ||
+        // !lastQueryString → return 0——空查询串不排序（pick 场景保持 items 原序，
+        // 活动项 = 第一个可见项）。
         // separator 是分组边界：只在相邻两个 separator 之间的连续项里按 label 排序。
         auto begin = result.begin();
         while (begin != result.end())

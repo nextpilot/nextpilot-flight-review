@@ -62,8 +62,10 @@ TEST_CASE("quickinput.contract: createQuickPick 返回可 show/hide 的 QuickPic
 TEST_CASE("quickinput.filtersItems: 大小写不敏感 + matchOnDescription")
 {
     (void)app();
-    // 过滤谓词可独立验证（对位基准 QuickPick 默认 filterValue）。
-    const IQuickPickItem data = makeItem(QStringLiteral("data"), QStringLiteral("数据文件"), QStringLiteral("csv"));
+    // 过滤谓词可独立验证（对位基准 QuickPick 默认 filterValue；基准 quickInputList.
+    // filter 只匹配 saneLabel/saneDescription/saneDetail，id 不参与——bffd63b4 归位基准
+    // 后测试数据同步：label 承载 "data"、description 承载 "csv"）。
+    const IQuickPickItem data = makeItem(QStringLiteral("item"), QStringLiteral("data"), QStringLiteral("csv"));
     CHECK(matchesQuickPickItem(data, QStringLiteral("dat"), true, false, false));
     CHECK(matchesQuickPickItem(data, QStringLiteral("DAT"), true, false, false));
     CHECK_FALSE(matchesQuickPickItem(data, QStringLiteral("csv"), true, false, false)); // 默认不匹配 description
@@ -77,7 +79,7 @@ TEST_CASE("quickinput.filtersItems: 大小写不敏感 + matchOnDescription")
     pick.setItems({data, sep, makeItem(QStringLiteral("text"), QStringLiteral("文本编辑器"))});
     CHECK(pick.visibleItems().size() == 3); // separator 恒显示
     pick.setValue(QStringLiteral("DAT"));
-    CHECK(pick.visibleItems().size() == 2); // 数据文件 + separator
+    CHECK(pick.visibleItems().size() == 2); // data 项（label 命中）+ separator
 }
 
 TEST_CASE("quickinput.acceptAndHide: Enter→onDidAccept 1 次；Esc→只 onDidHide")
