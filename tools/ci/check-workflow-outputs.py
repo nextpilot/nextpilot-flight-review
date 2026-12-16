@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, context, matches
+from check_runtime import add_common_args, context, select
 
 STAGES = ("push", "ci")
 
@@ -124,7 +124,7 @@ def main() -> int:
     parser.add_argument("targets", nargs="*", default=(), help="workflow 文件或目录")
     args = parser.parse_args()
     ctx = context(args)
-    targets_arg = args.targets or ctx.dirs or (".github/workflows",)
+    targets_arg = args.targets or (".github/workflows",)
 
     targets: list[Path] = []
     for a in targets_arg:
@@ -149,7 +149,10 @@ def main() -> int:
         except ValueError:
             return path.resolve().as_posix()
 
-    targets = [t for t in targets if matches(rel_to_root(t), ctx)]
+    # 位置参数点了名就按点名的查；没点名才由选面决定范围（未显式给 --scope 时按全仓）。
+    if not args.targets:
+        candidates = set(select(ctx, "*.yml", "*.yaml", fallback_all=True))
+        targets = [t for t in targets if rel_to_root(t) in candidates]
 
     if not targets:
         print("[outputs] 没有可检查的 workflow 文件", file=sys.stderr)

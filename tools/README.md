@@ -38,7 +38,7 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ### tools/ci/check-format.py
 
-统一格式化入口。`--scope` 是 **git diff 参数串，原样透传**（`HEAD`、`HEAD~1`、`main...HEAD`、`HEAD^ HEAD`、`--cached` 等），不另造语法；不写则按 stage 自动填默认。`--action check|write` 选只校验或回写；`--check [BASE]`（构造 `<base>...HEAD`）与 `--all`（全量 md+py）保留为兼容入口，`--only md|py|cpp` 只跑一类。commit 阶段默认 `--cached + write`，push / ci 阶段默认三点增量 + check。
+统一格式化入口。`--scope` 是选择面（`staged` / `unstaged` / `untracked` / `tracked` / `worktree` / `all` / 路径或通配 / `<base>...HEAD`），不写则按 stage 填默认。`--action check|write` 选只校验或回写；`--only md|py|cpp` 只跑一类。commit 阶段默认 `staged + write`，push / ci 阶段默认三点增量 + check。C/C++ 走 `git-clang-format` 的行级校验，选面没有基线时退化为整文件校验。
 
 ### tools/ci/preflightcheck.py
 
@@ -51,7 +51,7 @@ STAGES = ("push", "ci")                                      # 只在这些阶�
 STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 ```
 
-`STAGES` 是 dict 时，value 是 `check` 或 `write`；调度器按当前阶段把 `--stage` / `--action` 传给检查器。不写 `--scope` 时按 stage 自动填默认：develop=`HEAD`、commit=`--cached`、push/ci=`<base>...HEAD`；`--scope` 是 git diff 参数串原样透传，push/ci 必须是增量。
+`STAGES` 是 dict 时，value 是 `check` 或 `write`；调度器按当前阶段把 `--stage` / `--action` 传给检查器。不写 `--scope` 时按 stage 填默认：develop=`worktree`、commit=`staged`、push/ci=`<base>...HEAD`；显式给 `--scope` 即覆盖默认。
 
 `python tools/ci/preflightcheck.py --list` 会打印各阶段实际执行的检查器；动作不是默认 `check` 的会标出来：
 
@@ -70,18 +70,19 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 ### 门禁
 
 - `.github/scripts/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
-- `ci/check_runtime.py`：检查器公共运行时：导入即 bootstrap `PS_*` 环境；提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、`Context`、`git`、`changed` 与 `matches`，退出码 0 / 1 / 2
+- `ci/check_runtime.py`：检查器公共运行时：导入即 bootstrap `PS_*` 环境；提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2
 - `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
 - `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `check_runtime.bootstrap()` 判定
 - `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-build.py`：ci 阶段 Release / Debug configure、build、ctest
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
-- `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 读 diff，白名单 `bulk-reformat-allowlist.txt`
+- `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 的 diff 读改动行（非 diff 选面无语义，直接说明跳过），白名单 `bulk-reformat-allowlist.txt`
 - `ci/check-clang-tidy.py`：ci 阶段 clang-tidy 增量配置、逐文件执行与新增行门禁
-- `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <lib>` 或 `--all`，`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
+- `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <库名>|all`（默认 all），`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
 - `ci/check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `ci/check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `.github/scripts/toolchain-ver.cjs actionlint` 读，本地用 `setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
+- `prettier`：markdown/json 格式化；版本同样只在 `toolchain.json` 的 `toolchains.prettier`，CI 用 `toolchain-ver.cjs prettier` 读，本地 `setup.py install prettier` 装进 `toolchain/prettier` 并挂 `bin/prettier`——`check-format.py` 命中它就不再走 `npx --yes`（省掉每次 npm 解析与冷启动下包）
 - `ci/check-licenses.py`：第三方许可台账校验（表里列的文本存在、无未登记文本、随包拷贝没漏、vendor 许可副本没漂）
 - `.github/workflows/lint.yml` / `tidy.yml`：lint 在所有分支跑秒级检查；tidy 按 C++ 路径触发（`paths` 只能配在 workflow 上，所以单列）
 

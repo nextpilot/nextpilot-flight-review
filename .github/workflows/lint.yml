@@ -157,7 +157,6 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     env:
-      PRETTIER_VERSION: 3.10.1
       MARKDOWNLINT_VERSION: 0.19.1
     steps:
       - uses: actions/checkout@v5
@@ -180,12 +179,16 @@ jobs:
       - name: prettier --check (changed markdown)
         run: |
           set -euo pipefail
+          # 版本只在 toolchain.json 的 toolchains.prettier.require：本地 setup 装同一版，
+          # 这里读同一份，避免两处钉版本互相漂。
+          PV="$(node .github/scripts/toolchain-ver.cjs prettier)"
+          echo "prettier@$PV"
           B="${{ steps.base.outputs.base }}"
           mapfile -t FILES < <(git -c core.quotePath=false diff --name-only --diff-filter=d \
             "$B...HEAD" -- '*.md' | grep -v '^src/3rdparty/' || true)
           if [ "${#FILES[@]}" -eq 0 ]; then echo "no markdown changes"; exit 0; fi
           printf '%s\n' "${FILES[@]}"
-          npx --yes "prettier@${PRETTIER_VERSION}" --check --end-of-line auto -- "${FILES[@]}"
+          npx --yes "prettier@${PV}" --check --end-of-line auto -- "${FILES[@]}"
 
       - name: markdownlint (changed markdown)
         run: |
@@ -219,7 +222,7 @@ jobs:
           fetch-depth: 0
 
       - name: 目录可见性 + 业务登记面（全量）
-        run: python3 tools/ci/check-architecture-visibility.py --all --no-cache
+        run: python3 tools/ci/check-architecture-visibility.py --scope all --no-cache
 
       - name: Resolve base
         id: base

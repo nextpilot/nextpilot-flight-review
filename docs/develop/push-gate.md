@@ -23,19 +23,22 @@ python3 tools/ci/preflightcheck.py --stage ci       # 全量：加构建 + ctest
 
 Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
-`--stage` 只接受 `develop` / `commit` / `push` / `ci`：不写 `--scope` 时按 stage 自动填充默认值——`develop`=`HEAD`（工作区）、`commit`=`--cached`（强制写盘）、`push` / `ci`=`<base>...HEAD`（三点增量，base 取 upstream / CI 环境变量）。
+`--stage` 只接受 `develop` / `commit` / `push` / `ci`。`--scope` 是**选择面**，不写就按 stage 取默认——`develop`=`worktree`（整个工作区）、`commit`=`staged`（暂存区，强制写盘）、`push` / `ci`=`<base>...HEAD`（三点增量，base 取 upstream / CI 环境变量）。
 
-`--scope` 的值是 **git diff 参数串，原样透传给 git diff**，不另造语法。常用：
+`--scope` 只有这几种写法：
 
 ```bash
---scope HEAD                 # 工作区相对 HEAD（develop 默认）
---scope HEAD~1               # 工作区相对 HEAD~1
---scope main...HEAD          # 分支增量（三点，push/ci 用这个换基线）
---scope "HEAD^ HEAD"         # 两个提交之间（带空格要加引号）
---scope=--cached             # 暂存区（commit 默认；以 -- 开头的值要用等号）
+--scope staged               # 已 git add 的
+--scope unstaged             # 改了没 add 的
+--scope untracked            # 工作区新文件
+--scope tracked              # 索引里的全部文件
+--scope worktree             # 上三者并集（develop 默认）
+--scope all                  # 仓库全部文件（含未跟踪，排除 .gitignore）
+--scope src/toolbox,docs     # 指定目录 / 文件，支持通配，逗号分隔多值
+--scope origin/main...HEAD   # git diff 那一套：HEAD~1、HEAD^ HEAD 也认
 ```
 
-约束：`push` / `ci` 是门禁，scope 必须含 `...` 或 `..`（分支增量），否则拒绝；自由处理请用 `--stage develop`。`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
+以 `-` 开头的值不收（暂存区写 `staged`），免得被当成另一个参数。显式给 `--scope` 就是覆盖阶段默认：门禁阶段也认收窄写法，汇总里会标「手填，覆盖默认」，方便事后分辨这次是默认增量还是手动圈的范围。`ALLOW_REFORMAT=1` 放行重排告警，仅限 owner 批准的独立 `style:` 提交。
 
 工具缺失打印 `[skip]` 并继续，退出码只由真实失败决定。**`[skip]` 落在你改过的类型上，要自己确认对应 CI job 不会红**。
 
@@ -54,16 +57,18 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 ## 阶段与 CI job
 
-| 阶段    | 何时跑                | 检查项                                                                                                                                                | CI job                                                                                                                  |
-| ------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                                           | 无                                                                                                                      |
-| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                                              | hook 本地执行                                                                                                           |
-| push    | 每次推之前            | 基准对齐、bash -n、shellcheck、actionlint、workflow 输出契约、文档相对链接、写法铁律、许可头、整文件重排告警                                          | `lint:shell` `workflows`                                                                                                |
-| ci      | 改过 `.cpp/.h`，或 CI | push 的全部 + 改动行格式（C++/Markdown/Python）+ 目录可见性全量 + VSCode 对位 + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + vendored 漂移校验 | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` `lint:format` `markdown` `python` `guards` |
+| 阶段    | 何时跑                | 检查项                                                                                                                                                        | CI job                                                                                |
+| ------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                                                   | 无                                                                                    |
+| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                                                      | hook 本地执行                                                                         |
+| push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、VSCode 对位审计、bash -n、shellcheck、actionlint、workflow 输出契约、文档相对链接、写法铁律、许可头、整文件重排告警 | `lint:format` `markdown` `python` `guards` `shell` `workflows`                        |
+| ci      | 改过 `.cpp/.h`，或 CI | push 的全部 + 目录可见性全量 + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + vendored 漂移校验                                                          | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` `guards` |
 
 > vendored 漂移校验（ads / doctest / lua / saribbon）不在 push 阶段做：四个库全量逐文件 sha256 要 18 s。CI 有独立的 `.github/workflows/vendoring.yml` 按路径触发，口径相同（离线哈希比对）；本地只在 `--stage ci` 时跑。
 >
-> 格式、目录可见性、VSCode 对位这三道也从 push 移出：改动行的 clang-format + prettier + ruff 十几秒，目录可见性全量十几秒，对位几秒，加起来是 push 门禁的大头。CI 侧由 `lint:format` / `markdown` / `python` 覆盖格式，`lint:guards` 覆盖目录可见性与对位。push 只留秒级、纯文本判定的检查，实际清单以 `--list` 为准。
+> 目录可见性不在 push 阶段跑：它要全量扫全仓 include，十几秒。CI 侧 `lint:guards` 按 `--scope all` 跑同一份契约，比增量更强。
+>
+> 格式与对位留在 push：两者都是改动面判定，且都靠外部工具，成本主要来自进程启动而非文件数——改 1 个文件和改 50 个文件差不多。prettier 不再走 `npx --yes`：`setup.py install prettier` 把它装在受管 deps 的 `toolchain/prettier` 并挂到 `bin/`，`check-format` 探测到就直接用，改动行格式从 8 s 降到 5.7 s。
 >
 > `tidy` 只断新增行：`tools/ci/check-clang-tidy.py --log` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
@@ -71,7 +76,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 ## 对位（内置 VSCode 基准清单）
 
-`check-vscode-alignment.py` 一道守卫，`develop` / `ci` 两个阶段跑，按对位文件逐个源文件审计；CI 侧由 `lint:guards` 按本次改动文件跑同一份台账。
+`check-vscode-alignment.py` 一道守卫，`develop` / `push` / `ci` 三个阶段都跑，按对位文件逐个源文件审计。
 
 - 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
 - 基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录（结构档判「基准同层有没有」），`files` 是每个 `.ts` 声明了哪些符号与命令 id。文件里只有目录名、名字与名字所在文件，不含 VSCode 源码，**CI 与本地都不需要 clone VSCode**；`--gen` 一次整文件重生成，禁止手改单行。
@@ -97,7 +102,7 @@ push 阶段的「2b)」段按库循环，只在改动命中该库目录、`tools
 
 ```bash
 tools/ci/check-3rdparty-vendoring.py --lib lua                 # 离线，按 vendor.sha256 比对
-tools/ci/check-3rdparty-vendoring.py --all                     # 三库一起
+tools/ci/check-3rdparty-vendoring.py --lib all                 # 三库一起（默认）
 tools/ci/check-3rdparty-vendoring.py --lib ads --gen           # 升级后联网重算清单
 ```
 

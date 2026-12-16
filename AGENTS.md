@@ -80,14 +80,14 @@
 推之前必须过门禁，权威口径见 [`docs/develop/push-gate.md`](docs/develop/push-gate.md)。一条命令：
 
 ```bash
-python3 tools/ci/preflightcheck.py --stage push   # 推前：脚本 / workflow / 文档链接 / 写法 / 许可 / 重排告警（秒级）
-python3 tools/ci/preflightcheck.py --stage ci    # 全量：加格式 + 目录可见性 + 对位 + 构建 + ctest + tidy
+python3 tools/ci/preflightcheck.py --stage push   # 推前：格式 / 对位 / 脚本 / workflow / 文档链接 / 写法 / 许可 / 重排告警
+python3 tools/ci/preflightcheck.py --stage ci    # 全量：加目录可见性 + 构建 + ctest + tidy
 ```
 
 Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 - **阶段即模式**：`--stage develop` 本地手动，`commit` 对应 pre-commit，`push` 对应 pre-push，`ci` 对应 CI；不再有独立档位。
-- **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；不写 `--scope` 时按 stage 自动填默认（develop=`HEAD`，commit=`--cached`，push/ci=`<base>...HEAD`）。`--scope` 是 git diff 参数串原样透传（`HEAD~1`、`main...HEAD`、`HEAD^ HEAD`、`--cached`），不另造语法；push/ci 必须是增量（含 `...`/`..`），自由处理用 develop。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。
+- **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；不写 `--scope` 时按 stage 自动填默认（develop=`worktree`，commit=`staged`，push/ci=`<base>...HEAD`）。`--scope` 是选择面，只有 `staged` / `unstaged` / `untracked` / `tracked` / `worktree` / `all` / 路径或通配 / `<base>...HEAD` 这几写法；以 `-` 开头的值不收。显式给 `--scope` 即覆盖阶段默认，门禁阶段也认收窄，汇总里标「手填」。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。
 - **启用 hook**：`python3 tools/setup/setup.py install` 在仓库存在 `.githooks` 时自动注册；`python3 tools/setup/setup.py repair` 只重新接线（env / 薄壳 / hooks / 入口），状态用 `check` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
 - 改动符合架构设计记录的目录、依赖与层级边界；新增 include 不跨越依赖矩阵；UI 遵守主题硬约束。
 - 新模块/扩展有对应测试；改 UI 做 GUI 冒烟。

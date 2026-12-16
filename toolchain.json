@@ -35,6 +35,9 @@
         }
       ]
     },
+    "prettier": {
+      "require": "3.10.1"
+    },
     "ccache": {
       "require": ">=4.5",
       "warm_min_mb": 12,

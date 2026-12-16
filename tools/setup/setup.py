@@ -146,6 +146,10 @@ class EnvPathLayout:
         self.actionlint = self.toolchain / "actionlint"
         self.actionlint_bin = self.actionlint / "bin"
 
+        # prettier（markdown/json 格式化；npm 包，装在 node_modules 下）
+        self.prettier = self.toolchain / "prettier"
+        self.prettier_modules = self.prettier / "node_modules"
+
         # ccache：受管 bin + 缓存目录 + 策略目录（CCACHE_DIR 可覆盖）
         self.ccache = self.toolchain / "ccache"
         self.ccache_bin_dir = self.ccache / "bin"
@@ -1293,6 +1297,61 @@ class ActionlintTool(ToolBase):
 
     def uninstall(self) -> None:
         self._remove([self.p.actionlint, self.p.bin / f"actionlint{self.p.exe}"])
+
+
+class PrettierTool(ToolBase):
+    """Markdown / JSON 格式化器（npm 包 prettier）。
+
+    装到 `$PS_DEPS_ROOT/toolchain/prettier/node_modules`，再把 npm 自己的 bin 入口挂到
+    `<root>/bin`（env.sh 已把该目录放在 PATH 前面）。`check-format.py` 探测到 PATH 上的
+    prettier 就直接用，不再走 `npx --yes prettier@x`——npx 每次都要做一遍 npm 解析，
+    冷启动还要现下包。
+
+    版本只有一个来源：`toolchain.json` 的 `toolchains.prettier.require`；CI 用
+    `.github/scripts/toolchain-ver.cjs prettier` 读同一份。
+    """
+
+    name = "prettier"
+    check_order = 2.6
+
+    def detect_version(self, root: Path | None = None) -> str | None:
+        which, _ = self.find_executable()
+        if not which:
+            return None
+        return Utils.capture_output([which, "--version"])
+
+    def install(self) -> None:
+        p, m = self.p, self.m
+        ver = m.get_pinned_version("prettier")
+        exe, _src = self.find_executable()
+        if exe:
+            v = self.detect_version()
+            if v and DepsManifest.is_version_match(v, ver):
+                Utils.log(f"prettier {v} 已就位（沿用本机安装）：{exe}")
+                return
+        npm = shutil.which("npm")
+        if not npm:
+            raise RuntimeError(
+                "prettier 是 npm 包：先装 Node.js 18+（自带 npm），再跑 python tools/setup/setup.py install prettier"
+            )
+        p.prettier.mkdir(parents=True, exist_ok=True)
+        Utils.log(f"npm install prettier@{ver} → {p.prettier}")
+        r = Utils.run(
+            [npm, "install", "--prefix", p.prettier, "--no-save", "--no-audit", "--no-fund", f"prettier@{ver}"],
+            cwd=p.prettier,
+            check=False,
+        )
+        if r.returncode != 0:
+            raise RuntimeError(f"npm install prettier@{ver} 失败（rc={r.returncode}）：检查 npm 源与网络")
+        shim = p.prettier_modules / ".bin" / ("prettier.cmd" if PLATFORM.is_windows else "prettier")
+        if not shim.exists():
+            raise RuntimeError(f"npm 装完找不到 prettier 入口：{shim}")
+        dst = p.bin / ("prettier.cmd" if PLATFORM.is_windows else "prettier")
+        PLATFORM.make_executable_link(shim, dst)
+        Utils.log(f"prettier {self.detect_version() or ver} 已就位：{dst}")
+
+    def uninstall(self) -> None:
+        self._remove([self.p.prettier, self.p.bin / ("prettier.cmd" if PLATFORM.is_windows else "prettier")])
 
 
 class PythonTool(ToolBase):
@@ -2624,7 +2683,7 @@ class Director:
         log_as: str = ""  # 失败日志的前缀，缺省用 name
 
     # 全量编排顺序：先编译器 ABI（msvc）再 Qt——Windows 上选哪份 Qt 由实际编译器决定。
-    install_order = ("python", "cmake", "ninja", "ccache", "actionlint", "msvc", "rust", "qt")
+    install_order = ("python", "cmake", "ninja", "ccache", "actionlint", "prettier", "msvc", "rust", "qt")
     lock_stale_after = 7200  # 锁里写了 pid；文件又超过 2 小时，按上次 Ctrl-C 的残留处理
 
     def __init__(self, m: DepsManifest, root: Path):
@@ -3686,7 +3745,7 @@ class Cli:
             "names",
             nargs="*",
             metavar="组件",
-            help="cmake / ninja / ccache / python / rust / qt / msvc / git / actionlint",
+            help="cmake / ninja / ccache / python / rust / qt / msvc / git / actionlint / prettier",
         )
         p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
         p.add_argument("--skip-system", action="store_true", help=hidden)

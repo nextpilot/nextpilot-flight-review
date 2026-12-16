@@ -33,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, all_files, context
+from check_runtime import add_common_args, context, select
 
 STAGES = ("develop", "push", "ci")
 
@@ -129,7 +129,7 @@ def main() -> int:
     args = parser.parse_args()
     ctx = context(args)
 
-    files = all_files(ctx, *PATTERNS, exclude=EXCLUDE)
+    files = select(ctx, *PATTERNS, exclude=EXCLUDE, fallback_all=True)
     files = [f for f in files if not exempt(f)]
     bad: list[str] = []
     for rel in files:

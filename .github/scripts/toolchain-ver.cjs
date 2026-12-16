@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 供 CI 读取工具链版本：只读文件，不执行 ps-setup（CI 里没有仓库外的 deps 根）。
 //
-// 用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>
+// 用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint|prettier>
 //
 // 取值来源：
-//   - qt / cmake / ninja / ccache / python / actionlint → 仓库根 toolchain.json 的 toolchains.<name>.require
+//   - qt / cmake / ninja / ccache / python / actionlint / prettier → 仓库根 toolchain.json 的 toolchains.<name>.require
 //   - rust → src/contrib/dataload/common/dataset/kernel/rust-toolchain.toml 的 channel（cargo 直读的同一份文件）
 //
 // 输出裸版本（不带比较运算符），便于直接喂给 install-qt-action / dtolnay-rust-toolchain。
@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const KEY = process.argv[2];
 
 if (!KEY) {
-    console.error('用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint>');
+    console.error('用法：node .github/scripts/toolchain-ver.cjs <qt|cmake|ninja|ccache|python|rust|actionlint|prettier>');
     process.exit(2);
 }
 

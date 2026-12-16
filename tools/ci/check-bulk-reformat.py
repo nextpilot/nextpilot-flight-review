@@ -7,7 +7,7 @@ import argparse
 import os
 import sys
 
-from check_runtime import add_common_args, context, diff_args, git, matches
+from check_runtime import add_common_args, context, diff_tokens, git, matches
 
 STAGES = ("commit", "push", "ci")
 
@@ -22,7 +22,12 @@ def main() -> int:
         print("ALLOW_REFORMAT=1，跳过整文件重排告警")
         return 0
 
-    diff = diff_args(ctx)
+    if not ctx.scope.is_diff:
+        # 整文件重排是 diff 形态的判据（看改动行 vs 忽略空白的改动行），
+        # 其余选面没有 hunk 语义，说清楚跳过，不假装查过。
+        print(f"整文件重排告警只对 diff 选面成立，当前是 {ctx.scope.raw or ctx.scope.kind}，跳过")
+        return 0
+    diff = ["diff", *diff_tokens(ctx)]
     allow = set()
     allowlist = ctx.root / "tools/ci/bulk-reformat-allowlist.txt"
     if allowlist.is_file():

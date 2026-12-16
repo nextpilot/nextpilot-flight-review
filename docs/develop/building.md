@@ -182,12 +182,13 @@ Qt 的 DLL 在 `<Qt>\bin`，构建期已经处理：`PS_DEPLOY_QT=ON`（默认�
 
 ```bash
 tools/ci/check-format.py --scope staged --action write   # 修复暂存区（pre-commit 调的就是它）
-tools/ci/check-format.py --check origin/main             # 只检查改动（preflight 调它）
-tools/ci/check-format.py --all                           # 全量 Markdown + Python
-tools/ci/check-format.py --scope HEAD~1 --only py        # 只查一类
+tools/ci/check-format.py --scope origin/main...HEAD      # 只检查分支增量（preflight 调它）
+tools/ci/check-format.py --scope worktree                 # 检查整个工作区
+tools/ci/check-format.py --scope all                      # 全仓 Markdown + Python
+tools/ci/check-format.py --scope src/toolbox --only py    # 只查某个目录的一类
 ```
 
-C/C++ 只格式化变更行（整树重排会毁 git blame，默认不做；确需整树才加 `--cpp`）。
+C/C++ 只格式化变更行（整树重排会毁 git blame）；选面没有基线时改整文件校验，全仓整树重排须显式 `--only cpp`。
 
 提交前自动格式化靠 Git hook：`python3 tools/setup/setup.py repair` 注册 `core.hooksPath=.githooks` 等接线（configure 也会自动补上）。临时绕过：`git commit --no-verify`；彻底关闭：`git config --unset core.hooksPath`。hook 只看已暂存内容，`git add` 之后又改文件请重新 add。
 

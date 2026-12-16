@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """clang-tidy 增量：配置 compile_commands，逐 .cpp 跑，再按新增行做门禁。
 
-两种模式（--scope 是 git diff 参数串，原样透传）：
+两种模式（--scope 是选择面；diff 选面按新增行判定，其余选面按整文件判定）：
     tools/ci/check-clang-tidy.py --scope origin/main...HEAD
         检查器模式：配置、执行 clang-tidy，并生成日志后判定。
     tools/ci/check-clang-tidy.py --log tidy.log --scope origin/main...HEAD
@@ -34,8 +34,8 @@ WARN_RE = re.compile(r"^(?P<file>.+?):(?P<line>\d+):(?P<col>\d+): (?:warning|err
 def added_lines(scope: str, root: Path) -> dict[str, set[int]]:
     """返回 {相对路径: 新增行号集合}，只看 .cpp/.cxx（clang-tidy 的 TU 范围）。
 
-    scope 是完整 git diff 参数串，与 check_runtime.changed() 用同一份解析，
-    保证门禁取的文件集和这里算的新增行一致（两点/三点/单 rev 都成立）。
+    scope 是 diff 选面的 git 参数串（两点/三点/单 rev 都成立），与门禁取文件的
+    那份解析同源，保证这里算的新增行和实际检查的文件对得上。
     """
     tokens = shlex.split(scope) if scope else []
     out = git(
@@ -83,40 +83,23 @@ def findings(log_path: Path, root: Path) -> list[tuple[str, int, str]]:
     return items
 
 
-def resolve_base(root: Path) -> str | None:
-    """scope 未给基线时的兜底：优先 origin/main，其次 HEAD~1；都不可用返回 None。"""
-    for ref in ("origin/main", "HEAD~1"):
-        result = git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-        if result.returncode == 0:
-            return ref
-    return None
-
-
 def gate(log_path: Path, ctx, max_findings: int) -> int:
     """只阻断本次变更新增行上的 finding，存量问题不阻断。"""
-    scope = ctx.scope
-    if not scope:
-        # scope 为空时按兜底基线构造三点增量，与旧行为一致。
-        base = resolve_base(ctx.root) or ""
-        if not base:
-            print(
-                "[tidy] scope 为空且无可用基线（origin/main / HEAD~1 都不可用）：按阻断处理（fail-closed）",
-                file=sys.stderr,
-            )
-            return 2
-        print(f"[tidy] scope 未给基线，回退到 {base}")
-        scope = f"{base}...HEAD"
-
-    touched = added_lines(scope, ctx.root)
-    if not touched:
-        print("[tidy] 本次没有新增的 C++ 行，跳过")
-        return 0
+    if ctx.scope.is_diff:
+        touched: dict[str, set[int]] | None = added_lines(" ".join(ctx.scope.tokens), ctx.root)
+        if not touched:
+            print("[tidy] 本次没有新增的 C++ 行，跳过")
+            return 0
+    else:
+        # staged / worktree / 路径 / all 没有基线，算不出"新增行"：整文件 finding 都算数。
+        print(f"[tidy] 选面 {ctx.scope.raw} 无基线，按整文件 finding 判定")
+        touched = None
 
     all_findings = findings(log_path, ctx.root)
     hits = []
     seen: set[tuple[str, int, str]] = set()
     for path, line, raw in all_findings:
-        if line in touched.get(path, set()):
+        if touched is None or line in touched.get(path, set()):
             key = (path, line, raw.split("warning: ")[-1])
             if key in seen:
                 continue

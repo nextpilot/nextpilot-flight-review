@@ -22,13 +22,11 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 import urllib.parse
-from collections.abc import Sequence
 from pathlib import Path
 
-from check_runtime import add_common_args, context, matches
+from check_runtime import add_common_args, context, select
 
 STAGES = ("push", "ci")
 
@@ -58,45 +56,6 @@ def strip_code(text: str) -> str:
 def excluded(rel: str) -> bool:
     """vendored 目录（posix 相对路径）不参与检查。"""
     return any(rel.startswith(prefix) for prefix in EXCLUDE_PREFIXES)
-
-
-def md_files(argv: Sequence[str]) -> list[Path]:
-    try:
-        # Windows 下 text=True 按 locale（GBK）解码 git 的 UTF-8 输出，
-        # 遇到中文/特殊字符路径直接 UnicodeDecodeError，stdout 变成 None。
-        # 必须显式钉 UTF-8；errors=replace 只兜底异常字节。
-        out = subprocess.run(
-            ["git", "-c", "core.quotePath=false", "ls-files", "*.md"],
-            cwd=ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-        ).stdout
-        out = out or ""
-    except (subprocess.CalledProcessError, FileNotFoundError) as exc:  # pragma: no cover
-        print(f"[doc-links] 无法列出 markdown：{exc}", file=sys.stderr)
-        raise SystemExit(2) from exc
-    # core.quotePath=false 让中文文件名保持原样；仍可能带双引号，去掉。
-    files = [ROOT / line.strip().strip('"') for line in out.splitlines() if line.strip()]
-    files = [f for f in files if not excluded(f.relative_to(ROOT).as_posix())]
-    if argv:
-        bases: list[Path] = []
-        for a in argv:
-            if any(ch in a for ch in "*?["):
-                found = [p for p in ROOT.glob(a) if p.is_dir()]
-            else:
-                found = [ROOT / a]
-            if not found:
-                print(f"[doc-links] 不是目录：{a}", file=sys.stderr)
-                raise SystemExit(2)
-            bases.extend(p.resolve() for p in found)
-        files = [f for f in files if any(f.resolve().is_relative_to(base) for base in bases)]
-        if not files:
-            print(f"[doc-links] 指定范围内没有 markdown：{' '.join(argv)}", file=sys.stderr)
-            raise SystemExit(2)
-    return sorted(files)
 
 
 def check(path: Path, root: Path | None = None) -> list[str]:
@@ -139,7 +98,8 @@ def main() -> int:
     ctx = context(args)
     ROOT = ctx.root
 
-    files = [f for f in md_files(ctx.dirs) if matches(f.relative_to(ctx.root).as_posix(), ctx)]
+    # 未显式给 --scope 时按全仓算（保持原有覆盖面），显式给选面时按选面收窄。
+    files = [ctx.root / rel for rel in select(ctx, "*.md", fallback_all=True) if not excluded(rel)]
     bad: list[str] = []
     for f in files:
         bad.extend(check(f))

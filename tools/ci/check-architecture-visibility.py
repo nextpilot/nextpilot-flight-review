@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
+from check_runtime import add_common_args, context, select
+
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover
@@ -35,7 +37,7 @@ except ModuleNotFoundError:  # pragma: no cover
     raise SystemExit(2) from None
 
 # push 阶段不跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
-STAGES = {"develop": "check", "ci": "all"}
+STAGES = ("ci",)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"
@@ -644,61 +646,6 @@ def list_files(root: Path) -> list[Path]:
     return [root / name for name in dict.fromkeys(names)]
 
 
-def changed_paths(root: Path, scope: str) -> set[Path] | None:
-    """取本次改动的源文件。
-
-    `scope` 是门禁传下来的 diff 参数串（如 `<base>...HEAD`、`--cached`），给了就按它取；
-    没给（configure 期、手工直跑）才退回工作区状态。工作区状态不能顶替 scope：push 门禁
-    跑的时候改动已经提交，工作区是干净的，那会得出「没有改动」而误报通过。
-    """
-    paths: set[Path] = set()
-    if scope:
-        cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR", *scope.split()]
-        try:
-            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return None
-        entries = [line.strip().strip('"') for line in raw.splitlines()]
-    else:
-        cmd = ["git", "status", "--porcelain", "-uall"]
-        try:
-            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return None
-        entries = []
-        for line in raw.splitlines():
-            text = line[3:].strip().strip('"')
-            entries.append(text.split(" -> ", 1)[1] if " -> " in text else text)
-    for text in entries:
-        path = (root / text).resolve()
-        if path.suffix in guard().source_suffixes and path.is_file():
-            paths.add(path)
-    return paths
-
-
-def touched_paths(root: Path, scope: str) -> set[Path] | None:
-    """本次改动的全部文件（不过滤后缀）：判断契约本体有没有被改过。"""
-    if scope:
-        cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR", *scope.split()]
-        try:
-            raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return None
-        entries = [line.strip().strip('"') for line in raw.splitlines()]
-    else:
-        try:
-            raw = subprocess.run(
-                ["git", "status", "--porcelain", "-uall"], cwd=root, capture_output=True, text=True, check=True
-            ).stdout
-        except (OSError, subprocess.CalledProcessError):
-            return None
-        entries = []
-        for line in raw.splitlines():
-            text = line[3:].strip().strip('"')
-            entries.append(text.split(" -> ", 1)[1] if " -> " in text else text)
-    return {(root / text).resolve() for text in entries if text}
-
-
 def contract_files(contract_path: Path) -> list[Path]:
     """契约本体 + 例外文件；两者任意改动都要让缓存失效。"""
     files = [contract_path]
@@ -801,33 +748,26 @@ def resolve(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument(
         "--cache", type=Path, default=None, help="结果缓存，默认 <root>/build/architecture-visibility.cache"
     )
     parser.add_argument("--no-cache", action="store_true")
-    parser.add_argument("--all", action="store_true", help="全量；默认只查本次改动文件")
     parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
     parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
-    # 门禁按统一参数集调用每个检查器，这里照单全收：--scope 是改动范围，其余由门禁解释。
-    parser.add_argument("--scope", default="", help="git diff 参数串，如 <base>...HEAD、--cached")
-    parser.add_argument("--work", type=Path, default=None, help="门禁的临时目录（此处不用）")
-    parser.add_argument("--stage", default="", help="门禁阶段（此处不用）")
-    parser.add_argument("--action", default="check", help="动作：check 按改动查，all 全量查")
-    parser.add_argument("--include", action="append", default=[], help="门禁追加的包含规则（此处不用）")
-    parser.add_argument("--ignore", action="append", default=[], help="门禁追加的忽略规则（此处不用）")
-    parser.add_argument("--env", action="append", default=[], help="门禁追加的环境覆盖（此处不用）")
+    add_common_args(parser)
     args = parser.parse_args()
-    root = args.root.resolve()
-    if args.action == "all":
-        args.all = True
+    ctx = context(args)
+    root = ctx.root
+    # 全仓选面才做债务统计与缓存；其余选面只查选中的源文件。
+    # CI 阶段默认全量（本地跑 ci 也要有和 CI 同口径的覆盖面），手填选面则按手填。
+    whole = ctx.scope.kind in {"all", "tracked"} or (not ctx.scope.forced and getattr(args, "stage", "") == "ci")
 
     contract = load(CONTRACT, root)
     global _GUARD
     _GUARD = contract.guard
     cache_path: Path = args.cache or (root / "build" / "architecture-visibility.cache")
     digest = None
-    if args.all and not args.no_cache:
+    if whole and not args.no_cache:
         digest = fingerprint(root, CONTRACT)
         cached = cache_read(cache_path)
         if cached.get("fingerprint") == digest:
@@ -841,18 +781,17 @@ def main() -> int:
         return unused_report(contract, root)
 
     only: set[Path] | None = None
-    if not args.all:
+    if not whole:
+        touched = {(root / item).resolve() for item in ctx.selected}
         # 改了契约本身却只查改动文件，等于新规则一条都没跑过：契约动了就跑全量。
-        touched = touched_paths(root, args.scope)
-        if touched is not None and any(path in touched for path in contract_files(CONTRACT)):
+        if any(path in touched for path in contract_files(CONTRACT)):
             print("=== 目录可见性：契约文件有改动，本次跑全量 ===")
-            args.all = True
+            whole = True
         else:
-            only = changed_paths(root, args.scope)
-            if only is None:
-                print("=== 目录可见性：git 信息不可用，退回全量扫描 ===")
-            elif not only:
-                print("[skip] 目录可见性：本次无源文件改动")
+            patterns = tuple(f"*{suffix}" for suffix in guard().source_suffixes)
+            only = {(root / item).resolve() for item in select(ctx, *patterns)}
+            if not only:
+                print("[skip] 目录可见性：选面里没有源文件")
                 return 2
 
     index, sources = build_index(root)
@@ -896,10 +835,10 @@ def main() -> int:
         summary += f"，登记面 {token_groups} 个包，违规 {len(token_fails)} 处"
     debt_entries = sum(1 for rule in contract.rules if rule.issue)
     over_budget = contract.debt_budget is not None and debt_entries > contract.debt_budget
-    if args.all:
+    if whole:
         cap = "" if contract.debt_budget is None else f"（预算 {contract.debt_budget}）"
         summary += f"，债务 {debt_entries} 条例外{cap}，命中 {debt_hits} 处"
-    if args.all and over_budget:
+    if whole and over_budget:
         fails.append(
             f"债务超出预算：{debt_entries} 条例外 > {contract.debt_budget} 条。"
             "债务只许减不许增，清理后把 [debt].budget 调低"
@@ -907,7 +846,7 @@ def main() -> int:
     print(summary)
     for item in fails:
         print(f"FAIL: {item}")
-    if args.all and over_budget:
+    if whole and over_budget:
         for sample in debt_samples:
             print(f"DEBT: {sample}")
     ok = not fails

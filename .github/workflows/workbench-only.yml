@@ -98,4 +98,4 @@ jobs:
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
       - name: 目录可见性守卫（含业务登记面）
-        run: python3 tools/ci/check-architecture-visibility.py --all
+        run: python3 tools/ci/check-architecture-visibility.py --scope all

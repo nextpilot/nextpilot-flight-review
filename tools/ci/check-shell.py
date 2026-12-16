@@ -19,7 +19,7 @@ def main() -> int:
     args = parser.parse_args()
     ctx = context(args)
 
-    files = select(ctx, "*.sh", explicit=args.files)
+    files = select(ctx, "*.sh")
     if not files:
         print("无 shell 改动")
         return 0

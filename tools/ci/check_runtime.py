@@ -15,22 +15,23 @@ from pathlib import Path
 
 STAGES = ("develop", "commit", "push", "ci")
 
-# scope 是 git diff 的参数串（原样透传给 git diff），例如：
-#   HEAD             工作区相对 HEAD
-#   HEAD~1           工作区相对 HEAD~1
-#   main...HEAD      分支增量（三点）
-#   HEAD^ HEAD       两个提交之间
-#   --cached         暂存区
-# 各 stage 在未指定 scope 时填入默认参数串（见 stage_default_scope）。
+# scope 是"选择面"，写法即语义，只有八种：
+#   staged      已 git add 的
+#   unstaged    改了没 add 的
+#   untracked   工作区新文件
+#   tracked     索引里的全部文件
+#   worktree    staged + unstaged + untracked
+#   all         tracked + untracked（排除 .gitignore）
+#   <路径/通配>  指定文件或目录，逗号分隔多值，通配交 git pathspec
+#   <diff 串>   origin/main...HEAD、HEAD~1、HEAD^ HEAD，原样透传给 git diff
+# 取值不收 `-` 开头的 git 选项（暂存区请写 staged），免得被当成另一个参数。
+
+SELECTORS = ("staged", "unstaged", "untracked", "tracked", "worktree", "all")
 
 
-def stage_default_scope(stage: str, base: str) -> str:
-    """stage 未指定 scope 时的默认 git diff 参数串。"""
-    if stage == "commit":
-        return "--cached"
-    if stage in {"push", "ci"}:
-        return f"{base}...HEAD" if base else "HEAD"
-    return "HEAD"
+def default_scope(stage: str) -> str:
+    """stage 未指定 scope 时的默认选择面（push/ci 的增量由 upstream/CI base 拼）。"""
+    return "staged" if stage == "commit" else "worktree"
 
 
 def scope_base(scope: str, root: Path) -> str:
@@ -184,16 +185,35 @@ bootstrap()
 
 
 @dataclass(frozen=True)
+class Scope:
+    """一次运行的选择面：kind 是六个选择器之一，或 "paths"，或 "diff"。
+
+    forced 区分"用户显式指定"与"按 stage 自动填的默认"——前者是覆盖，
+    后者只是该阶段的默认值。
+    """
+
+    kind: str = "worktree"
+    raw: str = ""
+    forced: bool = False
+    tokens: tuple[str, ...] = ()
+    base: str = ""
+    paths: tuple[str, ...] = ()
+
+    @property
+    def is_diff(self) -> bool:
+        return self.kind == "diff"
+
+
+@dataclass(frozen=True)
 class Context:
     root: Path
-    scope: str
+    scope: Scope
     base: str
     work: Path
     include: tuple[str, ...] = ()
-    files: tuple[str, ...] = ()
-    dirs: tuple[str, ...] = ()
     ignore: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict)
+    selected: tuple[str, ...] = ()
 
 
 def add_common_args(parser) -> None:
@@ -201,7 +221,11 @@ def add_common_args(parser) -> None:
     parser.add_argument(
         "--scope",
         default=None,
-        help="git diff 参数串（原样透传）：HEAD、HEAD~1、main...HEAD、HEAD^ HEAD、--cached；不含则以 stage 默认填充",
+        help=(
+            "选择面：staged / unstaged / untracked / tracked / worktree / all"
+            " / <路径或通配>（逗号分隔）/ <git diff 串，如 origin/main...HEAD、HEAD~1>；"
+            "不写则用 stage 默认"
+        ),
     )
     parser.add_argument("--work", type=Path, default=None, help="构建/临时目录")
     parser.add_argument(
@@ -212,8 +236,6 @@ def add_common_args(parser) -> None:
     )
     parser.add_argument("--action", choices=("check", "write"), default=None, help="当前阶段动作：检查或修正")
     parser.add_argument("--include", action="append", default=(), help="只处理匹配的文件或目录，支持通配符")
-    parser.add_argument("--files", nargs="*", default=(), help="只处理匹配的文件，支持通配符")
-    parser.add_argument("--dirs", nargs="*", default=(), help="只处理匹配的目录，支持通配符")
     parser.add_argument("--ignore", action="append", default=(), help="忽略匹配的文件或目录，支持通配符")
     parser.add_argument("--env", action="append", default=(), metavar="KEY=VALUE", help="覆盖环境变量")
 
@@ -279,57 +301,97 @@ def _resolve_ref(root: Path, ref: str) -> str:
     return ""
 
 
+def _rev_like(text: str, root: Path) -> bool:
+    """判断一个取值是不是 git diff 的 revision 形态。"""
+    if ".." in text or "^" in text or "~" in text or "@{" in text:
+        return True
+    first = shlex.split(text)[0] if text else ""
+    return bool(first) and _rev_ok(root, first)
+
+
+def parse_scope(value: str | None, stage: str, root: Path) -> Scope:
+    """把 --scope 的值解析成选择面；不写则填该 stage 的默认。"""
+    text = (value or "").strip()
+    if not text:
+        if stage in {"push", "ci"}:
+            base = _resolve_ref(root, _ci_base() if stage == "ci" else _upstream(root))
+            if not base:
+                raise SystemExit(f"{stage}: 缺少可用 upstream/CI base，请用 --scope <base>...HEAD 指定")
+            text = f"{base}...HEAD"
+        else:
+            text = default_scope(stage)
+    if text in SELECTORS:
+        return Scope(kind=text, raw=text, forced=bool(value))
+    if text.startswith("-"):
+        raise SystemExit(
+            f"--scope 不收 git 选项（{text}）：暂存区写 staged，工作区写 worktree，"
+            "其余用 revision（origin/main...HEAD、HEAD~1）"
+        )
+    if _rev_like(text, root):
+        return Scope(
+            kind="diff",
+            raw=text,
+            forced=bool(value),
+            tokens=tuple(shlex.split(text)),
+            base=scope_base(text, root),
+        )
+    paths = tuple(part.strip() for part in text.replace("\\", "/").split(",") if part.strip())
+    if not paths:
+        raise SystemExit(f"--scope {text!r} 解析不出路径")
+    return Scope(kind="paths", raw=text, forced=bool(value), paths=paths)
+
+
+def _resolve_selected(root: Path, scope: Scope) -> tuple[str, ...]:
+    """按选择面列出文件（仓库相对路径）；不套 --include/--ignore。"""
+    kind = scope.kind
+    if kind == "staged":
+        items = _names(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR"], ())
+    elif kind == "unstaged":
+        items = _names(root, ["diff", "--name-only", "--diff-filter=ACMR"], ())
+    elif kind == "untracked":
+        items = _names(root, ["ls-files", "--others", "--exclude-standard"], ())
+    elif kind == "tracked":
+        items = _names(root, ["ls-files", "--cached"], ())
+    elif kind == "worktree":
+        items = _names(root, ["diff", "HEAD", "--name-only", "--diff-filter=ACMR"], ())
+        items += _names(root, ["ls-files", "--others", "--exclude-standard"], ())
+    elif kind == "all":
+        items = _names(root, ["ls-files", "-co", "--exclude-standard"], ())
+    elif kind == "paths":
+        items = _names(root, ["ls-files", "-co", "--exclude-standard"], scope.paths)
+    else:  # diff
+        items = _names(root, ["diff", *scope.tokens, "--name-only", "--diff-filter=ACMR"], ())
+        # 单 rev 的 diff（HEAD、HEAD~1）要补未跟踪文件；三点/两点是提交间比较，不补。
+        revs = [token for token in scope.tokens if not token.startswith("-")]
+        if len(revs) == 1 and "..." not in scope.raw and ".." not in scope.raw:
+            items += _names(root, ["ls-files", "--others", "--exclude-standard"], ())
+
+    selected = tuple(dict.fromkeys(items))
+    # 这几个面命中 0 个文件说明输入写错了；其余面 0 个是"确实没改动"。
+    if not selected and kind in {"all", "tracked", "paths"}:
+        raise SystemExit(f"[scope] {scope.raw} 命中 0 个文件：路径写错了，或文件既不在库里也不在工作区")
+    return selected
+
+
 def context(args) -> Context:
     root = args.root.expanduser().resolve()
     work = args.work.expanduser().resolve() if args.work else root / "build" / "check"
     stage = normalize_stage(getattr(args, "stage", None))
-    scope_arg = getattr(args, "scope", None) or ""
-    action = getattr(args, "action", None)
+    scope = parse_scope(getattr(args, "scope", None), stage, root)
+    action = getattr(args, "action", None) or ("write" if stage == "commit" else "check")
 
-    if stage == "commit":
-        # commit 强制暂存区 + 写盘；scope 只能是 --cached 或不写。
-        if scope_arg and scope_arg not in ("--cached", "--staged"):
-            raise SystemExit(f"commit 只允许 scope=--cached，收到 {scope_arg}")
-        scope = "--cached"
-        action = "write"
-    elif stage in {"push", "ci"}:
-        # push/ci 是门禁：scope 必须是分支增量语义（含 ... 或 ..），
-        # 不允许 worktree/单 rev 这类绕过门禁。不写则用 stage 默认（upstream/CI base ... HEAD）。
-        if scope_arg and "..." not in scope_arg and ".." not in scope_arg:
-            raise SystemExit(
-                f"{stage}: scope 必须是 git diff 增量参数（含 ... 或 ..），收到 {scope_arg}；"
-                "自由处理请用 --stage develop"
-            )
-        scope = scope_arg or ""
-        action = "check"
-    else:
-        # develop 完全自由：scope 原样透传，不写用默认 HEAD。
-        scope = scope_arg or "HEAD"
-        action = action or "check"
-
-    # 未指定 scope 时按 stage 填默认。push/ci 的基线取 upstream / CI 环境变量。
-    if not scope:
-        base = _resolve_ref(root, _ci_base() if stage == "ci" else _upstream(root))
-        if not base:
-            raise SystemExit(f"{stage}: 缺少可用 upstream/CI base，请用 --scope <base>...HEAD 指定")
-        scope = stage_default_scope(stage, base)
-
-    # base 从参数串里提取，供 clang-tidy/clang-format 算新增行。
-    base = scope_base(scope, root)
-
-    args.scope = scope
+    args.scope = scope.raw
     args.action = action
-    args.base = base
+    args.base = scope.base
     return Context(
         root=root,
         scope=scope,
-        base=base,
+        base=scope.base,
         work=work,
         include=_patterns(getattr(args, "include", ())),
-        files=_patterns(getattr(args, "files", ())),
-        dirs=_patterns(getattr(args, "dirs", ())),
         ignore=_patterns(getattr(args, "ignore", ())),
         env=_apply_env(getattr(args, "env", ())),
+        selected=_resolve_selected(root, scope),
     )
 
 
@@ -339,19 +401,23 @@ def _norm(path: str) -> str:
 
 def matches(path: str, ctx: Context) -> bool:
     value = _norm(path)
-    include = ctx.include + ctx.files + ctx.dirs
-    if include and not any(
-        fnmatch.fnmatch(value, pattern)
-        or value.startswith(pattern.rstrip("/") + "/")
-        or fnmatch.fnmatch(value, pattern.rstrip("/") + "/*")
-        for pattern in include
-    ):
+    if ctx.include and not _match_any(value, ctx.include):
         return False
-    if ctx.ignore and any(
-        fnmatch.fnmatch(value, pattern) or value.startswith(pattern.rstrip("/") + "/") for pattern in ctx.ignore
-    ):
+    if ctx.ignore and _match_any(value, ctx.ignore):
         return False
     return True
+
+
+def _match_any(value: str, patterns: tuple[str, ...]) -> bool:
+    """路径匹配：整条路径、文件名、或目录前缀任一命中即算。"""
+    base = value.rsplit("/", 1)[-1]
+    for pattern in patterns:
+        item = pattern.replace("\\", "/")
+        if fnmatch.fnmatch(value, item) or fnmatch.fnmatch(base, item):
+            return True
+        if value.startswith(item.rstrip("/") + "/"):
+            return True
+    return False
 
 
 def git(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
@@ -440,49 +506,26 @@ def _excluded(path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatch(value, pattern) or value.startswith(pattern.rstrip("/") + "/") for pattern in patterns)
 
 
-def _scope_tokens(scope: str) -> list[str]:
-    """scope 参数串切成 git diff 的 token。"""
-    return shlex.split(scope) if scope else []
-
-
-def diff_args(ctx: Context) -> list[str]:
-    """scope 原样透传给 git diff。"""
-    return ["diff", *_scope_tokens(ctx.scope)]
-
-
-def changed(
-    root: Path,
-    scope: str,
-    base: str,
-    *patterns: str,
-    ctx: Context | None = None,
-    exclude: tuple[str, ...] = (),
-) -> list[str]:
-    tokens = _scope_tokens(scope)
-    items = _names(root, ["diff", *tokens, "--name-only", "--diff-filter=ACMR"], patterns)
-    # 工作区相对某个 rev 的单参数 diff（如 HEAD、HEAD~1）需要补未跟踪文件。
-    # 三点/两点（提交间）和无 diff 参数的 --cached 不补。
-    revs = [t for t in tokens if not t.startswith("-")]
-    if len(revs) == 1 and "..." not in scope and ".." not in scope:
-        items += _names(root, ["ls-files", "--others", "--exclude-standard"], patterns)
-    return [item for item in items if (ctx is None or matches(item, ctx)) and not _excluded(item, exclude)]
-
-
-def all_files(ctx: Context, *patterns: str, exclude: tuple[str, ...] = ()) -> list[str]:
-    """全仓受管文件（git ls-files）——git diff 无法表达"全仓"，用独立 helper。"""
-    items = _names(ctx.root, ["ls-files"], patterns)
-    return [item for item in items if matches(item, ctx) and not _excluded(item, exclude)]
+def diff_tokens(ctx: Context) -> list[str]:
+    """diff 形态的 git 参数串；其余形态没有基线，调用方须自行降级。"""
+    return list(ctx.scope.tokens)
 
 
 def select(
     ctx: Context,
     *patterns: str,
-    explicit=(),
-    scope: str | None = None,
-    base: str | None = None,
     exclude: tuple[str, ...] = (),
+    fallback_all: bool = False,
 ) -> list[str]:
-    scope = scope or ctx.scope
-    base = ctx.base if base is None else base
-    items = list(explicit) if explicit else changed(ctx.root, scope, base, *patterns, ctx=ctx, exclude=exclude)
-    return [item for item in items if matches(item, ctx) and not _excluded(item, exclude)]
+    """按选择面取文件。
+
+    fallback_all：全仓型守卫（文档链接、写法铁律、workflow 输出契约）用它保住
+    原有覆盖面——只有点名式选面（路径 / all / tracked）才算用户要收窄；
+    diff / staged / worktree 表达的是"看改动"，不构成收窄。
+    """
+    items = ctx.selected
+    if fallback_all and ctx.scope.kind not in {"paths", "all", "tracked"}:
+        items = tuple(_names(ctx.root, ["ls-files", "-c"], ()))
+    return [
+        item for item in items if _match_any(item, patterns) and matches(item, ctx) and not _excluded(item, exclude)
+    ]

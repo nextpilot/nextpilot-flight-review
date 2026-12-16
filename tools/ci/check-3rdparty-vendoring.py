@@ -2,9 +2,9 @@
 """vendored 第三方库漂移校验：目录内容等于基线，差异登记在 VENDOR.md。
 
 用法：
-    tools/ci/check-3rdparty-vendoring.py                    # --all --check（默认）
+    tools/ci/check-3rdparty-vendoring.py                    # 三库全查（默认）
     tools/ci/check-3rdparty-vendoring.py --lib lua          # 只校验一个库
-    tools/ci/check-3rdparty-vendoring.py --all --gen        # 联网取基线 tarball，重算清单
+    tools/ci/check-3rdparty-vendoring.py --lib all --gen    # 联网取基线 tarball，重算清单
 """
 
 from __future__ import annotations
@@ -332,12 +332,11 @@ def main() -> int:
     add_common_args(parser)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--gen", action="store_true")
-    parser.add_argument("--all", action="store_true")
-    parser.add_argument("--lib", choices=LIBS_ALL)
+    parser.add_argument("--lib", choices=(*LIBS_ALL, "all"), default="all", help="库名，默认 all")
     args = parser.parse_args()
     ROOT = context(args).root
 
-    targets = LIBS_ALL if args.all or not args.lib else [args.lib]
+    targets = LIBS_ALL if args.lib == "all" else [args.lib]
     mode = "gen" if args.gen else "check"
 
     for name in targets:
