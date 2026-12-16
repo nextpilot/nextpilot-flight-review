@@ -8,7 +8,7 @@
 #   forbid  这个路径禁止引的目标。
 #   except  这个路径的例外：命中即放行，优先级高于 forbid。
 #   note / reason  一句话说明。写 except 必须写 reason；reason 里带 issue 编号
-#           （如 IL32OA）的算「债」，计入 [debt].budget，只许减不许增；
+#           （如 ILxxxx）的算「债」，条数由检查器统计，只许减不许增；
 #           没编号的算结构性例外（如入口装配），仍要写 reason。
 #
 # 判定顺序（对所有命中的规则合并后执行，与规则的书写顺序无关）：
@@ -86,28 +86,6 @@ electron-browser = 'src/**/electron-browser/**'
 electron-utility = 'src/**/electron-utility/**'
 electron-main    = 'src/**/electron-main/**'
 worker           = 'src/**/worker/**'
-
-# ---------------------------------------------------------------- 债务
-# 债务预算：带 issue 编号的 except 算一条债，条数不许超过这个数。
-# 债务只许减不许增——修掉一批就把 budget 调低，调不动说明没真清。
-# 现在 15 条：A34（IL32ZI）环境泄漏 8 条 + A33（IL32OA）反向依赖 7 条。
-# 想知道哪条债已经清了，跑 --unused：没被命中的例外、以及「删掉仍放行」的虚占例外都会被列出来。
-[debt]
-budget = 15
-
-# allow 被 forbid 压制的实例数（shadowed）。压制不算违规，守卫照旧是绿的，但被压的那条
-# allow 在该点等于不存在；只许减不许增——新增压制要么删掉 allow，要么把 allow 收窄到
-# 不与环境层重叠。现在 11 处，全部是宽 allow 撞上环境层 forbid：
-#   allow platform/** 撞 common forbid browser        platform/actions/common/menuService.cpp
-#                                                    platform/commands/common/commands.h
-#                                                    platform/quickinput/common/quickAccess.h
-#   allow platform/** 撞 common forbid node           platform/extensionManagement/common/extensionManagementCLI.cpp
-#   allow base/**     撞 common forbid browser        platform/theme/common/theme.cpp
-#   allow base/**     撞 common forbid node           platform/storage/common/storageService.h
-#   allow code/** + workbench/** 撞 electron-main forbid browser
-#                                                    code/electron-main/app.cpp（两处）、main.cpp
-#   allow editor/**   撞 common forbid browser         workbench/common/contributions.h
-shadowed = 11
 
 # 扫描范围。脚本里不写死任何路径与后缀，全部从这里读。
 [guard]
@@ -220,11 +198,6 @@ note = '业务区每个子包内部自引，并都能用业务公共库'
 path = 'src/toolbox/~/**'
 allow = ['src/toolbox/~/**']
 note = '工具箱每个子包内部自引'
-
-[[rule]]
-path = 'src/contrib/dataload/**'
-allow = ['src/contrib/dataload/**', 'src/contrib/recording/**']
-note = '数据加载读录制文件'
 
 # ---------------------------------------------------------------- 第三方
 

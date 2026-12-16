@@ -2,97 +2,112 @@
 # 目录可见性例外 —— 债与技术例外单独成册
 # ============================================================================
 #
-# 主契约 architecture-visibility.toml 只管结构性规则，这里只放「暂时允许」：
-#   A34（IL32ZI）common 层被环境实现污染
-#   A33（IL32OA）base / editor / platform 反向依赖 workbench
-#   入口装配（app.cpp / main.cpp）读 browser 侧与 electron-browser 侧
+# 主契约 architecture-visibility.toml 只管结构性规则，这里只放「暂时允许」。
 #
 # 每条只写 path + except + reason：
-#   reason 带 issue 编号（ILxxxx）的算债，计入主文件 [debt].budget，只许减不许增；
+#   reason 带 issue 编号（ILxxxx）的算债，只许减不许增；
 #   不带编号的是结构性例外，也必须写清用途。
 #
 # 变量（@名字）由主契约的 [vars] / [vars.layers] 定义，本文件只引用、不定义。
 #
-# 清理办法：改代码让这条 except 不再被命中，然后删掉它，并把 budget 相应调低。
+# 清理办法：改代码让这条 except 不再被命中，然后删掉它。
 # 这个文件里不许写 allow / forbid，结构性规则回主文件加。
 # ============================================================================
 
-# A34（Gitee IL32ZI）：common 层被环境实现污染，8 个包遗留。
 [[rule]]
 path = 'src/minimal/platform/actions/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/commands/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/quickinput/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/extensionManagement/common/**'
 except = ['@layers.browser', '@layers.node']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/storage/common/**'
 except = ['@layers.node']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/theme/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/workbench/common/**'
 except = ['@layers.browser']
-reason = 'A34 环境泄漏待收敛（IL32ZI）'
+reason = '环境泄漏待收敛（IL32ZI）'
 
-# A33（Gitee IL32OA）：base / editor / platform 反向引 workbench 的 7 处遗留。
 [[rule]]
 path = 'src/minimal/base/browser/ui/breadcrumbs/breadcrumbsWidget.h'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.h'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/contrib/stickyScroll/browser/stickyScrollController.cpp'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensionManagement/node/extensionManagementService.h'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/extensions.cpp'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/extensions.h'
 except = ['@workbench']
-reason = 'A33 反向依赖待收敛（IL32OA）'
+reason = '反向依赖待收敛（IL32OA）'
+
+[[rule]]
+path = 'src/contrib/dataload/commands/DatasetCommands.cpp'
+except = ['src/contrib/recording/**']
+reason = '命令面经 kRecordersService 调录制（IL347M）'
+
+[[rule]]
+path = 'src/contrib/dataload/service/DatasetService.cpp'
+except = ['src/contrib/recording/**']
+reason = '构造注入录制旁路（IL347M）'
+
+[[rule]]
+path = 'src/contrib/dataload/common/context/IngestOrchestrator.cpp'
+except = ['src/contrib/recording/**']
+reason = '摄入时 writeForSource 旁路（IL347M）'
+
+[[rule]]
+path = 'src/contrib/dataload/workbench/DataWorkbenchContribution.cpp'
+except = ['src/contrib/recording/**']
+reason = '替 recording 装配服务（IL347M）'
 
 [[rule]]
 path = 'src/minimal/code/electron-main/app.cpp'

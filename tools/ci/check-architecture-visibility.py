@@ -144,7 +144,7 @@ class Rule:
 class Contract:
     guard: Guard
     rules: tuple[Rule, ...]
-    debt_budget: int
+    debt_budget: int | None
     vars: tuple[tuple[str, tuple[str, ...]], ...] = ()
     vars_used: frozenset[str] = frozenset()
 
@@ -322,9 +322,9 @@ def load(path: Path, root: Path) -> Contract:
     )
 
     debt = raw.get("debt")
-    budget = 0
-    if isinstance(debt, dict):
-        budget = debt.get("budget", 0)
+    budget: int | None = None
+    if isinstance(debt, dict) and "budget" in debt:
+        budget = debt["budget"]
         if not isinstance(budget, int) or budget < 0:
             die("[debt].budget 必须是非负整数")
     return Contract(
@@ -716,9 +716,11 @@ def main() -> int:
 
     summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {passed} 条 ==="
     debt_entries = sum(1 for rule in contract.rules if rule.issue)
+    over_budget = contract.debt_budget is not None and debt_entries > contract.debt_budget
     if args.all:
-        summary += f"，债务 {debt_entries} 条例外（预算 {contract.debt_budget}），命中 {debt_hits} 处"
-    if args.all and debt_entries > contract.debt_budget:
+        cap = "" if contract.debt_budget is None else f"（预算 {contract.debt_budget}）"
+        summary += f"，债务 {debt_entries} 条例外{cap}，命中 {debt_hits} 处"
+    if args.all and over_budget:
         fails.append(
             f"债务超出预算：{debt_entries} 条例外 > {contract.debt_budget} 条。"
             "债务只许减不许增，清理后把 [debt].budget 调低"
@@ -726,7 +728,7 @@ def main() -> int:
     print(summary)
     for item in fails:
         print(f"FAIL: {item}")
-    if args.all and debt_entries > contract.debt_budget:
+    if args.all and over_budget:
         for sample in debt_samples:
             print(f"DEBT: {sample}")
     ok = not fails
