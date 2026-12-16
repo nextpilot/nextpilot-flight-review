@@ -1,6 +1,6 @@
 #include "MenuIcons.h"
 
-#include "workbench/services/themes/common/workbenchThemeService.h"
+#include "platform/theme/common/themeService.h"
 
 #include <QHash>
 #include <QPainter>
@@ -19,7 +19,13 @@ constexpr qreal kScale = 2.0;
 QColor ink()
 {
     // 一律走 token：切主题后重画即可，不依赖位图资源。
-    return WorkbenchThemeService::themeColor(QStringLiteral("foreground"));
+    // 平台主题服务只读通道（contrib 公共通道，同 ProtocolEditorWidget/GridPickPopup
+    // 先例；目录可见性 v2 禁 common → browser 直引——f7cdb973 后该路径编译红）。
+    // 未装配主题服务（CLI）时回退前景灰，调用方回退到无着色图标。
+    if (const nextpilot::plotscope::workbench::IThemeService *theme =
+            nextpilot::plotscope::workbench::currentThemeService())
+        return theme->color(QStringLiteral("foreground"));
+    return QColor(0xE0, 0xE0, 0xE0);
 }
 
 void drawBookmark(QPainter &p)
@@ -422,8 +428,12 @@ QIcon MenuIcons::icon(const QString &name)
     // 同一 theme 下结果稳定，缓存避免每次右键都重画十几张位图。
     // key 里带 theme，切主题后自动重画（否则深色主题会拿到浅色字形）。
     static QHash<QString, QIcon> cache;
-    const QString key =
-        name + QLatin1Char('@') + QString::number(static_cast<int>(WorkbenchThemeService::activeTheme()));
+    // 主题 id 串作缓存键（切主题后自动重画）；未装配时固定 "default"。
+    QString themeKey = QStringLiteral("default");
+    if (const nextpilot::plotscope::workbench::IThemeService *theme =
+            nextpilot::plotscope::workbench::currentThemeService())
+        themeKey = theme->currentTheme();
+    const QString key = name + QLatin1Char('@') + themeKey;
     auto it = cache.constFind(key);
     if (it != cache.constEnd())
         return it.value();
