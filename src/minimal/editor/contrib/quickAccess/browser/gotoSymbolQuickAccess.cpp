@@ -90,7 +90,9 @@ bool AbstractGotoSymbolQuickAccessProvider::provideWithTextEditor(const QuickAcc
     if (items.isEmpty())
         return true;
     const GotoSymbolQuickPickItem &first = items.first();
-    goToLocation(context.editor, first.selectionRange.startLineNumber, first.selectionRange.startColumn, false);
+    const core::Range range(first.selectionRange.startLineNumber, first.selectionRange.startColumn,
+                            first.selectionRange.endLineNumber, first.selectionRange.endColumn);
+    goToLocation(context.editor, range, false);
     return true;
 }
 

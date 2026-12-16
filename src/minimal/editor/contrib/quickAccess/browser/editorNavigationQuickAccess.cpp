@@ -5,15 +5,15 @@
 namespace nextpilot::plotscope::editor {
 
 void AbstractEditorNavigationQuickAccessProvider::goToLocation(scintillaeditor::ScintillaEditorWidget *editor,
-                                                               int lineNumber, int column, bool preserveFocus)
+                                                               const core::Range &range, bool preserveFocus)
 {
-    // 对位 editorNavigationQuickAccess.ts :190-206 goToLocation：reveal + selection
-    // （preserveFocus = true 时焦点留在 picker——载体无 picker 焦点面，等价 reveal 即可）。
+    // 对位 editorNavigationQuickAccess.ts goToLocation：选区按 JUMP 来源写入 → 区间居中 → 回焦。
     if (!editor)
         return;
-    editor->revealPosition(lineNumber, column);
-    editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(lineNumber, column));
-    Q_UNUSED(preserveFocus);
+    editor->setSelection(core::Selection::selectionFromRange(range), QStringLiteral("code.jump"));
+    editor->revealRangeInCenter(range, ScrollType::Smooth);
+    if (!preserveFocus)
+        editor->focus();
 }
 
 void AbstractEditorNavigationQuickAccessProvider::addDecorations(scintillaeditor::ScintillaEditorWidget *editor,

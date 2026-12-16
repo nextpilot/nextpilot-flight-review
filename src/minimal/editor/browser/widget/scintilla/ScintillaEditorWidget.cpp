@@ -942,6 +942,32 @@ void ScintillaEditorWidget::revealPosition(int lineNumber, int column)
     notifyStatusChanged();
 }
 
+void ScintillaEditorWidget::revealRangeInCenter(const editor::core::Range &range, editor::ScrollType scrollType)
+{
+    // 对位 revealRangeInCenter(range, scrollType)（editorCommon.ts:377）：区间起点行落到视口
+    // 垂直中央，区间尾行再保证可见。Smooth/Immediate 只差滚动动画，Scintilla 一次落位即两档同效。
+    (void)scrollType;
+    if (range.startLineNumber < 1)
+        return;
+    const int startLine = range.startLineNumber - 1;
+    const int endLine = qMax(startLine, range.endLineNumber - 1);
+    const int visibleLines = static_cast<int>(send(SCI_LINESONSCREEN));
+    if (visibleLines <= 0)
+        return;
+    int firstVisible = startLine - (visibleLines - 1) / 2;
+    if (firstVisible < 0)
+        firstVisible = 0;
+    send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(firstVisible));
+    if (endLine >= firstVisible + visibleLines)
+        send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(endLine - visibleLines + 1));
+}
+
+void ScintillaEditorWidget::focus()
+{
+    // 对位 IEditor.focus()：键盘焦点移入编辑区。
+    setFocus();
+}
+
 void ScintillaEditorWidget::trigger(const QString &source, const QString &handlerId, const QVariant &payload)
 {
     // 对位 ICodeEditor.trigger(source, handlerId, payload)（editorCommon.ts:467）：
@@ -1618,11 +1644,6 @@ void ScintillaEditorWidget::refreshStickyScroll()
     // 顶部让位由组内容容器（面包屑槽位）完成，编辑器内部坐标系从 0 起。
     m_stickyController->onDidResize(0);
 }
-
-
-
-
-
 
 void ScintillaEditorWidget::setCodeLens(bool enabled) { m_codeLensContribution->setEnabled(enabled); }
 

@@ -26,6 +26,14 @@ inline const QString Paste = QStringLiteral("paste");
 inline const QString Cut = QStringLiteral("cut");
 } // namespace Handler
 
+// 对位 ScrollType（editorCommon.ts:32）：revealRange 等滚动动作的平滑度。
+// 基准是 const enum，取值按声明顺序；本仓只区分平滑与立即两档。
+enum class ScrollType
+{
+    Smooth = 0,
+    Immediate = 1
+};
+
 // 对位 IEditorContribution（editorCommon.ts:583）：编辑器贡献生命周期契约——
 // 贡献的生命周期绑定到具体编辑器实例，随编辑器销毁/切换文档而终结。
 // 基准由 Disposable 基类承载 dispose；C++ 承载为纯虚契约，各贡献实现真实清理。

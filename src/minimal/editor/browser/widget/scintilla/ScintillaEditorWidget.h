@@ -183,6 +183,10 @@ public:
     void setIndentation(int tabSize, bool insertSpaces) override;
     void revealLine(int lineNumber) override;
     void revealPosition(int lineNumber, int column) override;
+    // IEditor.revealRangeInCenter(range, scrollType)：区间居中到视口。
+    void revealRangeInCenter(const editor::core::Range &range, editor::ScrollType scrollType) override;
+    // IEditor.focus()：焦点移入编辑区。
+    void focus() override;
     // ---- 编辑区标准命令的契约面（对位 IEditor / ICodeEditor / IViewModel）----
     // ICodeEditor.getModel(): ITextModel | null。
     editor::ITextModel *getModel() const override;

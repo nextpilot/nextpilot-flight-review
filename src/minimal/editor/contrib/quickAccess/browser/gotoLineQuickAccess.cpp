@@ -99,7 +99,9 @@ bool AbstractGotoLineQuickAccessProvider::provideWithTextEditor(const QuickAcces
     const ParsedPosition parsed = parsePosition(context.editor, input.mid(1));
     if (parsed.lineNumber < 1)
         return true; // 无效：基准清装饰路径（无动作）
-    goToLocation(context.editor, parsed.lineNumber, parsed.column, false);
+    core::Range range;
+    toRange(parsed.lineNumber, parsed.column, range);
+    goToLocation(context.editor, range, false);
     addDecorations(context.editor, parsed.lineNumber, parsed.column);
     return true;
 }

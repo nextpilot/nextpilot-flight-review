@@ -16,6 +16,7 @@
 //   ICodeEditor.getSelections()            → editorBrowser.ts:1300（本仓 selectedLines()）
 //   ICodeEditorService.getFocusedCodeEditor / getActiveCodeEditor → codeEditorService.ts:44/59
 
+#include "editor/common/core/range.h"
 #include "editor/common/core/selection.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/model.h"
@@ -102,6 +103,15 @@ public:
     virtual void setSelection(const editor::core::Selection &, const QString &source = QString()) { (void)source; }
     // ICodeEditor._getViewModel(): IViewModel（editorBrowser.ts，@internal）：命令侧视图模型入口。
     virtual editor::IViewModel *_getViewModel() { return nullptr; }
+    // IEditor.revealRangeInCenter(range, scrollType)（editorCommon.ts:377）：区间居中显示。
+    // 默认退化为 revealPosition(起始位置)——不支持居中的编辑器不因此失效。
+    virtual void revealRangeInCenter(const editor::core::Range &range, editor::ScrollType scrollType)
+    {
+        (void)scrollType;
+        revealPosition(range.startLineNumber, range.startColumn);
+    }
+    // IEditor.focus()（editorCommon.ts:271）：把键盘焦点移入编辑区（picker accept 后回焦）。
+    virtual void focus() {}
 
     // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>。
     // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）。

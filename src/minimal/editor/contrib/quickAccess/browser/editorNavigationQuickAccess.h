@@ -55,9 +55,9 @@ protected:
     // 对位 :160 getModel(editor)：无模型返回空（基准 getModel → null 同构）。
     static bool hasModel(scintillaeditor::ScintillaEditorWidget *editor) { return editor && editor->hasModel(); }
 
-    // 对位 :190 goToLocation(context, {range, keyMods, preserveFocus})：reveal + 选区
-    // （载体差异 2：装饰 → reveal 语义承载）。
-    void goToLocation(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column, bool preserveFocus);
+    // 对位 :190 goToLocation(picker, {range, preserveFocus})：setSelection(…, JUMP) →
+    // revealRangeInCenter(range, ScrollType.Smooth) → 非 preserveFocus 时 focus()。
+    void goToLocation(scintillaeditor::ScintillaEditorWidget *editor, const core::Range &range, bool preserveFocus);
 
     // 对位 :193 addDecorations/clearDecorations：临时选区承载（reveal 后清）。
     void addDecorations(scintillaeditor::ScintillaEditorWidget *editor, int lineNumber, int column);
