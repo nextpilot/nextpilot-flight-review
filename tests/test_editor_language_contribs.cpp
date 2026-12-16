@@ -566,9 +566,39 @@ TEST_CASE("editor e1-c2: gotoSymbol（对位 referencesModel + goToCommands 注�
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.gotoNextSymbolFromResult")) !=
           nullptr);
 
-    // _executeDefinitionProvider / _executeReferenceProvider（goToSymbol.ts :120-160）。
-    CHECK((runCommand(QStringLiteral("_executeDefinitionProvider")).toInt()) == (1));
-    CHECK((runCommand(QStringLiteral("_executeReferenceProvider")).toInt()) == (3));
+    // _execute*Provider 十命令（goToSymbol.ts :101-160 registerModelAndPositionCommand
+    // 面）：返回 _sortedAndDeduped 的 Location 数组形状（{uri, range{...}}）。
+    const QVariant defLinks = runCommand(QStringLiteral("_executeDefinitionProvider"));
+    CHECK(defLinks.canConvert<QVariantList>());
+    CHECK((defLinks.toList().size()) == (1));
+    if (!defLinks.toList().isEmpty())
+    {
+        const QVariantMap loc = defLinks.toList().first().toMap();
+        CHECK(loc.contains(QStringLiteral("uri")));
+        CHECK(loc.value(QStringLiteral("range")).toMap().contains(QStringLiteral("startLineNumber")));
+    }
+    CHECK((runCommand(QStringLiteral("_executeReferenceProvider")).toList().size()) == (3));
+    // _executeDeclarationProvider（:121-124，API 面在 goToSymbol.h 已承载）。
+    CHECK((runCommand(QStringLiteral("_executeDeclarationProvider")).toList().size()) == (0)); // 无 provider 注册
+
+    // CommandsRegistry 别名面（:310/:339/:372/:859 四条 alias，转发目标动作执行）。
+    runCommand(QStringLiteral("editor.action.goToDeclaration"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.openDeclarationToTheSide"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.previewDeclaration"), QVariantMap());
+    runCommand(QStringLiteral("editor.action.showReferences"), QVariantMap());
+
+    // editor.action.findReferences（:834-855）：args {uri, position} 契约驱动
+    // → ReferencesModel('References') → toggleWidget。
+    QVariantMap frArgs;
+    frArgs.insert(QStringLiteral("uri"), editor->modelUri());
+    QVariantMap frPos;
+    frPos.insert(QStringLiteral("lineNumber"), 1);
+    frPos.insert(QStringLiteral("column"), 4);
+    frArgs.insert(QStringLiteral("position"), frPos);
+    runCommand(QStringLiteral("editor.action.findReferences"), frArgs);
+    editor::ReferencesController *frRefs = editor::ReferencesController::get(editor);
+    REQUIRE(frRefs != nullptr);
+    CHECK(frRefs->isWidgetOpen());
 
     // goToDefinition reveal（goto 分支 → 首目标 reveal）。
     runCommand(QStringLiteral("editor.action.revealDefinition"));

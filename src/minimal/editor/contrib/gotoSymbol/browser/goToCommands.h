@@ -24,8 +24,11 @@
 //      position{lineNumber,column} / locations[{uri,range} 或
 //      {targetUri,targetRange}] / multiple / noResultsMessage / openInPeek）；
 //      'editor.action.goToLocation'（:743）只是 GenericGoToLocationAction 的类 id、
-//      无 CommandsRegistry 注册 → 不承载独立命令；'editor.action.showReferences'
-//      别名（:859）经 CommandsRegistry::registerCommandAlias 承载。
+//      无 CommandsRegistry 注册 → 不承载独立命令；四条 CommandsRegistry 别名
+//      （:310 goToDeclaration → revealDefinition / :339 openDeclarationToTheSide →
+//      revealDefinitionAside / :372 previewDeclaration → peekDefinition / :859
+//      showReferences → peekLocations）均经 CommandsRegistry::registerCommandAlias
+//      承载。
 //   3. _onResult 分支全对位（:174-201）：openInPeek 或（'peek' 且 >1 目标）→
 //      ReferencesController.toggleWidget；否则首目标跳转（_openReference 载体：
 //      单编辑器直跳，跨文件 openCodeEditor 面未实现——跨 uri 目标跳转仅承载

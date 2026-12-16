@@ -520,16 +520,22 @@ struct GoToCommandsRegistrar
                                      return nextpilot::plotscope::commands::commandsRegistry().executeById(
                                          QStringLiteral("editor.action.goToLocations"), fwd);
                                  });
-        // 'editor.action.findReferences'（:834-855）：光标处引用采集 → ReferencesModel
-        // → ReferencesController.toggleWidget（range = position 零宽区间）。
+        // 'editor.action.findReferences'（:834-855）：handler(resource, position)——
+        // args {uri, position{lineNumber,column}} 契约驱动（对位 :836-837 assertType；
+        // openCodeEditor 面未实现 → 同文档承载，uri 不匹配早退），ReferencesModel(
+        // 'References') → toggleWidget（基准 :852 range = position 零宽区间承载在
+        // model 面之外，呈现一致）。
         commands.registerCommand(
             QStringLiteral("editor.action.findReferences"), [](const QVariantMap &args) -> QVariant {
                 auto *editor = EditorCommand::resolveFocusedEditor();
                 if (!editor || !editor->hasModel())
                     return QVariant();
-                Q_UNUSED(args);
-                const int line1 = editor->currentLine();
-                const int column1 = editor->currentColumn();
+                const QString resource = args.value(QStringLiteral("uri")).toString();
+                if (!resource.isEmpty() && resource != editor->modelUri())
+                    return QVariant(); // 对位 openCodeEditor({resource}) 同文档承载。
+                const QVariantMap position = args.value(QStringLiteral("position")).toMap();
+                const int line1 = position.value(QStringLiteral("lineNumber"), editor->currentLine()).toInt();
+                const int column1 = position.value(QStringLiteral("column"), editor->currentColumn()).toInt();
                 const QList<LocationLink> links = sortedAndDeduped(getReferencesAtPosition(editor, line1, column1));
                 ReferencesController *controller = ReferencesController::get(editor);
                 if (!controller)
@@ -542,8 +548,21 @@ struct GoToCommandsRegistrar
         // 'editor.action.peekLocations')（CommandsRegistry 别名面承载）。
         commands.registerCommandAlias(QStringLiteral("editor.action.showReferences"),
                                       QStringLiteral("editor.action.peekLocations"));
-        // 对位 goToSymbol.ts :120-160 _execute*Provider 四 API 命令
-        // （载体差异：QVariantMap {uri, lineNumber, column}，uri 不匹配返回空）。
+        // 对位 :310 registerCommandAlias('editor.action.goToDeclaration',
+        // GoToDefinitionAction.id)。
+        commands.registerCommandAlias(QStringLiteral("editor.action.goToDeclaration"),
+                                      QStringLiteral("editor.action.revealDefinition"));
+        // 对位 :339 registerCommandAlias('editor.action.openDeclarationToTheSide',
+        // OpenDefinitionToSideAction.id)。
+        commands.registerCommandAlias(QStringLiteral("editor.action.openDeclarationToTheSide"),
+                                      QStringLiteral("editor.action.revealDefinitionAside"));
+        // 对位 :372 registerCommandAlias('editor.action.previewDeclaration',
+        // PeekDefinitionAction.id)。
+        commands.registerCommandAlias(QStringLiteral("editor.action.previewDeclaration"),
+                                      QStringLiteral("editor.action.peekDefinition"));
+        // 对位 goToSymbol.ts :92-99 _sortedAndDeduped：ReferencesModel 去重面 →
+        // model.references.map(ref => ref.link)——返回 LocationLink 序列化数组
+        // （Location JSON 形状 {uri, range{startLineNumber,...}}）。
         using Collector = std::function<QList<LocationLink>(ScintillaEditorWidget *, int, int)>;
         struct ExecuteProvider
         {
@@ -554,59 +573,109 @@ struct GoToCommandsRegistrar
                 const QString uri = args.value(QStringLiteral("uri")).toString();
                 if (!uri.isEmpty() && uri != editor->modelUri())
                     return QVariant();
-                const int line1 = args.value(QStringLiteral("lineNumber"), editor->currentLine()).toInt();
-                const int column1 = args.value(QStringLiteral("column"), editor->currentColumn()).toInt();
-                return static_cast<int>(sortedAndDeduped(collect(editor, line1, column1)).size());
+                // 对位 registerModelAndPositionCommand（editorExtensions.ts :498-510）：
+                // args = (resource, position)，position 为嵌套 {lineNumber, column}。
+                const QVariantMap position = args.value(QStringLiteral("position")).toMap();
+                const int line1 = position.value(QStringLiteral("lineNumber"), editor->currentLine()).toInt();
+                const int column1 = position.value(QStringLiteral("column"), editor->currentColumn()).toInt();
+                const QList<LocationLink> links = sortedAndDeduped(collect(editor, line1, column1));
+                QVariantList out;
+                out.reserve(links.size());
+                for (const LocationLink &link : links)
+                {
+                    QVariantMap loc;
+                    loc.insert(QStringLiteral("uri"), link.uri);
+                    QVariantMap range;
+                    range.insert(QStringLiteral("startLineNumber"), link.range.startLineNumber);
+                    range.insert(QStringLiteral("startColumn"), link.range.startColumn);
+                    range.insert(QStringLiteral("endLineNumber"), link.range.endLineNumber);
+                    range.insert(QStringLiteral("endColumn"), link.range.endColumn);
+                    loc.insert(QStringLiteral("range"), range);
+                    out.append(loc);
+                }
+                return out;
             }
         };
+        // 基准 :101-160：各 _execute 命令的 provider 标志面（recursive 第二参差异）。
         const Collector definitions = [](ScintillaEditorWidget *e, int l, int c) {
-            return getDefinitionsAtPosition(e, l, c);
+            return getDefinitionsAtPosition(e, l, c, false);
+        };
+        const Collector definitionsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+            return getDefinitionsAtPosition(e, l, c, true);
         };
         const Collector typeDefinitions = [](ScintillaEditorWidget *e, int l, int c) {
-            return getTypeDefinitionsAtPosition(e, l, c);
+            return getTypeDefinitionsAtPosition(e, l, c, false);
+        };
+        const Collector typeDefinitionsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+            return getTypeDefinitionsAtPosition(e, l, c, true);
+        };
+        const Collector declarations = [](ScintillaEditorWidget *e, int l, int c) {
+            return getDeclarationsAtPosition(e, l, c, false);
+        };
+        const Collector declarationsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+            return getDeclarationsAtPosition(e, l, c, true);
         };
         const Collector implementations = [](ScintillaEditorWidget *e, int l, int c) {
-            return getImplementationsAtPosition(e, l, c);
+            return getImplementationsAtPosition(e, l, c, false);
+        };
+        const Collector implementationsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+            return getImplementationsAtPosition(e, l, c, true);
         };
         const Collector references = [](ScintillaEditorWidget *e, int l, int c) {
-            return getReferencesAtPosition(e, l, c);
+            return getReferencesAtPosition(e, l, c, false, false);
+        };
+        const Collector referencesRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+            return getReferencesAtPosition(e, l, c, false, true);
         };
         commands.registerCommand(
             QStringLiteral("_executeDefinitionProvider"), [definitions](const QVariantMap &args) -> QVariant {
                 return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, definitions);
             });
+        // 对位 goToSymbol.ts :106-109 _executeDefinitionProvider_recursive（recursive=true）。
+        commands.registerCommand(QStringLiteral("_executeDefinitionProvider_recursive"),
+                                 [definitionsRecursive](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 definitionsRecursive);
+                                 });
         commands.registerCommand(
             QStringLiteral("_executeTypeDefinitionProvider"), [typeDefinitions](const QVariantMap &args) -> QVariant {
                 return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, typeDefinitions);
             });
+        commands.registerCommand(QStringLiteral("_executeTypeDefinitionProvider_recursive"),
+                                 [typeDefinitionsRecursive](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 typeDefinitionsRecursive);
+                                 });
+        // 对位 goToSymbol.ts :121-132 _executeDeclarationProvider(+_recursive)。
+        commands.registerCommand(
+            QStringLiteral("_executeDeclarationProvider"), [declarations](const QVariantMap &args) -> QVariant {
+                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, declarations);
+            });
+        commands.registerCommand(QStringLiteral("_executeDeclarationProvider_recursive"),
+                                 [declarationsRecursive](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 declarationsRecursive);
+                                 });
         commands.registerCommand(
             QStringLiteral("_executeImplementationProvider"), [implementations](const QVariantMap &args) -> QVariant {
                 return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, implementations);
             });
+        // 对位 goToSymbol.ts :157-160 _executeImplementationProvider_recursive。
+        commands.registerCommand(QStringLiteral("_executeImplementationProvider_recursive"),
+                                 [implementationsRecursive](const QVariantMap &args) -> QVariant {
+                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
+                                                                 implementationsRecursive);
+                                 });
         commands.registerCommand(
             QStringLiteral("_executeReferenceProvider"), [references](const QVariantMap &args) -> QVariant {
                 return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, references);
             });
-        // 对位 :130-160 _execute*_recursive 变体（载体：recursive 参数在 collectLinks 不
-        // 承载——registry 无递归链面，语义登记 gap，同 goToSymbol.h 差异条目）。
-        commands.registerCommand(
-            QStringLiteral("_executeDefinitionProvider_recursive"), [definitions](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, definitions);
-            });
-        commands.registerCommand(QStringLiteral("_executeTypeDefinitionProvider_recursive"),
-                                 [typeDefinitions](const QVariantMap &args) -> QVariant {
+        // 对位 goToSymbol.ts :151-154 _executeReferenceProvider_recursive（recursive=true）。
+        commands.registerCommand(QStringLiteral("_executeReferenceProvider_recursive"),
+                                 [referencesRecursive](const QVariantMap &args) -> QVariant {
                                      return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                                                 typeDefinitions);
+                                                                 referencesRecursive);
                                  });
-        commands.registerCommand(QStringLiteral("_executeImplementationProvider_recursive"),
-                                 [implementations](const QVariantMap &args) -> QVariant {
-                                     return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args,
-                                                                 implementations);
-                                 });
-        commands.registerCommand(
-            QStringLiteral("_executeReferenceProvider_recursive"), [references](const QVariantMap &args) -> QVariant {
-                return ExecuteProvider::run(EditorCommand::resolveFocusedEditor(), args, references);
-            });
     }
 };
 
