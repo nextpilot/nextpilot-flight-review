@@ -224,7 +224,7 @@ public:
         if (auto *ctx = dynamic_cast<Context *>(m_service))
             ctx->removeValue(m_key);
     }
-    bool get() const override { return m_service ? m_service->getValue(m_key).value<T>() : m_defaultValue; }
+    bool get() const override { return m_service ? m_service->getValue(m_key).template value<T>() : m_defaultValue; }
 
 private:
     IContext *m_service;

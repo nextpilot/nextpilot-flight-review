@@ -4,7 +4,7 @@
 // 方法名/参数语义对齐基准；Promise<T> → 同步返回、Event<T> → 回调句柄、泛型 T → QJsonValue
 // 均为 C++ vs TS 语言差异（合法例外），功能语义一致。
 
-#include "base/common/lifecycle.h" // IDisposable（Event 订阅句柄，语言差异承载）
+#include "base/common/lifecycle.h"                               // IDisposable（Event 订阅句柄，语言差异承载）
 #include "platform/configuration/common/configurationRegistry.h" // ConfigurationScope / IConfigurationNode（归位基准）
 #include "platform/instantiation/common/instantiation.h"
 
