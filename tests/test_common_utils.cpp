@@ -20,6 +20,7 @@
 #include "base/common/marshallingIds.h"
 #include "base/common/navigator.h"
 #include "base/common/numbers.h"
+#include "base/common/objects.h"
 #include "base/common/parsers.h"
 #include "base/common/range.h"
 #include "base/common/search.h"
@@ -537,5 +538,50 @@ TEST_SUITE("common_utils")
 
         CHECK(KeyCodeUtils::toElectronAccelerator(KeyCode::UpArrow).value() == QStringLiteral("Up"));
         CHECK_FALSE(KeyCodeUtils::toElectronAccelerator(KeyCode::Numpad0).has_value());
+    }
+
+    TEST_CASE("objects：mixin/equals/distinct/filter/mapValues/cloneAndChange/stableStringify")
+    {
+        const QJsonObject base{{QStringLiteral("a"), 1}, {QStringLiteral("b"), QJsonObject{{QStringLiteral("x"), 1}}}};
+        const QJsonObject overlay{{QStringLiteral("b"), QJsonObject{{QStringLiteral("y"), 2}}}};
+
+        const QJsonObject merged = mixin(base, overlay);
+        CHECK(merged.value(QStringLiteral("a")).toInt() == 1);
+        CHECK(merged.value(QStringLiteral("b")).toObject().value(QStringLiteral("x")).toInt() == 1);
+        CHECK(merged.value(QStringLiteral("b")).toObject().value(QStringLiteral("y")).toInt() == 2);
+
+        CHECK(equals(QJsonValue(base),
+                     QJsonValue(QJsonObject{{QStringLiteral("b"), QJsonObject{{QStringLiteral("x"), 1}}},
+                                            {QStringLiteral("a"), 1}})));
+        CHECK_FALSE(equals(QJsonValue(base), QJsonValue(overlay)));
+
+        const QJsonObject changed{{QStringLiteral("a"), 1}, {QStringLiteral("c"), 3}};
+        const QJsonObject delta = distinct(base, changed);
+        CHECK(delta.size() == 1);
+        CHECK(delta.value(QStringLiteral("c")).toInt() == 3);
+
+        const QJsonObject mixedCase{{QStringLiteral("Alpha"), 7}};
+        CHECK(getCaseInsensitive(mixedCase, QStringLiteral("alpha")).toInt() == 7);
+
+        const QJsonObject kept =
+            filter(base, [](const QString &key, const QJsonValue &) { return key == QStringLiteral("a"); });
+        CHECK(kept.size() == 1);
+
+        const QJsonObject doubled = mapValues(base, [](const QJsonValue &value, const QString &) {
+            return value.isDouble() ? QJsonValue(value.toInt() * 2) : value;
+        });
+        CHECK(doubled.value(QStringLiteral("a")).toInt() == 2);
+
+        const QJsonValue cloned = cloneAndChange(QJsonValue(2), [](const QJsonValue &value) {
+            return value.isDouble() && value.toInt() == 2 ? std::optional<QJsonValue>(QJsonValue(3))
+                                                          : std::optional<QJsonValue>();
+        });
+        CHECK(cloned.toInt() == 3);
+
+        CHECK(stableStringify(QJsonValue(QJsonObject{{QStringLiteral("b"), 2}, {QStringLiteral("a"), 1}})) ==
+              QStringLiteral("{\"a\":1,\"b\":2}"));
+        CHECK(stableStringify(QJsonValue(QJsonArray{1, 2})) == QStringLiteral("[1,2]"));
+        CHECK(stableStringify(QJsonValue(5)) == QStringLiteral("5"));
+        CHECK(safeStringify(QJsonValue(QStringLiteral("x"))) == QStringLiteral("\"x\""));
     }
 }
