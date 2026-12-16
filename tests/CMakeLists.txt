@@ -33,6 +33,14 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 
 # QuickPick / IQuickInputService 契约验收（Open With 候选列表地基）。
 # 放公共区：quickinput 属壳平台层，workbench-only 与 full 两种配置都要覆盖。
+# base/common 小件：symbols / idGenerator / functional / hierarchicalKind / stopwatch /
+# range / lazy / numbers 的成员面单测（纯 Qt Core，无 DOM 依赖）。
+add_executable(ps_test_common_utils test_common_utils.cpp)
+target_include_directories(ps_test_common_utils PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
+target_link_libraries(ps_test_common_utils PRIVATE ps_test_main Qt6::Core)
+set_target_properties(ps_test_common_utils PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_common_utils TEST_PREFIX "common_utils." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # IL2LR5：无边框窗口四边/四角 resize 命中纯函数单测（跨平台、offscreen 稳定）。
 add_executable(ps_test_window_resize test_window_resize.cpp)
 target_include_directories(ps_test_window_resize PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal ${CMAKE_SOURCE_DIR}/src/minimal/platform/product/common)

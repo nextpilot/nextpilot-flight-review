@@ -1,0 +1,175 @@
+// 对位验收：base/common 下 idGenerator / functional / hierarchicalKind /
+// stopwatch / range / lazy / numbers 的成员面。
+// 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
+// 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口。
+#include "base/common/functional.h"
+#include "base/common/hierarchicalKind.h"
+#include "base/common/idGenerator.h"
+#include "base/common/lazy.h"
+#include "base/common/numbers.h"
+#include "base/common/range.h"
+#include "base/common/stopwatch.h"
+
+#include <QString>
+
+#include <doctest/doctest.h>
+
+#include <stdexcept>
+#include <thread>
+
+#include <vector>
+
+using namespace nextpilot::plotscope::base;
+
+TEST_SUITE("common_utils")
+{
+    TEST_CASE("IdGenerator：前缀 + 自增序号")
+    {
+        IdGenerator gen(QStringLiteral("id#"));
+        CHECK(gen.nextId() == QStringLiteral("id#1"));
+        CHECK(gen.nextId() == QStringLiteral("id#2"));
+
+        IdGenerator other(QStringLiteral("x-"));
+        CHECK(other.nextId() == QStringLiteral("x-1"));
+    }
+
+    TEST_CASE("createSingleCallFunction：只执行一次，后调直接返回")
+    {
+        int calls = 0;
+        int didRun = 0;
+        auto single = createSingleCallFunction([&calls] { ++calls; }, [&didRun] { ++didRun; });
+
+        single();
+        single();
+        single();
+
+        CHECK(calls == 1);
+        CHECK(didRun == 1);
+    }
+
+    TEST_CASE("createSingleCallFunction：首调抛异常时仍执行回调并继续抛出")
+    {
+        int didRun = 0;
+        auto single = createSingleCallFunction([] { throw std::runtime_error("boom"); }, [&didRun] { ++didRun; });
+
+        CHECK_THROWS_AS(single(), std::runtime_error);
+        CHECK(didRun == 1);
+    }
+
+    TEST_CASE("HierarchicalKind：equals / contains / intersects / append")
+    {
+        const HierarchicalKind git(QStringLiteral("git"));
+        const HierarchicalKind gitStash(QStringLiteral("git.stash"));
+        const HierarchicalKind other(QStringLiteral("svn"));
+
+        CHECK(git.equals(HierarchicalKind(QStringLiteral("git"))));
+        CHECK(git.contains(gitStash));
+        CHECK_FALSE(gitStash.contains(git));
+        CHECK(git.intersects(gitStash));
+        CHECK_FALSE(git.intersects(other));
+        CHECK(HierarchicalKind::Empty.contains(other));
+
+        CHECK(git.append(QStringList{QStringLiteral("add")}).value == QStringLiteral("git.add"));
+        CHECK(HierarchicalKind::Empty.append(QStringList{QStringLiteral("a"), QStringLiteral("b")}).value ==
+              QStringLiteral("a.b"));
+    }
+
+    TEST_CASE("StopWatch：elapsed 单调递增，stop 后冻结")
+    {
+        auto watch = StopWatch::create();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        const double running = watch.elapsed();
+        CHECK(running >= 1.0);
+
+        watch.stop();
+        const double frozen = watch.elapsed();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        CHECK(watch.elapsed() == frozen);
+
+        watch.reset();
+        CHECK(watch.elapsed() >= 0.0);
+    }
+
+    TEST_CASE("Range：intersect / isEmpty / intersects / relativeComplement")
+    {
+        const IRange one{0, 10};
+
+        CHECK(Range::intersect(one, IRange{5, 15}).start == 5);
+        CHECK(Range::intersect(one, IRange{5, 15}).end == 10);
+        CHECK(Range::isEmpty(Range::intersect(one, IRange{10, 20})));
+        CHECK(Range::intersects(one, IRange{9, 20}));
+        CHECK_FALSE(Range::intersects(one, IRange{20, 30}));
+
+        const auto complement = Range::relativeComplement(IRange{0, 10}, IRange{3, 6});
+        REQUIRE(complement.size() == 2);
+        CHECK(complement[0].start == 0);
+        CHECK(complement[0].end == 3);
+        CHECK(complement[1].start == 6);
+        CHECK(complement[1].end == 10);
+
+        CHECK(Range::relativeComplement(IRange{0, 10}, IRange{0, 10}).empty());
+    }
+
+    TEST_CASE("Lazy：求值一次、rawValue 前后、异常重抛")
+    {
+        int runs = 0;
+        Lazy<int> lazy([&runs] {
+            ++runs;
+            return 42;
+        });
+
+        CHECK_FALSE(lazy.hasValue());
+        CHECK_FALSE(lazy.rawValue().has_value());
+        CHECK(lazy.value() == 42);
+        CHECK(lazy.value() == 42);
+        CHECK(runs == 1);
+        CHECK(lazy.hasValue());
+        CHECK(lazy.rawValue().value() == 42);
+
+        Lazy<int> failing([]() -> int { throw std::runtime_error("boom"); });
+        CHECK_THROWS_AS(failing.value(), std::runtime_error);
+        CHECK_THROWS_AS(failing.value(), std::runtime_error);
+    }
+
+    TEST_CASE("numbers：clamp / rot / Counter / 均值")
+    {
+        CHECK(clamp(5, 0, 3) == 3);
+        CHECK(clamp(-1, 0, 3) == 0);
+        CHECK(rot(-1, 5) == 4);
+        CHECK(rot(7, 5) == 2);
+
+        Counter counter;
+        CHECK(counter.getNext() == 0);
+        CHECK(counter.getNext() == 1);
+
+        MovingAverage moving;
+        CHECK(moving.update(10) == 10);
+        CHECK(moving.update(20) == 15);
+
+        SlidingWindowAverage sliding(2);
+        CHECK(sliding.update(10) == 10);
+        CHECK(sliding.update(20) == 15);
+        CHECK(sliding.update(30) == 25);
+    }
+
+    TEST_CASE("numbers：formatTokenCount 四档")
+    {
+        CHECK(formatTokenCount(999) == QStringLiteral("999"));
+        CHECK(formatTokenCount(1500) == QStringLiteral("2K"));
+        CHECK(formatTokenCount(950'000) == QStringLiteral("1M"));
+        CHECK(formatTokenCount(1'500'000) == QStringLiteral("1.5M"));
+        CHECK(formatTokenCount(2'000'000) == QStringLiteral("2M"));
+    }
+
+    TEST_CASE("numbers：isPointWithinTriangle")
+    {
+        CHECK(isPointWithinTriangle(1, 1, 0, 0, 4, 0, 0, 4));
+        CHECK_FALSE(isPointWithinTriangle(3, 3, 0, 0, 4, 0, 0, 4));
+    }
+
+    TEST_CASE("numbers：randomChance 边界值")
+    {
+        CHECK_FALSE(randomChance(0));
+        CHECK(randomChance(1));
+    }
+}
