@@ -11,9 +11,22 @@
 #           （如 IL32OA）的算「债」，计入 [debt].budget，只许减不许增；
 #           没编号的算结构性例外（如入口装配），仍要写 reason。
 #
-# 判定顺序（对所有命中的规则合并后执行）：
-#   except 命中 → 放行；否则 forbid 命中 → 拒绝（allow 不能豁免）；
-#   否则 allow 命中 → 放行；都没有 → 默认拒绝。
+# 判定顺序（对所有命中的规则合并后执行，与规则的书写顺序无关）：
+#   except 命中 → 放行
+#   否则 forbid 命中 → 拒绝
+#   否则 allow 命中 → 放行
+#   都没有 → 默认拒绝
+#
+# allow 与 forbid 的分工就是这套契约的口径：
+#   allow 放宽——写「够得着」的范围，回答这层能不能用那个区；
+#   forbid 加紧——写「不许跨」的错配，回答这个文件在这种环境下不许引哪一层。
+# 同一个目标两边都命中时 forbid 生效、allow 作废，那条 allow 在该点等于没写。
+# 所以别用宽 allow 去表达限制，也别指望 allow 能豁免 forbid。
+#
+# 变量（[vars] / [vars.layers]）：反复出现的路径模式写成变量，规则里用 @名字 引用。
+#   只做字符串替换，展开后与直接写 glob 完全等价，判定逻辑不变；
+#   值只能是字面 glob 或 glob 数组，值里不许再出现 @（不做嵌套，也就不可能有环）；
+#   引用了未定义的变量直接报错，变量定义了没人用由 --unused 报出来。
 #
 # glob 写法（是路径匹配，不是正则）：
 #   *    匹配一段里的任意字符        src/minimal/*/browser/**
@@ -29,11 +42,52 @@
 # 写清 note。不要为了让检查通过把整包或整面塞进 allow。
 # ============================================================================
 
-schema = 8
+schema = 9
 
 # 例外单独成册：路径相对本文件所在目录，只放 except，不放结构性规则。
 exceptions = 'architecture-visibility-exceptions.toml'
 
+# ---------------------------------------------------------------- 变量
+# 区/包一级的路径模式，展开就是字面 glob。
+
+[vars]
+base      = 'src/minimal/base/**'
+platform  = 'src/minimal/platform/**'
+editor    = 'src/minimal/editor/**'
+workbench = 'src/minimal/workbench/**'
+code      = 'src/minimal/code/**'
+code-main = 'src/minimal/code/electron-main/**'
+code-eb   = 'src/minimal/code/electron-browser/**'
+minimal   = 'src/minimal/**'
+third     = 'src/3rdparty/**'
+contrib   = 'src/contrib/**'
+toolbox   = 'src/toolbox/**'
+plugin    = 'src/plugin/**'
+protocol  = 'src/contrib/protocol/**/common/**'
+
+# electron-browser / electron-main / electron-utility 一起管的环境层通配
+electron-any = 'src/**/electron-*/**'
+
+# 业务区能用的骨架公共头
+minimal-common-api = [
+    'src/minimal/base/**/common/**',
+    'src/minimal/platform/**/common/**',
+    'src/minimal/editor/**/common/**',
+    'src/minimal/workbench/**/common/**',
+]
+
+# 环境层目录：键就是层名单，值是该层的路径模式。
+# 对位 VSCode codeLayers：common 是环境无关层，往上分 browser / node 两支。
+[vars.layers]
+common           = 'src/**/common/**'
+node             = 'src/**/node/**'
+browser          = 'src/**/browser/**'
+electron-browser = 'src/**/electron-browser/**'
+electron-utility = 'src/**/electron-utility/**'
+electron-main    = 'src/**/electron-main/**'
+worker           = 'src/**/worker/**'
+
+# ---------------------------------------------------------------- 债务
 # 债务预算：带 issue 编号的 except 算一条债，条数不许超过这个数。
 # 债务只许减不许增——修掉一批就把 budget 调低，调不动说明没真清。
 # 现在 15 条：A34（IL32ZI）环境泄漏 8 条 + A33（IL32OA）反向依赖 7 条。
@@ -41,118 +95,116 @@ exceptions = 'architecture-visibility-exceptions.toml'
 [debt]
 budget = 15
 
+# allow 被 forbid 压制的实例数（shadowed）。压制不算违规，守卫照旧是绿的，但被压的那条
+# allow 在该点等于不存在；只许减不许增——新增压制要么删掉 allow，要么把 allow 收窄到
+# 不与环境层重叠。现在 11 处，全部是宽 allow 撞上环境层 forbid：
+#   allow platform/** 撞 common forbid browser        platform/actions/common/menuService.cpp
+#                                                    platform/commands/common/commands.h
+#                                                    platform/quickinput/common/quickAccess.h
+#   allow platform/** 撞 common forbid node           platform/extensionManagement/common/extensionManagementCLI.cpp
+#   allow base/**     撞 common forbid browser        platform/theme/common/theme.cpp
+#   allow base/**     撞 common forbid node           platform/storage/common/storageService.h
+#   allow code/** + workbench/** 撞 electron-main forbid browser
+#                                                    code/electron-main/app.cpp（两处）、main.cpp
+#   allow editor/**   撞 common forbid browser         workbench/common/contributions.h
+shadowed = 11
+
 # 扫描范围。脚本里不写死任何路径与后缀，全部从这里读。
 [guard]
 source_root = 'src'
 source_suffixes = ['.h', '.hpp', '.hxx', '.c', '.cc', '.cpp', '.cxx', '.inl']
 header_suffixes = ['.h', '.hpp', '.hxx']
+# 尖括号 include（#include <x.h>）只在这些目录里找目标，其余一律当系统头、不参与判定。
+# 否则 vendored 代码里的 <assert.h> 会被认成 src 下的同名头，误判成跨区引用。
+angle_roots = ['src/3rdparty']
 
 # ---------------------------------------------------------------- 骨架 minimal
 # 包方向：base ← platform ← editor ← workbench ← code，下层不许回头。
 
 [[rule]]
-path = 'src/minimal/base/**'
-allow = ['src/minimal/base/**']
-forbid = [
-    'src/minimal/platform/**',
-    'src/minimal/editor/**',
-    'src/minimal/workbench/**',
-    'src/minimal/code/**',
-]
+path = '@base'
+allow = ['@base']
+forbid = ['@platform', '@editor', '@workbench', '@code']
 note = 'base 是最底层，不引上层包'
 
 [[rule]]
-path = 'src/minimal/platform/**'
-allow = ['src/minimal/platform/**', 'src/minimal/base/**']
-forbid = ['src/minimal/editor/**', 'src/minimal/workbench/**', 'src/minimal/code/**']
+path = '@platform'
+allow = ['@platform', '@base']
+forbid = ['@editor', '@workbench', '@code']
 note = 'platform 只引 base'
 
 [[rule]]
-path = 'src/minimal/editor/**'
-allow = ['src/minimal/editor/**', 'src/minimal/base/**', 'src/minimal/platform/**', 'src/3rdparty/**']
-forbid = ['src/minimal/workbench/**', 'src/minimal/code/**']
+path = '@editor'
+allow = ['@editor', '@base', '@platform', '@third']
+forbid = ['@workbench', '@code']
 note = 'editor 只引 base / platform'
 
 [[rule]]
-path = 'src/minimal/workbench/**'
-allow = [
-    'src/minimal/workbench/**',
-    'src/minimal/base/**',
-    'src/minimal/platform/**',
-    'src/minimal/editor/**',
-    'src/3rdparty/**',
-]
-forbid = ['src/minimal/code/**']
+path = '@workbench'
+allow = ['@workbench', '@base', '@platform', '@editor', '@third']
+forbid = ['@code']
 note = 'workbench 引 base / platform / editor'
 
 [[rule]]
-path = 'src/minimal/code/**'
-allow = ['src/minimal/code/**', 'src/minimal/platform/**', 'src/minimal/workbench/**']
+path = '@code'
+allow = ['@code', '@platform', '@workbench']
 note = '入口装配：code 组装整个骨架'
 
 [[rule]]
-path = 'src/minimal/code/electron-main/**'
-forbid = ['src/minimal/code/electron-browser/**']
+path = '@code-main'
+forbid = ['@code-eb']
 note = 'electron-main 不能引 electron-browser（对位 VSCode codeLayers）'
 
 [[rule]]
-path = 'src/minimal/**'
-forbid = ['src/contrib/**']
-note = '骨架不依赖业务区'
+path = '@minimal'
+forbid = ['@contrib', '@plugin', '@toolbox']
+note = '骨架不依赖业务区、插件区与工具箱'
 
 # ---------------------------------------------------------------- 环境分层
 # 对位 VSCode codeLayers：common 是环境无关层，不许依赖 browser / node / electron-* / worker。
 
 [[rule]]
-path = 'src/**/common/**'
-forbid = [
-    'src/**/browser/**',
-    'src/**/node/**',
-    'src/**/electron-*/**',
-    'src/**/worker/**',
-]
+path = '@layers.common'
+forbid = ['@layers.browser', '@layers.node', '@electron-any', '@layers.worker']
 note = 'common 不许引环境实现'
 
 # 环境层之间也是互斥的（同一张 codeLayers 表）：每层只能引自己的下层。
 # 这一组管的是包内跨环境的错配，比如 base/browser 引 base/node。
 
 [[rule]]
-path = 'src/**/browser/**'
-forbid = ['src/**/node/**', 'src/**/electron-*/**', 'src/**/worker/**']
+path = '@layers.browser'
+forbid = ['@layers.node', '@electron-any', '@layers.worker']
 note = 'browser 只引 common'
 
 [[rule]]
-path = 'src/**/node/**'
-forbid = ['src/**/browser/**', 'src/**/electron-*/**', 'src/**/worker/**']
+path = '@layers.node'
+forbid = ['@layers.browser', '@electron-any', '@layers.worker']
 note = 'node 只引 common'
 
 [[rule]]
-path = 'src/**/electron-browser/**'
-forbid = ['src/**/node/**', 'src/**/electron-main/**', 'src/**/electron-utility/**', 'src/**/worker/**']
+path = '@layers.electron-browser'
+forbid = ['@layers.node', '@layers.electron-main', '@layers.electron-utility', '@layers.worker']
 note = 'electron-browser 只引 common / browser'
 
 [[rule]]
-path = 'src/**/electron-main/**'
-forbid = ['src/**/browser/**', 'src/**/electron-browser/**', 'src/**/worker/**']
+path = '@layers.electron-main'
+forbid = ['@layers.browser', '@layers.electron-browser', '@layers.worker']
 note = 'electron-main 只引 common / node / electron-utility'
 
 # ---------------------------------------------------------------- 业务区
 # 能引骨架的公共头（四个包的 common）、少数几个契约面、解析契约库、第三方。
 
 [[rule]]
-path = ['src/contrib/**', 'src/toolbox/**']
+path = ['@contrib', '@toolbox']
 allow = [
-    'src/minimal/base/**/common/**',
-    'src/minimal/platform/**/common/**',
-    'src/minimal/editor/**/common/**',
-    'src/minimal/workbench/**/common/**',
+    '@minimal-common-api',
     'src/minimal/workbench/services/statusbar/**',
     'src/minimal/workbench/services/editor/**',
     'src/minimal/platform/contextview/browser/**',
     'src/minimal/editor/browser/services/**',
     'src/minimal/workbench/workbench.common.main.h',
-    'src/contrib/protocol/**/common/**',
-    'src/3rdparty/**',
+    '@protocol',
+    '@third',
 ]
 note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下文菜单、公共入口头）与解析契约'
 
@@ -177,6 +229,6 @@ note = '数据加载读录制文件'
 # ---------------------------------------------------------------- 第三方
 
 [[rule]]
-path = 'src/3rdparty/**'
-allow = ['src/3rdparty/**', 'src/minimal/base/**/common/**']
-note = '第三方内部互引，以及 vendored 代码带过来的 base 公共头'
+path = '@third'
+allow = ['@third']
+note = '第三方内部互引，不引 src 任何代码'

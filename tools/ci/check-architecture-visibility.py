@@ -93,10 +93,14 @@ def target_hits(pattern: str, path: str, captured: str) -> bool:
     return match_glob(pattern.replace("~", captured), path) if "~" in pattern else match_glob(pattern, path)
 
 
-SUPPORTED_SCHEMA = 8
+SUPPORTED_SCHEMA = 9
+
+# 契约变量引用前缀：[vars] / [vars.layers] 里定义的路径模式，在 path / allow / forbid / except
+# 里写作 @名字。展开只做字符串替换，展开后与手写 glob 完全等价，判定逻辑不受影响。
+VAR_PREFIX = "@"
 
 ISSUE_RE = re.compile(r"IL[0-9A-Za-z]+")
-INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]')
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s*([<"])([^">]+)[">]')
 
 
 @dataclass(frozen=True)
@@ -106,6 +110,13 @@ class Guard:
     source_root: str
     source_suffixes: frozenset[str]
     header_suffixes: frozenset[str]
+    # 尖括号 include（#include <x.h>）只在这些目录里解析。空集合表示一律按系统头处理，
+    # 不做项目内兜底——否则 vendored 代码里的 <assert.h> 会被认成我们自己的同名头。
+    angle_roots: frozenset[str] = frozenset()
+
+
+# 尖括号 include 的可解析索引，build_index() 按 [guard].angle_roots 生成。
+ANGLE_INDEX: dict[str, list[Path]] = {}
 
 
 # load() 之后由 main() 赋值的当前配置。
@@ -134,6 +145,8 @@ class Contract:
     guard: Guard
     rules: tuple[Rule, ...]
     debt_budget: int
+    vars: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    vars_used: frozenset[str] = frozenset()
 
 
 def rel(path: Path, root: Path) -> str:
@@ -151,6 +164,62 @@ def as_patterns(value: object, where: str, allow_empty: bool = False) -> tuple[s
     return tuple(value)
 
 
+def collect_vars(raw: dict) -> dict[str, tuple[str, ...]]:
+    """[vars] 与 [vars.layers] 里的路径变量；值只能是字面 glob，不许再引用变量（不做嵌套）。"""
+    table: dict[str, tuple[str, ...]] = {}
+    section = raw.get("vars", {})
+    if not isinstance(section, dict):
+        die("[vars] 必须是表")
+    entries: list[tuple[str, object, str]] = []
+    for name, value in section.items():
+        if name != "layers":
+            entries.append((name, value, f"[vars].{name}"))
+            continue
+        if not isinstance(value, dict):
+            die("[vars.layers] 必须是表")
+        entries.extend((f"layers.{key}", item, f"[vars.layers].{key}") for key, item in value.items())
+    for name, value, where in entries:
+        if name in table:
+            die(f"变量名重复：@{name}")
+        patterns = as_patterns(value, where)
+        for pattern in patterns:
+            if pattern.startswith(VAR_PREFIX):
+                die(f"{where} 的值里不能再引用变量（不做嵌套）：{pattern}")
+        table[name] = patterns
+    return table
+
+
+def expand_refs(value: object, table: dict[str, tuple[str, ...]], used: set[str], where: str) -> list[str]:
+    """把 @名字 替换成它定义的 glob；其余按字面保留。"""
+    items = value if isinstance(value, list) else [value]
+    out: list[str] = []
+    for item in items:
+        if not isinstance(item, str) or not item:
+            die(f"{where} 必须是非空 glob 字符串，或 glob 字符串数组")
+        if not item.startswith(VAR_PREFIX):
+            out.append(item)
+            continue
+        name = item[len(VAR_PREFIX) :]
+        if name not in table:
+            die(f"{where} 引用了未定义的变量 {item}（变量写在 [vars] 或 [vars.layers] 里）")
+        used.add(name)
+        out.extend(table[name])
+    return out
+
+
+def patterns_of(
+    value: object,
+    where: str,
+    table: dict[str, tuple[str, ...]],
+    used: set[str],
+    allow_empty: bool = False,
+) -> tuple[str, ...]:
+    items = expand_refs(value, table, used, where) if value is not None else []
+    if not items and not allow_empty:
+        die(f"{where} 不能为空")
+    return tuple(items)
+
+
 def read_toml(path: Path) -> dict:
     if not path.is_file():
         die(f"契约文件不存在：{path}")
@@ -160,7 +229,15 @@ def read_toml(path: Path) -> dict:
         die(f"TOML 解析失败（{path.name}）：{exc}")
 
 
-def parse_rules(raw: dict, label: str, exceptions_only: bool = False) -> list[Rule]:
+def parse_rules(
+    raw: dict,
+    label: str,
+    table: dict[str, tuple[str, ...]],
+    used: set[str],
+    exceptions_only: bool = False,
+) -> list[Rule]:
+    if "vars" in raw and exceptions_only:
+        die(f"{label} 里不许定义 [vars]：变量只在主契约定义")
     entries = raw.get("rule", [])
     if not isinstance(entries, list):
         die(f"{label} 的 [[rule]] 必须是数组表")
@@ -169,9 +246,9 @@ def parse_rules(raw: dict, label: str, exceptions_only: bool = False) -> list[Ru
         where = f"{label} [[rule]][{index}]"
         if not isinstance(entry, dict):
             die(f"{where} 必须是表")
-        excepts = as_patterns(entry.get("except", []), f"{where}.except", allow_empty=True)
-        allows = as_patterns(entry.get("allow", []), f"{where}.allow", allow_empty=True)
-        forbids = as_patterns(entry.get("forbid", []), f"{where}.forbid", allow_empty=True)
+        excepts = patterns_of(entry.get("except"), f"{where}.except", table, used, allow_empty=True)
+        allows = patterns_of(entry.get("allow"), f"{where}.allow", table, used, allow_empty=True)
+        forbids = patterns_of(entry.get("forbid"), f"{where}.forbid", table, used, allow_empty=True)
         if exceptions_only and "note" in entry:
             die(f"{where} 例外文件里用 reason，不用 note")
         if not exceptions_only and "reason" in entry:
@@ -184,7 +261,7 @@ def parse_rules(raw: dict, label: str, exceptions_only: bool = False) -> list[Ru
                 die(f"{where} 在例外文件里不许写 allow / forbid，结构性规则留在主文件")
             if not note:
                 die(f"{where} 写了 except 却没有 reason：例外必须说明为什么，且写清来源")
-        paths = as_patterns(entry.get("path"), f"{where}.path")
+        paths = patterns_of(entry.get("path"), f"{where}.path", table, used)
         for pattern in paths:
             if pattern.count("~") > 1:
                 die(f"{where}.path 里只能有一个 `~`（多个 `~` 的绑定规则不好读，拆成两条）")
@@ -209,7 +286,9 @@ def load(path: Path, root: Path) -> Contract:
             f"契约 schema={raw.get('schema')!r}，检查器支持 {SUPPORTED_SCHEMA}；"
             "改过契约格式时两边要一起改，别让旧脚本读新契约"
         )
-    rules = parse_rules(raw, "主契约")
+    table = collect_vars(raw)
+    used: set[str] = set()
+    rules = parse_rules(raw, "主契约", table, used)
     if not rules:
         die("[[rule]] 段必填：每条写一个源路径以及它的 allow / forbid / except")
 
@@ -219,7 +298,7 @@ def load(path: Path, root: Path) -> Contract:
         if not isinstance(extra, str) or not extra:
             die("exceptions 必须是例外文件名（相对契约文件所在目录）")
         extra_path = path.parent / extra
-        rules.extend(parse_rules(read_toml(extra_path), extra, exceptions_only=True))
+        rules.extend(parse_rules(read_toml(extra_path), extra, table, used, exceptions_only=True))
 
     guard_raw = raw.get("guard")
     if not isinstance(guard_raw, dict):
@@ -232,10 +311,14 @@ def load(path: Path, root: Path) -> Contract:
     for name, value in (("source_suffixes", suffixes), ("header_suffixes", headers)):
         if not isinstance(value, list) or not value or any(not isinstance(i, str) or not i for i in value):
             die(f"[guard].{name} 必须是非空字符串数组")
+    angle_roots = guard_raw.get("angle_roots", [])
+    if not isinstance(angle_roots, list) or any(not isinstance(i, str) or not i for i in angle_roots):
+        die("[guard].angle_roots 必须是字符串数组（尖括号 include 的解析范围）")
     guard = Guard(
         source_root=source_root.strip("/"),
         source_suffixes=frozenset(suffixes),
         header_suffixes=frozenset(headers),
+        angle_roots=frozenset(item.strip("/") for item in angle_roots),
     )
 
     debt = raw.get("debt")
@@ -244,18 +327,30 @@ def load(path: Path, root: Path) -> Contract:
         budget = debt.get("budget", 0)
         if not isinstance(budget, int) or budget < 0:
             die("[debt].budget 必须是非负整数")
-    return Contract(guard=guard, rules=tuple(rules), debt_budget=budget)
+    return Contract(
+        guard=guard,
+        rules=tuple(rules),
+        debt_budget=budget,
+        vars=tuple(table.items()),
+        vars_used=frozenset(used),
+    )
 
 
 def build_index(root: Path) -> tuple[dict[str, list[Path]], list[Path]]:
+    global ANGLE_INDEX
     index: dict[str, list[Path]] = {}
+    angle: dict[str, list[Path]] = {}
     sources: list[Path] = []
+    roots = tuple(f"{item}/" for item in GUARD.angle_roots)
     for path in list_files(root):
         if path.suffix not in GUARD.source_suffixes:
             continue
         if path.suffix in GUARD.header_suffixes:
             index.setdefault(path.name, []).append(path)
+            if roots and rel(path, root).startswith(roots):
+                angle.setdefault(path.name, []).append(path)
         sources.append(path)
+    ANGLE_INDEX = angle
     return index, sources
 
 
@@ -268,6 +363,10 @@ def explain(target: str, contract: Contract, root: Path) -> int:
     index, _ = build_index(root)
 
     print(f"=== 解释 {src_text} ===")
+    if contract.vars:
+        print("变量表（规则里的 @名字 已按此展开）：")
+        for name, patterns in contract.vars:
+            print(f"  @{name} = {', '.join(patterns)}")
     hit = [rule for rule in contract.rules if any(bind(item, src_text) is not None for item in rule.paths)]
     print(f"命中规则 {len(hit)} 条（按 except → forbid → allow → 默认拒绝合并判定）：")
     for rule in hit:
@@ -287,13 +386,13 @@ def explain(target: str, contract: Contract, root: Path) -> int:
         if not match:
             continue
         checked += 1
-        dst, state = resolve(match.group(1), source, index, contract, root)
+        dst, state = resolve(match.group(2), source, index, contract, root, angle=match.group(1) == "<")
         if state != "resolved":
-            print(f"  {src_text}:{no}  {match.group(1)} → {state}")
+            print(f"  {src_text}:{no}  {match.group(2)} → {state}")
             continue
         ok, why, _ = decide(src_text, rel(dst, root), contract)
         verdict = "放行" if ok else "拒绝"
-        print(f"  {src_text}:{no}  {match.group(1)} → {rel(dst, root)}：{verdict}{('，' + why) if why else ''}")
+        print(f"  {src_text}:{no}  {match.group(2)} → {rel(dst, root)}：{verdict}{('，' + why) if why else ''}")
     print(f"=== 共 {checked} 条 include ===")
     return 0
 
@@ -312,7 +411,7 @@ def unused_report(contract: Contract, root: Path) -> int:
             match = INCLUDE_RE.search(line)
             if not match:
                 continue
-            target, state = resolve(match.group(1), source, index, contract, root)
+            target, state = resolve(match.group(2), source, index, contract, root, angle=match.group(1) == "<")
             if state != "resolved":
                 continue
             dst_text = rel(target, root)
@@ -337,9 +436,15 @@ def unused_report(contract: Contract, root: Path) -> int:
                 buckets[field].append(f"path={rule.paths[0]} → {pattern}{note}")
 
     total = sum(1 + len(r.allows) + len(r.forbids) + len(r.excepts) for r in contract.rules)
+    unused_vars = sorted(name for name, _ in contract.vars if name not in contract.vars_used)
     print(
-        f"=== 未被命中的条目：allow {len(buckets[0])} / forbid {len(buckets[1])} / except {len(buckets[2])}，共 {total} 条 ==="
+        f"=== 未被命中的条目：allow {len(buckets[0])} / forbid {len(buckets[1])} / except {len(buckets[2])}"
+        f"，变量 {len(unused_vars)}，共 {total} 条 ==="
     )
+    if unused_vars:
+        print("-- 变量定义了却没有规则引用，可以删")
+        for name in unused_vars:
+            print(f"  @{name}")
     for title, field in (("allow 没被用到，放行面可以删", 0), ("except 没被命中，债已清可以删", 2)):
         if buckets[field]:
             print(f"-- {title}")
@@ -498,11 +603,17 @@ def resolve(
     index: dict[str, list[Path]],
     contract: Contract,
     root: Path,
+    angle: bool = False,
 ) -> tuple[Path | None, str]:
     src_text = rel(source, root)
-    for candidate in (root / header, source.parent / header, root / GUARD.source_root / header):
-        if candidate.is_file():
-            return candidate, "resolved"
+    if angle:
+        # 尖括号 include 只认 [guard].angle_roots 里的头（vendored 代码自带的那份），
+        # 其余按系统头处理，避免 vendored 的 <assert.h> 被认成我们自己 src 下的同名头。
+        index = ANGLE_INDEX
+    else:
+        for candidate in (root / header, source.parent / header, root / GUARD.source_root / header):
+            if candidate.is_file():
+                return candidate, "resolved"
     if "/" in header:
         suffix = "/" + header
         hits = [path for path in index.get(Path(header).name, []) if ("/" + rel(path, root)).endswith(suffix)]
@@ -586,11 +697,11 @@ def main() -> int:
             if not match:
                 continue
             checked += 1
-            target, state = resolve(match.group(1), path, index, contract, root)
+            target, state = resolve(match.group(2), path, index, contract, root, angle=match.group(1) == "<")
             if state == "external":
                 continue
             if state == "ambiguous":
-                fails.append(f"{src_text}:{no}: include 歧义 {match.group(1)}（多处同名头，写全路径）")
+                fails.append(f"{src_text}:{no}: include 歧义 {match.group(2)}（多处同名头，写全路径）")
                 continue
             resolved += 1
             ok, why, _ = decide(src_text, rel(target, root), contract)
@@ -599,9 +710,9 @@ def main() -> int:
                 if why.startswith("except 放行") and "IL" in why:
                     debt_hits += 1
                     if len(debt_samples) < 5:
-                        debt_samples.append(f"{src_text} → {match.group(1)}：{why}")
+                        debt_samples.append(f"{src_text} → {match.group(2)}：{why}")
             else:
-                fails.append(f"{src_text}:{no}: {why} → {match.group(1)}")
+                fails.append(f"{src_text}:{no}: {why} → {match.group(2)}")
 
     summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {passed} 条 ==="
     debt_entries = sum(1 for rule in contract.rules if rule.issue)

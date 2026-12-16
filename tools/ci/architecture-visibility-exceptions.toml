@@ -11,6 +11,8 @@
 #   reason 带 issue 编号（ILxxxx）的算债，计入主文件 [debt].budget，只许减不许增；
 #   不带编号的是结构性例外，也必须写清用途。
 #
+# 变量（@名字）由主契约的 [vars] / [vars.layers] 定义，本文件只引用、不定义。
+#
 # 清理办法：改代码让这条 except 不再被命中，然后删掉它，并把 budget 相应调低。
 # 这个文件里不许写 allow / forbid，结构性规则回主文件加。
 # ============================================================================
@@ -18,86 +20,86 @@
 # A34（Gitee IL32ZI）：common 层被环境实现污染，8 个包遗留。
 [[rule]]
 path = 'src/minimal/platform/actions/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/commands/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/quickinput/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/extensionManagement/common/**'
-except = ['src/**/browser/**', 'src/**/node/**']
+except = ['@layers.browser', '@layers.node']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/storage/common/**'
-except = ['src/**/node/**']
+except = ['@layers.node']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/theme/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
 path = 'src/minimal/workbench/common/**'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = 'A34 环境泄漏待收敛（IL32ZI）'
 
 # A33（Gitee IL32OA）：base / editor / platform 反向引 workbench 的 7 处遗留。
 [[rule]]
 path = 'src/minimal/base/browser/ui/breadcrumbs/breadcrumbsWidget.h'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.h'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/editor/contrib/stickyScroll/browser/stickyScrollController.cpp'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensionManagement/node/extensionManagementService.h'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/extensions.cpp'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/platform/extensions/common/extensions.h'
-except = ['src/minimal/workbench/**']
+except = ['@workbench']
 reason = 'A33 反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/minimal/code/electron-main/app.cpp'
-except = ['src/minimal/code/electron-browser/**', 'src/**/browser/**']
+except = ['@code-eb', '@layers.browser']
 reason = '入口装配例外：主进程起 browser 侧窗口，读 electron-browser 侧状态'
 
 [[rule]]
 path = 'src/minimal/code/electron-main/main.cpp'
-except = ['src/**/browser/**']
+except = ['@layers.browser']
 reason = '入口装配例外：启动路径装配 browser 侧贡献'
