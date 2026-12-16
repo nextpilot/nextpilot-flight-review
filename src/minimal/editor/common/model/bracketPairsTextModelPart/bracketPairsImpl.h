@@ -1,7 +1,11 @@
 #pragma once
 
+#include "editor/common/core/position.h"
+#include "editor/common/core/range.h"
+
 #include <QByteArray>
 #include <QVector>
+#include <functional>
 #include <optional>
 
 namespace nextpilot::plotscope::editor {
@@ -218,5 +222,84 @@ inline int findNextBracket(const QByteArray &text, int offset,
             return i;
     return -1;
 }
+
+// ==================== bracketPairsImpl.ts 具名契约 ====================
+
+// 对位 ContinueBracketSearchPredicate（bracketPairsImpl.ts:847）：() => boolean。
+using ContinueBracketSearchPredicate = std::function<bool()>;
+
+// 对位 BracketSearchCanceled（bracketPairsImpl.ts:860）：搜索被超时取消的哨兵。
+// 基准为单例（private ctor + INSTANCE）。
+class BracketSearchCanceled
+{
+public:
+    static BracketSearchCanceled &INSTANCE()
+    {
+        static BracketSearchCanceled instance;
+        return instance;
+    }
+    BracketSearchCanceled(const BracketSearchCanceled &) = delete;
+    BracketSearchCanceled &operator=(const BracketSearchCanceled &) = delete;
+
+private:
+    BracketSearchCanceled() = default;
+};
+
+// 对位 BracketPairsTextModelPart extends Disposable（bracketPairsImpl.ts:21）：
+// 文本模型的括号对能力面。复杂对象（TextModel/CallbackIterable/各事件）以 QVariant 承载，
+// 方法名与参数逐字对齐基准公共契约。
+class BracketPairsTextModelPart
+{
+public:
+    virtual ~BracketPairsTextModelPart() = default;
+
+    // 对位 handleLanguageConfigurationServiceChange（:23）。
+    virtual void handleLanguageConfigurationServiceChange(const QVariant &e) { Q_UNUSED(e); }
+    // 对位 handleDidChangeOptions（:30）。
+    virtual void handleDidChangeOptions(const QVariant &e) { Q_UNUSED(e); }
+    // 对位 handleDidChangeLanguage（:35）。
+    virtual void handleDidChangeLanguage(const QVariant &e) { Q_UNUSED(e); }
+    // 对位 handleDidChangeContent（:40）。
+    virtual void handleDidChangeContent(const QVariant &change) { Q_UNUSED(change); }
+    // 对位 handleDidChangeBackgroundTokenizationState（:44）。
+    virtual void handleDidChangeBackgroundTokenizationState() {}
+    // 对位 handleDidChangeTokens（:48）。
+    virtual void handleDidChangeTokens(const QVariant &e) { Q_UNUSED(e); }
+    // 对位 getBracketPairsInRange（:99）。
+    virtual QVariant getBracketPairsInRange(const core::Range &range)
+    {
+        Q_UNUSED(range);
+        return QVariant();
+    }
+    // 对位 getBracketPairsInRangeWithMinIndentation（:105）。
+    virtual QVariant getBracketPairsInRangeWithMinIndentation(const core::Range &range)
+    {
+        Q_UNUSED(range);
+        return QVariant();
+    }
+    // 对位 getBracketsInRange（:111）。
+    virtual QVariant getBracketsInRange(const core::Range &range, bool onlyColorizedBrackets = false)
+    {
+        Q_UNUSED(range);
+        Q_UNUSED(onlyColorizedBrackets);
+        return QVariant();
+    }
+    // 对位 hasUnmatchedClosingBracketAfter（:118）。
+    virtual bool hasUnmatchedClosingBracketAfter(const core::Position &position, const QString &openingBracket)
+    {
+        Q_UNUSED(position);
+        Q_UNUSED(openingBracket);
+        return false;
+    }
+    // 对位 findMatchingBracketUp（:122）。
+    virtual std::optional<core::Range> findMatchingBracketUp(const QString &bracket, const core::Position &position,
+                                                             std::optional<int> maxDuration = std::nullopt)
+    {
+        Q_UNUSED(bracket);
+        Q_UNUSED(position);
+        Q_UNUSED(maxDuration);
+        return std::nullopt;
+    }
+};
 
 } // namespace nextpilot::plotscope::editor

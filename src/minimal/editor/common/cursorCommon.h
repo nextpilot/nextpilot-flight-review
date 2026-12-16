@@ -14,7 +14,13 @@
 #include "editor/common/core/range.h"
 #include "editor/common/core/selection.h"
 
+#include <QMap>
+#include <QString>
+#include <QVariant>
+
+#include <functional>
 #include <optional>
+#include <vector>
 
 namespace nextpilot::plotscope::editor {
 
@@ -127,6 +133,101 @@ public:
     SingleCursorState modelState;
     // 对位 readonly viewState: SingleCursorState。
     SingleCursorState viewState;
+};
+
+// ==================== cursorCommon.ts 其余具名契约 ====================
+
+// 对位 IColumnSelectData（cursorCommon.ts:22）。
+struct IColumnSelectData
+{
+    bool isReal = false;          // :23
+    int fromViewLineNumber = 0;   // :24
+    int fromViewVisualColumn = 0; // :25
+    int toViewLineNumber = 0;     // :26
+    int toViewVisualColumn = 0;   // :27
+};
+
+// 对位 EditOperationType（cursorCommon.ts:34 const enum）：用于 undo/redo 的操作类型。
+// 数值逐字对齐基准（注意跳过 1）。
+enum class EditOperationType
+{
+    Other = 0,                  // :35
+    DeletingLeft = 2,           // :37
+    DeletingRight = 3,          // :38
+    TypingOther = 4,            // :39
+    TypingFirstSpace = 5,       // :40
+    TypingConsecutiveSpace = 6, // :41
+};
+
+// 对位 CharacterMap（cursorCommon.ts:43）：[char: string]: string。
+using CharacterMap = QMap<QString, QString>;
+
+// 对位 ICursorSimpleModel（cursorCommon.ts:253）：光标逻辑所需的模型只读面。
+// PositionAffinity 本仓无具名承载，normalizePosition 以 int 承载 affinity。
+class ICursorSimpleModel
+{
+public:
+    virtual ~ICursorSimpleModel() = default;
+    virtual int getLineCount() const = 0;                                                             // :254
+    virtual QString getLineContent(int lineNumber) const = 0;                                         // :255
+    virtual int getLineMinColumn(int lineNumber) const = 0;                                           // :256
+    virtual int getLineMaxColumn(int lineNumber) const = 0;                                           // :257
+    virtual int getLineFirstNonWhitespaceColumn(int lineNumber) const = 0;                            // :258
+    virtual int getLineLastNonWhitespaceColumn(int lineNumber) const = 0;                             // :259
+    virtual core::Position normalizePosition(const core::Position &position, int affinity) const = 0; // :260
+    virtual int getLineIndentColumn(int lineNumber) const = 0;                                        // :266
+};
+
+// 对位 EditOperationResult（cursorCommon.ts:402）：一次编辑操作的结果描述。
+// commands 元素 ICommand 本仓无具名承载，以 QVariant 承载；followUp 同步回调（基准返回 Promise）。
+struct EditOperationResult
+{
+    EditOperationResult(EditOperationType type, std::vector<QVariant> commands, bool shouldPushStackElementBefore,
+                        bool shouldPushStackElementAfter)
+        : type(type), commands(std::move(commands)), shouldPushStackElementBefore(shouldPushStackElementBefore),
+          shouldPushStackElementAfter(shouldPushStackElementAfter)
+    {
+    }
+    EditOperationType type;                                                                           // :405
+    std::vector<QVariant> commands;                                                                   // :406
+    bool shouldPushStackElementBefore = false;                                                        // :407
+    bool shouldPushStackElementAfter = false;                                                         // :408
+    std::function<std::optional<EditOperationResult>(const std::vector<core::Selection> &)> followUp; // :414
+};
+
+// 对位 CursorConfiguration（cursorCommon.ts:51）：光标移动的一组静态配置。
+// 各策略枚举本仓无具名承载，以 QString 承载（逐字对齐基准取值）；复杂对象以 QVariant。
+struct CursorConfiguration
+{
+    bool readOnly = false;                         // :54
+    int tabSize = 0;                               // :55
+    int indentSize = 0;                            // :56
+    bool insertSpaces = false;                     // :57
+    bool stickyTabStops = false;                   // :58
+    int pageSize = 0;                              // :59
+    int lineHeight = 0;                            // :60
+    double typicalHalfwidthCharacterWidth = 0.0;   // :61
+    bool useTabStops = false;                      // :62
+    bool trimWhitespaceOnDelete = false;           // :63
+    QString wordSeparators;                        // :64
+    bool emptySelectionClipboard = false;          // :65
+    bool copyWithSyntaxHighlighting = false;       // :66
+    bool multiCursorMergeOverlapping = false;      // :67
+    QString multiCursorPaste;                      // :68 'spread' | 'full'
+    int multiCursorLimit = 0;                      // :69
+    QString autoClosingBrackets;                   // :70
+    QString autoClosingComments;                   // :71
+    QString autoClosingQuotes;                     // :72
+    QString autoClosingDelete;                     // :73
+    QString autoClosingOvertype;                   // :74
+    QString autoSurround;                          // :75
+    QString autoIndent;                            // :76
+    QVariant autoClosingPairs;                     // :77
+    CharacterMap surroundingPairs;                 // :78
+    std::optional<QString> blockCommentStartToken; // :79
+    QVariant shouldAutoCloseBefore;                // :80 {quote/bracket/comment}
+    std::vector<QString> wordSegmenterLocales;     // :81
+    bool overtypeOnPaste = false;                  // :82
 };
 
 } // namespace nextpilot::plotscope::editor

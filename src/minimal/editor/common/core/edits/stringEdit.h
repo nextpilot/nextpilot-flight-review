@@ -24,10 +24,22 @@ struct ISerializedStringReplacement;
 template <typename T> class AnnotatedStringEdit;
 template <typename T> class AnnotatedStringReplacement;
 
+// 对位 IEditData<T>（stringEdit.ts:493）：可拼接数据的接口（装饰注解需实现）。
+template <typename T> class IEditData
+{
+public:
+    virtual ~IEditData() = default;
+    // 对位 join(other): T | undefined（:494）：拼adjacent 数据，不可拼返回 nullopt。
+    virtual std::optional<T> join(const T &other) const = 0;
+};
+
 // 对位 BaseStringEdit<T, TEdit>（stringEdit.ts:13）extends BaseEdit → CRTP 两层承载。
 // 载体差异：非模板成员引用 StringEdit/StringReplacement（基准后置定义）→
 // 函数体集中定义在文件尾（类内保留声明），与基准同序。
-template <typename TReplacement, typename Derived> class BaseStringEdit : public BaseEdit<TReplacement, Derived>
+// clang-format off
+template <typename TReplacement, typename Derived>
+class BaseStringEdit : public BaseEdit<TReplacement, Derived>
+// clang-format on
 {
 public:
     using Base = BaseEdit<TReplacement, Derived>;
@@ -171,7 +183,10 @@ private:
 
 // 对位 BaseStringReplacement<T>（stringEdit.ts:197）extends BaseReplacement → CRTP 两层承载。
 // 载体差异：非模板成员引用 StringEdit/StringReplacement → 函数体集中在文件尾定义。
-template <typename TSelf> class BaseStringReplacement : public BaseReplacement<TSelf>
+// clang-format off
+template <typename TSelf>
+class BaseStringReplacement : public BaseReplacement<TSelf>
+// clang-format on
 {
 public:
     using Base = BaseReplacement<TSelf>;
@@ -533,7 +548,10 @@ public:
 };
 
 // 对位 AnnotatedStringReplacement<T extends IEditData<T>>（stringEdit.ts:560）。
-template <typename T> class AnnotatedStringReplacement : public BaseStringReplacement<AnnotatedStringReplacement<T>>
+// clang-format off
+template <typename T>
+class AnnotatedStringReplacement : public BaseStringReplacement<AnnotatedStringReplacement<T>>
+// clang-format on
 {
 public:
     using Self = AnnotatedStringReplacement<T>;

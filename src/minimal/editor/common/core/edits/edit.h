@@ -20,7 +20,10 @@ namespace nextpilot::plotscope::editor::core {
 // - 派生类的抽象方法实现统一加 Impl 后缀（_createNewImpl 等），基类公开方法名与基准逐字一致；
 // - TS 的 readonly replacements 数组 → std::vector 值语义；
 // - compose 中的队列 shift/unshift → std::vector erase/insert，指针复用改为值拷贝（防失效）。
-template <typename TReplacement, typename Derived> class BaseEdit
+// clang-format off
+template <typename TReplacement, typename Derived>
+class BaseEdit
+// clang-format on
 {
 public:
     // 对位 constructor(replacements)（edit.ts:11）：校验不重叠且已排序。
@@ -405,7 +408,10 @@ public:
 // 对位 BaseReplacement<TSelf>（edit.ts:310）：TS 泛型抽象基类 → CRTP 承载。
 // 约定：派生类实现方法加 Impl 后缀（getNewLengthImpl/tryJoinTouchingImpl/sliceImpl/equalsImpl），
 // 基类公开方法名与基准逐字一致并静态分发。
-template <typename TSelf> class BaseReplacement
+// clang-format off
+template <typename TSelf>
+class BaseReplacement
+// clang-format on
 {
 public:
     /**
@@ -459,11 +465,17 @@ public:
     }
 };
 
-// 对位 AnyEdit/AnyReplacement（edit.ts:350-351）：TS 顶层泛型别名不承载（C++ 无消费场景，
-// 静态类型下由具体类型或模板形参表达；见 lengthEdit.h 的 fromEdit 泛化形参）。
+// 对位 AnyEdit/AnyReplacement（edit.ts:350-351）：TS 顶层泛型别名。
+// AnyReplacement = BaseReplacement<AnyReplacement>（自引用别名）；C++ 以 void 占位表达递归别名的顶层，
+// 具体静态类型由模板形参承担（见 lengthEdit.h 的 fromEdit 泛化形参）。
+using AnyReplacement = BaseReplacement<void>;
+using AnyEdit = BaseEdit<AnyReplacement, void>;
 
 // 对位 Edit<T extends BaseReplacement<T>>（edit.ts:353）。
-template <typename T> class Edit : public BaseEdit<T, Edit<T>>
+// clang-format off
+template <typename T>
+class Edit : public BaseEdit<T, Edit<T>>
+// clang-format on
 {
 public:
     using Base = BaseEdit<T, Edit<T>>;
@@ -488,7 +500,10 @@ public:
 };
 
 // 对位 AnnotationReplacement<TAnnotation>（edit.ts:373）。
-template <typename TAnnotation> class AnnotationReplacement : public BaseReplacement<AnnotationReplacement<TAnnotation>>
+// clang-format off
+template <typename TAnnotation>
+class AnnotationReplacement : public BaseReplacement<AnnotationReplacement<TAnnotation>>
+// clang-format on
 {
 public:
     using Self = AnnotationReplacement<TAnnotation>;
