@@ -160,7 +160,6 @@ class = [
     # 本仓聚合选项接口承载 EditorAction 构造参数，属承载差异。
     "IEditorActionOptions",
     "ILanguageContribution",
-    "INotificationChoice",
     "ItemContextSpec",
     "KeybindingConflict",
     "KeybindingDialog",

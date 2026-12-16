@@ -93,7 +93,7 @@ void NotificationCard::refresh()
         m_detailsLayout->addWidget(bar);
     }
 
-    auto addChoices = [this](const QList<notification::INotificationChoice> &choices) {
+    auto addChoices = [this](const QList<notification::IPromptChoice> &choices) {
         for (const auto &choice : choices)
         {
             auto *button = new QPushButton(choice.label, m_details);

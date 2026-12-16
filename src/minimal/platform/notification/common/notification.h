@@ -14,7 +14,7 @@
 // C++ 承载差异（合法例外）：
 //   - NotificationMessage(string|Error|NotificationText) → QString（富文本降级纯文本）。
 //   - Event<T> → 回调 + IDisposable 撤销句柄（本仓统一事件承载；headless 不依赖 QObject）。
-//   - IAction[] → INotificationChoice（label/run/isSecondary/keepOpen），对位 IPromptChoice。
+//   - IAction[] → IPromptChoice（label/run/isSecondary/keepOpen），对位基准 choice 体系。
 //   - NotificationTelemetry / LegacyExtensionLinkParsing / NotificationText → 本仓无遥测/富文本宿主，不引入。
 //   - 进度/历史/中心的 UI 呈现属 workbench 层（NotificationsModel / NotificationsCenter），不在 platform。
 //   - 默认实现 NotificationService 在 workbench/services/notification（基准分两文件）。
@@ -77,38 +77,78 @@ struct INotificationSource
     QString label;
 };
 
-// 对位基准 notification.ts:186 INotificationActions 的行为项（对位 IPromptChoice）。
-// 基准 primary/secondary 为 IAction[]；C++ 用轻量 choice（label + run + 标志）。
-struct INotificationChoice
+// 对位基准 notification.ts:20 NotificationMessage（string | Error | NotificationText）。
+// C++ 承载差异（合法例外，登记）：富文本/Error 降级为 QString 纯文本；以具名 struct
+// 承载基准 type，提供从 QString / const char* 的隐式构造，等价消费端既有 QString 赋值。
+struct NotificationMessage
 {
-    QString label;
-    std::function<void()> run;
-    bool isSecondary = false;
-    bool keepOpen = false; // 对位 IPromptChoice.keepOpen：点击后是否保持通知打开
+    QString text;
+    NotificationMessage() = default;
+    NotificationMessage(const QString &t) : text(t) {}
+    NotificationMessage(const char *t) : text(QString::fromUtf8(t)) {}
+    bool operator==(const NotificationMessage &o) const { return text == o.text; }
+};
 
-    // 对位 IPromptChoiceWithMenu：子菜单项（C++ 承载为扁平列表，UI 层渲染为下拉）。
-    QList<INotificationChoice> menu;
+// 对位基准 notification.ts:45 INotificationProperties：所有通知/提示的公共属性。
+struct INotificationProperties
+{
+    bool sticky = false;                // 对位 sticky：超时后不自动移除
+    QString telemetryId;                // 对位 telemetry（遥测归属，承载为字符串 id）
+    QString legacyExtensionLinkParsing; // 对位 legacyExtensionLinkParsing（链接解析保留标志）
+};
+
+// 对位基准 notification.ts:204 INotificationProgressProperties。
+struct INotificationProgressProperties
+{
+    bool infinite = false; // 对位 infinite：进度条无限旋转
+    int total = 0;         // 对位 total：工作量总数
+    int worked = 0;        // 对位 worked：已完成工作量
+};
+
+// 对位基准 notification.ts:298 IBasePromptChoice（非 export 的内部基类）：
+// 选择项的公共面 label / keepOpen / run。
+struct IBasePromptChoice
+{
+    QString label;             // 对位 label：展示给用户的文案
+    bool keepOpen = false;     // 对位 keepOpen：选中后是否保持通知打开
+    std::function<void()> run; // 对位 run：选中时触发
+    QString telemetryId;       // 对位 telemetryId（审计语义动作 id）
+};
+
+// 对位基准 notification.ts:320 IPromptChoice extends IBasePromptChoice。
+struct IPromptChoice : IBasePromptChoice
+{
+    bool isSecondary = false; // 对位 isSecondary：次要在齿轮菜单下显示
+    // 承载差异：C++ 以值语义统一承载 primary/secondary 列表，menu 提到基类侧，
+    // 使 IPromptChoiceWithMenu 可在同一容器里切片传递（基准为判别联合）。
+    QList<IBasePromptChoice> menu;
+};
+
+// 对位基准 notification.ts:329 IPromptChoiceWithMenu extends IPromptChoice。
+struct IPromptChoiceWithMenu : IPromptChoice
+{
+    bool withMenu = true; // 承载差异：标记该 choice 带菜单（基准靠 isSecondary:false + menu 判别）
 };
 
 // 对位基准 notification.ts:186 INotificationActions。
 struct INotificationActions
 {
-    QList<INotificationChoice> primary;
-    QList<INotificationChoice> secondary;
+    QList<IPromptChoice> primary;
+    QList<IPromptChoice> secondary;
 };
 
 // 对位基准 notification.ts:140 INotification（extends INotificationProperties）。
-struct INotification
+struct INotification : INotificationProperties
 {
     QString id; // 对位 INotification.id（去重标识，可选）
     Severity severity = Severity::Info;
-    QString message;
+    QString message;        // 对位 INotification.message（NotificationMessage → QString 承载）
     QString source;         // 产生方标识（可选，对位 source label）
     QString sourceId;       // 对位 source.id（filter 归属）
     qint64 timestampMs = 0; // C++ 承载附加：毫秒 epoch（0 = 未填）
-    bool sticky = false;    // sticky 通知不自动移除
     NotificationPriority priority = NotificationPriority::Default;
     INotificationActions actions;
+    std::optional<INotificationProgressProperties> progress; // 对位 INotification.progress
     // 对位基准 INotificationProperties.neverShowAgain：非空时通知服务加 "Don't Show Again"
     // 动作并持久化选择（见 notificationService.notify）。
     std::optional<INeverShowAgainOptions> neverShowAgain;
@@ -149,8 +189,8 @@ public:
     virtual void close() = 0;
 };
 
-// 对位基准 notification.ts:388 INotificationService 的 prompt/status 便捷选项。
-struct IPromptOptions
+// 对位基准 notification.ts:342 IPromptOptions extends INotificationProperties。
+struct IPromptOptions : INotificationProperties
 {
     std::function<void()> onCancel; // 未选任何 choice 而关闭时回调（对位基准 IPromptOptions.onCancel）
     // 对位基准 IPromptOptions extends INotificationProperties.neverShowAgain。
@@ -244,7 +284,9 @@ public:
     }
 
     // 对位基准 prompt(severity, message, choices, options?): INotificationHandle。
-    using PromptChoice = INotificationChoice;
+    // 基准 choices 为 (IPromptChoice | IPromptChoiceWithMenu)[]；C++ 以公共基类切片承载，
+    // 子类通过 IPromptChoiceWithMenu 提供 menu 面。
+    using PromptChoice = IPromptChoice;
     virtual std::unique_ptr<INotificationHandle> prompt(Severity severity, const QString &message,
                                                         const QList<PromptChoice> &choices,
                                                         const IPromptOptions &options = {}) = 0;

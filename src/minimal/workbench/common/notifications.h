@@ -9,7 +9,7 @@
 //                          + update*/close + 内容变更事件。
 //   NotificationHandle  —— INotificationHandle 的真实实现（委托 ViewItem）。
 //
-// C++ 承载差异：Event<T> → 回调 + IDisposable；Promise/IAction → 同步值/INotificationChoice；
+// C++ 承载差异：Event<T> → 回调 + IDisposable；Promise/IAction → 同步值/IPromptChoice；
 // NotificationMessage → QString。UI 呈现（toast / 中心列表）在 browser/parts/notifications。
 
 #include "platform/notification/common/notification.h"

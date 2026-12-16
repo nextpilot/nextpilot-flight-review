@@ -186,10 +186,10 @@ void EditorService::handleConflictingDefault(const IResourceEditorInput &ref, co
         m_storage->store(storageKey, QJsonValue(next), storage::StorageScope::Profile);
     };
 
-    notification::INotificationChoice configure;
+    notification::IPromptChoice configure;
     configure.label = QStringLiteral("Configure Default");
     configure.run = writeCurrent; // 承载差异：本仓无 _workbench.editor.configureDefaultEditor 命令，见对齐文档
-    notification::INotificationChoice keep;
+    notification::IPromptChoice keep;
     keep.label = QStringLiteral("Keep %1").arg(viewType);
     keep.run = writeCurrent; // 基准 :987-989
 
