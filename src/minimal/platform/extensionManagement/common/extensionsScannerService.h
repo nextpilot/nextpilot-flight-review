@@ -379,7 +379,7 @@ struct NativeProvider
 struct NativeLoadResult
 {
     QList<NativeProvider> providers; // 与 manifest providers[] 一一对应
-    QString error;                   // 非空 = 失败原因（缺符号 / abi 不匹配 / 校验失败 / probe 失败）
+    QString error; // 非空 = 失败原因（缺符号 / abi 不匹配 / 校验失败 / probe 失败）
 };
 
 // 加载扩展库并校验。expectedProviders 来自 manifest（扫描器已校验词表）。
