@@ -9,9 +9,9 @@
 #include <QVector>
 
 namespace nextpilot::plotscope::uischema {
-
-using nextpilot::plotscope::foundation::fail;
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 属性契约：把"既是模型又是控件"的属性管理撕成两半。
 //

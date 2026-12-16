@@ -20,6 +20,9 @@ using namespace nextpilot::plotscope::foundation;
 namespace err = nextpilot::plotscope::foundation::err;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // ===== PlotMarker <-> JSON =====
 

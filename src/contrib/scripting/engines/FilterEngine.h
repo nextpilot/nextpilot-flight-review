@@ -14,8 +14,9 @@
 struct lua_State;
 
 namespace nextpilot::plotscope::script {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 过滤器参数控件类型。schema 是数据，GUI 据此生成表单。
 enum class FilterParamType

@@ -64,7 +64,7 @@ struct ScriptCliRegistrar
                     LuaEngine lua(*commandService);
                     for (const QString &path : args)
                     {
-                        const foundation::Result<void> r = lua.runFile(path);
+                        const nextpilot::plotscope::contrib::Result<void> r = lua.runFile(path);
                         if (!r.ok())
                         {
                             out << QStringLiteral("脚本执行失败 [%1]: %2").arg(r.error().code, r.error().message)

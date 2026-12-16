@@ -9,8 +9,9 @@
 #include <functional>
 
 namespace nextpilot::plotscope::uischema {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // Marker 规则能力契约。script 模块实现并注入；
 // host(data.marker)/脚本/app 只用这组 JSON 回调，不反向依赖 script 模块。

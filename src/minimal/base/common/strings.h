@@ -76,14 +76,14 @@ public:
     unsigned int prevCodePoint() // 对位 prevCodePoint（strings.ts:572）
     {
         const unsigned int codePoint = getPrevCodePoint(m_str, m_offset);
-        m_offset -= (codePoint >= uint_constants::UNICODE_SUPPLEMENTARY_PLANE_BEGIN ? 2 : 1);
+        m_offset -= (codePoint >= Constants::UNICODE_SUPPLEMENTARY_PLANE_BEGIN ? 2 : 1);
         return codePoint;
     }
 
     unsigned int nextCodePoint() // 对位 nextCodePoint（strings.ts:578）
     {
         const unsigned int codePoint = getNextCodePoint(m_str, m_len, m_offset);
-        m_offset += (codePoint >= uint_constants::UNICODE_SUPPLEMENTARY_PLANE_BEGIN ? 2 : 1);
+        m_offset += (codePoint >= Constants::UNICODE_SUPPLEMENTARY_PLANE_BEGIN ? 2 : 1);
         return codePoint;
     }
 

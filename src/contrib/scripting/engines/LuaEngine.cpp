@@ -21,6 +21,9 @@ extern "C" {
 using namespace nextpilot::plotscope::foundation;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 引擎指针在 registry 中的 key：print/app.log 输出经它路由到 sink（REPL）。
 static const char *kEngineKey = "ps.script.engine";

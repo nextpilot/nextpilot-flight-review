@@ -6,11 +6,11 @@
 
 namespace nextpilot::plotscope::rec {
 
-using nextpilot::plotscope::foundation::fail;
+using nextpilot::plotscope::contrib::fail;
 
 Recorder::~Recorder() { close(nullptr); }
 
-nextpilot::plotscope::foundation::Result<std::shared_ptr<Recorder>>
+nextpilot::plotscope::contrib::Result<std::shared_ptr<Recorder>>
 Recorder::create(const QString &formatId, const QString &backendId, const QString &endpoint,
                  const QByteArray &headerJson, QString *err)
 {

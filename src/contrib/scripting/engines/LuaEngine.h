@@ -17,6 +17,9 @@ struct lua_Debug;
 class QEventLoop;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // Lua 引擎：封装 Lua VM，把命令服务注入为全局对象 app（ps 为兼容别名）。
 // 脚本经 app.call(op, params) 走 commandService；不碰 QWidget 或模块内部指针。
@@ -42,25 +45,25 @@ public:
     LuaEngine &operator=(const LuaEngine &) = delete;
 
     // 执行一段脚本源码；失败时 Result 带 Lua 错误信息。
-    nextpilot::plotscope::foundation::Result<void> runString(const QByteArray &source,
-                                                             const QString &chunkName = QStringLiteral("=script"));
+    nextpilot::plotscope::contrib::Result<void> runString(const QByteArray &source,
+                                                          const QString &chunkName = QStringLiteral("=script"));
 
     // 执行一段脚本源码并捕获返回值：脚本末尾 `return {mean=..}` 之类的 table/标量
     // 转 QVariant（无 return 或 nil → null QVariant）。data.batch.run 的每文件
     // 指标出口——批量汇总表的数据源（2.4.1）。
-    nextpilot::plotscope::foundation::Result<QVariant>
+    nextpilot::plotscope::contrib::Result<QVariant>
     runStringResult(const QByteArray &source, const QString &chunkName = QStringLiteral("=script"));
 
     // VSCode commands.executeCommand 对位：脚本 app.call 的唯一执行通道。
-    nextpilot::plotscope::foundation::Result<QVariant> executeCommand(const QString &id, const QVariantMap &args);
+    nextpilot::plotscope::contrib::Result<QVariant> executeCommand(const QString &id, const QVariantMap &args);
 
     // 执行脚本文件。
-    nextpilot::plotscope::foundation::Result<void> runFile(const QString &path);
+    nextpilot::plotscope::contrib::Result<void> runFile(const QString &path);
 
     // REPL 求值：先试 `return (expr)`，编译不过降级为整段语句。
     // 与 runString 共用同一 VM —— 连续求值共享全局状态。
     // 错误信息带 repl:<行号> 前缀，控制台可点击跳转。
-    nextpilot::plotscope::foundation::Result<QVariant> evaluate(const QString &source);
+    nextpilot::plotscope::contrib::Result<QVariant> evaluate(const QString &source);
 
     // ===== 调试器 v1（2.1.7-2.1.8）=====
     //
@@ -89,9 +92,9 @@ public:
 
     // 调试执行：命中断点/单步语义触发暂停（onPause 上报后嵌套等恢复）。
     // stopOnEntry=false 时不做入口暂停（纯断点模式）。
-    nextpilot::plotscope::foundation::Result<void> runStringDebug(const QByteArray &source, const QString &chunkName,
-                                                                  const QSet<int> &breakpoints, PauseCallback onPause,
-                                                                  bool stopOnEntry = true);
+    nextpilot::plotscope::contrib::Result<void> runStringDebug(const QByteArray &source, const QString &chunkName,
+                                                               const QSet<int> &breakpoints, PauseCallback onPause,
+                                                               bool stopOnEntry = true);
 
     bool debugPaused() const { return m_dbgPaused; }
     void debugContinue();
@@ -100,7 +103,7 @@ public:
     void debugStepOut();
     void debugStop(); // 暂停期调用：恢复后立即中断执行
     // 暂停期 REPL：新协程求值（同 VM 全局状态）。仅暂停期有效。
-    nextpilot::plotscope::foundation::Result<QVariant> debugEvaluate(const QString &source);
+    nextpilot::plotscope::contrib::Result<QVariant> debugEvaluate(const QString &source);
 
 private:
     lua_State *m_lua = nullptr;

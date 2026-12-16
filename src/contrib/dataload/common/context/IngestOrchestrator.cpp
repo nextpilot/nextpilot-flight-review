@@ -12,6 +12,9 @@
 #include <QFileInfo>
 
 namespace nextpilot::plotscope::context {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 namespace err = nextpilot::plotscope::foundation::err;
 namespace dataset = nextpilot::plotscope::dataset;
@@ -484,6 +487,9 @@ Result<int> IngestOrchestrator::ingest(IByteSource &source, const QStringList &p
 #endif
 
 namespace nextpilot::plotscope::context {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 using nextpilot::plotscope::parser::ParserEntry;
 namespace parserProviders = nextpilot::plotscope::parser::parserProviders;

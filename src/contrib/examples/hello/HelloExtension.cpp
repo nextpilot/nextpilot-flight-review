@@ -11,7 +11,7 @@
 namespace nextpilot::plotscope::contrib::examples {
 
 using nextpilot::plotscope::commands::ICommandService;
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Result;
 using nextpilot::plotscope::workbench::IStatusbarService;
 
 nextpilot::plotscope::workbench::IExtensionDescription HelloExtension::description()

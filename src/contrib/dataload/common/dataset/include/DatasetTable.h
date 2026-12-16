@@ -21,8 +21,9 @@
 #include <QVector>
 
 namespace nextpilot::plotscope::dataset {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 class DatasetTable : public QObject
 {
@@ -59,8 +60,8 @@ public:
     Result<DatasetId> addWithId(Dataset dataset, const QString &requestedName)
     {
         if (requestedName.isEmpty())
-            return nextpilot::plotscope::foundation::fail(nextpilot::plotscope::foundation::err::Name,
-                                                          QStringLiteral("数据集名为空"));
+            return nextpilot::plotscope::contrib::fail(nextpilot::plotscope::foundation::err::Name,
+                                                       QStringLiteral("数据集名为空"));
         if (!dataset.name().isEmpty() && dataset.name() != requestedName)
             dataset = Dataset(requestedName);
         return add(std::move(dataset));
@@ -70,8 +71,8 @@ public:
     Result<DatasetId> addWithStableId(Dataset dataset, DatasetId id)
     {
         if (m_table.contains(id))
-            return nextpilot::plotscope::foundation::fail(nextpilot::plotscope::foundation::err::DupId,
-                                                          QStringLiteral("数据集 id 已存在: %1").arg(id));
+            return nextpilot::plotscope::contrib::fail(nextpilot::plotscope::foundation::err::DupId,
+                                                       QStringLiteral("数据集 id 已存在: %1").arg(id));
         registerNative(id, dataset);
         m_table.insert(id, std::move(dataset));
         if (id >= m_nextId)

@@ -12,8 +12,10 @@
 struct lua_State;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
-using nextpilot::plotscope::foundation::Result;
 using nextpilot::plotscope::uischema::TransformDescriptor;
 
 // Lua 脚本库：扫描目录、沙箱执行 describe()、注册 descriptor、保存脚本、解析源码。

@@ -19,6 +19,9 @@ using namespace nextpilot::plotscope::foundation;
 using namespace nextpilot::plotscope::uischema;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 namespace {
 // describe() 只用来构造元数据 table， forbid io/os/package/debug。

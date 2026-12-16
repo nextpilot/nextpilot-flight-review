@@ -10,8 +10,9 @@
 #include <functional>
 
 namespace nextpilot::plotscope::uischema {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 有状态过滤器能力契约。
 // script 模块（FilterCatalogue/FilterEngine）实现并注入；host(data.filter)/gui(过滤器编辑)

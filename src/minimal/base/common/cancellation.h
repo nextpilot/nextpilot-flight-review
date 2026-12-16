@@ -150,4 +150,75 @@ private:
     std::unique_ptr<base::IDisposable> m_parentListener;
 };
 
+// 对位基准 cancellation.ts:207 cancelOnDispose(store)：store 被 dispose 时取消的 token。
+// C++ 承载差异：基准返回 token 引用、source 由 store 的闭包隐式持有；C++ 的引用会在 store
+// 提前 dispose 后悬垂，故返回持有者（shared_ptr）——对外语义仍是「store 释放 → 该 token 取消」。
+inline std::shared_ptr<CancellationTokenSource> cancelOnDispose(base::DisposableStore &store)
+{
+    auto source = std::make_shared<CancellationTokenSource>();
+    store.add(std::shared_ptr<base::IDisposable>(base::toDisposable([source]() { source->cancel(); })));
+    return source;
+}
+
+// 对位基准 cancellation.ts:214 abortOnDispose(store)：返回 AbortSignal。
+// 未承载：本仓无 DOM/Node 的 AbortSignal / AbortController 实体，不在此立空壳。
+
+// 对位基准 cancellation.ts:226 CancellationTokenPool：聚合多个 token，全部取消后才取消自身 token；
+// 自身 token 取消后再 add 的 token 被忽略。
+class CancellationTokenPool final
+{
+public:
+    // 对位基准 get token()
+    CancellationToken &token() { return m_source.token(); }
+
+    // 对位基准 add(token)：已取消的 token 直接计数；自身已完成后忽略。
+    void add(const CancellationToken &token)
+    {
+        if (m_isDone)
+            return;
+
+        m_total++;
+
+        if (token.isCancellationRequested())
+        {
+            m_cancelled++;
+            _check();
+            return;
+        }
+
+        auto d = token.onCancellationRequested()([this]() {
+            m_cancelled++;
+            _check();
+        });
+        // 承载差异：基准在回调里先 `d.dispose()` 再计数（取消即摘监听）；C++ 里 d 尚未移入 store，
+        // 回调无法安全引用它。token 按契约只 fire 一次，监听留到 store dispose 不改变计数结果。
+        m_listeners.add(std::shared_ptr<base::IDisposable>(std::move(d)));
+    }
+
+    // 对位基准 dispose()：先断开监听，再释放 source。
+    void dispose()
+    {
+        m_listeners.dispose();
+        m_source.dispose();
+    }
+
+private:
+    // 对位基准 _check()：总数大于 0 且全部取消时，置完成、释放监听、取消自身 source。
+    void _check()
+    {
+        if (!m_isDone && m_total > 0 && m_total == m_cancelled)
+        {
+            m_isDone = true;
+            m_listeners.dispose();
+            m_source.cancel();
+        }
+    }
+
+    CancellationTokenSource m_source;  // 对位 _source
+    base::DisposableStore m_listeners; // 对位 _listeners
+    int m_total = 0;                   // 对位 _total
+    int m_cancelled = 0;               // 对位 _cancelled
+    bool m_isDone = false;             // 对位 _isDone
+};
+
 } // namespace nextpilot::plotscope::foundation

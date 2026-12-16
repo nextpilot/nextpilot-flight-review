@@ -13,8 +13,9 @@
 #include <memory>
 
 namespace nextpilot::plotscope::script {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // PlotMarker 种类。
 enum class MarkerKind

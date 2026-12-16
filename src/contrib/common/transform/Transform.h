@@ -14,9 +14,9 @@
 #include <functional>
 
 namespace nextpilot::plotscope::uischema {
-
-using nextpilot::plotscope::foundation::fail;
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 变换的统一契约：能力位 + 自描述。
 //

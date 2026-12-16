@@ -16,21 +16,29 @@
 #include <QVector>
 
 namespace nextpilot::plotscope::dataset {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 class DatasetTable;
 } // namespace nextpilot::plotscope::dataset
 
 namespace nextpilot::plotscope::rec {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 class Recorders; // 前向声明：录制旁路（dataload 只是引用，所有权归 ps_recording）
 }
 
 namespace nextpilot::plotscope::context {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 class IngestPipeline;
 
 using nextpilot::plotscope::dataset::DatasetId;
 using nextpilot::plotscope::dataset::DatasetTable;
 using nextpilot::plotscope::dataset::kInvalidDataset;
-using nextpilot::plotscope::foundation::Result;
 using nextpilot::plotscope::parser::IByteSource;
 
 // 摄取编排器：**读字节 -> 扇出给解析器 -> 落库**。

@@ -15,14 +15,15 @@
 #include <vector>
 
 namespace nextpilot::plotscope::context {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 using nextpilot::plotscope::dataset::DatasetId;
 using nextpilot::plotscope::dataset::DatasetTable;
 using nextpilot::plotscope::dataset::DataSourceInfo;
 using nextpilot::plotscope::dataset::kInvalidDataset;
 using nextpilot::plotscope::dataset::ParserBinding;
-using nextpilot::plotscope::foundation::fail;
-using nextpilot::plotscope::foundation::Result;
 
 // 摄取管道：**一个数据源（单前端）的字节流 → 多个解析器 → 多个数据集**。
 //

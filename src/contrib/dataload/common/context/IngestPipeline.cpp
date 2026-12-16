@@ -6,6 +6,9 @@
 #include "ParserProviders.h"
 
 namespace nextpilot::plotscope::context {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 namespace err = nextpilot::plotscope::foundation::err;
 using nextpilot::plotscope::dataset::ValueType;
 namespace parserProviders = nextpilot::plotscope::parser::parserProviders;

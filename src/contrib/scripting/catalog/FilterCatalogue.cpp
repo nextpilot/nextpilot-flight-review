@@ -12,6 +12,9 @@
 using namespace nextpilot::plotscope::foundation;
 
 namespace nextpilot::plotscope::script {
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 FilterCatalogue::FilterCatalogue(std::shared_ptr<FilterEngine> engine) : m_engine(std::move(engine))
 {

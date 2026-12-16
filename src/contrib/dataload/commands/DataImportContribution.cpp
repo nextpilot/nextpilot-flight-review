@@ -21,9 +21,9 @@
 
 namespace nextpilot::plotscope::contrib::data {
 
+using nextpilot::plotscope::contrib::Result;
 using nextpilot::plotscope::data::IDatasetService;
 using nextpilot::plotscope::data::serviceFrom;
-using nextpilot::plotscope::foundation::Result;
 namespace progress = nextpilot::plotscope::progress;
 
 namespace {

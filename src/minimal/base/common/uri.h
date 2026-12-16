@@ -9,6 +9,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 namespace nextpilot::plotscope::foundation {
 
 // 对位基准 URI 类（uri.ts:102）：不可变值语义，各段只读。
@@ -104,6 +106,58 @@ private:
     QString m_path;
     QString m_query;
     QString m_fragment;
+};
+
+// 对位基准 uri.ts:426 UriComponents：URI 的段结构（scheme 必填，其余段可选）。
+struct UriComponents
+{
+    QString scheme;
+    std::optional<QString> authority;
+    std::optional<QString> path;
+    std::optional<QString> query;
+    std::optional<QString> fragment;
+};
+
+// 对位基准 uri.ts:434 isUriComponents(thing)：scheme 必为 string，其余段为 string 或未给。
+// C++ 无 unknown 运行时类型探测：按 UriComponents 形态构造即成立，故对合法值恒真。
+inline bool isUriComponents(const UriComponents &) { return true; }
+
+// 对位基准 uri.ts:636 uriToFsPath(uri, keepDriveLetterCasing)：
+// UNC 路径拼 `//authority/path`；盘符路径按需保留大小写；Windows 上把 `/` 换成 `\`。
+inline QString uriToFsPath(const URI &uri, bool keepDriveLetterCasing)
+{
+    QString value;
+    if (!uri.authority().isEmpty() && uri.path().size() > 1 && uri.scheme() == QStringLiteral("file"))
+    {
+        // unc path: file://shares/c$/far/boo
+        value = QStringLiteral("//") + uri.authority() + uri.path();
+    }
+    else if (uri.path().size() > 2 && uri.path().at(0) == QLatin1Char('/') && uri.path().at(1).isLetter() &&
+             uri.path().at(2) == QLatin1Char(':'))
+    {
+        // windows drive letter: file:///c:/far/boo
+        value = keepDriveLetterCasing ? uri.path().mid(1) : uri.path().mid(1, 1).toLower() + uri.path().mid(2);
+    }
+    else
+    {
+        // other path
+        value = uri.path();
+    }
+#ifdef Q_OS_WIN
+    value.replace(QLatin1Char('/'), QLatin1Char('\\'));
+#endif
+    return value;
+}
+
+// 对位基准 uri.ts:763 UriDto<T>：把 T 里所有 URI 字段序列化成 UriComponents 的映射类型。
+// C++ 无映射类型（mapped type）：承载为单字段 DTO 模板，T 为 URI 时取 UriComponents。
+template <typename T> struct UriDto
+{
+    using type = T;
+};
+template <> struct UriDto<URI>
+{
+    using type = UriComponents;
 };
 
 } // namespace nextpilot::plotscope::foundation

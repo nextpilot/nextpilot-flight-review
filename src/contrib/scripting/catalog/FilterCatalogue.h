@@ -12,8 +12,9 @@
 #include <optional>
 
 namespace nextpilot::plotscope::script {
-
-using nextpilot::plotscope::foundation::Result;
+using nextpilot::plotscope::contrib::Error;
+using nextpilot::plotscope::contrib::fail;
+using nextpilot::plotscope::contrib::Result;
 
 // 内嵌的 12 个 PJ4 内置过滤器的 Luau 源（CMake 从 resources/builtin_filters.luau 生成）。
 // 纯 C++ 返回，无 Qt resource 依赖，headless / CLI 均可读。

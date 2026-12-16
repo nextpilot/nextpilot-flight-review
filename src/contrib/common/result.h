@@ -1,15 +1,18 @@
 #pragma once
 
-// contrib 业务底座（非 VSCode 契约）：轻量错误结果值，服务 ext 业务层的解析/管道/引擎返回值。
+// contrib 业务底座（非 VSCode 契约）：轻量错误结果值，服务 contrib 业务层的解析/管道/引擎返回值。
 //
 // 归属说明：VSCode 基准用异常 + `undefined`/reject 表达失败，没有 Result 类型；
-// minimal 工作台契约（platform/commands、workbench/services/commands）已按基准 1:1 改造，
-// 不再依赖本类型。本文件只服务 src/contrib 业务层（脚本/数据集/绘图/协议等），
-// 属 contrib 内部 C++ 承载，后续按需要逐模块重构为异常/状态码。
+// minimal 工作台契约（platform/commands、workbench/services/commands）按基准用异常承载，
+// 不依赖本类型。本文件只服务 src/contrib 业务层（脚本/数据集/绘图/协议等），属 contrib
+// 内部 C++ 承载。
+//
+// 命名空间：`Error` 是「错误码 + 消息」的值语义，与基准 errors.ts 的 `Error`（异常语义）
+// 不是同一实体，故整组类型归 contrib 命名空间，不与 foundation 的同名异常类混放。
 
 #include <QString>
 
-namespace nextpilot::plotscope::foundation {
+namespace nextpilot::plotscope::contrib {
 
 struct Error
 {
@@ -55,4 +58,4 @@ private:
 
 inline Error fail(const QString &code, const QString &message) { return Error{code, message}; }
 
-} // namespace nextpilot::plotscope::foundation
+} // namespace nextpilot::plotscope::contrib
