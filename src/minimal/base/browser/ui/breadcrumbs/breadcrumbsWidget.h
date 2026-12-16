@@ -5,8 +5,10 @@
 #include <QTreeWidget>
 #include <QString>
 #include <QList>
+#include <QVariant>
 
 #include <functional>
+#include <optional>
 
 class QHBoxLayout;
 class QKeyEvent;
@@ -22,7 +24,7 @@ using BreadcrumbColorProvider = std::function<QColor(const QString &token)>;
 // picker line-height:22px / item height:100%）。
 inline constexpr int kBreadcrumbsHeight = 22;
 
-// 面包屑一段：对位 VSCode base/breadcrumbsWidget.ts 的 BreadcrumbsItem 接口。
+// 面包屑一段：对位 VSCode base/browser/ui/breadcrumbs/breadcrumbsWidget.ts 的 BreadcrumbsItem 接口。
 // 本仓把基准的"接口 + 渲染期取图标"合成为一个值对象：iconId 由调用方按自己的符号分类
 // 填好（base 层不认识业务符号枚举），kindRank 仅供 picker 的 type 排序使用，语义由调用方定义。
 struct BreadcrumbsItem
@@ -32,6 +34,34 @@ struct BreadcrumbsItem
     int kindRank = 0;
     int line = 1;                    // 1 基行号，点击 reveal 用。
     QList<BreadcrumbsItem> children; // 子项，供 picker 弹层列出候选。
+};
+
+// 对位基准 IBreadcrumbsWidgetStyles（breadcrumbsWidget.ts:23）：主题色的可选覆盖。
+// C++ 无 `string | undefined` 的字面形态，未给即 std::nullopt。
+struct IBreadcrumbsWidgetStyles
+{
+    std::optional<QString> breadcrumbsBackground;
+    std::optional<QString> breadcrumbsForeground;
+    std::optional<QString> breadcrumbsHoverForeground;
+    std::optional<QString> breadcrumbsFocusForeground;
+    std::optional<QString> breadcrumbsFocusAndSelectionForeground;
+};
+
+// 对位基准 IBreadcrumbsItemEvent（breadcrumbsWidget.ts:31）：某段被选中/聚焦的事件负载。
+// 承载：基准 `node: HTMLElement` 是渲染期 DOM 节点，Qt 侧对应段控件（可为空表示无控件）；
+// `payload: unknown` 由 QVariant 承载。
+struct IBreadcrumbsItemEvent
+{
+    enum class Type
+    {
+        Select,
+        Focus
+    };
+
+    Type type = Type::Select;
+    BreadcrumbsItem item;
+    QWidget *node = nullptr;
+    QVariant payload;
 };
 
 // 面包屑叠加条：对位 VSCode breadcrumbsControl.ts。显示「文件 › 符号 › 子符号」路径，

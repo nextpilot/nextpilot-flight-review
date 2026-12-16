@@ -42,6 +42,14 @@ struct IUpdateRequest
     QSet<QString> deleteKeys;
 };
 
+// 对位基准 isStorageItemsChangeEvent(thing)（base/parts/storage/common/storage.ts:39）：
+// 判定对象是否带 changed(Map) 或 deleted(Set)。C++ 无 unknown 运行时探测，按本类型构造即成立。
+inline bool isStorageItemsChangeEvent(const IStorageItemsChangeEvent &) { return true; }
+
+// 对位基准 StorageValue（base/parts/storage/common/storage.ts:75）：string | boolean | number | undefined | null | object。
+// 承载：QJsonValue 覆盖同样的值域（Undefined / Null / Bool / Double / String / Object / Array）。
+using StorageValue = QJsonValue;
+
 // 对位基准 StorageHint（base/parts/storage/common/storage.ts:12）。
 //   - None：正常打开，init 时要整库读一次
 //   - StorageDoesNotExist：库文件本次新建，init 跳过读（基准的启动优化）
@@ -115,6 +123,14 @@ public:
     virtual void close() = 0;
 };
 
+// 对位基准 StorageState（base/parts/storage/common/storage.ts:109）：Storage 的生命周期态。
+enum class StorageState
+{
+    None,
+    Initialized,
+    Closed
+};
+
 // 对位基准 Storage（base/parts/storage/common/storage.ts:115）：内存 cache + 待写增量。
 // 值编码对位基准 `Storage.set`：字符串原样、布尔 "true"/"false"、数值十进制文本、复合值 JSON 文本。
 // 读取对位基准 `Storage.get`：原样返回文本；`getBoolean` 只认 'true'；`getNumber` 走 parseInt；
@@ -155,6 +171,34 @@ private:
     QMap<QString, QString> m_cache;          // 已编码文本缓存（基准 `cache: Map<string, string>`）
     QMap<QString, QString> m_pendingInserts; // 基准 `pendingInserts`
     QSet<QString> m_pendingDeletes;          // 基准 `pendingDeletes`
+};
+
+// 对位基准 InMemoryStorageDatabase（base/parts/storage/common/storage.ts:418）：
+// 进程内 database，onDidChangeItemsExternal 为 Event.None（永不触发外部变更）。
+class InMemoryStorageDatabase final : public IStorageDatabase
+{
+public:
+    explicit InMemoryStorageDatabase(QObject *parent = nullptr) : IStorageDatabase(parent) {}
+
+    QMap<QString, QString> getItems() override { return m_items; }
+
+    void updateItems(const IUpdateRequest &request) override
+    {
+        for (auto it = request.insert.begin(); it != request.insert.end(); ++it)
+        {
+            m_items[it.key()] = it.value();
+        }
+        for (const auto &key : request.deleteKeys)
+        {
+            m_items.remove(key);
+        }
+    }
+
+    void optimize() override {}
+    void close() override {}
+
+private:
+    QMap<QString, QString> m_items; // 基准 `items: Map<string, string>`
 };
 
 // 对位基准 `MIGRATED_KEY`（base/parts/storage/common/storage.ts:439）。

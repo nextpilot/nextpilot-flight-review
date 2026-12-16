@@ -17,12 +17,37 @@
 #include <QSqlDatabase>
 #include <QString>
 
+#include <functional>
+#include <optional>
+
 namespace nextpilot::plotscope::storage {
+
+// 对位基准 ISQLiteStorageDatabaseLoggingOptions（node/storage.ts:35）：错误与跟踪日志回调。
+struct ISQLiteStorageDatabaseLoggingOptions
+{
+    std::function<void(const QString &)> logError; // 基准 logError?: (error: string | Error) => void
+    std::function<void(const QString &)> logTrace; // 基准 logTrace?: (msg: string) => void
+};
+
+// 对位基准 ISQLiteStorageDatabaseOptions（node/storage.ts:23）。
+struct ISQLiteStorageDatabaseOptions
+{
+    std::optional<ISQLiteStorageDatabaseLoggingOptions> logging; // 基准 logging?
+    bool useWAL = false;                                         // 基准 useWAL?
+    std::optional<int> busyTimeout;                              // 基准 busyTimeout?（毫秒）
+};
 
 class SQLiteStorageDatabase final : public IStorageDatabase
 {
     Q_OBJECT
 public:
+    // 对位基准 static readonly IN_MEMORY_PATH（node/storage.ts:42）。
+    static const QString &IN_MEMORY_PATH()
+    {
+        static const QString path = QStringLiteral(":memory:");
+        return path;
+    }
+
     explicit SQLiteStorageDatabase(const QString &databasePath, QObject *parent = nullptr);
     ~SQLiteStorageDatabase() override;
 
