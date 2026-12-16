@@ -22,6 +22,8 @@
 
 namespace nextpilot::plotscope::quickinput {
 
+class IQuickAccessController;
+
 // 对位基准 IQuickInputButton（quickInput.ts:834）：iconClass / tooltip / label / alwaysVisible。
 struct IQuickInputButton
 {
@@ -150,6 +152,9 @@ public:
     virtual std::vector<IQuickPickItem> pick(const std::vector<QuickPickInput> &picks, const PickOptions &options) = 0;
     // 对位基准 options? 可选重载。
     std::vector<IQuickPickItem> pick(const std::vector<QuickPickInput> &picks) { return pick(picks, PickOptions{}); }
+
+    // 对位基准 quickInput.ts:967 IQuickInputService.quickAccess：快速访问调度面。
+    virtual IQuickAccessController &quickAccess() = 0;
 };
 
 // 服务标识（对位基准 IQuickInputService 的 ServiceIdentifier；本仓 Extensions 命名约定）。

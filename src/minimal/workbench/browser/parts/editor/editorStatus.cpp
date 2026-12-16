@@ -74,28 +74,56 @@ EditorStatusContribution::EditorStatusContribution(const instantiation::Services
     m_info = m_statusbar->addEntry(makeEntry(kInfoName, QString(), QStringLiteral("File Information"), QString()),
                                    QStringLiteral("status.editor.info"), StatusbarAlignment::RIGHT, 1000);
 
-    // 用活动编辑器真实数据刷新一次（构造期通常尚无编辑器，保留上面的兜底文案）。
+    // 先按当前数据刷一次（构造期通常尚无编辑器，保留上面的兜底文案），再挂上两条事件：
+    // 活动编辑器变化重绑光标订阅，光标/模型变化刷新 6 项（对位 editorStatus.ts 的订阅关系）。
+    refresh();
     if (m_editorService)
     {
-        if (ICodeEditor *editor = m_editorService->getActiveCodeEditor())
-        {
-            if (editor->hasModel())
-            {
-                const QByteArray value = editor->modelValue();
-                const int lines = value.isEmpty() ? 1 : value.count('\n') + 1;
-                if (m_selection)
-                    m_selection->setText(selectionLabel(editor->currentLine(), editor->currentColumn()));
-                if (m_info)
-                    m_info->setText(QStringLiteral("%1 lines, %2 characters").arg(lines).arg(value.size()));
-            }
-        }
+        m_activeSubscription = m_editorService->onDidActiveCodeEditorChange([this](ICodeEditor *) {
+            bindToActiveEditor();
+            refresh();
+        });
+        bindToActiveEditor();
     }
+}
+
+void EditorStatusContribution::bindToActiveEditor()
+{
+    m_cursorSubscription.reset();
+    ICodeEditor *editor = m_editorService ? m_editorService->getActiveCodeEditor() : nullptr;
+    if (!editor)
+        return;
+    m_cursorSubscription = editor->onDidChangeCursorPosition([this]() { refresh(); });
+}
+
+void EditorStatusContribution::refresh()
+{
+    ICodeEditor *editor = m_editorService ? m_editorService->getActiveCodeEditor() : nullptr;
+    if (!editor || !editor->hasModel())
+        return;
+    const QByteArray value = editor->modelValue();
+    const int lines = value.isEmpty() ? 1 : value.count('\n') + 1;
+    if (m_selection)
+        m_selection->setText(selectionLabel(editor->currentLine(), editor->currentColumn()));
+    if (m_indentation)
+        m_indentation->setText(editor->insertSpaces() ? QStringLiteral("Spaces: %1").arg(editor->tabSize())
+                                                      : QStringLiteral("Tab Size: %1").arg(editor->tabSize()));
+    if (m_encoding)
+        m_encoding->setText(editor->encoding());
+    if (m_eol)
+        m_eol->setText(editor->eol() == QLatin1String("\r\n") ? QStringLiteral("CRLF") : QStringLiteral("LF"));
+    if (m_mode)
+        m_mode->setText(editor->languageId());
+    if (m_info)
+        m_info->setText(QStringLiteral("%1 lines, %2 characters").arg(lines).arg(value.size()));
 }
 
 EditorStatusContribution::~EditorStatusContribution() { dispose(); }
 
 void EditorStatusContribution::dispose()
 {
+    m_cursorSubscription.reset();
+    m_activeSubscription.reset();
     // 逆序释放：句柄 dispose 幂等（StatusBarItem::dispose）。
     auto safeDispose = [](::nextpilot::plotscope::statusbar::StatusBarItem *item) {
         if (item)

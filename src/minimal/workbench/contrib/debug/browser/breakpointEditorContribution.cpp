@@ -12,6 +12,14 @@ BreakpointEditorContribution::BreakpointEditorContribution(scintillaeditor::Scin
                                                            QObject *parent)
     : QObject(parent), m_editor(editor)
 {
+    // 断点栏点击由编辑器广播信号，本贡献订阅后增删断点（对位基准 onMouseDown 的挂载方向：
+    // 编辑器不认识断点，贡献侧接线）。
+    if (m_editor)
+    {
+        m_marginClickConnection =
+            QObject::connect(m_editor, &scintillaeditor::ScintillaEditorWidget::marginClickedAt, this,
+                             [this](int margin, int line0) { handleMarginClick(margin, line0); });
+    }
 }
 
 BreakpointEditorContribution::~BreakpointEditorContribution()
@@ -24,12 +32,15 @@ void BreakpointEditorContribution::dispose()
 {
     // 对位 IEditorContribution.dispose（editorCommon.ts:587）：断开模型监听、清空
     // 断点/暂停行 marker（幂等）。
+    QObject::disconnect(m_marginClickConnection);
     QObject::disconnect(m_breakpointsConnection);
     QObject::disconnect(m_debugLineConnection);
     if (m_editor)
     {
-        m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kBreakpointMarker), 0);
-        m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kDebugLineMarker), 0);
+        m_editor->send(SCI_MARKERDELETEALL,
+                       static_cast<unsigned int>(scintillaeditor::ScintillaEditorWidget::kBreakpointMarker), 0);
+        m_editor->send(SCI_MARKERDELETEALL,
+                       static_cast<unsigned int>(scintillaeditor::ScintillaEditorWidget::kDebugLineMarker), 0);
         m_editor = nullptr; // 置空宿主引用：二次调用（析构兜底）不触碰半析构编辑器
     }
     m_debug = nullptr;
@@ -57,7 +68,10 @@ void BreakpointEditorContribution::attach(IDebugService *debug)
 void BreakpointEditorContribution::refreshBreakpoints()
 {
     // 对位 BreakpointEditorContribution.setDecorations()：从 DebugModel 取本 uri 断点画 marker。
-    m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kBreakpointMarker), 0);
+    if (!m_editor)
+        return;
+    m_editor->send(SCI_MARKERDELETEALL,
+                   static_cast<unsigned int>(scintillaeditor::ScintillaEditorWidget::kBreakpointMarker), 0);
     if (!m_debug)
         return;
     const auto bps = m_debug->getModel().getBreakpoints({m_editor->modelUri()});
@@ -65,7 +79,8 @@ void BreakpointEditorContribution::refreshBreakpoints()
     {
         const int scLine = bp.lineNumber - 1; // DebugModel 1 基 → Scintilla 0 基
         if (scLine >= 0)
-            m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(scLine), static_cast<sptr_t>(kBreakpointMarker));
+            m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(scLine),
+                           static_cast<sptr_t>(scintillaeditor::ScintillaEditorWidget::kBreakpointMarker));
     }
 }
 
@@ -73,21 +88,25 @@ void BreakpointEditorContribution::refreshDebugLine()
 {
     // 对位 DebugEditorContribution 的 current-line decoration：
     // 暂停行状态在 DebugModel，按本 uri 取；Scintilla marker 用 0 基。
-    m_editor->send(SCI_MARKERDELETEALL, static_cast<unsigned int>(kDebugLineMarker), 0);
+    if (!m_editor)
+        return;
+    m_editor->send(SCI_MARKERDELETEALL,
+                   static_cast<unsigned int>(scintillaeditor::ScintillaEditorWidget::kDebugLineMarker), 0);
     if (!m_debug)
         return;
     const int line = m_debug->getModel().debugLine(m_editor->modelUri());
     if (line > 0)
-        m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(line - 1), static_cast<sptr_t>(kDebugLineMarker));
+        m_editor->send(SCI_MARKERADD, static_cast<unsigned int>(line - 1),
+                       static_cast<sptr_t>(scintillaeditor::ScintillaEditorWidget::kDebugLineMarker));
 }
 
 bool BreakpointEditorContribution::handleMarginClick(int margin, int line0)
 {
-    if (margin != kBreakpointMargin)
+    if (margin != scintillaeditor::ScintillaEditorWidget::kBreakpointMargin)
         return false;
     // 对位 VSCode BreakpointEditorContribution.onMouseDown：点击 glyph margin 增删断点。
     // 断点状态归 DebugModel；Scintilla 给 0 基行，DebugModel 断点用 1 基。
-    if (!m_debug)
+    if (!m_debug || !m_editor)
         return true;
     const QString uri = m_editor->modelUri();
     const int line1 = line0 + 1;

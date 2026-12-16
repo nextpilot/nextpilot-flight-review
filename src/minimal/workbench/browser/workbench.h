@@ -443,13 +443,6 @@ private:
     std::shared_ptr<quickinput::IQuickPick> m_customizeLayoutPick;
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：default / ">" 命令 / ":" 行号 /
     // "@" 符号 / "#" 工作区符号 / "%" 文件搜索。面板只持有裸指针，所有权归这里的 unique_ptr。
-    std::unique_ptr<IQuickAccessProvider> m_defaultProvider;
-    std::unique_ptr<IQuickAccessProvider> m_commandsProvider;
-    std::unique_ptr<IQuickAccessProvider> m_gotoProvider;
-    std::unique_ptr<IQuickAccessProvider> m_symbolsProvider;
-    std::unique_ptr<IQuickAccessProvider> m_workspaceSymbolsProvider;
-    std::unique_ptr<IQuickAccessProvider> m_filesProvider;
-    std::unique_ptr<IQuickAccessProvider> m_textSearchProvider;
     // 大纲模型服务（对位 IOutlineModelService）："@" 符号面板只读这一份模型，壳里不再持有
     // 任何语言语法知识（provider 归语言层 ps_language_service）。
     // mutable：缓存可在大纲模型内懒建，buildSymbolItems 是 const 查询。
@@ -457,6 +450,8 @@ private:
     // 内置 search result provider 注册句柄（对位基准 registerSearchResultProvider 的消费者）。
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_searchProviderRegistration;
     std::unique_ptr<::nextpilot::plotscope::base::IDisposable> m_textSearchProviderRegistration;
+    // 快速访问 provider 在 QuickAccessRegistry 的注册句柄（键控注销：句柄析构即撤销登记）。
+    std::vector<std::unique_ptr<::nextpilot::plotscope::base::IDisposable>> m_quickAccessRegistrations;
     QList<QAction *> m_keybindingActions;
     // files.autoSave 自动保存控制器（对位 files.contribution.ts 的 auto save 行为，F13）。
     std::unique_ptr<class EditorAutoSave> m_autoSave;

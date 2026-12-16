@@ -19,14 +19,28 @@
 
 class QWidget;
 
+namespace nextpilot::plotscope::scintillaeditor {
+} // namespace nextpilot::plotscope::scintillaeditor
+
 namespace ads {
 class CDockAreaWidget;
 class CDockManager;
 class CDockWidget;
 }
 
+namespace nextpilot::plotscope::editor {
+class OutlineModelService;
+} // namespace nextpilot::plotscope::editor
+
+namespace nextpilot::plotscope::quickinput {
+class IQuickInputService;
+} // namespace nextpilot::plotscope::quickinput
+
 namespace nextpilot::plotscope::workbench {
 
+class BreadcrumbsControlFactory;
+class IConfigurationService;
+class IThemeService;
 // Editor 部件（VSCode `src/vs/workbench/browser/parts/editor/editorPart.ts`）。
 //
 // 中央区由若干 EditorGroupView 组成：每组一个停靠区、一条页签栏、一个当前页。
@@ -42,6 +56,8 @@ public:
     // ICodeEditorService（对位 getFocusedCodeEditor / getActiveCodeEditor）。
     ICodeEditor *getFocusedCodeEditor() const override;
     ICodeEditor *getActiveCodeEditor() const override;
+    std::unique_ptr<base::IDisposable>
+    onDidActiveCodeEditorChange(std::function<void(ICodeEditor *)> listener) override;
 
     // 接管 ADS 管理器（借用，生命周期归 Layout）。
     void attach(ads::CDockManager *dock);
@@ -107,6 +123,14 @@ public:
         m_watermarkScheme = scheme;
         syncWatermarks();
     }
+
+    // 面包屑控制条所需的服务（对位基准以 DI 注入 BreadcrumbsControlFactory）：
+    // 配置管 breadcrumbs.* 与开关，主题管 breadcrumb.* 取色，quickInput 管 useQuickPick 弹层
+    // （对位基准 BreadcrumbsControl 注入 IQuickInputService，经 quickAccess().show(prefix) 开面板）。
+    // 组合根在装配期注入；未注入时组内容容器不挂面包屑（等价于 breadcrumbs.enabled=false）。
+    void setBreadcrumbServices(IConfigurationService *configuration, IThemeService *theme,
+                               ::nextpilot::plotscope::editor::OutlineModelService *outlineService,
+                               ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput);
 
     // 往组里放内容：groupIndex < 0 落激活组。组内首内容替换占位，之后并成页签。
     // 返回承载该内容的页签（未装时 nullptr）。
@@ -192,6 +216,14 @@ private:
         std::shared_ptr<workbench::EditorGroupModel> model; // 该组编辑器逻辑状态源（QList 元素需可拷贝）
     };
 
+    // 对位基准 EditorGroupView 的内容容器：页签内容是「面包屑槽位 + 编辑器」的容器，
+    // 22px 由容器的布局让出，编辑器自身不含面包屑几何。非代码编辑器内容原样返回。
+    // 组内容容器对外寻址：面包屑槽位是包在编辑器外的容器层，取编辑器本体要穿透它。
+    QWidget *contentFor(QWidget *widget) const;
+    QWidget *wrapWithBreadcrumbs(QWidget *content);
+    // 按内容（编辑器本体）取它所在的容器；未包容器时返回原值。
+    QWidget *hostForContent(QWidget *content) const;
+
     ads::CDockWidget *newDock(QWidget *content, const QString &title, const QIcon &icon, bool closable);
     QWidget *placeholderWidget();
     // 建水印内容并对齐基准：字标 + 快捷键条目（条目由组合根注入）。
@@ -244,6 +276,19 @@ private:
     QList<QWidget *> groupWidgets(const EditorGroupView &group) const;
     int groupIndexOf(const ads::CDockAreaWidget *area) const;
 
+    // 面包屑服务（组合根注入）。
+    IConfigurationService *m_configuration = nullptr;
+    IThemeService *m_theme = nullptr;
+    ::nextpilot::plotscope::editor::OutlineModelService *m_outlineModelService = nullptr;
+    ::nextpilot::plotscope::quickinput::IQuickInputService *m_quickInput = nullptr;
+    QMetaObject::Connection m_themeConnection;
+    // 内容容器：host → 编辑器本体、编辑器本体 → host（对外接口按本体寻址）。
+    QHash<QWidget *, QWidget *> m_contentByHost;
+    QHash<QWidget *, QWidget *> m_hostByContent;
+    // 每个组内容容器一条面包屑 factory（对位基准每组一个 BreadcrumbsControlFactory）。
+    // parent 是容器的面包屑槽位，随容器销毁；这里只留弱引用。
+    QHash<QWidget *, QPointer<BreadcrumbsControlFactory>> m_breadcrumbsByHost;
+
     ads::CDockManager *m_dock = nullptr;
     // 首组占位/首个内容的页签；页签可关闭即销毁，销毁时本指针置空（不持有）。
     ads::CDockWidget *m_editorDock = nullptr;
@@ -255,6 +300,10 @@ private:
     bool m_reaping = false; // removeEmptyGroups 重入保护（拆 area 会再触发信号）
     // 连到已有 QObject 上的信号连接。Part 不是 QObject，析构时无法靠父子关系自动
     // 断开，只能自己记下来显式 disconnect，免得回调打回已销毁的 this。
+    // 激活编辑器变化订阅者（对位 onDidActiveCodeEditorChange 的监听表）。
+    std::vector<std::pair<int, std::function<void(ICodeEditor *)>>> m_activeCodeEditorListeners;
+    int m_activeCodeEditorListenerId = 0;
+    void notifyActiveCodeEditorChanged();
     QList<QMetaObject::Connection> m_connections;
     QList<EditorGroupView> m_groups;
     // dock 的 objectName（唯一 seq）→ 该页签对应的 EditorInput，供关闭时从 model 移除。

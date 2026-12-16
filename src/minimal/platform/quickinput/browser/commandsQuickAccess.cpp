@@ -114,23 +114,19 @@ void CommandPalette::setActivationHandler(std::function<void(const QString &)> h
     m_activationHandler = std::move(handler);
 }
 
-void CommandPalette::registerProvider(IQuickAccessProvider *provider)
-{
-    if (!provider)
-        return;
-    // detectPrefix 按首字符分派，故非空前缀必须是单字符；多字符前缀无法被命中，直接拒绝。
-    if (provider->prefix().size() > 1)
-    {
-        qWarning() << "CommandPalette: 拒绝多字符前缀 provider:" << provider->prefix();
-        return;
-    }
-    m_providers.insert(provider->prefix(), provider);
-}
-
 IQuickAccessProvider *CommandPalette::providerForPrefix(const QString &prefix) const
 {
-    auto it = m_providers.constFind(prefix);
-    return it == m_providers.constEnd() ? nullptr : it.value();
+    // 对位基准 quickAccess.ts:212 Extensions.Quickaccess：provider 只登记在 QuickAccessRegistry，
+    // 面板不另持注册表；首次命中时按 descriptor.ctor 建立实例并缓存复用。
+    const IQuickAccessProviderDescriptor *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(prefix);
+    if (!descriptor || !descriptor->ctor)
+        return nullptr;
+    const auto cached = m_providers.constFind(descriptor->prefix);
+    if (cached != m_providers.constEnd())
+        return cached.value();
+    IQuickAccessProvider *provider = descriptor->ctor().release();
+    m_providers.insert(descriptor->prefix, provider);
+    return provider;
 }
 
 QString CommandPalette::modeForPrefix(const QString &prefix) const
@@ -454,9 +450,13 @@ QuickAccessRegistry::registerQuickAccessProvider(const IQuickAccessProviderDescr
         }
         else
         {
+            // registry 是进程级：多个宿主可登记同前缀，撤销只收回本次登记的那一条（栈顶匹配）。
             for (int i = m_providers.size() - 1; i >= 0; --i)
                 if (m_providers[i].prefix == prefix)
+                {
                     m_providers.removeAt(i);
+                    break;
+                }
         }
     });
 }

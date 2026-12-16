@@ -25,11 +25,6 @@ except = ['@layers.browser']
 reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
-path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
-
-[[rule]]
 path = 'src/contrib/dataload/commands/DatasetCommands.cpp'
 except = ['src/contrib/recording/**']
 reason = '命令面经 kRecordersService 调录制（IL347M）'

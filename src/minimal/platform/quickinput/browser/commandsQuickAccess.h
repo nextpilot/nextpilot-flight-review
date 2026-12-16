@@ -40,10 +40,6 @@ public:
 
     void setActivationHandler(std::function<void(const QString &)> handler);
 
-    // 注册 provider；前缀空串者为 default。同名前缀后注册覆盖前者。
-    // provider 所有权归调用方，面板不析构它。
-    void registerProvider(IQuickAccessProvider *provider);
-
     // 以指定前缀打开面板（""=default；">"=命令；":"=行号）。
     // title 为空时用模式默认标题；非空前缀会预填进输入框。
     void openWithPrefix(const QString &prefix, const QString &title = QString());
@@ -77,8 +73,10 @@ private:
     QLineEdit *m_input = nullptr;
     QLabel *m_titleLabel = nullptr;
     QTreeWidget *m_list = nullptr;
-    QList<Item> m_items;                                // 无 provider 时的一次性回退数据源（兼容纯控件用例）
-    QHash<QString, IQuickAccessProvider *> m_providers; // key=prefix，"" 为 default
+    QList<Item> m_items; // 无 provider 时的一次性回退数据源（兼容纯控件用例）
+    // prefix → provider 实例缓存：provider 的唯一注册来源是 QuickAccessRegistry，
+    // 面板只在首次命中时按 descriptor.ctor 建立实例并复用（mutable：const 查询里懒建）。
+    mutable QHash<QString, IQuickAccessProvider *> m_providers;
     QString m_mode = QStringLiteral("quick");
     QStringList m_mru;
     std::function<void(const QString &)> m_activationHandler;

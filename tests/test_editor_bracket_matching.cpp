@@ -65,7 +65,7 @@ struct TestEditor : Fixture
     ~TestEditor() { editor::EditorCommand::setEditorProvider({}); }
     QTemporaryDir dir;
     workbench::IResourceEditorInput ref;
-    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, nullptr, nullptr};
+    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, nullptr};
 };
 
 } // namespace

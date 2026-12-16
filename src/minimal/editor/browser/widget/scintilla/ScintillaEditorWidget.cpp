@@ -1,9 +1,5 @@
 #include "ScintillaEditorWidget.h"
 
-#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
-// 符号链模型与符号分类映射（面包屑/quick pick 共用）。见 architecture-visibility-exceptions
-// 里本文件的 workbench 例外。
-#include "workbench/browser/parts/editor/breadcrumbsModel.h"
 #include "editor/contrib/find/browser/findWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
@@ -15,14 +11,11 @@
 #include "editor/contrib/folding/browser/folding.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollController.h"
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
-#include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "editor/common/services/languageService.h"
 #include "editor/contrib/codelens/browser/codelens.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
-#include "workbench/services/statusbar/browser/statusbar.h"
-#include "workbench/contrib/debug/common/debugModel.h"
 
 #include <QClipboard>
 #include <QColor>
@@ -511,11 +504,9 @@ KeywordSet keywordsFor(const QString &languageId)
 ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IThemeService *theme,
                                              const nextpilot::plotscope::workbench::IResourceEditorInput &ref,
                                              QWidget *parent,
-                                             nextpilot::plotscope::workbench::IStatusbarService *statusbar,
                                              nextpilot::plotscope::workbench::ILanguageService *languages,
                                              nextpilot::plotscope::workbench::IConfigurationService *configuration)
-    : ScintillaEditBase(parent), m_ref(ref), m_theme(theme), m_statusbar(statusbar), m_languages(languages),
-      m_configuration(configuration)
+    : ScintillaEditBase(parent), m_ref(ref), m_theme(theme), m_languages(languages), m_configuration(configuration)
 {
     // 契约对象先就位：后续装载内容触发的脏回调/版本递增都要用到 model。
     m_textModel = std::make_unique<ScintillaTextModel>(this);
@@ -531,8 +522,6 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     m_bracketColorizationProvider = new editor::ColorizedBracketPairsDecorationProvider();
     m_stickyController =
         static_cast<editor::StickyScrollController *>(getContribution(QString(editor::StickyScrollController::ID)));
-    m_breakpointContribution = static_cast<workbench::BreakpointEditorContribution *>(
-        getContribution(QString::fromUtf8(workbench::BREAKPOINT_EDITOR_CONTRIBUTION_ID)));
     // UTF-8 文档；缩进用空格，符合 Lua/Python 习惯。
     send(SCI_SETCODEPAGE, SC_CP_UTF8);
     send(SCI_SETTABWIDTH, 4);
@@ -549,11 +538,11 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     send(SCI_SETMARGINTYPEN, 1, SC_MARGIN_SYMBOL);
     send(SCI_SETMARGINWIDTHN, 1, 16);
     send(SCI_SETMARGINSENSITIVEN, 1, 1);
-    send(SCI_SETMARGINTYPEN, workbench::kBreakpointMargin, SC_MARGIN_SYMBOL);
-    send(SCI_SETMARGINWIDTHN, workbench::kBreakpointMargin, 16);
-    send(SCI_SETMARGINSENSITIVEN, workbench::kBreakpointMargin, 1);
-    send(SCI_MARKERDEFINE, workbench::kBreakpointMarker, SC_MARK_CIRCLE);
-    send(SCI_MARKERDEFINE, workbench::kDebugLineMarker, SC_MARK_ARROW);
+    send(SCI_SETMARGINTYPEN, kBreakpointMargin, SC_MARGIN_SYMBOL);
+    send(SCI_SETMARGINWIDTHN, kBreakpointMargin, 16);
+    send(SCI_SETMARGINSENSITIVEN, kBreakpointMargin, 1);
+    send(SCI_MARKERDEFINE, kBreakpointMarker, SC_MARK_CIRCLE);
+    send(SCI_MARKERDEFINE, kDebugLineMarker, SC_MARK_ARROW);
 
     send(SCI_SETINDENTATIONGUIDES, SC_IV_REAL);
 
@@ -594,8 +583,6 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
             m_selectionChangedCallback();
         // relative/interval 行号随光标移动重算（对位基准 onDidChangeCursorPosition 触发行号重绘）。
         refreshLineNumbers();
-        // 面包屑符号路径随光标行变化（对位基准 onDidChangeCursorPosition → breadcrumbs 更新）。
-        refreshBreadcrumbs();
     });
 
     // minimap（对位 VSCode editor/minimap）：文档编辑/滚动时刷新缩略图与视口框。
@@ -628,8 +615,6 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 refreshBracketColorization();
                 // 折叠层级随编辑变化 → sticky 作用域链重算。
                 refreshStickyScroll();
-                // 符号结构随编辑变化 → 面包屑路径重算。
-                refreshBreadcrumbs();
                 // Code Lens 数据源（文档符号）随编辑变化 → lens annotation 重算。
                 refreshCodeLens();
             });
@@ -658,8 +643,6 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     applyBracketColorizationConfig();
     // sticky scroll 接线（对位 VSCode editor.stickyScroll.*）。
     m_stickyController->readConfiguration(m_configuration);
-    // 面包屑接线（对位 VSCode breadcrumbs.*）。
-    applyBreadcrumbsConfig();
     // Code Lens 接线（对位 VSCode editor.codeLens）：构造期注册本仓内置的真实符号 provider。
     editor::registerBuiltinCodeLensProvider();
     m_codeLensContribution->applyConfiguration(m_configuration);
@@ -674,8 +657,6 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                     applyBracketColorizationConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.stickyScroll")))
                     m_stickyController->readConfiguration(m_configuration);
-                if (event.affectsConfiguration(QStringLiteral("breadcrumbs")))
-                    applyBreadcrumbsConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.codeLens")))
                     m_codeLensContribution->applyConfiguration(m_configuration);
             });
@@ -801,10 +782,13 @@ void ScintillaEditorWidget::configureLexer(const QString &firstLine)
 void ScintillaEditorWidget::onMarginClicked(Scintilla::Position position, Scintilla::KeyMod, int margin)
 {
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(position)));
-    // 断点栏（margin 2）→ BreakpointEditorContribution 增删断点（对位 breakpointEditorContribution
-    // 的 onMouseDown）；折叠栏（margin 1）→ FoldingController 开合（对位 folding.ts 交互）。
-    if (m_breakpointContribution && m_breakpointContribution->handleMarginClick(margin, line))
+    // 断点栏（kBreakpointMargin）点击只广播信号，增删断点由 BreakpointEditorContribution 订阅后处理
+    // （对位 breakpointEditorContribution 的 onMouseDown）；折叠栏（margin 1）→ FoldingController 开合。
+    if (margin == kBreakpointMargin)
+    {
+        emit marginClickedAt(margin, line);
         return;
+    }
     if (margin != 1)
         return;
     m_foldingController->onEditorMouseUp(line);
@@ -1033,40 +1017,20 @@ Scintilla::Position ScintillaEditorWidget::positionFromLineColumn(int lineNumber
     return qBound<Scintilla::Position>(lineStart, position, lineEnd);
 }
 
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeCursorPosition(std::function<void()> listener)
+{
+    // 订阅句柄：析构即断开连接（对位基准 Event 的 dispose，用 base::toDisposable 承载）。
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::statusChanged, this, [callback = std::move(listener)]() { callback(); });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
 void ScintillaEditorWidget::notifyStatusChanged()
 {
-    // 状态栏编辑器项以 id 更新文案（对位 editorStatus 监听 model 状态变更后 refresh）。
-    if (!m_statusbar)
-        return;
-    // 唯一的光标位置项 status.editor.selection（对位基准 editorStatus.ts 的同名项），
-    // 行列皆取真实位置：列号按 tab 宽度折算（currentColumn），不写死。
-    m_statusbar->updateEntry(QStringLiteral("status.editor.selection"),
-                             QStringLiteral("Ln %1, Col %2").arg(currentLine()).arg(currentColumn()));
-    m_statusbar->updateEntry(QStringLiteral("status.editor.encoding"), m_encoding);
-    m_statusbar->updateEntry(QStringLiteral("status.editor.eol"),
-                             m_eol == QLatin1String("\r\n") ? QStringLiteral("CRLF") : QStringLiteral("LF"));
-    m_statusbar->updateEntry(QStringLiteral("status.editor.mode"), m_languageId);
-    m_statusbar->updateEntry(QStringLiteral("status.editor.indentation"),
-                             m_insertSpaces ? QStringLiteral("Spaces: %1").arg(m_tabSize)
-                                            : QStringLiteral("Tab Size: %1").arg(m_tabSize));
-    // 文件信息项（status.editor.info）对位基准 editorStatus.ts 的 info 项：行数/字符数取全文，
-    // 随 model 内容变化实时刷新（getLineCount/getValue）。
-    const QByteArray value = modelValue();
-    const int lines = value.isEmpty() ? 1 : value.count('\n') + 1;
-    m_statusbar->updateEntry(QStringLiteral("status.editor.info"),
-                             QStringLiteral("%1 lines, %2 characters").arg(lines).arg(value.size()));
+    // 对位 VSCode codeEditorWidget 落在 onDidChangeCursorPosition / onDidChangeModel 上的事件：
+    // 编辑器只发事件，取数与写状态栏归 workbench 侧的编辑器状态贡献。
+    Q_EMIT statusChanged();
 }
-
-void ScintillaEditorWidget::setDebugService(nextpilot::plotscope::workbench::IDebugService *debug)
-{
-    // 断点/暂停行装饰与增删归 BreakpointEditorContribution（对位
-    // breakpointEditorContribution.ts:1184）：widget 只转发注入与手动刷新入口。
-    m_breakpointContribution->attach(debug);
-}
-
-void ScintillaEditorWidget::refreshBreakpoints() { m_breakpointContribution->refreshBreakpoints(); }
-
-void ScintillaEditorWidget::refreshDebugLine() { m_breakpointContribution->refreshDebugLine(); }
 
 void ScintillaEditorWidget::onCharAdded(int ch)
 {
@@ -1194,19 +1158,17 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_STYLECLEARALL);
     send(SCI_SETMARGINBACKN, 0, colorToScintilla(bg));
     send(SCI_SETMARGINBACKN, 1, colorToScintilla(bg));
-    send(SCI_SETMARGINBACKN, workbench::kBreakpointMargin, colorToScintilla(bg));
+    send(SCI_SETMARGINBACKN, kBreakpointMargin, colorToScintilla(bg));
     // 行号区背景：Scintilla 的 SC_MARGIN_NUMBER 走 STYLE_LINENUMBER.back 绘制，
     // 不读 SCI_SETMARGINBACKN（见 MarginView::PaintMargin）。必须显式设成 editor.background
     // 才能与编辑区同底色（对齐 VSCode gutter），否则是 Scintilla 默认浅灰 #F3F3F3。
     send(SCI_STYLESETBACK, STYLE_LINENUMBER, colorToScintilla(bg));
     send(SCI_STYLESETFORE, STYLE_LINENUMBER, colorToScintilla(colorOr("editorLineNumber.foreground", "#858585")));
     // 断点/暂停 marker 用已登记 token：断点取错误色，暂停行取选区色。
-    send(SCI_MARKERSETFORE, workbench::kBreakpointMarker,
-         colorToScintilla(colorOr("editorError.foreground", "#F44747")));
-    send(SCI_MARKERSETBACK, workbench::kBreakpointMarker, colorToScintilla(bg));
-    send(SCI_MARKERSETFORE, workbench::kDebugLineMarker,
-         colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
-    send(SCI_MARKERSETBACK, workbench::kDebugLineMarker, colorToScintilla(bg));
+    send(SCI_MARKERSETFORE, kBreakpointMarker, colorToScintilla(colorOr("editorError.foreground", "#F44747")));
+    send(SCI_MARKERSETBACK, kBreakpointMarker, colorToScintilla(bg));
+    send(SCI_MARKERSETFORE, kDebugLineMarker, colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
+    send(SCI_MARKERSETBACK, kDebugLineMarker, colorToScintilla(bg));
     // 折叠 marker 与括号高亮随主题。只用本仓 registry 已登记的 token——
     // 未登记 token 会返回洋红哨兵 #FF00FF（isValid 为真会被误用），故不写未登记名。
     const QColor foldFg = colorOr("tree.indentGuidesStroke", "#585858");
@@ -1238,26 +1200,14 @@ void ScintillaEditorWidget::applyTheme()
     // 真正的启用/刷新由后者接手；主题运行期切换则就地重设并重绘。
     setupBracketIndicators();
     refreshBracketColorization();
-    // 面包屑各段按 breadcrumb.* token 重取色（对位 registerThemingParticipant）。
-    if (m_breadcrumbs)
-        m_breadcrumbs->refreshTheme();
 }
 
 void ScintillaEditorWidget::updateCursorStatus()
 {
-    if (!m_statusbar)
-        return;
     // 文件信息项随内容/光标变化实时刷新。打字与光标移动走本函数（不走
-    // notifyStatusChanged）。
-    // 对位基准 editorStatus.ts：info 项随 ITextModel 内容变化实时更新。
-    // 先推 info 再推 selection，保持 selection 为最后一次推送（测试据此断言 Ln/Col）。
-    const QByteArray value = modelValue();
-    const int lines = value.isEmpty() ? 1 : value.count('\n') + 1;
-    m_statusbar->updateEntry(QStringLiteral("status.editor.info"),
-                             QStringLiteral("%1 lines, %2 characters").arg(lines).arg(value.size()));
-    // 光标行列只推基准同名项 status.editor.selection；不再维护自创的 editor.scintilla.cursor。
-    m_statusbar->updateEntry(QStringLiteral("status.editor.selection"),
-                             QStringLiteral("Ln %1, Col %2").arg(currentLine()).arg(currentColumn()));
+    // notifyStatusChanged）。对位基准 editorStatus.ts：info 项随 ITextModel 内容变化实时更新。
+    // 完整快照一次上报，呈现顺序（info 先、selection 后）由装配层的状态栏回调保证。
+    notifyStatusChanged();
 }
 
 void ScintillaEditorWidget::onFileChanged(const QString &path)
@@ -1280,8 +1230,7 @@ void ScintillaEditorWidget::onFileChanged(const QString &path)
     m_hasKnownContent = true;
     if (m_dirty)
         return; // 有未保存改动时不提示，避免用户在外改与本地脏态冲突时被误导。
-    if (m_statusbar)
-        m_statusbar->flash(QStringLiteral("文件已在外部变更：%1").arg(QFileInfo(path).fileName()));
+    Q_EMIT statusMessage(QStringLiteral("文件已在外部变更：%1").arg(QFileInfo(path).fileName()));
     rewatchFile(path);
 }
 
@@ -1646,181 +1595,14 @@ void ScintillaEditorWidget::setStickyModel(const QString &model) { m_stickyContr
 
 void ScintillaEditorWidget::refreshStickyScroll()
 {
-    // 面包屑在顶部固定占 24px，sticky 作用域目置于其下，两者不重叠。
-    const int stickyTop =
-        (m_breadcrumbsEnabled && m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
-    m_stickyController->onDidResize(stickyTop);
+    // 顶部让位由组内容容器（面包屑槽位）完成，编辑器内部坐标系从 0 起。
+    m_stickyController->onDidResize(0);
 }
 
-void ScintillaEditorWidget::applyBreadcrumbsConfig()
-{
-    bool enabled = true;
-    QString order = QStringLiteral("position");
-    if (m_configuration)
-    {
-        const QJsonValue ev = m_configuration->getValue(QStringLiteral("breadcrumbs.enabled"));
-        if (ev.isBool())
-            enabled = ev.toBool();
-        const QString ov = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolSortOrder")).toString();
-        if (ov == QLatin1String("name") || ov == QLatin1String("type") || ov == QLatin1String("position"))
-            order = ov;
-        const QString fp = m_configuration->getValue(QStringLiteral("breadcrumbs.filePath")).toString();
-        if (fp == QLatin1String("on") || fp == QLatin1String("off") || fp == QLatin1String("last"))
-            m_breadcrumbFilePath = fp;
-        const QString sp = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolPath")).toString();
-        if (sp == QLatin1String("on") || sp == QLatin1String("off") || sp == QLatin1String("last"))
-            m_breadcrumbSymbolPath = sp;
-        const QJsonValue icons = m_configuration->getValue(QStringLiteral("breadcrumbs.icons"));
-        if (icons.isBool())
-            m_breadcrumbIcons = icons.toBool();
-        const QJsonValue quick = m_configuration->getValue(QStringLiteral("breadcrumbs.useQuickPick"));
-        if (quick.isBool())
-            m_breadcrumbUseQuickPick = quick.toBool();
-        const QString sep = m_configuration->getValue(QStringLiteral("breadcrumbs.symbolPathSeparator")).toString();
-        if (!sep.isEmpty())
-            m_breadcrumbSymbolPathSeparator = sep;
-        m_breadcrumbKindConfig.clear();
-        for (int i = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::File);
-             i <= static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::TypeParameter); ++i)
-        {
-            const QString name = breadcrumbKindConfigName(static_cast<::nextpilot::plotscope::editor::SymbolKind>(i));
-            const QJsonValue v = m_configuration->getValue(QStringLiteral("breadcrumbs.") + name);
-            if (v.isBool())
-                m_breadcrumbKindConfig.insert(name, v.toBool());
-        }
-    }
-    setBreadcrumbs(enabled, order);
-}
 
-void ScintillaEditorWidget::setBreadcrumbs(bool enabled, const QString &symbolSortOrder)
-{
-    m_breadcrumbsEnabled = enabled;
-    m_breadcrumbSortOrder = symbolSortOrder;
-    if (!enabled)
-    {
-        if (m_breadcrumbs)
-            m_breadcrumbs->setPath(QString(), {}, m_breadcrumbIcons, m_breadcrumbSortOrder, {});
-        return;
-    }
-    refreshBreadcrumbs();
-}
 
-void ScintillaEditorWidget::refreshBreadcrumbs()
-{
-    if (!m_breadcrumbsEnabled)
-        return;
-    const QByteArray source = modelValue();
-    ::nextpilot::plotscope::editor::OutlineTarget target;
-    target.uri = modelUri();
-    target.languageId = m_languageId;
-    target.source = source;
-    ::nextpilot::plotscope::editor::OutlineModel *model = m_outlineService.getOrCreate(target);
-    // 顶部路径链恒为位置序（外到内）；symbolSortOrder 只服务 picker 弹层，不重排顶部链。
-    QList<BreadcrumbSymbol> path;
-    if (model)
-        path = findBreadcrumbPath(model->roots(), currentLine(), m_breadcrumbKindConfig);
-    if (!m_breadcrumbs)
-    {
-        // base 面包屑控件靠注入取色回调取 breadcrumb.* token（对位基准外部着色），
-        // 由本 editor 层把 IThemeService 适配成 BreadcrumbColorProvider。
-        m_breadcrumbs = new BreadcrumbsWidget(
-            this, [this](const QString &token) { return m_theme ? m_theme->color(token) : QColor(); });
-        m_breadcrumbs->setGeometry(0, 0, width(), kBreadcrumbsHeight);
-        connect(m_breadcrumbs, &BreadcrumbsWidget::segmentPicked, this, &ScintillaEditorWidget::onBreadcrumbPicked);
-        connect(m_breadcrumbs, &BreadcrumbsWidget::copyPathRequested, this, &ScintillaEditorWidget::copyBreadcrumbPath);
-    }
-    // 对位 breadcrumbs.filePath / symbolPath：off 隐藏该段，last 只保留末段。
-    const QString fileName =
-        m_breadcrumbFilePath == QLatin1String("off") ? QString() : QFileInfo(m_ref.resource).fileName();
-    QList<BreadcrumbsItem> shown = toBreadcrumbsItems(path);
-    if (m_breadcrumbSymbolPath == QLatin1String("off"))
-        shown.clear();
-    else if (m_breadcrumbSymbolPath == QLatin1String("last") && !shown.isEmpty())
-        shown = QList<BreadcrumbsItem>{shown.last()};
-    m_breadcrumbs->setPath(fileName, shown, m_breadcrumbIcons, m_breadcrumbSortOrder,
-                           [this](int line) { revealLine(line); });
-}
 
-void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos)
-{
-    Q_UNUSED(file);
-    const QList<BreadcrumbsItem> symbols = m_breadcrumbs ? m_breadcrumbs->symbols() : QList<BreadcrumbsItem>();
-    // 收集候选：被点符号的子符号（含自身 line）；position 按行序，其余按 picker 排序。
-    QList<BreadcrumbsItem> candidates;
-    if (kindIndex < 0)
-    {
-        // 文件段（本仓单文件）：候选为整目符号链。
-        candidates = symbols;
-    }
-    else if (kindIndex < symbols.size())
-    {
-        candidates = symbols[kindIndex].children;
-        // 叶子符号没有子项可列，直接 reveal 到其定义行。
-        if (candidates.isEmpty())
-        {
-            revealLine(symbols[kindIndex].line);
-            return;
-        }
-    }
-    if (candidates.isEmpty())
-        return;
 
-    if (m_breadcrumbUseQuickPick && m_breadcrumbQuickPickHandler)
-    {
-        QStringList labels;
-        QList<int> lines;
-        for (const auto &s : candidates)
-        {
-            labels.append(s.name);
-            lines.append(s.line);
-        }
-        m_breadcrumbQuickPickHandler(labels, [this, lines](int index) {
-            if (index >= 0 && index < lines.size())
-                revealLine(lines[index]);
-        });
-        return;
-    }
-
-    // 默认树形 picker（对位 VSCode BreadcrumbsOutlinePicker）：以被点符号为根。
-    BreadcrumbsItem input;
-    if (kindIndex >= 0 && kindIndex < symbols.size())
-        input = symbols[kindIndex];
-    else
-    {
-        input.name = QFileInfo(m_ref.resource).fileName();
-        input.iconId = breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::File);
-        input.line = currentLine();
-        input.children = candidates;
-    }
-    if (m_breadcrumbPicker)
-        m_breadcrumbPicker->close();
-    m_breadcrumbPicker = new BreadcrumbsPickerWidget(
-        this, [this](const QString &token) { return m_theme ? m_theme->color(token) : QColor(); });
-    connect(m_breadcrumbPicker, &BreadcrumbsPickerWidget::picked, this, [this](int line) { revealLine(line); });
-    m_breadcrumbPicker->setInput(input, m_breadcrumbSortOrder);
-    if (m_breadcrumbPicker->topLevelItemCount() > 0)
-    {
-        m_breadcrumbPicker->move(pos);
-        m_breadcrumbPicker->show();
-        m_breadcrumbPicker->setFocus();
-    }
-}
-
-void ScintillaEditorWidget::copyBreadcrumbPath()
-{
-    // 对位 VSCode breadcrumbsControl.ts:1191 copyPath：labels.join(symbolPathSeparator) → clipboard。
-    if (!m_breadcrumbs)
-        return;
-    QStringList labels;
-    const QString file = m_breadcrumbs->fileName();
-    if (!file.isEmpty())
-        labels.append(file);
-    for (const BreadcrumbsItem &symbol : m_breadcrumbs->symbols())
-        labels.append(symbol.name);
-    if (labels.isEmpty())
-        return;
-    QGuiApplication::clipboard()->setText(labels.join(m_breadcrumbSymbolPathSeparator));
-}
 
 void ScintillaEditorWidget::setCodeLens(bool enabled) { m_codeLensContribution->setEnabled(enabled); }
 
@@ -1858,15 +1640,11 @@ void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
         const int w = qMin(560, width() - 24);
         m_findWidget->setGeometry(width() - w - 12, 8, w, m_findWidget->sizeHint().height());
     }
-    // 面包屑横向铺满编辑器可视宽度（顶部）。
-    if (m_breadcrumbs)
-        m_breadcrumbs->setGeometry(0, 0, width(), m_breadcrumbs->height());
     // sticky scroll 位于面包屑下方，横向铺满（承载在 StickyScrollController，惰性创建）。
     if (m_stickyController && m_stickyController->stickyScroll())
     {
         scintillaeditor::StickyScrollWidget *sticky = m_stickyController->stickyScroll();
-        const int stickyTop = (m_breadcrumbs && m_breadcrumbs->isVisible()) ? kBreadcrumbsHeight : 0;
-        sticky->setGeometry(0, stickyTop, width(), sticky->height());
+        sticky->setGeometry(0, 0, width(), sticky->height());
     }
 }
 

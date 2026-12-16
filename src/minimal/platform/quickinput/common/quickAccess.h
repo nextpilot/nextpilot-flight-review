@@ -7,10 +7,35 @@
 // 属语言差异，不改契约名与机制语义。
 
 #include "base/common/lifecycle.h"
+#include "platform/quickinput/common/quickInput.h"
 
 #include <algorithm>
 #include <functional>
 #include <vector>
+
+namespace nextpilot::plotscope::quickinput {
+
+// 对位基准 quickInput.ts:107 IQuickAccessOptions 的本仓最小面：字段留空时退回 provider 自带文案。
+struct IQuickAccessOptions
+{
+    QString placeholder;
+    bool preserveValue = false;
+};
+
+// 对位基准 quickAccess.ts:75 IQuickAccessController：快速访问调度面。
+// show 只负责打开面板（基准 workbench/browser/parts/editor/breadcrumbsControl.ts 的
+// useQuickPick 分支走这里）；pick 返回选中项，取消返回空。
+class IQuickAccessController
+{
+public:
+    virtual ~IQuickAccessController() = default;
+
+    virtual void show(const QString &value = QString(), const IQuickAccessOptions &options = IQuickAccessOptions{}) = 0;
+    virtual std::vector<IQuickPickItem> pick(const QString &value = QString(),
+                                             const IQuickAccessOptions &options = IQuickAccessOptions{}) = 0;
+};
+
+} // namespace nextpilot::plotscope::quickinput
 
 namespace nextpilot::plotscope::workbench {
 

@@ -2,7 +2,9 @@
 
 namespace nextpilot::plotscope::quickinput {
 
-QuickInputService::QuickInputService(QuickInputController *controller) : m_controller(controller) {}
+QuickInputService::QuickInputService(QuickInputController *controller) : m_controller(controller), m_quickAccess(this)
+{
+}
 
 QuickInputService::~QuickInputService() = default;
 
@@ -11,6 +13,9 @@ std::unique_ptr<IQuickPick> QuickInputService::createQuickPick(bool useSeparator
 {
     return m_controller ? m_controller->createQuickPick(useSeparators) : nullptr;
 }
+
+// 对位基准 quickInput.ts:967 IQuickInputService.quickAccess。
+IQuickAccessController &QuickInputService::quickAccess() { return m_quickAccess; }
 
 void QuickInputService::setCentered(bool on) { m_controller->setCentered(on); }
 

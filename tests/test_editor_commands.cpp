@@ -90,7 +90,7 @@ struct TestEditor : Fixture
     ~TestEditor() { nextpilot::plotscope::editor::EditorCommand::setEditorProvider({}); }
     QTemporaryDir dir;
     workbench::IResourceEditorInput ref;
-    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, nullptr, e1Languages()};
+    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, e1Languages()};
 };
 
 QByteArray editorText(scintillaeditor::ScintillaEditorWidget *editor) { return editor->content(); }

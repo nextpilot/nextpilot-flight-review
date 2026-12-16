@@ -20,12 +20,16 @@
 #include "editor/common/editorCommon.h"
 #include "editor/common/model.h"
 #include "editor/common/viewModel.h"
+#include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QByteArray>
 #include <QList>
 #include <QString>
 #include <QVariant>
+
+#include <functional>
+#include <memory>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -98,6 +102,15 @@ public:
     virtual void setSelection(const editor::core::Selection &, const QString &source = QString()) { (void)source; }
     // ICodeEditor._getViewModel(): IViewModel（editorBrowser.ts，@internal）：命令侧视图模型入口。
     virtual editor::IViewModel *_getViewModel() { return nullptr; }
+
+    // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>。
+    // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）。
+    // 无事件源的替身实现返回空句柄，调用方按"不订阅"处理。
+    virtual std::unique_ptr<base::IDisposable> onDidChangeCursorPosition(std::function<void()> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
 };
 
 // 对位 ICodeEditorService：取聚焦/激活的代码编辑器（视图层，区别于文件级 IEditorService）。
@@ -110,6 +123,14 @@ public:
     virtual ICodeEditor *getFocusedCodeEditor() const = 0;
     // 对位 getActiveCodeEditor()：当前激活组的代码编辑器（无聚焦时回退）。
     virtual ICodeEditor *getActiveCodeEditor() const = 0;
+
+    // 对位 onDidActiveCodeEditorChange: Event<ICodeEditor | null>（codeEditorService.ts:44）。
+    // 激活编辑器（含激活组切换、页签切换、组内清空）变化即通知；回调参数为新的活动编辑器。
+    virtual std::unique_ptr<base::IDisposable> onDidActiveCodeEditorChange(std::function<void(ICodeEditor *)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
 };
 
 } // namespace nextpilot::plotscope::workbench

@@ -7,6 +7,7 @@
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "platform/extensions/common/extensions.h"
 #include "workbench/common/editor/editorInput.h"
+#include "platform/quickinput/browser/quickAccess.h"
 #include "platform/quickinput/common/quickInput.h"
 
 #include <QApplication>
@@ -117,6 +118,14 @@ private:
     bool m_visible = false;
 };
 
+// 对位基准 quickAccess.ts:90 IQuickAccessController：本用例不打开快速访问面板，只补契约实现。
+class FakeQuickAccessController final : public qi::IQuickAccessController
+{
+public:
+    void show(const QString &, const qi::IQuickAccessOptions &) override {}
+    std::vector<qi::IQuickPickItem> pick(const QString &, const qi::IQuickAccessOptions &) override { return {}; }
+};
+
 class FakeQuickInputService final : public qi::IQuickInputService
 {
 public:
@@ -138,6 +147,10 @@ public:
     // 对位基准 config.quickInput.alignment（quickInput.h）：本测试用不到定位，仅补空实现。
     void setCentered(bool) override {}
     bool isCentered() const override { return false; }
+    qi::IQuickAccessController &quickAccess() override { return m_quickAccess; }
+
+private:
+    FakeQuickAccessController m_quickAccess;
 };
 
 // 构造带两个 .csv 候选的 resolver：内置文本（Builtin）+ 数据文件（Option），带配置服务支持关联写入。

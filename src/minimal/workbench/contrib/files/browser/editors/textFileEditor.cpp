@@ -10,6 +10,9 @@
 #include "workbench/common/editor/editorInput.h"
 #include "platform/configuration/common/configuration.h" // IConfigurationService.reloadConfiguration（settings.json 保存后刷新）
 #include "workbench/services/workingCopy/common/workingCopyService.h"
+#include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
+#include "workbench/contrib/debug/common/debugModel.h" // BREAKPOINT_EDITOR_CONTRIBUTION_ID
+#include "workbench/services/statusbar/browser/statusbar.h"
 #include "base/common/lifecycle.h"
 
 #include "Scintilla.h"
@@ -301,32 +304,15 @@ QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput
     if (input == nullptr)
         return nullptr;
 
-    auto *editor = new ScintillaEditorWidget(m_theme, ref, parent, m_statusbar, m_languages, m_configuration);
+    auto *editor = new ScintillaEditorWidget(m_theme, ref, parent, m_languages, m_configuration);
     // 对位 VSCode editor.onContextMenu：把工作台注入的右键 handler 下发到每个视图，
     // 正文右键按 MenuId.EditorContext 弹菜单（旧 TextTextFileEditor 下发 handler 同构）。
     editor->setContextMenuHandler(m_contextMenuHandler);
-    // 对位 VSCode breadcrumbs.useQuickPick=true：装配层注入 IQuickInputService，editor 用它弹 quickAccess。
-    if (m_quickInput)
-    {
-        quickinput::IQuickInputService *quickInput = m_quickInput;
-        editor->setBreadcrumbQuickPickHandler([quickInput](const QStringList &labels, std::function<void(int)> onPick) {
-            std::vector<quickinput::QuickPickInput> picks;
-            for (int i = 0; i < labels.size(); ++i)
-            {
-                quickinput::IQuickPickItem item;
-                item.id = QString::number(i);
-                item.label = labels[i];
-                picks.push_back(std::move(item));
-            }
-            quickinput::IQuickInputService::PickOptions options;
-            options.placeHolder = QStringLiteral("选择符号");
-            const auto chosen = quickInput->pick(picks, options);
-            const int index = chosen.empty() ? -1 : chosen.front().id.toInt();
-            onPick(index);
-        });
-    }
     // 对位 VSCode BreakpointEditorContribution 注入 IDebugService：断点 decoration 由 DebugModel 驱动。
-    editor->setDebugService(m_debug);
+    // 贡献归 debug 区，装配层按 id 取实例后注入（编辑器本身不认识断点）。
+    if (auto *breakpoints = dynamic_cast<workbench::BreakpointEditorContribution *>(
+            editor->getContribution(QString::fromUtf8(workbench::BREAKPOINT_EDITOR_CONTRIBUTION_ID))))
+        breakpoints->attach(m_debug);
     // 对位 VSCode TextFileEditor：外部变更监听经 IFileService.watch/onDidFilesChange（老自管 watcher 退役）。
     editor->setFileService(m_fileService);
     if (input->available())

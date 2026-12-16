@@ -6,6 +6,15 @@
 #include <QHash>
 #include <QStringList>
 
+namespace nextpilot::plotscope::editor {
+class OutlineModelService;
+} // namespace nextpilot::plotscope::editor
+
+namespace nextpilot::plotscope::workbench {
+class ICodeEditor;
+class IConfigurationService;
+} // namespace nextpilot::plotscope::workbench
+
 namespace nextpilot::plotscope::scintillaeditor {
 
 using ::nextpilot::plotscope::editor::SymbolKind;
@@ -165,5 +174,51 @@ inline QList<BreadcrumbSymbol> findBreadcrumbPath(const QList<::nextpilot::plots
     }
     return {};
 }
+
+// 面包屑模型：对位 VSCode `breadcrumbsModel.ts` 的 BreadcrumbsModel。
+//
+// 基准每编辑器组持一个 BreadcrumbsControl，control 每次 update 新建一个 model
+// （`this._model.value = new BreadcrumbsModel(uri, activeEditorPane)`），由 model 把
+// 「文件 + 覆盖当前光标的符号链」算成 getElements()；breadcrumbs.filePath / symbolPath /
+// show<Kind> 的取舍都落在这里。
+//
+// 本仓把基准的 editorPane 换成 ICodeEditor 契约面：workbench 层只认编辑器接口，
+// 从它取 uri / 语言 / 当前行；符号模型由构造注入的 OutlineModelService 提供——
+// 与基准从 editorPane + IOutlineModelService 取的是同一批数据，实现类不出现在这里。
+class BreadcrumbsModel
+{
+public:
+    BreadcrumbsModel(::nextpilot::plotscope::workbench::ICodeEditor *editor,
+                     ::nextpilot::plotscope::workbench::IConfigurationService *configuration,
+                     ::nextpilot::plotscope::editor::OutlineModelService *outlineService);
+
+    // 对位 `resource: URI`：本仓编辑器承载单文件模型，取 modelUri()。
+    QString resource() const;
+
+    // 对位 `getFileName()`：breadcrumbs.filePath=off 时返回空（文件段不显示）。
+    QString fileName() const;
+
+    // 对位 `isRelative()`：本仓无 workspace 多根相对路径，恒 false。
+    bool isRelative() const { return false; }
+
+    // 对位 `hasSymbols()`。
+    bool hasSymbols() const;
+
+    // 对位 `getElements()` 的符号段：覆盖当前光标行的符号链（已按 show<Kind> 过滤、
+    // 已按 breadcrumbs.symbolPath 取 off/last 语义）。文件段由 fileName() 单独给出，
+    // 因为 base 控件的 setPath 把文件段与符号段分开渲染。
+    QList<BreadcrumbsItem> getElements() const;
+
+private:
+    // 覆盖当前光标行的符号链（位置序，外到内）。
+    QList<BreadcrumbSymbol> symbolPath() const;
+    // breadcrumbs.show<Kind> 是否显示该符号类型。
+    bool kindShown(::nextpilot::plotscope::editor::SymbolKind kind) const;
+    QString configString(const QString &key, const QString &fallback) const;
+
+    ::nextpilot::plotscope::workbench::ICodeEditor *m_editor = nullptr;
+    ::nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
+    ::nextpilot::plotscope::editor::OutlineModelService *m_outlineService = nullptr;
+};
 
 } // namespace nextpilot::plotscope::scintillaeditor

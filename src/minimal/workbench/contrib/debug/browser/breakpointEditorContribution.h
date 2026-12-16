@@ -15,11 +15,9 @@ class ScintillaEditorWidget;
 
 namespace nextpilot::plotscope::workbench {
 
-// Scintilla marker 槽位：与折叠槽位（SC_MARKNUM_FOLDER* = 25..31）分离，用低编号。
-// 对位基准 BreakpointEditorContribution 的 glyph decoration 承载（本仓走 Scintilla marker）。
-inline constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
-inline constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW / SC_MARK_BACKGROUND
-inline constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
+// 断点栏编号与 marker 槽位由编辑器声明（margin/marker 属编辑器布局，对位基准中它们是
+// BreakpointEditorContribution 的 glyph decoration 承载；本仓走 Scintilla marker）：
+// 见 scintillaeditor::ScintillaEditorWidget 的 kBreakpointMargin / kBreakpointMarker / kDebugLineMarker。
 
 // 断点编辑器贡献：对位 VSCode
 // `workbench/contrib/debug/browser/breakpointEditorContribution.ts` 的 BreakpointEditorContribution
@@ -27,7 +25,8 @@ inline constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
 //
 // 断点状态唯一源是 DebugModel（对位基准）；本控制器只做三件事：
 //   1. didChangeBreakpoints/didChangeDebugLine → 重画 marker（对位 setDecorations）；
-//   2. glyph margin 点击 → 增删断点（对位 onMouseDown，Scintilla 给 0 基行、DebugModel 1 基）；
+//   2. glyph margin 点击（订阅编辑器的 marginClickedAt 信号）→ 增删断点（对位 onMouseDown，
+//      Scintilla 给 0 基行、DebugModel 1 基）；
 //   3. 暂停行 current-line decoration（对位 DebugEditorContribution 聚合于此统一承载）。
 class BreakpointEditorContribution final : public QObject, public editor::IEditorContribution
 {
@@ -54,6 +53,7 @@ public:
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor;
     IDebugService *m_debug = nullptr;
+    QMetaObject::Connection m_marginClickConnection;
     QMetaObject::Connection m_breakpointsConnection;
     QMetaObject::Connection m_debugLineConnection;
 };

@@ -16,6 +16,7 @@
 #include <QDir>
 #include <QFile>
 #include <QMouseEvent>
+#include <QObject>
 #include <QPointer>
 #include <QTextStream>
 #include <QHBoxLayout>
@@ -24,6 +25,13 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QWidget>
+
+#include "workbench/browser/parts/editor/breadcrumbsControl.h"
+#include "platform/configuration/common/configuration.h"
+#include "platform/theme/common/themeService.h"
+
+#include <QColor>
+#include <QVBoxLayout>
 
 namespace {
 // ADS tabBar 没有双击信号；装一个事件过滤器捕获 MouseButtonDblClick，
@@ -185,6 +193,85 @@ void EditorPart::syncWatermarks()
             watermark->setScheme(m_watermarkScheme);
         }
     }
+}
+
+void EditorPart::setBreadcrumbServices(IConfigurationService *configuration, IThemeService *theme,
+                                       ::nextpilot::plotscope::editor::OutlineModelService *outlineService,
+                                       ::nextpilot::plotscope::quickinput::IQuickInputService *quickInput)
+{
+    m_configuration = configuration;
+    m_outlineModelService = outlineService;
+    m_quickInput = quickInput;
+    if (m_theme == theme)
+        return;
+    if (m_themeConnection)
+        QObject::disconnect(m_themeConnection);
+    m_themeConnection = QMetaObject::Connection();
+    m_theme = theme;
+    if (!m_theme)
+        return;
+    // 主题切换：已建的控制条按 breadcrumb.* token 重取色（对位 registerThemingParticipant）。
+    m_themeConnection = m_theme->onDidChangeTheme([this](const QString &) {
+        for (const QPointer<BreadcrumbsControlFactory> &factory : m_breadcrumbsByHost)
+        {
+            if (factory && factory->control())
+                factory->control()->refreshTheme();
+        }
+    });
+}
+
+QWidget *EditorPart::hostForContent(QWidget *content) const
+{
+    if (!content)
+        return nullptr;
+    const auto it = m_hostByContent.constFind(content);
+    return it == m_hostByContent.constEnd() ? content : it.value();
+}
+
+QWidget *EditorPart::contentFor(QWidget *widget) const
+{
+    if (!widget)
+        return nullptr;
+    const auto known = m_contentByHost.constFind(widget);
+    return known == m_contentByHost.constEnd() ? widget : known.value();
+}
+
+QWidget *EditorPart::wrapWithBreadcrumbs(QWidget *content)
+{
+    if (!content)
+        return nullptr;
+    const auto known = m_hostByContent.constFind(content);
+    if (known != m_hostByContent.constEnd())
+        return known.value();
+    // 只有代码编辑器内容需要面包屑；其它内容（设置页、欢迎页等）原样返回。
+    auto *editor = qobject_cast<workbench::ICodeEditor *>(content);
+    if (!editor || !m_configuration)
+        return content;
+
+    auto *host = new QWidget();
+    auto *layout = new QVBoxLayout(host);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    // 面包屑槽位：不显示时高度 0，显示时 22，由 control 自己切换（对位 HEIGHT）。
+    auto *slot = new QWidget(host);
+    slot->setFixedHeight(0);
+    slot->setVisible(false);
+    layout->addWidget(slot);
+    layout->addWidget(content, 1);
+
+    BreadcrumbsControl::ColorProvider provider = [this](const QString &token) {
+        return m_theme ? m_theme->color(token) : QColor();
+    };
+    auto *factory =
+        new BreadcrumbsControlFactory(slot, editor, m_outlineModelService, m_configuration, provider, m_quickInput);
+    // 编辑器状态变化（光标行等）后重算面包屑：control 自己取数，编辑器不参与呈现。
+    m_connections.append(
+        QObject::connect(dynamic_cast<QObject *>(editor), SIGNAL(statusChanged()), factory, SLOT(update())));
+
+    m_contentByHost.insert(host, content);
+    m_hostByContent.insert(content, host);
+    m_breadcrumbsByHost.insert(host, factory);
+    return host;
 }
 
 ads::CDockWidget *EditorPart::newDock(QWidget *content, const QString &title, const QIcon &icon, bool closable)
@@ -551,12 +638,17 @@ bool EditorPart::activateGroupOf(QWidget *content)
     }
     m_activeGroup = index;
     return true;
+    notifyActiveCodeEditorChanged();
 }
 
 ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title, const QIcon &icon, int groupIndex,
                                          const workbench::EditorInputPtr &input)
 {
     if (!content || !m_dock)
+        return nullptr;
+    // 页签内容是组内容容器（面包屑槽位 + 编辑器）；对外仍按编辑器本体寻址。
+    QWidget *host = wrapWithBreadcrumbs(content);
+    if (!host)
         return nullptr;
     install();
     if (m_groups.isEmpty())
@@ -576,7 +668,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
     if (!group.area)
     {
         // 组还在、页签栏没了（首组关空或内容关光）：重建一个页签承接内容。
-        ads::CDockWidget *dock = newDock(content, title, icon, true);
+        ads::CDockWidget *dock = newDock(host, title, icon, true);
         ads::CDockAreaWidget *rebuilt = addCentralDock(dock);
         if (!rebuilt)
         {
@@ -618,7 +710,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
             dock->setIcon(icon);
         content->setMinimumWidth(kEditorMinWidth);
         content->setMinimumHeight(kEditorMinHeight);
-        dock->setWidget(content);
+        dock->setWidget(host);
         // 占位换成真实内容：由空态的"隐藏栏"翻成 showTabs=multiple 的"显示栏"。
         // 分裂组的占位被首个内容替换时也走这里，同样翻成显示。
         if (auto *area = dock->dockAreaWidget())
@@ -653,7 +745,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
         return dock;
     }
 
-    ads::CDockWidget *dock = newDock(content, title, icon, true);
+    ads::CDockWidget *dock = newDock(host, title, icon, true);
     if (auto *area = group.area.data())
     {
         m_dock->addDockWidgetTabToArea(dock, area);
@@ -662,6 +754,7 @@ ads::CDockWidget *EditorPart::setContent(QWidget *content, const QString &title,
     watchTabClose(dock);
     syncModelOpen(index, dock, input);
     return dock;
+    notifyActiveCodeEditorChanged();
 }
 
 void EditorPart::syncModelOpen(int groupIndex, ads::CDockWidget *dock, const workbench::EditorInputPtr &input)
@@ -1180,9 +1273,35 @@ QList<QWidget *> EditorPart::groupWidgets(const EditorGroupView &group) const
         if (!dock)
             continue;
         if (QWidget *content = dock->widget())
-            out.append(content);
+            out.append(hostForContent(content));
     }
     return out;
+}
+
+std::unique_ptr<base::IDisposable> EditorPart::onDidActiveCodeEditorChange(std::function<void(ICodeEditor *)> listener)
+{
+    const int id = ++m_activeCodeEditorListenerId;
+    m_activeCodeEditorListeners.emplace_back(id, std::move(listener));
+    return base::toDisposable([this, id]() {
+        for (auto it = m_activeCodeEditorListeners.begin(); it != m_activeCodeEditorListeners.end(); ++it)
+            if (it->first == id)
+            {
+                m_activeCodeEditorListeners.erase(it);
+                break;
+            }
+    });
+}
+
+void EditorPart::notifyActiveCodeEditorChanged()
+{
+    if (m_activeCodeEditorListeners.empty())
+        return;
+    ICodeEditor *editor = getActiveCodeEditor();
+    // 快照遍历：回调里可能退订（erase），不能让迭代器失效。
+    const auto listeners = m_activeCodeEditorListeners;
+    for (const auto &entry : listeners)
+        if (entry.second)
+            entry.second(editor);
 }
 
 ICodeEditor *EditorPart::getActiveCodeEditor() const
@@ -1194,7 +1313,7 @@ ICodeEditor *EditorPart::getActiveCodeEditor() const
     const QList<QWidget *> w = widgets();
     if (idx >= w.size() || !w[idx])
         return nullptr;
-    return qobject_cast<ICodeEditor *>(w[idx]);
+    return qobject_cast<ICodeEditor *>(contentFor(w[idx]));
 }
 
 ICodeEditor *EditorPart::getFocusedCodeEditor() const
@@ -1208,7 +1327,7 @@ ICodeEditor *EditorPart::getFocusedCodeEditor() const
         {
             if (!content || !(content == focus || content->isAncestorOf(focus)))
                 continue;
-            if (auto *editor = qobject_cast<ICodeEditor *>(content))
+            if (auto *editor = qobject_cast<ICodeEditor *>(contentFor(content)))
                 return editor;
         }
     return nullptr;
@@ -1270,6 +1389,7 @@ bool EditorPart::activateIndex(int index)
         return false;
     group.area->setCurrentIndex(index);
     return true;
+    notifyActiveCodeEditorChanged();
 }
 
 QString EditorPart::currentTitle() const

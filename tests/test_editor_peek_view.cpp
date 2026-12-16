@@ -98,7 +98,7 @@ TEST_CASE("editor peekView: 头部结构与 title/meta 契约（对位 _fillCont
     (void)peekTestApp();
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "head.lua", "local a = 1\nlocal b = 2\nlocal c = 3\n");
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, peekLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, peekLanguages());
     editor.resize(600, 400);
     editor.show();
     QApplication::processEvents();
@@ -157,7 +157,7 @@ TEST_CASE("editor peekView: 默认样式 mixin 与 style 向下转型回读（�
     (void)peekTestApp();
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "style.lua", "local a = 1\nlocal b = 2\n");
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, peekLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, peekLanguages());
     editor.resize(400, 300);
     editor.show();
     QApplication::processEvents();
@@ -224,7 +224,7 @@ TEST_CASE("editor peekView: doLayout 头/体几何（对位 _doLayout/_doLayoutH
     (void)peekTestApp();
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "layout.lua", QByteArray("local x = 1\n").repeated(30));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, peekLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, peekLanguages());
     editor.resize(500, 600);
     editor.show();
     QApplication::processEvents();
@@ -255,7 +255,7 @@ TEST_CASE("editor peekView: dispose 一次性与 openedPeekWidgets 计数（对�
     (void)peekTestApp();
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "dispose.lua", QByteArray("local x = 1\n").repeated(10));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, peekLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, peekLanguages());
     editor.resize(400, 300);
     editor.show();
     QApplication::processEvents();
@@ -299,7 +299,7 @@ TEST_CASE("editor peekView: IPeekViewService 互斥语义（对位 :37-57 regist
 
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "mutex.lua", QByteArray("local x = 1\n").repeated(10));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, peekLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, peekLanguages());
     editor.resize(400, 300);
     editor.show();
     QApplication::processEvents();

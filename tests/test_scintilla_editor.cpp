@@ -175,6 +175,40 @@ workbench::LanguageService *scintillaLanguages()
     }();
     return languages;
 }
+
+// 状态栏 6 项的呈现归 workbench 侧编辑器状态贡献（对位 editorStatus.ts 的 updateStatusbarItem）：
+// 编辑器只发 statusChanged / statusMessage 两个事件，文案从 ICodeEditor 读取面取。测试按同一分工搭一份，
+// 顺序同样 info 先、selection 最后。
+void wireStatusbar(scintillaeditor::ScintillaEditorWidget &editor, workbench::IStatusbarService *statusbar)
+{
+    const auto push = [&editor, statusbar]() {
+        if (!statusbar)
+            return;
+        const workbench::ICodeEditor &code = editor;
+        const QByteArray text = code.modelValue();
+        int lines = 1;
+        for (const char ch : text)
+            if (ch == '\n')
+                ++lines;
+        statusbar->updateEntry(QStringLiteral("status.editor.info"),
+                               QStringLiteral("%1 lines, %2 characters").arg(lines).arg(text.size()));
+        statusbar->updateEntry(QStringLiteral("status.editor.encoding"), code.encoding());
+        statusbar->updateEntry(QStringLiteral("status.editor.eol"), code.eol());
+        statusbar->updateEntry(QStringLiteral("status.editor.mode"), code.languageId());
+        statusbar->updateEntry(QStringLiteral("status.editor.indentation"),
+                               code.insertSpaces() ? QStringLiteral("Spaces: %1").arg(code.tabSize())
+                                                   : QStringLiteral("Tab Size: %1").arg(code.tabSize()));
+        statusbar->updateEntry(QStringLiteral("status.editor.selection"),
+                               QStringLiteral("Ln %1, Col %2").arg(code.currentLine()).arg(code.currentColumn()));
+    };
+    QObject::connect(&editor, &scintillaeditor::ScintillaEditorWidget::statusChanged, &editor, push);
+    QObject::connect(&editor, &scintillaeditor::ScintillaEditorWidget::statusMessage, &editor,
+                     [statusbar](const QString &message) {
+                         if (statusbar)
+                             statusbar->flash(message);
+                     });
+    push();
+}
 } // namespace
 
 TEST_CASE("test scintilla editor")
@@ -280,7 +314,7 @@ TEST_CASE("test scintilla editor")
             f.write("fn main() { let x = 1; }\n");
         }
         workbench::IResourceEditorInput rsRef{rsPath, QStringLiteral("text/x-rust"), QStringLiteral("hello.rs")};
-        scintillaeditor::ScintillaEditorWidget rs(nullptr, rsRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget rs(nullptr, rsRef, nullptr, scintillaLanguages());
         rs.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
         CHECK(rs.send(SCI_GETSTYLEAT, 0) == SCE_RUST_WORD);  // fn @ pos 0
         CHECK(rs.send(SCI_GETSTYLEAT, 12) == SCE_RUST_WORD); // let @ pos 12
@@ -293,7 +327,7 @@ TEST_CASE("test scintilla editor")
             f.write("function foo() { return 1; }\n");
         }
         workbench::IResourceEditorInput jsRef{jsPath, QStringLiteral("text/javascript"), QStringLiteral("app.js")};
-        scintillaeditor::ScintillaEditorWidget js(nullptr, jsRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget js(nullptr, jsRef, nullptr, scintillaLanguages());
         js.send(SCI_COLOURISE, 0, static_cast<sptr_t>(-1));
         CHECK(js.send(SCI_GETSTYLEAT, 0) == SCE_C_WORD); // function @ pos 0
     }
@@ -309,7 +343,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("if x then\n  local y = 1\nend\n") > 0);
         }
         workbench::IResourceEditorInput cfgRef{cfgPath, QStringLiteral("text/plain"), QStringLiteral("fold.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, cfgRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, cfgRef, nullptr, scintillaLanguages());
         CHECK(editor.send(SCI_GETINDENTATIONGUIDES) == SC_IV_REAL);
         CHECK(editor.send(SCI_GETMARGINTYPEN, 1) == SC_MARGIN_SYMBOL);
         CHECK(editor.send(SCI_GETMARGINSENSITIVEN, 1) == 1);
@@ -332,7 +366,7 @@ TEST_CASE("test scintilla editor")
         }
         FakeThemeService theme;
         workbench::IResourceEditorInput themeRef{themePath, QStringLiteral("text/plain"), QStringLiteral("theme.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(&theme, themeRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(&theme, themeRef, nullptr, scintillaLanguages());
         // 折行（对位 editor.action.toggleWordWrap）：默认关闭，切换后为 SC_WRAP_WORD。
         CHECK(!editor.isWordWrap());
         CHECK(editor.toggleWordWrap());
@@ -417,7 +451,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local a = 1\nlocal b = 2\n") > 0);
         }
         workbench::IResourceEditorInput cmdRef{cmdPath, QStringLiteral("text/plain"), QStringLiteral("cmd.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, cmdRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, cmdRef, nullptr, scintillaLanguages());
 
         // getModel()：ITextModel 承载，行内容直接来自 Scintilla（一份文本一份真相）。
         editor::ITextModel *model = editor.getModel();
@@ -493,7 +527,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local x = 1\n") > 0);
         }
         workbench::IResourceEditorInput capRef{capPath, QStringLiteral("text/plain"), QStringLiteral("cap.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, capRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, capRef, nullptr, scintillaLanguages());
         editor.resize(640, 480);
 
         // 送真实按键：Scintilla 的键位映射与 SCN_CHARADDED 只在按键路径上走。
@@ -653,7 +687,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local a = 1\nlocal b = 2\n") > 0);
         }
         workbench::IResourceEditorInput findRef{findPath, QStringLiteral("text/plain"), QStringLiteral("find.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, findRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, findRef, nullptr, scintillaLanguages());
         CHECK(editor.matchesCount(QStringLiteral("local"), 0) == 2);
         CHECK(editor.find(QStringLiteral("local"), false, 0));
         CHECK(editor.selectedText() == QStringLiteral("local"));
@@ -691,7 +725,7 @@ TEST_CASE("test scintilla editor")
             CHECK(f.write("local a = 1\nlocal b = 2\n") > 0);
         }
         workbench::IResourceEditorInput ref{scopePath, QStringLiteral("text/plain"), QStringLiteral("scope.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
         const int firstLineEnd = 12; // "local a = 1\n" 长度
         CHECK(editor.matchesCount(QStringLiteral("local"), 0) == 2);
         // 仅第一行区间：1 处；仅第二行区间：1 处。
@@ -759,7 +793,7 @@ TEST_CASE("test scintilla editor")
         instantiation::InstantiationService services(collection);
 
         workbench::IResourceEditorInput guiRef{guiPath, QStringLiteral("text/plain"), QStringLiteral("gui.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(nullptr, guiRef, nullptr, nullptr, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(nullptr, guiRef, nullptr, scintillaLanguages());
         CHECK(editor.hasModel());
         editor.show();
         editor.setFocus();
@@ -794,7 +828,8 @@ TEST_CASE("test scintilla editor")
         FakeStatusbarService sb;
         FakeThemeService sbTheme;
         workbench::IResourceEditorInput sbRef{sbPath, QStringLiteral("text/plain"), QStringLiteral("status.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(&sbTheme, sbRef, nullptr, &sb, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(&sbTheme, sbRef, nullptr, scintillaLanguages());
+        wireStatusbar(editor, &sb);
         // 构造时 updateCursorStatus：光标在 (0,0) → status.editor.selection 推 Ln 1, Col 1
         // （对位基准 editorStatus.ts 的同名项，不再有自创 editor.scintilla.cursor）。
         CHECK(sb.m_updateCount > 0);
@@ -827,7 +862,8 @@ TEST_CASE("test scintilla editor")
         FakeStatusbarService sb;
         FakeThemeService watchTheme;
         workbench::IResourceEditorInput watchRef{watchPath, QStringLiteral("text/plain"), QStringLiteral("watch.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(&watchTheme, watchRef, nullptr, &sb, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(&watchTheme, watchRef, nullptr, scintillaLanguages());
+        wireStatusbar(editor, &sb);
 
         // 自身保存：不产生"外部变更"提示。
         CHECK(editor.save());
@@ -877,7 +913,8 @@ TEST_CASE("test scintilla editor")
         FakeThemeService watchTheme;
         workbench::IResourceEditorInput watchRef{watchPath, QStringLiteral("text/plain"),
                                                  QStringLiteral("contract_watch.lua")};
-        scintillaeditor::ScintillaEditorWidget editor(&watchTheme, watchRef, nullptr, &sb, scintillaLanguages());
+        scintillaeditor::ScintillaEditorWidget editor(&watchTheme, watchRef, nullptr, scintillaLanguages());
+        wireStatusbar(editor, &sb);
         editor.setFileService(&fileService);
 
         // 等待 watcher 句柄建立：setFileService→installFileWatch 里 QFileSystemWatcher.addPath
@@ -1085,7 +1122,7 @@ TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
         f.write("a\nb\nc\nd\ne\n");
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("lines.lua")};
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     CHECK(editor.send(SCI_GETLINECOUNT) == 6);
     // 默认 on：原生绝对行号 margin。
     CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
@@ -1173,7 +1210,7 @@ TEST_CASE("scintilla editor: bracket pair colorization")
         f.write("((x))\n");
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("brackets.lua")};
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     // 默认开启、共享池。
     CHECK(editor.isBracketColorizationEnabled());
     CHECK(!editor.isBracketIndependentPool());
@@ -1211,7 +1248,7 @@ TEST_CASE("scintilla editor: bracket pair colorization")
         f.write("((((x))))\n");
     }
     workbench::IResourceEditorInput deepRef{deepPath, QStringLiteral("text/plain"), QStringLiteral("deep.lua")};
-    scintillaeditor::ScintillaEditorWidget deep(nullptr, deepRef, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget deep(nullptr, deepRef, nullptr, scintillaLanguages());
     // pos0..3 为四层左括号（level 0/1/2/3），pos3 应落在 indicator 0（3%3）。
     CHECK(deep.send(SCI_INDICATORVALUEAT, 0, 0) > 0);  // level0 → 0
     CHECK(deep.send(SCI_INDICATORVALUEAT, 1, 1) > 0);  // level1 → 1
@@ -1291,7 +1328,7 @@ TEST_CASE("scintilla editor: sticky scroll fold chain")
         f.write("function f()\n  if x then\n    y = 1\n  end\nend\n");
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("sticky.lua")};
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     CHECK(editor.isStickyScrollEnabled());
     CHECK(editor.stickyScrollMaxLineCount() == 5);
     // 偏差补正：默认模型为 outlineModel（对位基准），可切到 foldingProviderModel。
@@ -1380,40 +1417,6 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
     CHECK(outer[0].name == QStringLiteral("foo"));
     // 光标在行 20 → 无覆盖。
     CHECK(findBreadcrumbPath(roots, 20).isEmpty());
-
-    static char _arg0[] = "test";
-    static char *_argv[] = {_arg0};
-    int _argc = 1;
-    QApplication app(_argc, _argv);
-    QTemporaryDir dir;
-    REQUIRE(dir.isValid());
-    const QString pathFile = dir.path() + QStringLiteral("/crumb.lua");
-    {
-        QFile f(pathFile);
-        REQUIRE(f.open(QIODevice::WriteOnly));
-        f.write("local function foo()\n  return 1\nend\n");
-    }
-    workbench::IResourceEditorInput ref{pathFile, QStringLiteral("text/plain"), QStringLiteral("crumb.lua")};
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
-    CHECK(editor.isBreadcrumbsEnabled());
-    CHECK(editor.breadcrumbSortOrder() == QStringLiteral("position"));
-    editor.setBreadcrumbs(false, QStringLiteral("position"));
-    CHECK(!editor.isBreadcrumbsEnabled());
-    editor.setBreadcrumbs(true, QStringLiteral("name"));
-    CHECK(editor.isBreadcrumbsEnabled());
-    CHECK(editor.breadcrumbSortOrder() == QStringLiteral("name"));
-    editor.refreshBreadcrumbs();
-    // 扩展配置入口：图标 / quickPick / kind 过滤 / 分隔符。
-    CHECK(editor.breadcrumbIcons());
-    editor.setBreadcrumbIcons(false);
-    CHECK(!editor.breadcrumbIcons());
-    CHECK(!editor.breadcrumbUseQuickPick());
-    editor.setBreadcrumbUseQuickPick(true);
-    CHECK(editor.breadcrumbUseQuickPick());
-    CHECK(editor.breadcrumbKindVisible(QStringLiteral("showClasses")));
-    editor.setBreadcrumbKindVisible(QStringLiteral("showClasses"), false);
-    CHECK(!editor.breadcrumbKindVisible(QStringLiteral("showClasses")));
-    CHECK(editor.breadcrumbSymbolPathSeparator() == QStringLiteral("/"));
 }
 
 // F3 外观一比一：面包屑段走 QLabel（无 QPushButton 边框），高度 22，段/分隔符样式对位
@@ -1648,7 +1651,7 @@ TEST_CASE("scintilla editor: code lens annotation real data")
         f.write("def alpha():\n    return 1\ndef beta():\n    return 2\n");
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/x-python"), QStringLiteral("lens.py")};
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     CHECK(editor.isCodeLensEnabled()); // editor.codeLens 默认 true
 
     editor.refreshCodeLens();

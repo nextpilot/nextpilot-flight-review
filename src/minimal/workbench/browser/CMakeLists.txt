@@ -77,6 +77,12 @@ add_library(ps_workbench_browser OBJECT
     parts/auxiliarybar/auxiliaryBarActions.h
     parts/editor/editorPart.cpp
     parts/editor/editorPart.h
+    # VSCode breadcrumbsModel.ts / breadcrumbsControl.ts：面包屑模型与控制条
+    # （每编辑器视图一条，随组内容容器存活；编辑器不再参与这条链路）。
+    parts/editor/breadcrumbsModel.cpp
+    parts/editor/breadcrumbsModel.h
+    parts/editor/breadcrumbsControl.cpp
+    parts/editor/breadcrumbsControl.h
     # VSCode editorGroupWatermark.ts：空组水印（字标 + 快捷键条目）。
     parts/editor/editorGroupWatermark.cpp
     parts/editor/editorGroupWatermark.h
@@ -195,6 +201,9 @@ add_library(ps_workbench_browser OBJECT
     ../../base/common/fuzzyScorer.cpp
     ../../base/common/fuzzyScorer.h
     ../../platform/quickinput/common/quickAccess.h
+    # QuickAccessController（对位 quickAccess.ts）：IQuickInputService.quickAccess 的调度面。
+    ../../platform/quickinput/browser/quickAccess.cpp
+    ../../platform/quickinput/browser/quickAccess.h
     ../contrib/keybindings/browser/keybindings.contribution.cpp
     ../contrib/keybindings/browser/keybindings.contribution.h
     # 业务对话框/面板都已迁出外壳，归各自的 contributions 声明；外壳只通过命令/意图触发。

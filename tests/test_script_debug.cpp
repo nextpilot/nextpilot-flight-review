@@ -16,6 +16,7 @@
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/log/common/logService.h"
 #include "workbench/contrib/debug/common/debugModel.h"
+#include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "editor/browser/editorBrowser.h"
 
 #include <QApplication>
@@ -181,7 +182,11 @@ TEST_CASE("script_debug: Scintilla 实现 ICodeEditor 接缝 + DebugModel 断点
     CHECK(debug.getModel().getBreakpoints({code->modelUri(), 2}).isEmpty());
 
     // widget 监听 DebugModel 变更画断点 decoration：注入后 refreshBreakpoints 触发（不抛错）。
-    editor.setDebugService(&debug);
+    // 断点 decoration 归 debug 区的编辑器贡献：按 id 取实例后注入 IDebugService
+    // （对位 debug.contribution 的注册与 BreakpointEditorContribution.attach）。
+    if (auto *breakpoints = dynamic_cast<workbench::BreakpointEditorContribution *>(
+            editor.getContribution(QString::fromUtf8(workbench::BREAKPOINT_EDITOR_CONTRIBUTION_ID))))
+        breakpoints->attach(&debug);
     // 当前暂停行状态归 DebugModel（对位 current-line decoration）。
     debug.getModel().setDebugLine(code->modelUri(), 3);
     CHECK(debug.getModel().debugLine(code->modelUri()) == 3);
@@ -224,7 +229,11 @@ TEST_CASE("script_debug: toggleBreakpoint 命令对位 VSCode ToggleBreakpointAc
     collection->set(workbench::Extensions::CodeEditorService,
                     static_cast<workbench::ICodeEditorService *>(&codeEditors));
     InstantiationService services(collection);
-    editor.setDebugService(&debug);
+    // 断点 decoration 归 debug 区的编辑器贡献：按 id 取实例后注入 IDebugService
+    // （对位 debug.contribution 的注册与 BreakpointEditorContribution.attach）。
+    if (auto *breakpoints = dynamic_cast<workbench::BreakpointEditorContribution *>(
+            editor.getContribution(QString::fromUtf8(workbench::BREAKPOINT_EDITOR_CONTRIBUTION_ID))))
+        breakpoints->attach(&debug);
 
     {
         contrib::scripting::ScriptDebugContribution contribution(services.accessor());

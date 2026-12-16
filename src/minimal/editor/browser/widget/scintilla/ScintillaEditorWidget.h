@@ -28,11 +28,7 @@ class QFileSystemWatcher;
 namespace nextpilot::plotscope::workbench {
 class ILanguageService;
 class IThemeService;
-class IStatusbarService;
-class IDebugService;
-class DebugModel;
 class IConfigurationService;
-class BreakpointEditorContribution;
 }
 namespace nextpilot::plotscope::files {
 class IFileService;
@@ -47,7 +43,6 @@ class CodeEditorContributions;
 
 namespace nextpilot::plotscope::scintillaeditor {
 
-class BreadcrumbsWidget;
 class FindWidget;
 class ScintillaMinimap;
 class ScintillaTextModel;
@@ -65,7 +60,6 @@ class ScintillaEditorWidget final : public ScintillaEditBase, public workbench::
 public:
     ScintillaEditorWidget(nextpilot::plotscope::workbench::IThemeService *theme,
                           const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent = nullptr,
-                          nextpilot::plotscope::workbench::IStatusbarService *statusbar = nullptr,
                           nextpilot::plotscope::workbench::ILanguageService *languages = nullptr,
                           nextpilot::plotscope::workbench::IConfigurationService *configuration = nullptr);
     ~ScintillaEditorWidget() override;
@@ -80,12 +74,6 @@ public:
     void setContextMenuHandler(std::function<void(const QPoint &screenPos)> handler)
     {
         m_contextMenuHandler = std::move(handler);
-    }
-    // 面包屑 useQuickPick=true 时走 quickAccess：由装配层注入，handler 收到符号名列表与选中回调。
-    // 未注入时回退树形 picker。
-    void setBreadcrumbQuickPickHandler(std::function<void(const QStringList &, std::function<void(int)>)> handler)
-    {
-        m_breadcrumbQuickPickHandler = std::move(handler);
     }
     // 弹正文右键菜单（对位 VSCode contextmenu.ts:145 的 public showContextMenu(anchor)）：
     // contextMenuEvent 与命令层共用；给注入 handler 时置焦点并按 EditorContext 弹菜单。
@@ -164,30 +152,6 @@ public:
     // 视口滚动/内容变化后重算 sticky 作用域行。
     void refreshStickyScroll();
 
-    // 面包屑（对位 VSCode breadcrumbs.enabled / breadcrumbs.symbolSortOrder）：配置驱动与测试共用入口。
-    // symbolSortOrder 只影响 picker 弹层内的符号排序；顶部路径链恒为位置序。
-    void setBreadcrumbs(bool enabled, const QString &symbolSortOrder);
-    bool isBreadcrumbsEnabled() const { return m_breadcrumbsEnabled; }
-    QString breadcrumbSortOrder() const { return m_breadcrumbSortOrder; }
-    // 面包屑扩展配置读写（对位 VSCode breadcrumbs.*）：测试共用入口。
-    void setBreadcrumbIcons(bool on) { m_breadcrumbIcons = on; }
-    bool breadcrumbIcons() const { return m_breadcrumbIcons; }
-    void setBreadcrumbUseQuickPick(bool on) { m_breadcrumbUseQuickPick = on; }
-    bool breadcrumbUseQuickPick() const { return m_breadcrumbUseQuickPick; }
-    void setBreadcrumbKindVisible(const QString &configName, bool visible)
-    {
-        m_breadcrumbKindConfig.insert(configName, visible);
-    }
-    bool breadcrumbKindVisible(const QString &configName) const
-    {
-        return m_breadcrumbKindConfig.value(configName, true);
-    }
-    QString breadcrumbSymbolPathSeparator() const { return m_breadcrumbSymbolPathSeparator; }
-    // 对位 VSCode breadcrumbs.copyPath：用 symbolPathSeparator 拼接当前路径写入剪贴板。
-    void copyBreadcrumbPath();
-    // 光标/内容变化后重算符号路径。
-    void refreshBreadcrumbs();
-
     // Code Lens（对位 VSCode editor.codeLens，默认开）：配置驱动与测试共用入口。
     // lens 数据来自真实 provider（本仓内置文档符号 provider），用 Scintilla annotation 渲染。
     void setCodeLens(bool enabled);
@@ -202,6 +166,10 @@ public:
     int currentLine() const override;
     int currentColumn() const override;
     QList<int> selectedLines() const override;
+
+    // ---- 状态栏数据面（对位 VSCode editorStatus.ts 的 6 项状态）----
+    // 编辑器只发事件（statusChanged / statusMessage）并开放 ICodeEditor 读取面，
+    // 取数与呈现归 workbench 侧编辑器状态贡献（对位 EditorStatusContribution）。
 
     // ICodeEditor 状态栏数据源与可写入面（对位 VSCode editorStatus.ts 6 项）。
     QString encoding() const override { return m_encoding; }
@@ -230,13 +198,15 @@ public:
     void trigger(const QString &source, const QString &handlerId, const QVariant &payload = QVariant()) override;
     // 状态变化通知：刷新 cursor/状态栏（对位 editorStatus 监听 model 状态变更）。
     void notifyStatusChanged();
+    // 对位 ICodeEditor.onDidChangeCursorPosition：光标/选区变化的事件面（本仓事件源为 statusChanged）。
+    std::unique_ptr<base::IDisposable> onDidChangeCursorPosition(std::function<void()> listener) override;
 
     // ---- 调试视图（对位 VSCode BreakpointEditorContribution / current-line decoration）----
-    // 断点状态归 DebugModel；本 widget 仅监听 didChangeBreakpoints 画/清 decoration。
-    // 经 provider 注入 IDebugService（contrib 只依赖 ps_minimal 公开面接口）。
-    void setDebugService(nextpilot::plotscope::workbench::IDebugService *debug);
-    void refreshBreakpoints();
-    void refreshDebugLine();
+    // 断点状态归 DebugModel，装饰的绘制/增删归 workbench 侧 BreakpointEditorContribution：
+    // 编辑器只声明断点栏与 marker 编号、对外发 margin 点击信号（marginClickedAt）。
+    static constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
+    static constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
+    static constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW
 
     // 查找/替换（对位 VSCode FindController）：flags 为 SCFIND_* 组合（大小写/全词/正则）。
     // find 命中后选中并返回 true；循环查找（到底从头续查）。
@@ -258,6 +228,15 @@ public:
     // outline 符号模型服务（对位 IOutlineModelService 注入）：stickyScroll 贡献的工厂
     // 经此取用（语言差异：基准服务经 DI 装饰器注入，本仓由编辑器暴露访问器承载）。
     editor::OutlineModelService *outlineModelService() { return &m_outlineService; }
+
+signals:
+    // 断点栏（kBreakpointMargin）点击：line0 为 0 基行号。对位基准 glyph margin 的 onMouseDown，
+    // 订阅者（BreakpointEditorContribution）据此增删断点。
+    void marginClickedAt(int margin, int line0);
+    // 状态数据变化（对位 editorStatus.ts 监听 model 状态变更后刷新状态栏）。
+    void statusChanged();
+    // 编辑器消息面（对位 IStatusbarService.flash 的数据来源）：文件外部变更一类提示。
+    void statusMessage(const QString &text);
 
 protected:
     // 跟随控件尺寸重排 minimap 几何与 Scintilla 右侧留白。
@@ -281,13 +260,9 @@ private:
     void applyLineNumbersConfig();
     // 读 editor.bracketPairColorization.* 配置并应用（对位 VSCode IEditorBracketPairColorizationOptions）。
     void applyBracketColorizationConfig();
-    // 读 breadcrumbs.* 配置并应用（对位 VSCode IBreadcrumbsConfig）。
-    void applyBreadcrumbsConfig();
     // 初始化括号着色 indicator 样式与 6 色池（对位 editorBracketHighlightingForeground1..6，
     // 对位基准 registerThemingParticipant 的主题参与侧）。
     void setupBracketIndicators();
-    // 面包屑段点击 → useQuickPick 走 quickAccess，否则弹树形 picker（对位 breadcrumbsControl._showPicker）。
-    void onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos);
 
     void applyTheme();
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
@@ -344,28 +319,14 @@ private:
     // （对位基准 colorizedBracketPairsDecorationProvider.ts:118-125）：从主题的
     // foreground1..6 取色后过滤透明色，按 level % size 取色；错误色走独立 indicator。
     QVector<QColor> m_bracketColors;
-    // 面包屑（对位 VSCode breadcrumbs.*）：默认开、按位置排序。
-    bool m_breadcrumbsEnabled = true;
-    QString m_breadcrumbSortOrder = QStringLiteral("position");
-    QString m_breadcrumbFilePath = QStringLiteral("on");
-    QString m_breadcrumbSymbolPath = QStringLiteral("on");
-    bool m_breadcrumbIcons = true;
-    bool m_breadcrumbUseQuickPick = false;
-    QString m_breadcrumbSymbolPathSeparator = QStringLiteral("/");
-    QHash<QString, bool> m_breadcrumbKindConfig;
-    QPointer<BreadcrumbsWidget> m_breadcrumbs;
-    QPointer<class BreadcrumbsPickerWidget> m_breadcrumbPicker;
     // 符号模型服务（对位 IOutlineModelService）：@ 与面包屑共用的符号源，缓存键为 uri。
     ::nextpilot::plotscope::editor::OutlineModelService m_outlineService;
     // 配置服务（对位 VSCode IConfigurationService）：读 editor.minimap.* 设置。
     nextpilot::plotscope::workbench::IConfigurationService *m_configuration = nullptr;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_configSubscription;
-    nextpilot::plotscope::workbench::IStatusbarService *m_statusbar = nullptr;
     nextpilot::plotscope::files::IFileService *m_fileService = nullptr;
     // 编辑区右键落点（组合根注入：按 EditorContext 弹菜单；空则回退原生右键）。
     std::function<void(const QPoint &screenPos)> m_contextMenuHandler;
-    // 面包屑 useQuickPick 的 quickAccess 注入点（空则回退树形 picker）。
-    std::function<void(const QStringList &, std::function<void(int)>)> m_breadcrumbQuickPickHandler;
     // 契约 watch 句柄：watch(path) 的撤销句柄 + onDidFilesChange 的订阅句柄。
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_fileWatchHandle;
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_fileChangeSubscription;
@@ -385,7 +346,6 @@ private:
     nextpilot::plotscope::editor::CodeLensContribution *m_codeLensContribution = nullptr;
     nextpilot::plotscope::editor::StickyScrollController *m_stickyController = nullptr;
     nextpilot::plotscope::editor::ColorizedBracketPairsDecorationProvider *m_bracketColorizationProvider = nullptr;
-    nextpilot::plotscope::workbench::BreakpointEditorContribution *m_breakpointContribution = nullptr;
 };
 
 } // namespace nextpilot::plotscope::scintillaeditor

@@ -71,7 +71,7 @@
 #include <QHBoxLayout>
 #include "platform/actions/common/actions.h"
 #include "platform/contextview/browser/contextView.h" // 编辑器页签右键 menuId delegate
-#include "platform/theme/common/iconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只按 id 查 IconRegistry
+#include "platform/theme/common/iconRegistry.h"       // 缩略图绘制器归业务 contributions，工作台只按 id 查 IconRegistry
 #include "workbenchThemeService.h"
 
 #include "workbench/services/commands/common/commandService.h"
@@ -302,6 +302,13 @@ Workbench::~Workbench()
     // 4/4：扩展/贡献的 dispose 可能访问 Workbench 服务，必须在宿主成员析构前完成。
     // 成员析构顺序与声明相反（platform 服务最后析构），这里显式先收扩展与贡献。
     workbenchContributionsRegistry().disposeAll();
+    // 快速访问 provider 的登记句柄不随容器析构自动执行（LambdaDisposable 无析构回调），
+    // 宿主卸载时显式收回：registry 是进程级单例，残留条目会让下一个工作台实例命中
+    // 已析构宿主的闭包（对位基准 contribution DisposableStore 的 dispose 时机）。
+    for (const auto &registration : m_quickAccessRegistrations)
+        if (registration)
+            registration->dispose();
+    m_quickAccessRegistrations.clear();
 }
 
 nextpilot::plotscope::workbench::ExtensionService *Workbench::extensionImpl() const
@@ -727,6 +734,11 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
     m_parts.editor->setSplitEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });
+    // 面包屑控制条的服务注入：对位基准由 DI 给 BreadcrumbsControlFactory 提供配置与主题，
+    // 控制条自己取数、自己呈现；编辑器不参与这条链路。
+    m_parts.editor->setBreadcrumbServices(
+        m_configurationSpecs, static_cast<IThemeService *>(m_theme), &m_outlineModelService,
+        m_services ? m_services->accessor().get(quickinput::Extensions::QuickInputService) : nullptr);
     // 编辑器菜单公共通道：Part 无 DI 访问器，由组合根经 DI 取 IContextMenuService 弹菜单。
     // 对位基准 workbench/common/contextkeys.ts:92 的 activeEditorAvailableEditorIds 键。
     // menuId 决定弹哪个菜单：editor/title/context（页签右键）与 editor/title（"..."）
@@ -1518,45 +1530,41 @@ void Workbench::buildCommandLayer()
         // MRU 与关闭由 Palette 自己维护；这里留作后续埋点。
     });
     // 快速访问 provider（对位 VSCode IQuickAccessProvider）：三个模式共用同一面板。
-    // provide 回调实时取数，避免行数/命令列表变化后候选过期。
-    // 对位 VSCode Ctrl+P（workbench.action.quickOpen = "Go to File..."）：空前缀 default provider
-    // 必须能按文件名搜到工作区文件。原实现只返回编辑器/面板/Activity 快速切换项，输入文件名零候选，
-    // 文件搜索被挤到自造的 "%" 前缀——与基准语义相反。这里把文件候选并入 default provider，
-    // 与快速切换项一起交给面板统一 scoreFuzzy 打分排序：空输入仍见打开的编辑器/面板（近似基准最近文件），
-    // 输入文件名即命中工作区文件（Go to File）。"%" 前缀保留为兼容别名，不删既有能力。
-    m_defaultProvider = std::make_unique<LambdaQuickAccessProvider>(
-        QString(), QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"), [this](const QString &query) {
-            QList<CommandPalette::Item> items = buildQuickItems();
-            items.append(buildFileItems(query));
-            return items;
-        });
-    m_commandsProvider =
-        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(">"), QStringLiteral("输入命令名或关键字…"),
-                                                    [this](const QString &) { return buildCommandItems(); });
-    m_gotoProvider =
-        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
-                                                    [this](const QString &query) { return buildLineItems(query); });
-    m_symbolsProvider =
-        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
-                                                    [this](const QString &query) { return buildSymbolItems(query); });
-    // 对位 VSCode SymbolsQuickAccessProvider（symbolsQuickAccess.ts:38，prefix '#'）：
-    // 工作区范围符号搜索，区别于 "@"（仅活动编辑器）。workbench.action.showAllSymbols 也用它。
-    m_workspaceSymbolsProvider = std::make_unique<LambdaQuickAccessProvider>(
-        QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
-        [this](const QString &query) { return buildWorkspaceSymbolItems(query); });
-    m_filesProvider =
-        std::make_unique<LambdaQuickAccessProvider>(QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
-                                                    [this](const QString &query) { return buildFileItems(query); });
-    m_textSearchProvider = std::make_unique<LambdaQuickAccessProvider>(
-        QStringLiteral("?"), QStringLiteral("输入文本全文搜索工作区"),
-        [this](const QString &query) { return buildTextSearchItems(query); });
-    m_commandPalette->registerProvider(m_defaultProvider.get());
-    m_commandPalette->registerProvider(m_commandsProvider.get());
-    m_commandPalette->registerProvider(m_gotoProvider.get());
-    m_commandPalette->registerProvider(m_symbolsProvider.get());
-    m_commandPalette->registerProvider(m_workspaceSymbolsProvider.get());
-    m_commandPalette->registerProvider(m_filesProvider.get());
-    m_commandPalette->registerProvider(m_textSearchProvider.get());
+    // 候选由 provider 实时取数，避免行数/命令列表变化后候选过期。
+    // provider 的唯一注册来源是 QuickAccessRegistry（对位基准 Extensions.Quickaccess）：
+    // 面板与 IQuickInputService.quickAccess() 都按前缀从 registry 取，壳里不再各持一份。
+
+    // provider 登记（对位基准 Extensions.Quickaccess）：面板与 IQuickInputService.quickAccess()
+    // 都按前缀从 registry 取。基准 descriptor.ctor 是 provider 构造器；本仓沿用
+    // LambdaQuickAccessProvider 承载闭包。
+    const auto registerQuickAccess = [this](const QString &prefix, const QString &placeholder,
+                                            std::function<QList<CommandPalette::Item>(const QString &)> provide) {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = prefix;
+        descriptor.placeholder = placeholder;
+        descriptor.ctor = [prefix, placeholder, provide]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<LambdaQuickAccessProvider>(prefix, placeholder, provide);
+        };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    };
+    registerQuickAccess(QString(), QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"),
+                        [this](const QString &query) {
+                            QList<CommandPalette::Item> items = buildQuickItems();
+                            items.append(buildFileItems(query));
+                            return items;
+                        });
+    registerQuickAccess(QStringLiteral(">"), QStringLiteral("输入命令名或关键字…"),
+                        [this](const QString &) { return buildCommandItems(); });
+    registerQuickAccess(QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
+                        [this](const QString &query) { return buildLineItems(query); });
+    registerQuickAccess(QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
+                        [this](const QString &query) { return buildSymbolItems(query); });
+    registerQuickAccess(QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
+                        [this](const QString &query) { return buildWorkspaceSymbolItems(query); });
+    registerQuickAccess(QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
+                        [this](const QString &query) { return buildFileItems(query); });
+    registerQuickAccess(QStringLiteral("?"), QStringLiteral("输入文本全文搜索工作区"),
+                        [this](const QString &query) { return buildTextSearchItems(query); });
 
     // 对位基准 SearchService 内建 file provider 登记：由工作台（对应 search contribution）
     // 经 registerSearchResultProvider 注册工作区 file scheme 的 file/text provider，

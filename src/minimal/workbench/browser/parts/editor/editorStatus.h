@@ -19,6 +19,8 @@
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 
+#include <memory>
+
 #include <QString>
 
 // 状态栏类型在 nextpilot::plotscope::statusbar（顶层，非 workbench 子命名空间）。
@@ -43,6 +45,14 @@ public:
     void dispose() override;
 
 private:
+    // 6 项按活动编辑器实时刷新（对位 editorStatus.ts 的 updateStatusbarItem）。
+    void refresh();
+    // 重新绑定当前活动编辑器的光标事件（对位 onDidActiveCodeEditorChange 里重绑）。
+    void bindToActiveEditor();
+
+    std::unique_ptr<base::IDisposable> m_activeSubscription;
+    std::unique_ptr<base::IDisposable> m_cursorSubscription;
+
     ::nextpilot::plotscope::statusbar::StatusbarService *m_statusbar = nullptr;
     ICodeEditorService *m_editorService = nullptr;
 

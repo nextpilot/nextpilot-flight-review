@@ -100,7 +100,7 @@ struct TestEditor : Fixture
     ~TestEditor() { editor::EditorCommand::setEditorProvider({}); }
     QTemporaryDir dir;
     workbench::IResourceEditorInput ref;
-    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, nullptr, c2Languages()};
+    scintillaeditor::ScintillaEditorWidget editor{nullptr, ref, nullptr, c2Languages()};
 };
 
 // ---- 测试 provider 集（各单元一组，测试后注销——注册表为全局单例） ----

@@ -89,7 +89,7 @@ TEST_CASE("editor zoneWidget: show 让位与几何（对位 _showImpl）")
     (void)zoneTestApp();
     QTemporaryDir dir;
     const auto ref = makeRef(dir, "zone.lua", "local a = 1\nlocal b = 2\nlocal c = 3\nlocal d = 4\n");
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(600, 400);
     editor.show();
     QApplication::processEvents();
@@ -143,7 +143,7 @@ TEST_CASE("editor zoneWidget: heightInLines 视口钳制（对位 _getMaximumHei
     QTemporaryDir dir;
     (void)zoneTestApp();
     const auto ref = makeRef(dir, "clamp.lua", QByteArray("local x = 1\n").repeated(60));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(500, 200); // 视口 200px：maxHeight = max(12, 200/lh*0.8)
     editor.show();
     QApplication::processEvents();
@@ -164,7 +164,7 @@ TEST_CASE("editor zoneWidget: _relayout 与 sash 边界（对位 _relayout/_getR
     QTemporaryDir dir;
     (void)zoneTestApp();
     const auto ref = makeRef(dir, "relayout.lua", QByteArray("local x = 1\n").repeated(40));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(600, 600);
     editor.show();
     QApplication::processEvents();
@@ -205,7 +205,7 @@ TEST_CASE("editor zoneWidget: updatePositionAndHeight（对位 :352）")
     QTemporaryDir dir;
     (void)zoneTestApp();
     const auto ref = makeRef(dir, "movepos.lua", QByteArray("local x = 1\n").repeated(20));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(500, 500);
     editor.show();
     QApplication::processEvents();
@@ -241,7 +241,7 @@ TEST_CASE("editor zoneWidget: style 色值与 Arrow（对位 style/_applyStyles�
     QTemporaryDir dir;
     (void)zoneTestApp();
     const auto ref = makeRef(dir, "style.lua", "local a = 1\nlocal b = 2\n");
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(400, 300);
     editor.show();
     QApplication::processEvents();
@@ -270,7 +270,7 @@ TEST_CASE("editor zoneWidget: keepEditorSelection 与选区设置（对位 :471-
     QTemporaryDir dir;
     (void)zoneTestApp();
     const auto ref = makeRef(dir, "sel.lua", QByteArray("local x = 1\n").repeated(10));
-    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, nullptr, scintillaLanguages());
+    scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
     editor.resize(400, 300);
     editor.show();
     QApplication::processEvents();

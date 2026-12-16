@@ -24,6 +24,8 @@
 #include "platform/instantiation/common/instantiationService.h"
 #include "platform/instantiation/common/extensions.h"
 #include "workbench/contrib/debug/browser/debugService.h"
+#include "workbench/browser/parts/editor/breadcrumbsModel.h"
+#include "editor/contrib/documentSymbols/browser/outlineModel.h"
 
 #include <QApplication>
 #include <QAction>
@@ -42,6 +44,7 @@
 #include <QDir>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QFileInfo>
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -478,8 +481,8 @@ TEST_CASE("test minimal workbench")
         langService->registerLanguage(cppLang);
         nextpilot::plotscope::workbench::IResourceEditorInput ref{symbolsPath, QStringLiteral("text/x-c++src"),
                                                                   QStringLiteral("sample.cpp")};
-        auto *codeEditor = new nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget(nullptr, ref, window,
-                                                                                            nullptr, langService);
+        auto *codeEditor =
+            new nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget(nullptr, ref, window, langService);
         CHECK(codeEditor->hasModel());
         CHECK(window->editorPart()->setContent(codeEditor, QStringLiteral("sample.cpp"), QIcon()) != nullptr);
         CHECK(window->editorPart()->currentIndex() >= 0);
@@ -744,4 +747,48 @@ TEST_CASE("U6: '#' 工作区符号 provider 扫描工作区并返回真实符号
     CHECK(hasClass);
     CHECK(hasFunc);
     palette->closePalette();
+}
+
+// 面包屑模型的取数：文件段来自编辑器资源，符号段按 breadcrumbs.* 取舍。基准这些取舍都是
+// 设置项，控件与编辑器都没有 setter（对位 breadcrumbsModel.ts 的 BreadcrumbsModel）。
+TEST_CASE("minimal workbench: breadcrumbs model reads editor and configuration")
+{
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString source = dir.path() + QStringLiteral("/crumb.lua");
+    {
+        QFile f(source);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("local function foo()\n  return 1\nend\n");
+    }
+    nextpilot::plotscope::workbench::ILanguageContribution lua;
+    lua.id = QStringLiteral("lua");
+    lua.extensions = {QStringLiteral(".lua")};
+    auto *langService = new nextpilot::plotscope::workbench::LanguageService();
+    langService->registerLanguage(lua);
+
+    nextpilot::plotscope::configuration::ConfigurationService store;
+    nextpilot::plotscope::workbench::settings::ConfigurationService configuration(store);
+    nextpilot::plotscope::editor::OutlineModelService outlineService;
+    nextpilot::plotscope::workbench::IResourceEditorInput ref{source, QStringLiteral("text/plain"),
+                                                              QStringLiteral("crumb.lua")};
+    nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, langService);
+    nextpilot::plotscope::scintillaeditor::BreadcrumbsModel model(&editor, &configuration, &outlineService);
+
+    // 默认：文件段取资源文件名；本仓无多根相对路径，isRelative 恒 false。
+    CHECK(QFileInfo(model.resource()).fileName() == QStringLiteral("crumb.lua"));
+    CHECK(model.fileName() == QStringLiteral("crumb.lua"));
+    CHECK(!model.isRelative());
+    // breadcrumbs.filePath=off → 文件段不显示。
+    configuration.updateValue(QStringLiteral("breadcrumbs.filePath"), QStringLiteral("off"));
+    CHECK(model.fileName().isEmpty());
+    // breadcrumbs.symbolPath=off → 符号段整体不显示。
+    configuration.updateValue(QStringLiteral("breadcrumbs.symbolPath"), QStringLiteral("off"));
+    CHECK(model.getElements().isEmpty());
+    CHECK(!model.hasSymbols());
 }
