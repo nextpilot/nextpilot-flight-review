@@ -203,3 +203,4 @@ class PrefixMemory
 class SuggestMemoryService
 class InlineCompletionResults
 class SuggestInlineCompletions
+class LocalWordDistance
