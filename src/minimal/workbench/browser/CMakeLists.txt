@@ -188,8 +188,8 @@ add_library(ps_workbench_browser OBJECT
     # 工作台内置视图声明/注册半：minimal 组合根启动时先声明容器与视图，再装 provider。
     parts/views/viewsViewlet.cpp
     parts/views/viewsViewlet.h
-    ../../platform/quickinput/browser/commandsQuickAccess.cpp
-    ../../platform/quickinput/browser/commandsQuickAccess.h
+    ../../platform/quickinput/common/quickAccess.cpp
+    ../../platform/quickinput/common/quickAccess.h
     # QuickInputService / IQuickPick 按基准落地（Open With 候选列表地基）。
     ../../platform/quickinput/common/quickInput.h
     ../../platform/quickinput/browser/quickInput.cpp
@@ -204,6 +204,9 @@ add_library(ps_workbench_browser OBJECT
     # QuickAccessController（对位 quickAccess.ts）：IQuickInputService.quickAccess 的调度面。
     ../../platform/quickinput/browser/quickAccess.cpp
     ../../platform/quickinput/browser/quickAccess.h
+    # 命令候选来源（对位 workbench/contrib/quickaccess/browser/commandsQuickAccess.ts）。
+    ../contrib/quickaccess/browser/commandsQuickAccess.cpp
+    ../contrib/quickaccess/browser/commandsQuickAccess.h
     ../contrib/keybindings/browser/keybindings.contribution.cpp
     ../contrib/keybindings/browser/keybindings.contribution.h
     # 业务对话框/面板都已迁出外壳，归各自的 contributions 声明；外壳只通过命令/意图触发。

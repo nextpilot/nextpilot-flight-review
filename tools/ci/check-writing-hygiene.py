@@ -100,6 +100,9 @@ def exempt(path: str) -> bool:
 
 
 def scan(path: Path, rel: str) -> list[str]:
+    if not path.is_file():
+        # 本次改动删除的文件没有可校验的文本。
+        return []
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError as exc:

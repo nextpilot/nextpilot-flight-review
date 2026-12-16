@@ -58,6 +58,10 @@ public:
     void setCanAcceptInBackground(bool b) override { m_bg = b; }
     void setMatchOnDescription(bool b) override { m_match = b; }
     void setUseSeparators(bool b) override { m_sep = b; }
+    void setFilter(Filter) override {}
+    void setSorter(Sorter) override {}
+    Filter filter() const override { return {}; }
+    Sorter sorter() const override { return {}; }
     void setTitle(const QString &) override {}
     void setHideInput(bool) override {}
     void setButtons(const std::vector<qi::IQuickInputButton> &) override {}
@@ -66,6 +70,7 @@ public:
     QString value() const override { return m_value; }
     QString placeholder() const override { return m_placeholder; }
     std::vector<qi::IQuickPickItem> selectedItems() const override { return m_selected; }
+    std::vector<qi::IQuickPickItem> activeItems() const override { return {}; }
     bool canAcceptInBackground() const override { return m_bg; }
     bool matchOnDescription() const override { return m_match; }
     bool useSeparators() const override { return m_sep; }

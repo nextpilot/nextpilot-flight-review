@@ -1,10 +1,12 @@
+#include "platform/quickinput/browser/quickInput.h"
+#include "platform/quickinput/browser/quickInputController.h"
 // settings 入口 QTest 最小试点：真实鼠标/键盘事件，不替代现有 test_minimal_workbench。
 #include "product.h"
 #include "workbench.h"
 #include "workbench/browser/layout.h"
 #include "parts/activitybar/activitybarPart.h"
 #include "parts/editor/editorPart.h"
-#include "platform/quickinput/browser/commandsQuickAccess.h"
+#include "platform/quickinput/common/quickAccess.h"
 #include "platform/configuration/common/configurationService.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
@@ -101,16 +103,25 @@ void SettingsEntryQTest::commandPaletteKeyboardOpensSettings()
     window->show();
     QTest::qWait(50);
 
+    // 命令面板入口（Ctrl+Shift+P → quickAccess.show(">")）后，命令 provider 能命中 openSettings，
+    // 接受即执行命令打开设置页。对位基准：provider 直测（不经壳的面板控件）。
     window->showCommandPalette();
-    auto *palette = window->commandPalette();
-    QVERIFY(palette != nullptr);
-    QVERIFY(palette->isVisible());
-
-    auto *input = palette->findChild<QLineEdit *>();
-    QVERIFY(input != nullptr);
-    QTest::keyClicks(input, QStringLiteral("openSettings"));
-    QVERIFY(palette->visibleIds().contains(QStringLiteral("workbench.action.openSettings")));
-    QTest::keyClick(input, Qt::Key_Return);
+    const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral(">"));
+    QVERIFY(descriptor != nullptr);
+    QVERIFY(descriptor->ctor != nullptr);
+    auto provider = descriptor->ctor();
+    nextpilot::plotscope::quickinput::QuickPick picker(
+        new nextpilot::plotscope::quickinput::QuickInputController(nullptr), true);
+    auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                    IQuickAccessProviderRunOptions{});
+    picker.setValue(QStringLiteral(">openSettings"));
+    bool matched = false;
+    for (const auto &entry : picker.visibleItems())
+        if (const auto *item = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&entry))
+            if (item->id == QStringLiteral("workbench.action.openSettings"))
+                matched = true;
+    QVERIFY(matched);
+    picker.accept();
 
     QCOMPARE(window->editorPart()->widgets().size(), 1);
     QVERIFY(qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first()) != nullptr);

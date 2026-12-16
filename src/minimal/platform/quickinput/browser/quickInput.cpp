@@ -136,6 +136,14 @@ void QuickPick::setButtons(const std::vector<IQuickInputButton> &buttons)
 
 std::vector<QuickPickInput> QuickPick::visibleItems() const
 {
+    // 对位基准 QuickPick.filter（quickInput.ts:346）：provider 注入过滤器时整权交给它
+    // （命令面板的模糊打分），QuickPick 只负责渲染与键盘。
+    if (m_filter)
+    {
+        std::vector<QuickPickInput> filtered = m_filter(m_value);
+        m_visibleItems = m_sorter ? m_sorter(filtered) : std::move(filtered);
+        return m_visibleItems;
+    }
     std::vector<QuickPickInput> result;
     for (const auto &entry : m_items)
     {
@@ -150,30 +158,54 @@ std::vector<QuickPickInput> QuickPick::visibleItems() const
         if (matchesQuickPickItem(item, m_value, m_matchOnDescription))
             result.push_back(entry);
     }
-    return result;
+    m_visibleItems = m_sorter ? m_sorter(result) : std::move(result);
+    return m_visibleItems;
+}
+
+std::vector<const IQuickPickItem *> QuickPick::visiblePickables() const
+{
+    // 可见项由 QuickPick 自己持有（对位基准：filtered 数组在 QuickPick 内部，
+    // activeItems 从中取）。provider 经 filter 动态产出的候选不在 m_items 里，
+    // 所以地址只能取自本缓存的元素。
+    (void)visibleItems();
+    std::vector<const IQuickPickItem *> out;
+    for (const auto &entry : m_visibleItems)
+        if (const auto *item = std::get_if<IQuickPickItem>(&entry))
+            if (item->pickable)
+                out.push_back(item);
+    return out;
+}
+
+void QuickPick::setFilter(Filter filter)
+{
+    m_filter = std::move(filter);
+    m_activeItems.clear();
+    resetActiveIfNeeded();
+    refreshController();
+}
+
+void QuickPick::setSorter(Sorter sorter)
+{
+    m_sorter = std::move(sorter);
+    m_activeItems.clear();
+    resetActiveIfNeeded();
+    refreshController();
 }
 
 const IQuickPickItem *QuickPick::activeItem() const
 {
     if (m_activeItems.empty())
         return nullptr;
-    // 在 m_items（成员容器、地址稳定）里查找，不能返回 visibleItems() 临时里的元素指针。
-    for (const auto &entry : m_items)
-        if (const auto *item = std::get_if<IQuickPickItem>(&entry))
-            if (item->id == m_activeItems.front().id && item->pickable &&
-                matchesQuickPickItem(*item, m_value, m_matchOnDescription))
-                return item;
+    // 在可见可选项里按 id 查找：visiblePickables 回查 m_items，地址稳定。
+    for (const IQuickPickItem *item : visiblePickables())
+        if (item->id == m_activeItems.front().id)
+            return item;
     return nullptr;
 }
 
 const IQuickPickItem *QuickPick::moveActive(int delta)
 {
-    // pickables 指向 m_items 的元素（地址稳定），不能用 visibleItems() 的临时拷贝。
-    std::vector<const IQuickPickItem *> pickables;
-    for (const auto &entry : m_items)
-        if (const auto *item = std::get_if<IQuickPickItem>(&entry))
-            if (item->pickable && matchesQuickPickItem(*item, m_value, m_matchOnDescription))
-                pickables.push_back(item);
+    const std::vector<const IQuickPickItem *> pickables = visiblePickables();
     if (pickables.empty())
         return nullptr;
 

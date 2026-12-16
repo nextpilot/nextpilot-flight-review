@@ -63,6 +63,17 @@ struct IQuickPickSeparator
 // 对位基准 QuickPickInput<T>（quickInput.ts:30）。
 using QuickPickInput = std::variant<IQuickPickItem, IQuickPickSeparator>;
 
+// 纯候选数组 → QuickPickInput 数组：基准 provider 直接赋 picker.items = [IQuickPickItem]，
+// C++ setItems 收的是 variant 承载的联合类型，故由本适配函数补齐（语言差异，非新契约）。
+inline std::vector<QuickPickInput> toQuickPickInputs(std::vector<IQuickPickItem> items)
+{
+    std::vector<QuickPickInput> result;
+    result.reserve(items.size());
+    for (auto &item : items)
+        result.emplace_back(std::move(item));
+    return result;
+}
+
 // 对位基准 IQuickPickItemButtonEvent<T>（quickInput.ts:885）：button + item——
 // 齿轮「Configure default editor」据此拿到 button.id / item.id。
 struct IQuickPickItemButtonEvent
@@ -88,6 +99,12 @@ public:
     virtual void setCanAcceptInBackground(bool can) = 0;
     virtual void setMatchOnDescription(bool on) = 0;
     virtual void setUseSeparators(bool on) = 0;
+    // 对位基准 QuickPick.filter / QuickPick.sorter（quickInput.ts:346/352）：过滤与排序由
+    // provider 注入（命令面板用模糊打分），QuickPick 只负责渲染与键盘。
+    using Filter = std::function<std::vector<QuickPickInput>(const QString &value)>;
+    using Sorter = std::function<std::vector<QuickPickInput>(const std::vector<QuickPickInput> &items)>;
+    virtual void setFilter(Filter filter) = 0;
+    virtual void setSorter(Sorter sorter) = 0;
     // 对位基准 QuickPick.title（quickInput.ts:200）：QuickPick 面板标题行，空串不显示。
     virtual void setTitle(const QString &title) = 0;
     // 对位基准 QuickPick.hideInput（quickInput.ts:855）：隐藏输入框——Customize Layout
@@ -102,9 +119,13 @@ public:
     virtual QString value() const = 0;
     virtual QString placeholder() const = 0;
     virtual std::vector<IQuickPickItem> selectedItems() const = 0;
+    // 对位基准 IQuickPick.activeItems（quickInput.ts:266）：当前活动项（0 或 1 项）。
+    virtual std::vector<IQuickPickItem> activeItems() const = 0;
     virtual bool canAcceptInBackground() const = 0;
     virtual bool matchOnDescription() const = 0;
     virtual bool useSeparators() const = 0;
+    virtual Filter filter() const = 0;
+    virtual Sorter sorter() const = 0;
     virtual bool isVisible() const = 0;
     virtual QString title() const = 0;
     virtual bool hideInput() const = 0;

@@ -8,7 +8,6 @@
 
 #include "workbench/common/contributions.h"
 
-#include "platform/quickinput/browser/commandsQuickAccess.h"
 #include "platform/quickinput/common/quickInput.h"
 #include "platform/quickinput/common/quickAccess.h"
 #include "platform/configuration/common/configuration.h"
@@ -288,9 +287,9 @@ public:
     WorkbenchThemeService *themeManager() const { return m_theme; }
     CommandsRegistry *commandRegistry() const { return m_commands; }
     KeybindingsRegistry *keybindingRegistry() const { return m_keybindings.get(); }
-    CommandPalette *commandPalette() const { return m_commandPalette; }
 
-    // 命令面板/快捷键（测试与 UI 驱动共用）。
+    // 快速访问（命令面板 / 快速切换）：对位基准 IQuickInputService.quickAccess 的调度面，
+    // 面板本身的呈现归 quickInput（QuickPick），壳不再自持面板控件。
     void showCommandPalette();
     void showQuickSwitch();
     bool executeCommand(const QString &id, QString *error = nullptr);
@@ -356,27 +355,30 @@ private:
     bool hasFocusedMultiTabEditor() const;
     void updateEditorMultiTabContext();
     void updateCommandContext();
-    QList<CommandPalette::Item> buildCommandItems();
-    QList<CommandPalette::Item> buildQuickItems() const;
+    std::vector<quickinput::IQuickPickItem> buildCommandItems();
+    std::vector<quickinput::IQuickPickItem> buildQuickItems() const;
     // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项。
     // 只产单个候选而非按 blockCount 全量枚举，避免大文件下候选集与 UI 重建爆炸。
-    QList<CommandPalette::Item> buildLineItems(const QString &query) const;
+    std::vector<quickinput::IQuickPickItem> buildLineItems(const QString &query) const;
     // "@" 符号 provider：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
     // 命中项的 action 调 revealLineInCenter（对位 VSCode Go to Symbol in Editor）。
-    QList<CommandPalette::Item> buildSymbolItems(const QString &query) const;
+    std::vector<quickinput::IQuickPickItem> buildSymbolItems(const QString &query) const;
     // "#" 工作区符号 provider（对位 VSCode SymbolsQuickAccessProvider，prefix '#'）：
     // 遍历工作区文件，经 OutlineModelService + 语言层符号 provider 取符号，
     // 候选 action 打开文件并 reveal 到符号行。与 "@"（活动编辑器符号）语义不同。
-    QList<CommandPalette::Item> buildWorkspaceSymbolItems(const QString &query) const;
+    std::vector<quickinput::IQuickPickItem> buildWorkspaceSymbolItems(const QString &query) const;
     // "%" 文件搜索 provider：遍历 workspaceFolder，按文件名/相对路径做候选，
     // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
-    QList<CommandPalette::Item> buildFileItems(const QString &query) const;
+    std::vector<quickinput::IQuickPickItem> buildFileItems(const QString &query) const;
     // 按文件路径打开到编辑器（对位 VSCode IFileService.resolve + editorService.openEditor）：
     // 先 editorViewTypeFor 选承载视图，再 openEditor；Ctrl+O 文件对话框与 "%" 文件搜索共用。
     void openEditorForPath(const QString &path);
     // "?" 全文搜索 provider（对位 VSCode workbench.action.findInFiles / textSearch）：
     // 经 ISearchService.textSearch 在工作区逐行匹配，结果带行号跳到命中处。
-    QList<CommandPalette::Item> buildTextSearchItems(const QString &query) const;
+    std::vector<quickinput::IQuickPickItem> buildTextSearchItems(const QString &query) const;
+    // 候选被接受时的落位：基准各 provider 自带 accept 派发（item 是基准泛型下的子类型），
+    // 本仓 IQuickPickItem 非泛型，payload 编码进 id，由本函数按 id 前缀分派（语言差异）。
+    bool activateQuickAccessItem(const quickinput::IQuickPickItem &item);
     void applyKeybindingConfig();
     void saveKeybindingConfig();
 
@@ -423,7 +425,6 @@ private:
     // 借用组合根的**唯一**命令表（CommandService 持有同一张）；工作台不再自建第二张。
     CommandsRegistry *m_commands = nullptr;
     std::unique_ptr<KeybindingsRegistry> m_keybindings;
-    CommandPalette *m_commandPalette = nullptr;
 
     // 对位基准 zenMode 状态（LayoutStateKeys.ZEN_MODE_ACTIVE）：true 时记录进入前的
     // 外围 Part 显隐，退出按记录恢复——ZenMode 期间显隐态不持久化（基准 zenModeIgnore）。

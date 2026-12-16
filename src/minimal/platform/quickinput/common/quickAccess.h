@@ -1,30 +1,44 @@
 #pragma once
 
 // 对位 VSCode platform/quickinput/common/quickAccess.ts：
+// IQuickAccessProviderRunOptions / IQuickAccessOptions / IQuickAccessController /
 // IQuickAccessProvider / IQuickAccessProviderDescriptor / IQuickAccessRegistry /
 // QuickAccessRegistry / Extensions / DefaultQuickAccessFilterValue 集中于此。
 // C++ 承载：TS 的 provider ctor 工厂用 LambdaQuickAccessProvider（闭包）适配，
 // 属语言差异，不改契约名与机制语义。
 
+#include "base/common/cancellation.h"
 #include "base/common/lifecycle.h"
 #include "platform/quickinput/common/quickInput.h"
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace nextpilot::plotscope::quickinput {
 
-// 对位基准 quickInput.ts:107 IQuickAccessOptions 的本仓最小面：字段留空时退回 provider 自带文案。
-struct IQuickAccessOptions
+// 对位基准 quickAccess.ts:23 IQuickAccessProviderRunOptions：本次打开专属的配置。
+struct IQuickAccessProviderRunOptions
 {
+    QString from;
     QString placeholder;
-    bool preserveValue = false;
+    // 对位基准 handleAccept(item, isBackgroundAccept)：本次打开接受的项回调。
+    std::function<void(const IQuickPickItem &item, bool isBackgroundAccept)> handleAccept;
 };
 
-// 对位基准 quickAccess.ts:75 IQuickAccessController：快速访问调度面。
-// show 只负责打开面板（基准 workbench/browser/parts/editor/breadcrumbsControl.ts 的
-// useQuickPick 分支走这里）；pick 返回选中项，取消返回空。
+// 对位基准 quickAccess.ts:59 IQuickAccessOptions 的本仓最小面：留空的字段退回 provider 自带文案。
+struct IQuickAccessOptions
+{
+    // 对位基准 providerPrefix：无视输入值强制指定 provider 前缀。
+    QString providerPrefix;
+    bool preserveValue = false;
+    QString placeholder;
+    IQuickAccessProviderRunOptions providerOptions;
+};
+
+// 对位基准 quickAccess.ts:96 IQuickAccessController：快速访问调度面。
+// show 打开面板（基准 breadcrumbsControl.ts 的 useQuickPick 分支走这里）；pick 返回选中项，取消返回空。
 class IQuickAccessController
 {
 public:
@@ -40,6 +54,10 @@ public:
 namespace nextpilot::plotscope::workbench {
 
 using nextpilot::plotscope::base::IDisposable;
+using nextpilot::plotscope::foundation::CancellationToken;
+using nextpilot::plotscope::quickinput::IQuickAccessProviderRunOptions;
+using nextpilot::plotscope::quickinput::IQuickPick;
+using nextpilot::plotscope::quickinput::IQuickPickItem;
 
 // 对位基准 quickAccess.ts:107 DefaultQuickAccessFilterValue。
 enum class DefaultQuickAccessFilterValue
@@ -49,9 +67,8 @@ enum class DefaultQuickAccessFilterValue
 };
 
 // 快速访问 provider（基准 quickAccess.ts:120 IQuickAccessProvider）。
-// 同一面板按输入前缀分派数据源；C++ 侧把 provide() 收敛为按 query 产出候选，
-// 打分排序仍由 CommandPalette 统一负责。
-// 面板持 provider 裸指针，所有权归注册方（Workbench），不随面板析构。
+// 同一 picker 按输入前缀分派数据源：provider 自行把候选填进 picker，并在 picker 上注册
+// accept 派发（基准 provide(picker, token, options)），返回值在 picker 关闭/替换时释放。
 class IQuickAccessProvider
 {
 public:
@@ -59,31 +76,42 @@ public:
 
     virtual QString prefix() const = 0;
     virtual QString placeholder() const = 0;
-    virtual QList<CommandPalette::Item> provide(const QString &query) = 0;
+    virtual std::unique_ptr<IDisposable> provide(IQuickPick *picker, const CancellationToken &token,
+                                                 const IQuickAccessProviderRunOptions &options) = 0;
 };
 
 // lambda 适配器（语言差异：TS 直接注册 ctor，C++ 用闭包具名化），
-// 让工作台以闭包注册 default / > / : 三个 provider，不必各造一个子类。
+// 让工作台以闭包注册各前缀 provider，不必各造一个子类。
+// 闭包返回的 IDisposable 就是基准 provide 的返回值：picker 关闭/换 provider 时释放，
+// provider 在 picker 上挂的监听（onDidChangeValue / onDidAccept）随它一起收。
+using QuickAccessProvideFn = std::function<std::unique_ptr<IDisposable>(
+    IQuickPick *picker, const CancellationToken &token, const IQuickAccessProviderRunOptions &options)>;
+
 class LambdaQuickAccessProvider final : public IQuickAccessProvider
 {
 public:
-    LambdaQuickAccessProvider(QString prefix, QString placeholder,
-                              std::function<QList<CommandPalette::Item>(const QString &)> provider)
+    LambdaQuickAccessProvider(QString prefix, QString placeholder, QuickAccessProvideFn provider)
         : m_prefix(std::move(prefix)), m_placeholder(std::move(placeholder)), m_provider(std::move(provider))
     {
     }
 
     QString prefix() const override { return m_prefix; }
     QString placeholder() const override { return m_placeholder; }
-    QList<CommandPalette::Item> provide(const QString &query) override
+
+    // 对位基准 provide()：provider 填 picker，picker 的 show 由调用方触发；
+    // 返回句柄在 picker 关闭时释放，闭包不持资源时给空句柄。
+    std::unique_ptr<IDisposable> provide(IQuickPick *picker, const CancellationToken &token,
+                                         const IQuickAccessProviderRunOptions &options) override
     {
-        return m_provider ? m_provider(query) : QList<CommandPalette::Item>();
+        if (m_provider)
+            return m_provider(picker, token, options);
+        return nextpilot::plotscope::base::toDisposable([] {});
     }
 
 private:
     QString m_prefix;
     QString m_placeholder;
-    std::function<QList<CommandPalette::Item>(const QString &)> m_provider;
+    QuickAccessProvideFn m_provider;
 };
 
 // 对位基准 quickAccess.ts:182 IQuickAccessProviderDescriptor。

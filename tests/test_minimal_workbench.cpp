@@ -1,3 +1,5 @@
+#include "platform/quickinput/browser/quickInput.h"
+#include "platform/quickinput/browser/quickInputController.h"
 // minimal 工作台基线：零业务扩展下壳服务、设置入口与真实 settings 落盘/恢复。
 #include "platform/storage/common/storage.h"
 #include "workbench.h"
@@ -433,42 +435,42 @@ TEST_CASE("test minimal workbench")
             CHECK(commands::commandsRegistry().getCommandPresentation(QString::fromLatin1(id)) != nullptr);
         }
 
-        // 命令面板：Ctrl+Shift+P 预填 ">" 进入命令 provider。
-        window->showCommandPalette();
-        auto *palette = window->commandPalette();
-        CHECK(palette != nullptr);
-        CHECK(palette->mode() == QStringLiteral("commands"));
-        CHECK(palette->query().startsWith(QStringLiteral(">")));
-        // setQuery 只改搜索词、保留当前前缀：仍是命令模式，能命中 openSettings。
-        palette->setQuery(QStringLiteral("打开设置"));
-        CHECK(palette->query().startsWith(QStringLiteral(">")));
-        CHECK(palette->visibleIds().contains(QStringLiteral("workbench.action.openSettings")));
-        // 首项与其余条目同一套格式——类别前缀只由面板拼「类别: 标题」（对位基准
-        // commandsQuickAccess.ts getGlobalCommandPicks() 的 commandWithCategory），
-        // 命令自身不许再带「首选项：」这类前缀；列表也不再顶一行表头。
-        auto *rows = palette->findChild<QTreeWidget *>(QStringLiteral("commandPalette.list"));
-        CHECK(rows != nullptr);
-        CHECK(rows->header()->isHidden());
-        CHECK(rows->topLevelItemCount() > 0);
-        CHECK(rows->topLevelItem(0)->text(0) == QStringLiteral("首选项: 打开设置"));
-        CHECK(palette->activateCurrent());
-        CHECK(window->editorPart()->widgets().size() == 1);
-        CHECK(qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first()) != nullptr);
-
-        // Ctrl+P 走 default provider（快速切换），删掉前缀回退 default。
+        // 快速访问：provider 直测（对位基准 quickAccess 的测试都直接对 provider + QuickPick 断言，
+        // 不经壳的面板控件；面板控件已按基准删除）。命令候选来自 MenuId.CommandPalette 贡献点。
+        window->showCommandPalette(); // 壳入口仍可调（组合根按命令触发 quickAccess.show）
         window->showQuickSwitch();
-        CHECK(palette->mode() == QStringLiteral("quick"));
-        CHECK(!palette->query().startsWith(QStringLiteral(">")));
-
-        // ":" 进入行号模式；无文本编辑器活动时不应崩、列表可为空。
-        window->showCommandPalette();
-        CHECK(palette->mode() == QStringLiteral("commands"));
-        // 直接把输入改成 ":" 触发前缀切换（setQuery 会保留 ">" 前缀，这里用控件原值）。
-        auto *input = palette->findChild<QLineEdit *>(QStringLiteral("commandPalette.input"));
-        CHECK(input != nullptr);
-        input->setText(QStringLiteral(":"));
-        CHECK(palette->mode() == QStringLiteral("goto"));
-        palette->closePalette();
+        auto *quickInputController = new nextpilot::plotscope::quickinput::QuickInputController(nullptr);
+        const auto visibleIds = [](nextpilot::plotscope::quickinput::QuickPick *picker) {
+            QStringList ids;
+            for (const auto &entry : picker->visibleItems())
+                if (const auto *item = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&entry))
+                    ids << item->id;
+            return ids;
+        };
+        {
+            // ">" 命令 provider（对位基准 CommandsQuickAccessProvider）。
+            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral(">"));
+            REQUIRE(descriptor != nullptr);
+            REQUIRE(descriptor->ctor != nullptr);
+            auto provider = descriptor->ctor();
+            nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
+            auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                            IQuickAccessProviderRunOptions{});
+            picker.setValue(QStringLiteral(">打开设置"));
+            const QStringList ids = visibleIds(&picker);
+            CHECK(ids.contains(QStringLiteral("workbench.action.openSettings")));
+            // 候选 label 由 getCommandLabel 拼「类别: 标题」（对位基准 commandWithCategory）。
+            bool labelled = false;
+            for (const auto &entry : picker.visibleItems())
+                if (const auto *item = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&entry))
+                    if (item->label == QStringLiteral("首选项: 打开设置"))
+                        labelled = true;
+            CHECK(labelled);
+            // accept 即执行命令（基准 provider 在 picker.onDidAccept 里 executeCommand）。
+            picker.accept();
+            CHECK(window->editorPart()->widgets().size() == 1);
+            CHECK(qobject_cast<settings::SettingsEditorWidget *>(window->editorPart()->widgets().first()) != nullptr);
+        }
 
         // 把带符号的 Scintilla 编辑器放进中央区（生产实际夹具），
         // 验证 @ 符号 / : 跳转 / % 文件搜索在「Scintilla 唯一编辑器」下真正可用；
@@ -488,62 +490,78 @@ TEST_CASE("test minimal workbench")
         CHECK(window->editorPart()->currentIndex() >= 0);
         CHECK(window->editorPart()->getActiveCodeEditor() == codeEditor);
 
-        // ":" 行号真实跳转：:42 回车后光标落到第 42 行（Scintilla 0-based SCI_GETCURRENTPOS 行=41）。
-        window->showQuickSwitch();
-        input->setText(QStringLiteral(":42"));
-        CHECK(palette->mode() == QStringLiteral("goto"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.42")));
-        CHECK(palette->activateCurrent());
-        CHECK(codeEditor->currentLine() == 42);
-        // 非法行号不崩、无候选。
-        input->setText(QStringLiteral(":abc"));
-        CHECK(palette->mode() == QStringLiteral("goto"));
-        CHECK(palette->visibleCount() == 0);
-        input->setText(QStringLiteral(":99999"));
-        CHECK(palette->visibleCount() == 0);
+        {
+            // ":" 行号 provider：候选 id 编码「行列」，accept 后光标落到该位置。
+            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral(":"));
+            REQUIRE(descriptor != nullptr);
+            auto provider = descriptor->ctor();
+            nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
+            auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                            IQuickAccessProviderRunOptions{});
+            picker.setValue(QStringLiteral(":42"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.42,1")));
+            picker.accept();
+            CHECK(codeEditor->currentLine() == 42);
+            // 非法行号不崩、无候选。
+            picker.setValue(QStringLiteral(":abc"));
+            CHECK(visibleIds(&picker).isEmpty());
+            picker.setValue(QStringLiteral(":99999"));
+            CHECK(visibleIds(&picker).isEmpty());
 
-        // 行列双值：对位 GotoLineQuickAccessProvider.parsePosition 的 `line,col` /
-        // `line:col` / `line#col` 三种分隔符（gotoLineQuickAccess.ts:201）。
-        input->setText(QStringLiteral(":5:3"));
-        CHECK(palette->mode() == QStringLiteral("goto"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.5")));
-        CHECK(palette->activateCurrent());
-        CHECK(codeEditor->currentLine() == 5);
-        input->setText(QStringLiteral(":7#2"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.7")));
-        input->setText(QStringLiteral(":9,4"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.9")));
+            // 行列双值：对位 GotoLineQuickAccessProvider.parsePosition 的 `line,col` /
+            // `line:col` / `line#col` 三种分隔符（gotoLineQuickAccess.ts:201）。
+            picker.setValue(QStringLiteral(":5:3"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.5,3")));
+            picker.accept();
+            CHECK(codeEditor->currentLine() == 5);
+            picker.setValue(QStringLiteral(":7#2"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.7,2")));
+            picker.setValue(QStringLiteral(":9,4"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.9,4")));
 
-        // 负行号从末行倒推（夹具补到 50 个换行 = 51 行）。
-        input->setText(QStringLiteral(":-1"));
-        CHECK(palette->visibleCount() == 1);
-        CHECK(palette->activateCurrent());
-        CHECK(codeEditor->currentLine() == 51);
+            // 负行号从末行倒推（夹具补到 50 个换行 = 51 行）。
+            picker.setValue(QStringLiteral(":-1"));
+            CHECK(visibleIds(&picker).size() == 1);
+            picker.accept();
+            CHECK(codeEditor->currentLine() == 51);
 
-        // "::offset" 字符偏移模式（对位基准 GO_TO_OFFSET_PREFIX）：0 → 第 1 行。
-        input->setText(QStringLiteral("::0"));
-        CHECK(palette->mode() == QStringLiteral("goto"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("goto.line.1")));
-        input->setText(QStringLiteral("::abc"));
-        CHECK(palette->visibleCount() == 0);
+            // "::offset" 字符偏移模式（对位基准 GO_TO_OFFSET_PREFIX）：0 → 第 1 行。
+            picker.setValue(QStringLiteral("::0"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("goto.line.1,1")));
+            picker.setValue(QStringLiteral("::abc"));
+            CHECK(visibleIds(&picker).isEmpty());
+        }
 
-        // "@" 符号：扫描出 class Config / int add，命中项跳到对应行（Scintilla 路径）。
-        input->setText(QStringLiteral("@Config"));
-        CHECK(palette->mode() == QStringLiteral("symbols"));
-        CHECK(palette->visibleIds().contains(QStringLiteral("symbol.4.Config")));
-        CHECK(palette->activateCurrent());
-        CHECK(codeEditor->currentLine() == 4); // 第 4 行
+        {
+            // "@" 符号 provider：扫描出 class Config / int add，命中项跳到对应行。
+            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral("@"));
+            REQUIRE(descriptor != nullptr);
+            auto provider = descriptor->ctor();
+            nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
+            auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                            IQuickAccessProviderRunOptions{});
+            picker.setValue(QStringLiteral("@Config"));
+            CHECK(visibleIds(&picker).contains(QStringLiteral("symbol.4,7")));
+            picker.accept();
+            CHECK(codeEditor->currentLine() == 4); // 第 4 行
+        }
 
-        // "%" 文件搜索：列出工作区文件（sample.cpp / settings.json）。
-        input->setText(QStringLiteral("%sample.cpp"));
-        CHECK(palette->mode() == QStringLiteral("files"));
-        bool sawFile = false;
-        for (const QString &id : palette->visibleIds())
-            if (id.startsWith(QStringLiteral("file.")) && id.contains(QStringLiteral("sample.cpp")))
-                sawFile = true;
-        CHECK(sawFile);
+        {
+            // "%" 文件 provider：列出工作区文件（sample.cpp / settings.json）。
+            const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral("%"));
+            REQUIRE(descriptor != nullptr);
+            auto provider = descriptor->ctor();
+            nextpilot::plotscope::quickinput::QuickPick picker(quickInputController, true);
+            auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                            IQuickAccessProviderRunOptions{});
+            picker.setValue(QStringLiteral("%sample.cpp"));
+            bool sawFile = false;
+            for (const QString &id : visibleIds(&picker))
+                if (id.startsWith(QStringLiteral("file|")) && id.contains(QStringLiteral("sample.cpp")))
+                    sawFile = true;
+            CHECK(sawFile);
+        }
 
-        palette->closePalette();
         window->close();
     }
 
@@ -726,27 +744,32 @@ TEST_CASE("U6: '#' 工作区符号 provider 扫描工作区并返回真实符号
     Workbench workbench(spec, QString(), dir.path() + QStringLiteral("/ext"));
     workbench.startup();
 
-    CommandPalette *palette = workbench.commandPalette();
-    REQUIRE(palette != nullptr);
-
     // 基准 SymbolsQuickAccessProvider.PREFIX = '#'（symbolsQuickAccess.ts:38）。
-    // 经公开面板接口验证：'#' 切到 symbols 模式（=已注册 provider），候选含真实符号。
-    palette->openWithPrefix(QStringLiteral("#"));
-    CHECK(palette->mode() == QStringLiteral("symbols"));
+    // 经 registry 取 provider 直测：'#' 已注册，候选含真实符号。
+    const auto *descriptor = QuickAccessRegistry::instance().getQuickAccessProvider(QStringLiteral("#"));
+    REQUIRE(descriptor != nullptr);
+    REQUIRE(descriptor->ctor != nullptr);
+    auto provider = descriptor->ctor();
+    nextpilot::plotscope::quickinput::QuickInputController controller(nullptr);
+    nextpilot::plotscope::quickinput::QuickPick picker(&controller, true);
+    auto handle = provider->provide(&picker, nextpilot::plotscope::foundation::cancellationTokenNone(),
+                                    IQuickAccessProviderRunOptions{});
+    picker.setValue(QStringLiteral("#"));
 
-    const QStringList ids = palette->visibleIds();
     bool hasClass = false;
     bool hasFunc = false;
-    for (const QString &id : ids)
+    for (const auto &entry : picker.visibleItems())
     {
-        if (id.startsWith(QStringLiteral("wsymbol.")) && id.contains(QStringLiteral("WidgetBase")))
+        const auto *item = std::get_if<nextpilot::plotscope::quickinput::IQuickPickItem>(&entry);
+        if (!item || !item->id.startsWith(QStringLiteral("wsymbol.")))
+            continue;
+        if (item->label.contains(QStringLiteral("WidgetBase")))
             hasClass = true;
-        if (id.startsWith(QStringLiteral("wsymbol.")) && id.contains(QStringLiteral("compute_value")))
+        if (item->label.contains(QStringLiteral("compute_value")))
             hasFunc = true;
     }
     CHECK(hasClass);
     CHECK(hasFunc);
-    palette->closePalette();
 }
 
 // 面包屑模型的取数：文件段来自编辑器资源，符号段按 breadcrumbs.* 取舍。基准这些取舍都是

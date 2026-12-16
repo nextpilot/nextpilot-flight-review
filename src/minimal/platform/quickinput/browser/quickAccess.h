@@ -1,12 +1,13 @@
 #pragma once
 
 // quickAccess.h —— 对位 VSCode src/vs/platform/quickinput/browser/quickAccess.ts 的
-// QuickAccessController：按 value 命中的前缀从 QuickAccessRegistry 取 provider，用 QuickPick
-// 呈现候选，accept 后执行候选项动作，hide 后释放 picker。调用方只认 IQuickAccessController 面
-// （基准 breadcrumbsControl.ts 的 quickInputService.quickAccess.show(prefix)）。
-// C++ 承载：基准 Promise 落成同步 pick()，provider 的 provide(query) 沿用本仓契约。
+// QuickAccessController：按输入值命中的前缀从 QuickAccessRegistry 取 provider，用
+// quickInputService.createQuickPick() 建 picker 交给 provider 填候选，accept 由 provider
+// 自己注册的派发完成。调用方只认 IQuickAccessController 面（基准 breadcrumbsControl.ts
+// 的 quickInputService.quickAccess.show(prefix)）。
 
-#include "platform/quickinput/browser/commandsQuickAccess.h"
+#include "base/common/cancellation.h"
+#include "base/common/lifecycle.h"
 #include "platform/quickinput/common/quickAccess.h"
 #include "platform/quickinput/common/quickInput.h"
 
@@ -28,14 +29,21 @@ public:
                                      const IQuickAccessOptions &options = IQuickAccessOptions{}) override;
 
 private:
-    // 基准 getOrInstantiateProvider：按前缀命中 descriptor，provider 首次命中时建立并缓存。
-    workbench::IQuickAccessProvider *providerFor(const QString &value);
+    // 对位基准 getProvider：输入值命中的前缀（空值/未命中落 default）。
+    QString prefixForValue(const QString &value, const IQuickAccessOptions &options) const;
+    // 对位基准 getOrInstantiateProvider：descriptor.ctor 建实例并缓存。
+    workbench::IQuickAccessProvider *providerForPrefix(const QString &prefix);
+    // 对位基准 updatePickerItems：provider 换人时重新 provide（同 provider 不重填）。
+    void provideInto(IQuickPick *picker, workbench::IQuickAccessProvider *provider,
+                     const IQuickAccessProviderRunOptions &runOptions);
+    void onValueChange(const QString &value);
 
     IQuickInputService *m_quickInputService;
     // prefix → provider（基准 mapProviderToDescriptor）：provider 由 descriptor.ctor 建立，控制器持有。
     std::vector<std::pair<QString, std::unique_ptr<workbench::IQuickAccessProvider>>> m_providers;
-    std::unique_ptr<IQuickPick> m_picker;           // 当前可见 picker（hide 后下次 show 重建）
-    QList<workbench::CommandPalette::Item> m_items; // 当前 picker 的候选，accept 按 id 索引取动作
+    std::unique_ptr<IQuickPick> m_picker;                    // 当前 picker（hide 后可复用）
+    std::unique_ptr<base::IDisposable> m_providerDisposable; // provider 的 provide 句柄
+    QString m_providedPrefix;                                // 已 provide 进当前 picker 的 provider 前缀
 };
 
 } // namespace nextpilot::plotscope::quickinput

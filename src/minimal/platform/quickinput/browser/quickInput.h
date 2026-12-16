@@ -37,12 +37,15 @@ public:
     void setTitle(const QString &title) override;
     void setHideInput(bool hide) override;
     void setButtons(const std::vector<IQuickInputButton> &buttons) override;
+    void setFilter(Filter filter) override;
+    void setSorter(Sorter sorter) override;
 
     // IQuickPick —— 属性读
     std::vector<QuickPickInput> items() const override { return m_items; }
     QString value() const override { return m_value; }
     QString placeholder() const override { return m_placeholder; }
     std::vector<IQuickPickItem> selectedItems() const override { return m_selectedItems; }
+    std::vector<IQuickPickItem> activeItems() const override { return m_activeItems; }
     bool canAcceptInBackground() const override { return m_canAcceptInBackground; }
     bool matchOnDescription() const override { return m_matchOnDescription; }
     bool useSeparators() const override { return m_useSeparators; }
@@ -50,6 +53,8 @@ public:
     QString title() const override { return m_title; }
     bool hideInput() const override { return m_hideInput; }
     std::vector<IQuickInputButton> buttons() const override { return m_buttons; }
+    Filter filter() const override { return m_filter; }
+    Sorter sorter() const override { return m_sorter; }
 
     // IQuickPick —— 事件
     foundation::Event<IQuickPickItem> onDidAccept() override { return m_onDidAccept.event(); }
@@ -87,6 +92,8 @@ public:
 private:
     void refreshController();
     void resetActiveIfNeeded();
+    // 可见且可选的项（指针指向 m_items，地址稳定）：filter/sorter 生效后仍按 m_items 回查。
+    std::vector<const IQuickPickItem *> visiblePickables() const;
 
     QuickInputController *m_controller;
     bool m_useSeparators = false;
@@ -96,11 +103,15 @@ private:
     QString m_placeholder;
     std::vector<IQuickPickItem> m_selectedItems;
     std::vector<IQuickPickItem> m_activeItems;
+    // 当前可见项（对位基准：QuickPick 内部持有 filter 产物，activeItems 从它取）。
+    mutable std::vector<QuickPickInput> m_visibleItems;
     bool m_canAcceptInBackground = false;
     bool m_matchOnDescription = false;
     QString m_title;
     bool m_hideInput = false;
     std::vector<IQuickInputButton> m_buttons;
+    Filter m_filter;
+    Sorter m_sorter;
 
     foundation::Emitter<IQuickPickItem> m_onDidAccept;
     foundation::Emitter<void> m_onDidHide;
