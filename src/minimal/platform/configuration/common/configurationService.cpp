@@ -206,6 +206,58 @@ bool ConfigurationService::saveToDisk(QString *err) const
     return true;
 }
 
+// 对位基准 ConfigurationEditing::write(path, value)：按点号 JSONPath 定位并写入键值。
+// 本仓无 IFileService/文本 Edit，直接读整文件 → 嵌套对象按 path 写入 → QSaveFile 原子覆写。
+namespace {
+// 递归合并：把 leaf 值写入 obj 中 path[0..] 指向的嵌套位置（对齐基准 setProperty）。
+void writeJsonPath(QJsonObject &obj, const QStringList &path, const QJsonValue &value)
+{
+    if (path.isEmpty())
+        return;
+    if (path.size() == 1)
+    {
+        obj.insert(path.first(), value);
+        return;
+    }
+    const QString head = path.first();
+    QJsonObject child = obj.value(head).toObject(); // 非对象时 toObject() 返回空对象
+    writeJsonPath(child, path.mid(1), value);
+    obj.insert(head, child);
+}
+} // namespace
+
+bool ConfigurationEditing::write(const QStringList &path, const QVariant &value)
+{
+    QJsonObject root;
+    QFile in(m_settingsPath);
+    if (in.open(QIODevice::ReadOnly))
+    {
+        const QJsonDocument doc = QJsonDocument::fromJson(in.readAll());
+        if (doc.isObject())
+            root = doc.object();
+        in.close();
+    }
+
+    // 空 path 表示整体替换为 value（基准同款语义）；否则按点号路径写入。
+    if (path.isEmpty())
+    {
+        const QJsonObject replacement = value.toJsonObject();
+        if (replacement.isEmpty() && !value.toString().isEmpty())
+            return false;
+        root = replacement;
+    }
+    else
+    {
+        writeJsonPath(root, path, QJsonValue::fromVariant(value));
+    }
+
+    QSaveFile out(m_settingsPath);
+    if (!out.open(QIODevice::WriteOnly))
+        return false;
+    out.write(QJsonDocument(root).toJson());
+    return out.commit();
+}
+
 } // namespace nextpilot::plotscope::configuration
 
 // === workbench::settings::ConfigurationService 实现（第三节 #9 移来）===

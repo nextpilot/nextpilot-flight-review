@@ -16,6 +16,8 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <utility>
 
 namespace nextpilot::plotscope::configuration {
 
@@ -118,6 +120,104 @@ struct ConfigurationInspect
     ConfigurationLayer document;  // ConfigurationTarget::WorkspaceFolder
     QJsonValue defaultValue;      // 声明默认值（未声明 = Undefined）
     QJsonValue value;             // 对位基准 IConfigurationValue.value（合并结果）
+};
+
+// === 对位基准 configuration.ts 的数据契约（一比一补齐，部分当前无使用者，供后续消费）===
+
+// 对位基准 isConfigurationOverrides(obj: unknown)（configuration.ts:16）类型守卫。
+// C++ 无 unknown，以 QVariant 承载；overrideIdentifier 为串、resource 为 URI（本仓 QString 路径）。
+inline bool isConfigurationOverrides(const QVariant &obj)
+{
+    if (!obj.canConvert<QVariantMap>())
+        return false;
+    const QVariantMap candidate = obj.toMap();
+    const auto oid = candidate.constFind(QStringLiteral("overrideIdentifier"));
+    if (oid != candidate.constEnd() && !oid->canConvert<QString>())
+        return false;
+    const auto res = candidate.constFind(QStringLiteral("resource"));
+    return res == candidate.constEnd() || res->canConvert<QString>();
+}
+
+// 对位基准 configuration.ts:25 IConfigurationOverrides。
+// optional 字段用 std::optional 承载基准 `?: string | null`（resource: URI → QString 路径）。
+struct IConfigurationOverrides
+{
+    std::optional<QString> overrideIdentifier;
+    std::optional<QString> resource;
+};
+
+// 对位基准 isConfigurationUpdateOverrides(obj)（configuration.ts:28）类型守卫。
+inline bool isConfigurationUpdateOverrides(const QVariant &obj)
+{
+    if (!obj.canConvert<QVariantMap>())
+        return false;
+    const QVariantMap candidate = obj.toMap();
+    // 基准要求不会出现单数 overrideIdentifier，只认复数 overrideIdentifiers 数组。
+    if (candidate.contains(QStringLiteral("overrideIdentifier")))
+        return false;
+    const auto oids = candidate.constFind(QStringLiteral("overrideIdentifiers"));
+    if (oids != candidate.constEnd() && !oids->canConvert<QStringList>())
+        return false;
+    const auto res = candidate.constFind(QStringLiteral("resource"));
+    return res == candidate.constEnd() || res->canConvert<QString>();
+}
+
+// 对位基准 configuration.ts:39 IConfigurationUpdateOverrides
+// （Omit<IConfigurationOverrides,'overrideIdentifier'> & { overrideIdentifiers?: string[]|null }）。
+// TS 的 Omit 映射类型在 C++ 直接落成独立具名结构（去掉 overrideIdentifier，加复数 identifiers）。
+struct IConfigurationUpdateOverrides
+{
+    std::optional<QString> resource;
+    std::optional<QStringList> overrideIdentifiers;
+};
+
+// 对位基准 configuration.ts:142 IConfigurationUpdateOptions。
+struct IConfigurationUpdateOptions
+{
+    bool donotNotifyError = false;          // 基准默认 false
+    std::optional<QString> handleDirtyFile; // 'save' | 'revert'，C++ 以串承载联合字面量
+};
+
+// 对位基准 configuration.ts:217 IOverrides。
+// contents: IStringDictionary<unknown> → QJsonObject。
+struct IOverrides
+{
+    QStringList keys;
+    QJsonObject contents;
+    QStringList identifiers;
+};
+
+// 对位基准 configuration.ts:210 IConfigurationModel。
+// contents/raw: IStringDictionary<unknown> → QJsonObject / QJsonValue（联合承载）。
+struct IConfigurationModel
+{
+    QJsonObject contents;
+    QStringList keys;
+    QList<IOverrides> overrides;
+    std::optional<QJsonValue> raw; // ReadonlyArray<IStringDictionary> | IStringDictionary
+};
+
+// 对位基准 configuration.ts:223 IConfigurationData。
+// UriComponents → QString（本仓 resource 统一以路径串承载）。
+struct IConfigurationData
+{
+    IConfigurationModel defaults;
+    IConfigurationModel policy;
+    IConfigurationModel application;
+    IConfigurationModel userLocal;
+    IConfigurationModel userRemote;
+    IConfigurationModel workspace;
+    QList<std::pair<QString, IConfigurationModel>> folders;
+};
+
+// 对位基准 configuration.ts:233 IConfigurationCompareResult。
+// overrides: [string, string[]][] → QList<std::pair<QString, QStringList>>。
+struct IConfigurationCompareResult
+{
+    QStringList added;
+    QStringList removed;
+    QStringList updated;
+    QList<std::pair<QString, QStringList>> overrides;
 };
 
 // 对位基准 configuration.ts:153-210 IConfigurationService。

@@ -102,7 +102,6 @@ class = [
     "CliArgs",
     "CliCommand",
     "CliCommandsRegistry",
-    "ClipboardService",
     "CodeLensCommand",
     "CodeLensProviderRegistry",
     "CommandPalette",
