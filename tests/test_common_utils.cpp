@@ -5,11 +5,13 @@
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口、
 // 相等比较器族与结构化 key、序列迭代工具。
+#include "base/common/cache.h"
 #include "base/common/collections.h"
 #include "base/common/console.h"
 #include "base/common/controlFlow.h"
 #include "base/common/envfile.h"
 #include "base/common/equals.h"
+#include "base/common/errorMessage.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/idGenerator.h"
@@ -46,6 +48,7 @@
 
 #include <doctest/doctest.h>
 
+#include <future>
 #include <optional>
 #include <stdexcept>
 #include <thread>
@@ -868,5 +871,116 @@ TEST_SUITE("common_utils")
         CHECK(fallback.first.size() == 2);
         CHECK(fallback.first.front().toString() == QStringLiteral("Unable to log remote console arguments"));
         CHECK_FALSE(fallback.second.has_value());
+    }
+
+    TEST_CASE("cache：identity / LRUCachedFunction / CachedFunction / WeakCachedFunction")
+    {
+        CHECK(identity(7) == 7);
+        CHECK(identity(QStringLiteral("x")) == QStringLiteral("x"));
+
+        int runs = 0;
+        LRUCachedFunction<int, int> lru([&runs](const int &arg) {
+            ++runs;
+            return arg * 2;
+        });
+        CHECK(lru.get(3) == 6);
+        CHECK(lru.get(3) == 6);
+        CHECK(runs == 1);
+        CHECK(lru.get(4) == 8);
+        CHECK(runs == 2);
+        CHECK(lru.get(3) == 6);
+        CHECK(runs == 3); // 只缓存最后一条键值
+
+        int cachedRuns = 0;
+        CachedFunction<int, int> cached([&cachedRuns](const int &arg) {
+            ++cachedRuns;
+            return arg + 1;
+        });
+        CHECK(cached.get(1) == 2);
+        CHECK(cached.get(1) == 2);
+        CHECK(cachedRuns == 1);
+        CHECK(cached.cachedValues().size() == 1);
+
+        int weakRuns = 0;
+        WeakCachedFunction<int, int> weak([&weakRuns](const int &arg) {
+            ++weakRuns;
+            return arg - 1;
+        });
+        CHECK(weak.get(5) == 4);
+        CHECK(weak.get(5) == 4);
+        CHECK(weakRuns == 1);
+
+        ICacheOptions<int> options{[](const int &arg) { return QVariant(arg % 2); }};
+        int keyedRuns = 0;
+        CachedFunction<int, int> keyed(options, [&keyedRuns](const int &arg) {
+            ++keyedRuns;
+            return arg * 10;
+        });
+        CHECK(keyed.get(1) == 10);
+        CHECK(keyed.get(3) == 10); // 同一缓存键
+        CHECK(keyedRuns == 1);
+    }
+
+    TEST_CASE("cache：Cache::get 复用同一 promise，dispose 后重新计算")
+    {
+        int starts = 0;
+        Cache<int> cache([&starts](const nextpilot::plotscope::foundation::CancellationToken &) {
+            ++starts;
+            std::promise<int> promise;
+            promise.set_value(42);
+            return promise.get_future().share();
+        });
+
+        auto first = cache.get();
+        auto second = cache.get();
+        CHECK(first.promise.get() == 42);
+        CHECK(second.promise.get() == 42);
+        CHECK(starts == 1);
+
+        first.dispose();
+        auto third = cache.get();
+        CHECK(third.promise.get() == 42);
+        CHECK(starts == 2);
+    }
+
+    TEST_CASE("errorMessage：字符串/数组/系统错误/堆栈 与带动作错误")
+    {
+        CHECK(toErrorMessage() ==
+              QStringLiteral("An unknown error occurred. Please consult the log for more details."));
+        CHECK(toErrorMessage(QJsonValue(QStringLiteral("boom"))) == QStringLiteral("boom"));
+        CHECK(toErrorMessage(QJsonValue(QJsonObject{{QStringLiteral("message"), QStringLiteral("m")}})) ==
+              QStringLiteral("m"));
+
+        const QJsonArray many{QStringLiteral("first"), QJsonValue(), QStringLiteral("second")};
+        CHECK(toErrorMessage(QJsonValue(many)) == QStringLiteral("first (2 errors in total)"));
+
+        const QJsonObject systemError{{QStringLiteral("code"), QStringLiteral("ENOENT")},
+                                      {QStringLiteral("errno"), -2},
+                                      {QStringLiteral("syscall"), QStringLiteral("open")},
+                                      {QStringLiteral("message"), QStringLiteral("no such file")}};
+        CHECK(toErrorMessage(QJsonValue(systemError)) == QStringLiteral("A system error occurred (no such file)"));
+
+        const QJsonObject uncError{{QStringLiteral("code"), QStringLiteral("ERR_UNC_HOST_NOT_ALLOWED")},
+                                   {QStringLiteral("message"), QStringLiteral("UNC blocked")}};
+        CHECK(toErrorMessage(QJsonValue(uncError)).startsWith(QStringLiteral("UNC blocked")));
+
+        const QJsonObject withStack{
+            {QStringLiteral("message"), QStringLiteral("bad")},
+            {QStringLiteral("stack"), QJsonArray{QStringLiteral("frame1"), QStringLiteral("frame2")}}};
+        CHECK(toErrorMessage(QJsonValue(withStack)) == QStringLiteral("bad"));
+        CHECK(toErrorMessage(QJsonValue(withStack), true) == QStringLiteral("bad: frame1\nframe2"));
+
+        const QJsonObject withDetail{
+            {QStringLiteral("detail"), QJsonObject{{QStringLiteral("error"), QJsonObject{{QStringLiteral("message"),
+                                                                                          QStringLiteral("inner")}}}}}};
+        CHECK(toErrorMessage(QJsonValue(withDetail)) == QStringLiteral("inner"));
+
+        const std::vector<IAction> actions{IAction{QStringLiteral("a"), QStringLiteral("A"), QStringLiteral("A")}};
+        const IErrorWithActions created = createErrorWithActions(QStringLiteral("failed"), actions);
+        CHECK(created.message == QStringLiteral("failed"));
+        CHECK(created.actions.size() == 1);
+        CHECK(isErrorWithActions(
+            QJsonObject{{QStringLiteral("message"), QStringLiteral("x")}, {QStringLiteral("actions"), QJsonArray{}}}));
+        CHECK_FALSE(isErrorWithActions(QJsonObject{{QStringLiteral("message"), QStringLiteral("x")}}));
     }
 }

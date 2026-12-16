@@ -37,7 +37,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 # range / lazy / numbers 的成员面单测（纯 Qt Core，无 DOM 依赖）。
 add_executable(ps_test_common_utils test_common_utils.cpp)
 target_include_directories(ps_test_common_utils PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_test_common_utils PRIVATE ps_test_main Qt6::Core)
+target_link_libraries(ps_test_common_utils PRIVATE ps_test_main Qt6::Core Qt6::Gui)
 set_target_properties(ps_test_common_utils PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_common_utils TEST_PREFIX "common_utils." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
