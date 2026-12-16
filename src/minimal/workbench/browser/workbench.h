@@ -10,6 +10,7 @@
 
 #include "platform/quickinput/common/quickInput.h"
 #include "platform/quickinput/common/quickAccess.h"
+#include "platform/quickinput/browser/pickerQuickAccess.h"
 #include "platform/configuration/common/configuration.h"
 #include "log/common/logService.h"
 #include "workbench/services/output/common/output.h"
@@ -356,29 +357,28 @@ private:
     void updateEditorMultiTabContext();
     void updateCommandContext();
     std::vector<quickinput::IQuickPickItem> buildCommandItems();
-    std::vector<quickinput::IQuickPickItem> buildQuickItems() const;
+    // 各快速访问 provider 的候选：对位基准 _getPicks 的返回面（项 + 行为一起给），
+    // 候选的 accept 在构造处直接绑定落位动作，不靠 id 字符串二次分派。
+    quickinput::Picks buildQuickItems();
     // ":" 行号 provider：解析 query 行号，命中范围则生成单个跳转项。
     // 只产单个候选而非按 blockCount 全量枚举，避免大文件下候选集与 UI 重建爆炸。
-    std::vector<quickinput::IQuickPickItem> buildLineItems(const QString &query) const;
+    quickinput::Picks buildLineItems(const QString &query);
     // "@" 符号 provider：扫描活动文本编辑器的文档，抽取类/函数/枚举等声明行，
-    // 命中项的 action 调 revealLineInCenter（对位 VSCode Go to Symbol in Editor）。
-    std::vector<quickinput::IQuickPickItem> buildSymbolItems(const QString &query) const;
+    // 命中项的 accept 调 revealPosition（对位 VSCode Go to Symbol in Editor）。
+    quickinput::Picks buildSymbolItems(const QString &query);
     // "#" 工作区符号 provider（对位 VSCode SymbolsQuickAccessProvider，prefix '#'）：
     // 遍历工作区文件，经 OutlineModelService + 语言层符号 provider 取符号，
-    // 候选 action 打开文件并 reveal 到符号行。与 "@"（活动编辑器符号）语义不同。
-    std::vector<quickinput::IQuickPickItem> buildWorkspaceSymbolItems(const QString &query) const;
+    // 候选 accept 打开文件并 reveal 到符号行。与 "@"（活动编辑器符号）语义不同。
+    quickinput::Picks buildWorkspaceSymbolItems(const QString &query);
     // "%" 文件搜索 provider：遍历 workspaceFolder，按文件名/相对路径做候选，
-    // 命中项的 action 复用 file-explorer 的打开链路（editorService）。
-    std::vector<quickinput::IQuickPickItem> buildFileItems(const QString &query) const;
+    // 候选 accept 复用 file-explorer 的打开链路（editorService）。
+    quickinput::Picks buildFileItems(const QString &query);
     // 按文件路径打开到编辑器（对位 VSCode IFileService.resolve + editorService.openEditor）：
     // 先 editorViewTypeFor 选承载视图，再 openEditor；Ctrl+O 文件对话框与 "%" 文件搜索共用。
     void openEditorForPath(const QString &path);
     // "?" 全文搜索 provider（对位 VSCode workbench.action.findInFiles / textSearch）：
     // 经 ISearchService.textSearch 在工作区逐行匹配，结果带行号跳到命中处。
-    std::vector<quickinput::IQuickPickItem> buildTextSearchItems(const QString &query) const;
-    // 候选被接受时的落位：基准各 provider 自带 accept 派发（item 是基准泛型下的子类型），
-    // 本仓 IQuickPickItem 非泛型，payload 编码进 id，由本函数按 id 前缀分派（语言差异）。
-    bool activateQuickAccessItem(const quickinput::IQuickPickItem &item);
+    quickinput::Picks buildTextSearchItems(const QString &query);
     void applyKeybindingConfig();
     void saveKeybindingConfig();
 

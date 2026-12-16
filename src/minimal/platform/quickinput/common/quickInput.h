@@ -33,6 +33,17 @@ struct IQuickInputButton
     bool alwaysVisible = false;
 };
 
+// 对位基准 TriggerAction（browser/pickerQuickAccess.ts:26）：项内按钮触发后的落位动作。
+// 基准声明在 browser 侧、经 IQuickPick<T> 泛型被项的子类型引用；本仓 IQuickPickItem 非泛型
+// （见下 accept/trigger 注释），枚举前移到 common 供基础项引用（语言差异，成员与取值照基准）。
+enum class TriggerAction
+{
+    NO_ACTION,      // Do nothing after the button was clicked.
+    CLOSE_PICKER,   // Close the picker.
+    REFRESH_PICKER, // Update the results of the picker.
+    REMOVE_ITEM     // Remove the item from the picker.
+};
+
 // 对位基准 IQuickItem（quickInput.ts:35）+ IQuickPickItem（quickInput.ts:72）。
 struct IQuickPickItem
 {
@@ -47,6 +58,12 @@ struct IQuickPickItem
     bool picked = false;     // IQuickPickItem.picked，基准 92
     bool alwaysShow = false; // IQuickPickItem.alwaysShow，基准 96
     bool pickable = true;    // IQuickPickItem.pickable，基准 100
+    // 对位基准 IPickerQuickAccessItem.accept / trigger（browser/pickerQuickAccess.ts:44/57）：
+    // 基准靠 IQuickPick<T extends IQuickPickItem> 泛型保住项的子类型字段，本仓 IQuickPickItem
+    // 非泛型、setItems 与 onDidTriggerItemButton 只承载基础项类型，行为只能挂在基础项上，
+    // 否则赋值进 QuickPickInput 时丢字段（语言差异，字段名与语义照基准）。
+    std::function<void()> accept;
+    std::function<TriggerAction(int buttonIndex)> trigger;
 };
 
 // 对位基准 IQuickPickSeparator（quickInput.ts:106）：useSeparators 时的分隔项。
@@ -99,12 +116,18 @@ public:
     virtual void setCanAcceptInBackground(bool can) = 0;
     virtual void setMatchOnDescription(bool on) = 0;
     virtual void setUseSeparators(bool on) = 0;
-    // 对位基准 QuickPick.filter / QuickPick.sorter（quickInput.ts:346/352）：过滤与排序由
-    // provider 注入（命令面板用模糊打分），QuickPick 只负责渲染与键盘。
-    using Filter = std::function<std::vector<QuickPickInput>(const QString &value)>;
-    using Sorter = std::function<std::vector<QuickPickInput>(const std::vector<QuickPickInput> &items)>;
-    virtual void setFilter(Filter filter) = 0;
-    virtual void setSorter(Sorter sorter) = 0;
+    // 对位基准 QuickPick.filterValue（quickInput.ts:530）：把输入值改造后再用于过滤
+    // （自出候选的 provider 用它剥掉自己的前缀），默认恒等。
+    virtual void setFilterValue(std::function<QString(const QString &value)> filterValue) = 0;
+    virtual std::function<QString(const QString &value)> filterValue() const = 0;
+    // 对位基准 matchOnLabel / matchOnDetail / sortByLabel（quickInput.ts:695/683/712）：
+    // 默认 label 参与匹配、按 label 排序；自出候选的 provider 会把三者一并关掉。
+    virtual void setMatchOnLabel(bool on) = 0;
+    virtual bool matchOnLabel() const = 0;
+    virtual void setMatchOnDetail(bool on) = 0;
+    virtual bool matchOnDetail() const = 0;
+    virtual void setSortByLabel(bool on) = 0;
+    virtual bool sortByLabel() const = 0;
     // 对位基准 QuickPick.title（quickInput.ts:200）：QuickPick 面板标题行，空串不显示。
     virtual void setTitle(const QString &title) = 0;
     // 对位基准 QuickPick.hideInput（quickInput.ts:855）：隐藏输入框——Customize Layout
@@ -124,8 +147,6 @@ public:
     virtual bool canAcceptInBackground() const = 0;
     virtual bool matchOnDescription() const = 0;
     virtual bool useSeparators() const = 0;
-    virtual Filter filter() const = 0;
-    virtual Sorter sorter() const = 0;
     virtual bool isVisible() const = 0;
     virtual QString title() const = 0;
     virtual bool hideInput() const = 0;

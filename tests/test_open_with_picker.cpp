@@ -58,10 +58,14 @@ public:
     void setCanAcceptInBackground(bool b) override { m_bg = b; }
     void setMatchOnDescription(bool b) override { m_match = b; }
     void setUseSeparators(bool b) override { m_sep = b; }
-    void setFilter(Filter) override {}
-    void setSorter(Sorter) override {}
-    Filter filter() const override { return {}; }
-    Sorter sorter() const override { return {}; }
+    void setFilterValue(std::function<QString(const QString &)> f) override { m_filterValue = std::move(f); }
+    std::function<QString(const QString &)> filterValue() const override { return m_filterValue; }
+    void setMatchOnLabel(bool b) override { m_matchOnLabel = b; }
+    bool matchOnLabel() const override { return m_matchOnLabel; }
+    void setMatchOnDetail(bool b) override { m_matchOnDetail = b; }
+    bool matchOnDetail() const override { return m_matchOnDetail; }
+    void setSortByLabel(bool b) override { m_sortByLabel = b; }
+    bool sortByLabel() const override { return m_sortByLabel; }
     void setTitle(const QString &) override {}
     void setHideInput(bool) override {}
     void setButtons(const std::vector<qi::IQuickInputButton> &) override {}
@@ -117,6 +121,10 @@ private:
     std::vector<qi::IQuickPickItem> m_selected;
     QString m_placeholder;
     QString m_value;
+    std::function<QString(const QString &)> m_filterValue = [](const QString &v) { return v; };
+    bool m_matchOnLabel = true;
+    bool m_matchOnDetail = false;
+    bool m_sortByLabel = true;
     bool m_bg = false;
     bool m_match = false;
     bool m_sep = false;

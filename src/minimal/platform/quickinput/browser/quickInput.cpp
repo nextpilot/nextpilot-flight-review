@@ -3,22 +3,22 @@
 #include "platform/quickinput/browser/quickInputController.h"
 
 #include <QRegularExpression>
+#include <algorithm>
 
 namespace nextpilot::plotscope::quickinput {
 
-bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool matchOnDescription)
+bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool matchOnLabel, bool matchOnDescription,
+                          bool matchOnDetail)
 {
     // 对位基准 QuickPick 默认过滤：大小写不敏感的包含匹配。
     // alwaysShow 项恒显示（基准 item.alwaysShow）。
     if (item.alwaysShow || value.isEmpty())
         return true;
-    if (item.label.contains(value, Qt::CaseInsensitive))
-        return true;
-    if (item.id.contains(value, Qt::CaseInsensitive)) // 基准 QuickPick 默认也匹配 item.id
+    if (matchOnLabel && item.label.contains(value, Qt::CaseInsensitive))
         return true;
     if (matchOnDescription && item.description.contains(value, Qt::CaseInsensitive))
         return true;
-    if (matchOnDescription && item.detail.contains(value, Qt::CaseInsensitive))
+    if (matchOnDetail && item.detail.contains(value, Qt::CaseInsensitive))
         return true;
     return false;
 }
@@ -136,15 +136,16 @@ void QuickPick::setButtons(const std::vector<IQuickInputButton> &buttons)
 
 std::vector<QuickPickInput> QuickPick::visibleItems() const
 {
-    // 对位基准 QuickPick.filter（quickInput.ts:346）：provider 注入过滤器时整权交给它
-    // （命令面板的模糊打分），QuickPick 只负责渲染与键盘。
-    if (m_filter)
-    {
-        std::vector<QuickPickInput> filtered = m_filter(m_value);
-        m_visibleItems = m_sorter ? m_sorter(filtered) : std::move(filtered);
-        return m_visibleItems;
-    }
+    // 对位基准 QuickPick.value setter → ui.list.filter(filterValue(value))：
+    // 过滤值先经 filterValue 改造（provider 用它剥掉自己的前缀），参与匹配的字段由
+    // matchOnLabel / matchOnDescription / matchOnDetail 决定，sortByLabel 决定段内排序。
+    const QString filterText = m_filterValue ? m_filterValue(m_value) : m_value;
+    // 对位基准 QuickPick.updateOptions：三个 matchOn* 全关时 list.filter 置空（不过滤），
+    // 列表原样显示 provider 给的候选——自出候选的 provider 关掉匹配就是为了让候选与顺序
+    // 完全由自己决定（pickerQuickAccess.ts:127）。
+    const bool filterEnabled = m_matchOnLabel || m_matchOnDescription || m_matchOnDetail;
     std::vector<QuickPickInput> result;
+    result.reserve(m_items.size());
     for (const auto &entry : m_items)
     {
         if (const auto *sep = std::get_if<IQuickPickSeparator>(&entry))
@@ -155,18 +156,33 @@ std::vector<QuickPickInput> QuickPick::visibleItems() const
             continue;
         }
         const auto &item = std::get<IQuickPickItem>(entry);
-        if (matchesQuickPickItem(item, m_value, m_matchOnDescription))
+        if (!filterEnabled ||
+            matchesQuickPickItem(item, filterText, m_matchOnLabel, m_matchOnDescription, m_matchOnDetail))
             result.push_back(entry);
     }
-    m_visibleItems = m_sorter ? m_sorter(result) : std::move(result);
+    if (m_sortByLabel)
+    {
+        // separator 是分组边界：只在相邻两个 separator 之间的连续项里按 label 排序。
+        auto begin = result.begin();
+        while (begin != result.end())
+        {
+            auto end = begin;
+            while (end != result.end() && std::holds_alternative<IQuickPickItem>(*end))
+                ++end;
+            std::stable_sort(begin, end, [](const QuickPickInput &lhs, const QuickPickInput &rhs) {
+                return std::get<IQuickPickItem>(lhs).label.localeAwareCompare(std::get<IQuickPickItem>(rhs).label) < 0;
+            });
+            begin = end == result.end() ? end : std::next(end);
+        }
+    }
+    m_visibleItems = std::move(result);
     return m_visibleItems;
 }
 
 std::vector<const IQuickPickItem *> QuickPick::visiblePickables() const
 {
-    // 可见项由 QuickPick 自己持有（对位基准：filtered 数组在 QuickPick 内部，
-    // activeItems 从中取）。provider 经 filter 动态产出的候选不在 m_items 里，
-    // 所以地址只能取自本缓存的元素。
+    // 可见项由 QuickPick 自己持有（对位基准：过滤产物在 QuickPick 内部，activeItems 从中取）。
+    // provider 经 items 给出的候选与过滤结果都在本缓存里，指针取自缓存元素。
     (void)visibleItems();
     std::vector<const IQuickPickItem *> out;
     for (const auto &entry : m_visibleItems)
@@ -176,17 +192,31 @@ std::vector<const IQuickPickItem *> QuickPick::visiblePickables() const
     return out;
 }
 
-void QuickPick::setFilter(Filter filter)
+void QuickPick::setMatchOnLabel(bool on)
 {
-    m_filter = std::move(filter);
+    m_matchOnLabel = on;
     m_activeItems.clear();
     resetActiveIfNeeded();
     refreshController();
 }
 
-void QuickPick::setSorter(Sorter sorter)
+void QuickPick::setMatchOnDetail(bool on)
 {
-    m_sorter = std::move(sorter);
+    m_matchOnDetail = on;
+    m_activeItems.clear();
+    resetActiveIfNeeded();
+    refreshController();
+}
+
+void QuickPick::setSortByLabel(bool on)
+{
+    m_sortByLabel = on;
+    refreshController();
+}
+
+void QuickPick::setFilterValue(std::function<QString(const QString &value)> filterValue)
+{
+    m_filterValue = std::move(filterValue);
     m_activeItems.clear();
     resetActiveIfNeeded();
     refreshController();

@@ -33,12 +33,14 @@ public:
     void setSelectedItems(const std::vector<IQuickPickItem> &items) override;
     void setCanAcceptInBackground(bool can) override;
     void setMatchOnDescription(bool on) override;
+    void setMatchOnLabel(bool on) override;
+    void setMatchOnDetail(bool on) override;
+    void setSortByLabel(bool on) override;
+    void setFilterValue(std::function<QString(const QString &value)> filterValue) override;
     void setUseSeparators(bool on) override;
     void setTitle(const QString &title) override;
     void setHideInput(bool hide) override;
     void setButtons(const std::vector<IQuickInputButton> &buttons) override;
-    void setFilter(Filter filter) override;
-    void setSorter(Sorter sorter) override;
 
     // IQuickPick —— 属性读
     std::vector<QuickPickInput> items() const override { return m_items; }
@@ -48,13 +50,15 @@ public:
     std::vector<IQuickPickItem> activeItems() const override { return m_activeItems; }
     bool canAcceptInBackground() const override { return m_canAcceptInBackground; }
     bool matchOnDescription() const override { return m_matchOnDescription; }
+    bool matchOnLabel() const override { return m_matchOnLabel; }
+    bool matchOnDetail() const override { return m_matchOnDetail; }
+    bool sortByLabel() const override { return m_sortByLabel; }
+    std::function<QString(const QString &value)> filterValue() const override { return m_filterValue; }
     bool useSeparators() const override { return m_useSeparators; }
     bool isVisible() const override;
     QString title() const override { return m_title; }
     bool hideInput() const override { return m_hideInput; }
     std::vector<IQuickInputButton> buttons() const override { return m_buttons; }
-    Filter filter() const override { return m_filter; }
-    Sorter sorter() const override { return m_sorter; }
 
     // IQuickPick —— 事件
     foundation::Event<IQuickPickItem> onDidAccept() override { return m_onDidAccept.event(); }
@@ -73,8 +77,8 @@ public:
     void dispose() override;
 
     // --- controller 回调（由 QuickInputController 调用，非契约面）---
-    // 按当前 value 过滤后的可见项（大小写不敏感；matchOnDescription 时连 description 一起匹配；
-    // alwaysShow 项恒显示；separator 恒显示）。
+    // 按 filterValue(value) 过滤后的可见项（matchOnLabel / matchOnDescription / matchOnDetail
+    // 决定参与匹配的字段；alwaysShow 项恒显示；separator 恒显示；sortByLabel 时按 label 升序）。
     std::vector<QuickPickInput> visibleItems() const;
     // 键盘：活动项上下移动（跳过 separator / pickable=false），返回新的活动项。
     const IQuickPickItem *moveActive(int delta);
@@ -92,7 +96,7 @@ public:
 private:
     void refreshController();
     void resetActiveIfNeeded();
-    // 可见且可选的项（指针指向 m_items，地址稳定）：filter/sorter 生效后仍按 m_items 回查。
+    // 可见且可选的项（指针指向 m_visibleItems 的元素，地址在下次 visibleItems() 前稳定）。
     std::vector<const IQuickPickItem *> visiblePickables() const;
 
     QuickInputController *m_controller;
@@ -103,15 +107,18 @@ private:
     QString m_placeholder;
     std::vector<IQuickPickItem> m_selectedItems;
     std::vector<IQuickPickItem> m_activeItems;
-    // 当前可见项（对位基准：QuickPick 内部持有 filter 产物，activeItems 从它取）。
+    // 当前可见项（对位基准：QuickPick 内部持有过滤产物，activeItems 从它取）。
     mutable std::vector<QuickPickInput> m_visibleItems;
     bool m_canAcceptInBackground = false;
     bool m_matchOnDescription = false;
+    bool m_matchOnLabel = true;
+    bool m_matchOnDetail = false;
+    bool m_sortByLabel = true;
     QString m_title;
     bool m_hideInput = false;
     std::vector<IQuickInputButton> m_buttons;
-    Filter m_filter;
-    Sorter m_sorter;
+    // 对位基准 filterValue（默认恒等；provider 用来剥掉自己的前缀）。
+    std::function<QString(const QString &value)> m_filterValue = [](const QString &value) { return value; };
 
     foundation::Emitter<IQuickPickItem> m_onDidAccept;
     foundation::Emitter<void> m_onDidHide;
@@ -121,8 +128,9 @@ private:
     foundation::Emitter<IQuickInputButton> m_onDidTriggerButton;
 };
 
-// 大小写不敏感的过滤谓词（可独立单测）：对位基准 QuickPick 的默认 filterValue。
-// matchOnDescription=true 时 description 也参与匹配。
-bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool matchOnDescription);
+// 大小写不敏感的过滤谓词（可独立单测）：对位基准 QuickPick 的默认过滤。
+// matchOnLabel / matchOnDescription / matchOnDetail 决定参与匹配的字段（基准同名字段）。
+bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool matchOnLabel, bool matchOnDescription,
+                          bool matchOnDetail);
 
 } // namespace nextpilot::plotscope::quickinput

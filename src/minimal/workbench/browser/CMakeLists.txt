@@ -204,6 +204,12 @@ add_library(ps_workbench_browser OBJECT
     # QuickAccessController（对位 quickAccess.ts）：IQuickInputService.quickAccess 的调度面。
     ../../platform/quickinput/browser/quickAccess.cpp
     ../../platform/quickinput/browser/quickAccess.h
+    # 自出候选的 provider 基类（对位 platform/quickinput/browser/pickerQuickAccess.ts）。
+    ../../platform/quickinput/browser/pickerQuickAccess.cpp
+    ../../platform/quickinput/browser/pickerQuickAccess.h
+    # 命令候选基类（对位 platform/quickinput/browser/commandsQuickAccess.ts）。
+    ../../platform/quickinput/browser/commandsQuickAccess.cpp
+    ../../platform/quickinput/browser/commandsQuickAccess.h
     # 命令候选来源（对位 workbench/contrib/quickaccess/browser/commandsQuickAccess.ts）。
     ../contrib/quickaccess/browser/commandsQuickAccess.cpp
     ../contrib/quickaccess/browser/commandsQuickAccess.h

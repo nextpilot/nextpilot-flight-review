@@ -64,10 +64,10 @@ TEST_CASE("quickinput.filtersItems: 大小写不敏感 + matchOnDescription")
     (void)app();
     // 过滤谓词可独立验证（对位基准 QuickPick 默认 filterValue）。
     const IQuickPickItem data = makeItem(QStringLiteral("data"), QStringLiteral("数据文件"), QStringLiteral("csv"));
-    CHECK(matchesQuickPickItem(data, QStringLiteral("dat"), false));
-    CHECK(matchesQuickPickItem(data, QStringLiteral("DAT"), false));
-    CHECK_FALSE(matchesQuickPickItem(data, QStringLiteral("csv"), false)); // 默认不匹配 description
-    CHECK(matchesQuickPickItem(data, QStringLiteral("csv"), true));        // 开启后匹配
+    CHECK(matchesQuickPickItem(data, QStringLiteral("dat"), true, false, false));
+    CHECK(matchesQuickPickItem(data, QStringLiteral("DAT"), true, false, false));
+    CHECK_FALSE(matchesQuickPickItem(data, QStringLiteral("csv"), true, false, false)); // 默认不匹配 description
+    CHECK(matchesQuickPickItem(data, QStringLiteral("csv"), true, true, false));        // 开启后匹配
 
     // 端到端：setItems + setValue 后 visibleItems 反映过滤结果（用具体 QuickPick 测实现细节）。
     QuickInputController controller;

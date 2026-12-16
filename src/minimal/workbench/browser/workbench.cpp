@@ -234,30 +234,32 @@ public:
     }
 };
 
-// 逐项模糊打分并按分数降序返回命中项：对位基准各 quickAccess provider 的 `_getPicks`
-// （filter 归 provider，取候选与过滤排序都在 provider 这一层完成）。空查询串原样返回。
-std::vector<quickinput::IQuickPickItem> filterPickItemsByQuery(std::vector<quickinput::IQuickPickItem> items,
-                                                               const QString &query)
+// 逐项模糊打分并按分数降序重排：对位基准各 quickAccess provider 在 `_getPicks` 内自己做的
+// 过滤与排序（基类已关掉 picker 自带匹配排序，候选顺序由 provider 定）。空查询串原样保留。
+void filterPicksByQuery(quickinput::Picks &picks, const QString &query)
 {
     if (query.isEmpty())
-        return items;
+        return;
     const QString queryLower = query.toLower();
-    std::vector<std::pair<int, quickinput::IQuickPickItem>> scored;
-    scored.reserve(items.size());
-    for (auto &item : items)
+    std::vector<std::pair<int, quickinput::PickerPick>> scored;
+    scored.reserve(picks.size());
+    for (auto &entry : picks)
     {
-        const QString haystack = QStringLiteral("%1 %2 %3").arg(item.label, item.description, item.detail);
-        const int score = base::scoreFuzzy(haystack, query, queryLower, true);
+        int score = 0;
+        if (const auto *item = std::get_if<quickinput::IQuickPickItem>(&entry))
+        {
+            const QString haystack = QStringLiteral("%1 %2 %3").arg(item->label, item->description, item->detail);
+            score = base::scoreFuzzy(haystack, query, queryLower, true);
+        }
         if (score > 0)
-            scored.emplace_back(score, std::move(item));
+            scored.emplace_back(score, std::move(entry));
     }
     std::stable_sort(scored.begin(), scored.end(),
                      [](const auto &lhs, const auto &rhs) { return lhs.first > rhs.first; });
-    std::vector<quickinput::IQuickPickItem> out;
-    out.reserve(scored.size());
+    picks.clear();
+    picks.reserve(scored.size());
     for (auto &entry : scored)
-        out.push_back(std::move(entry.second));
-    return out;
+        picks.push_back(std::move(entry.second));
 }
 
 } // namespace
@@ -1556,55 +1558,26 @@ void Workbench::buildCommandLayer()
     // 几个前缀共用同一套 QuickPick 呈现。候选由 provider 在 provide() 里直接填 picker，
     // accept 也由 provider 注册在 picker 上——壳不再自持面板控件。
     // provider 的唯一注册来源是 QuickAccessRegistry（对位基准 Extensions.Quickaccess）。
-    const auto registerQuickAccess =
-        [this](const QString &prefix, const QString &placeholder,
-               std::function<std::vector<quickinput::IQuickPickItem>(const QString &)> provide) {
-            IQuickAccessProviderDescriptor descriptor;
-            descriptor.prefix = prefix;
-            descriptor.placeholder = placeholder;
-            descriptor.ctor = [this, prefix, placeholder, provide]() -> std::unique_ptr<IQuickAccessProvider> {
-                return std::make_unique<LambdaQuickAccessProvider>(
-                    prefix, placeholder,
-                    [this, prefix,
-                     provide](quickinput::IQuickPick *picker, const foundation::CancellationToken &,
-                              const IQuickAccessProviderRunOptions &options) -> std::unique_ptr<IDisposable> {
-                        auto store = std::make_unique<base::DisposableStore>();
-                        if (!picker)
-                            return store;
-                        // 对位基准 updatePickerItems：picker.value 仍含前缀，传给 provider 的是
-                        // 去掉前缀后的查询串（"@" / ":" / "%" 这类前缀不参与匹配）。
-                        const auto queryOf = [prefix](const QString &value) {
-                            return !prefix.isEmpty() && value.startsWith(prefix) ? value.mid(prefix.size()) : value;
-                        };
-                        // 对位基准 provide()：picker.items 给候选，filter 按输入值重新取候选。
-                        picker->setItems(quickinput::toQuickPickInputs(provide(queryOf(picker->value()))));
-                        picker->setFilter([provide, queryOf](const QString &value) {
-                            return quickinput::toQuickPickInputs(provide(queryOf(value)));
-                        });
-                        store->add(picker
-                                       ->onDidAccept()([this, picker, options](const quickinput::IQuickPickItem &item) {
-                                           if (!item.pickable)
-                                               return;
-                                           // 对位基准：本次打开专属的 handleAccept 优先，其次走工作台分派。
-                                           if (options.handleAccept)
-                                               options.handleAccept(item, false);
-                                           else
-                                               (void)activateQuickAccessItem(item);
-                                           picker->hide();
-                                       })
-                                       .release());
-                        return store;
-                    });
-            };
-            m_quickAccessRegistrations.push_back(
-                QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    const auto registerQuickAccess = [this](const QString &prefix, const QString &placeholder,
+                                            quickinput::PickerPicksFn getPicks) {
+        IQuickAccessProviderDescriptor descriptor;
+        descriptor.prefix = prefix;
+        descriptor.placeholder = placeholder;
+        descriptor.ctor = [prefix, placeholder, getPicks]() -> std::unique_ptr<IQuickAccessProvider> {
+            return std::make_unique<quickinput::LambdaPickerQuickAccessProvider>(prefix, placeholder, getPicks);
         };
+        m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
+    };
+    // 默认前缀（对位 AnythingQuickAccessProvider）：快速切换候选与工作区文件候选同面板，
+    // 过滤与排序由 provider 自己做（基类已关掉 picker 自带的匹配与排序）。
     registerQuickAccess(QString(), QStringLiteral("按文件名搜索工作区，或快速切换编辑器/面板…"),
-                        [this](const QString &query) {
-                            std::vector<quickinput::IQuickPickItem> items = buildQuickItems();
-                            for (auto &item : buildFileItems(query))
-                                items.push_back(std::move(item));
-                            return items;
+                        [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
+                            quickinput::Picks picks = buildQuickItems();
+                            quickinput::Picks files = buildFileItems(QString());
+                            picks.insert(picks.end(), std::make_move_iterator(files.begin()),
+                                         std::make_move_iterator(files.end()));
+                            filterPicksByQuery(picks, filter);
+                            return picks;
                         });
     // 命令 provider（对位基准 CommandsQuickAccessProvider）：候选取数与 accept 执行归该类，
     // 壳只把命令表 / 键位表 / 菜单贡献点交给它。
@@ -1617,19 +1590,22 @@ void Workbench::buildCommandLayer()
         };
         m_quickAccessRegistrations.push_back(QuickAccessRegistry::instance().registerQuickAccessProvider(descriptor));
     }
-    registerQuickAccess(QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
-                        [this](const QString &query) { return buildLineItems(query); });
-    registerQuickAccess(QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"), [this](const QString &query) {
-        return filterPickItemsByQuery(buildSymbolItems(query), query);
-    });
     registerQuickAccess(
-        QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
-        [this](const QString &query) { return filterPickItemsByQuery(buildWorkspaceSymbolItems(query), query); });
-    registerQuickAccess(QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
-                        [this](const QString &query) { return filterPickItemsByQuery(buildFileItems(query), query); });
-    registerQuickAccess(QStringLiteral("?"), QStringLiteral("输入文本全文搜索工作区"), [this](const QString &query) {
-        return filterPickItemsByQuery(buildTextSearchItems(query), query);
-    });
+        QStringLiteral(":"), QStringLiteral("输入行号，如 42"),
+        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildLineItems(filter); });
+    registerQuickAccess(
+        QStringLiteral("@"), QStringLiteral("输入符号名，如 setupUi"),
+        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildSymbolItems(filter); });
+    registerQuickAccess(QStringLiteral("#"), QStringLiteral("输入符号名，在工作区所有文件中搜索"),
+                        [this](const QString &filter, const IQuickAccessProviderRunOptions &) {
+                            return buildWorkspaceSymbolItems(filter);
+                        });
+    registerQuickAccess(
+        QStringLiteral("%"), QStringLiteral("输入文件名搜索工作区文件"),
+        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildFileItems(filter); });
+    registerQuickAccess(
+        QStringLiteral("?"), QStringLiteral("输入文本全文搜索工作区"),
+        [this](const QString &filter, const IQuickAccessProviderRunOptions &) { return buildTextSearchItems(filter); });
 
     // 对位基准 SearchService 内建 file provider 登记：由工作台（对应 search contribution）
     // 经 registerSearchResultProvider 注册工作区 file scheme 的 file/text provider，
@@ -2735,20 +2711,24 @@ void Workbench::updateCommandContext()
     m_parts.statusbar->refreshVisibility();
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildQuickItems() const
+quickinput::Picks Workbench::buildQuickItems()
 {
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
 
     const QList<QWidget *> central = m_parts.editor->widgets();
     const QStringList centralTitles = m_parts.editor->titles();
     for (int i = 0; i < central.size(); ++i)
     {
-        quickinput::IQuickPickItem item;
-        item.id = QStringLiteral("quick.editor.%1").arg(i);
-        item.label = centralTitles.value(i, QStringLiteral("编辑器 %1").arg(i + 1));
-        item.description = QStringLiteral("编辑器");
-        item.detail = QStringLiteral("editor central %1").arg(i);
-        items.push_back(item);
+        quickinput::IQuickPickItem pick;
+        pick.id = QStringLiteral("quick.editor.%1").arg(i);
+        pick.label = centralTitles.value(i, QStringLiteral("编辑器 %1").arg(i + 1));
+        pick.description = QStringLiteral("编辑器");
+        pick.detail = QStringLiteral("editor central %1").arg(i);
+        pick.accept = [this, i]() {
+            if (m_parts.editor)
+                m_parts.editor->activateIndex(i);
+        };
+        picks.push_back(std::move(pick));
     }
 
     const struct
@@ -2768,44 +2748,54 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildQuickItems() const
         const QString regionKey = viewContainerLocationName(entry.location);
         for (int i = 0; i < count; ++i)
         {
-            quickinput::IQuickPickItem item;
-            item.id = QStringLiteral("quick.panel.%1.%2").arg(regionKey, QString::number(i));
-            item.label = titles.at(i);
+            quickinput::IQuickPickItem pick;
+            pick.id = QStringLiteral("quick.panel.%1.%2").arg(regionKey, QString::number(i));
+            pick.label = titles.at(i);
             // category 是 UTF-8 中文字面量（"左栏面板"等）：必须 fromUtf8。
             // fromLatin1 会逐字节当 ISO-8859-1 解释，中文变 å·¦æ... 乱码。
-            item.description = QString::fromUtf8(entry.category);
-            item.detail = regionKey;
-            items.push_back(item);
+            pick.description = QString::fromUtf8(entry.category);
+            pick.detail = regionKey;
+            const auto location = entry.location;
+            pick.accept = [this, location, i]() {
+                const QList<QWidget *> areaPanels = m_parts.panel->panelWidgets(location);
+                if (i >= 0 && i < areaPanels.size() && m_layout)
+                    m_layout->focusPanel(areaPanels.at(i));
+            };
+            picks.push_back(std::move(pick));
         }
     }
 
     for (const QString &activityId : m_parts.activitybar->activityIds())
     {
         const ActivityItem spec = m_parts.activitybar->activitySpec(activityId);
-        quickinput::IQuickPickItem item;
-        item.id = QStringLiteral("quick.activity.%1").arg(activityId);
-        item.label = spec.id.isEmpty() ? activityId : spec.label;
-        item.description = QStringLiteral("Activity");
-        item.detail = activityId;
-        items.push_back(item);
+        quickinput::IQuickPickItem pick;
+        pick.id = QStringLiteral("quick.activity.%1").arg(activityId);
+        pick.label = spec.id.isEmpty() ? activityId : spec.label;
+        pick.description = QStringLiteral("Activity");
+        pick.detail = activityId;
+        pick.accept = [this, activityId]() {
+            if (!activityId.isEmpty())
+                m_parts.activitybar->activate(activityId, ActivitybarPart::RibbonSync::Yes);
+        };
+        picks.push_back(std::move(pick));
     }
-    return items;
+    return picks;
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildLineItems(const QString &query) const
+quickinput::Picks Workbench::buildLineItems(const QString &query)
 {
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
     // 对位 GotoLineQuickAccessProvider.parsePosition（editor/contrib/quickAccess/browser/
     // gotoLineQuickAccess.ts:156）：
     //   * "::<offset>" 字符偏移模式（负值从文末倒推）
     //   * 普通模式支持 `line,col` / `line:col` / `line#col`，行/列负值都从末尾倒推
     ICodeEditor *editor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
     if (!editor || !editor->hasModel())
-        return items;
+        return picks;
 
     const QString input = query.trimmed();
     if (input.isEmpty())
-        return items;
+        return picks;
 
     const QByteArray value = editor->modelValue();
     const int lineCount = 1 + static_cast<int>(std::count(value.cbegin(), value.cend(), '\n'));
@@ -2820,11 +2810,11 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildLineItems(const QString 
         bool ok = false;
         qlonglong offset = input.mid(1).trimmed().toLongLong(&ok);
         if (!ok)
-            return items;
+            return picks;
         if (offset < 0)
             offset = static_cast<qlonglong>(value.size()) + offset;
         if (offset < 0 || offset > static_cast<qlonglong>(value.size()))
-            return items;
+            return picks;
         // 偏移 → 行列（对位 PositionAt：只认 '\n'，与基准 ITextModel 换行口径一致）。
         int cursorLine = 1;
         int cursorColumn = 1;
@@ -2850,11 +2840,11 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildLineItems(const QString 
         bool ok = false;
         line = parts.value(0).trimmed().toInt(&ok);
         if (!ok || line == 0)
-            return items;
+            return picks;
         if (line < 0)
             line = lineCount + 1 + line; // 负行号从末行倒推
         if (line < 1 || line > lineCount)
-            return items;
+            return picks;
 
         if (parts.size() > 1)
         {
@@ -2864,14 +2854,14 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildLineItems(const QString 
                 bool columnOk = false;
                 int requested = columnText.toInt(&columnOk);
                 if (!columnOk || requested == 0)
-                    return items;
+                    return picks;
                 if (requested < 0)
                 {
                     // 负列从行尾倒推（对位 parsePosition 的 lineMaxColumn 分支）。
                     requested = lineLength(value, line) + 1 + requested;
                 }
                 if (requested < 1)
-                    return items;
+                    return picks;
                 column = requested;
             }
         }
@@ -2883,23 +2873,28 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildLineItems(const QString 
                             : QStringLiteral("转到第 %1 行").arg(line);
     item.description = QStringLiteral("转到行");
     item.detail = QStringLiteral("%1 %2").arg(line).arg(column);
-    // 对位基准 GotoLineQuickPickItem 的 alwaysShow：解析结果唯一，不参与模糊过滤。
-    item.alwaysShow = true;
-    items.push_back(item);
-    return items;
+    // 对位基准 GotoLineQuickPickItem（gotoLineQuickAccess.ts:16）：项携带行/列，accept 时
+    // 由 provider 把光标送到该位置。
+    const int targetLine = line;
+    const int targetColumn = column;
+    item.accept = [this, targetLine, targetColumn]() {
+        if (ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
+            target->revealPosition(targetLine, targetColumn);
+    };
+    picks.push_back(item);
+    return picks;
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildSymbolItems(const QString &query) const
+quickinput::Picks Workbench::buildSymbolItems(const QString &query)
 {
-    Q_UNUSED(query); // 这里只产出候选全集；按查询串的过滤与排序在 provider 注册闭包里做完。
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
     // 对位 GotoSymbolQuickAccessProvider（editor/contrib/quickAccess/browser/
     // gotoSymbolQuickAccess.ts）：符号唯一来源是 IOutlineModelService.getOrCreate(model)，
     // 壳不解析任何语言语法——provider 归语言层（ps_language_service 的
     // documentSymbols.h 的 registerBuiltinDocumentSymbolProviders），与 ILanguageService 同一条线。
     ICodeEditor *editor = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr;
     if (!editor || !editor->hasModel())
-        return items;
+        return picks;
 
     editor::OutlineTarget target;
     target.uri = editor->modelUri();
@@ -2907,31 +2902,37 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildSymbolItems(const QStrin
     target.source = editor->modelValue();
     editor::OutlineModel *model = m_outlineModelService.getOrCreate(target);
     if (model == nullptr)
-        return items;
+        return picks;
 
     for (const editor::DocumentSymbol &symbol : model->asFlatList())
     {
         quickinput::IQuickPickItem item;
-        // id 编码行号与列：同一文件里允许重名符号（重载/同名嵌套），行列保证候选唯一，
-        // 也让 accept 时不必再回查符号表（C++ 无泛型 item 承载位置）。
+        // 对位基准 GotoSymbolQuickPickItem：项带符号位置，accept 时 reveal 到该位置。
+        // id 只作稳定标识（同一文件允许重名符号，行列保证唯一），不承担分派。
         item.id = QStringLiteral("symbol.%1,%2")
                       .arg(symbol.selectionRange.startLineNumber)
                       .arg(symbol.selectionRange.startColumn);
         item.label = symbol.name;
         item.description = editor::symbolKindLabel(symbol.kind);
         item.detail = symbol.detail;
-        items.push_back(item);
+        const int line = symbol.selectionRange.startLineNumber;
+        const int column = symbol.selectionRange.startColumn;
+        item.accept = [this, line, column]() {
+            if (ICodeEditor *opened = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
+                opened->revealPosition(line, column);
+        };
+        picks.push_back(item);
     }
-    return items;
+    filterPicksByQuery(picks, query);
+    return picks;
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildWorkspaceSymbolItems(const QString &query) const
+quickinput::Picks Workbench::buildWorkspaceSymbolItems(const QString &query)
 {
-    Q_UNUSED(query); // 这里只产出候选全集；按查询串的过滤与排序在 provider 注册闭包里做完。
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
     const QString root = workspaceFolder();
     if (root.isEmpty() || !QDir(root).exists())
-        return items;
+        return picks;
 
     // 对位 VSCode SymbolsQuickAccessProvider（symbolsQuickAccess.ts:91 _getPicks）：
     // 遍历工作区文件，逐个经 IOutlineModelService 取符号（符号解析归语言层，壳不认语法）。
@@ -2968,8 +2969,9 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildWorkspaceSymbolItems(con
         for (const editor::DocumentSymbol &symbol : model->asFlatList())
         {
             quickinput::IQuickPickItem item;
-            // id 编码「行列 | 文件路径」：accept 时据此打开文件并 reveal 到符号行
+            // 对位基准 SymbolsQuickAccessProvider 的 accept：打开文件后把光标送到符号位置
             // （基准 openSymbol → editorService.openEditor + revealRange）。
+            // id 只作稳定标识（行列 + 路径），不承担分派。
             item.id = QStringLiteral("wsymbol.%1,%2|%3")
                           .arg(symbol.selectionRange.startLineNumber)
                           .arg(symbol.selectionRange.startColumn)
@@ -2977,10 +2979,18 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildWorkspaceSymbolItems(con
             item.label = symbol.name;
             item.description = editor::symbolKindLabel(symbol.kind);
             item.detail = relative + (symbol.detail.isEmpty() ? QString() : QStringLiteral(" ") + symbol.detail);
-            items.push_back(item);
+            const int line = symbol.selectionRange.startLineNumber;
+            const int column = symbol.selectionRange.startColumn;
+            item.accept = [this, path, line, column]() {
+                openEditorForPath(path);
+                if (ICodeEditor *opened = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
+                    opened->revealPosition(line, column);
+            };
+            picks.push_back(item);
         }
     }
-    return items;
+    filterPicksByQuery(picks, query);
+    return picks;
 }
 
 bool Workbench::saveDirtyEditorForAutoSave()
@@ -3015,13 +3025,12 @@ void Workbench::openEditorForPath(const QString &path)
         m_editorService->openEditor(viewType, ref);
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildFileItems(const QString &query) const
+quickinput::Picks Workbench::buildFileItems(const QString &query)
 {
-    Q_UNUSED(query); // 这里只产出候选全集；按查询串的过滤与排序在 provider 注册闭包里做完。
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
     const QString root = workspaceFolder();
     if (root.isEmpty() || !QDir(root).exists())
-        return items;
+        return picks;
 
     // 对位基准：文件候选经 ISearchService.fileSearch 提供。
     // 上限防止超大工作区遍历拖垮面板；排除规则在 SearchService 内对位 search.exclude。
@@ -3035,24 +3044,28 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildFileItems(const QString 
         const QString path = result.resource;
         const QString relative = result.previewText;
         quickinput::IQuickPickItem item;
-        // id 编码绝对路径：accept 时据此走 editorService 打开（基准文件 provider 的 item 带 resource）。
+        // 对位基准 anything provider 的文件项：候选带资源，accept 走 editorService 打开。
+        // id 只作稳定标识（绝对路径），不承担分派。
         item.id = QStringLiteral("file|%1").arg(QFileInfo(path).absoluteFilePath());
         item.label = QFileInfo(path).fileName();
         item.description = QStringLiteral("文件");
         item.detail = relative;
-        items.push_back(item);
+        const QString absolutePath = QFileInfo(path).absoluteFilePath();
+        item.accept = [this, absolutePath]() { openEditorForPath(absolutePath); };
+        picks.push_back(item);
     }
-    return items;
+    filterPicksByQuery(picks, query);
+    return picks;
 }
 
-std::vector<quickinput::IQuickPickItem> Workbench::buildTextSearchItems(const QString &query) const
+quickinput::Picks Workbench::buildTextSearchItems(const QString &query)
 {
-    std::vector<quickinput::IQuickPickItem> items;
+    quickinput::Picks picks;
     if (query.trimmed().isEmpty())
-        return items;
+        return picks;
     const QString root = workspaceFolder();
     if (root.isEmpty() || !QDir(root).exists())
-        return items;
+        return picks;
 
     // 对位基准 workbench.action.findInFiles → ISearchService.textSearch（骨架转正的真实消费者）：
     // 在工作区逐行正则匹配 query，命中项带行号，点击跳到命中文件/行。
@@ -3068,144 +3081,23 @@ std::vector<quickinput::IQuickPickItem> Workbench::buildTextSearchItems(const QS
         const QString path = result.resource;
         const QString preview = result.previewText.trimmed();
         quickinput::IQuickPickItem item;
-        // id 编码「行号 | 绝对路径」：accept 时据此打开命中文件（基准 textSearch 结果项带 resource）。
+        // 对位基准 anything provider 的文本命中项：accept 打开命中文件并把光标送到命中行。
+        // id 只作稳定标识（行号 + 绝对路径），不承担分派。
         item.id = QStringLiteral("text.%1|%2").arg(result.lineNumber).arg(QFileInfo(path).absoluteFilePath());
         item.label = preview.isEmpty() ? QFileInfo(path).fileName()
                                        : QStringLiteral("%1:%2").arg(QFileInfo(path).fileName()).arg(result.lineNumber);
         item.description = QStringLiteral("文本搜索");
         item.detail = preview + QLatin1Char(' ') + path;
-        items.push_back(item);
-    }
-    return items;
-}
-
-bool Workbench::activateQuickAccessItem(const quickinput::IQuickPickItem &item)
-{
-    // 对位基准各 provider 的 accept 派发：基准 item 是泛型 IQuickPick<T> 下的子类型
-    // （ICommandPickItem / IFileQuickPickItem …），C++ 侧 IQuickPickItem 非泛型，
-    // payload 编码进 id，这里按 id 前缀落位（语言差异，见 minimal/AGENTS.md 语言差异条目）。
-    const QString &id = item.id;
-
-    if (id.startsWith(QStringLiteral("quick.editor.")))
-    {
-        bool ok = false;
-        const int index = id.mid(QStringLiteral("quick.editor.").size()).toInt(&ok);
-        if (ok && m_parts.editor)
-            m_parts.editor->activateIndex(index);
-        return ok;
-    }
-
-    if (id.startsWith(QStringLiteral("quick.panel.")))
-    {
-        // quick.panel.<regionKey>.<index>：regionKey 反查回 ViewContainerLocation 取面板控件。
-        const QString rest = id.mid(QStringLiteral("quick.panel.").size());
-        const int dot = rest.lastIndexOf(QLatin1Char('.'));
-        if (dot <= 0)
-            return false;
-        const QString regionKey = rest.left(dot);
-        bool ok = false;
-        const int index = rest.mid(dot + 1).toInt(&ok);
-        if (!ok)
-            return false;
-        const nextpilot::plotscope::workbench::ViewContainerLocation locations[] = {
-            nextpilot::plotscope::workbench::ViewContainerLocation::Sidebar,
-            nextpilot::plotscope::workbench::ViewContainerLocation::AuxiliaryBar,
-            nextpilot::plotscope::workbench::ViewContainerLocation::Panel,
+        const QString absolutePath = QFileInfo(path).absoluteFilePath();
+        const int line = result.lineNumber;
+        item.accept = [this, absolutePath, line]() {
+            openEditorForPath(absolutePath);
+            if (ICodeEditor *opened = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
+                opened->revealPosition(line, 1);
         };
-        for (const auto location : locations)
-        {
-            if (viewContainerLocationName(location) != regionKey)
-                continue;
-            const QList<QWidget *> panels = m_parts.panel->panelWidgets(location);
-            if (index >= 0 && index < panels.size() && m_layout)
-                m_layout->focusPanel(panels.at(index));
-            return true;
-        }
-        return false;
+        picks.push_back(item);
     }
-
-    if (id.startsWith(QStringLiteral("quick.activity.")))
-    {
-        const QString activityId = id.mid(QStringLiteral("quick.activity.").size());
-        if (activityId.isEmpty())
-            return false;
-        m_parts.activitybar->activate(activityId, ActivitybarPart::RibbonSync::Yes);
-        return true;
-    }
-
-    if (id.startsWith(QStringLiteral("goto.line.")))
-    {
-        // goto.line.<line>,<column>：执行时再取活动编辑器，候选展示到回车之间换页签也不失效。
-        const QStringList parts = id.mid(QStringLiteral("goto.line.").size()).split(QLatin1Char(','));
-        bool okLine = false;
-        bool okColumn = false;
-        const int line = parts.value(0).toInt(&okLine);
-        const int column = parts.value(1).toInt(&okColumn);
-        if (!okLine || !okColumn)
-            return false;
-        if (ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
-            target->revealPosition(line, column);
-        return true;
-    }
-
-    if (id.startsWith(QStringLiteral("symbol.")))
-    {
-        // symbol.<line>,<column>：活动编辑器内符号。
-        const QStringList parts = id.mid(QStringLiteral("symbol.").size()).split(QLatin1Char(','));
-        bool okLine = false;
-        bool okColumn = false;
-        const int line = parts.value(0).toInt(&okLine);
-        const int column = parts.value(1).toInt(&okColumn);
-        if (!okLine || !okColumn)
-            return false;
-        if (ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
-            target->revealPosition(line, column);
-        return true;
-    }
-
-    if (id.startsWith(QStringLiteral("wsymbol.")))
-    {
-        // wsymbol.<line>,<column>|<path>：工作区符号——打开文件后 reveal 到符号行列。
-        const QString payload = id.mid(QStringLiteral("wsymbol.").size());
-        const int bar = payload.indexOf(QLatin1Char('|'));
-        if (bar <= 0)
-            return false;
-        const QStringList parts = payload.left(bar).split(QLatin1Char(','));
-        bool okLine = false;
-        bool okColumn = false;
-        const int line = parts.value(0).toInt(&okLine);
-        const int column = parts.value(1).toInt(&okColumn);
-        if (!okLine || !okColumn)
-            return false;
-        openEditorForPath(payload.mid(bar + 1));
-        if (ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
-            target->revealPosition(line, column);
-        return true;
-    }
-
-    if (id.startsWith(QStringLiteral("file|")))
-    {
-        openEditorForPath(id.mid(QStringLiteral("file|").size()));
-        return true;
-    }
-
-    if (id.startsWith(QStringLiteral("text.")))
-    {
-        // text.<line>|<path>：全文搜索命中项——打开文件并 reveal 到命中行。
-        const QString payload = id.mid(QStringLiteral("text.").size());
-        const int bar = payload.indexOf(QLatin1Char('|'));
-        if (bar <= 0)
-            return false;
-        bool okLine = false;
-        const int line = payload.left(bar).toInt(&okLine);
-        openEditorForPath(payload.mid(bar + 1));
-        if (okLine)
-            if (ICodeEditor *target = m_parts.editor ? m_parts.editor->getActiveCodeEditor() : nullptr)
-                target->revealPosition(line, 1);
-        return true;
-    }
-
-    return false;
+    return picks;
 }
 
 void Workbench::showCommandPalette()
