@@ -47,6 +47,7 @@
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
 #include "base/common/media.h"
+#include "base/common/jsonSchema.h"
 #include "base/common/network.h"
 #include "base/common/uriTemplate.h"
 #include "base/common/ports.h"
@@ -1458,4 +1459,49 @@ TEST_CASE("uriTemplate：解析 / 简单展开 / 保留与否定式展开 / 前�
     CHECK_FALSE(comp.variables.at(1).explodable);
     CHECK(comp.variables.at(2).optional);
     CHECK(comp.variables.at(2).name == QStringLiteral("c"));
+}
+
+TEST_CASE("jsonSchema：结构承载与递归引用字段")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // 顶层 schema：type 单值分支、required、properties 键值映射
+    IJSONSchema schema;
+    schema.id_ = QStringLiteral("https://example/schema.json");
+    schema.type = std::variant<JSONSchemaType, std::vector<JSONSchemaType>>(QStringLiteral("object"));
+    schema.required = std::vector<QString>{QStringLiteral("name")};
+    auto nameProperty = std::make_shared<IJSONSchema>();
+    nameProperty->type = std::variant<JSONSchemaType, std::vector<JSONSchemaType>>(QStringLiteral("string"));
+    nameProperty->description = QStringLiteral("名字");
+    schema.properties = IJSONSchemaMap{{QStringLiteral("name"), nameProperty}};
+
+    REQUIRE(schema.properties.has_value());
+    REQUIRE(schema.properties->count(QStringLiteral("name")) == 1);
+    CHECK(std::get<QString>(*schema.type) == QStringLiteral("object"));
+
+    // 联合字段：additionalProperties 的布尔分支
+    schema.additionalProperties = std::variant<bool, std::shared_ptr<IJSONSchema>>(false);
+    REQUIRE(schema.additionalProperties.has_value());
+    CHECK(std::get<bool>(*schema.additionalProperties) == false);
+
+    // items 的数组分支与 $ref 字段
+    IJSONSchema tuple;
+    tuple.items = std::variant<std::shared_ptr<IJSONSchema>, std::vector<std::shared_ptr<IJSONSchema>>>(
+        std::vector<std::shared_ptr<IJSONSchema>>{nameProperty});
+    REQUIRE(std::holds_alternative<std::vector<std::shared_ptr<IJSONSchema>>>(*tuple.items));
+    CHECK(std::get<std::vector<std::shared_ptr<IJSONSchema>>>(*tuple.items).size() == 1);
+    tuple.ref_ = QStringLiteral("#/$defs/x");
+    CHECK(tuple.ref_.value() == QStringLiteral("#/$defs/x"));
+
+    // IJSONSchemaRef 的两个分支
+    const IJSONSchemaRef refSchema = nameProperty;
+    const IJSONSchemaRef refBool = false;
+    CHECK(std::holds_alternative<std::shared_ptr<IJSONSchema>>(refSchema));
+    CHECK(std::holds_alternative<bool>(refBool));
+
+    // Equals 收集重复子树
+    Equals equals;
+    equals.schemas = {nameProperty, nameProperty};
+    equals.id = QStringLiteral("_0");
+    CHECK(equals.schemas.size() == 2);
 }
