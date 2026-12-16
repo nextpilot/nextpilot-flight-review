@@ -62,7 +62,6 @@
 #include "parts/activitybar/activitybarPart.h"
 #include "parts/editor/editorPart.h"
 #include "parts/editor/multiEditorTabsControl.h"
-#include "workbench/browser/layout.h"
 #include "parts/panel/panelPart.h"
 #include "parts/auxiliarybar/auxiliaryBarPart.h"
 #include "parts/titlebar/titlebarPart.h"
@@ -72,7 +71,6 @@
 #include <QHBoxLayout>
 #include "platform/actions/common/actions.h"
 #include "platform/contextview/browser/contextView.h" // 编辑器页签右键 menuId delegate
-#include "platform/actions/common/actions.h"
 #include "platform/theme/common/iconRegistry.h" // 缩略图绘制器归业务 contributions，工作台只按 id 查 IconRegistry
 #include "workbenchThemeService.h"
 
@@ -80,7 +78,6 @@
 #include "workbench/services/extensions/common/extensions.h"
 #include "platform/instantiation/common/instantiationService.h"
 #include "workbench/common/contributions.h"
-#include "platform/commands/common/commands.h"
 #include "workbench/services/extensions/browser/extensionService.h"
 #include "platform/theme/common/themeService.h"
 #include "workbench/browser/workbench.contribution.h"
@@ -91,7 +88,7 @@
 #include "parts/views/viewsViewlet.h"
 #include "platform/instantiation/common/extensions.h"
 #include "base/common/errors.h"
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 #include "platform/environment/common/environment.h"
 #include "platform/environment/common/environmentService.h"
 #include "platform/workspace/common/workspace.h"

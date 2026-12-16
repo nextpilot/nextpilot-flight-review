@@ -179,7 +179,6 @@ allow = [
     'src/minimal/workbench/services/statusbar/**',
     'src/minimal/workbench/services/editor/**',
     'src/minimal/platform/contextview/browser/**',
-    'src/minimal/editor/browser/services/**',
     'src/minimal/editor/browser/editorBrowser.h',
     'src/minimal/workbench/workbench.common.main.h',
     '@protocol',

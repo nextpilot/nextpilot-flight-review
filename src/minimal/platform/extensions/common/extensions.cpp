@@ -1,5 +1,5 @@
 #include "platform/extensions/common/extensions.h"
-#include "workbench/services/actions/common/menusExtensionPoint.h" // place 白名单走单表，不重复枚举
+#include "platform/actions/common/actions.h" // place 白名单走单表，不重复枚举
 
 namespace nextpilot::plotscope::workbench {
 
@@ -325,8 +325,8 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
             for (auto place = menus.constBegin(); place != menus.constEnd(); ++place)
             {
                 const QString placeKey = place.key();
-                // place 白名单以 menusExtensionPoint 单表为唯一真源（对位基准
-                // menusExtensionPoint.ts 的 menuMap），不再两处手写枚举。
+                // place 白名单以 actions.h 的 place→MenuId 单表为唯一真源（对位基准
+                // menusExtensionPoint.ts 的 place 表），不再两处手写枚举。
                 if (!isKnownMenuPlace(placeKey))
                 {
                     addIssue(result, QStringLiteral("menus.") + placeKey, QStringLiteral("未支持的菜单 place，跳过"));

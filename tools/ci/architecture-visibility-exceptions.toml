@@ -30,22 +30,7 @@ except = ['@layers.browser', '@layers.node']
 reason = '环境泄漏待收敛（IL32ZI）'
 
 [[rule]]
-path = 'src/minimal/platform/storage/common/**'
-except = ['@layers.node']
-reason = '环境泄漏待收敛（IL32ZI）'
-
-[[rule]]
 path = 'src/minimal/platform/theme/common/**'
-except = ['@layers.browser']
-reason = '环境泄漏待收敛（IL32ZI）'
-
-[[rule]]
-path = 'src/minimal/platform/extensions/common/**'
-except = ['@layers.browser']
-reason = '环境泄漏待收敛（IL32ZI）'
-
-[[rule]]
-path = 'src/minimal/workbench/common/**'
 except = ['@layers.browser']
 reason = '环境泄漏待收敛（IL32ZI）'
 
@@ -63,11 +48,6 @@ reason = '反向依赖待收敛（IL32OA）'
 path = 'src/minimal/platform/extensionManagement/node/extensionManagementService.h'
 except = ['@workbench']
 reason = '原生扩展扫描类型仍在工作台契约里，待下沉（IL32OA）'
-
-[[rule]]
-path = 'src/minimal/platform/extensions/common/extensions.cpp'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
 
 [[rule]]
 path = 'src/contrib/dataload/commands/DatasetCommands.cpp'

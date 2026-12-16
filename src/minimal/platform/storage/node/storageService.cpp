@@ -1,4 +1,4 @@
-#include "platform/storage/common/storageService.h"
+#include "platform/storage/node/storageService.h"
 
 #include <QDir>
 #include <QFileInfo>

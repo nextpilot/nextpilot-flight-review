@@ -1,4 +1,4 @@
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 #include "platform/actions/common/actions.h"
 #include "platform/keybinding/common/keybindingsRegistry.h"
 #include "base/browser/ui/actionbar/actionbar.h"

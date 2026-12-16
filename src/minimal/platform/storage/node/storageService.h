@@ -5,6 +5,9 @@
 // 通用 get/store/remove/keys/flush 全在基类。本类持有 Application/Workspace 两个 `Storage`
 // 内存层（对位基准子类持有的多个 IStorage），每个 `Storage` 背后是 `SQLiteStorageDatabase`。
 //
+// 载层归 node：本类直接构造 `SQLiteStorageDatabase`（base/parts/storage/node），骨架
+// AbstractStorageService 与 IStorage 都在通用侧，只有这一层落盘，故不与通用逻辑同目录。
+//
 // 库落点对位基准 `platform/storage/electron-main/storageMain.ts`：
 //   - application / application_shared / profile：<userDataDir>/User/globalStorage/state.vscdb
 //   - workspace：<userDataDir>/User/workspaceStorage/<workspaceId>/state.vscdb

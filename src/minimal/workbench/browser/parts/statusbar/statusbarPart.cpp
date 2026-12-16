@@ -1,6 +1,6 @@
 #include "parts/statusbar/statusbarPart.h"
 
-#include "editor/browser/services/contribution.h"
+#include "workbench/services/statusbar/browser/statusbar.h"
 
 #include <QIcon>
 #include <QLabel>

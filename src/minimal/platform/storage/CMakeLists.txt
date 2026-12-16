@@ -9,8 +9,8 @@ add_library(ps_storage STATIC
     common/storage.cpp
     ../userDataProfile/common/userDataProfile.h
     ../workspace/common/workspace.h
-    common/storageService.h
-    common/storageService.cpp
+    node/storageService.h
+    node/storageService.cpp
 )
 target_include_directories(ps_storage PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_storage PUBLIC Qt6::Core Qt6::Sql ps_storage_base ps_foundation ps_instantiation)

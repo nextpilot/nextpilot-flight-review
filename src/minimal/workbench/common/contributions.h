@@ -8,7 +8,6 @@
 #include "platform/extensions/common/extensions.h" // contributes 声明层归位转发
 #include "workbench/services/lifecycle/common/lifecycle.h"
 #include "workbench/common/editor/editorInput.h"
-#include "editor/browser/services/contribution.h"
 
 #include <QDebug>
 #include <QJsonObject>

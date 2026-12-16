@@ -71,6 +71,24 @@ struct MenuId
     static QString openEditorsContext();
 };
 
+// ---- place key → MenuId 单表 ----
+// 对位基准 workbench/services/actions/common/menusExtensionPoint.ts 的 place 表
+// （menusExtensionPoint.ts:82/88/93 等 place → MenuId 的唯一定义处）。
+// 基准把这张表放在 workbench 层，是因为注册菜单项的入口（menusExtensionPoint）在那里；
+// 但 contributes.menus 的 place 校验发生在声明层（platform/extensions/common），
+// 表若留在 workbench 会让声明层反向依赖工作台。故表的承载随 MenuId 一起放在
+// platform/actions/common：声明层用它认 place，工作台用它取 MenuId，全仓只此一处枚举。
+// place 未登记返回空串；调用方据此判定"未支持的菜单 place"。
+
+// place key 原串 → MenuId 不透明 id；未知 place 返回空串。
+QString menuIdForPlace(const QString &place);
+
+// place 是否在表内（声明层据此决定是否跳过该 place 的贡献）。
+bool isKnownMenuPlace(const QString &place);
+
+// 全部已登记 place（诊断/白名单求值用，避免另一处手写枚举）。
+QStringList knownMenuPlaces();
+
 } // namespace nextpilot::plotscope::workbench
 
 namespace nextpilot::plotscope::workbench {

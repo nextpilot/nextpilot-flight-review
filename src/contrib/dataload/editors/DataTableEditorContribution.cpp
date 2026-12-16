@@ -1,7 +1,7 @@
 #include "DataTableEditorContribution.h"
 
 #include "DataTableEditorProvider.h"
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 
 #include <QDebug>

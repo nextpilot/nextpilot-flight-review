@@ -8,7 +8,7 @@
 #include "workbench/services/themes/common/themeExtensionPoints.h"
 #include "base/common/errors.h"
 #include "base/common/themables.h"
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/common/contributions.h"
 
 #include <optional>

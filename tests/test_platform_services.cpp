@@ -13,7 +13,7 @@
 #include "platform/notification/common/notification.h"
 #include "workbench/services/notification/common/notificationService.h"
 #include "platform/storage/common/storage.h"
-#include "platform/storage/common/storageService.h"
+#include "platform/storage/node/storageService.h"
 #include "platform/dialogs/common/dialogs.h"
 #include "workbench/services/dialogs/common/dialogService.h"
 #include "platform/telemetry/common/telemetry.h"

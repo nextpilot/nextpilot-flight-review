@@ -3,7 +3,7 @@
 #include "platform/commands/common/commands.h"
 
 #include "platform/actions/common/actions.h"
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/common/contributions.h"
 
 namespace nextpilot::plotscope::workbench {

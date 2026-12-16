@@ -18,7 +18,15 @@
 
 # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
 
-# 当前为空。原先挂在 B 类的五处承载件已逐条核过基准清单（tools/ci/vscode-tree-1.148.0.txt）：
+# platform/storage：基准把抽象 StorageService 放 common/storageService.ts，把具体落盘实现
+# （SQLite 后端 + state.vscdb 路径）放 electron-main/storageMain.ts。本仓不用 Electron，
+# electron-main 一律由 node 目录承载（同 base/parts/storage/node/storage 承载基准
+# base/parts/storage/electron-main/storageDatabase.ts）；类名仍用 StorageService，
+# 以保留既有消费者语义。对位关系：electron-main ↔ node，其余路径与基准一致。
+dir  src/minimal/platform/storage/node
+file src/minimal/platform/storage/node/storageService
+
+# 原先挂在 B 类的五处承载件已逐条核过基准清单（tools/ci/vscode-tree-1.148.0.txt）：
 # 基准里没有对应文件，"VSCode 有对位、只是形态不同"这个前提不成立，按本文件三类口径改列 C 类。
 
 # ==================== C 类：产品自有（VSCode 无对应概念） ====================

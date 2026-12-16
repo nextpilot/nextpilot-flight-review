@@ -6,7 +6,6 @@ add_library(ps_actions STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/actions.h
     # place→MenuId 单表（对位基准 workbench/services/actions/common/menusExtensionPoint.ts，
     # 已按基准归位到 workbench 子树，仍由本 target 编译——与 actions.h 同模块、保持 Link 关系不变）
-    ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/actions/common/menusExtensionPoint.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/actions/common/menusExtensionPoint.h
     ${CMAKE_CURRENT_SOURCE_DIR}/menuService.cpp
 )

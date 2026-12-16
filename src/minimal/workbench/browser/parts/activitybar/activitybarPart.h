@@ -15,7 +15,7 @@
 #include "workbench/common/contributions.h"
 #include "workbench/browser/parts/compositeBar.h"
 
-#include "editor/browser/services/contribution.h"
+#include "platform/extensions/common/extensions.h"
 
 #include <QColor>
 #include <QHash>

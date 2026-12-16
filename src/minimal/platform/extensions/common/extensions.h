@@ -4,15 +4,14 @@
 // IExtensionContributions 家族）。路径与文件名 1:1 归位到 platform/extensions/common/extensions。
 // namespace 沿用 workbench（C++ namespace vs TS module 的语言差异，对位 configurationRegistry
 // 归位 platform 后保留原 namespace 的先例），以免破坏四十余处消费者语义。
-// 头内三个产品自有承载字段（actions/activities/themeTokens，类型 UiAction/ActivityItem/
-// ThemeTokenSpec 定义在 editor/browser/services/contribution.h）依赖 editor 层纯数据结构；
+// 头内三个产品自有承载字段（actions/activities/themeTokens）与 actions 的 UiAction 同在本文件，
+// 都是纯数据，不依赖环境层；
 // 由 L3 target ps_contributions 编译（platform 目录源文件由上层 target 编译有先例：
 // ps_configuration 编译 workbench/services/preferences/preferencesValidation.cpp），无平台倒挂。
 // 从 workbench/common/contributions.h 合并体拆出（该文件基准 contributions.ts 只留 Registry 骨架）。
 
 #include "platform/configuration/common/configurationRegistry.h"
 #include "platform/editor/common/editor.h"
-#include "editor/browser/services/contribution.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -127,20 +126,6 @@ struct IColor
     QString light; // #RRGGBB
 };
 
-// 状态栏项运行时槽位（非 manifest 声明点）——StatusbarService 内部存储，addEntry 登记后落此表。
-// 定位元数据 id/alignment/priority 对位基准 addEntry(entry, id, alignment, priority) 的入参
-// （statusbarPart.ts:59），内容与基准 IStatusbarEntry 同形。VSCode 无 contributes.statusbar：
-// 状态栏项一律走运行时 createStatusBarItem/addEntry，故此结构不承载任何 manifest 字段。
-struct ContributedStatus
-{
-    QString id;                                              // addEntry 的 id 参数
-    StatusbarAlignment alignment = StatusbarAlignment::LEFT; // addEntry 的 alignment 参数
-    int priority = 0;                                        // addEntry 的 priority 参数
-    QString when;                                            // 可见性表达式（空=总是显示）
-    QString icon;                                            // Qt 图标名（基准用 $(icon) 内联 text，形式差异）
-    IStatusbarEntry entry;                                   // 基准内容契约
-};
-
 // contributes.languages[] —— VSCode 语言声明（languagesExtensionPoint.ts 的
 // ILanguageExtensionPoint）。语义与基准逐项一致：**编辑器语言**（python/lua/json/...），
 // 字段与基准逐项对位：id 唯一；extensions 带点（".py"）；filenames 精确文件名；
@@ -233,6 +218,109 @@ struct IWebviewEditor
 
 // IConfigurationPropertySchema / IConfigurationNode 已按 1:1 归位到基准
 // platform/configuration/common/configurationRegistry.h，经顶部 include 暴露，语义/字段名不变。
+
+// === 五类声明数据（UiAction / ActivityItem / ViewTitleActionSpec / ItemContextSpec /
+//     ThemeTokenSpec）：纯数据，解析器见 parseManifestContributes ===
+// 与 IExtensionContributions 同处一个头，对位基准 extensions.ts 把 contributes 的各 interface
+// 写在同一文件的做法；这些结构没有任何虚函数与容器逻辑，身份（id / provider）是字段。
+
+// 一个 UI 入口：点一下发一个意图。真控件由外壳/模块按描述创建，本结构无指针。
+struct UiAction
+{
+    QString id;    // 稳定标识，如 "ap.plot.attitude"
+    QString label; // 显示文本，如 "姿态曲线"
+    // 挂载点 id：对位 VSCode `IMenuItem` 的 `group`（menus.place 内的分组）。
+    // 本仓 Ribbon 页/组（如 "ribbon.group.plot.series"）是该 group 的产品渲染形态，
+    // `ribbon.*` 常量属应用布局，不是 VSCode 通用约定。
+    QString slotId;
+    QString commandId; // 点击后发射的意图 op（空=仅占位）；如 "plot.render"
+    QString data;      // 附加数据（可选，如预置的 PlotSpec JSON）
+    QString icon;      // 图标名（可选），如 "plot.refresh"；由外壳解析成 QIcon
+
+    // 画廊（Gallery）呈现：空=普通按钮；非空=画廊项，值即分组名（如"曲线"/"文件格式"）。
+    // 同一 area 下 galleryGroup 非空的动作会被外壳收进一个 SARibbonGallery 按组展示，
+    // 而不是逐个按钮——这是"plot 类型 / parse 类型都能用图库选"的数据来源。
+    // core 只存字符串，缩略图由 GUI 层按 icon id 解析，headless 仍可读声明。
+    QString galleryGroup;
+    // 快捷键（如 "Ctrl+O"）：空=不绑定。它是**动作的属性**，不是独立机制——
+    // 由外壳建 QAction 时 setShortcut，于是快捷键与按钮/图库项触发同一个 action id、
+    // 走同一条意图路径；headless 也能读到声明，随扩展包装卸一起消失。
+    QString shortcut;
+    // 组内排序权重（默认 0，越小越靠前）。比较时先比 order，再比 id 保证稳定。
+    int order = 0;
+
+    // 呈现尺寸：true=竖占两行的主入口大按钮（ribbon 里的"大按钮"）；
+    // false=普通小按钮。由外壳决定具体像素，声明里只描述"重不重要"。
+    bool large = false;
+    // 切换型动作（网格/边框/图例/工具模式）：外壳建成可勾选的按钮。
+    bool checkable = false;
+
+    // 归属扩展 identifier，按扩展整批装卸的依据；minimal 构建内无写入方（UiAction 由 toolbox 旧包使用）。
+    QString provider;
+
+    // 可见条件（空=恒真）：与命令层同一套白名单语法；registry 只存串，求值归外壳。
+    // 放在结构末尾：既有包按位置初始化（id, label, area, commandId, data…），
+    // 新字段插在中间会让 when 吃掉 commandId、commandId 吃掉 data——c7 首编已验证过这个坑。
+    QString when;
+};
+
+// === VS Code 对位的四个贡献点（契约 §3.8）===
+//
+// 这四类都是"模块/包声明、工作台呈现"的纯数据；工作台只按描述建控件/求 when，
+// 不解释业务语义。没有它们，模块想加一个刷新按钮就得改 gui，域化就漏了。
+
+// 1) 视图标题栏动作（VS Code 的 `view/title`）：面板自己的刷新/固定/导出/关闭。
+//    commandId 指向命令层，点一下走同一条意图路径（与 Ribbon 按钮无差别）。
+struct ViewTitleActionSpec
+{
+    QString viewId;    // 哪个视图（contributes.views 声明的 id）
+    QString commandId; // 命令 id
+    QString when;      // 上下文表达式（空=恒真）
+    int order = 0;     // 标题栏内排序
+    QString group;     // 分组（navigation / export …），工作台按组排布，不逐条硬编码
+
+    QString provider; // 归属字段，当前无写入方
+};
+
+// 2) 视图条目右键（VS Code 的 `view/item/context`）：菜单项绑定到"条目"而非视图。
+//    when 里可用 item.* 键，但**只在 View 作用域解析**（D19）：
+//    由持有该视图的模块在选中变化时写进 View 层，切视图即整层替换，跨域不可见。
+struct ItemContextSpec
+{
+    QString viewId;    // 条目所属视图
+    QString commandId; // 命令 id
+    QString when;      // 可含 item.kind / item.id / item.multiSelect
+    QString domain;    // 键空间归属域（data / plot / protocol …），跨层经 adapter 转（D19）
+    int order = 0;
+
+    QString provider; // 归属字段，当前无写入方；条目动作由声明方自行铺开
+};
+
+// 3) 主题语义色（VS Code 的 `colors`）：模块声明的语义色，工作台解析成实际画笔/调色板。
+//    只给"语义名 + 兜底色"，具体色值由主题决定——模块不该硬编码 RGB。
+struct ThemeTokenSpec
+{
+    QString id;          // 语义名，如 "plot.cursor" / "plot.abMeasure"
+    QString fallback;    // 主题未定义时的兜底色（#RRGGBB）
+    QString description; // 说明（设置页/诊断里显示）
+
+    QString provider; // 归属由 registerExtensionTokens 的 owner 参数携带，本字段不参与
+};
+
+// 一个 Activity Bar 入口：点击后切左栏 section 栈并同步 Ribbon 页。
+// 纯数据，不持有 QWidget；实际控件由外壳按描述创建。
+// VSCode `IViewContainerDescriptor` 的 activity 入口最小面：只描述“入口长什么样”，
+// 不携带 Ribbon 页、面板栈或中央编辑器引用。这些归属绑定属于容器声明
+// （IViewContainer）与 owner 的显式打开动作，由装配期/消费方解析。
+struct ActivityItem
+{
+    QString id;    // 稳定标识，如 "script"
+    QString label; // 显示名，如 "脚本"
+    QString icon;  // 图标名，如 "script"
+    int order = 0; // Activity Bar 排序
+
+    QString provider; // 装配时由 ActivitybarPart 从 owner 填入
+};
 
 // 一个 owner 解析后的 contributes 表（全文唯一名）。
 struct IExtensionContributions

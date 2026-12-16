@@ -2,7 +2,7 @@
 
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
 #include "editor/browser/editorBrowser.h"
-#include "editor/browser/services/contribution.h"
+#include "workbench/services/statusbar/browser/statusbar.h"
 #include "platform/instantiation/common/instantiation.h"
 
 #include <memory>

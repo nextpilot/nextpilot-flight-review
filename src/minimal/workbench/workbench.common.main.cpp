@@ -44,7 +44,7 @@
 #include "platform/progress/common/progress.h"
 #include "workbench/services/lifecycle/common/lifecycle.h"
 #include "platform/storage/common/storage.h"
-#include "platform/storage/common/storageService.h"
+#include "platform/storage/node/storageService.h"
 #include "platform/telemetry/common/telemetry.h"
 #include "platform/telemetry/common/telemetryUtils.h"
 #include "platform/workspace/common/workspace.h"
