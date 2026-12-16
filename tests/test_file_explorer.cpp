@@ -463,12 +463,20 @@ TEST_CASE("test file explorer")
             firstEdit->setFocus();
             QString saveError;
             CHECK(workbench->invokeCommand(QStringLiteral("workbench.action.files.save"), &saveError));
-            QCoreApplication::processEvents();
-            QFile sharedFile(textPath);
-            CHECK(sharedFile.open(QIODevice::ReadOnly | QIODevice::Text));
-            CHECK(QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared-edit")));
-            // 读完就关句柄：Windows 上 QSaveFile 的 commit 会因文件仍被打开而失败。
-            sharedFile.close();
+            // 保存经 QSaveFile 异步 commit，Windows 上单次 processEvents 不足以等到落盘：
+            // 轮询读到内容再断言，句柄每次读完即关（否则挡住 QSaveFile 的 commit）。
+            bool saveVisible = false;
+            QElapsedTimer saveTimer;
+            saveTimer.start();
+            while (saveTimer.elapsed() < 2000 && !saveVisible)
+            {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+                QFile sharedFile(textPath);
+                if (sharedFile.open(QIODevice::ReadOnly | QIODevice::Text))
+                    saveVisible = QString::fromUtf8(sharedFile.readAll()).contains(QStringLiteral("shared-edit"));
+                sharedFile.close();
+            }
+            CHECK(saveVisible);
 
             // 选区保留：另一视图先选中前 5 个字符，编辑本视图后选区仍在。
             secondEdit->send(SCI_SETSELECTIONSTART, 0);
