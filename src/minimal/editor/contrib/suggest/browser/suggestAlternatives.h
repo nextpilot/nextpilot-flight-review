@@ -46,8 +46,9 @@ struct ISelectedSuggestion
 class SuggestAlternatives final
 {
 public:
-    // 对位 :14 static OtherSuggestions = RawContextKey('hasOtherSuggestions', false)。
-    static const commands::RawContextKey<bool> OtherSuggestions;
+    // 对位 :14 static OtherSuggestions = RawContextKey('hasOtherSuggestions', false)
+    // （C++ 承载：function-local static 引用访问面，规避静态初始化抛异常面，见 cpp）。
+    static const commands::RawContextKey<bool> &OtherSuggestions();
 
     // 对位 :43 acceptNext: (selected: ISelectedSuggestion) => unknown。
     using AcceptNext = std::function<void(const ISelectedSuggestion &selected)>;

@@ -7,10 +7,14 @@ namespace nextpilot::plotscope::editor {
 using scintillaeditor::ScintillaEditorWidget;
 
 // 对位 suggestAlternatives.ts :14 static OtherSuggestions =
-// new RawContextKey<boolean>('hasOtherSuggestions', false)。
-const commands::RawContextKey<bool> SuggestAlternatives::OtherSuggestions{
-    // NOLINT(bugprone-throwing-static-initialization)
-    QStringLiteral("hasOtherSuggestions"), false};
+// new RawContextKey<boolean>('hasOtherSuggestions', false)。C++ 承载：function-local
+// static（首次访问构造，规避 bugprone-throwing-static-initialization——静态初始化
+// 面不可抛，修法对位 files.contribution.cpp 的 noexcept 先例）。
+const commands::RawContextKey<bool> &SuggestAlternatives::OtherSuggestions()
+{
+    static const commands::RawContextKey<bool> kOtherSuggestions{QStringLiteral("hasOtherSuggestions"), false};
+    return kOtherSuggestions;
+}
 
 SuggestAlternatives::SuggestAlternatives(ScintillaEditorWidget *editor) : m_editor(editor)
 {
@@ -39,7 +43,7 @@ void SuggestAlternatives::set(const CompletionModel &model, int index, AcceptNex
     m_index = index;
     m_acceptNext = std::move(acceptNext);
     m_ignore = false;
-    OtherSuggestions.setValue(commands::contextKeyService(), true);
+    OtherSuggestions().setValue(commands::contextKeyService(), true);
     if (m_editor)
     {
         m_listener = m_editor->onDidChangeCursorPosition([this]() {
@@ -54,7 +58,7 @@ void SuggestAlternatives::reset()
 {
     // 对位 :31-34 reset：context key 复位 + 监听 dispose + _model/_acceptNext/
     // _ignore 清账（_index 不动——基准 :35-41 未触碰 _index）。
-    OtherSuggestions.reset(commands::contextKeyService());
+    OtherSuggestions().reset(commands::contextKeyService());
     m_listener.reset();
     m_model = CompletionModel();
     m_acceptNext = nullptr;
@@ -74,7 +78,7 @@ void SuggestAlternatives::prev()
 bool SuggestAlternatives::hasOtherSuggestions() const
 {
     // 对位 :14 'hasOtherSuggestions' RawContextKey.getValue（载体差异 1）。
-    return OtherSuggestions.getValue(commands::contextKeyService());
+    return OtherSuggestions().getValue(commands::contextKeyService());
 }
 
 int SuggestAlternatives::moveIndex(bool fwd, const CompletionModel &model, int index)
