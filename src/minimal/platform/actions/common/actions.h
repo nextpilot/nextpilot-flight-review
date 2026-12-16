@@ -346,6 +346,91 @@ struct RibbonActionMenuItem
     bool large = false;
 };
 
+// === 对位基准 actions.ts 的具名数据契约（一比一补齐，部分当前无使用者）===
+
+// 对位基准 actions.ts:394 IMenuActionOptions。
+// arg/args: unknown → QVariant / QVariantList（C++ 承载任意值）。
+struct IMenuActionOptions
+{
+    QVariant arg;
+    QList<QVariant> args;
+    bool shouldForwardArgs = false;
+    bool renderShortTitle = false;
+};
+
+// 对位基准 actions.ts:401 IMenuItemActionOptions（继承 IMenuActionOptions）。
+struct IMenuItemActionOptions : IMenuActionOptions
+{
+    QString groupTitle;
+};
+
+// 对位基准 actions.ts:432 IMenuCreateOptions。
+struct IMenuCreateOptions
+{
+    bool emitEventsForSubmenuChanges = false;
+    int eventDebounceDelay = 0;
+};
+
+// 对位基准 actions.ts:408 IMenuChangeEvent。
+// menu: IMenu → const IMenu *（本仓 IMenu 接口指针），三个变化标志逐字对齐。
+struct IMenuChangeEvent
+{
+    const actions::IMenu *menu = nullptr;
+    bool isStructuralChange = false;
+    bool isToggleChange = false;
+    bool isEnablementChange = false;
+};
+
+// 对位基准 actions.ts:425 IMenuData。
+// contexts: ReadonlySet<string> → QStringList；actions 的元组数组 → QList<pair<组名, MenuAction 列表>>。
+struct IMenuData
+{
+    QStringList contexts;
+    QList<std::pair<QString, QList<actions::MenuAction>>> actions;
+};
+
+// 对位基准 actions.ts:656 IMenuItemHide。
+// hide/toggle: IAction → QVariant 承载（避开 base::IAction 字段契约联动区）。
+struct IMenuItemHide
+{
+    bool isHidden = false;
+    bool isModifiedFromDefault = false;
+    QVariant hide;
+    QVariant toggle;
+};
+
+// 对位基准 actions.ts:764 IAction2CommonOptions（extends ICommandAction）。
+// menu: OneOrN<{id:MenuId;precondition?}&Omit<IMenuItem,'command'>> → QList<RibbonActionMenuItem>；
+// keybinding: OneOrN<Omit<IKeybindingRule,'id'>> → QStringList（键位串承载）。
+struct IAction2CommonOptions
+{
+    QString title;
+    QString category;
+    QList<RibbonActionMenuItem> menu;
+    QStringList keybinding;
+};
+
+// 对位基准 actions.ts:811 IAction2F1RequiredOptions。
+struct IAction2F1RequiredOptions
+{
+    QString title;    // ICommandActionTitle → QString
+    QString category; // keyof Categories | ILocalizedString → QString
+};
+
+// 对位基准 actions.ts:776 IBaseAction2Options（f1?: false）。
+struct IBaseAction2Options : IAction2CommonOptions
+{
+    bool f1 = false;
+};
+
+// 对位基准 actions.ts:785 ICommandPaletteOptions（f1: true）。
+struct ICommandPaletteOptions : IAction2CommonOptions
+{
+    QString title;
+    QString category;
+    bool f1 = true;
+};
+
 // 对位 `IAction2Options`（title/category/f1/menu/keybinding 合并后的 descriptor）。
 struct IAction2Options
 {
