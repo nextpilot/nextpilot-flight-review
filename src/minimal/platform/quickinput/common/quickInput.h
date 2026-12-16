@@ -24,13 +24,46 @@ namespace nextpilot::plotscope::quickinput {
 
 class IQuickAccessController;
 
-// 对位基准 IQuickInputButton（quickInput.ts:834）：iconClass / tooltip / label / alwaysVisible。
+// 对位基准 QuickInputButtonLocation（quickInput.ts）：按钮挂载位置。
+enum class QuickInputButtonLocation
+{
+    Inline = 0,
+    Input = 1,
+    Title = 2
+};
+
+// 对位基准 IQuickInputButton（quickInput.ts:834）：iconClass / tooltip / label /
+// alwaysVisible / location / toggle。
 struct IQuickInputButton
 {
     QString iconClass; // 图标名（本仓 Qt）：对位基准 iconClass/iconPath
     QString tooltip;
     QString label;
     bool alwaysVisible = false;
+    QuickInputButtonLocation location = QuickInputButtonLocation::Title;
+    // 对位基准 toggle?: { checked: boolean }：可切换按钮的当前状态。
+    bool hasToggle = false;
+    bool toggleChecked = false;
+};
+
+// 对位基准 IKeyMods（quickInput.ts:143）：accept 时按住的修饰键。
+struct IKeyMods
+{
+    bool ctrlCmd = false;
+    bool alt = false;
+    bool shift = false;
+    // 对位 isKeyModified(keyMods)。
+    bool isKeyModified() const { return ctrlCmd || alt || shift; }
+};
+
+// 对位基准 NO_KEY_MODS。
+inline const IKeyMods NO_KEY_MODS{};
+
+// 对位基准 IQuickPickDidAcceptEvent（quickInput.ts:1006）：inBackground 表示
+// 后台接受（面板保持打开）。
+struct IQuickPickDidAcceptEvent
+{
+    bool inBackground = false;
 };
 
 // 对位基准 TriggerAction（browser/pickerQuickAccess.ts:26）：项内按钮触发后的落位动作。
@@ -153,7 +186,13 @@ public:
     virtual std::vector<IQuickInputButton> buttons() const = 0;
 
     // ---- 事件（对位基准 Event<T> 同名字段）----
-    virtual foundation::Event<IQuickPickItem> onDidAccept() = 0;
+    // 对位基准 onDidAccept: Event<IQuickPickDidAcceptEvent>（quickInput.ts:1063）。
+    virtual foundation::Event<IQuickPickDidAcceptEvent> onDidAccept() = 0;
+    // 对位基准 ariaLabel（quickInput.ts:1042）：面板的屏幕阅读器标签。
+    virtual void setAriaLabel(const QString &ariaLabel) = 0;
+    virtual QString ariaLabel() const = 0;
+    // 对位基准 keyMods（quickInput.ts:1092）：最近一次 accept 的修饰键状态。
+    virtual IKeyMods keyMods() const = 0;
     virtual foundation::Event<void> onDidHide() = 0;
     virtual foundation::Event<QString> onDidChangeValue() = 0;
     virtual foundation::Event<std::vector<IQuickPickItem>> onDidChangeActive() = 0;

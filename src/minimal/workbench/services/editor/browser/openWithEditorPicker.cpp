@@ -147,11 +147,17 @@ OpenWithPickResult OpenWithEditorPicker::pick(const IResourceEditorInput &ref, c
             loop.quit();
         }
     };
-    const auto a = picker->onDidAccept()([&](const quickinput::IQuickPickItem &item) {
-        chosen = item;
-        accepted = true;
-        quitOnce();
-    });
+    quickinput::IQuickPick *pickerPtr = picker.get();
+    const auto a =
+        picker->onDidAccept()([pickerPtr, &chosen, &accepted, &quitOnce](const quickinput::IQuickPickDidAcceptEvent &) {
+            const auto active = pickerPtr->activeItems();
+            const auto selected = active.empty() ? pickerPtr->selectedItems() : active;
+            if (selected.empty())
+                return;
+            chosen = selected.front();
+            accepted = true;
+            quitOnce();
+        });
     const auto b = picker->onDidTriggerItemButton()([&](const quickinput::IQuickPickItemButtonEvent &e) {
         chosen = e.item;
         accepted = true;

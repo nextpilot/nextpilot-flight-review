@@ -2077,9 +2077,13 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         pick->setButtons({resetButton, closeButton});
 
         // 点行/Enter = accept：执行命令后面板关闭（基准 canAcceptInBackground=false 同语义）。
-        pick->onDidAccept()([this](const quickinput::IQuickPickItem &item) {
+        pick->onDidAccept()([this, pick](const quickinput::IQuickPickDidAcceptEvent &) {
+            const auto active = pick->activeItems();
+            const auto selected = active.empty() ? pick->selectedItems() : active;
+            if (selected.empty())
+                return;
             QString error;
-            (void)executeCommand(item.id, &error);
+            (void)executeCommand(selected.front().id, &error);
         });
         // 行内 eye 按钮：执行命令且面板保持打开，条目按新状态重建
         // （对位基准 onDidTriggerItemButton + onDidChangeContext 刷新）。
@@ -2367,9 +2371,11 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         picker->setItems(picks);
         picker->setPlaceholder(placeholder);
         picker->setMatchOnDescription(true);
-        picker->onDidAccept()([picker, onAccept](const quickinput::IQuickPickItem &item) {
-            if (onAccept)
-                onAccept(item.id);
+        picker->onDidAccept()([picker, onAccept](const quickinput::IQuickPickDidAcceptEvent &) {
+            const auto active = picker->activeItems();
+            const auto selected = active.empty() ? picker->selectedItems() : active;
+            if (!selected.empty() && onAccept)
+                onAccept(selected.front().id);
             picker->hide();
         });
         picker->onDidHide()([picker]() { picker->dispose(); });

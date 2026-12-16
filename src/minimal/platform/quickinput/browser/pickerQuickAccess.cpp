@@ -77,12 +77,19 @@ std::unique_ptr<IDisposable> PickerQuickAccessProvider::provide(IQuickPick *pick
     store->add(picker->onDidChangeValue()([updatePickerItems](const QString &) { (*updatePickerItems)(); }).release());
 
     store->add(picker
-                   ->onDidAccept()([picker, runOptions](const IQuickPickItem &item) {
+                   ->onDidAccept()([picker, runOptions](const IQuickPickDidAcceptEvent &event) {
+                       // 对位基准：接受项取当前活动项（无活动项时退回选中项）。
+                       std::vector<IQuickPickItem> accepted = picker->activeItems();
+                       if (accepted.empty())
+                           accepted = picker->selectedItems();
+                       if (accepted.empty())
+                           return;
+                       const IQuickPickItem item = accepted.front();
                        // 对位基准：本次打开专属的 handleAccept 优先，先 hide() 再交出去。
                        if (runOptions.handleAccept)
                        {
                            picker->hide();
-                           runOptions.handleAccept(item, false);
+                           runOptions.handleAccept(item, event.inBackground);
                            return;
                        }
                        // 对位基准：accept 先 hide()（inBackground 除外），再执行项自带的 accept。

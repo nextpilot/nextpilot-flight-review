@@ -271,15 +271,9 @@ void QuickPick::triggerButton(const IQuickInputButton &button)
 
 void QuickPick::accept(bool inBackground)
 {
-    (void)inBackground; // canAcceptInBackground 时 onDidAccept 载荷带 background 语义，本仓事件用同载荷。
-    std::vector<IQuickPickItem> accepted;
-    if (const auto *active = activeItem())
-        accepted.push_back(*active);
-    else
-        accepted = m_selectedItems;
-    for (const auto &item : accepted)
-        m_onDidAccept.fire(item);
-    // 对位基准：accept 内部先发 onDidAccept 再 hide()；canAcceptInBackground 时不 hide。
+    // 对位基准 accept(inBackground)：先发 onDidAccept({inBackground})（载荷只带后台标志，
+    // 选中项由订阅方从 selectedItems/activeItem 取），再按 canAcceptInBackground 决定是否 hide()。
+    m_onDidAccept.fire(IQuickPickDidAcceptEvent{inBackground});
     if (!m_canAcceptInBackground)
         hide();
 }

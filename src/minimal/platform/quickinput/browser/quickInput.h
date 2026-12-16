@@ -41,6 +41,7 @@ public:
     void setTitle(const QString &title) override;
     void setHideInput(bool hide) override;
     void setButtons(const std::vector<IQuickInputButton> &buttons) override;
+    void setAriaLabel(const QString &ariaLabel) override { m_ariaLabel = ariaLabel; }
 
     // IQuickPick —— 属性读
     std::vector<QuickPickInput> items() const override { return m_items; }
@@ -55,13 +56,15 @@ public:
     bool sortByLabel() const override { return m_sortByLabel; }
     std::function<QString(const QString &value)> filterValue() const override { return m_filterValue; }
     bool useSeparators() const override { return m_useSeparators; }
+    QString ariaLabel() const override { return m_ariaLabel; }
+    IKeyMods keyMods() const override { return m_keyMods; }
     bool isVisible() const override;
     QString title() const override { return m_title; }
     bool hideInput() const override { return m_hideInput; }
     std::vector<IQuickInputButton> buttons() const override { return m_buttons; }
 
     // IQuickPick —— 事件
-    foundation::Event<IQuickPickItem> onDidAccept() override { return m_onDidAccept.event(); }
+    foundation::Event<IQuickPickDidAcceptEvent> onDidAccept() override { return m_onDidAccept.event(); }
     foundation::Event<void> onDidHide() override { return m_onDidHide.event(); }
     foundation::Event<QString> onDidChangeValue() override { return m_onDidChangeValue.event(); }
     foundation::Event<std::vector<IQuickPickItem>> onDidChangeActive() override { return m_onDidChangeActive.event(); }
@@ -116,11 +119,13 @@ private:
     bool m_sortByLabel = true;
     QString m_title;
     bool m_hideInput = false;
+    QString m_ariaLabel;
+    IKeyMods m_keyMods = NO_KEY_MODS;
     std::vector<IQuickInputButton> m_buttons;
     // 对位基准 filterValue（默认恒等；provider 用来剥掉自己的前缀）。
     std::function<QString(const QString &value)> m_filterValue = [](const QString &value) { return value; };
 
-    foundation::Emitter<IQuickPickItem> m_onDidAccept;
+    foundation::Emitter<IQuickPickDidAcceptEvent> m_onDidAccept;
     foundation::Emitter<void> m_onDidHide;
     foundation::Emitter<QString> m_onDidChangeValue;
     foundation::Emitter<std::vector<IQuickPickItem>> m_onDidChangeActive;

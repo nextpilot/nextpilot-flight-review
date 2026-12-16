@@ -155,11 +155,15 @@ std::vector<IQuickPickItem> QuickInputController::pick(const std::vector<QuickPi
     input.setCanAcceptInBackground(false);
 
     std::vector<IQuickPickItem> result;
-    const auto acc = input.onDidAccept()([&](const IQuickPickItem &accepted) {
+    const auto acc = input.onDidAccept()([&input, &result, &options](const IQuickPickDidAcceptEvent &) {
         if (options.canPickMany)
+        {
             result = input.selectedItems();
-        else
-            result = {accepted};
+            return;
+        }
+        // 对位基准：接受项取当前活动项，无活动项时退回选中项。
+        const auto active = input.activeItems();
+        result = active.empty() ? input.selectedItems() : active;
     });
 
     input.show();

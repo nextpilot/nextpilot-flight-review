@@ -90,7 +90,7 @@ TEST_CASE("quickinput.acceptAndHide: Enter→onDidAccept 1 次；Esc→只 onDid
     int accepted = 0;
     int hidden = 0;
     std::vector<QString> order;
-    const auto a = pick.onDidAccept()([&](const IQuickPickItem &) {
+    const auto a = pick.onDidAccept()([&](const IQuickPickDidAcceptEvent &) {
         ++accepted;
         order.push_back(QStringLiteral("accept"));
     });

@@ -69,6 +69,9 @@ public:
     void setTitle(const QString &) override {}
     void setHideInput(bool) override {}
     void setButtons(const std::vector<qi::IQuickInputButton> &) override {}
+    void setAriaLabel(const QString &) override {}
+    QString ariaLabel() const override { return {}; }
+    qi::IKeyMods keyMods() const override { return qi::NO_KEY_MODS; }
 
     std::vector<qi::QuickPickInput> items() const override { return m_items; }
     QString value() const override { return m_value; }
@@ -83,7 +86,7 @@ public:
     bool hideInput() const override { return false; }
     std::vector<qi::IQuickInputButton> buttons() const override { return {}; }
 
-    foundation::Event<qi::IQuickPickItem> onDidAccept() override { return m_accept.event(); }
+    foundation::Event<qi::IQuickPickDidAcceptEvent> onDidAccept() override { return m_accept.event(); }
     foundation::Event<void> onDidHide() override { return m_hide.event(); }
     foundation::Event<QString> onDidChangeValue() override { return m_changeValue.event(); }
     foundation::Event<std::vector<qi::IQuickPickItem>> onDidChangeActive() override { return m_active.event(); }
@@ -99,7 +102,7 @@ public:
             return;
         const qi::IQuickPickItem first = m_selected.front();
         if (action == Action::Accept)
-            m_accept.fire(first);
+            m_accept.fire(qi::IQuickPickDidAcceptEvent{});
         else if (action == Action::ItemButton)
             m_button.fire(qi::IQuickPickItemButtonEvent{qi::IQuickInputButton{}, first});
         else
@@ -109,7 +112,7 @@ public:
     void hide() override { m_visible = false; }
     void dispose() override {}
 
-    foundation::Emitter<qi::IQuickPickItem> m_accept;
+    foundation::Emitter<qi::IQuickPickDidAcceptEvent> m_accept;
     foundation::Emitter<void> m_hide;
     foundation::Emitter<QString> m_changeValue;
     foundation::Emitter<std::vector<qi::IQuickPickItem>> m_active;
