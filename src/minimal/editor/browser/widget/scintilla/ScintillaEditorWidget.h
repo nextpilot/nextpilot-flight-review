@@ -22,6 +22,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 class QFileSystemWatcher;
 
@@ -187,6 +188,9 @@ public:
     void revealRangeInCenter(const editor::core::Range &range, editor::ScrollType scrollType) override;
     // IEditor.focus()：焦点移入编辑区。
     void focus() override;
+    // IEditor.saveViewState() / restoreViewState(state)：视口快照（选区 + 首可见行）。
+    std::optional<editor::ICodeEditorViewState> saveViewState() override;
+    void restoreViewState(const editor::ICodeEditorViewState &state) override;
     // ---- 编辑区标准命令的契约面（对位 IEditor / ICodeEditor / IViewModel）----
     // ICodeEditor.getModel(): ITextModel | null。
     editor::ITextModel *getModel() const override;

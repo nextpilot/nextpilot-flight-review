@@ -13,6 +13,8 @@
 
 #include <QString>
 
+#include "editor/common/core/selection.h"
+
 namespace nextpilot::plotscope::editor {
 
 // 对位 Handler（editorCommon.ts:750）：ICodeEditor.trigger 的 handlerId 取值集合。
@@ -25,6 +27,14 @@ inline const QString CompositionType = QStringLiteral("compositionType");
 inline const QString Paste = QStringLiteral("paste");
 inline const QString Cut = QStringLiteral("cut");
 } // namespace Handler
+
+// 对位 ICodeEditorViewState（editorCommon.ts）：编辑器视口快照。基准含选区、首可见行
+// 与横向滚动等字段，本仓承载选区与纵向首可见行两元。
+struct ICodeEditorViewState
+{
+    core::Selection selection;
+    int firstVisibleLine = 0;
+};
 
 // 对位 ScrollType（editorCommon.ts:32）：revealRange 等滚动动作的平滑度。
 // 基准是 const enum，取值按声明顺序；本仓只区分平滑与立即两档。

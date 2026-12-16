@@ -31,6 +31,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -112,6 +113,10 @@ public:
     }
     // IEditor.focus()（editorCommon.ts:271）：把键盘焦点移入编辑区（picker accept 后回焦）。
     virtual void focus() {}
+    // IEditor.saveViewState()（editorCommon.ts:401）：当前视口快照；无快照时为空。
+    virtual std::optional<editor::ICodeEditorViewState> saveViewState() { return std::nullopt; }
+    // IEditor.restoreViewState(state)（editorCommon.ts:407）：按快照恢复视口。
+    virtual void restoreViewState(const editor::ICodeEditorViewState &) {}
 
     // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>。
     // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）。

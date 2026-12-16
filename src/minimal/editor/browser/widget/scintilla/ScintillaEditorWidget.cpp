@@ -968,6 +968,22 @@ void ScintillaEditorWidget::focus()
     setFocus();
 }
 
+std::optional<editor::ICodeEditorViewState> ScintillaEditorWidget::saveViewState()
+{
+    // 对位 saveViewState()：选区 + 纵向首可见行（横向滚动本仓未承载）。
+    editor::ICodeEditorViewState state;
+    state.selection = getSelection();
+    state.firstVisibleLine = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    return state;
+}
+
+void ScintillaEditorWidget::restoreViewState(const editor::ICodeEditorViewState &state)
+{
+    // 对位 restoreViewState(state)：先恢复选区，再把首可见行放回原位。
+    setSelection(state.selection);
+    send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(state.firstVisibleLine));
+}
+
 void ScintillaEditorWidget::trigger(const QString &source, const QString &handlerId, const QVariant &payload)
 {
     // 对位 ICodeEditor.trigger(source, handlerId, payload)（editorCommon.ts:467）：
