@@ -207,6 +207,35 @@ jobs:
       - name: writing hygiene (whole repo)
         run: python3 tools/ci/check-writing-hygiene.py
 
+  guards:
+    name: guards (架构可见性 + VSCode 对位)
+    # 这两道守卫是判据面全量扫描，本地放在 push 阶段太慢（架构十几秒、对位几秒）。
+    # CI 在这里补回来：架构按全量、对位按本次改动文件，口径与本地 `--stage ci` 相同。
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 目录可见性 + 业务登记面（全量）
+        run: python3 tools/ci/check-architecture-visibility.py --all --no-cache
+
+      - name: Resolve base
+        id: base
+        run: |
+          set -euo pipefail
+          BASE="$(.github/scripts/resolve-base.sh \
+            "${{ github.event_name }}" "${{ github.base_ref }}" \
+            "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+
+      - name: VSCode 对位审计（改动文件）
+        run: |
+          set -euo pipefail
+          python3 tools/ci/check-vscode-alignment.py --stage ci \
+            --scope "${{ steps.base.outputs.base }}...HEAD"
+
   python:
     name: python (format)
     # Changed-files-only python gate: ruff format --check + ruff check.

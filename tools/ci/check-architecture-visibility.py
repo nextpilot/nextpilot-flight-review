@@ -34,7 +34,8 @@ except ModuleNotFoundError:  # pragma: no cover
     print("[skip] 环境不满足: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
     raise SystemExit(2) from None
 
-STAGES = {"develop": "check", "push": "check", "ci": "all"}
+# push 阶段不跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
+STAGES = {"develop": "check", "ci": "all"}
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"

@@ -54,22 +54,24 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 ## 阶段与 CI job
 
-| 阶段    | 何时跑                | 检查项                                                                                                                       | CI job                                                                       |
-| ------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                  | 无                                                                           |
-| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                     | hook 本地执行                                                                |
-| push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、markdownlint、bash -n、shellcheck、actionlint、workflow 输出契约、mypy、整文件重排 | `lint:format` `markdown` `python` `shell` `workflows` `python-types`         |
-| ci      | 改过 `.cpp/.h`，或 CI | push + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + `arch-guard --quick` + vendored 漂移校验                          | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` |
+| 阶段    | 何时跑                | 检查项                                                                                                                                                | CI job                                                                                                                  |
+| ------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                                           | 无                                                                                                                      |
+| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                                              | hook 本地执行                                                                                                           |
+| push    | 每次推之前            | 基准对齐、bash -n、shellcheck、actionlint、workflow 输出契约、文档相对链接、写法铁律、许可头、整文件重排告警                                          | `lint:shell` `workflows`                                                                                                |
+| ci      | 改过 `.cpp/.h`，或 CI | push 的全部 + 改动行格式（C++/Markdown/Python）+ 目录可见性全量 + VSCode 对位 + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + vendored 漂移校验 | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` `lint:format` `markdown` `python` `guards` |
 
-> vendored 漂移校验（ads / doctest / lua / saribbon）不在 push 阶段做：四个库全量逐文件 sha256 要 18 s，占 push 门禁总时长约 75%。CI 有独立的 `.github/workflows/vendoring.yml` 按路径触发，口径相同（离线哈希比对）；本地只在 `--stage ci` 时跑。
+> vendored 漂移校验（ads / doctest / lua / saribbon）不在 push 阶段做：四个库全量逐文件 sha256 要 18 s。CI 有独立的 `.github/workflows/vendoring.yml` 按路径触发，口径相同（离线哈希比对）；本地只在 `--stage ci` 时跑。
+>
+> 格式、目录可见性、VSCode 对位这三道也从 push 移出：改动行的 clang-format + prettier + ruff 十几秒，目录可见性全量十几秒，对位几秒，加起来是 push 门禁的大头。CI 侧由 `lint:format` / `markdown` / `python` 覆盖格式，`lint:guards` 覆盖目录可见性与对位。push 只留秒级、纯文本判定的检查，实际清单以 `--list` 为准。
 >
 > `tidy` 只断新增行：`tools/ci/check-clang-tidy.py --log` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
-触发口径：`lint` 在**所有分支**推送都跑（六个 job 都是秒级，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
+触发口径：`lint` 在**所有分支**推送都跑（七个 job 都是秒级到十几秒，空跑也就几十秒）；`tidy` 独立成 `.github/workflows/tidy.yml`，只在 C++ 源文件 / 头文件、`.clang-tidy`、`tools/ci/check-clang-tidy.py`、`.github/scripts/resolve-base.sh` 改动时才触发。GitHub 的 `paths` 只能配在 workflow 上、不能配到 job，这是它单列的原因——留在 `lint` 里就只能是「每次推送都装 Qt/Rust」，或者用一个仍然要起 runner 的 `if` 去跳过。
 
 ## 对位（内置 VSCode 基准清单）
 
-`check-vscode-alignment.py` 一道守卫，`develop` / `push` / `ci` 三个阶段都跑，按对位文件逐个源文件审计。
+`check-vscode-alignment.py` 一道守卫，`develop` / `ci` 两个阶段跑，按对位文件逐个源文件审计；CI 侧由 `lint:guards` 按本次改动文件跑同一份台账。
 
 - 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
 - 基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录（结构档判「基准同层有没有」），`files` 是每个 `.ts` 声明了哪些符号与命令 id。文件里只有目录名、名字与名字所在文件，不含 VSCode 源码，**CI 与本地都不需要 clone VSCode**；`--gen` 一次整文件重生成，禁止手改单行。

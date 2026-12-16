@@ -23,9 +23,10 @@ from pathlib import Path
 
 from check_runtime import add_common_args, all_files, bootstrap, context, git, run, select
 
+# 只留 commit（暂存区就地格式化）与 ci（全量/增量校验）。push 阶段不跑：
+# 一次改动行的 clang-format + prettier + ruff 要十几秒，CI 的 lint 门禁口径相同。
 STAGES = {
     "commit": "write",
-    "push": "check",
     "ci": "check",
 }
 

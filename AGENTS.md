@@ -80,8 +80,8 @@
 推之前必须过门禁，权威口径见 [`docs/develop/push-gate.md`](docs/develop/push-gate.md)。一条命令：
 
 ```bash
-python3 tools/ci/preflightcheck.py --stage push   # 推前：格式 / 脚本 / workflow / mypy / 重排告警
-python3 tools/ci/preflightcheck.py --stage ci    # 全量：加构建 + ctest + tidy + arch-guard
+python3 tools/ci/preflightcheck.py --stage push   # 推前：脚本 / workflow / 文档链接 / 写法 / 许可 / 重排告警（秒级）
+python3 tools/ci/preflightcheck.py --stage ci    # 全量：加格式 + 目录可见性 + 对位 + 构建 + ctest + tidy
 ```
 
 Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。

@@ -122,7 +122,8 @@ try:  # 3.11 起是标准库；更早的解释器没有，退化成本守卫的�
 except ModuleNotFoundError:  # pragma: no cover - 只在 Python < 3.11 上走到
     tomllib = None  # type: ignore[assignment]
 
-STAGES = ("develop", "push", "ci")
+# push 阶段不跑：全仓对位审计几秒起，CI 的 lint 门禁按改动文件跑同一份台账。
+STAGES = ("develop", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX_FILE = "tools/ci/vscode-alignment-index-1.148.0.json"
