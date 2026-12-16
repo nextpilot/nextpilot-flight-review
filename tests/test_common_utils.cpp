@@ -15,6 +15,8 @@
 #include "base/common/iterator.h"
 #include "base/common/jsonc.h"
 #include "base/common/keyCodes.h"
+#include "base/common/keybindingParser.h"
+#include "base/common/keybindings.h"
 #include "base/common/lazy.h"
 #include "base/common/linkedText.h"
 #include "base/common/marshallingIds.h"
@@ -583,5 +585,54 @@ TEST_SUITE("common_utils")
         CHECK(stableStringify(QJsonValue(QJsonArray{1, 2})) == QStringLiteral("[1,2]"));
         CHECK(stableStringify(QJsonValue(5)) == QStringLiteral("5"));
         CHECK(safeStringify(QJsonValue(QStringLiteral("x"))) == QStringLiteral("\"x\""));
+    }
+
+    TEST_CASE("keybindings：解码/哈希/相等 与 KeybindingParser")
+    {
+        using nextpilot::plotscope::foundation::platform::OperatingSystem;
+
+        CHECK_FALSE(decodeKeybinding(0u, OperatingSystem::Windows).has_value());
+
+        const unsigned encoded =
+            KeyChord(static_cast<unsigned>(KeyMod::CtrlCmd) | static_cast<unsigned>(KeyCode::KeyA), 0u);
+        const auto decoded = decodeKeybinding(encoded, OperatingSystem::Windows);
+        REQUIRE(decoded.has_value());
+        CHECK(decoded->chords().size() == 1);
+        const auto *chord = dynamic_cast<const KeyCodeChord *>(decoded->chords().front().get());
+        REQUIRE(chord != nullptr);
+        CHECK(chord->ctrlKey());
+        CHECK_FALSE(chord->shiftKey());
+        CHECK(chord->keyCode() == KeyCode::KeyA);
+        CHECK(chord->getHashCode() == QStringLiteral("K1000") + QString::number(static_cast<int>(KeyCode::KeyA)));
+
+        const auto macDecoded = decodeKeybinding(encoded, OperatingSystem::Macintosh);
+        REQUIRE(macDecoded.has_value());
+        const auto *macChord = dynamic_cast<const KeyCodeChord *>(macDecoded->chords().front().get());
+        REQUIRE(macChord != nullptr);
+        CHECK_FALSE(macChord->ctrlKey());
+        CHECK(macChord->metaKey());
+
+        CHECK_FALSE(decoded->equals(&*macDecoded));
+
+        const auto winDecoded = decodeKeybinding(encoded, OperatingSystem::Windows);
+        REQUIRE(winDecoded.has_value());
+        CHECK(decoded->equals(&*winDecoded));
+
+        const auto parsed = KeybindingParser::parseKeybinding(QStringLiteral("Ctrl+Shift+A"));
+        REQUIRE(parsed.has_value());
+        REQUIRE(parsed->chords().size() == 1);
+        const auto *parsedChord = dynamic_cast<const KeyCodeChord *>(parsed->chords().front().get());
+        REQUIRE(parsedChord != nullptr);
+        CHECK(parsedChord->ctrlKey());
+        CHECK(parsedChord->shiftKey());
+        CHECK(parsedChord->keyCode() == KeyCode::KeyA);
+
+        const auto parsedScan = KeybindingParser::parseKeybinding(QStringLiteral("[KeyA]"));
+        REQUIRE(parsedScan.has_value());
+        const auto *scanChord = dynamic_cast<const ScanCodeChord *>(parsedScan->chords().front().get());
+        REQUIRE(scanChord != nullptr);
+        CHECK(scanChord->scanCode() == ScanCode::KeyA);
+
+        CHECK_FALSE(KeybindingParser::parseKeybinding(QString()).has_value());
     }
 }
