@@ -16,6 +16,7 @@
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/codiconsUtil.h"
+#include "base/common/prefixTree.h"
 #include "base/common/iconLabels.h"
 #include "base/common/types.h"
 #include "base/common/uri.h"
@@ -1249,5 +1250,47 @@ TEST_SUITE("common_utils")
         // 无 URI 的载荷原样返回
         const QVariant plain = QVariant(QStringLiteral("plain"));
         CHECK(transformIncomingURIs(plain, transformer).toString() == QStringLiteral("plain"));
+    }
+
+    TEST_CASE("prefixTree：插入 / 查找 / 删除 / 递归删除与路径变更")
+    {
+        WellDefinedPrefixTree<QString> tree;
+        CHECK(tree.size() == 0);
+
+        tree.insert({QStringLiteral("a"), QStringLiteral("b")}, QStringLiteral("v1"));
+        CHECK(tree.size() == 1);
+        CHECK(tree.find({QStringLiteral("a"), QStringLiteral("b")}).value_or(QString()) == QStringLiteral("v1"));
+        CHECK_FALSE(tree.find({QStringLiteral("a")}).has_value());
+        CHECK(tree.hasKeyOrChildren({QStringLiteral("a")}));
+        CHECK_FALSE(tree.hasKeyOrParent({QStringLiteral("a")}));
+        CHECK(tree.hasKey({QStringLiteral("a"), QStringLiteral("b")}));
+
+        tree.insert({QStringLiteral("a")}, QStringLiteral("v2"));
+        CHECK(tree.size() == 2);
+        CHECK(tree.hasKeyOrParent({QStringLiteral("a"), QStringLiteral("z")}));
+        CHECK(tree.nodes().size() == 1);
+        CHECK(tree.entries().at(0).first == QStringLiteral("a"));
+
+        tree.mutate({QStringLiteral("a"), QStringLiteral("b")}, [](const std::optional<QString> &value) {
+            return value.value_or(QString()) + QStringLiteral("!");
+        });
+        CHECK(tree.find({QStringLiteral("a"), QStringLiteral("b")}).value_or(QString()) == QStringLiteral("v1!"));
+        CHECK(tree.size() == 2);
+
+        tree.mutatePath({QStringLiteral("a"), QStringLiteral("c")},
+                        [](WellDefinedPrefixTree<QString>::Node &node) { node._value = QStringLiteral("v3"); });
+        CHECK(tree.size() == 3);
+
+        CHECK(tree.values().size() == 3);
+
+        const std::optional<QString> removed = tree.remove({QStringLiteral("a"), QStringLiteral("c")});
+        CHECK(removed.value_or(QString()) == QStringLiteral("v3"));
+        CHECK(tree.size() == 2);
+        CHECK_FALSE(tree.remove({QStringLiteral("a"), QStringLiteral("zzz")}).has_value());
+
+        const std::vector<QString> removedSubtree = tree.deleteRecursive({QStringLiteral("a")});
+        CHECK(removedSubtree.size() == 2);
+        CHECK(tree.size() == 0);
+        CHECK_FALSE(tree.root.children.has_value());
     }
 }
