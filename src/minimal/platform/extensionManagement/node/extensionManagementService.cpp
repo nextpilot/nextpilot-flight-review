@@ -30,43 +30,10 @@ QList<ILocalExtension> ExtensionManagementService::getInstalled() const
 
 bool ExtensionManagementService::getManifest(const QString &vsixDir, NativeExtensionCandidate *out) const
 {
-    if (vsixDir.isEmpty())
-        return false;
-    const QString manifestPath = QDir(vsixDir).filePath(QStringLiteral("package.json"));
-    if (!QFile::exists(manifestPath))
-        return false;
-    // 把单个 VSIX 目录作为扫描根：scanNativeExtensions 期望 <root>/<id>/package.json，
-    // 这里包一层临时符号结构不可行，故直接按 <vsixDir>/package.json 读并复用同一校验。
-    // 做法：以 vsixDir 的父目录为根扫描，再按目录名匹配——但父目录可能含无关目录。
-    // 稳妥做法：直接读取并复用 scanNativeExtensions 的纯数据校验（临时链接目录名无关）。
-    // 由于 scanNativeExtensions 以子目录名为 key，这里构造一个只含该 VSIX 的临时视图：
-    // 直接内联最小 manifest 校验（id/name/version），与 scanner 的 fail-closed 口径一致。
-
-    QFile f(manifestPath);
-    if (!f.open(QIODevice::ReadOnly))
-        return false;
-    const QByteArray bytes = f.readAll();
-    f.close();
-    QJsonParseError perr;
-    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &perr);
-    if (perr.error != QJsonParseError::NoError || !doc.isObject())
-        return false;
-    const QJsonObject manifest = doc.object();
-    const QJsonValue idv = manifest.value(QStringLiteral("id"));
-    const QJsonValue namev = manifest.value(QStringLiteral("name"));
-    const QJsonValue verv = manifest.value(QStringLiteral("version"));
-    if (!idv.isString() || idv.toString().trimmed().isEmpty() || !namev.isString() ||
-        namev.toString().trimmed().isEmpty() || !verv.isString() || verv.toString().trimmed().isEmpty())
-        return false;
-    if (out)
-    {
-        out->identifier = idv.toString().trimmed();
-        out->name = namev.toString().trimmed();
-        out->version = verv.toString().trimmed();
-    }
-    return true;
+    // 单目录 manifest 读取归扫描器（对位基准 scanExtensionManifest）；本层只负责把
+    // 「装之前先知道装的是什么」这件事接到安装编排上。
+    return scanNativeExtensionManifest(vsixDir, out);
 }
-
 ILocalExtension ExtensionManagementService::installVSIX(const QString &vsixDir, bool force, QString *error)
 {
     NativeExtensionCandidate cand;

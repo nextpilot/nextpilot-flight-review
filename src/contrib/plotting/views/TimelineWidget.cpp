@@ -2,6 +2,7 @@
 
 #include "PlaybackEngine.h"
 #include "platform/theme/common/themeService.h"
+#include "platform/theme/browser/iconsStyleSheet.h" // renderThemeIcon（browser 面）
 
 #include <QDoubleSpinBox>
 #include <QFont>

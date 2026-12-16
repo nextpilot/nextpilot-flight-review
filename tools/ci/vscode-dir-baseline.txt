@@ -62,8 +62,9 @@ file src/minimal/workbench/common/cliCommands
 # platform/editor 承载：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
 # 本仓按服务落在 services/editor/common。
 file src/minimal/workbench/services/editor/common/codeEditor
-# Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
-file src/minimal/workbench/services/extensions/common/ps_native_abi
+# Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念；随原生扩展扫描器一起落在
+# platform/extensionManagement/common（对位 extensionsScannerService.ts 所在目录）。
+file src/minimal/platform/extensionManagement/common/ps_native_abi
 # E1-C1 命令面单 PR 载体差异：
 # ScintillaEditUtil：SCI 目标范围读写/undo 组原语助手，基准文本编辑走
 # ITextModel.executeEdits，本仓编辑命令单元（linesOperations/comment/…）共用。

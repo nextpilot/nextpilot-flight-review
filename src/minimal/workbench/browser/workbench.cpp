@@ -80,6 +80,7 @@
 #include "workbench/common/contributions.h"
 #include "workbench/services/extensions/browser/extensionService.h"
 #include "platform/theme/common/themeService.h"
+#include "platform/theme/browser/iconsStyleSheet.h" // renderThemeIcon（browser 面）
 #include "workbench/browser/workbench.contribution.h"
 #include "workbench/browser/actions/layoutActions.h"
 #include "workbench/browser/parts/panel/panelActions.h"

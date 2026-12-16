@@ -46,12 +46,15 @@ public:
     // ---- when 求值职责（对位 VSCode `IContextKeyService.contextMatchesRules`）----
     // when 字符串的编译缓存与求值归上下文服务，不在命令注册表（基准命令表不求值 when）。
     // 装载期只 compile 一次，运行期 evaluate 走已建好的表达式树。
-    ContextKeyExpr whenExpr(const QString &source, QString *error = nullptr);
+    ContextKeyExpr whenExpr(const QString &source, QString *error = nullptr) const;
     quint64 whenParseCount() const { return m_parseCount; }
+
+    // 对位基准 contextMatchesRules(rules)：编译缓存 + 求值都归服务。
+    bool contextMatchesRules(const QString &whenSource, QString *error = nullptr) const override;
     int whenCacheSize() const { return m_whenCache.size(); }
 
 private:
-    ContextKeyExpr compileCached(const QString &source, QString *error);
+    ContextKeyExpr compileCached(const QString &source, QString *error) const;
 
     // when 编译记录：表达式 + 首次编译的诊断文本。缓存命中时也要回填 error，
     // 否则非法 when 串第二次求值会丢失诊断（诊断可追溯性契约）。
@@ -64,8 +67,8 @@ private:
     QHash<QString, QVariant> m_layers[3];
     QHash<QString, QVariant> m_overlay;
     const ContextKeyService *m_parent = nullptr;
-    QHash<QString, WhenEntry> m_whenCache;
-    quint64 m_parseCount = 0;
+    mutable QHash<QString, WhenEntry> m_whenCache;
+    mutable quint64 m_parseCount = 0;
 };
 
 // 对位 VSCode `IContextKeyService`（createDecorator 服务）：本仓进程级单例访问器，

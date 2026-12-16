@@ -6,13 +6,13 @@
 #include "workbench.h"
 #include "parts/views/viewPane.h"
 #include "product.h"
-#include "workbench/services/extensions/common/extensions.h"
+#include "platform/extensionManagement/common/extensionsScannerService.h" // scanNativeExtensions
 #include "workbench/common/contributions.h"
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "workbench/services/extensions/browser/extensionService.h"
-#include "workbench/services/extensions/common/extensions.h"
+#include "platform/extensionManagement/common/extensionsScannerService.h" // scanNativeExtensions
 #include "workbench/services/editor/common/editorService.h"
 #include "workbench/contrib/preferences/browser/settingsEditor2.h"
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"

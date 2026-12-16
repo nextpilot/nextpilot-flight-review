@@ -1,6 +1,6 @@
 #pragma once
 
-#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
+#include "editor/common/languages.h"
 
 #include <QVector>
 
@@ -76,23 +76,31 @@ inline QVector<int> computeStickyFoldLines(const QVector<int> &foldLevels, int f
     return result;
 }
 
-// outlineModel 分支（基准默认模型）：从文档符号树取覆盖当前首可见行的嵌套符号作用域链，
-// 复用面包屑的同源符号路径算法（基准 StickyModelFromCandidateOutlineProvider 亦基于
-// OutlineModel）。返回 1 基 selectionRange 起始行（从外到内），最多 maxCount 个；无覆盖时空。
+// 在符号树中深度优先找覆盖 line 的嵌套符号链，把各层 selectionRange 起始行（1 基）追加到 out。
+// range 含端点；命中一层后只继续下探该层的子符号（等价 StickyModel 的单条祖先链）。
+inline void appendCoveringSymbolLines(const QList<DocumentSymbol> &symbols, int line, int maxCount, QVector<int> *out)
+{
+    for (const DocumentSymbol &symbol : symbols)
+    {
+        if (line < symbol.range.startLineNumber || line > symbol.range.endLineNumber)
+            continue;
+        out->append(symbol.selectionRange.startLineNumber);
+        if (out->size() < maxCount)
+            appendCoveringSymbolLines(symbol.children, line, maxCount, out);
+        return;
+    }
+}
+
+// outlineModel 分支（基准默认模型）：从文档符号树取覆盖当前首可见行的嵌套符号作用域链
+// （基准 StickyModelFromCandidateOutlineProvider 基于 OutlineModel）。返回 1 基
+// selectionRange 起始行（从外到内），最多 maxCount 个；无覆盖时为空。
 inline QVector<int> computeStickyOutlineLines(const QList<::nextpilot::plotscope::editor::DocumentSymbol> &symbols,
                                               int oneBasedLine, int maxCount)
 {
     QVector<int> result;
     if (maxCount <= 0)
         return result;
-    const QList<::nextpilot::plotscope::scintillaeditor::BreadcrumbSymbol> path =
-        ::nextpilot::plotscope::scintillaeditor::findBreadcrumbPath(symbols, oneBasedLine);
-    for (const auto &sym : path)
-    {
-        if (result.size() >= maxCount)
-            break;
-        result.append(sym.line);
-    }
+    appendCoveringSymbolLines(symbols, oneBasedLine, maxCount, &result);
     return result;
 }
 

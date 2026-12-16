@@ -14,7 +14,7 @@
 // 合法例外登记见 （本地 VSIX 承载 + 无 gallery）。
 
 #include "platform/extensionManagement/common/abstractExtensionManagementService.h"
-#include "workbench/services/extensions/common/extensions.h"
+#include "platform/extensionManagement/common/extensionsScannerService.h"
 
 #include <QString>
 #include <QStringList>

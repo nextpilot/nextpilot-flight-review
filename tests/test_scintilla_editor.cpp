@@ -3,6 +3,7 @@
 #include "workbench/contrib/files/browser/editors/textFileEditor.h"
 #include "ScintillaEditorWidget.h"
 #include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
+#include "workbench/browser/parts/editor/breadcrumbsModel.h"
 #include "ScintillaLexerFactory.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
@@ -1434,10 +1435,11 @@ TEST_CASE("scintilla editor: breadcrumb appearance matches VSCode")
     FakeThemeService theme;
     // 直接构造裸 widget 推入路径，隔离验证外观（不依赖 editor 的 model/配置装配）。
     scintillaeditor::BreadcrumbsWidget crumbs(nullptr, [&theme](const QString &token) { return theme.color(token); });
-    QList<scintillaeditor::BreadcrumbSymbol> path;
-    scintillaeditor::BreadcrumbSymbol fn;
+    QList<scintillaeditor::BreadcrumbsItem> path;
+    scintillaeditor::BreadcrumbsItem fn;
     fn.name = QStringLiteral("render");
-    fn.kind = ::nextpilot::plotscope::editor::SymbolKind::Function;
+    fn.kindRank = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::Function);
+    fn.iconId = scintillaeditor::breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::Function);
     path.append(fn);
     crumbs.setPath(QStringLiteral("crumb.cpp"), path, true, QStringLiteral("position"), {});
 
@@ -1688,17 +1690,20 @@ TEST_CASE("scintilla editor: breadcrumb picker 排序与点击 reveal")
     using namespace nextpilot::plotscope::scintillaeditor;
 
     // 根 Outer 带两个子符号：zeta(行9, Function) 与 alpha(行3, Class)。
-    BreadcrumbSymbol root;
+    BreadcrumbsItem root;
     root.name = QStringLiteral("Outer");
-    root.kind = ::nextpilot::plotscope::editor::SymbolKind::Class;
+    root.kindRank = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::Class);
+    root.iconId = breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::Class);
     root.line = 1;
-    BreadcrumbSymbol zeta;
+    BreadcrumbsItem zeta;
     zeta.name = QStringLiteral("zeta");
-    zeta.kind = ::nextpilot::plotscope::editor::SymbolKind::Function;
+    zeta.kindRank = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::Function);
+    zeta.iconId = breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::Function);
     zeta.line = 9;
-    BreadcrumbSymbol alpha;
+    BreadcrumbsItem alpha;
     alpha.name = QStringLiteral("alpha");
-    alpha.kind = ::nextpilot::plotscope::editor::SymbolKind::Class;
+    alpha.kindRank = static_cast<int>(::nextpilot::plotscope::editor::SymbolKind::Class);
+    alpha.iconId = breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::Class);
     alpha.line = 3;
     root.children = {zeta, alpha};
 
@@ -1739,7 +1744,7 @@ TEST_CASE("scintilla editor: breadcrumb picker 排序与点击 reveal")
     }
     // 叶子符号（无 children）：setInput 后 topLevelItemCount==0，不弹（上层对位直接 reveal）。
     {
-        BreadcrumbSymbol leaf;
+        BreadcrumbsItem leaf;
         leaf.name = QStringLiteral("solo");
         leaf.line = 5;
         BreadcrumbsPickerWidget picker;

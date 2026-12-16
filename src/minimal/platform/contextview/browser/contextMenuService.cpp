@@ -1,8 +1,8 @@
 #include "platform/contextview/browser/contextMenuService.h"
 
-#include "platform/actions/common/actions.h"               // actions::IMenuService / MenuAction
-#include "platform/contextkey/browser/contextKeyService.h" // ContextKeyService
-#include "platform/commands/common/commands.h"             // ICommandService（action.trigger 执行命令）
+#include "platform/actions/common/actions.h"       // actions::IMenuService / MenuAction
+#include "platform/contextkey/common/contextkey.h" // ContextKeyService
+#include "platform/commands/common/commands.h"     // ICommandService（action.trigger 执行命令）
 
 #include <algorithm>
 
@@ -334,7 +334,7 @@ void ContextMenuHandler::hideContextMenu()
 // ---- ContextMenuService：对位基准 contextMenuService.ts:20 ----
 
 ContextMenuService::ContextMenuService(actions::IMenuService *menuService,
-                                       commands::ContextKeyService *contextKeyService,
+                                       commands::IContextKeyService *contextKeyService,
                                        commands::ICommandService *commandService)
     : m_handler(new ContextMenuHandler(this)), m_menuService(menuService), m_contextKeyService(contextKeyService),
       m_commandService(commandService)

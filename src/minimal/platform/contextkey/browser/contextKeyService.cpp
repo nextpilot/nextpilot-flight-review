@@ -66,7 +66,7 @@ QHash<QString, QVariant> ContextKeyService::merged() const
     return out;
 }
 
-ContextKeyExpr ContextKeyService::compileCached(const QString &source, QString *error)
+ContextKeyExpr ContextKeyService::compileCached(const QString &source, QString *error) const
 {
     const auto it = m_whenCache.constFind(source);
     if (it != m_whenCache.constEnd())
@@ -86,9 +86,16 @@ ContextKeyExpr ContextKeyService::compileCached(const QString &source, QString *
     return compiled;
 }
 
-ContextKeyExpr ContextKeyService::whenExpr(const QString &source, QString *error)
+ContextKeyExpr ContextKeyService::whenExpr(const QString &source, QString *error) const
 {
     return compileCached(source, error);
+}
+
+bool ContextKeyService::contextMatchesRules(const QString &whenSource, QString *error) const
+{
+    if (whenSource.isEmpty())
+        return true; // 基准：空 when 不设限。
+    return whenExpr(whenSource, error).evaluate(*this);
 }
 
 ContextKeyService &contextKeyService()

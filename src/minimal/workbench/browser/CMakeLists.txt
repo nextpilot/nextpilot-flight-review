@@ -164,9 +164,10 @@ add_library(ps_workbench_browser OBJECT
     ../services/extensions/browser/extensionService.cpp
     ../services/extensions/browser/extensionService.h
     # 外部扩展扫描 + 原生库加载（ps.native.v1，仅 QLibrary）。
-    ../services/extensions/common/extensions.cpp
+    ../../platform/extensionManagement/common/extensionsScannerService.cpp
+    ../../platform/extensionManagement/common/extensionsScannerService.h
     ../services/extensions/common/extensions.h
-    ../services/extensions/common/ps_native_abi.h
+    ../../platform/extensionManagement/common/ps_native_abi.h
     ../services/extensions/browser/extensionsScannerService.cpp
     ../services/extensions/browser/extensionsScannerService.h
     # 扩展管理 CLI 全套（对位 ExtensionManagementCLI 5 个公开方法），不属产品入口。

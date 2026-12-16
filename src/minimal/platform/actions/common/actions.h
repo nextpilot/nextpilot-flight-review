@@ -24,7 +24,7 @@
 
 namespace nextpilot::plotscope {
 namespace commands {
-class ContextKeyService; // 前置声明，避免 actions.h → contextkey 反向依赖。
+class IContextKeyService; // 前置声明，避免 actions.h → contextkey 反向依赖。
 }
 } // namespace nextpilot::plotscope
 
@@ -210,8 +210,8 @@ class IMenuService
 {
 public:
     virtual ~IMenuService() = default;
-    virtual std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::ContextKeyService *context) = 0;
-    virtual QList<MenuAction> getMenuActions(const QString &menuId, commands::ContextKeyService *context) = 0;
+    virtual std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) = 0;
+    virtual QList<MenuAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) = 0;
 };
 
 // 对位基准 menuService.ts:20 `class MenuService extends Disposable implements IMenuService`。
@@ -219,8 +219,8 @@ public:
 class MenuService final : public IMenuService
 {
 public:
-    std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::ContextKeyService *context) override;
-    QList<MenuAction> getMenuActions(const QString &menuId, commands::ContextKeyService *context) override;
+    std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) override;
+    QList<MenuAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) override;
 };
 
 } // namespace actions

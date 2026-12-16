@@ -38,10 +38,8 @@ public:
 IThemeService *currentThemeService();
 void setCurrentThemeService(IThemeService *service);
 
-// 按 ThemeIcon 的 color token 取色并渲染成 QIcon：颜色来自当前主题服务，渲染走
-// base/browser 的 Qt 适配特例（VSCode 由 CSS currentColor 完成）。
-// 未装配主题服务（CLI）时返回不带着色的原始图标。
-QIcon renderThemeIcon(const base::ThemeIcon &icon);
+// 主题图标渲染（QIcon）属 browser 面：见 platform/theme/browser/iconsStyleSheet.h。
+// common 层只留读回面与进程级定位器，不被 GUI 类型拖出 browser 依赖。
 
 // `theme.tokens.readback` 无任何注册点、实现类缺失，是一条永远走不到的死链。
 // 主题切换/扩展 token 注入一律走 VSCode 原生机制：IThemeService / IWorkbenchThemeService

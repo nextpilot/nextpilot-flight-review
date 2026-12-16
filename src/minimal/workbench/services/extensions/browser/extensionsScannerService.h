@@ -1,6 +1,6 @@
 #pragma once
 
-// 原生扩展加载器（冻结契约的实现侧）。
+// 宿主侧原生 provider 生命周期占位。
 //
 // 实现约束（讨论收敛，写死不留二选一）：
 //   - 只用 QLibrary::resolve + C 函数指针；禁用 QPluginLoader（绑定 Qt 插件 ABI）。
@@ -9,35 +9,22 @@
 //   - 四项校验全 fail-closed：abi 逐字比对 / struct_size >= sizeof(v1) /
 //     manifest providers[] 与 vtable 链 (id, role) 匹配（多缺都不行）/ probe()==0。
 //
-// 本文件是宿主侧 C++ 粘合层；ps_native_vtable_v1 等 C 类型不跨出 loader。
-// NativeProviderContribution 只是"宿主里替 provider 占位"的 IWorkbenchContribution，
-// 让 ExtensionService 的激活路径持有 provider 生命周期；它本身不跨 C ABI。
+// 扫描与加载契约（scanNativeExtensions / loadNativeProvider 及其数据结构）在
+// `platform/extensionManagement/common/extensionsScannerService.h`——那层是纯数据
+// 与动态库校验，不碰宿主服务。
+//
+// 本文件只剩一件事：把「宿主里替 provider 占位」做成 IWorkbenchContribution，
+// 让 ExtensionService 的激活路径持有 provider 生命周期。它本身不跨 C ABI。
 
-#include "workbench/services/extensions/common/extensions.h"
-#include "workbench/services/extensions/common/ps_native_abi.h"
+#include "platform/extensionManagement/common/extensionsScannerService.h"
 #include "workbench/common/contributions.h"
+
 #include "base/common/lifecycle.h"
 
+#include <QList>
 #include <QString>
 
 namespace nextpilot::plotscope::workbench {
-
-// 单个 provider 加载结果。
-struct NativeProvider
-{
-    const ps_native_vtable_v1 *vtable = nullptr; // 链上的匹配结点
-    QString providerId;
-};
-
-struct NativeLoadResult
-{
-    QList<NativeProvider> providers; // 与 manifest providers[] 一一对应
-    QString error;                   // 非空 = 失败原因（缺符号 / abi 不匹配 / 校验失败 / probe 失败）
-};
-
-// 加载扩展库并校验。expectedProviders 来自 manifest（扫描器已校验词表）。
-// 失败时 error 非空且 providers 为空；库一旦成功加载即常驻（含失败重试的同一文件）。
-NativeLoadResult loadNativeProvider(const QString &libraryPath, const QList<NativeProviderDecl> &expectedProviders);
 
 // 宿主侧占位贡献：持有已加载 provider 的生命周期，直到工作台回收。
 // v1 没有卸载槽：dispose 不做任何库/实例释放（库常驻契约）。

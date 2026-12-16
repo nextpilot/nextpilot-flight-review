@@ -36,7 +36,6 @@
 #include "platform/instantiation/common/instantiation.h"
 // 本仓 when 求值基础设施（contextKeyService 单例）的承载点；历史由本头文件提供，
 // 大量工作台代码依赖此传递 include。非基准契约，属 C++ 承载语言差异。
-#include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/contextkey/common/contextkey.h"
 
 #include <QHash>

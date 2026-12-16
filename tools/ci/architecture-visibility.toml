@@ -189,6 +189,13 @@ note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下
 # `~` 捕获路径里的这一段，allow / forbid / except 里再用 `~` 复用它：
 # 这条等于给 contrib 下每个子包各写一条「自己引自己 + 都能用业务公共库」。
 
+# 业务区按当前主题渲染图标：渲染件是 browser 面（QIcon），不在 common 白名单里，
+# 单点放行这一个头，不把 platform 的 browser 面整块开给业务区。
+[[rule]]
+path = 'src/contrib/**'
+allow = ['src/minimal/platform/theme/browser/iconsStyleSheet.h']
+note = '业务区渲染主题图标（对位 platform/theme/browser/iconsStyleSheet.ts）'
+
 [[rule]]
 path = 'src/contrib/~/**'
 allow = ['src/contrib/~/**', 'src/contrib/common/**']

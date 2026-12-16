@@ -7,6 +7,9 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 add_library(ps_theme STATIC
     common/theme.cpp
     common/theme.h
+    # 主题图标渲染（QIcon）属 browser 面，对位 platform/theme/browser/iconsStyleSheet.ts。
+    browser/iconsStyleSheet.cpp
+    browser/iconsStyleSheet.h
     common/colorUtils.cpp
     common/colorUtils.h
     common/colors/baseColors.cpp

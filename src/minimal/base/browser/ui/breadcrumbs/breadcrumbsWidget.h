@@ -1,10 +1,10 @@
 #pragma once
 
-#include "workbench/browser/parts/editor/breadcrumbsModel.h"
-
 #include <QColor>
 #include <QWidget>
 #include <QTreeWidget>
+#include <QString>
+#include <QList>
 
 #include <functional>
 
@@ -22,6 +22,18 @@ using BreadcrumbColorProvider = std::function<QColor(const QString &token)>;
 // picker line-height:22px / item height:100%）。
 inline constexpr int kBreadcrumbsHeight = 22;
 
+// 面包屑一段：对位 VSCode base/breadcrumbsWidget.ts 的 BreadcrumbsItem 接口。
+// 本仓把基准的"接口 + 渲染期取图标"合成为一个值对象：iconId 由调用方按自己的符号分类
+// 填好（base 层不认识业务符号枚举），kindRank 仅供 picker 的 type 排序使用，语义由调用方定义。
+struct BreadcrumbsItem
+{
+    QString name;
+    QString iconId;
+    int kindRank = 0;
+    int line = 1;                    // 1 基行号，点击 reveal 用。
+    QList<BreadcrumbsItem> children; // 子项，供 picker 弹层列出候选。
+};
+
 // 面包屑叠加条：对位 VSCode breadcrumbsControl.ts。显示「文件 › 符号 › 子符号」路径，
 // 每段带 SymbolKind codicon 图标（breadcrumbs.icons）并可点击跳转或弹出 picker。
 class BreadcrumbsWidget final : public QWidget
@@ -32,14 +44,14 @@ public:
 
     // 推入路径：fileName 为文件名段，symbols 为符号链，icons 控制是否渲染图标，
     // sortOrder 供 picker 弹层内排序使用，onJump(line) 点击符号段时回调（1 基行）。
-    void setPath(const QString &fileName, const QList<BreadcrumbSymbol> &symbols, bool icons, const QString &sortOrder,
+    void setPath(const QString &fileName, const QList<BreadcrumbsItem> &symbols, bool icons, const QString &sortOrder,
                  std::function<void(int)> onJump);
 
     // 主题切换后按 breadcrumb.* token 重取色并重绘各段（对位 registerThemingParticipant）。
     void refreshTheme();
 
     QString symbolSortOrder() const { return m_sortOrder; }
-    QList<BreadcrumbSymbol> symbols() const { return m_symbols; }
+    QList<BreadcrumbsItem> symbols() const { return m_symbols; }
     QString fileName() const { return m_fileName; }
     int segmentCount() const;
 
@@ -56,7 +68,7 @@ private:
     void clearSegments();
     QHBoxLayout *m_layout = nullptr;
     BreadcrumbColorProvider m_colorProvider;
-    QList<BreadcrumbSymbol> m_symbols;
+    QList<BreadcrumbsItem> m_symbols;
     QString m_fileName;
     QString m_sortOrder = QStringLiteral("position");
     bool m_icons = true;
@@ -72,7 +84,7 @@ public:
     explicit BreadcrumbsPickerWidget(QWidget *parent = nullptr, BreadcrumbColorProvider colorProvider = {});
 
     // 以 symbol 为根构造符号树；sortOrder 取 position/name/type，对应三路排序。
-    void setInput(const BreadcrumbSymbol &symbol, const QString &sortOrder);
+    void setInput(const BreadcrumbsItem &symbol, const QString &sortOrder);
 
 signals:
     void picked(int line);

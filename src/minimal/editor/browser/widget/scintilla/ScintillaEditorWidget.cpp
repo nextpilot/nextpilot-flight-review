@@ -1,6 +1,9 @@
 #include "ScintillaEditorWidget.h"
 
 #include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
+// 符号链模型与符号分类映射（面包屑/quick pick 共用）。见 architecture-visibility-exceptions
+// 里本文件的 workbench 例外。
+#include "workbench/browser/parts/editor/breadcrumbsModel.h"
 #include "editor/contrib/find/browser/findWidget.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
@@ -1729,11 +1732,11 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
     // 对位 breadcrumbs.filePath / symbolPath：off 隐藏该段，last 只保留末段。
     const QString fileName =
         m_breadcrumbFilePath == QLatin1String("off") ? QString() : QFileInfo(m_ref.resource).fileName();
-    QList<BreadcrumbSymbol> shown = path;
+    QList<BreadcrumbsItem> shown = toBreadcrumbsItems(path);
     if (m_breadcrumbSymbolPath == QLatin1String("off"))
         shown.clear();
     else if (m_breadcrumbSymbolPath == QLatin1String("last") && !shown.isEmpty())
-        shown = QList<BreadcrumbSymbol>{shown.last()};
+        shown = QList<BreadcrumbsItem>{shown.last()};
     m_breadcrumbs->setPath(fileName, shown, m_breadcrumbIcons, m_breadcrumbSortOrder,
                            [this](int line) { revealLine(line); });
 }
@@ -1741,9 +1744,9 @@ void ScintillaEditorWidget::refreshBreadcrumbs()
 void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const QPoint &pos)
 {
     Q_UNUSED(file);
-    const QList<BreadcrumbSymbol> symbols = m_breadcrumbs ? m_breadcrumbs->symbols() : QList<BreadcrumbSymbol>();
+    const QList<BreadcrumbsItem> symbols = m_breadcrumbs ? m_breadcrumbs->symbols() : QList<BreadcrumbsItem>();
     // 收集候选：被点符号的子符号（含自身 line）；position 按行序，其余按 picker 排序。
-    QList<BreadcrumbSymbol> candidates;
+    QList<BreadcrumbsItem> candidates;
     if (kindIndex < 0)
     {
         // 文件段（本仓单文件）：候选为整目符号链。
@@ -1779,13 +1782,13 @@ void ScintillaEditorWidget::onBreadcrumbPicked(int kindIndex, bool file, const Q
     }
 
     // 默认树形 picker（对位 VSCode BreadcrumbsOutlinePicker）：以被点符号为根。
-    BreadcrumbSymbol input;
+    BreadcrumbsItem input;
     if (kindIndex >= 0 && kindIndex < symbols.size())
         input = symbols[kindIndex];
     else
     {
         input.name = QFileInfo(m_ref.resource).fileName();
-        input.kind = ::nextpilot::plotscope::editor::SymbolKind::File;
+        input.iconId = breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind::File);
         input.line = currentLine();
         input.children = candidates;
     }
@@ -1812,7 +1815,7 @@ void ScintillaEditorWidget::copyBreadcrumbPath()
     const QString file = m_breadcrumbs->fileName();
     if (!file.isEmpty())
         labels.append(file);
-    for (const BreadcrumbSymbol &symbol : m_breadcrumbs->symbols())
+    for (const BreadcrumbsItem &symbol : m_breadcrumbs->symbols())
         labels.append(symbol.name);
     if (labels.isEmpty())
         return;

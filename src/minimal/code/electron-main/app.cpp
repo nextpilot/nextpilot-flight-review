@@ -7,6 +7,7 @@
 
 #include "platform/commands/common/commands.h"
 #include "platform/extensionManagement/common/extensionManagementCLI.h"
+#include "platform/extensionManagement/node/extensionManagementService.h"
 #include "code/node/cliProcessMain.h"
 #include "workbench/services/driver/browser/driver.h"
 
@@ -104,7 +105,8 @@ int CodeApplication::runCliCommands() const
             std::fprintf(stderr, "--install-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
             return 2;
         }
-        return pswb::ExtensionManagementCLI::installExtensions(extRoot, m_args.installExtension, m_args.force);
+        pswb::ExtensionManagementService extService(extRoot);
+        return pswb::ExtensionManagementCLI::installExtensions(extService, m_args.installExtension, m_args.force);
     }
     if (!m_args.uninstallExtension.isEmpty())
     {
@@ -113,7 +115,8 @@ int CodeApplication::runCliCommands() const
             std::fprintf(stderr, "--uninstall-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
             return 2;
         }
-        return pswb::ExtensionManagementCLI::uninstallExtensions(extRoot, m_args.uninstallExtension, m_args.force);
+        pswb::ExtensionManagementService extService(extRoot);
+        return pswb::ExtensionManagementCLI::uninstallExtensions(extService, m_args.uninstallExtension, m_args.force);
     }
     if (m_args.updateExtensions)
     {
@@ -123,7 +126,8 @@ int CodeApplication::runCliCommands() const
             return 2;
         }
         // 基准 updateExtensions 从已安装扩展的 gallery 源升级；本仓以 extRoot 下同名 VSIX 为候选源。
-        return pswb::ExtensionManagementCLI::updateExtensions(extRoot, {extRoot});
+        pswb::ExtensionManagementService extService(extRoot);
+        return pswb::ExtensionManagementCLI::updateExtensions(extService, {extRoot});
     }
     if (!m_args.locateExtension.isEmpty())
     {
@@ -132,7 +136,8 @@ int CodeApplication::runCliCommands() const
             std::fprintf(stderr, "--locate-extension 需要 --extensions-dir 或 PS_EXTENSIONS_DIR\n");
             return 2;
         }
-        return pswb::ExtensionManagementCLI::locateExtension(extRoot, m_args.locateExtension);
+        pswb::ExtensionManagementService extService(extRoot);
+        return pswb::ExtensionManagementCLI::locateExtension(extService, m_args.locateExtension);
     }
     if (m_args.contributions)
     {

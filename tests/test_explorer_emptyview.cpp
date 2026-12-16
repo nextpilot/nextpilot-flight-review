@@ -3,6 +3,7 @@
 // 验收口径：根层可见行数 = 0 → 空态页；外部新增/命令创建后 → 树页自动恢复。
 
 #include "platform/commands/common/commands.h"
+#include "platform/contextkey/browser/contextKeyService.h"
 #include "product.h"
 #include "workbench.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"

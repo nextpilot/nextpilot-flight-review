@@ -3,8 +3,8 @@
 //   空目录、坏 manifest、严格 SemVer、路径越界、矩阵外 token、
 //   重复 id（先到者保留）、abi 不匹配、未知角色、provider id 冲突、
 //   缺失工厂符号、providers 与 vtable 链不匹配、无工厂纯声明扩展激活。
-#include "extensions.h"
-#include "extensionsScannerService.h"
+#include "platform/extensionManagement/common/extensionsScannerService.h"   // 扫描/加载契约
+#include "workbench/services/extensions/browser/extensionsScannerService.h" // 宿主侧 provider 占位贡献
 #include "platform/extensionManagement/common/extensionManagementCLI.h"
 #include "platform/extensionManagement/node/extensionManagementService.h"
 #include "platform/instantiation/common/instantiationService.h"
@@ -451,21 +451,21 @@ void testExtensionManagementCLI()
     // CLI locateExtension：安装路径即 root/<id>。
     CHECK(service.locate(QStringLiteral("acme.hello")) == QDir(root).filePath(QStringLiteral("acme.hello")));
     CHECK(service.locate(QStringLiteral("acme.missing")).isEmpty());
-    CHECK(ExtensionManagementCLI::locateExtension(root, {QStringLiteral("acme.hello")}) == 0);
+    CHECK(ExtensionManagementCLI::locateExtension(service, {QStringLiteral("acme.hello")}) == 0);
 
     // CLI updateExtensions：仅有更高版本 VSIX 时升级。
-    CHECK(ExtensionManagementCLI::updateExtensions(root, {vsixV1}) == 0); // 同版本不升级
+    CHECK(ExtensionManagementCLI::updateExtensions(service, {vsixV1}) == 0); // 同版本不升级
     const auto afterNoop = service.getInstalled();
     CHECK(afterNoop.size() == 1 && afterNoop.first().version == QStringLiteral("1.0.0"));
-    CHECK(ExtensionManagementCLI::updateExtensions(root, {vsixV2}) == 0);
+    CHECK(ExtensionManagementCLI::updateExtensions(service, {vsixV2}) == 0);
     const auto afterUpdate = service.getInstalled();
     CHECK(afterUpdate.size() == 1 && afterUpdate.first().version == QStringLiteral("1.1.0"));
 
     // CLI installExtensions / uninstallExtensions 退出码语义。
-    CHECK(ExtensionManagementCLI::installExtensions(root, {vsixV1}, false) == 1); // 同名冲突失败
-    CHECK(ExtensionManagementCLI::uninstallExtensions(root, {QStringLiteral("acme.hello")}) == 0);
+    CHECK(ExtensionManagementCLI::installExtensions(service, {vsixV1}, false) == 1); // 同名冲突失败
+    CHECK(ExtensionManagementCLI::uninstallExtensions(service, {QStringLiteral("acme.hello")}) == 0);
     CHECK(service.getInstalled().isEmpty());
-    CHECK(ExtensionManagementCLI::uninstallExtensions(root, {QStringLiteral("acme.hello")}) == 1); // 未装失败
+    CHECK(ExtensionManagementCLI::uninstallExtensions(service, {QStringLiteral("acme.hello")}) == 1); // 未装失败
 }
 
 } // namespace

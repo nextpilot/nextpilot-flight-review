@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/browser/ui/breadcrumbs/breadcrumbsWidget.h"
 #include "editor/common/languages.h"
 
 #include <QHash>
@@ -92,6 +93,28 @@ inline QString breadcrumbSymbolIconId(::nextpilot::plotscope::editor::SymbolKind
         case SymbolKind::TypeParameter: return QStringLiteral("symbolParameter");
     }
     return QStringLiteral("symbolProperty");
+}
+
+// BreadcrumbSymbol → 面包屑控件值对象。base 层不认识业务符号枚举，图标 id 与 type 排序键
+// 在这里算好再交给控件（对位基准：base 的 BreadcrumbsItem 由上层实现，渲染器只取图标 id）。
+inline BreadcrumbsItem toBreadcrumbsItem(const BreadcrumbSymbol &symbol)
+{
+    BreadcrumbsItem item;
+    item.name = symbol.name;
+    item.iconId = breadcrumbSymbolIconId(symbol.kind);
+    item.kindRank = static_cast<int>(symbol.kind);
+    item.line = symbol.line;
+    for (const BreadcrumbSymbol &child : symbol.children)
+        item.children.append(toBreadcrumbsItem(child));
+    return item;
+}
+
+inline QList<BreadcrumbsItem> toBreadcrumbsItems(const QList<BreadcrumbSymbol> &symbols)
+{
+    QList<BreadcrumbsItem> items;
+    for (const BreadcrumbSymbol &symbol : symbols)
+        items.append(toBreadcrumbsItem(symbol));
+    return items;
 }
 
 // 某符号是否显示。config 缺省视为 true（未注册时用默认值）；遇到首个被过滤项即截断整条链。

@@ -207,7 +207,7 @@ void BreadcrumbsWidget::refreshTheme()
     }
 }
 
-void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbSymbol> &symbols, bool icons,
+void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbsItem> &symbols, bool icons,
                                 const QString &sortOrder, std::function<void(int)> onJump)
 {
     clearSegments();
@@ -231,12 +231,11 @@ void BreadcrumbsWidget::setPath(const QString &fileName, const QList<BreadcrumbS
     }
     for (int i = 0; i < symbols.size(); ++i)
     {
-        const BreadcrumbSymbol &symbol = symbols[i];
+        const BreadcrumbsItem &symbol = symbols[i];
         m_layout->addWidget(new BreadcrumbSeparator(m_colorProvider, this));
 
         const int idx = i;
-        addSegment(symbol.name, breadcrumbSymbolIconId(symbol.kind),
-                   [this, idx](const QPoint &pos) { emit segmentPicked(idx, false, pos); });
+        addSegment(symbol.name, symbol.iconId, [this, idx](const QPoint &pos) { emit segmentPicked(idx, false, pos); });
     }
     setFixedHeight(kBreadcrumbsHeight);
     show();
@@ -266,12 +265,12 @@ BreadcrumbsPickerWidget::BreadcrumbsPickerWidget(QWidget *parent, BreadcrumbColo
 
 // 对位 VSCode DocumentSymbolComparator：name/type/position 三路均带次排序键，
 // name 用 Intl.Collator{numeric:true} 等价的 QCollator{numeric}。
-static bool breadcrumbLessBy(const BreadcrumbSymbol &a, const BreadcrumbSymbol &b, const QString &sortOrder)
+static bool breadcrumbLessBy(const BreadcrumbsItem &a, const BreadcrumbsItem &b, const QString &sortOrder)
 {
     QCollator collator;
     collator.setNumericMode(true);
     const int byName = collator.compare(a.name, b.name);
-    const int byType = static_cast<int>(a.kind) - static_cast<int>(b.kind);
+    const int byType = a.kindRank - b.kindRank;
     const int byPos = a.line - b.line;
     if (sortOrder == QLatin1String("name"))
         return byName != 0 ? byName < 0 : byPos < 0;
@@ -280,24 +279,23 @@ static bool breadcrumbLessBy(const BreadcrumbSymbol &a, const BreadcrumbSymbol &
     return byPos != 0 ? byPos < 0 : byName < 0;
 }
 
-void BreadcrumbsPickerWidget::setInput(const BreadcrumbSymbol &symbol, const QString &sortOrder)
+void BreadcrumbsPickerWidget::setInput(const BreadcrumbsItem &symbol, const QString &sortOrder)
 {
     clear();
-    QList<BreadcrumbSymbol> top = symbol.children;
-    std::sort(top.begin(), top.end(), [&sortOrder](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
+    QList<BreadcrumbsItem> top = symbol.children;
+    std::sort(top.begin(), top.end(), [&sortOrder](const BreadcrumbsItem &a, const BreadcrumbsItem &b) {
         return breadcrumbLessBy(a, b, sortOrder);
     });
-    std::function<QTreeWidgetItem *(const BreadcrumbSymbol &)> add =
-        [&](const BreadcrumbSymbol &s) -> QTreeWidgetItem * {
+    std::function<QTreeWidgetItem *(const BreadcrumbsItem &)> add = [&](const BreadcrumbsItem &s) -> QTreeWidgetItem * {
         auto *item = new QTreeWidgetItem(this);
         item->setText(0, s.name);
         item->setData(0, Qt::UserRole, s.line);
         const QColor iconColor = m_colorProvider ? m_colorProvider(QStringLiteral("breadcrumb.foreground")) : QColor();
         item->setIcon(0, nextpilot::plotscope::base::renderThemeIcon(
-                             nextpilot::plotscope::base::themeIconFromId(breadcrumbSymbolIconId(s.kind)),
+                             nextpilot::plotscope::base::themeIconFromId(s.iconId),
                              iconColor.isValid() ? iconColor : QColor(QStringLiteral("#858585"))));
-        QList<BreadcrumbSymbol> kids = s.children;
-        std::sort(kids.begin(), kids.end(), [&sortOrder](const BreadcrumbSymbol &a, const BreadcrumbSymbol &b) {
+        QList<BreadcrumbsItem> kids = s.children;
+        std::sort(kids.begin(), kids.end(), [&sortOrder](const BreadcrumbsItem &a, const BreadcrumbsItem &b) {
             return breadcrumbLessBy(a, b, sortOrder);
         });
         for (const auto &kid : kids)

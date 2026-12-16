@@ -16,6 +16,7 @@
 #include "platform/contextview/browser/contextView.h" // IContextMenuService（统一右键菜单）
 #include "base/common/actions.h"                     // base::IAction / SubmenuAction
 #include "platform/theme/common/themeService.h"
+#include "platform/theme/browser/iconsStyleSheet.h" // renderThemeIcon（browser 面）
 #include "platform/dialogs/common/dialogs.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "platform/notification/common/notification.h"

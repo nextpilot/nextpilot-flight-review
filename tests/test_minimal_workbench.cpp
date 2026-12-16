@@ -1,6 +1,7 @@
 // minimal 工作台基线：零业务扩展下壳服务、设置入口与真实 settings 落盘/恢复。
 #include "platform/storage/common/storage.h"
 #include "workbench.h"
+#include "platform/contextkey/browser/contextKeyService.h"
 #include "product.h"
 #include "parts/activitybar/activitybarPart.h"
 #include "parts/editor/editorPart.h"

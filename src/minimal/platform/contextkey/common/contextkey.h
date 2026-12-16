@@ -51,6 +51,11 @@ public:
     virtual QVariant getValue(const QString &key) const = 0;
     virtual void set(ContextKeyScope scope, const QString &key, const QVariant &value) = 0;
     virtual void reset(ContextKeyScope scope, const QString &key) = 0;
+
+    // 对位基准 `contextMatchesRules(rules)`：when 源串 → 表达式（服务内缓存编译）→ 按当前上下文求值。
+    // 编译缓存归服务，调用方（菜单可见性、命令键绑定）只交 when 源串，不接触缓存实现。
+    // 空串恒真（基准空 when 不设限）。
+    virtual bool contextMatchesRules(const QString &whenSource, QString *error = nullptr) const = 0;
 };
 
 class ContextKeyExpr

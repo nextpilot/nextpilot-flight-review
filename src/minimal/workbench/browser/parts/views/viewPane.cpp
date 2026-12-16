@@ -4,6 +4,7 @@
 #include "platform/actions/common/actions.h"
 #include "base/browser/ui/actionbar/actionbar.h"
 #include "platform/commands/common/commands.h"
+#include "platform/contextkey/browser/contextKeyService.h"
 #include "workbench/services/themes/browser/workbenchThemeService.h"
 
 #include <QAction>
