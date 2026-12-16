@@ -156,13 +156,11 @@ class FormatOnType final : public QObject, public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.autoFormat"; // 对位 :33 逐字
 
-    explicit FormatOnType(ScintillaEditorWidget *editor, QObject *parent = nullptr)
-        : QObject(parent), m_editor(editor)
+    explicit FormatOnType(ScintillaEditorWidget *editor, QObject *parent = nullptr) : QObject(parent), m_editor(editor)
     {
         // 对位 :89-99 onDidType 挂点：字符命中 provider.autoFormatTriggerCharacters →
         // _trigger（多选区/非空选区早退面收敛为 charAdded 单点承载）。
-        connect(editor, &ScintillaEditBase::charAdded, this,
-                [this](int ch) { trigger(QString(QChar(ch))); });
+        connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) { trigger(QString(QChar(ch))); });
     }
 
     void dispose() override { m_editor = nullptr; }
@@ -199,9 +197,7 @@ struct FormatRegistrar
         // 对位 :118 registerEditorContribution(FormatOnType.ID, ... BeforeFirstInteraction)。
         registerEditorContribution(
             QStringLiteral("editor.contrib.autoFormat"),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new FormatOnType(editor, editor);
-            },
+            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new FormatOnType(editor, editor); },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }
 };

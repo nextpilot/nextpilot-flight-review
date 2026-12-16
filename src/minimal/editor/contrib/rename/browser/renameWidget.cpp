@@ -10,14 +10,11 @@
 #include <QLabel>
 #include <QLineEdit>
 
-
 namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::ScintillaEditorWidget;
 
-RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent)
-    , m_editor(editor)
+RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 :200 domNode 'monaco-editor rename-box' + :232 _label。
     m_input = new QLineEdit(editor); // editor 子控件覆层（载体差异 1）
@@ -42,10 +39,7 @@ RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent)
 
 RenameWidget::~RenameWidget() = default;
 
-bool RenameWidget::isVisible() const
-{
-    return m_input && m_input->isVisible();
-}
+bool RenameWidget::isVisible() const { return m_input && m_input->isVisible(); }
 
 bool RenameWidget::eventFilter(QObject *watched, QEvent *event)
 {
@@ -64,24 +58,20 @@ bool RenameWidget::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
-void RenameWidget::showAt(const Range &renameRange, const QString &currentName,
-                          const QString &label)
+void RenameWidget::showAt(const Range &renameRange, const QString &currentName, const QString &label)
 {
     if (m_editor.isNull())
         return;
     // 对位 :154 show(range, currentName)：定位在 rename range 起点。
     const int start =
-        static_cast<int>(m_editor->positionFromLineColumn(renameRange.startLineNumber,
-                                                          renameRange.startColumn));
+        static_cast<int>(m_editor->positionFromLineColumn(renameRange.startLineNumber, renameRange.startColumn));
     const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, start);
     const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, start);
-    m_input->setGeometry(static_cast<int>(x), static_cast<int>(y), 200,
-                         m_input->sizeHint().height());
+    m_input->setGeometry(static_cast<int>(x), static_cast<int>(y), 200, m_input->sizeHint().height());
     if (!label.isEmpty())
     {
         m_label->setText(label);
-        m_label->setGeometry(static_cast<int>(x),
-                             static_cast<int>(y) - m_label->sizeHint().height(),
+        m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) - m_label->sizeHint().height(),
                              qMax(120, m_label->sizeHint().width()), m_label->sizeHint().height());
         m_label->show();
     }
@@ -92,10 +82,7 @@ void RenameWidget::showAt(const Range &renameRange, const QString &currentName,
     m_input->setFocus();
 }
 
-QString RenameWidget::acceptInput()
-{
-    return m_input ? m_input->text() : QString();
-}
+QString RenameWidget::acceptInput() { return m_input ? m_input->text() : QString(); }
 
 void RenameWidget::cancel()
 {
@@ -107,8 +94,7 @@ void RenameWidget::cancel()
         m_label->hide();
 }
 
-void RenameWidget::setCallbacks(std::function<void(const QString &)> accept,
-                                std::function<void()> cancel)
+void RenameWidget::setCallbacks(std::function<void(const QString &)> accept, std::function<void()> cancel)
 {
     m_accept = std::move(accept);
     m_cancel = std::move(cancel);

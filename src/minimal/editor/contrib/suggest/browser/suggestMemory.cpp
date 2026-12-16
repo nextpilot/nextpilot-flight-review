@@ -10,9 +10,9 @@
 
 namespace nextpilot::plotscope::editor {
 
-using workbench::IConfigurationService;
 using storage::IStorageService;
 using storage::StorageScope;
+using workbench::IConfigurationService;
 
 namespace {
 
@@ -23,12 +23,9 @@ QString modeName(MemMode mode)
 {
     switch (mode)
     {
-    case MemMode::First:
-        return QStringLiteral("first");
-    case MemMode::RecentlyUsed:
-        return QStringLiteral("recentlyUsed");
-    case MemMode::RecentlyUsedByPrefix:
-        return QStringLiteral("recentlyUsedByPrefix");
+        case MemMode::First: return QStringLiteral("first");
+        case MemMode::RecentlyUsed: return QStringLiteral("recentlyUsed");
+        case MemMode::RecentlyUsedByPrefix: return QStringLiteral("recentlyUsedByPrefix");
     }
     return QStringLiteral("first");
 }
@@ -37,8 +34,8 @@ QString modeName(MemMode mode)
 
 // ---- Memory ----
 
-int Memory::select(const QString &languageId, const core::Position &pos,
-                   const QString &lineSuffix, const QList<CompletionItem> &items) const
+int Memory::select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                   const QList<CompletionItem> &items) const
 {
     Q_UNUSED(languageId);
     Q_UNUSED(pos);
@@ -76,8 +73,7 @@ void NoMemory::fromJson(const QJsonObject &)
 
 // ---- LRUMemory ----
 
-void LRUMemory::memorize(const QString &languageId, const core::Position &pos,
-                         const CompletionItem &item)
+void LRUMemory::memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item)
 {
     Q_UNUSED(pos);
     // 对位 :74-81：key = `${languageId}/${textLabel}`；容量超出 → 淘汰最旧（LRU 语义）。
@@ -100,8 +96,8 @@ void LRUMemory::memorize(const QString &languageId, const core::Position &pos,
     }
 }
 
-int LRUMemory::select(const QString &languageId, const core::Position &pos,
-                      const QString &lineSuffix, const QList<CompletionItem> &items) const
+int LRUMemory::select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                      const QList<CompletionItem> &items) const
 {
     if (items.isEmpty())
         return 0;
@@ -119,9 +115,8 @@ int LRUMemory::select(const QString &languageId, const core::Position &pos,
             break; // 只考虑 top 项（对位 :104）
         const QString key = languageId + QLatin1Char('/') + items[i].label;
         const auto it = m_cache.constFind(key);
-        if (it != m_cache.constEnd() && it.value().touch > seq
-            && it.value().type == static_cast<int>(items[i].kind)
-            && it.value().insertText == items[i].insertText)
+        if (it != m_cache.constEnd() && it.value().touch > seq && it.value().type == static_cast<int>(items[i].kind) &&
+            it.value().insertText == items[i].insertText)
         {
             seq = it.value().touch;
             indexRecency = i;
@@ -174,8 +169,7 @@ void LRUMemory::fromJson(const QJsonObject &data)
 
 // ---- PrefixMemory ----
 
-void PrefixMemory::memorize(const QString &languageId, const core::Position &pos,
-                            const CompletionItem &item)
+void PrefixMemory::memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item)
 {
     Q_UNUSED(pos);
     // 对位 :175-184：key = `${languageId}/${wordUntilPosition.word}`——词面由调用方
@@ -184,8 +178,8 @@ void PrefixMemory::memorize(const QString &languageId, const core::Position &pos
     m_trie.insert(key, MemItem{static_cast<int>(item.kind), item.insertText, m_seq++});
 }
 
-int PrefixMemory::select(const QString &languageId, const core::Position &pos,
-                         const QString &lineSuffix, const QList<CompletionItem> &items) const
+int PrefixMemory::select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                         const QList<CompletionItem> &items) const
 {
     Q_UNUSED(pos);
     // 对位 :187-215：word 前缀键命中（findSubstr 子前缀回退）→ 同 kind+insertText 命中即选。
@@ -228,10 +222,9 @@ QJsonObject PrefixMemory::toJson() const
     QList<QPair<QString, MemItem>> entries;
     for (auto it = m_trie.constBegin(); it != m_trie.constEnd(); ++it)
         entries.append({it.key(), it.value()});
-    std::sort(entries.begin(), entries.end(),
-              [](const QPair<QString, MemItem> &a, const QPair<QString, MemItem> &b) {
-                  return a.second.touch > b.second.touch;
-              });
+    std::sort(entries.begin(), entries.end(), [](const QPair<QString, MemItem> &a, const QPair<QString, MemItem> &b) {
+        return a.second.touch > b.second.touch;
+    });
     QJsonArray arr;
     const int n = qMin(entries.size(), 200); // 对位 top 200
     for (int i = 0; i < n; ++i)
@@ -276,8 +269,7 @@ void SuggestMemoryService::setServices(IStorageService *storage, IConfigurationS
     m_config = config;
 }
 
-void SuggestMemoryService::memorize(const QString &languageId, const core::Position &pos,
-                                    const CompletionItem &item)
+void SuggestMemoryService::memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item)
 {
     Memory *strategy = withStrategy(languageId, pos);
     if (!strategy)
@@ -287,8 +279,8 @@ void SuggestMemoryService::memorize(const QString &languageId, const core::Posit
     saveState();
 }
 
-int SuggestMemoryService::select(const QString &languageId, const core::Position &pos,
-                                 const QString &lineSuffix, const QList<CompletionItem> &items) const
+int SuggestMemoryService::select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                                 const QList<CompletionItem> &items) const
 {
     Memory *strategy = withStrategy(languageId, pos);
     return strategy ? strategy->select(languageId, pos, lineSuffix, items) : 0;
@@ -318,9 +310,8 @@ Memory *SuggestMemoryService::withStrategy(const QString &languageId, const core
         // 读回持久化（对位 :303-310 raw → fromJSON，异常吞掉语义由 QJson 天然承载）。
         if (m_storage)
         {
-            const QString raw =
-                m_storage->get(QStringLiteral("%1/%2").arg(QLatin1String(kStoragePrefix), mode),
-                               StorageScope::Workspace);
+            const QString raw = m_storage->get(QStringLiteral("%1/%2").arg(QLatin1String(kStoragePrefix), mode),
+                                               StorageScope::Workspace);
             if (!raw.isEmpty())
             {
                 const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
@@ -339,7 +330,8 @@ void SuggestMemoryService::saveState() const
     // 对位 _saveState：shareSuggestSelections → PROFILE/WORKBACK scope（载体：Workspace 单面）。
     const QJsonDocument doc(m_strategy->toJson());
     m_storage->store(QStringLiteral("%1/%2").arg(QLatin1String(kStoragePrefix), m_strategyMode),
-                     QJsonValue(QString::fromUtf8(QJsonDocument(doc.object()).toJson(QJsonDocument::Compact))), StorageScope::Workspace);
+                     QJsonValue(QString::fromUtf8(QJsonDocument(doc.object()).toJson(QJsonDocument::Compact))),
+                     StorageScope::Workspace);
 }
 
 } // namespace nextpilot::plotscope::editor

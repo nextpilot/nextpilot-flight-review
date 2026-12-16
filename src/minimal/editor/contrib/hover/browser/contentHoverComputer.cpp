@@ -54,34 +54,31 @@ ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
 {
     // 对位 hoverContribution 装配面（E1-C2 gap 清理补录）：dwellStart（鼠标悬停）
     // → 正文区 hover 计算 + widget 呈现；dwellEnd/margin → 清理。
-    connect(editor, &ScintillaEditBase::dwellStart, this,
-            [this](int x, int y) {
-                if (!m_editor || !m_editor->hasModel())
-                    return;
-                // x 落在行号/折叠等边槽（< 正文左缘）→ glyph hover 路径（载体差异 3）。
-                const long position = m_editor->send(SCI_POSITIONFROMPOINTCLOSE, x, y);
-                if (position < 0)
-                    return;
-                const long textStart =
-                    m_editor->send(SCI_POINTXFROMPOSITION, 0,
-                                   m_editor->send(SCI_POSITIONFROMLINE,
-                                                  m_editor->send(SCI_LINEFROMPOSITION, position)));
-                const int line1 =
-                    static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
-                const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
-                Range range;
-                range.startLineNumber = line1;
-                range.startColumn = column1;
-                range.endLineNumber = line1;
-                range.endColumn = column1;
-                if (showContentHover(range))
-                {
-                    if (x < textStart)
-                        m_widget->showAtGlyph(m_lastResult.contents, x, y);
-                    else
-                        m_widget->showAt(m_lastResult.contents, line1, column1);
-                }
-            });
+    connect(editor, &ScintillaEditBase::dwellStart, this, [this](int x, int y) {
+        if (!m_editor || !m_editor->hasModel())
+            return;
+        // x 落在行号/折叠等边槽（< 正文左缘）→ glyph hover 路径（载体差异 3）。
+        const long position = m_editor->send(SCI_POSITIONFROMPOINTCLOSE, x, y);
+        if (position < 0)
+            return;
+        const long textStart =
+            m_editor->send(SCI_POINTXFROMPOSITION, 0,
+                           m_editor->send(SCI_POSITIONFROMLINE, m_editor->send(SCI_LINEFROMPOSITION, position)));
+        const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
+        const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
+        Range range;
+        range.startLineNumber = line1;
+        range.startColumn = column1;
+        range.endLineNumber = line1;
+        range.endColumn = column1;
+        if (showContentHover(range))
+        {
+            if (x < textStart)
+                m_widget->showAtGlyph(m_lastResult.contents, x, y);
+            else
+                m_widget->showAt(m_lastResult.contents, line1, column1);
+        }
+    });
     connect(editor, &ScintillaEditBase::dwellEnd, this, [this]() { hideContentHover(); });
 }
 

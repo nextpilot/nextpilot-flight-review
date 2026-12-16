@@ -19,10 +19,8 @@
 
 class QLabel;
 
-namespace nextpilot::plotscope
-{
-namespace scintillaeditor
-{
+namespace nextpilot::plotscope {
+namespace scintillaeditor {
 class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
@@ -37,8 +35,7 @@ class ParameterHintsWidget : public QObject
 public:
     static constexpr const char *ID = "editor.widget.parameterHintsWidget"; // 对位 :39 逐字
 
-    explicit ParameterHintsWidget(scintillaeditor::ScintillaEditorWidget *editor,
-                                  QObject *parent = nullptr);
+    explicit ParameterHintsWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~ParameterHintsWidget() override;
 
     // 对位 :184 render(hints)：activeSignature 渲染 + activeParameter 加深。

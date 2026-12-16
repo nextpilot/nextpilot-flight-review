@@ -66,8 +66,8 @@ class OnTypeFormattingEditProvider
 public:
     virtual ~OnTypeFormattingEditProvider() = default;
     virtual QStringList languageIds() const = 0;
-    virtual QList<TextEdit> provideOnTypeFormattingEdits(const OutlineTarget &target, int line1,
-                                                         int column1, QChar ch) = 0;
+    virtual QList<TextEdit> provideOnTypeFormattingEdits(const OutlineTarget &target, int line1, int column1,
+                                                         QChar ch) = 0;
 };
 
 class OnTypeFormattingEditProviderRegistry

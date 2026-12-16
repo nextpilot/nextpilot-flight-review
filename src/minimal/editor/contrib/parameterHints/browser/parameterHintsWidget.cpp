@@ -12,8 +12,7 @@ namespace nextpilot::plotscope::editor {
 using scintillaeditor::ScintillaEditorWidget;
 
 ParameterHintsWidget::ParameterHintsWidget(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent)
-    , m_editor(editor)
+    : QObject(parent), m_editor(editor)
 {
     // 对位 :36 IContentWidget → editor 子控件覆层（载体差异 1）。
     m_label = new QLabel(editor);
@@ -47,8 +46,7 @@ void ParameterHintsWidget::render(const SignatureHelp &hints, int line1, int col
     const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, pos);
     const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, pos);
     m_label->adjustSize();
-    m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) + 16, m_label->width(),
-                         m_label->height());
+    m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) + 16, m_label->width(), m_label->height());
     m_label->show();
     m_label->raise();
 }
@@ -59,9 +57,6 @@ void ParameterHintsWidget::hide()
         m_label->hide();
 }
 
-bool ParameterHintsWidget::isVisible() const
-{
-    return m_label && m_label->isVisible();
-}
+bool ParameterHintsWidget::isVisible() const { return m_label && m_label->isVisible(); }
 
 } // namespace nextpilot::plotscope::editor

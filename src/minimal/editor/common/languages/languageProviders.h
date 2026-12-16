@@ -521,7 +521,7 @@ enum class InlineCompletionTriggerKind
 struct InlineCompletionContext
 {
     InlineCompletionTriggerKind triggerKind = InlineCompletionTriggerKind::Automatic;
-    bool hasSelectedSuggestionInfo = false; // 对位 selectedSuggestionInfo?: SelectedSuggestionInfo
+    bool hasSelectedSuggestionInfo = false;    // 对位 selectedSuggestionInfo?: SelectedSuggestionInfo
     core::Position selectedSuggestionPosition; // 载体差异：SelectedSuggestionInfo 位置二元
 };
 
@@ -529,10 +529,10 @@ struct InlineCompletionContext
 struct InlineCompletion
 {
     QString insertText;
-    bool isSnippet = false;       // 对位 insertText: { snippet } 二态
-    Range range;                  // 对位 range?: IRange（同必须行内语义）
+    bool isSnippet = false; // 对位 insertText: { snippet } 二态
+    Range range;            // 对位 range?: IRange（同必须行内语义）
     bool hasRange = false;
-    QString commandId;            // 对位 command?: Command → id 承载
+    QString commandId; // 对位 command?: Command → id 承载
 };
 
 // 对位 :1000 系 InlineCompletions<T> 集合面。
@@ -548,16 +548,20 @@ class InlineCompletionsProvider
 public:
     virtual ~InlineCompletionsProvider() = default;
     virtual QStringList languageIds() const { return {QStringLiteral("*")}; } // 对位 selector '*'
-    virtual InlineCompletions provideInlineCompletions(const OutlineTarget &target,
-                                                       int line1, int column1,
+    virtual InlineCompletions provideInlineCompletions(const OutlineTarget &target, int line1, int column1,
                                                        const InlineCompletionContext &context) = 0;
-    virtual void handleItemDidShow(const InlineCompletions &completions, int index) { Q_UNUSED(completions); Q_UNUSED(index); }
+    virtual void handleItemDidShow(const InlineCompletions &completions, int index)
+    {
+        Q_UNUSED(completions);
+        Q_UNUSED(index);
+    }
     virtual void disposeInlineCompletions(const InlineCompletions &completions) { Q_UNUSED(completions); }
 };
 
 inline LanguageFeatureRegistry<InlineCompletionsProvider> &inlineCompletionsProviderRegistry()
 {
-    static LanguageFeatureRegistry<InlineCompletionsProvider> registry; // NOLINT(bugprone-throwing-static-initialization)
+    static LanguageFeatureRegistry<InlineCompletionsProvider>
+        registry; // NOLINT(bugprone-throwing-static-initialization)
     return registry;
 }
 

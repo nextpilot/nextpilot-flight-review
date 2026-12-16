@@ -22,14 +22,11 @@
 
 #include "editor/common/core/position.h"
 
-namespace nextpilot::plotscope
-{
-namespace scintillaeditor
-{
+namespace nextpilot::plotscope {
+namespace scintillaeditor {
 class ScintillaEditorWidget;
 } // namespace scintillaeditor
-namespace editor
-{
+namespace editor {
 struct CompletionItem;
 } // namespace editor
 } // namespace nextpilot::plotscope
@@ -56,7 +53,6 @@ public:
 // 对位 :22 create：localityBonus 关 → None；开 → 括号域词表扫描承载。
 // 返回堆指针（调用方持有，基准异步返回面收敛为同步）。
 std::unique_ptr<WordDistance> createWordDistance(scintillaeditor::ScintillaEditorWidget *editor,
-                                                 const core::Position &position,
-                                                 bool localityBonus);
+                                                 const core::Position &position, bool localityBonus);
 
 } // namespace nextpilot::plotscope::editor

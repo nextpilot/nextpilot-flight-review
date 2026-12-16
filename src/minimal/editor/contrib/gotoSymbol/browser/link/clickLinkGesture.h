@@ -30,25 +30,24 @@ namespace nextpilot::plotscope::editor {
 struct ClickLinkOptions
 {
     // 对位 createOptions('ctrlCmd', ...): 非 mac 默认——Ctrl 触发 / Alt 并列。
-    int triggerModifier = (1 << 1);  // KeyMod::SCMOD_CTRL
+    int triggerModifier = (1 << 1);    // KeyMod::SCMOD_CTRL
     int sideBySideModifier = (1 << 2); // KeyMod::SCMOD_ALT
 
     // 对位 :90 equals。
     bool equals(const ClickLinkOptions &other) const
     {
-        return triggerModifier == other.triggerModifier
-               && sideBySideModifier == other.sideBySideModifier;
+        return triggerModifier == other.triggerModifier && sideBySideModifier == other.sideBySideModifier;
     }
 };
 
 // 对位 :22 ClickLinkMouseEvent（位置 + 修饰键判定面）。
 struct ClickLinkMouseEvent
 {
-    int position = 0;            // 对位 target.position（Scintilla 字节偏移承载）
-    bool hasTriggerModifier = false;    // 对位 hasTriggerModifier
-    bool hasSideBySideModifier = false; // 对位 hasSideBySideModifier
+    int position = 0;                          // 对位 target.position（Scintilla 字节偏移承载）
+    bool hasTriggerModifier = false;           // 对位 hasTriggerModifier
+    bool hasSideBySideModifier = false;        // 对位 hasSideBySideModifier
     bool leftClickWithTriggerModifier = false; // 对位 leftClickWithTriggerModifier
-    QPoint pos; // 视口坐标（SCI_POSITIONFROMPOINT 输入，载体差异 1）
+    QPoint pos;                                // 视口坐标（SCI_POSITIONFROMPOINT 输入，载体差异 1）
 };
 
 // 对位 :122 ClickLinkGesture。
@@ -56,8 +55,7 @@ class ClickLinkGesture : public QObject
 {
     Q_OBJECT
 public:
-    explicit ClickLinkGesture(scintillaeditor::ScintillaEditorWidget *editor,
-                              QObject *parent = nullptr);
+    explicit ClickLinkGesture(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~ClickLinkGesture() override;
 
     // 对位 :135 _opts（配置面，载体差异 2：默认固定）。

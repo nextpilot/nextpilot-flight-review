@@ -24,19 +24,15 @@
 
 #include "editor/common/core/position.h"
 
-namespace nextpilot::plotscope
-{
-namespace editor
-{
+namespace nextpilot::plotscope {
+namespace editor {
 struct CompletionItem;
 class ScintillaTextModel;
 } // namespace editor
-namespace storage
-{
+namespace storage {
 class IStorageService;
 } // namespace storage
-namespace workbench
-{
+namespace workbench {
 class IConfigurationService;
 } // namespace workbench
 } // namespace nextpilot::plotscope
@@ -46,8 +42,8 @@ namespace nextpilot::plotscope::editor {
 // 对位 :15 MemMode（MemMode 字面量族）。
 enum class MemMode
 {
-    First,           // 'first'
-    RecentlyUsed,    // 'recentlyUsed'
+    First,                // 'first'
+    RecentlyUsed,         // 'recentlyUsed'
     RecentlyUsedByPrefix, // 'recentlyUsedByPrefix'
 };
 
@@ -71,11 +67,10 @@ public:
     // 对位 :22 select 默认实现：topScore 同分组内 preselect 即停。
     // 载体差异：基准传 model 读行尾空白（:86 getLineContent…substr）——纯逻辑化，
     // 行尾后缀由调用方解析传入。
-    virtual int select(const QString &languageId, const core::Position &pos,
-                       const QString &lineSuffix, const QList<CompletionItem> &items) const;
+    virtual int select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                       const QList<CompletionItem> &items) const;
     // 对位 :44 memorize 抽象。
-    virtual void memorize(const QString &languageId, const core::Position &pos,
-                          const CompletionItem &item) = 0;
+    virtual void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item) = 0;
     // 对位 :48/:50 toJSON/fromJSON（QJsonObject 承载）。
     virtual QJsonObject toJson() const = 0;
     virtual void fromJson(const QJsonObject &data) = 0;
@@ -100,10 +95,9 @@ class LRUMemory final : public Memory
 public:
     LRUMemory() : Memory(MemMode::RecentlyUsed) {}
 
-    void memorize(const QString &languageId, const core::Position &pos,
-                  const CompletionItem &item) override;
-    int select(const QString &languageId, const core::Position &pos,
-               const QString &lineSuffix, const QList<CompletionItem> &items) const override;
+    void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item) override;
+    int select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+               const QList<CompletionItem> &items) const override;
     QJsonObject toJson() const override;
     void fromJson(const QJsonObject &data) override;
 
@@ -119,10 +113,9 @@ class PrefixMemory final : public Memory
 public:
     PrefixMemory() : Memory(MemMode::RecentlyUsedByPrefix) {}
 
-    void memorize(const QString &languageId, const core::Position &pos,
-                  const CompletionItem &item) override;
-    int select(const QString &languageId, const core::Position &pos,
-               const QString &lineSuffix, const QList<CompletionItem> &items) const override;
+    void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item) override;
+    int select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+               const QList<CompletionItem> &items) const override;
     QJsonObject toJson() const override;
     void fromJson(const QJsonObject &data) override;
 
@@ -147,7 +140,7 @@ public:
 
 private:
     Memory *withStrategy(const QString &languageId, const core::Position &pos) const; // 对位 _withStrategy
-    void saveState() const; // 对位 _saveState
+    void saveState() const;                                                           // 对位 _saveState
 
     storage::IStorageService *m_storage = nullptr;
     workbench::IConfigurationService *m_config = nullptr;

@@ -53,9 +53,7 @@ RenameController::RenameController(ScintillaEditorWidget *editor)
 {
     // 对位 rename.ts :380 accept(newName)/cancelRenameInput 与 widget 回调链
     // （E1-C2 gap 清理补录）。
-    m_widget->setCallbacks(
-        [this](const QString &newName) { accept(newName); },
-        [this]() { cancel(); });
+    m_widget->setCallbacks([this](const QString &newName) { accept(newName); }, [this]() { cancel(); });
 }
 
 void RenameController::dispose()
@@ -89,8 +87,7 @@ bool RenameController::run()
         }
     }
     // 无 prepareRename 实现：直接进入改名态，范围 = 光标词形区间（SCI word 起止）。
-    const long pos = static_cast<int>(m_editor->positionFromLineColumn(m_positionLine1,
-                                                                     m_positionColumn1));
+    const long pos = static_cast<int>(m_editor->positionFromLineColumn(m_positionLine1, m_positionColumn1));
     const long wordStart = m_editor->send(SCI_WORDSTARTPOSITION, pos, 1);
     const long wordEnd = m_editor->send(SCI_WORDENDPOSITION, pos, 1);
     Range wordRange;
@@ -101,8 +98,8 @@ bool RenameController::run()
     m_prepareRange = wordRange;
     m_renaming = true;
     // 对位 beginRename 输入框打开语义（E1-C2 gap 清理补录）：renameWidget 呈现。
-    const QString currentName = QString::fromUtf8(reinterpret_cast<const char *>(
-        m_editor->send(SCI_GETRANGEPOINTER, wordStart, wordEnd - wordStart)));
+    const QString currentName = QString::fromUtf8(
+        reinterpret_cast<const char *>(m_editor->send(SCI_GETRANGEPOINTER, wordStart, wordEnd - wordStart)));
     m_widget->showAt(m_prepareRange, currentName);
     return true;
 }

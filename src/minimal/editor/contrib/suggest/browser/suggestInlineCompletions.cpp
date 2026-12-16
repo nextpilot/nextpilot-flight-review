@@ -5,10 +5,7 @@ namespace nextpilot::plotscope::editor {
 namespace {
 
 // 词字符判定（对位 model word 定义，Scintilla WORDCHARIBUTES 同面）。
-bool isWordChar(QChar ch)
-{
-    return ch.isLetterOrNumber() || ch == QLatin1Char('_');
-}
+bool isWordChar(QChar ch) { return ch.isLetterOrNumber() || ch == QLatin1Char('_'); }
 
 // 1 基行列 → source 字节偏移（载体：Scintilla 位置即字节偏移，UTF-8 列面由
 // OutlineTarget.source 承载）。
@@ -76,8 +73,7 @@ CompletionItemModel collectSuggestions(const OutlineTarget &target, int line1, i
     {
         out.defaultRange = Range{line1, column1, line1, column1};
     }
-    const QList<CompletionItemProvider *> providers =
-        completionItemProviderRegistry().orderedFor(target.languageId);
+    const QList<CompletionItemProvider *> providers = completionItemProviderRegistry().orderedFor(target.languageId);
     for (CompletionItemProvider *provider : providers)
     {
         // 基准 provider 调用行列 1 基（languages.ts 契约面）；suggest.cpp 载体经
@@ -115,24 +111,19 @@ InlineCompletion makeInlineCompletion(const CompletionItem &item, int characterC
 
 // ---- InlineCompletionResults ----
 
-InlineCompletionResults::InlineCompletionResults(CompletionItemModel completions, int line,
-                                                 const QString &word, int wordStartColumn,
-                                                 int wordEndColumn)
-    : m_completions(std::move(completions))
-    , m_line(line)
-    , m_word(word)
-    , m_wordStartColumn(wordStartColumn)
-    , m_wordEndColumn(wordEndColumn)
+InlineCompletionResults::InlineCompletionResults(CompletionItemModel completions, int line, const QString &word,
+                                                 int wordStartColumn, int wordEndColumn)
+    : m_completions(std::move(completions)), m_line(line), m_word(word), m_wordStartColumn(wordStartColumn),
+      m_wordEndColumn(wordEndColumn)
 {
     // 对位 :62-66 构造：completionModel 过滤列由 provideInlineCompletions set 承载。
 }
 
-bool InlineCompletionResults::canBeReused(int line, int wordStartColumn, int wordEndColumn,
-                                          bool isIncomplete) const
+bool InlineCompletionResults::canBeReused(int line, int wordStartColumn, int wordEndColumn, bool isIncomplete) const
 {
     // 对位 :47-55：同 model + 同行 + 词前缀延长 + 无 incomplete 结果。
-    return m_line == line && !m_word.isEmpty() && m_wordStartColumn == wordStartColumn
-           && wordEndColumn > m_wordEndColumn && !isIncomplete;
+    return m_line == line && !m_word.isEmpty() && m_wordStartColumn == wordStartColumn &&
+           wordEndColumn > m_wordEndColumn && !isIncomplete;
 }
 
 // ---- SuggestInlineCompletions ----
@@ -145,8 +136,8 @@ void SuggestInlineCompletions::registerSelf()
     inlineCompletionsProviderRegistry().registerProvider(this);
 }
 
-InlineCompletions SuggestInlineCompletions::provideInlineCompletions(const OutlineTarget &target,
-                                                                     int line1, int column1,
+InlineCompletions SuggestInlineCompletions::provideInlineCompletions(const OutlineTarget &target, int line1,
+                                                                     int column1,
                                                                      const InlineCompletionContext &context)
 {
     // 对位 :104-107：selectedSuggestionInfo 存在即早退。
@@ -202,11 +193,9 @@ InlineCompletions SuggestInlineCompletions::provideInlineCompletions(const Outli
             ctx.triggerCharacter = triggerInfo.ch;
         }
         completions = collectSuggestions(target, line1, column1, ctx);
-        m_lastResult = std::make_unique<InlineCompletionResults>(std::move(completions), line1,
-                                                                 word, wordStartColumn,
+        m_lastResult = std::make_unique<InlineCompletionResults>(std::move(completions), line1, word, wordStartColumn,
                                                                  wordEndColumn);
-        m_lastResult->completionModel().set(m_lastResult->completions().items, word,
-                                            SnippetSortOrder::Inline);
+        m_lastResult->completionModel().set(m_lastResult->completions().items, word, SnippetSortOrder::Inline);
     }
 
     // 对位 :199-206 items 承载（memory select 分割 + delta）。
@@ -220,8 +209,8 @@ void SuggestInlineCompletions::disposeInlineCompletions(const InlineCompletions 
     Q_UNUSED(completions); // 对位 :230 release：值语义自动承载
 }
 
-bool SuggestInlineCompletions::getTriggerCharacterInfo(const OutlineTarget &target, int line1,
-                                                       int column1, TriggerCharacterInfo &out)
+bool SuggestInlineCompletions::getTriggerCharacterInfo(const OutlineTarget &target, int line1, int column1,
+                                                       TriggerCharacterInfo &out)
 {
     // 对位 :237-251：光标前一字符 → 命中 provider.triggerCharacters 的 provider 集。
     const int offset = offsetOfLineColumn(target.source, line1, column1);
@@ -240,16 +229,14 @@ bool SuggestInlineCompletions::getTriggerCharacterInfo(const OutlineTarget &targ
 }
 
 QList<InlineCompletion> SuggestInlineCompletions::itemsOf(InlineCompletionResults &results,
-                                                          SuggestMemoryService *memory,
-                                                          int characterCountDelta)
+                                                          SuggestMemoryService *memory, int characterCountDelta)
 {
     // 对位 :87-117：items 分割——memory select 项切前半 + FuzzyScore.Default 跳过。
     const QList<CompletionItem> &items = results.completionModel().items();
     int selectedIndex = 0;
     if (memory)
         selectedIndex = memory->select(QStringLiteral("*"),
-                                       core::Position{results.line(),
-                                                      results.wordEndColumn() + characterCountDelta},
+                                       core::Position{results.line(), results.wordEndColumn() + characterCountDelta},
                                        QString(), items);
     QList<InlineCompletion> result;
     auto appendItem = [&](int i) {

@@ -18,10 +18,8 @@
 
 class QLabel;
 
-namespace nextpilot::plotscope
-{
-namespace scintillaeditor
-{
+namespace nextpilot::plotscope {
+namespace scintillaeditor {
 class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
@@ -35,8 +33,7 @@ class LightBulbWidget : public QObject
 public:
     static constexpr const char *ID = "editor.contrib.lightBulbWidget"; // 对位基准 ID
 
-    explicit LightBulbWidget(scintillaeditor::ScintillaEditorWidget *editor,
-                             QObject *parent = nullptr);
+    explicit LightBulbWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~LightBulbWidget() override;
 
     // 对位 :60 行更新面：行有 quickfixes → 灯泡显示在行首；无 → 隐藏。

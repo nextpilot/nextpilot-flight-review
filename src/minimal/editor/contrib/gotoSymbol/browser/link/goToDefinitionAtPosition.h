@@ -31,7 +31,7 @@ class GotoDefinitionAtPositionEditorContribution : public QObject, public IEdito
     Q_OBJECT
 public:
     static constexpr const char *ID = "editor.contrib.gotodefinitionatposition"; // 对位 :36 逐字
-    static constexpr int MAX_SOURCE_PREVIEW_LINES = 8; // 对位 :37 逐字
+    static constexpr int MAX_SOURCE_PREVIEW_LINES = 8;                           // 对位 :37 逐字
 
     explicit GotoDefinitionAtPositionEditorContribution(scintillaeditor::ScintillaEditorWidget *editor,
                                                         QObject *parent = nullptr);

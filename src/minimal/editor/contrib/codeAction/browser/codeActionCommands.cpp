@@ -214,7 +214,6 @@ public:
     }
 };
 
-
 namespace {
 
 // 对位 codeActionModel.ts :120 CodeActionModel + lightBulbWidget 装配
@@ -231,16 +230,14 @@ public:
     {
         editor->setSelectionChangedCallback([this]() { updateBulb(); });
         // 灯泡点击 → QMenu（载体差异 2）。
-        connect(m_bulb, &LightBulbWidget::clicked, this,
-                [this]() { showQuickFixMenu(); });
+        connect(m_bulb, &LightBulbWidget::clicked, this, [this]() { showQuickFixMenu(); });
     }
 
     void dispose() override { m_editor = nullptr; }
 
     static QuickFixLightBulbContribution *get(ScintillaEditorWidget *editor)
     {
-        return static_cast<QuickFixLightBulbContribution *>(
-            editor->getContribution(QString::fromUtf8(ID)));
+        return static_cast<QuickFixLightBulbContribution *>(editor->getContribution(QString::fromUtf8(ID)));
     }
 
 private:
@@ -258,8 +255,7 @@ private:
         // 对位基准 :60 行更新面：当行 quickfix 探测（Auto 触发 + quickfix kind 门）。
         CodeActionFilter filter;
         filter.include = QStringLiteral("quickfix");
-        const CodeActionSet actions =
-            getCodeActions(m_editor, range, CodeActionTriggerType::Auto, filter);
+        const CodeActionSet actions = getCodeActions(m_editor, range, CodeActionTriggerType::Auto, filter);
         m_currentLine = line1;
         m_cachedActions = actions.actions;
         m_bulb->updateAtLine(line1, !actions.actions.isEmpty());
@@ -276,8 +272,7 @@ private:
         {
             QAction *act = menu.addAction(item.action.title);
             const CodeAction snapshot = item.action;
-            connect(act, &QAction::triggered, this,
-                    [this, snapshot]() { applyCodeAction(m_editor, snapshot); });
+            connect(act, &QAction::triggered, this, [this, snapshot]() { applyCodeAction(m_editor, snapshot); });
             synced.append(act);
         }
         menu.exec(QCursor::pos());

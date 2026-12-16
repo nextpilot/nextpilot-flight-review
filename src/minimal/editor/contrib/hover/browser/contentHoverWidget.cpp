@@ -11,8 +11,7 @@ namespace nextpilot::plotscope::editor {
 using scintillaeditor::ScintillaEditorWidget;
 
 ContentHoverWidget::ContentHoverWidget(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent)
-    , m_editor(editor)
+    : QObject(parent), m_editor(editor)
 {
     // 对位 contentHoverWidget IContentWidget → editor 子控件覆层（载体差异 1）。
     m_label = new QLabel(editor);
@@ -40,8 +39,7 @@ void ContentHoverWidget::showAt(const QStringList &contents, int line1, int colu
     const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, pos);
     const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, pos);
     m_label->adjustSize();
-    m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) + 18, m_label->width(),
-                         m_label->height());
+    m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) + 18, m_label->width(), m_label->height());
     m_label->show();
     m_label->raise();
 }
@@ -70,9 +68,6 @@ void ContentHoverWidget::hide()
         m_label->hide();
 }
 
-bool ContentHoverWidget::isVisible() const
-{
-    return m_label && m_label->isVisible();
-}
+bool ContentHoverWidget::isVisible() const { return m_label && m_label->isVisible(); }
 
 } // namespace nextpilot::plotscope::editor

@@ -80,22 +80,17 @@ constexpr int kLinkIndicator = 9;
 
 } // namespace
 
-LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent)
-    , m_editor(editor)
+LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 links.ts :81-90 构造：ClickLinkGesture 装配——悬停装饰 + Ctrl+click 打开
     // （E1-C2 gap 清理补录，载体差异 1）。
     auto *gesture = new ClickLinkGesture(editor, this);
     connect(gesture, &ClickLinkGesture::onMouseMoveOrRelevantKeyDown, this,
-            [this](const ClickLinkMouseEvent &e) {
-                updateDecorations(e.position, e.hasTriggerModifier);
-            });
+            [this](const ClickLinkMouseEvent &e) { updateDecorations(e.position, e.hasTriggerModifier); });
     connect(gesture, &ClickLinkGesture::onExecute, this, [this](const ClickLinkMouseEvent &e) {
         if (e.position < 0)
             return;
-        const int line1 =
-            static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, e.position)) + 1;
+        const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, e.position)) + 1;
         const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, e.position)) + 1;
         Link link;
         if (!getLinkOccurrence(line1, column1, link))

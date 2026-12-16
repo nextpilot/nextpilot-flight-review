@@ -20,10 +20,8 @@
 
 class QLabel;
 
-namespace nextpilot::plotscope
-{
-namespace scintillaeditor
-{
+namespace nextpilot::plotscope {
+namespace scintillaeditor {
 class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
@@ -38,8 +36,7 @@ class ContentHoverWidget : public QObject
 public:
     static constexpr const char *ID = "editor.widget.hover"; // 对位基准 hover widget id
 
-    explicit ContentHoverWidget(scintillaeditor::ScintillaEditorWidget *editor,
-                                QObject *parent = nullptr);
+    explicit ContentHoverWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~ContentHoverWidget() override;
 
     // 对位 contentHoverWidget show(range, contents)：光标/锚点正下方呈现。

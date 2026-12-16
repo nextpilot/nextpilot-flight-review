@@ -743,8 +743,7 @@ TEST_CASE("editor e1-c2 gaps: suggestInlineCompletions（对位 provideInlineCom
 
     editor::InlineCompletionContext ctx;
     ctx.triggerKind = editor::InlineCompletionTriggerKind::Automatic;
-    const editor::InlineCompletions out =
-        inlineCompletions.provideInlineCompletions(target, 1, 3, ctx);
+    const editor::InlineCompletions out = inlineCompletions.provideInlineCompletions(target, 1, 3, ctx);
     // 词尾 "fo" → 前缀收集命中（供 inline 呈现的 items 面）。
     CHECK(out.items.size() >= 1);
 
@@ -777,7 +776,7 @@ TEST_CASE("editor e1-c2 gaps: suggestModel.onDidType（触发字符挂点）")
 
     editor::SuggestModel model(&t.editor);
     CHECK_FALSE(model.onDidType(QStringLiteral("x"))); // 非触发字符
-    CHECK(model.onDidType(QStringLiteral(".")));        // 触发字符 → auto 触发
+    CHECK(model.onDidType(QStringLiteral(".")));       // 触发字符 → auto 触发
     CHECK(model.isSuggestWidgetVisible());
     model.cancel();
     editor::completionItemProviderRegistry().unregisterProvider(&provider);
@@ -800,10 +799,8 @@ TEST_CASE("editor e1-c2 gaps: clickLinkGesture/goToDefinitionAtPosition（挂点
     // ClickLinkGesture：非触发修饰键的 mouse move → 无装饰事件断言（信号面存在性）。
     editor::ClickLinkGesture gesture(&t.editor);
     bool executed = false;
-    QObject::connect(&gesture, &editor::ClickLinkGesture::onExecute,
-                     [&executed]() { executed = true; });
-    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(10, 10), Qt::LeftButton,
-                        Qt::LeftButton, Qt::NoModifier);
+    QObject::connect(&gesture, &editor::ClickLinkGesture::onExecute, [&executed]() { executed = true; });
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(10, 10), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&t.editor, &release);
     CHECK_FALSE(executed); // 无 Ctrl → 不执行
 }
@@ -817,8 +814,7 @@ TEST_CASE("editor e1-c2 gaps: triggerOnTypeFormatting/autoIndent（'\\n' 缩进�
     t.editor.send(SCI_SETCURRENTPOS, pos);
     CHECK(editor::triggerOnTypeFormatting(&t.editor, QLatin1Char('\n')));
     const QString line2 = QString::fromUtf8(reinterpret_cast<const char *>(
-        t.editor.send(SCI_GETRANGEPOINTER, pos,
-                      static_cast<int>(t.editor.send(SCI_LINELENGTH, 1)))));
+        t.editor.send(SCI_GETRANGEPOINTER, pos, static_cast<int>(t.editor.send(SCI_LINELENGTH, 1)))));
     CHECK(line2.startsWith(QStringLiteral("    ")));
 
     // provider 路径：OnTypeFormatting provider 注册后按 provider 编辑应用。
@@ -826,8 +822,8 @@ TEST_CASE("editor e1-c2 gaps: triggerOnTypeFormatting/autoIndent（'\\n' 缩进�
     {
     public:
         QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
-        QList<editor::TextEdit> provideOnTypeFormattingEdits(const editor::OutlineTarget &, int line1,
-                                                             int column1, QChar ch) override
+        QList<editor::TextEdit> provideOnTypeFormattingEdits(const editor::OutlineTarget &, int line1, int column1,
+                                                             QChar ch) override
         {
             Q_UNUSED(line1);
             Q_UNUSED(column1);

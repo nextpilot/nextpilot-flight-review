@@ -24,18 +24,14 @@
 class QLineEdit;
 class QLabel;
 
-namespace nextpilot::plotscope
-{
-namespace editor
-{
+namespace nextpilot::plotscope {
+namespace editor {
 struct Range;
 } // namespace editor
 } // namespace nextpilot::plotscope
 
-namespace nextpilot::plotscope
-{
-namespace scintillaeditor
-{
+namespace nextpilot::plotscope {
+namespace scintillaeditor {
 class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
@@ -47,15 +43,15 @@ class RenameWidget : public QObject
 {
     Q_OBJECT
 public:
-    static constexpr const char *ID = "editor.widget.renameWidget"; // 对位 IRenameWidget _serviceBrand 面（ID 收敛登记）
+    static constexpr const char *ID =
+        "editor.widget.renameWidget"; // 对位 IRenameWidget _serviceBrand 面（ID 收敛登记）
 
     explicit RenameWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
     ~RenameWidget() override;
 
     // 对位 :154 show(range, currentName,支持 preview)：
     // 覆层显示在 rename range 起点，预填 currentName（全选态）。
-    void showAt(const Range &renameRange, const QString &currentName,
-                const QString &label = QString());
+    void showAt(const Range &renameRange, const QString &currentName, const QString &label = QString());
 
     // 对位 :360 acceptInput(wantsPreview)：返回当前输入名；无输入态返回空串。
     QString acceptInput();
@@ -64,8 +60,7 @@ public:
     void cancel();
 
     // accept/cancel 回调（控制器接线面，载体差异 3：wantsPreview 由控制器记账）。
-    void setCallbacks(std::function<void(const QString &newName)> accept,
-                      std::function<void()> cancel);
+    void setCallbacks(std::function<void(const QString &newName)> accept, std::function<void()> cancel);
 
     bool isVisible() const;
 
@@ -77,8 +72,8 @@ private:
     void reposition();
 
     QPointer<scintillaeditor::ScintillaEditorWidget> m_editor;
-    QLineEdit *m_input = nullptr;   // 对位 _input（rename-box 输入行）
-    QLabel *m_label = nullptr;      // 对位 :232 _label
+    QLineEdit *m_input = nullptr; // 对位 _input（rename-box 输入行）
+    QLabel *m_label = nullptr;    // 对位 :232 _label
     std::function<void(const QString &)> m_accept;
     std::function<void()> m_cancel;
 };

@@ -89,39 +89,35 @@ ParameterHintsController::ParameterHintsController(ScintillaEditorWidget *editor
 {
     // 对位 parameterHintsModel onDidType 面（E1-C2 gap 清理补录）：打字字符命中
     // SignatureHelpProvider 触发字符 → trigger（含 retrigger 字符面）。
-    connect(editor, &ScintillaEditBase::charAdded, this,
-            [this](int ch) {
-                if (!m_model.editor() || !m_model.editor()->hasModel())
-                    return;
-                const QString s = QString(QChar(ch));
-                bool matched = false;
-                for (SignatureHelpProvider *provider :
-                     signatureHelpProviderRegistry().allFor(m_model.editor()->languageId()))
-                {
-                    if (provider->triggerCharacters().contains(s)
-                        || provider->retriggerCharacters().contains(s))
-                    {
-                        matched = true;
-                        break;
-                    }
-                }
-                if (matched)
-                {
-                    SignatureHelpContext ctx;
-                    ctx.triggerKind = SignatureHelpTriggerKind::TriggerCharacter;
-                    ctx.triggerCharacter = s;
-                    if (m_model.trigger(ctx))
-                        renderHints();
-                }
-            });
+    connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) {
+        if (!m_model.editor() || !m_model.editor()->hasModel())
+            return;
+        const QString s = QString(QChar(ch));
+        bool matched = false;
+        for (SignatureHelpProvider *provider : signatureHelpProviderRegistry().allFor(m_model.editor()->languageId()))
+        {
+            if (provider->triggerCharacters().contains(s) || provider->retriggerCharacters().contains(s))
+            {
+                matched = true;
+                break;
+            }
+        }
+        if (matched)
+        {
+            SignatureHelpContext ctx;
+            ctx.triggerKind = SignatureHelpTriggerKind::TriggerCharacter;
+            ctx.triggerCharacter = s;
+            if (m_model.trigger(ctx))
+                renderHints();
+        }
+    });
 }
 
 void ParameterHintsController::renderHints()
 {
     // 对位 model.onChangedHints → widget.render 事件链（E1-C2 gap 清理补录）。
     if (m_model.hasHints())
-        m_widget->render(m_model.hints(), m_model.editor()->currentLine() + 1,
-                         m_model.editor()->currentColumn() + 1);
+        m_widget->render(m_model.hints(), m_model.editor()->currentLine() + 1, m_model.editor()->currentColumn() + 1);
     else
         m_widget->hide();
 }

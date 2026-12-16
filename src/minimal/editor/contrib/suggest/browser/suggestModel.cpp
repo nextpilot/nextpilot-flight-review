@@ -45,9 +45,8 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
     // memory select 决定初始选中项；localityBonus 开 → wordDistance 重排。
     if (m_memory)
     {
-        m_selectedIndex =
-            m_memory->select(m_editor->languageId(), core::Position{line1, column1 + prefix.size()},
-                             QString(), model.items());
+        m_selectedIndex = m_memory->select(m_editor->languageId(), core::Position{line1, column1 + prefix.size()},
+                                           QString(), model.items());
     }
     if (m_localityBonus)
     {
@@ -89,8 +88,7 @@ bool SuggestModel::onDidType(const QString &ch)
     if (!m_editor || !m_editor->hasModel())
         return false;
     bool hasTrigger = false;
-    for (CompletionItemProvider *provider :
-         completionItemProviderRegistry().allFor(m_editor->languageId()))
+    for (CompletionItemProvider *provider : completionItemProviderRegistry().allFor(m_editor->languageId()))
     {
         if (provider->triggerCharacters().contains(ch))
         {

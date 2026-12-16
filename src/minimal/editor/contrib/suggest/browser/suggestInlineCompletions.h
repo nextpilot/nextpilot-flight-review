@@ -30,8 +30,8 @@ namespace nextpilot::plotscope::editor {
 class InlineCompletionResults
 {
 public:
-    InlineCompletionResults(CompletionItemModel completions, int line, const QString &word,
-                            int wordStartColumn, int wordEndColumn);
+    InlineCompletionResults(CompletionItemModel completions, int line, const QString &word, int wordStartColumn,
+                            int wordEndColumn);
 
     // 对位 :47 canBeReused：同词延长（startColumn 相等 + endColumn 增长）且结果完整。
     bool canBeReused(int line, int wordStartColumn, int wordEndColumn, bool isIncomplete) const;
@@ -71,12 +71,11 @@ public:
         QString ch;
         QList<CompletionItemProvider *> providers;
     };
-    static bool getTriggerCharacterInfo(const OutlineTarget &target, int line1, int column1,
-                                        TriggerCharacterInfo &out);
+    static bool getTriggerCharacterInfo(const OutlineTarget &target, int line1, int column1, TriggerCharacterInfo &out);
 
     // 对位 :47 items：memory 选中项切前半 + score 无命中跳过 + range/insertText 承载。
-    static QList<InlineCompletion> itemsOf(InlineCompletionResults &results,
-                                           SuggestMemoryService *memory, int characterCountDelta);
+    static QList<InlineCompletion> itemsOf(InlineCompletionResults &results, SuggestMemoryService *memory,
+                                           int characterCountDelta);
 
 private:
     std::unique_ptr<InlineCompletionResults> m_lastResult; // 对位 _lastResult（载体差异 1）

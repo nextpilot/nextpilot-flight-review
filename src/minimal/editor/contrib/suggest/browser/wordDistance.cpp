@@ -14,10 +14,7 @@ using scintillaeditor::ScintillaEditorWidget;
 namespace {
 
 // 词字符判定（对位 model word 定义 [A-Za-z0-9_]，Scintilla WORDCHARIBUTES 同面）。
-bool isWordChar(QChar ch)
-{
-    return ch.isLetterOrNumber() || ch == QLatin1Char('_');
-}
+bool isWordChar(QChar ch) { return ch.isLetterOrNumber() || ch == QLatin1Char('_'); }
 
 // 文本行号（0 基）→ 列（1 基）：词表行承载。
 struct WordRange
@@ -31,11 +28,9 @@ struct WordRange
 class LocalWordDistance final : public WordDistance
 {
 public:
-    LocalWordDistance(QHash<QString, QList<WordRange>> wordRanges,
-                      QList<Range> bracketRanges, core::Position position)
-        : m_wordRanges(std::move(wordRanges))
-        , m_bracketRanges(std::move(bracketRanges))
-        , m_position(std::move(position))
+    LocalWordDistance(QHash<QString, QList<WordRange>> wordRanges, QList<Range> bracketRanges, core::Position position)
+        : m_wordRanges(std::move(wordRanges)), m_bracketRanges(std::move(bracketRanges)),
+          m_position(std::move(position))
     {
     }
 
@@ -62,8 +57,7 @@ public:
             else
                 break;
         }
-        const WordRange best =
-            bestIdx >= 0 ? it.value()[bestIdx] : it.value()[qMax(0, bestIdx)];
+        const WordRange best = bestIdx >= 0 ? it.value()[bestIdx] : it.value()[qMax(0, bestIdx)];
         Q_UNUSED(best);
         // 对位 :90-96：括号嵌套逐层递减块距（外层包含 bestWordRange 即 -1）。
         int blockDistance = m_bracketRanges.size();
@@ -80,10 +74,10 @@ private:
     static bool rangeContains(const Range &range, int lineNumber, int column)
     {
         // 对位 Range.containsRange：range 包含 (line, col) 点。
-        const bool startOk = range.startLineNumber < lineNumber
-                             || (range.startLineNumber == lineNumber && range.startColumn <= column);
-        const bool endOk = range.endLineNumber > lineNumber
-                           || (range.endLineNumber == lineNumber && range.endColumn >= column);
+        const bool startOk =
+            range.startLineNumber < lineNumber || (range.startLineNumber == lineNumber && range.startColumn <= column);
+        const bool endOk =
+            range.endLineNumber > lineNumber || (range.endLineNumber == lineNumber && range.endColumn >= column);
         return startOk && endOk;
     }
 
@@ -94,8 +88,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor,
-                                                 const core::Position &position,
+std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, const core::Position &position,
                                                  bool localityBonus)
 {
     // 对位 :24-28：localityBonus 关 → None。
@@ -110,8 +103,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor,
 
     // 对位 :36-40 BracketSelectionRangeProvider：光标处向前扫配对开括号链（内层 → 外层），
     // 承载括号嵌套域（'{' 优先，'(' 次之——C 族语义）。
-    const int pos1 = static_cast<int>(editor->positionFromLineColumn(position.lineNumber - 1,
-                                                                     position.column - 1));
+    const int pos1 = static_cast<int>(editor->positionFromLineColumn(position.lineNumber - 1, position.column - 1));
     QList<Range> bracketRanges;
     int depthStart = pos1;
     int depth = 0;
@@ -252,8 +244,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor,
     if (!wordUntil.isEmpty())
         wordRanges.remove(wordUntil);
 
-    return std::make_unique<LocalWordDistance>(std::move(wordRanges), std::move(bracketRanges),
-                                               position);
+    return std::make_unique<LocalWordDistance>(std::move(wordRanges), std::move(bracketRanges), position);
 }
 
 } // namespace nextpilot::plotscope::editor

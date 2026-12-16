@@ -12,9 +12,7 @@ namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::ScintillaEditorWidget;
 
-LightBulbWidget::LightBulbWidget(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent)
-    , m_editor(editor)
+LightBulbWidget::LightBulbWidget(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 IContentWidget gutter 灯泡 → QLabel 覆层（载体差异 1）。
     m_label = new QLabel(editor);
@@ -64,9 +62,6 @@ void LightBulbWidget::hide()
         m_label->hide();
 }
 
-bool LightBulbWidget::isVisible() const
-{
-    return m_label && m_label->isVisible();
-}
+bool LightBulbWidget::isVisible() const { return m_label && m_label->isVisible(); }
 
 } // namespace nextpilot::plotscope::editor

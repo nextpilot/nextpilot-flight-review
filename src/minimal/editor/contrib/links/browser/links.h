@@ -67,8 +67,7 @@ public:
 public:
     static constexpr const char *ID = "editor.linkDetector"; // 对位 :67 static readonly ID
 
-    explicit LinkDetector(scintillaeditor::ScintillaEditorWidget *editor,
-                          QObject *parent = nullptr);
+    explicit LinkDetector(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
 
     // 对位 IEditorContribution.dispose：断链 + 清装饰 + 置空宿主引用（幂等）。
     void dispose() override;

@@ -114,8 +114,7 @@ public:
         // autoIndent 语义的基本承载：取目标位置邻行前导空白回填）。
         const int selStartLine =
             static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONSTART)));
-        const int selEndLine =
-            static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONEND)));
+        const int selEndLine = static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONEND)));
         editor->send(SCI_BEGINUNDOACTION);
         editor->send(m_up ? SCI_MOVESELECTEDLINESUP : SCI_MOVESELECTEDLINESDOWN);
         reindentMovedLines(editor, selStartLine, selEndLine, m_up);
@@ -126,8 +125,7 @@ public:
 private:
     // 对位 moveLinesCommand.getIndentAdjustment/edit 学面（autoIndent 语义基本承载）：
     // 移动后的行以目的位置邻行的前导空白重排。
-    static void reindentMovedLines(ScintillaEditorWidget *editor, int selStartLine, int selEndLine,
-                                   bool up)
+    static void reindentMovedLines(ScintillaEditorWidget *editor, int selStartLine, int selEndLine, bool up)
     {
         const int movedFirst = up ? selStartLine - 1 : selStartLine + 1;
         const int movedLast = up ? selEndLine - 1 : selEndLine + 1;
@@ -158,8 +156,7 @@ private:
         return buf.left(i);
     }
 
-    static void replaceLeadingWhitespace(ScintillaEditorWidget *editor, int line,
-                                         const QByteArray &indent)
+    static void replaceLeadingWhitespace(ScintillaEditorWidget *editor, int line, const QByteArray &indent)
     {
         const int lineStart = static_cast<int>(editor->send(SCI_POSITIONFROMLINE, line));
         const QByteArray current = leadingWhitespace(editor, line);
