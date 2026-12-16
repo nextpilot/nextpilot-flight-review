@@ -5,6 +5,7 @@
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口、
 // 相等比较器族与结构化 key、序列迭代工具。
+#include "base/common/buffer.h"
 #include "base/common/cache.h"
 #include "base/common/collections.h"
 #include "base/common/console.h"
@@ -41,6 +42,7 @@
 #include "base/common/ports.h"
 #include "base/common/uuid.h"
 #include "base/common/verifier.h"
+#include "base/common/zip.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -1025,5 +1027,82 @@ TEST_SUITE("common_utils")
 
         const QVariantMap direct = verifyObject<QVariantMap>(fieldVerifiers, QVariantMap{});
         CHECK(direct.size() == 2);
+    }
+
+    TEST_CASE("buffer：VSBuffer 构造/切片/拼接/比较与整数读写")
+    {
+        const VSBuffer hello = VSBuffer::fromString(QStringLiteral("hello"));
+        CHECK(hello.byteLength == 5);
+        CHECK(hello.toString() == QStringLiteral("hello"));
+        CHECK(byteLength(QStringLiteral("中文")) == 6);
+
+        const VSBuffer wrapped = VSBuffer::wrap(QByteArray("hello"));
+        CHECK(wrapped.equals(hello));
+        CHECK(wrapped.clone().equals(hello));
+        CHECK_FALSE(wrapped.equals(VSBuffer::fromString(QStringLiteral("hell"))));
+
+        CHECK(hello.slice(1, 3).toString() == QStringLiteral("el"));
+        CHECK(hello.slice(2).toString() == QStringLiteral("llo"));
+        CHECK(hello.indexOf(VSBuffer::fromString(QStringLiteral("ll"))) == 2);
+        CHECK(hello.indexOf(QByteArray("z")) == -1);
+
+        const VSBuffer concat =
+            VSBuffer::concat({VSBuffer::fromString(QStringLiteral("he")), VSBuffer::fromString(QStringLiteral("llo"))});
+        CHECK(concat.byteLength == 5);
+        CHECK(concat.toString() == QStringLiteral("hello"));
+
+        VSBuffer zeros = VSBuffer::alloc(4);
+        CHECK(zeros.byteLength == 4);
+        zeros.writeUInt32LE(0x01020304u, 0);
+        CHECK(zeros.readUInt32LE(0) == 0x01020304u);
+        CHECK(zeros.readUInt32BE(0) == 0x04030201u);
+        zeros.writeUInt32BE(0x11223344u, 0);
+        CHECK(zeros.readUInt32BE(0) == 0x11223344u);
+        zeros.writeUInt8(0x7f, 0);
+        CHECK(zeros.readUInt8(0) == 0x7f);
+        writeUInt16LE(zeros.buffer, 0xabcd, 2);
+        CHECK(readUInt16LE(zeros.buffer, 2) == 0xabcd);
+
+        CHECK(VSBuffer::fromByteArray({104, 105}).toString() == QStringLiteral("hi"));
+        CHECK_FALSE(VSBuffer::isNativeBuffer(hello));
+    }
+
+    TEST_CASE("buffer：base64 / hex 编解码互逆")
+    {
+        const VSBuffer plain = VSBuffer::fromString(QStringLiteral("abc"));
+        CHECK(encodeBase64(plain) == QStringLiteral("YWJj"));
+        CHECK(decodeBase64(QStringLiteral("YWJj")).toString() == QStringLiteral("abc"));
+        CHECK(encodeBase64(VSBuffer::fromString(QStringLiteral("ab")), false) == QStringLiteral("YWI"));
+        CHECK(decodeBase64(QStringLiteral("YWI")).toString() == QStringLiteral("ab"));
+        CHECK(encodeBase64(VSBuffer::fromString(QStringLiteral("a")), true, true) == QStringLiteral("YQ=="));
+        CHECK_FALSE(decodeBase64(QStringLiteral("YQ==")).toString().isEmpty());
+
+        CHECK(encodeHex(plain) == QStringLiteral("616263"));
+        CHECK(decodeHex(QStringLiteral("616263")).toString() == QStringLiteral("abc"));
+        CHECK(decodeHex(QStringLiteral("4A4b")).toString() == QStringLiteral("JK"));
+        CHECK_THROWS_AS(decodeHex(QStringLiteral("abc")), std::runtime_error);
+        CHECK_THROWS_AS(decodeHex(QStringLiteral("zz")), std::runtime_error);
+        CHECK_THROWS_AS(decodeBase64(QStringLiteral("!!!!")), std::runtime_error);
+    }
+
+    TEST_CASE("zip：单条目结构、条数与路径约束")
+    {
+        const std::vector<std::pair<QString, VSBuffer>> files{
+            {QStringLiteral("dir/a.txt"), VSBuffer::fromString(QStringLiteral("data"))}};
+        const VSBuffer archive = createZip(files);
+        REQUIRE(archive.byteLength > 22);
+        // 本地文件头签名
+        CHECK(archive.readUInt32LE(0) == 0x04034b50u);
+        // 末尾中央目录结束签名
+        CHECK(archive.readUInt32LE(archive.byteLength - 22) == 0x06054b50u);
+        CHECK(archive.readUInt32LE(14) != 0); // crc32 已写入
+
+        CHECK_THROWS_AS(createZip({{QStringLiteral("a.txt"), VSBuffer::fromString(QStringLiteral("x"))},
+                                   {QStringLiteral("a.txt"), VSBuffer::fromString(QStringLiteral("y"))}}),
+                        std::runtime_error);
+        CHECK_THROWS_AS(createZip({{QStringLiteral("./a.txt"), VSBuffer::fromString(QStringLiteral("x"))}}),
+                        std::runtime_error);
+        CHECK_THROWS_AS(createZip({{QStringLiteral("dir\\a.txt"), VSBuffer::fromString(QStringLiteral("x"))}}),
+                        std::runtime_error);
     }
 }
