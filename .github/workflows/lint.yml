@@ -221,6 +221,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 两道守卫都读 TOML（标准库 tomllib），要 3.11+；ubuntu-22.04 自带的是 3.10。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: 目录可见性 + 业务登记面（全量）
         run: python3 tools/ci/check-architecture-visibility.py --scope all --no-cache
 

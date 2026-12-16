@@ -97,5 +97,10 @@ jobs:
           ctest --test-dir build -N | tail -3
           ctest --test-dir build -j"$(nproc)" --output-on-failure
 
+      # 守卫读 TOML（标准库 tomllib），要 3.11+；ubuntu-22.04 自带的是 3.10。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: 目录可见性守卫（含业务登记面）
         run: python3 tools/ci/check-architecture-visibility.py --scope all
