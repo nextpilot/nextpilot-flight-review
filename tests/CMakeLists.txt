@@ -443,6 +443,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_e1_c2 PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_e1_c2 TEST_PREFIX "editor.e1C2." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E2 bracketMatching：bracketPairsImpl 三查询 + BracketMatchingController
+    # 呈现/动作面 + 贡献注册面。
+    add_executable(ps_test_editor_bracket_matching test_editor_bracket_matching.cpp)
+    target_link_libraries(ps_test_editor_bracket_matching PRIVATE ps_test_main
+        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_bracket_matching PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_bracket_matching TEST_PREFIX "editor.bracketMatching." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # E1 peekView：头部 title/meta/body 契约、IPeekViewService 互斥、peekView.* 色表。
     add_executable(ps_test_editor_peek_view test_editor_peek_view.cpp)
     target_link_libraries(ps_test_editor_peek_view PRIVATE ps_test_main

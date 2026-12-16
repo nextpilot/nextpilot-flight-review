@@ -145,6 +145,9 @@ file = [
     "src/minimal/editor/contrib/suggest/browser/wordDistance",
     "src/minimal/editor/contrib/suggest/browser/suggestOvertypingCapturer",
     "src/minimal/editor/contrib/suggest/browser/suggestInlineCompletions",
+    # E2 bracketMatching（对位基准 contrib/bracketMatching/browser/bracketMatching.ts
+    # + BracketPairsImpl.ts 三查询同名同路径）：
+    "src/minimal/editor/contrib/bracketMatching/browser/bracketMatching",
 ]
 
 
@@ -158,6 +161,9 @@ class = [
     "ActivityItem",
     "BracketPair",
     "BracketSpan",
+    # bracketMatching：配对括号字节对（基准 Brackets = [Range, Range] 数组对，
+    # C++ 以命名 struct 承载 matchBracket/findEnclosingBrackets 返回值）。
+    "BracketMatch",
     "BreadcrumbSymbol",
     "BreadcrumbsPickerWidget",
     "BreakpointsFilter",

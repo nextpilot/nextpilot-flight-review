@@ -986,7 +986,9 @@ editor::IViewModel *ScintillaEditorWidget::_getViewModel() { return m_viewModel.
 editor::core::Selection ScintillaEditorWidget::getSelection() const
 {
     // 对位 getSelection()：anchor = selectionStart，caret = position。
-    const auto anchor = lineColumnFromPosition(send(SCI_GETSELECTIONSTART));
+    // anchor 取 SCI_GETANCHOR（主选区锚点，反向选区保持 anchor > caret 的基准
+    // Selection 语义；SCI_GETSELECTIONSTART 返回规范化小端会丢方向）。
+    const auto anchor = lineColumnFromPosition(send(SCI_GETANCHOR));
     const auto caret = lineColumnFromPosition(send(SCI_GETCURRENTPOS));
     return editor::core::Selection(anchor.lineNumber, anchor.column, caret.lineNumber, caret.column);
 }
@@ -994,13 +996,14 @@ editor::core::Selection ScintillaEditorWidget::getSelection() const
 void ScintillaEditorWidget::setSelection(const editor::core::Selection &selection, const QString &source)
 {
     // 对位 setSelection(selection, source?)：两处位置都按行列换算成字节位置。
+    // SCI_SETSEL(anchor, caret) 保序承载反向选区（基准 Selection selectionStart
+    // 可在 position 之后；SCI_SETSELECTIONSTART/END 会规范化顺序丢方向，不用）。
     Q_UNUSED(source);
     const Scintilla::Position anchor =
         positionFromLineColumn(selection.selectionStartLineNumber(), selection.selectionStartColumn());
     const Scintilla::Position caret =
         positionFromLineColumn(selection.positionLineNumber(), selection.positionColumn());
-    send(SCI_SETSELECTIONSTART, static_cast<uptr_t>(anchor));
-    send(SCI_SETSELECTIONEND, static_cast<uptr_t>(caret));
+    send(SCI_SETSEL, static_cast<uptr_t>(anchor), static_cast<sptr_t>(caret));
 }
 
 editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(Scintilla::Position position) const
@@ -1170,22 +1173,9 @@ bool ScintillaEditorWidget::handleSurroundKeystroke(QKeyEvent *event)
 
 void ScintillaEditorWidget::onUpdateUi()
 {
-    // 括号匹配高亮：光标前一个字符若为括号则高亮其配对，失配时红标；否则清除。
-    const Scintilla::Position pos = send(SCI_GETCURRENTPOS);
-    if (pos <= 0)
-        return;
-    const int ch = static_cast<int>(send(SCI_GETCHARAT, static_cast<uptr_t>(pos - 1)));
-    const bool isBrace = ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '{' || ch == '}';
-    if (!isBrace)
-    {
-        send(SCI_BRACEHIGHLIGHT, static_cast<uptr_t>(-1), static_cast<sptr_t>(-1));
-        return;
-    }
-    const Scintilla::Position match = send(SCI_BRACEMATCH, static_cast<uptr_t>(pos - 1));
-    if (match >= 0)
-        send(SCI_BRACEHIGHLIGHT, static_cast<uptr_t>(pos - 1), static_cast<sptr_t>(match));
-    else
-        send(SCI_BRACEBADLIGHT, static_cast<uptr_t>(pos - 1));
+    // 括号匹配高亮已让位 contrib/bracketMatching 的 BracketMatchingController
+    // （对位 VSCode bracketMatchingController——基准中该职责全在贡献侧；此处
+    // 原自造 SCI_BRACEHIGHLIGHT 段随贡献落地移除，避免双高亮，登记于头注差异 7）。
 }
 
 void ScintillaEditorWidget::applyTheme()

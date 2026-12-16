@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QVector>
+#include <optional>
 
 namespace nextpilot::plotscope::editor {
 
@@ -107,6 +108,115 @@ inline QVector<BracketSpan> computeBracketSpans(const QByteArray &text, bool ind
         }
     }
     return spans;
+}
+
+// ============================================================================
+// 括号匹配查询面（对位 BracketPairsImpl.ts 的 model.bracketPairs 三查询：
+// matchBracket / findEnclosingBrackets / findNextBracket）。
+// 载体差异（登记）：基准以 bracketPairsTree 增量树 + 20ms 截断承载（调用方
+// matchBracket(position, 20)），本仓纯文本全量栈扫描——本仓文档规模远小于基准
+// IDE 场景，截断语义以全量扫描承载。
+// ============================================================================
+
+// 一对匹配括号：均为 UTF-8 字节偏移（BracketSpan 同约定）。
+struct BracketMatch
+{
+    int openPos = 0;
+    int closePos = 0;
+};
+
+inline bool isBracketChar(char c, bool open, const QVector<BracketPair> &pairs)
+{
+    for (const BracketPair &p : pairs)
+        if (open ? c == p.open : c == p.close)
+            return true;
+    return false;
+}
+
+// 对位 BracketPairsImpl.matchBracket(position, 20)：offset 指向开括号 → 向后找
+// 配对闭括号；指向闭括号 → 向前找配对开括号；非括号字符 → nullopt。
+inline std::optional<BracketMatch> matchBracket(const QByteArray &text, int offset,
+                                                const QVector<BracketPair> &pairs = defaultBracketPairs())
+{
+    if (offset < 0 || offset >= text.size())
+        return std::nullopt;
+    const char c = text.at(offset);
+    for (const BracketPair &p : pairs)
+    {
+        if (c == p.open)
+        {
+            int depth = 1;
+            for (int i = offset + 1; i < text.size(); ++i)
+            {
+                const char t = text.at(i);
+                if (t == p.open)
+                    ++depth;
+                else if (t == p.close)
+                {
+                    if (--depth == 0)
+                        return BracketMatch{offset, i};
+                }
+            }
+            return std::nullopt;
+        }
+        if (c == p.close)
+        {
+            int depth = 1;
+            for (int i = offset - 1; i >= 0; --i)
+            {
+                const char t = text.at(i);
+                if (t == p.close)
+                    ++depth;
+                else if (t == p.open)
+                {
+                    if (--depth == 0)
+                        return BracketMatch{i, offset};
+                }
+            }
+            return std::nullopt;
+        }
+    }
+    return std::nullopt;
+}
+
+// 对位 BracketPairsImpl.findEnclosingBrackets(position, 20)：找包含 offset 的
+// 最深括号对（开括号本身不算内含——offset==openPos 归 matchBracket 职责；
+// offset==closePos 算内含，同基准 jumpToBracket 落在失配闭括号上的 fallback）。
+inline std::optional<BracketMatch> findEnclosingBrackets(const QByteArray &text, int offset,
+                                                         const QVector<BracketPair> &pairs = defaultBracketPairs())
+{
+    if (offset < 0 || offset > text.size())
+        return std::nullopt;
+    QVector<int> openStack;
+    for (int i = 0; i < text.size(); ++i)
+    {
+        const char c = text.at(i);
+        if (isBracketChar(c, true, pairs))
+            openStack.push_back(i);
+        else if (isBracketChar(c, false, pairs))
+        {
+            if (!openStack.isEmpty())
+            {
+                const int openPos = openStack.takeLast();
+                // 内层先配对出栈，首个命中即最深。
+                if (openPos < offset && offset <= i)
+                    return BracketMatch{openPos, i};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+// 对位 BracketPairsImpl.findNextBracket(position)：从 offset（含）起向后找第一个
+// 括号字符（开或闭）的字节偏移，无则 -1。基准返回 IFoundBracket{range}，
+// 本仓以位置承载（BracketMatchingController 落点再转行号，登记）。
+inline int findNextBracket(const QByteArray &text, int offset,
+                           const QVector<BracketPair> &pairs = defaultBracketPairs())
+{
+    for (int i = qMax(0, offset); i < text.size(); ++i)
+        if (isBracketChar(text.at(i), true, pairs) || isBracketChar(text.at(i), false, pairs))
+            return i;
+    return -1;
 }
 
 } // namespace nextpilot::plotscope::editor

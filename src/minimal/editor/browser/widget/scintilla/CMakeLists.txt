@@ -51,6 +51,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/cursorUndo/browser/cursorUndo.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/comment/browser/comment.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/indentation/browser/indentation.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/bracketMatching/browser/bracketMatching.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/common/languages/formatting.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/format/browser/format.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/multicursor/browser/multicursor.cpp
