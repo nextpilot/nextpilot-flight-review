@@ -243,9 +243,10 @@ public:
         if (!forcePosixSemantics &&
             (base.path().contains(QLatin1Char('\\')) || parentCandidate.path().contains(QLatin1Char('\\'))))
         {
-            const QString basePath = posixPath::toSlashes(posixPath::normalize(toSlashes(originalFSPath(base))));
+            const QString basePath =
+                posixPath::toSlashes(posixPath::normalize(posixPath::toSlashes(originalFSPath(base))));
             const QString parentPath =
-                posixPath::toSlashes(posixPath::normalize(toSlashes(originalFSPath(parentCandidate))));
+                posixPath::toSlashes(posixPath::normalize(posixPath::toSlashes(originalFSPath(parentCandidate))));
             if (!posixPath::isEqualOrParent(basePath, parentPath, ignoreCase))
                 return false;
         }
