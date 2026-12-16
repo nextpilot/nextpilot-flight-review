@@ -48,6 +48,7 @@
 #include "base/common/stopwatch.h"
 #include "base/common/media.h"
 #include "base/common/network.h"
+#include "base/common/uriTemplate.h"
 #include "base/common/ports.h"
 #include "base/common/uuid.h"
 #include "base/common/verifier.h"
@@ -1391,4 +1392,70 @@ TEST_CASE("network：scheme 常量与匹配、远端资源重写")
     // delegate 优先于内建重写
     authorities.setDelegate([](const URI &uri) { return URI(QStringLiteral("mem"), uri.authority(), uri.path()); });
     CHECK(authorities.rewrite(remote).scheme() == QStringLiteral("mem"));
+}
+
+TEST_CASE("uriTemplate：解析 / 简单展开 / 保留与否定式展开 / 前缀与转义括号")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // 字面段与表达式分段保留
+    const UriTemplate plain = UriTemplate::parse(QStringLiteral("no-vars"));
+    CHECK(plain.components.size() == 1);
+    CHECK(plain.resolve(QVariantMap{}) == QStringLiteral("no-vars"));
+
+    // 简单展开：未保留字符按 pctEncode 编码（含 ! ' ( ) *）
+    const UriTemplate simple = UriTemplate::parse(QStringLiteral("/s/{var}"));
+    CHECK(simple.components.size() == 2);
+    CHECK(simple.resolve(QVariantMap{{QStringLiteral("var"), QStringLiteral("a b!")}}) ==
+          QStringLiteral("/s/a%20b%21"));
+
+    // 保留展开（+ 与 #）不编码保留字
+    const UriTemplate reserved = UriTemplate::parse(QStringLiteral("{+path}{#frag}"));
+    CHECK(reserved.resolve(QVariantMap{{QStringLiteral("path"), QStringLiteral("/a/b")},
+                                       {QStringLiteral("frag"), QStringLiteral("x")}}) == QStringLiteral("/a/b#x"));
+
+    // 路径段展开丢弃缺失变量
+    const UriTemplate path = UriTemplate::parse(QStringLiteral("/p{/x,y}"));
+    CHECK(path.resolve(QVariantMap{{QStringLiteral("x"), QStringLiteral("1")}, {QStringLiteral("y"), QVariant()}}) ==
+          QStringLiteral("/p/1"));
+
+    // 查询式展开：名前带 key=，多值用 &
+    const UriTemplate form = UriTemplate::parse(QStringLiteral("{?a,b}"));
+    CHECK(form.resolve(QVariantMap{{QStringLiteral("a"), QStringLiteral("1")},
+                                   {QStringLiteral("b"), QStringLiteral("2")}}) == QStringLiteral("?a=1&b=2"));
+
+    // 参数式（;）空值只留变量名
+    const UriTemplate param = UriTemplate::parse(QStringLiteral("{;a,b}"));
+    CHECK(param.resolve(QVariantMap{{QStringLiteral("a"), QString()}, {QStringLiteral("b"), QStringLiteral("2")}}) ==
+          QStringLiteral(";a;b=2"));
+
+    // 标签式（.）用点连接，缺失值不产生尾随点
+    const UriTemplate label = UriTemplate::parse(QStringLiteral("{.x,y}"));
+    CHECK(label.resolve(QVariantMap{{QStringLiteral("x"), QStringLiteral("1")}}) == QStringLiteral(".1"));
+
+    // 前缀修饰 :n 按码点截断
+    const UriTemplate prefix = UriTemplate::parse(QStringLiteral("{var:3}"));
+    CHECK(prefix.resolve(QVariantMap{{QStringLiteral("var"), QStringLiteral("abcdef")}}) == QStringLiteral("abc"));
+
+    // 转义括号按字面量保留
+    const UriTemplate escaped = UriTemplate::parse(QStringLiteral("{{literal}}"));
+    CHECK(escaped.resolve(QVariantMap{}) == QStringLiteral("{literal}"));
+
+    // 通配展开（*）：数组按标签连接、对象按键值对
+    const UriTemplate explodeLabel = UriTemplate::parse(QStringLiteral("{.list*}"));
+    CHECK(explodeLabel.resolve(
+              QVariantMap{{QStringLiteral("list"), QVariantList{QStringLiteral("a"), QStringLiteral("b")}}}) ==
+          QStringLiteral(".a.b"));
+
+    // 变量说明字段解析：explodable / repeatable / optional / prefixLength
+    const UriTemplate spec = UriTemplate::parse(QStringLiteral("{a*,b:2,c?}"));
+    const auto &comp = std::get<IUriTemplateComponent>(spec.components.at(1));
+    CHECK(comp.operator_.isEmpty());
+    REQUIRE(comp.variables.size() == 3);
+    CHECK(comp.variables.at(0).explodable);
+    CHECK(comp.variables.at(0).repeatable);
+    CHECK(comp.variables.at(1).prefixLength.value() == 2);
+    CHECK_FALSE(comp.variables.at(1).explodable);
+    CHECK(comp.variables.at(2).optional);
+    CHECK(comp.variables.at(2).name == QStringLiteral("c"));
 }
