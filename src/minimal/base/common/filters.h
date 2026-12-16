@@ -57,7 +57,7 @@ inline std::optional<std::vector<IMatch>> _matchesPrefix(bool ignoreCase, const 
         return std::nullopt;
 
     if (word.size() > 0)
-        return std::vector<IMatch>{{0, word.size()}};
+        return std::vector<IMatch>{{0, static_cast<int>(word.size())}};
     return std::vector<IMatch>{};
 }
 
@@ -85,7 +85,7 @@ inline std::optional<std::vector<IMatch>> matchesContiguousSubString(const QStri
     if (index == -1)
         return std::nullopt;
 
-    return std::vector<IMatch>{{index, index + word.size()}};
+    return std::vector<IMatch>{{index, index + static_cast<int>(word.size())}};
 }
 
 // 对位 filters.ts:89 matchesBaseContiguousSubString：去重音后按连续子串匹配。
@@ -104,7 +104,7 @@ inline std::optional<std::vector<IMatch>> matchesBaseContiguousSubString(const Q
     if (index == -1)
         return std::nullopt;
 
-    return std::vector<IMatch>{{index, index + normalizedWord.size()}};
+    return std::vector<IMatch>{{index, index + static_cast<int>(normalizedWord.size())}};
 }
 
 // 对位 filters.ts:142 isUpper(code)。
@@ -114,13 +114,16 @@ inline bool isUpper(int code) { return code >= 'A' && code <= 'Z'; }
 inline bool isLower(int code) { return code >= 'a' && code <= 'z'; }
 
 // 对位 filters.ts:146 isNumber(code)。
-inline bool isNumber(int code) { return CharCode::Digit0 <= code && code <= CharCode::Digit9; }
+inline bool isNumber(int code)
+{
+    return code >= static_cast<int>(CharCode::Digit0) && code <= static_cast<int>(CharCode::Digit9);
+}
 
 // 对位 filters.ts:150 isWhitespace(code)。
 inline bool isWhitespace(int code)
 {
-    return code == CharCode::Space || code == CharCode::Tab || code == CharCode::LineFeed ||
-           code == CharCode::CarriageReturn;
+    return code == static_cast<int>(CharCode::Space) || code == static_cast<int>(CharCode::Tab) ||
+           code == static_cast<int>(CharCode::LineFeed) || code == static_cast<int>(CharCode::CarriageReturn);
 }
 
 // 对位 filters.ts:159 wordSeparators：按书写文本选取的自然词分隔符（monaco 词分隔符的子集）。
@@ -867,7 +870,7 @@ inline std::optional<FuzzyScore> fuzzyScoreWithPermutations(const QString &patte
     if (pattern.size() >= 3)
     {
         // pattern 足够长时试少量（最多 7 个）相邻交换，找更好的对齐
-        const int tries = std::min(7, pattern.size() - 1);
+        const int tries = std::min<int>(7, static_cast<int>(pattern.size()) - 1);
         for (int movingPatternPos = patternPos + 1; movingPatternPos < tries; movingPatternPos++)
         {
             const std::optional<QString> newPattern = nextTypoPermutation(pattern, movingPatternPos);
@@ -910,7 +913,7 @@ inline std::optional<FuzzyScore> fuzzyScoreGraceful(const QString &pattern, cons
 inline FuzzyScore anyScore(const QString &pattern, const QString &lowPattern, int patternPos, const QString &word,
                            const QString &lowWord, int wordPos)
 {
-    const int max = std::min(13, pattern.size());
+    const int max = std::min<int>(13, static_cast<int>(pattern.size()));
     for (; patternPos < max; patternPos++)
     {
         static const FuzzyScoreOptions options{true, true}; // 对位 {firstMatchCanBeWeak: true, boostFullMatch: true}
@@ -983,7 +986,7 @@ inline std::optional<std::vector<IMatch>> matchesFuzzy(const QString &word, cons
 
     // 为通配模式构造并缓存正则
     QCache<QString, QRegularExpression> &cache = fuzzyRegExpCache();
-    const QRegularExpression *regexp = cache.object(word);
+    QRegularExpression *regexp = cache.object(word);
     if (!regexp)
     {
         regexp = new QRegularExpression(strings::convertSimple2RegExpPattern(word),
@@ -994,7 +997,7 @@ inline std::optional<std::vector<IMatch>> matchesFuzzy(const QString &word, cons
     // 正则筛选
     const QRegularExpressionMatch match = regexp->match(wordToMatchAgainst);
     if (match.hasMatch())
-        return std::vector<IMatch>{{match.capturedStart(), match.capturedEnd()}};
+        return std::vector<IMatch>{{static_cast<int>(match.capturedStart()), static_cast<int>(match.capturedEnd())}};
 
     // 默认筛选
     return enableSeparateSubstringMatching ? fuzzySeparateFilter(word, wordToMatchAgainst)

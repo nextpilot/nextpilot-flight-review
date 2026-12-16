@@ -30,6 +30,13 @@ inline ThemeColor themeColorFromId(const ColorIdentifier &id) { return ThemeColo
 // 基准用 CSS 类 `codicon-<id>` 上色；Qt 无 CSS 变量链，`color` 交给渲染层解析成 QColor。
 struct ThemeIcon
 {
+    // 对位 themables.ts:33-36 `ThemeIcon` 命名空间里的四个正则片段常量：C++ 的 struct 与
+    // namespace 不能同名共存，故落成同名 struct 的静态常量，访问形态仍是 `ThemeIcon::xxx`。
+    static inline const QString iconNameSegment = QStringLiteral("[A-Za-z0-9]+");
+    static inline const QString iconNameExpression = QStringLiteral("[A-Za-z0-9-]+");
+    static inline const QString iconModifierExpression = QStringLiteral("~[A-Za-z]+");
+    static inline const QString iconNameCharacter = QStringLiteral("[A-Za-z0-9~-]");
+
     IconIdentifier id;
     std::optional<ThemeColor> color;
 };

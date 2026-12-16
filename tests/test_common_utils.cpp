@@ -15,6 +15,7 @@
 #include "base/common/errorMessage.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
+#include "base/common/iconLabels.h"
 #include "base/common/idGenerator.h"
 #include "base/common/ime.h"
 #include "base/common/iterator.h"
@@ -1104,5 +1105,37 @@ TEST_SUITE("common_utils")
                         std::runtime_error);
         CHECK_THROWS_AS(createZip({{QStringLiteral("dir\\a.txt"), VSBuffer::fromString(QStringLiteral("x"))}}),
                         std::runtime_error);
+    }
+
+    TEST_CASE("iconLabels：转义/剥离/解析/无障碍文案与图标感知模糊匹配")
+    {
+        CHECK(escapeIcons(QStringLiteral("a $(zap) b")) == QStringLiteral("a \\$(zap) b"));
+        CHECK(escapeIcons(QStringLiteral("a \\$(zap) b")) == QStringLiteral("a \\$(zap) b"));
+
+        CHECK(markdownEscapeEscapedIcons(QStringLiteral("a \\$(zap)")) == QStringLiteral("a \\\\$(zap)"));
+
+        CHECK(stripIcons(QStringLiteral("$(zap) hello")) == QStringLiteral("hello"));
+        CHECK(stripIcons(QStringLiteral("hello $(zap) world")) == QStringLiteral("hello world"));
+        CHECK(stripIcons(QStringLiteral("plain")) == QStringLiteral("plain"));
+
+        CHECK(getCodiconAriaLabel(QStringLiteral("$(zap)Fast")) == QStringLiteral("zap Fast"));
+
+        const IParsedLabelWithIcons parsed = parseLabelWithIcons(QStringLiteral("abc $(zap)xyz"));
+        CHECK(parsed.text == QStringLiteral("abc xyz"));
+        REQUIRE(parsed.iconOffsets.has_value());
+        REQUIRE(parsed.iconOffsets->size() == 7);
+        CHECK(parsed.iconOffsets->front() == 0);
+        CHECK((*parsed.iconOffsets)[3] == 0);
+        CHECK((*parsed.iconOffsets)[4] == 6);
+
+        const auto matched = matchesFuzzyIconAware(QStringLiteral("xyz"), parsed);
+        REQUIRE(matched.has_value());
+        CHECK(matched->front().start == 10); // 图标 6 字符偏移计入
+        CHECK(matched->front().end == 13);
+
+        const IParsedLabelWithIcons plain = parseLabelWithIcons(QStringLiteral("xyz"));
+        const auto plainMatched = matchesFuzzyIconAware(QStringLiteral("xyz"), plain);
+        REQUIRE(plainMatched.has_value());
+        CHECK(plainMatched->front().start == 0);
     }
 }
