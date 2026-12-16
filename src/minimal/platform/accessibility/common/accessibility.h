@@ -12,7 +12,11 @@
 #include "base/common/event.h"
 #include "platform/instantiation/common/instantiation.h"
 
+#include <QMap>
+#include <QVariant>
 #include <QString>
+
+#include <optional>
 
 namespace nextpilot::plotscope::accessibility {
 
@@ -26,6 +30,27 @@ enum class AccessibilitySupport
 
 // 对位基准 `CONTEXT_ACCESSIBILITY_MODE_ENABLED`（accessibility.ts:40）：上下文键名。
 constexpr const char *kContextAccessibilityModeEnabled = "accessibilityModeEnabled";
+
+// 对位基准 IAccessibilityInformation（accessibility.ts:42）：控件 aria 标签数据契约。
+struct IAccessibilityInformation
+{
+    QString label;
+    std::optional<QString> role; // 基准 role?: string
+};
+
+// 对位基准 isAccessibilityInformation(obj: unknown)（accessibility.ts:47）类型守卫。
+// C++ 无 unknown，以 QVariant 承载任意值：含字符串 label、role 缺省或字符串即为合法信息。
+inline bool isAccessibilityInformation(const QVariant &obj)
+{
+    if (!obj.canConvert<QVariantMap>())
+        return false;
+    const QVariantMap candidate = obj.toMap();
+    const auto label = candidate.constFind(QStringLiteral("label"));
+    if (label == candidate.constEnd() || !label->canConvert<QString>())
+        return false;
+    const auto role = candidate.constFind(QStringLiteral("role"));
+    return role == candidate.constEnd() || role->canConvert<QString>();
+}
 
 // 对位基准 IAccessibilityService（accessibility.ts:12）。
 class IAccessibilityService
