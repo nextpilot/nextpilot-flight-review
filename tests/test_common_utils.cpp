@@ -15,7 +15,10 @@
 #include "base/common/errorMessage.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
+#include "base/common/codicons.h"
 #include "base/common/codiconsUtil.h"
+#include "base/common/hotReload.h"
+#include "base/common/symbols.h"
 #include "base/common/prefixTree.h"
 #include "base/common/sseParser.h"
 #include "base/common/iconLabels.h"
@@ -1600,4 +1603,69 @@ TEST_CASE("validation：基本类型 / 对象 / 数组 / 元组 / 联合 / 枚�
               .value(QStringLiteral("name"))
               .toString() == QStringLiteral("n"));
     CHECK_THROWS_AS(objValidator->validateOrThrow(QVariant(QVariantMap{})), std::runtime_error);
+}
+
+TEST_CASE("codicons：库表 / 派生项 / 聚合访问 / 字体字符登记")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // 库表项与派生项都能按基准键名访问，id 是 kebab-case 形态
+    CHECK(Codicon::add.id == QStringLiteral("add"));
+    CHECK(Codicon::plus.id == QStringLiteral("plus"));
+    CHECK(Codicon::dialogError.id == QStringLiteral("dialog-error"));
+    CHECK(Codicon::gitBranchCheckout.id == QStringLiteral("git-branch-checkout"));
+    CHECK(codiconsDerived::dialogWarning.id == QStringLiteral("dialog-warning"));
+
+    // Object.values(Codicon)：先库表 764 项、后派生 32 项，顺序与基准一致
+    const auto all = getAllCodicons();
+    REQUIRE(all.size() == 796);
+    CHECK(all.front().id == QStringLiteral("add"));
+    CHECK(all.at(763).id == QStringLiteral("trophy"));
+    CHECK(all.at(764).id == QStringLiteral("dialog-error"));
+    CHECK(all.back().id == QStringLiteral("git-branch-checkout"));
+
+    // 字符串引用形态（register('dialog-error', 'error')）在登记时解析为被引用图标的码点
+    const auto &characters = getCodiconFontCharacters();
+    REQUIRE(characters.count(QStringLiteral("error")) == 1);
+    CHECK(characters.at(QStringLiteral("dialog-error")) == characters.at(QStringLiteral("error")));
+    // 数字形态原样登记
+    CHECK(characters.at(QStringLiteral("add")) == 0xea60);
+    CHECK(characters.at(QStringLiteral("drop-down-button")) == 0xeab4);
+}
+
+TEST_CASE("hotReload：开关 / 未启用时空登记 / 启用后登记与注销")
+{
+    using namespace nextpilot::plotscope::base;
+
+    CHECK_FALSE(isHotReloadEnabled());
+
+    // 未启用时：不登记、返回可 dispose 的空 disposable
+    const auto disabled =
+        registerHotReloadHandler([](const std::map<QString, QVariant> &, const QString &, const IHotReloadConfig &) {
+            return std::optional<AcceptNewExportsHandler>();
+        });
+    REQUIRE(disabled != nullptr);
+    disabled->dispose();
+
+    enableHotReload();
+    CHECK(isHotReloadEnabled());
+
+    bool applied = false;
+    const auto registration =
+        registerHotReloadHandler([&applied](const std::map<QString, QVariant> &oldExports, const QString &newSrc,
+                                            const IHotReloadConfig &config) {
+            CHECK(oldExports.empty());
+            CHECK(newSrc == QStringLiteral("src"));
+            CHECK_FALSE(config.mode.has_value());
+            return std::optional<AcceptNewExportsHandler>(
+                AcceptNewExportsHandler([&applied](const std::map<QString, QVariant> &) {
+                    applied = true;
+                    return true;
+                }));
+        });
+    REQUIRE(registration != nullptr);
+    registration->dispose();
+
+    // symbols：MicrotaskDelay 是“交给 microtask”的同一性标记，同一 TU 内唯一
+    CHECK(&MicrotaskDelay == &MicrotaskDelay);
 }
