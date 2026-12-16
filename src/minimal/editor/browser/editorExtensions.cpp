@@ -107,6 +107,53 @@ void Command::registerCommand()
         });
 }
 
+// ---- MultiCommand / ProxyCommand ----
+
+std::unique_ptr<base::IDisposable> MultiCommand::addImplementation(int priority, const QString &name,
+                                                                   CommandImplementation implementation,
+                                                                   std::function<bool()> when)
+{
+    // 对位 :210-223：高优先级在前；dispose 按实现身份移除自身。
+    m_implementations.push_back(ICommandImplementationRegistration{priority, name, implementation, when});
+    std::stable_sort(m_implementations.begin(), m_implementations.end(),
+                     [](const ICommandImplementationRegistration &a, const ICommandImplementationRegistration &b) {
+                         return a.priority > b.priority;
+                     });
+    auto *self = this;
+    return base::toDisposable([self, implementation] {
+        for (auto it = self->m_implementations.begin(); it != self->m_implementations.end(); ++it)
+        {
+            // std::function 无相等比较：按目标指针比较，等价基准 `implementation === ...` 身份判断。
+            if (it->implementation.target_type() == implementation.target_type())
+            {
+                self->m_implementations.erase(it);
+                return;
+            }
+        }
+    });
+}
+
+QVariant MultiCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
+{
+    // 对位 :225-247：按优先级遍历，when 不满足跳过；首个返回真的实现命中即停止。
+    for (const ICommandImplementationRegistration &impl : m_implementations)
+    {
+        if (impl.when && !impl.when())
+            continue;
+        if (impl.implementation(accessor, args))
+            return QVariant(true);
+    }
+    return QVariant();
+}
+
+ProxyCommand::ProxyCommand(Command *command, const ICommandOptions &opts) : Command(opts), m_command(command) {}
+
+QVariant ProxyCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
+{
+    // 对位 :265-267：直接委托给被代理命令的 public runCommand。
+    return m_command ? m_command->runCommand(accessor, args) : QVariant();
+}
+
 // ---- EditorCommand ----
 
 QVariant EditorCommand::runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
@@ -142,7 +189,7 @@ scintillaeditor::ScintillaEditorWidget *EditorCommand::resolveFocusedEditor()
 
 // ---- EditorAction ----
 
-EditorAction::EditorAction(const IEditorActionOptions &opts)
+EditorAction::EditorAction(const IActionOptions &opts)
     : EditorCommand(ICommandOptions{opts.id, opts.precondition, opts.metadata, opts.menuOpts}), m_label(opts.label),
       m_alias(opts.alias.isEmpty() ? opts.label : opts.alias) // 对位 :397 alias ?? label
 {
@@ -185,6 +232,18 @@ QVariant MultiEditorAction::run(const instantiation::ServicesAccessor &accessor,
             return QVariant();
     }
     return QVariant();
+}
+
+// ---- EditorAction2 ----
+
+QVariant EditorAction2::run(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
+{
+    // 对位 :469-488：取聚焦/激活编辑器，无编辑器静默；precondition（descriptor().when）
+    // 由注册层 Action2 机制校验，此处沿用基准 invokeWithinContext 后转调 runEditorCommand。
+    scintillaeditor::ScintillaEditorWidget *editor = EditorCommand::resolveFocusedEditor();
+    if (editor == nullptr)
+        return QVariant();
+    return runEditorCommand(accessor, editor, args);
 }
 
 // ---- 注册入口 ----

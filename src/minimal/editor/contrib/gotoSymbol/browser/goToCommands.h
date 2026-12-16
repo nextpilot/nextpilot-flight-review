@@ -67,7 +67,7 @@ class ReferencesModel;
 class SymbolNavigationAction : public EditorAction
 {
 public:
-    SymbolNavigationAction(const SymbolNavigationActionConfig &config, const IEditorActionOptions &opts);
+    SymbolNavigationAction(const SymbolNavigationActionConfig &config, const IActionOptions &opts);
 
     // 对位 :106 runEditorCommand → run 主体（采集 + 分支）。
     QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,

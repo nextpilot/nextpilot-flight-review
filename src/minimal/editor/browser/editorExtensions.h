@@ -25,6 +25,7 @@
 #include <memory>
 
 #include "editor/common/editorCommon.h"
+#include "platform/actions/common/actions.h"
 #include "platform/instantiation/common/instantiation.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
@@ -49,9 +50,23 @@ enum class EditorContributionInstantiation
     Lazy,
 };
 
+// 对位 ServicesAccessor（editorExtensions.ts:30）= InstantiationServicesAccessor。
+using ServicesAccessor = instantiation::ServicesAccessor;
+
 // 对位 registerEditorContribution 的 ctor 形参（editorExtensions.ts:552）。
 // 返回裸指针：贡献以编辑器为 Qt 父对象（父子树兜底生命周期），dispose() 为显式契约。
 using EditorContributionCtor = std::function<IEditorContribution *(scintillaeditor::ScintillaEditorWidget *editor)>;
+
+// 对位 DiffEditorContributionCtor（editorExtensions.ts:32）= IConstructorSignature<IDiffEditorContribution, [IDiffEditor]>。
+// 本仓无 IDiffEditorContribution/IDiffEditor 具体实现承载，以空指针工厂签名承载契约位置。
+using DiffEditorContributionCtor = std::function<void *()>;
+
+// 对位 IDiffEditorContributionDescription（editorExtensions.ts:73）。
+struct IDiffEditorContributionDescription
+{
+    QString id;                      // :74 id
+    DiffEditorContributionCtor ctor; // :75 ctor
+};
 
 // 对位 IEditorContributionDescription（editorExtensions.ts:67）。
 struct IEditorContributionDescription
@@ -131,6 +146,15 @@ struct ICommandMenuOptions
     QString icon;
 };
 
+// 对位 ICommandKeybindingsOptions（editorExtensions.ts:80 extends IKeybindings）。
+// 本仓 keybinding 呈现走 SARibbon，kbExpr/weight/args 以数据面承载（载体差异见文件头）。
+struct ICommandKeybindingsOptions
+{
+    std::function<bool()> kbExpr; // :81 对位 ContextKeyExpression | null → 谓词
+    int weight = 0;               // :82 weight
+    QVariant args;                // :86 默认 keybinding 参数
+};
+
 // 对位 ICommandOptions（editorExtensions.ts:95）。
 struct ICommandOptions
 {
@@ -139,6 +163,21 @@ struct ICommandOptions
     QVariantMap metadata;               // 对位 ICommandMetadata（commands.ts:39，QVariantMap 承载）
     QList<ICommandMenuOptions> menuOpts;
 };
+
+// 对位 CommandImplementation（editorExtensions.ts:194）：(accessor, args) => boolean | Promise<void>。
+// 本仓同步返回 bool（Promise 以同步 bool 承载，见文件头 run 契约差异）。
+using CommandImplementation = std::function<bool(const instantiation::ServicesAccessor &, const QVariantMap &)>;
+
+// 对位 ICommandImplementationRegistration（editorExtensions.ts:196）。
+struct ICommandImplementationRegistration
+{
+    int priority = 0;                     // :197
+    QString name;                         // :198
+    CommandImplementation implementation; // :199
+    std::function<bool()> when;           // :200 对位 ContextKeyExpression → 谓词
+};
+
+class EditorCommand; // 前向声明：EditorControllerCommand 模板签名使用（:276）。
 
 // 对位 abstract class Command（editorExtensions.ts:104）。
 class Command
@@ -154,9 +193,65 @@ public:
     // 对位 register（:118）：本仓承载只写 CommandsRegistry（差异见文件头块注释）。
     virtual void registerCommand();
 
+    // 对位 runCommand(accessor, args)（:183 public）：外部/代理命令的统一执行入口。
+    QVariant runCommand(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
+    {
+        return runCommandImpl(accessor, args);
+    }
+
 protected:
-    // 对位 runCommand(accessor, args)（:183 abstract）：子类实现。
+    // 对位 runCommand 的实现分歧点（:183 abstract）：子类实现。
     virtual QVariant runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) = 0;
+};
+
+// 对位 MultiCommand extends Command（editorExtensions.ts:203）：多实现的命令，高优先级先命中。
+// 本仓同步返回 bool（基准 void | Promise<void>），实现注册与 dispose 语义对齐。
+class MultiCommand : public Command
+{
+public:
+    using Command::Command;
+    // 对位 addImplementation（:210）：按优先级降序插入；返回 disposable 由调用方持有。
+    std::unique_ptr<base::IDisposable> addImplementation(int priority, const QString &name,
+                                                         CommandImplementation implementation,
+                                                         std::function<bool()> when = {});
+
+protected:
+    QVariant runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
+
+private:
+    QList<ICommandImplementationRegistration> m_implementations; // 降序
+};
+
+// 对位 ProxyCommand extends Command（editorExtensions.ts:257）：委托到另一命令的实现。
+class ProxyCommand : public Command
+{
+public:
+    ProxyCommand(Command *command, const ICommandOptions &opts);
+
+protected:
+    QVariant runCommandImpl(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
+
+private:
+    Command *m_command = nullptr;
+};
+
+// clang-format off
+// 对位 IContributionCommandOptions<T>（editorExtensions.ts:272 extends ICommandOptions）。
+template <typename T>
+struct IContributionCommandOptions : ICommandOptions
+// clang-format on
+{
+    std::function<void(T *, const QVariantMap &)> handler; // :273 对位 (controller, args) => void
+};
+
+// clang-format off
+// 对位 EditorControllerCommand<T extends IEditorContribution>（editorExtensions.ts:275）。
+template <typename T>
+struct EditorControllerCommand
+// clang-format on
+{
+    // :276 对位 new(opts: IContributionCommandOptions<T>): EditorCommand。
+    std::function<EditorCommand *(const IContributionCommandOptions<T> &)> create;
 };
 
 // 对位 abstract class EditorCommand extends Command（editorExtensions.ts:278）。
@@ -189,7 +284,7 @@ struct IEditorActionContextMenuOptions
 };
 
 // 对位 IActionOptions（editorExtensions.ts:357）。
-struct IEditorActionOptions
+struct IActionOptions
 {
     QString id;
     QString label;
@@ -204,7 +299,7 @@ struct IEditorActionOptions
 class EditorAction : public EditorCommand
 {
 public:
-    explicit EditorAction(const IEditorActionOptions &opts);
+    explicit EditorAction(const IActionOptions &opts);
 
     // 对位 :393-400 public readonly label/alias。
     const QString &label() const { return m_label; }
@@ -228,6 +323,10 @@ private:
     QString m_alias;
 };
 
+// 对位 EditorActionImplementation（editorExtensions.ts:425）：(accessor, editor, args) => boolean | Promise<void>。
+using EditorActionImplementation = std::function<bool(const instantiation::ServicesAccessor &,
+                                                      scintillaeditor::ScintillaEditorWidget *, const QVariantMap &)>;
+
 // 对位 MultiEditorAction（editorExtensions.ts:436）：高优先实现先命中。
 class MultiEditorAction : public EditorAction
 {
@@ -243,6 +342,23 @@ public:
 
 private:
     QList<QPair<int, Implementation>> m_implementations; // 降序排列
+};
+
+// 对位 abstract class EditorAction2 extends Action2（editorExtensions.ts:467）。
+// 基准 run(accessor, ...args) 取聚焦/激活编辑器 → invokeWithinContext 校验 precondition →
+// runEditorCommand；本仓以注入点 resolveFocusedEditor() 取编辑器、descriptor().precondition
+// 谓词校验，语义等价（差异见文件头）。Action2 在 workbench namespace，此处完整限定。
+class EditorAction2 : public ::nextpilot::plotscope::workbench::Action2
+{
+public:
+    using ::nextpilot::plotscope::workbench::Action2::Action2;
+
+    // 对位 run（:469）：取聚焦/激活编辑器，校验 precondition，转调 runEditorCommand。
+    QVariant run(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
+
+    // 对位 abstract runEditorCommand（:490）。
+    virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
+                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
 };
 
 // 对位 registerEditorCommand（editorExtensions.ts:528）/ registerEditorAction（:533）：

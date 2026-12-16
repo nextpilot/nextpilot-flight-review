@@ -74,10 +74,9 @@ class HideContentHoverAction final : public EditorAction
 {
 public:
     HideContentHoverAction()
-        : EditorAction(IEditorActionOptions{QString::fromUtf8(HIDE_HOVER_ACTION_ID), QStringLiteral("Hide Hover"),
-                                            QStringLiteral("Hide Content Hover"), std::function<bool()>(),
-                                            QVariantMap(), QList<ICommandMenuOptions>(),
-                                            QList<IEditorActionContextMenuOptions>()})
+        : EditorAction(IActionOptions{QString::fromUtf8(HIDE_HOVER_ACTION_ID), QStringLiteral("Hide Hover"),
+                                      QStringLiteral("Hide Content Hover"), std::function<bool()>(), QVariantMap(),
+                                      QList<ICommandMenuOptions>(), QList<IEditorActionContextMenuOptions>()})
     {
     }
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override

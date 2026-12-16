@@ -49,8 +49,7 @@ void putSymbolNavigation(const QList<LocationLink> &links)
 
 // ---- 对位 :75-250 SymbolNavigationAction（模板方法） ----
 
-SymbolNavigationAction::SymbolNavigationAction(const SymbolNavigationActionConfig &config,
-                                               const IEditorActionOptions &opts)
+SymbolNavigationAction::SymbolNavigationAction(const SymbolNavigationActionConfig &config, const IActionOptions &opts)
     : EditorAction(opts), m_configuration(config)
 {
 }
