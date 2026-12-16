@@ -47,6 +47,7 @@
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
 #include "base/common/media.h"
+#include "base/common/network.h"
 #include "base/common/ports.h"
 #include "base/common/uuid.h"
 #include "base/common/verifier.h"
@@ -1330,4 +1331,64 @@ TEST_SUITE("common_utils")
         parser.feed(QByteArray(": keep-alive\n\n"));
         CHECK(events.size() == 3);
     }
+}
+
+TEST_CASE("network：scheme 常量与匹配、远端资源重写")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // Schemas 常量与基准字面量一致（含与变量名不同的值）
+    CHECK(Schemas::inMemory == QStringLiteral("inmemory"));
+    CHECK(Schemas::internal == QStringLiteral("private"));
+    CHECK(Schemas::vscodeChatInput == QStringLiteral("chatSessionInput"));
+    CHECK(Schemas::sessionsChatInput == QStringLiteral("sessions-chat"));
+    CHECK(Schemas::vscodeLocalChatSession == QStringLiteral("vscode-chat-session"));
+    CHECK(Schemas::agentHostTerminal == QStringLiteral("agenthost-terminal"));
+    CHECK(Schemas::vscodeSourceControl == QStringLiteral("vscode-scm"));
+    CHECK(Schemas::commentsInput == QStringLiteral("comment"));
+    CHECK(Schemas::vscodeFileResource == QStringLiteral("vscode-file"));
+
+    // matchesScheme：URI 走 scheme 等值，字符串走前缀匹配，均忽略大小写
+    const URI remote =
+        URI::from(UriComponents{Schemas::vscodeRemote, QStringLiteral("host"), QStringLiteral("/a/b"), {}, {}});
+    CHECK(matchesScheme(remote, QStringLiteral("VSCODE-REMOTE")));
+    CHECK(matchesScheme(QStringLiteral("FILE:///c:/x"), QStringLiteral("file")));
+    CHECK_FALSE(matchesScheme(QStringLiteral("files:///c:/x"), QStringLiteral("file")));
+    CHECK(matchesSomeScheme(remote, {QStringLiteral("file"), QStringLiteral("vscode-remote")}));
+    CHECK_FALSE(matchesSomeScheme(remote, {QStringLiteral("file"), QStringLiteral("untitled")}));
+
+    // 产品段：quality/commit 缺省回退为 oss/dev
+    CHECK(getServerProductSegment(QVariantMap{}) == QStringLiteral("oss-dev"));
+    CHECK(getServerProductSegment(QVariantMap{{QStringLiteral("quality"), QStringLiteral("stable")},
+                                              {QStringLiteral("commit"), QStringLiteral("abc123")}}) ==
+          QStringLiteral("stable-abc123"));
+
+    // rewrite：服务端根路径 + 资源段 + path 查询（连接令牌按 tkn 追加并转义）
+    RemoteAuthoritiesImpl authorities;
+    authorities.setServerRootPath(QVariantMap{}, QStringLiteral("/vscode"));
+    CHECK(authorities.getServerRootPath() == QStringLiteral("/vscode/oss-dev"));
+    authorities.set(QStringLiteral("host"), QStringLiteral("127.0.0.1"), 9887);
+    authorities.setConnectionToken(QStringLiteral("host"), QStringLiteral("tk n"));
+    const URI rewritten = authorities.rewrite(remote);
+    CHECK(rewritten.scheme() == Schemas::vscodeRemoteResource);
+    CHECK(rewritten.authority() == QStringLiteral("127.0.0.1:9887"));
+    CHECK(rewritten.path() == QStringLiteral("/vscode/oss-dev/vscode-remote-resource"));
+    CHECK(rewritten.query() == QStringLiteral("path=%2Fa%2Fb&tkn=tk%20n"));
+
+    // IPv6 主机补方括号
+    authorities.set(QStringLiteral("v6"), QStringLiteral("::1"), 80);
+    CHECK(authorities
+              .rewrite(
+                  URI::from(UriComponents{Schemas::vscodeRemote, QStringLiteral("v6"), QStringLiteral("/p"), {}, {}}))
+              .authority() == QStringLiteral("[::1]:80"));
+
+    // 未登记的 authority 原样输出（基准模板产出 host:port 字面形态）
+    CHECK(authorities
+              .rewrite(
+                  URI::from(UriComponents{Schemas::vscodeRemote, QStringLiteral("none"), QStringLiteral("/p"), {}, {}}))
+              .authority() == QStringLiteral(":undefined"));
+
+    // delegate 优先于内建重写
+    authorities.setDelegate([](const URI &uri) { return URI(QStringLiteral("mem"), uri.authority(), uri.path()); });
+    CHECK(authorities.rewrite(remote).scheme() == QStringLiteral("mem"));
 }
