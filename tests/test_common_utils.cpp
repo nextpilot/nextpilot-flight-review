@@ -23,6 +23,8 @@
 #include "base/common/range.h"
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
+#include "base/common/media.h"
+#include "base/common/ports.h"
 #include "base/common/uuid.h"
 
 #include <QJsonArray>
@@ -485,5 +487,27 @@ TEST_SUITE("common_utils")
         CHECK(consumed.second.size() == 2);
         CHECK(consume(numbers, 0).second.size() == 4);
         CHECK(consume(numbers).second.empty());
+    }
+
+    TEST_CASE("ports：随机端口落在 1025..65535")
+    {
+        for (int i = 0; i < 64; ++i)
+        {
+            const int port = randomPort();
+            CHECK(port >= 1025);
+            CHECK(port <= 65535);
+        }
+    }
+
+    TEST_CASE("media：候选编解码表条数与字段")
+    {
+        CHECK(supportedVideoFormats.size() == 2);
+        CHECK(std::get<0>(supportedVideoFormats.front()) == QStringLiteral("video/mp4;codecs=avc1.42001E"));
+        CHECK(std::get<1>(supportedVideoFormats.front()) == QStringLiteral("MP4"));
+        CHECK(std::get<2>(supportedVideoFormats.front()) == QStringLiteral("mp4"));
+
+        CHECK(supportedAudioFormats.size() == 5);
+        CHECK(std::get<1>(supportedAudioFormats.back()) == QStringLiteral("WAV"));
+        CHECK(std::get<2>(supportedAudioFormats.back()) == QStringLiteral("wav"));
     }
 }
