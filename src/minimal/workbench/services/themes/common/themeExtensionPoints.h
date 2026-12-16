@@ -69,23 +69,8 @@ using IColorCustomizations = QHash<QString, QString>;
 // 键为 token 分类（comments/strings/...），值为 foreground hex。
 using ITokenColorCustomizations = QHash<QString, QString>;
 
-// 对位 platform/theme/common/themeService.ts:90 IFileIconTheme。
-struct IFileIconTheme
-{
-    QString id;
-    bool hasFileIcons = false;
-    bool hasFolderIcons = false;
-    bool hidesExplorerArrows = false;
-};
-
-// 对位 platform/theme/common/themeService.ts:96 IProductIconTheme。
-// getIcon 的实现由 IconRegistry 提供（对位基准 getIcon(iconContribution)）。
-struct IProductIconTheme
-{
-    QString id;
-    std::optional<QString> description;
-};
-
+// IFileIconTheme / IProductIconTheme 已归位到 platform/theme/common/themeService.h
+// （基准归属文件），本文件经 include 链可见，不重复定义。
 // 对位 themeExtensionPoints.ts 的主题包注册表（扩展 contributes.themes 注册的
 // IThemeExtensionPoint 集合；进程级注册表由实例提供，对位模块级 Registry）。
 class ThemeExtensionRegistry

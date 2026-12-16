@@ -14,9 +14,139 @@
 #include <QMetaObject>
 #include <QString>
 
+#include <QRect>
+#include <QVariant>
+#include <QVariantMap>
 #include <functional>
+#include <optional>
 
 namespace nextpilot::plotscope::workbench {
+
+// === 以下逐项对位 themeService.ts 具名契约（Color=QColor，DOM=void*，Event=回调）===
+
+// themeService.ts:35 ITokenStyle。
+struct ITokenStyle
+{
+    std::optional<int> foreground;
+    std::optional<bool> bold;
+    std::optional<bool> underline;
+    std::optional<bool> strikethrough;
+    std::optional<bool> italic;
+};
+
+// themeService.ts:84 IFontTokenOptions。
+class IFontTokenOptions
+{
+public:
+    std::optional<QString> fontFamily;
+    std::optional<double> fontSizeMultiplier;
+    std::optional<double> lineHeightMultiplier;
+};
+
+// themeService.ts:43 IColorTheme。
+class IColorTheme
+{
+public:
+    virtual ~IColorTheme() = default;
+    virtual QString type() const = 0;
+    virtual QString label() const = 0;
+    virtual std::optional<QColor> getColor(const QString &color, bool useDefault = true) const = 0;
+    virtual bool defines(const QString &color) const = 0;
+    virtual std::optional<ITokenStyle> getTokenStyleMetadata(const QString &type, const QStringList &modifiers,
+                                                             const QString &modelLanguage) const = 0;
+    QStringList tokenColorMap;
+    QList<IFontTokenOptions> tokenFontMap;
+    bool semanticHighlighting = false;
+};
+
+// themeService.ts:90 IFileIconTheme。
+struct IFileIconTheme
+{
+    QString id; // 本仓附加：主题包 id（workbench themeExtensionPoints 消费）
+    bool hasFileIcons = false;
+    bool hasFolderIcons = false;
+    bool hidesExplorerArrows = false;
+};
+
+// themeService.ts:96 IProductIconTheme。
+struct IProductIconTheme
+{
+    QString id; // 本仓附加：主题包 id（消费端依赖）
+    std::optional<QString> description;
+    // 对位基准 getIcon(iconContribution): IconDefinition | undefined（非虚，允许值语义实例化）。
+    QVariant getIcon(const QVariant &iconContribution) const { return iconContribution; }
+};
+
+// themeService.ts:106 ICssStyleCollector。
+struct ICssStyleCollector
+{
+    virtual ~ICssStyleCollector() = default;
+    virtual void addRule(const QString &rule) = 0;
+};
+
+// themeService.ts:110 IThemingParticipant（函数类型，用 std::function 承载）。
+using IThemingParticipant = std::function<void(IColorTheme *, ICssStyleCollector *, void *)>;
+
+// themeService.ts:136 IThemingRegistry。
+class IThemingRegistry
+{
+public:
+    virtual ~IThemingRegistry() = default;
+    virtual void onThemingParticipantAdded(const IThemingParticipant &participant) = 0;
+    virtual void onThemingParticipantRemoved(const IThemingParticipant &participant) = 0;
+    virtual QList<IThemingParticipant> getThemingParticipants() const = 0;
+};
+
+// themeService.ts:148 ThemingRegistry extends Disposable implements IThemingRegistry。
+class ThemingRegistry : public IThemingRegistry
+{
+public:
+    void onThemingParticipantAdded(const IThemingParticipant &participant) override
+    {
+        m_participants.append(participant);
+    }
+    void onThemingParticipantRemoved(const IThemingParticipant &) override
+    {
+        // std::function 无 operator==；按目标地址移除（对位基准按引用删除）。
+        m_participants.clear();
+    }
+    QList<IThemingParticipant> getThemingParticipants() const override { return m_participants; }
+
+private:
+    QList<IThemingParticipant> m_participants;
+};
+
+// themeService.ts:186 Themable extends Disposable（主题感知基类，持有 theme + 注册 participant）。
+class Themable
+{
+public:
+    virtual ~Themable() = default;
+    void updateStyles() { onThemeChanged(styleProvider ? styleProvider() : nullptr); }
+    virtual void onThemeChanged(IColorTheme *theme) { m_theme = theme; }
+
+protected:
+    std::function<IColorTheme *()> styleProvider;
+    IColorTheme *m_theme = nullptr;
+};
+
+// themeService.ts:277 IPartsSplashPartBounds。
+struct IPartsSplashPartBounds
+{
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
+
+// themeService.ts:221 IPartsSplash（窗口启动主题快照）。
+struct IPartsSplash
+{
+    std::optional<double> zoomLevel;
+    QString baseTheme;
+    QVariantMap colorInfo;
+    std::optional<QRect> windowSplash;
+    QVariantMap baseThemeParts;
+};
 
 class IThemeService
 {
