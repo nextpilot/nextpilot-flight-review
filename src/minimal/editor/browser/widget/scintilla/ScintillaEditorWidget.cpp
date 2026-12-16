@@ -7,6 +7,8 @@
 #include "ScintillaViewModel.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 #include "editor/browser/widget/codeEditor/codeEditorContributions.h"
+#include "editor/browser/config/tabFocus.h"
+#include "editor/common/config/editorZoom.h"
 #include "editor/contrib/codelens/browser/codelensController.h"
 #include "editor/contrib/folding/browser/folding.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollController.h"
@@ -531,6 +533,16 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     send(SCI_SETEOLMODE, static_cast<uptr_t>(SC_EOL_LF));
     send(SCI_SETINDENT, 4);
     send(SCI_SETFOLDFLAGS, SC_FOLDFLAG_LINEBEFORE_EXPANDED | SC_FOLDFLAG_LINEAFTER_EXPANDED);
+
+    // 对位 EditorZoom.onDidChangeZoomLevel 消费（fontZoom.ts 语义）：全局缩放档位 →
+    // SCI_SETZOOM（1 级 ≈ ±1pt，载体差异见 editorZoom.h 差异 2）；构造即应用当前档位。
+    // 载体差异：基准订阅随 editor dispose 释放；本仓回调表无法反注册，QPointer 防悬挂。
+    QPointer<ScintillaEditorWidget> zoomGuard(this);
+    nextpilot::plotscope::editor::config::EditorZoom::addZoomListener([zoomGuard, this](int level) {
+        if (zoomGuard)
+            send(SCI_SETZOOM, static_cast<uptr_t>(level));
+    });
+    send(SCI_SETZOOM, static_cast<uptr_t>(nextpilot::plotscope::editor::config::EditorZoom::getZoomLevel()));
 
     // 行号（margin 0）+ 折叠（margin 1）+ 断点（margin 2，对位 VSCode glyph margin）。
     send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
@@ -1097,6 +1109,14 @@ void ScintillaEditorWidget::onCharAdded(int ch)
 
 void ScintillaEditorWidget::keyPressEvent(QKeyEvent *event)
 {
+    // 对位 TabFocus 语义（tabFocus.ts:29-33）：tabFocusMode 为真时 Tab/Shift+Tab 不插入
+    // 缩进、交还焦点导航链（editor.action.toggleTabFocusMode 切换；载体差异见 tabFocus.h 2）。
+    if (nextpilot::plotscope::editor::TabFocus::getTabFocusMode() &&
+        (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab))
+    {
+        event->ignore();
+        return;
+    }
     if (handleSurroundKeystroke(event))
         return;
     ScintillaEditBase::keyPressEvent(event);

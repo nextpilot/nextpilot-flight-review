@@ -452,6 +452,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_bracket_matching PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_bracket_matching TEST_PREFIX "editor.bracketMatching." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E2-C3 基础交互八单元：fontZoom / caretOperations / anchorSelect / insertFinalNewLine /
+    # toggleTabFocusMode / wordPartOperations / unusualLineTerminators / inPlaceReplace。
+    add_executable(ps_test_editor_basic_interactions test_editor_basic_interactions.cpp)
+    target_link_libraries(ps_test_editor_basic_interactions PRIVATE ps_test_main
+        ps_editor_scintilla ps_workbench_contrib ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_basic_interactions PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_basic_interactions TEST_PREFIX "editor.basicInteractions." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # E1 peekView：头部 title/meta/body 契约、IPeekViewService 互斥、peekView.* 色表。
     add_executable(ps_test_editor_peek_view test_editor_peek_view.cpp)
     target_link_libraries(ps_test_editor_peek_view PRIVATE ps_test_main
