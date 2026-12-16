@@ -344,18 +344,15 @@ void EditorPart::installEditorTitleActions(ads::CDockWidget *dock)
                              });
     // 更多操作（...）：对位 VSCode editor title 的 ellipsis 动作菜单 MenuId.EditorTitle。
     // 基准里 "..." 与页签右键是两个独立菜单（editor.contribution.ts:514 的 EditorTitle
-    // vs :421 的 EditorTitleContext），动作集不同。此前误用 m_contextMenuHandler 弹
-    // EditorTitleContext（U2），已拆为独立的 editor/title 通道。
+    // vs :421 的 EditorTitleContext），动作集不同。EditorTitle 走独立的 editor/title 通道。
     auto *more = makeAction(QStringLiteral("ps.editor.moreButton"), QString(),
                             QIcon(QStringLiteral(":/icons/ellipsis.svg")), QStringLiteral("更多操作"), [this, dock]() {
                                 if (!m_editorTitleMenuHandler)
                                     return;
                                 // "..." 作用于当前已激活页签/组，不改变激活项；把按钮屏幕坐标
                                 // 交给组合根弹 EditorTitle 菜单。锚点取 ⋮ 按钮的真实全局位置
-                                // （对位基准 DropdownMenuActionViewItem 以按钮为锚）：此前用
-                                // dock->mapToGlobal(QPoint(dock->width()-8, dock->y()+24))，
-                                // dock->y() 是相对父 widget 的坐标，混进全局映射会使 y 偏移，
-                                // 且 dock 右缘并非按钮位置。收敛由 layoutMenuInScreen 负责。
+                                // （对位基准 DropdownMenuActionViewItem 以按钮为锚）：锚点取 ⋮ 按钮的真实全局位置。
+                                // 收敛由 layoutMenuInScreen 负责。
                                 QPoint pos = dock->mapToGlobal(QPoint(dock->width() - 8, 12));
                                 ads::CDockAreaWidget *area = dock->dockAreaWidget();
                                 ads::CDockAreaTitleBar *titleBar = area ? area->titleBar() : nullptr;

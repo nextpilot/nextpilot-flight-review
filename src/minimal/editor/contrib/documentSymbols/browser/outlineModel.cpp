@@ -28,7 +28,7 @@ std::unique_ptr<OutlineModel> OutlineModel::create(const OutlineTarget &target,
     auto model = std::make_unique<OutlineModel>();
     model->m_target = target;
     // 对位基准 OutlineModel.create：合并命中 provider 的结果（基准按 provider 合并去重，
-    // 本仓顶层符号按 name+行 去重，避免两个 provider 声明同一符号时重复出项）。
+    // 本仓顶层符号按 name + 行号去重，避免两个 provider 声明同一符号时重复出项）。
     for (DocumentSymbolProvider *provider : registry.ordered(target.languageId))
     {
         const QList<DocumentSymbol> symbols = provider->provideDocumentSymbols(target);

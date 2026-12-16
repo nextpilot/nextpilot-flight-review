@@ -1,4 +1,4 @@
-// A9h：多视图两条遗留验收的可判定证据（doctest）。
+// 多视图两条遗留验收的可判定证据（doctest）。
 // 一个 TU = 一个可执行文件，用例由 ps_doctest_discover_tests 注册成 case 级 CTest。
 // 不引入产品侧钩子：同步次数用接收视图文档的 contentsChange 信号数观测——
 // 一次 flush 只替换一次内容，多次 flush 就是多次信号。

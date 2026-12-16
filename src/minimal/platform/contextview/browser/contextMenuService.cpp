@@ -62,7 +62,7 @@ AxisResult layoutAxis(int viewportSize, int viewSize, int anchorOffset, int anch
     return {0, false};                // 超大：贴可视区起点
 }
 
-// E3 外观②：菜单分组分隔线（对位基准 contextMenuService.ts 的 Separator.join 语义：
+// 菜单分组分隔线（对位基准 contextMenuService.ts 的 Separator.join 语义：
 // IMenuService 项在 group 边界处插入分隔）。承载为哨兵 id 的空 IAction，由
 // ContextViewWidget::render 画成水平线（ActionBar 不产生视图项）。
 constexpr const char *kSeparatorActionId = "menu.separator";
@@ -107,7 +107,7 @@ ContextViewWidget::ContextViewWidget(QWidget *parent) : QWidget(parent, Qt::Popu
 {
     setObjectName(QStringLiteral("contextView.widget"));
     // 对位基准 monaco-menu 菜单容器有实底背景与边框；本 widget 是 Popup|Frameless，
-    // Qt 默认不绘制背景，按钮又 autoRaise 扁平，导致菜单文字直接透到其下的编辑器正文（实机对比 A2）。
+    // Qt 默认不绘制背景，按钮又 autoRaise 扁平，导致菜单文字直接透到其下的编辑器正文（实机对比）。
     // 显式开不透明背景 + 跟随主题的 QPalette（WorkbenchThemeService 给 qApp 设过 palette），
     // 不硬编码颜色、不引入跨层 theme 依赖（platform 层只读 palette）。
     setAutoFillBackground(true);
@@ -143,7 +143,7 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
     while (QLayoutItem *item = m_layout->takeAt(0))
         delete item->widget();
 
-    // E3 外观②：分隔线项不进 ActionBar（无触发职责），单独画水平线。
+    // 分隔线项不进 ActionBar（无触发职责），单独画水平线。
     std::vector<base::IAction> itemActions;
     std::vector<int> itemPositions; // itemActions[i] 在 actions 中的下标
     for (int i = 0; i < int(actions.size()); ++i)
@@ -237,8 +237,8 @@ void ContextViewWidget::closeSubView()
 void ContextViewWidget::showAt(const QRect &anchor)
 {
     // 对位基准 ContextView._reposition → layout2d：用锚点所在屏幕的可视区（对位基准
-    // containerWindow），对 X/Y 双轴收敛。IL2K1V：此前只翻 Y、X 直接 move，编辑器
-    // 最大化时 ⋮ 锚点贴屏幕右缘 → 菜单整体飞出屏幕；此处交给 layoutMenuInScreen。
+    // containerWindow），对 X/Y 双轴收敛；锚点贴屏幕右缘时翻到锚点另一侧，菜单完整落在
+    // 可视区，收敛交给 layoutMenuInScreen。
     QScreen *screen = QGuiApplication::screenAt(anchor.center());
     if (!screen)
         screen = QGuiApplication::primaryScreen();

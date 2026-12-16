@@ -199,7 +199,7 @@ impl Dataset {
 }
 
 /// 视口 LOD：把 [t0,t1] 内样本按像素分桶，每桶输出 (中点时间, min, max)。
-/// 降采样必须在 Rust 侧完成（§11 铁律 3），UI 只拿 ≤px 个三元组去画。
+/// 降采样必须在 Rust 侧完成，UI 只拿 ≤px 个三元组去画。
 pub fn lod_minmax(t: &[f64], v: &[f64], t0: f64, t1: f64, px: usize) -> Vec<(f64, f64, f64)> {
     let mut out = vec![0.0f64; px.max(1) * 3];
     let n = lod_minmax_into(t, v, t0, t1, px, &mut out);

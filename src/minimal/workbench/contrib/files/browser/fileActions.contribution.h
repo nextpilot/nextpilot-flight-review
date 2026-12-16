@@ -65,7 +65,7 @@ namespace nextpilot::plotscope::workbench::files {
 //   Space         filesExplorer.openFilePreserveFocus FilesExplorerFocus && !folder           fileActions.contribution.ts:142
 //   Ctrl+Enter    explorer.openToSide               ExplorerFocus（不排 folder）              fileCommands.ts:84
 //
-// 多选键位（WorkbenchListDoubleSelection 组）在 [E3]；F2 的 inline 编辑形态也在 [E3]
+// 多选键位（WorkbenchListDoubleSelection 组）与 F2 的 inline 编辑形态都未实现
 //（本单元走 renameFile 对话框）。未命中的键返回空串，事件回落 QTreeView 基类。
 
 // 基准键位 when 的谓词状态（调用处从 context key / QFileInfo 求值）。
@@ -111,7 +111,7 @@ private:
     dialogs::IDialogService *m_dialogService = nullptr;
     // 对位基准 @IClipboardService：Copy/Paste 命令经契约读写系统剪贴板，不直接摸 QClipboard。
     clipboard::IClipboardService *m_clipboard = nullptr;
-    // E3 ③：explorer.confirmDelete / incrementalNaming 配置消费面（workbench 消费面接口）。
+    // explorer.confirmDelete / incrementalNaming 配置消费面（workbench 消费面接口）。
     workbench::IConfigurationService *m_configuration = nullptr;
     std::vector<std::unique_ptr<base::IDisposable>> m_registrations;
 };

@@ -1,4 +1,4 @@
-// W53 组4-G 补正：SettingsEditor2Input + Settings2EditorModel 契约验收（headless）。
+// SettingsEditor2Input + Settings2EditorModel 契约验收（headless）。
 // 对位 VSCode 1.148.0 services/preferences/common/preferencesEditorInput.ts:21-64 的
 // SettingsEditor2Input，以及 preferencesModels.ts 的 Settings2EditorModel。
 #include "workbench/services/preferences/common/preferencesEditorInput.h"

@@ -87,7 +87,7 @@ bool ParameterHintsModel::next()
 ParameterHintsController::ParameterHintsController(ScintillaEditorWidget *editor)
     : m_model(editor), m_widget(new ParameterHintsWidget(editor, this))
 {
-    // 对位 parameterHintsModel onDidType 面（E1-C2 gap 清理补录）：打字字符命中
+    // 对位 parameterHintsModel onDidType 面：打字字符命中
     // SignatureHelpProvider 触发字符 → trigger（含 retrigger 字符面）。
     connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) {
         if (!m_model.editor() || !m_model.editor()->hasModel())
@@ -115,7 +115,7 @@ ParameterHintsController::ParameterHintsController(ScintillaEditorWidget *editor
 
 void ParameterHintsController::renderHints()
 {
-    // 对位 model.onChangedHints → widget.render 事件链（E1-C2 gap 清理补录）。
+    // 对位 model.onChangedHints → widget.render 事件链。
     if (m_model.hasHints())
         m_widget->render(m_model.hints(), m_model.editor()->currentLine() + 1, m_model.editor()->currentColumn() + 1);
     else

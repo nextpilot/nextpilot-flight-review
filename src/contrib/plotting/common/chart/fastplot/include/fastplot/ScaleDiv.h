@@ -14,7 +14,7 @@ struct Tick
 
 // 刻度划分：把 [lo, hi] 切成人眼友好的主/次刻度（Heckbert nice numbers）。
 //
-// 只做线性刻度；对数轴在 P4 再议——现在不预留抽象，避免"为未来设计"。
+// 只做线性刻度；对数轴暂不预留抽象，避免"为未来设计"。
 class ScaleDiv
 {
 public:

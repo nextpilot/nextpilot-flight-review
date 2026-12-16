@@ -168,7 +168,7 @@ void applyGalleryPalette(SARibbonGalleryGroup *group)
 
 // 组内条目超出图库一行可见列数时的呈现：以分组标题命名的大按钮 + 下拉菜单。
 // 菜单项就是组内全部 action（已各自接好命令回调），点菜单项与点按钮等价；
-// 这样"能点到的项"不再取决于图库面板在窄窗口里的宽度分配（[W28b]）。
+// 因此能点到的项不取决于图库面板在窄窗口里的宽度分配。
 void addGalleryDropdown(SARibbonPanel *panel, const QString &title, const QList<QAction *> &actions)
 {
     if (!panel || actions.isEmpty())
@@ -298,12 +298,12 @@ void BrowserTitlebarPart::createRibbon(SARibbonBar *ribbon)
         return;
     attach(ribbon);
     // 结构层交给 SARibbon：页签溢出、键盘导航、面板布局都是它的事。
-    // 紧凑单行风格（作者 czyt1988/SARibbon 主推，见 docs/use-guide/layout-of-SARibbon）：
+    // 紧凑单行风格（SARibbon 主推的 Compact 形态）：
     // setRibbonStyle(Compact) 内部会自动 setTabOnTitle(isCompactStyle())=true，
     // 页签画进标题行、与拖拽带共用一条，不再单独占一行。应用名文字用
     // setTitleVisible(false) 关掉（对位 VSCode 无独立应用名行）。
     ribbon->setRibbonStyle(SARibbonBar::RibbonStyleCompactSingleRow);
-    // IL2LR5/对位 VSCode：title bar 保持一条 30px（对位 VSCode 无 command center
+    // 对位 VSCode：title bar 保持一条 30px（对位 VSCode 无 command center
     // 的 DEFAULT_CUSTOM_TITLEBAR_HEIGHT）。titleBarHeight 必须保持非 0：Windows
     // nativeEvent 的 WM_NCHITTEST 在 <=0 时恒不返回 HTCAPTION，Linux SAFramelessHelper
     // 用 eventPosY<titleHeight 判定拖拽；setTitleVisible(false) 只关标题文字绘制、
@@ -399,7 +399,7 @@ void BrowserTitlebarPart::installLayoutControls()
     {
         auto *button = new LayoutGlyphButton(QLatin1String(spec.iconName), QLatin1String(spec.iconNameOff), sysbar);
         button->setObjectName(QStringLiteral("ps.layoutControl.%1").arg(QLatin1String(spec.partKey)));
-        // tooltip 是 UTF-8 中文字面量：QLatin1String 按 Latin-1 逐字节解读会乱码（IL2LR3）。
+        // tooltip 是 UTF-8 中文字面量：QLatin1String 按 Latin-1 逐字节解读会乱码。
         button->setToolTip(QString::fromUtf8(spec.tooltip));
         // 宽度与系统按钮同口径（windowButtonWidth）；高度**不**固定：SARibbonButtonGroupWidget
         // 是 QToolBar，只有放开高度它才会把成员撑满按钮栏，固定高度会溢出工具栏被裁掉。
@@ -770,8 +770,8 @@ void BrowserTitlebarPart::rebuild()
                     const QList<QAction *> acts = galleryActions.value(g);
                     // 超出列数的组不进图库：SARibbon 图库把面板外的上/下/更多三个按钮
                     // 与另一份 viewport 塞进同一条布局，窄窗口下按钮被挤成 0 宽、点不到，
-                    // 第 4 项之后的条目没有任何入口（[W28b]）。改为组标题同名的大按钮 +
-                    // 下拉菜单，全部条目都在菜单里，与窗口宽度无关。
+                    // 后面的条目没有入口。这类组改挂组标题同名的大按钮 + 下拉菜单，
+                    // 全部条目都在菜单里，与窗口宽度无关。
                     if (acts.size() > kGalleryVisibleColumns)
                     {
                         addGalleryDropdown(panel, galleryTitles.value(g), acts);

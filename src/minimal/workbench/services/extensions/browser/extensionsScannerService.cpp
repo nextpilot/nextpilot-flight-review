@@ -199,7 +199,7 @@ NativeLoadResult loadNativeProvider(const QString &libraryPath, const QList<Nati
 
 void NativeProviderContribution::dispose()
 {
-    // 库常驻契约（A2）：不释放 provider 实例、不卸载库。v1 无卸载槽，
+    // 库常驻契约：不释放 provider 实例、不卸载库。v1 无卸载槽，
     // provider 实例存活至进程结束与 residentLibraries() 同生命周期。
 }
 

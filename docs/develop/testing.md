@@ -55,7 +55,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build -R 'workbench|settings|instanti
 | 端到端冒烟          | 必跑     | `plotscope-minimal --smoke`                                     |
 | 旧完整产品 GUI 契约 | 暂停     | `tests/test_gui.cpp`、`tests/test_architecture.cpp`             |
 
-上表"暂停"项是已删除旧架构的过期用例（依赖 App/AppContext 等），已随死代码一并删除，不再存在于测试集。
+上表"暂停"项依赖 App/AppContext 等旧架构，不在测试集内。
 
 ## 新增测试
 

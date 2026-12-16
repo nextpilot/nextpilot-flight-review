@@ -192,7 +192,7 @@ public:
     void setLegendVisible(bool visible);
     bool legendVisible() const { return m_legend.isVisible(); }
 
-    // === 图例交互（第二梯队 #205，
+    // === 图例交互 ===
     // 点击行切显隐（隐藏行灰显仍占位）、标题栏可折叠、Ctrl+滚轮改字号。
     // 命中检测基于最近一次 paint 缓存的行矩形（resize/paint 后自动更新）。
     int legendHitTest(const QPointF &pixel) const; // >=0 曲线行(m_curves 索引)；-1 标题栏；-2 未命中
@@ -222,7 +222,7 @@ Q_SIGNALS:
     void legendCollapseChanged(bool collapsed);
 
 public:
-    // ---- 参考线（第3仗 3c / F-2，对标 PJ4 参考线 + CurveTracker 相对 Δ）----
+    // ---- 参考线（对标 PJ4 参考线 + CurveTracker 相对 Δ）----
     // 存**相对时间轴值**：我们的 x 天然抗 offset（offset 只在绘图副本，不进轴范围/存盘）。
     // 参考线随视图状态持久化（saveState/restoreState 的 referenceT 键）。
     void setReferenceTime(double tSec)
@@ -237,7 +237,7 @@ public:
     }
     bool hasReference() const { return m_referenceT.has_value(); }
     double referenceTime() const { return m_referenceT.value_or(0.0); }
-    // 游标像素 Y（读数框纵向锚点，第3仗 3c / E-4）。<0 = 无锚点回顶部锚位。
+    // 游标像素 Y（读数框纵向锚点）。<0 = 无锚点回顶部锚位。
     void setCursorPixelY(double pixelY)
     {
         m_cursorReadout.setCursorPixelY(pixelY);
@@ -258,9 +258,9 @@ public:
     // 离屏渲染，导出与测试用。
     QImage grabImage();
 
-    // 诊断计数（第1仗脏调度）：稳态叠加层缓存重建次数。游标移动不应使其增长。
+    // 诊断计数（脏调度）：稳态叠加层缓存重建次数。游标移动不应使其增长。
     int overlayCacheRebuilds() const { return m_overlayCacheRebuilds; }
-    // 诊断计数（性能后续 IKXNDM）：曲线层像素缓存重建次数。
+    // 诊断计数（性能后续）：曲线层像素缓存重建次数。
     // 游标移动/悬停不应使其增长；pan/缩放/数据或样式变化应使其增长。
     int curveCacheRebuilds() const { return m_curveCacheRebuilds; }
 
@@ -303,7 +303,7 @@ private:
     bool m_box = false; // 画布边框（对齐老界面显示组）
     // 读数叠加层状态（"画什么"由各自 Overlay 类自持，Axes 只留组件）。
     CursorReadoutOverlay m_cursorReadout; // 十字游标 + 逐曲线读数框
-    // 参考线：相对时间轴值（第3仗 3c / F-2）。
+    // 参考线：相对时间轴值。
     std::optional<double> m_referenceT;
     ABMeasureOverlay m_abMeasure;        // A/B 双游标测量
     BookmarkOverlay m_bookmarkOverlay;   // 时间书签
@@ -321,9 +321,9 @@ private:
     bool m_curveCacheValid = false;
     int m_curveCacheRebuilds = 0; // 诊断：曲线层缓存重建次数
     quint64 m_curveStamp = 0;     // addCurve/clearCurves 递增，纳入签名
-    // 稳态叠加层缓存（第1仗脏调度）：StateBand/Marker/Bookmark/AB 内容不随游标变化，
+    // 稳态叠加层缓存（脏调度）：StateBand/Marker/Bookmark/AB 内容不随游标变化，
     // 缓存成透明层复用；游标层（Crosshair/CursorReadout）每帧实时画在其上。
-    // 游标移动只走实时层，稳态层不重建——这是 P-2「游标移动不重算」的渲染侧保证。
+    // 游标移动只走实时层，稳态层不重建——这是「游标移动不重算」的渲染侧保证。
     QPixmap m_overlayCache;
     bool m_overlayDirty = true;
     int m_overlayCacheRebuilds = 0;                 // 诊断：稳态层缓存重建次数

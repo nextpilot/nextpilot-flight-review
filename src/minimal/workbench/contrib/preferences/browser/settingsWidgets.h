@@ -13,7 +13,7 @@
 //     · 结果计数徽章（countElement，".settings-count-widget"）——「N Settings Found」，
 //       空串时隐藏（CSS :empty visibility:hidden）；
 //     · 打开设置 JSON 的图标按钮（preferencesOpenSettingsIcon / goToFile）。
-//     顶栏第二行 = User / 工作区 分段 tab（SettingsTargetsWidget），选中态决定设置写到哪一层
+//     顶栏第二行 = User / 工作区分段 tab（SettingsTargetsWidget），选中态决定设置写到哪一层
 //     （ConfigurationTarget::User / Workspace）——真实写入语义，非空壳展示。
 //   - 左目录：分层树（对位 VSCode TOCTree / ITOCEntry{id,label,children}）——
 //     顶层「全部」+ 每个 configuration 组（id/title）+ 组内按 property.category 细分；

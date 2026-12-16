@@ -61,7 +61,7 @@ struct RecordingTarget
 {
     QString formatId;  // raw / mcap / 插件注册的自定义格式
     QString backendId; // file / udp  / 插件注册的自定义后端
-    QString endpoint;  // 文件路径 或 "host:port"（按后端语义解释）
+    QString endpoint;  // 文件路径或 "host:port"（按后端语义解释）
     bool enabled = true;
 
     bool isValid() const { return !formatId.isEmpty() && !backendId.isEmpty(); }

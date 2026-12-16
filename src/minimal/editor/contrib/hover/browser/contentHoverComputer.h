@@ -18,7 +18,7 @@
 //   2. HoverOperation 的异步节流（startWithTimeout/Delayed 模式 :50-90）不承载——同步
 //      compute 承载（同 linkedEditing 差异 2 触发面收敛）。
 //   3. glyph hover（glyphHoverComputer/Widget）→ contentHoverWidget.h 同构覆层承载
-//      （E1-C2 gap 清理补录：dwellStart 信号 x < 正文左缘判定 margin，对位基准
+//      （dwellStart 信号 x < 正文左缘判定 margin，对位基准
 //      hoverContribution.ts :22 的
 //      GlyphHoverController 注册分支）。
 //   4. markdownHoverParticipant/markerHoverParticipant 两 participant：本仓以

@@ -1,4 +1,4 @@
-// test_editor_e1_commands.cpp —— E1 命令面批次回归：
+// test_editor_e1_commands.cpp —— 命令与键位回归：
 // folding 命令面 / linesOperations / wordOperations / cursorUndo / comment / indentation。
 // 模式沿用 test_editor_zone_widget（QApplication 静态实例 + offscreen）。
 

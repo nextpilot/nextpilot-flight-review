@@ -303,7 +303,7 @@ void ConfigurationService::updateValue(const QString &key, const QJsonValue &val
 }
 
 // 对位基准 updateValue(key, value, target)：按 target 落对应层；Undefined 清该层。
-// 三层映射（E9 豁免）：Application/User/UserLocal/UserRemote→user 层，Workspace→workspace，
+// 三层映射（豁免）：Application/User/UserLocal/UserRemote→user 层，Workspace→workspace，
 // WorkspaceFolder→document；Default/Memory 无独立存储层（功能裁剪），回落 user 层。
 void ConfigurationService::updateValue(const QString &key, const QJsonValue &value, ConfigurationTarget target)
 {

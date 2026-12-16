@@ -181,7 +181,7 @@ public:
     // 有快照沿用上次恢复出来的位置与大小。入口不再自己判断，只调这一句。
     void showWindow();
 
-    // 扩展登记门面（从旧组合根迁入）：外部扩展在 startup 的 Starting 阶段前缓冲，
+    // 扩展登记门面：外部扩展在 startup 的 Starting 阶段前缓冲，
     // 之后统一 flush（防抢注：core 先 declare 占位）；内置专用入口允许 core.*/app.*。
     bool registerExtension(
         const IExtensionDescription &description,
@@ -224,7 +224,7 @@ public:
                nextpilot::plotscope::workbench::IExtensionService *extensions,
                nextpilot::plotscope::workbench::MenuRegistry &menus);
 
-    // 对话框启动器注入（A2d 第⑤步）：组合根（gui_main）把按 id 触发的启动回调
+    // 对话框启动器注入：组合根（gui_main）把按 id 触发的启动回调
     // 注进来，工作台只存回调、零 libs/registry 引用；未注入（测试/极简装配）时
     // 对话框动作 no-op。返回值恒真——工作台拿到回调即视为已处理。
     void setDialogLauncher(std::function<bool(const QString &actionId)> launcher)
@@ -324,8 +324,8 @@ private:
                                   workbench::IViewsService *viewsService = nullptr,
                                   workbench::IEditorService *editorService = nullptr);
 
-    // 打开数据对话框已归 data 模块呈现层（D18a/A2a）：由模块自注册启动器
-    // 对话框按 id 触发：启动器由组合根注入（A2d 第⑤步——工作台零 libs/registry
+    // 打开数据对话框已归 data 模块呈现层：由模块自注册启动器
+    // 对话框按 id 触发：启动器由组合根注入（工作台零 libs/registry
     // 引用，DialogService 的调用归 gui_main 装配），不 include 业务对话框。
 
     // 工作区预设：保存 = 输入名字后把源清单与画布布局写进 .psw；
@@ -382,7 +382,7 @@ private:
 
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    // [B4c] 无边框窗口 1px 外沿描边：浅色主题下整窗与周围白背景融合，窗口范围分辨不出。
+    // 无边框窗口 1px 外沿描边：浅色主题下整窗与周围白背景融合，窗口范围分辨不出。
     // 基准 layout.ts updateWindowBorder：fullscreen 不画；激活用 window.activeBorder、
     // 失焦用 window.inactiveBorder（missing 回退 active）。取色判定纯函数在 layout.h。
     void paintEvent(QPaintEvent *event) override;
@@ -498,7 +498,7 @@ private:
     bool m_ribbonLaidOut = false;     // 是否已按真实宽度重建过 ribbon
     bool m_layoutNeedsRepair = false; // 恢复出了坏快照：窗口显示后按声明把区域页签归位
 
-    // IL2LR5：无边框窗口边缘 resize 转发状态。SAFramelessHelper 的 eventFilter 只装在
+    // 无边框窗口边缘 resize 转发状态。SAFramelessHelper 的 eventFilter 只装在
     // mainWindow 上，落在状态栏/ADS dock/系统按钮栏等子控件上的边缘鼠标事件被吞、到不了它。
     // 这里在 qApp 级 filter 里把命中窗口外缘的按键序列转发回 mainWindow，交回框架既有 resize
     // 状态机处理（纯 Qt、跨平台，不动 vendored）。m_resizeForwarding 标记一次拖拽进行中，

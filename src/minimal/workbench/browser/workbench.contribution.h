@@ -1,6 +1,6 @@
 #pragma once
 
-// 工作台级 Ribbon 贡献声明（契约 D13）。
+// 工作台级 Ribbon 贡献声明。
 //
 // 分工：
 //   - 区域（ActivityBarCompositeBar / PrimarySidebar / SecondarySidebar / Panel / Editor）

@@ -31,7 +31,7 @@
 #include "explorerFileContrib.h"                          // fileExplorerViewId（view == 该 id 的 view/title 条目）
 #include "fileActions.h"                                  // 粘贴重名/拖拽目标/相对路径/回收站（对位 fileActions.ts）
 
-// E3 ③：explorer.confirmDelete / incrementalNaming 配置消费。
+// explorer.confirmDelete / incrementalNaming 配置消费。
 #include "platform/configuration/common/configurationService.h"
 
 #include <QApplication>
@@ -53,8 +53,8 @@ namespace inst = nextpilot::plotscope::instantiation;
 
 // ---- 命令 id：对位基准 fileActions.ts / fileConstants.ts 的常量值（逐字）----
 namespace {
-// compareFiles/compareSelected（fileConstants.ts:15-16）：diff 编辑器未落地，按铁律不注册空壳，
-// 命令 id 常量与菜单项一并摘除（gap 在 [E0] 挂账，待 diff 编辑器回接）。
+// compareFiles/compareSelected（fileConstants.ts:15-16）：diff 编辑器未实现，不注册空壳命令，
+// 命令 id 常量与菜单项都不提供（待 diff 编辑器落地后回接）。
 
 // 取当前聚焦代码编辑器（EditorContext 菜单项作用对象）。
 // 对位基准 ICodeEditorService.getFocusedCodeEditor：焦点控件或其祖先实现 ICodeEditor 即为作用对象，
@@ -74,8 +74,8 @@ QString focusedPath(ci::ContextKeyService *ctx)
     return ctx ? ctx->getValue(QStringLiteral("explorerResourceFocused")).toString() : QString();
 }
 
-// E3 ⑤：多选集读回（explorerResourceMultiSelection = QVariantList<QString>；视图在
-// 键位分发/右键时写入）。空（headless/单选未写）回落 [focusedPath]——E1 单键语义不回退。
+// 多选集读回（explorerResourceMultiSelection = QVariantList<QString>；视图在
+// 键位分发/右键时写入）。空（headless/单选未写）回落 [focusedPath]——单键语义不回退。
 QStringList focusedPaths(ci::ContextKeyService *ctx)
 {
     QStringList paths;
@@ -109,7 +109,7 @@ dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &tit
     return svc->input(in);
 }
 
-// 目录递归复制：上提到 fileOperations.h（E3：paste 与拖拽共用同一实现）。
+// 目录递归复制：上提到 fileOperations.h（paste 与拖拽共用同一实现）。
 } // namespace
 
 // ---- 命令 handler 的共享状态：复制/剪切源 + 比较源（对位基准 ExplorerService 的 cut/copy/compare 暂存）。
@@ -149,7 +149,7 @@ void FileActionsContribution::reg(std::unique_ptr<base::IDisposable> d)
 
 void FileActionsContribution::registerCommands()
 {
-    // New File... / New Folder...（fileActions.ts:64-67）：E3 起走树内 inline 编辑
+    // New File... / New Folder...（fileActions.ts:64-67）： inline 编辑
     // （对位基准 ExplorerView 的 New File 流程：行内输入 Enter 创建 / Escape 取消）；
     // 无活动视图（headless 命令直调）降级 dialog 输入。
     reg(m_commands->registerCommand(QStringLiteral("explorer.newFile"), [this](const QVariantMap &) {
@@ -204,8 +204,8 @@ void FileActionsContribution::registerCommands()
     }));
 
     // Cut / Copy（fileActions.ts cutFileHandler/copyFileHandler）：暂存路径集。
-    // E3 ⑤ 多选：选中集参与剪切/复制（对位基准 getMultiSelectedResources）；
-    // 单键 explorerResourceCopied 保持 E1 语义（取选中集首项），paste 兼容双通道。
+    // 多选：选中集参与剪切/复制（对位基准 getMultiSelectedResources）；
+    // 单键 explorerResourceCopied 取选中集首项，paste 兼容双通道。
     reg(m_commands->registerCommand(QStringLiteral("filesExplorer.cut"), [this](const QVariantMap &) {
         const QStringList paths = focusedPaths(m_contextKeys);
         QVariantList list;
@@ -235,10 +235,10 @@ void FileActionsContribution::registerCommands()
     // 对位基准三处语义（fileCommands.ts: findValidPasteFileTarget）：
     //   ① cut → 移动（源删除，同盘 rename，失败回退复制+删除）；
     //   ② 目标名冲突 → explorer.incrementalNaming 消费（simple 增量循环；
-    //      disabled → 确认覆盖；smart 基准差异走 simple 并在 [E0] 挂账 follow-up）；
+    //      disabled → 确认覆盖；smart 基准差异走 simple）；
     //   ③ 目录粘贴 → 递归复制/移动；粘贴进自身子树被拒绝（对位 moveIntoSelf 防护）。
     reg(m_commands->registerCommand(QStringLiteral("filesExplorer.paste"), [this](const QVariantMap &) {
-        // E3 ③：explorer.incrementalNaming 消费（默认 simple；枚举逐字）。
+        // explorer.incrementalNaming 消费（默认 simple；枚举逐字）。
         QString naming = QStringLiteral("simple");
         if (m_configuration)
         {
@@ -249,7 +249,7 @@ void FileActionsContribution::registerCommands()
         // smart 在排除项（跟随 simple 行为）；disabled → 目标存在即确认覆盖。
         const bool disabledNaming = naming == QStringLiteral("disabled");
 
-        // 多选集（E3 ⑤）优先，空回落单键（E1 语义不回退）。
+        // 多选集优先，空回落单键（不回退）。
         QStringList sources;
         const QVariant copiedList = m_contextKeys->getValue(QStringLiteral("explorerResourceCopiedList"));
         if (copiedList.isValid() && copiedList.canConvert<QStringList>())
@@ -350,7 +350,7 @@ void FileActionsContribution::registerCommands()
         return QVariant();
     }));
 
-    // Rename...（fileActions.ts:54）：E3 起走树内 inline 编辑（默认选中 basename，
+    // Rename...（fileActions.ts:54）： inline 编辑（默认选中 basename，
     // Enter 提交 / Escape 取消，对位基准 InlineEditInputBox）；无活动视图降级 dialog。
     reg(m_commands->registerCommand(QStringLiteral("renameFile"), [this](const QVariantMap &) {
         const QString p = focusedPath(m_contextKeys);
@@ -371,8 +371,8 @@ void FileActionsContribution::registerCommands()
     // Delete / Move to Trash（fileActions.contribution.ts:668-690）：
     // 基准 deleteFile 默认走 trash（files.enableTrash=true），Shift+Delete / 永久删除才真删；
     // 本仓拆成两个 handler——moveFileToTrash 入回收站（不可用降级为确认后永久删除），
-    // deleteFile 保持永久删除语义。E3 ③：explorer.confirmDelete 消费（默认 true）——
-    // false 时不弹确认直接执行。E3 ⑤：选中集参与删除（逐项执行）。
+    // deleteFile 保持永久删除语义。explorer.confirmDelete 消费（默认 true）——
+    // false 时不弹确认直接执行。选中集参与删除（逐项执行）。
     auto confirmDeleteSetting = [this]() -> bool {
         if (!m_configuration)
             return true;
@@ -417,7 +417,7 @@ void FileActionsContribution::registerCommands()
                 return QVariant();
         }
         // 回收站逐项尝试；不可用（无 gio / 平台 API 失败）降级前二次确认，不静默真删
-        // （E1 语义保持：永久删除的降级确认不受 confirmDelete 关闭影响）。
+        // （：永久删除的降级确认不受 confirmDelete 关闭影响）。
         QStringList failed;
         for (const QString &p : paths)
             if (!files::moveToTrash(p))
@@ -440,8 +440,7 @@ void FileActionsContribution::registerCommands()
     reg(m_commands->registerCommand(QStringLiteral("deleteFile"), deleteHandler));
 
     // Compare 系（fileConstants.ts:13-16）：diff 编辑器未落地前不注册 compareFiles/compareSelected
-    // （基准 handler 是真实 diff，本仓按铁律禁止空壳）——菜单项一并摘除，gap 登记：
-    //   在 [E0] 父 issue 评论挂账，待 diff 编辑器落地后按基准回接。
+    // （基准 handler 是真实 diff，本仓禁止空壳）——菜单项不提供，待 diff 编辑器落地后按基准回接。
     // selectForCompare 仅维护 resourceSelectedForCompare context key（无用户可见承诺），保留注册。
     reg(m_commands->registerCommand(QStringLiteral("selectForCompare"), [this](const QVariantMap &) {
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("resourceSelectedForCompare"),
@@ -460,7 +459,7 @@ void FileActionsContribution::registerCommands()
     }));
     // openAndPassFocus（fileCommands.ts:131）：打开选中文件并把焦点交给编辑器。
     // 降级：单编辑组现状下 = 普通打开（openEditor 聚焦新页签）；多组 openEditors 到
-    // SIDE_GROUP 的能力落地前按"打开"承载，gap 在 [E0] 挂账。
+    // SIDE_GROUP 的能力落地前按"打开"承载。
     reg(m_commands->registerCommand(QStringLiteral("explorer.openAndPassFocus"), [this](const QVariantMap &) {
         openFocused();
         return QVariant();
@@ -602,7 +601,7 @@ void FileActionsContribution::registerMenus()
     add(QStringLiteral("explorer.openWith"), QStringLiteral("打开方式..."), QStringLiteral("navigation"), 20,
         QStringLiteral("!explorerResourceIsFolder && explorerResourceAvailableEditorIds == true"));
 
-    // 3_compare（:537-556）：diff 编辑器未落地，按铁律摘除"比较/选择以比较"菜单项（gap 在 [E0] 挂账）。
+    // 3_compare（:537-556）：diff 编辑器未实现，不提供"比较/选择以比较"菜单项。
 
     // 5_cutcopypaste（:558-587）
     add(QStringLiteral("filesExplorer.cut"), QStringLiteral("剪切"), QStringLiteral("5_cutcopypaste"), 8,
@@ -664,8 +663,8 @@ void FileActionsContribution::registerMenus()
     // editor/title（组标题栏"..."动作菜单，对位 editor.contribution.ts:514-521 的
     // MenuId.EditorTitle）：与页签右键是两个独立菜单。基准该项含 Show Opened Editors /
     // Close All / Close Saved / Maximize Group / Lock Group / Configure Editors。
-    // 本仓只挂已有真实命令的 Close All / Close Saved（U3 已实装的批量关闭）；其余
-    // 项无对应命令，按铁律不造假 UI，作为已知 gap 登记在 。
+    // 本仓只挂已有真实命令的 Close All / Close Saved；其余项无对应命令，
+    // 不造假 UI，这些项未实现。
     const QString etMid = MenuId::editorTitle();
     auto addEditorTitle = [this, etMid](const QString &command, const QString &title, const QString &group, int order) {
         RibbonMenuItem item(command, group, QString(), QVariant(), order, QStringLiteral("core.workbench.files"));
@@ -727,7 +726,7 @@ void FileActionsContribution::registerMenus()
     paletteEntry(QStringLiteral("copyRelativeFilePath"), QStringLiteral("Copy Relative Path of Active File"),
                  QStringLiteral("File")); // :238
 
-    // ---- OPEN EDITORS 右键菜单（对位基准 MenuId.OpenEditorsContext 消费；E3 ②）----
+    // ---- OPEN EDITORS 右键菜单（对位基准 MenuId.OpenEditorsContext 消费）----
     // 项集按"本仓已有真实命令"裁剪（铁律不造空壳）：保存/关闭/复制路径。
     // 条目激活（列表点击/右键命中）由 explorerViewlet 在弹菜单前完成——关闭命令
     // workbench.action.closeActiveEditor 作用于当前激活页签。

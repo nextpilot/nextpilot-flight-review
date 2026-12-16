@@ -1,4 +1,4 @@
-// [E1] 文件操作命令语义集成验收（fileActions.contribution 的 paste/copyRelativeFilePath 真实行为）。
+// 文件操作命令语义集成验收（fileActions.contribution 的 paste/copyRelativeFilePath 真实行为）。
 // 对位 VSCode 1.148 fileCommands.ts pasteFileHandler 语义：
 //   ① cut → 粘贴=移动（源删除）；② 目录粘贴=递归复制/移动；③ 重名按 incrementalNaming simple 增量；
 //   ④ copyRelativeFilePath=相对树根路径。

@@ -1,4 +1,4 @@
-// [E3 ③] explorer.* / files.exclude 配置注册与消费验收（schema 逐字对位
+//  explorer.* / files.exclude 配置注册与消费验收（schema 逐字对位
 // files.contribution.ts:448-684；默认值与基准一致；消费真实影响行为）。
 
 #include "platform/commands/common/commands.h"
@@ -122,15 +122,14 @@ TEST_CASE("explorerSettings: schema 注册逐字对位基准（键/枚举/默认
     CHECK(naming->defaultValue.toString() == QStringLiteral("simple"));
     CHECK(naming->enumValues ==
           (QStringList{QStringLiteral("simple"), QStringLiteral("smart"), QStringLiteral("disabled")}));
-    // E3-R1 摘除项（schema 注册不消费=假对齐；摘除后 prop 必须为 nullptr）：
+    //  未声明项（schema 注册不消费=假对齐，prop 必须为 nullptr）：
     // explorer.sortOrder / sortOrderLexicographicOptions / sortOrderReverse / compactFolders
-    // （QFileSystemModel 无排序谓词通道，自研排序模型被 E2-R1 否决——gap 挂账，
-    // 载体可交付时回接；沿用 E1 Compare 摘除先例）。
+    // （QFileSystemModel 无排序谓词通道，自研排序模型不可行；载体可交付时再声明）。
     CHECK(prop(QStringLiteral("explorer.sortOrder")) == nullptr);
     CHECK(prop(QStringLiteral("explorer.sortOrderLexicographicOptions")) == nullptr);
     CHECK(prop(QStringLiteral("explorer.sortOrderReverse")) == nullptr);
     CHECK(prop(QStringLiteral("explorer.compactFolders")) == nullptr);
-    // E3-R1 消费项 schema：autoRevealExclude（object 默认表）与 openEditors.minVisible
+    //  消费项 schema：autoRevealExclude（object 默认表）与 openEditors.minVisible
     // （number 默认 0，minimum 0）。
     const auto *revealExclude = prop(QStringLiteral("explorer.autoRevealExclude"));
     REQUIRE(revealExclude != nullptr);
@@ -163,7 +162,7 @@ TEST_CASE("explorerSettings: schema 注册逐字对位基准（键/枚举/默认
     CHECK(config->getValue(QStringLiteral("explorer.confirmDelete")).toBool() == true);
     CHECK(config->getValue(QStringLiteral("explorer.incrementalNaming")).toString() == QStringLiteral("simple"));
 
-    // E3-R1 纯函数：isExcludedByPatterns 无内置默认表，true=排除 / false=反排除。
+    //  纯函数：isExcludedByPatterns 无内置默认表，true=排除 / false=反排除。
     CHECK(files::isExcludedByPatterns(QStringLiteral("node_modules"), {QStringLiteral("**/node_modules")}, {}));
     CHECK_FALSE(files::isExcludedByPatterns(QStringLiteral("keep.txt"), {QStringLiteral("**/node_modules")}, {}));
     // 同名 pattern 置 false：反排除生效。
@@ -247,7 +246,7 @@ TEST_CASE("explorerSettings: files.exclude 配置真实影响行为（自定义 
     CHECK(tree->isRowHidden(secretIdx.row(), root));
 }
 
-TEST_CASE("explorerSettings: autoRevealExclude 排除文件不 reveal/不选中（E3-R1 真实现）")
+TEST_CASE("explorerSettings: autoRevealExclude 排除文件不 reveal/不选中（真实现）")
 {
     (void)app();
     // ws/{keep.txt, node_modules/{inner.txt}}
@@ -351,7 +350,7 @@ TEST_CASE("explorerSettings: autoRevealExclude 排除文件不 reveal/不选中�
     CHECK(currentIndexName() == QStringLiteral("secret-reveal.txt"));
 }
 
-TEST_CASE("explorerSettings: openEditors.minVisible 预分配槽位（E3-R1 真实现）")
+TEST_CASE("explorerSettings: openEditors.minVisible 预分配槽位（真实现）")
 {
     (void)app();
     QTemporaryDir dir;

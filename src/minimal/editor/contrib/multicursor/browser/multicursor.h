@@ -9,7 +9,7 @@
 // moveSelectionToNextFindMatch(:772) moveSelectionToPreviousFindMatch(:790)
 // selectHighlights(:817 附近) changeAll(AddSelectionInsameMultiCursor 系)。
 //
-// 载体差异（登记，同路线图 C1 multiCursor 条目）：
+// 载体差异（登记，同路线图 multiCursor 条目）：
 //   本仓编辑器单选区（Scintilla 单 selection 承载），多光标语义不可承载——命令 id
 //   与入口逐字注册，动作语义按单区间降级：
 //     insertCursorAbove/Below → 光标上/下移一行（多光标展开的区间退化）；

@@ -1,4 +1,4 @@
-/* PlotScope 内核 C ABI（app 只允许 include 这一个头文件，见 D16） */
+/* PlotScope 内核 C ABI（app 只允许 include 这一个头文件） */
 #ifndef PS_KERNEL_H
 #define PS_KERNEL_H
 
@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-/* ABI 版本闸门：宿主用它挡掉不兼容的实现，见 D9 */
+/* ABI 版本闸门：宿主用它挡掉不兼容的实现 */
 #define PS_ABI_VERSION 2u
 
 /* 借用型字节片：宿主分配、内核不释放 */
@@ -163,7 +163,7 @@ int32_t ps_dataset_append_frame(PsDataset *ds, const char *table, const int64_t 
                                 const PsFrameColumn *columns, uint32_t column_count, char *err, uint32_t err_cap);
 /* 设置 live ring 字节预算；table 为 NULL 表示 Dataset 默认预算，bytes=0 取消 ring。 */
 int32_t ps_dataset_set_ring_budget(PsDataset *ds, const char *table, uint64_t bytes, char *err, uint32_t err_cap);
-/* ---- 对象列：payload 存内核池，跨 C ABI 只传不透明句柄（RFC D4，禁裸指针） ----
+/* ---- 对象列：payload 存内核池，跨 C ABI 只传不透明句柄（禁裸指针） ----
  * 句柄 = slot+1，slot 只增不复用；句柄生命周期绑定数据集，free 后失效，勿跨集持有。 */
 /* 写入 payload 返回句柄（>0），失败返回 0；type_tag 由调用方约定，内核只透传。 */
 uint64_t ps_dataset_blob_put(PsDataset *ds, const void *payload, uint32_t len, uint32_t type_tag, char *err,
@@ -314,7 +314,7 @@ static inline double ps_channel_value_at(const PsChannelInfo *ch, uint32_t i)
  * 返回 0 成功；非 0 见 err。 */
 int32_t ps_dataset_apply_filter(PsDataset *ds, const char *input, const char *filter_id, const char *params_json,
                                 const char *output, char *err, uint32_t err_cap);
-/* 派生（D1 铁律）：结果只进 Rust 派生缓存区，绝不写回 typed/data、绝不进 schema。
+/* 派生：结果只进 Rust 派生缓存区，绝不写回 typed/data、绝不进 schema。
  * table/column 为输入通道，filter_id/params_json 为算子与参数，out_name 为访问名。
  * 缓存键 = 配方指纹 + typed generation，同名同配方同代际命中不重算。
  * 读侧按普通列名经 ps_dataset_read_window/lod_minmax/value_at 无感命中。
@@ -342,7 +342,7 @@ int32_t ps_quat_to_rpy(uint32_t n, const double *w, const double *x, const doubl
 /* 删除通道（包括派生通道）。 */
 int32_t ps_dataset_remove_channel(PsDataset *ds, const char *name);
 
-/* ---- 分析类算子（S2 计算库的后端）。全部 f64，结果写进调用方缓冲区。
+/* ---- 分析类算子（计算库的后端）。全部 f64，结果写进调用方缓冲区。
  * 缓冲不足一律返回 6，且 out_n/out_m 仍回填实际长度，调用方可据此重试。 ---- */
 
 /* 一次遍历出 count/mean/std/min/max/rms；with_median 非 0 时多一次排序。 */

@@ -48,7 +48,7 @@ IngestOrchestrator::IngestOrchestrator(DatasetTable &repo, IngestPipeline &pipel
 {
 }
 
-// ---- source 运行时数据：内联 map 的普通读写（旧独立 source 契约已删除）----
+// ---- source 运行时数据：内联 map 的普通读写 ----
 
 int IngestOrchestrator::addSource(dataset::DataSourceInfo info)
 {
@@ -413,7 +413,7 @@ Result<int> IngestOrchestrator::ingest(IByteSource &source, const QStringList &p
 
     // --- 6.5) 给本次真解析的数据集写入内容指纹（身份）---
     // 下次同一份内容（哪怕换了文件名/复制一份）即可按 (sha, parserId) 命中复用。
-    // 缓存命中/内容去重复用的数据集此前已带指纹，这里只处理真解析那一段。
+    // 缓存命中/内容去重复用的数据集已带指纹，这里只处理真解析那一段。
     if (!contentSha.isEmpty())
     {
         for (DatasetId id : parsedIds)

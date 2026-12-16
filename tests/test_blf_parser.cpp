@@ -14,7 +14,7 @@
 #include "doctest_compat.h"
 
 /*
- * T6.3 Vector BLF（.blf）解析器验收（SPI 直连，headless）：
+ * Vector BLF（.blf）解析器验收（SPI 直连，headless）：
  *   - 元数据：id=blf / streaming=0 / can_sniff=1（LOGG 头）
  *   - fixture demo_can.blf：5 个 CAN ID、共 3020 帧（含扩展帧 0x18FEF100）
  *   - 出口口径：每个有变化字节的 CAN ID 一表，表名 CAN<bus>_<IDHEX>

@@ -83,7 +83,7 @@ constexpr int kLinkIndicator = 9;
 LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 links.ts :81-90 构造：ClickLinkGesture 装配——悬停装饰 + Ctrl+click 打开
-    // （E1-C2 gap 清理补录，载体差异 1）。
+    // （载体差异 1）。
     auto *gesture = new ClickLinkGesture(editor, this);
     connect(gesture, &ClickLinkGesture::onMouseMoveOrRelevantKeyDown, this,
             [this](const ClickLinkMouseEvent &e) { updateDecorations(e.position, e.hasTriggerModifier); });

@@ -383,7 +383,7 @@ TEST_CASE("test scintilla editor")
         CHECK(f.readAll() == QByteArray("local x = 1\n"));
     }
     CHECK(!input->isDirty());
-    // A2（对位 VSCode AbstractTextResourceEditorInput.doSave(saveAs=true)）：
+    //（对位 VSCode AbstractTextResourceEditorInput.doSave(saveAs=true)）：
     // saveAs 落盘到新资源并返回"新资源身份的输入"，旧输入保持身份不变。
     {
         const QString asPath = dir.path() + QStringLiteral("/as.lua");
@@ -601,7 +601,7 @@ TEST_CASE("test scintilla editor")
     CHECK(resolver.resolveEditor(pyRef) == QStringLiteral("editor.scintilla"));
     CHECK(resolver.resolveEditor(luaRef) == QStringLiteral("editor.scintilla"));
 
-    // 多视图双向同步（仓内 §同文档多视图写死 150ms 防抖）：同一资源两个视图，
+    // 多视图双向同步（同文档多视图写死 150ms 防抖）：同一资源两个视图，
     // 编辑其中一个，防抖到点后另一个须对齐到共享模型，且选区/undo 保留。
     {
         QTemporaryDir syncDir;
@@ -805,9 +805,7 @@ TEST_CASE("test scintilla editor")
         QApplication::processEvents();
         CHECK(sb.m_lastText == QStringLiteral("Ln 2, Col 7"));
 
-        // F10/P2 回归：文件信息项 status.editor.info 必须随内容变化实时推送。
-        // 此前 notifyStatusChanged 更新了 selection/indent/encoding/eol/mode 五项，
-        // 唯独漏掉 info，实机确认该项空白。构造期 editorStatus 只赋值一次也不刷新。
+        // 回归：文件信息项 status.editor.info 必须随内容变化实时推送。
         CHECK(sb.m_entries.contains(QStringLiteral("status.editor.info")));
         // "local x = 1\nlocal y = 2\n" → 末尾换行后 Scintilla/VSCode 均计为 3 行。
         CHECK(sb.m_entries.value(QStringLiteral("status.editor.info")).contains(QStringLiteral("3 lines")));
@@ -997,7 +995,7 @@ TEST_CASE("test scintilla editor")
     std::printf("[scintilla-editor] all checks passed\n");
 }
 
-// 生产工作副本链路（v5 审计 P0-1）：真实 provider 的 ScintillaEditorInput 实现 IWorkingCopy，
+// 生产工作副本链路：真实 provider 的 ScintillaEditorInput 实现 IWorkingCopy，
 // createInput 时登记到 WorkingCopyService，workingCopyFor 按资源读回；不再只有 FakeWorkingCopy。
 // 对位基准 TextFileWorkingCopy + IWorkingCopyService.registerWorkingCopy。
 TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
@@ -1570,9 +1568,8 @@ TEST_CASE("scintilla editor: code lens model ordering/registry")
     CHECK(reg.all().size() == before);
 }
 
-// F3b：真实 cpp 符号扫描 → 面包屑路径（回归：range 必须覆盖函数体、函数签名可跨行、
-// 顶层 namespace/function 建立父子层级）。此前扫描器给符号单行 range 且函数正则要求
-// 同行 '{'，导致符号段完全出不来（真实应用里 .cpp 面包屑只有文件名）。
+// 真实 cpp 符号扫描 → 面包屑路径（回归：range 必须覆盖函数体、函数签名可跨行、
+// 顶层 namespace/function 建立父子层级）。
 TEST_CASE("scintilla editor: real cpp scan feeds breadcrumb path")
 {
     using namespace nextpilot::plotscope::scintillaeditor;

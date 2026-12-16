@@ -64,10 +64,10 @@ ViewContainerLocation toViewContainerLocation(const QString &name);
 
 // view provider 服务。对位 VSCode `IWebviewViewService`（webviewViewService.ts:72-95）：
 //   register(viewType, resolver): IDisposable —— 返回可撤销句柄，撤销只删本次注册的那一条。
-// 本仓无 webview/tree 之分（破坏 headless + 语言差异豁免，见 vscode-alignment E4/E7），
+// 本仓无 webview/tree 之分（破坏 headless + 语言差异豁免），
 // 以 QWidget factory 承载 resolver；注册契约与基准 register 1:1：返回 IDisposable。
 //
-// 注册契约按基准 `register(...): IDisposable` 对齐（原自造的 `add(...): bool` 已废弃）。
+// 注册契约按基准 `register(...): IDisposable` 对齐。
 // 撤销粒度由 token 精确控制（对位基准 `toDisposable(() => this._resolvers.delete(viewType))`）。
 //
 // 本仓扩展（登记，非基准）：`unregisterOwner` 保留——无 Node/Electron 的同进程 contribution

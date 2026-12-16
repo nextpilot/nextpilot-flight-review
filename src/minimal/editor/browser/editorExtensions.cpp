@@ -63,7 +63,7 @@ EditorContributionRegistry::getSomeEditorContributions(const QStringList &ids) c
 }
 
 // ============================================================================
-// E1 命令面基建（对位 editorExtensions.ts :95-560，实现）
+// 命令面基建（对位 editorExtensions.ts :95-560，实现）
 // ============================================================================
 
 namespace {

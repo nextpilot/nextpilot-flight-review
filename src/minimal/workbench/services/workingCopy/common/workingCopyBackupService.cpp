@@ -47,8 +47,7 @@ qint32 numberHash(qint32 val, qint32 h)
 
 // 对位基准 stringHash(s,0)：初值 numberHash(149417,0)，逐 UTF-16 code unit 累进。
 // QChar::unicode() 与 JS charCodeAt() 同为 UTF-16 code unit（0..65535 无符号）。
-// 此前用 static_cast<qint16> 会把 >=0x8000 的 code unit 变负（如“高” U+9AD8 → -25912），
-// 使 hash 偏离基准；改为 quint16 与 charCodeAt() 逐字一致。
+// 用 quint16 与 charCodeAt() 逐字一致（>=0x8000 的 code unit 不变负）。
 qint32 stringHash(const QString &s)
 {
     qint32 h = numberHash(149417, 0);

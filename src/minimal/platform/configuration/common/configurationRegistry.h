@@ -19,7 +19,7 @@
 
 namespace nextpilot::plotscope::configuration {
 
-// 对位基准 configurationRegistry.ts:193 ConfigurationScope（7 值，E9 不豁免，1:1 正面补齐）。
+// 对位基准 configurationRegistry.ts:193 ConfigurationScope（7 值，不豁免，1:1 正面补齐）。
 // 基准是 const enum 从 1 起：APPLICATION=1 / MACHINE / APPLICATION_MACHINE / WINDOW /
 // RESOURCE / LANGUAGE_OVERRIDABLE / MACHINE_OVERRIDABLE。本仓用 enum class 显式赋值对位，
 // 让枚举数值本身与基准一致（C++ 承载语言差异，值语义不变）。
@@ -53,7 +53,7 @@ ConfigurationScope parseScope(const QString &scope);
 QString configurationScopeToString(ConfigurationScope scope);
 
 // 本仓承载：把基准 7 值 scope 映射到物理存储层（app/ws/doc 三值中的一者）。
-// 这是 E9 豁免撤销后的落盘承载——7 个语义值仍落到本仓既有三层，但每个值都有
+// 这是豁免撤销后的落盘承载——7 个语义值仍落到本仓既有三层，但每个值都有
 // 独立的可写 target 语义（见下），不是丢弃信息的空壳枚举。
 enum class ConfigurationStorageLayer
 {

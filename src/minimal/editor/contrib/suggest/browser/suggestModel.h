@@ -7,7 +7,7 @@
 // （ID 面、:120 trigger、:200 cancel、:240 selectNext/selectPrev/selectNextPage/
 // selectPrevPage/selectFirst/selectLast/focus 面、wordContextKey 记账）、
 // suggestOvertypingCapturer.ts / wordDistance.ts / suggestMemory.ts 同目录承载
-// （E1-C2 gap 清理补录：overtyping 捕获、wordDistance 打分、memory 排序）。
+// （overtyping 捕获、wordDistance 打分、memory 排序）。
 //
 // 载体差异（登记）：
 //   1. State 状态机的自动触发（onDidType 触发字符）不承载——trigger/cancel 显式调用
@@ -63,13 +63,13 @@ public:
     const CompletionItemModel &items() const { return m_items; }
     SuggestState state() const { return m_state; }
 
-    // gap 清理接入面：memory 服务（select 排序）+ localityBonus（wordDistance 开关）。
+    // memory 服务（select 排序）+ localityBonus（wordDistance 开关）。
     void setMemory(SuggestMemoryService *memory) { m_memory = memory; }
     void setLocalityBonus(bool localityBonus) { m_localityBonus = localityBonus; }
     // overtypingCapturer 挂点（载体差异 1：显式调用承载）。
     OvertypingCapturer &overtypingCapturer() { return m_overtypingCapturer; }
 
-    // 对位 suggestModel.ts onDidType 面（E1-C2 gap 清理补录）：打字字符命中任一
+    // 对位 suggestModel.ts onDidType 面：打字字符命中任一
     // provider 触发字符 → trigger(true)（quickSuggestions 自动触发语义）。
     bool onDidType(const QString &ch);
 

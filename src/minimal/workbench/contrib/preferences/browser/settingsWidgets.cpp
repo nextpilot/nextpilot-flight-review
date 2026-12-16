@@ -152,7 +152,7 @@ SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<Settings2EditorModel>
     top->addWidget(m_countLabel);
     root->addLayout(top);
 
-    // 顶栏第二行：User / 工作区 分段 tab（对位 VSCode SettingsTargetsWidget）。
+    // 顶栏第二行：User / 工作区分段 tab（对位 VSCode SettingsTargetsWidget）。
     // VSCode 用 ActionBar 渲染两个 .settings-tab action，选中态由 checked 承载。
     // 选中的是"改动写到哪一层"——与 VSCode 一致的真实语义，非空壳按钮。
     auto *targetBar = new QHBoxLayout;
@@ -488,7 +488,7 @@ bool SettingsEditorWidget::isModified(const QString &key) const
     const auto ins = m_svc->inspect(key);
     if (!ins.declared)
         return false;
-    // E9：用基准 7 值 scope 的落盘层判断——落到 app 层的（application/machine/
+    // 用基准 7 值 scope 的落盘层判断——落到 app 层的（application/machine/
     // application-machine）只看 user；落到 ws/doc 的才是任一层显式设置过。
     using namespace nextpilot::plotscope::configuration;
     if (storageLayerFor(parseScope(ins.scope)) == ConfigurationStorageLayer::App)

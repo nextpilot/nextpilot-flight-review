@@ -1,7 +1,7 @@
-// 摄取链 P0 回归验收（不依赖产品入口 App/AppContext）：
-//   - P0-1 unbindParser 索引错位：通道与 sink 上下文按下标配对，解绑中间路后
+// 摄取链回归验收（不依赖产品入口 App/AppContext）：
+//   - unbindParser 索引错位：通道与 sink 上下文按下标配对，解绑中间路后
 //     扇出仍各写各的数据集（回归时新通道的帧经旧上下文写进别人的数据集）；
-//   - P0-2 连接对象生命周期：connect/disconnect 全程删除 Connection 本体
+//   - 连接对象生命周期：connect/disconnect 全程删除 Connection 本体
 //     （非 QObject、无 parent，不 delete 即每次连接泄漏一个），id 可复用。
 //
 // 解析器用测试自注册的"回显假 parser"：feed 时吐一行 val=实例标记，
@@ -149,7 +149,7 @@ int echoRows(const DatasetTable &repo, int datasetId)
 
 } // namespace
 
-TEST_CASE("ingest: unbindParser 后扇出配对不错位（P0-1 回归）")
+TEST_CASE("ingest: unbindParser 后扇出配对不错位（回归）")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
@@ -201,7 +201,7 @@ TEST_CASE("ingest: unbindParser 后扇出配对不错位（P0-1 回归）")
     CHECK(pipeline.channelError(1, QStringLiteral("fake-c")).isEmpty());
 }
 
-TEST_CASE("ingest: 连接对象随 disconnect 释放且 sourceId 可复用（P0-2 回归）")
+TEST_CASE("ingest: 连接对象随 disconnect 释放且 sourceId 可复用（回归）")
 {
     FakeParsers &fakes = fakeParsers();
     Q_UNUSED(fakes);

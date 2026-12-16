@@ -144,7 +144,7 @@ struct SegmentDef
     // ---- text 词法：format 驱动 scanf 式扫描 ----
     std::string format; // 扩展 scanf 格式（"%d,%f,%[^,]"），空则退回 type/边界口径
 
-    // ---- text 老词法（v2 遗留，仅兼容未迁完的模板；新模板不写这些）----
+    // ---- text 老词法（v2 键，仅兼容未迁完的模板；新模板不写这些）----
     std::string literal; // 字面量段：必须精确匹配，不产通道（如 "$"、"*"）
     std::string key;     // key=value 词法：段的键名（如 "lat"），值是键后到分隔符/记录尾
     bool hasDelimiter = false;

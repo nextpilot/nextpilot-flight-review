@@ -16,13 +16,13 @@
 #include "platform/contextview/browser/contextMenuService.h"
 
 #include "workbench/services/themes/browser/workbenchThemeService.h"
-// E3 ②：OPEN EDITORS 数据源（对位基准 IEditorService.getEditors + EditorPart 组模型）。
+// OPEN EDITORS 数据源（对位基准 IEditorService.getEditors + EditorPart 组模型）。
 #include "workbench/browser/parts/editor/editorPart.h"
 #include "workbench/common/editor/editorGroupModel.h"
-// E3 ③：explorer.* 配置读回。
+// explorer.* 配置读回。
 #include "platform/configuration/common/configurationService.h"
 #include "base/common/lifecycle.h"
-// E3 ⑤：拖放确认对话框（对位基准 confirmDragAndDrop 的内置确认；配置化在排除项）。
+// 拖放确认对话框（对位基准 confirmDragAndDrop 的内置确认；配置化在排除项）。
 #include "platform/dialogs/common/dialogs.h"
 
 #include <QAbstractItemView>
@@ -91,7 +91,7 @@ namespace {
 //   chevron **下缘**起画（不与图标重叠），其余层整行贯通。
 // 几何裁决（depth 口径 / guide 归属）在 explorerIndentGuides.h 纯函数，可单测。
 //
-// E3 外观②：twistie 由 Qt PE_IndicatorBranch 三角形改为基准 codicon chevron 形态
+// twistie 由 Qt PE_IndicatorBranch 三角形改为基准 codicon chevron 形态
 // （chevron-right 折叠 / chevron-down 展开，主题前景色描边）。缩进几何与参考线
 // 完全不变：chevron 仍画在缩进列中心（twistieX = indent/2），guide 避让口径同旧三角形。
 class ExplorerTreeView final : public QTreeView
@@ -131,7 +131,7 @@ public:
 protected:
     void drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const override
     {
-        // E3：twistie 不再走基类 PE_IndicatorBranch（Qt 三角形），改画基准 chevron 形态；
+        // twistie 不再走基类 PE_IndicatorBranch（Qt 三角形），改画基准 chevron 形态；
         // 行背景/边框等其余职责仍由基类承担（先画基类分支区域，再覆盖 chevron）。
         QTreeView::drawBranches(painter, rect, index);
         if (!index.isValid())
@@ -280,7 +280,7 @@ protected:
         QTreeView::paintEvent(event);
     }
 
-    // ---- E3 ⑤：拖拽 ----
+    // ---- 拖拽 ----
     // 不走 QAbstractItemView 默认 drop（QFileSystemModel::dropMimeData 会静默移动，
     // 无确认/无增量命名/不防自包含）：drag 链路整体接管，落点交给容器 handleDropAt
     // （目标判定 findValidDropTarget + 确认 + 移动/复制/导入语义）。
@@ -357,7 +357,7 @@ private:
 // 主题切换：fileIconFor 按 activeTheme 选 light/dark 资源，themeChanged 时发
 // dataChanged 让树重绘。identity 代理 1:1 镜像、**不过滤**——QSFPM 开过滤叠加
 // QFileSystemModel 动态填充在 Qt 6.8.3 有持久索引越界崩溃（7 探针实证），
-// E2-R1 裁决过滤改视图层 setRowHidden，代理层保持 E1 稳定形态。
+// 过滤改在视图层 setRowHidden，代理层保持恒等。
 class FileIconProxyModel final : public QIdentityProxyModel
 {
 public:
@@ -415,7 +415,7 @@ private:
     QTreeView *m_tree = nullptr;
 };
 
-// E3 外观① + ⑥：行高 22px 委托 + 树内 inline 编辑器 ----
+// 行高 22px 委托 + 树内 inline 编辑器 ----
 // 对位基准 ExplorerDelegate（explorerView.ts 的 22px list row）与 InlineEditInputBox
 // （explorerViewer.ts inline 编辑：左侧文件图标 + 行编辑器、默认选中 basename、
 // Enter 提交 / Escape 取消、输入即换图标）。编辑器承载用 QStyledItemDelegate 标准链路：
@@ -457,7 +457,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     layout->setContentsMargins(0, 0, 0, 0);
     m_layout = layout;
 
-    // E3 ①：堆叠层承载树与空态占位（对位基准 emptyView 与 files 视图互斥切换）。
+    // 堆叠层承载树与空态占位（对位基准 emptyView 与 files 视图互斥切换）。
     // page0 = OPEN EDITORS 子视图 + 文件树；page1 = EmptyView。m_layout 指向 page0 的
     // 布局（buildTree 装树用，refreshTree 重建后仍落在原位置）。
     auto *stackHost = new QWidget(this);
@@ -504,7 +504,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     emptyLay->addStretch(1);
     m_stack->addWidget(m_emptyView);
     m_stack->setCurrentWidget(filesPage);
-    // E3 ①：EmptyView 建好后按当前模型行数判空（ctor 内 buildTree 的 updateEmptyState
+    // EmptyView 建好后按当前模型行数判空（ctor 内 buildTree 的 updateEmptyState
     // 早于本页创建，是空跑；空目录不触发模型信号，必须在此显式补判）。
     updateEmptyState();
 
@@ -518,7 +518,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
         connect(theme, &WorkbenchThemeService::themeChanged, this,
                 [this]() { static_cast<FileIconProxyModel *>(m_iconProxy)->refreshIcons(); });
 
-    // E3 ③：explorer.* / files.exclude 变化 → 重应用显隐 + 刷新 OPEN EDITORS。
+    // explorer.* / files.exclude 变化 → 重应用显隐 + 刷新 OPEN EDITORS。
     if (auto *services = m_workbench.services())
     {
         if (auto *config = services->accessor().get(Extensions::ConfigSpecs))
@@ -530,7 +530,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
         }
     }
 
-    // E3 ②：OPEN EDITORS 列表同步。组模型订阅在 refreshOpenEditors 内按需补齐
+    // OPEN EDITORS 列表同步。组模型订阅在 refreshOpenEditors 内按需补齐
     // （EditorPart 可能晚于本视图构造）；首轮刷新推迟到事件循环（此时部件树就绪）。
     QTimer::singleShot(0, this, [this]() { refreshOpenEditors(); });
 
@@ -544,7 +544,7 @@ ExplorerViewPaneContainer::~ExplorerViewPaneContainer()
         setActiveExplorerView(nullptr);
 }
 
-// E3 ③：explorer.* 配置读回（合并值；默认值来自 explorerFileContrib 的 schema 注册）。
+// explorer.* 配置读回（合并值；默认值来自 explorerFileContrib 的 schema 注册）。
 bool ExplorerViewPaneContainer::settingBool(const QString &key, bool fallback) const
 {
     if (auto *services = m_workbench.services())
@@ -579,8 +579,8 @@ int ExplorerViewPaneContainer::settingInt(const QString &key, int fallback) cons
 }
 
 // 构建"模型 + 代理 + 树"对象图并装入布局。初始化与 refreshTree 共用：refresh 走
-// 整树重建（全新对象图），模型/代理层与 E1 完全一致（QFileSystemModel + 无过滤
-// identity 代理，E1 已实证稳定）；过滤在视图层 applyExcludeHiding 落地。
+// 整树重建（全新对象图），模型/代理层固定为 QFileSystemModel 加无过滤的
+// identity 代理；过滤在视图层 applyExcludeHiding 落地。
 void ExplorerViewPaneContainer::buildTree()
 {
     // 旧对象图立即删除（按依赖反向：树 → 代理 → 模型）。不用 deleteLater：
@@ -616,10 +616,10 @@ void ExplorerViewPaneContainer::buildTree()
     m_tree->setSortingEnabled(true);
     m_tree->sortByColumn(0, Qt::AscendingOrder);
     m_tree->setEditTriggers(QAbstractItemView::NoEditTriggers); // inline 编辑只经命令入口
-    // E3 ⑤：多选（基准 files explorer = openUIImage Tree 支持多选参与删除/剪切）。
+    // 多选（基准 files explorer = openUIImage Tree 支持多选参与删除/剪切）。
     m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    // E3 ⑤：拖拽（树内拖=移动、Ctrl 拖=复制；外部拖入=导入；行为在视图子类 + 容器 handleDrop）。
-    // E3 ③：explorer.enableDragAndDrop 消费（默认 true；false 关闭树内拖拽入口）。
+    // 拖拽（树内拖=移动、Ctrl 拖=复制；外部拖入=导入；行为在视图子类 + 容器 handleDrop）。
+    // explorer.enableDragAndDrop 消费（默认 true；false 关闭树内拖拽入口）。
     const bool dndEnabled = settingBool(QStringLiteral("explorer.enableDragAndDrop"), true);
     m_tree->setDragEnabled(dndEnabled);
     m_tree->setAcceptDrops(dndEnabled);
@@ -628,7 +628,7 @@ void ExplorerViewPaneContainer::buildTree()
     for (int column = 1; column < m_model->columnCount(); ++column)
         m_tree->hideColumn(column);
 
-    // E3 外观① + ⑥：22px 行高委托 + inline 编辑（rename/newFile/newFolder 全走树内编辑）。
+    // 22px 行高委托 + inline 编辑（rename/newFile/newFolder 全走树内编辑）。
     auto *delegate = new ExplorerItemDelegate(m_tree);
     m_delegate = delegate;
     m_tree->setItemDelegate(delegate);
@@ -637,7 +637,7 @@ void ExplorerViewPaneContainer::buildTree()
     m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_tree, &QTreeView::customContextMenuRequested, this, &ExplorerViewPaneContainer::onCustomContextMenu);
 
-    // E3 ⑤：拖拽落点接线（ExplorerTreeView::dropEvent → handleDropAt：目标判定 +
+    // 拖拽落点接线（ExplorerTreeView::dropEvent → handleDropAt：目标判定 +
     // 确认 + 移动/复制/导入语义全在容器，视图子类只做 mime/命中行转译）。
     auto *treeView = static_cast<ExplorerTreeView *>(m_tree);
     treeView->setPathForIndex([this](const QModelIndex &proxyIndex) {
@@ -648,7 +648,7 @@ void ExplorerViewPaneContainer::buildTree()
         return handleDropAt(paths, targetPath, copy, external);
     });
 
-    // E3 ⑥：滚动取消 inline 编辑（对位基准 InlineEditInputBox 的 scroll-cancel 口径：
+    // 滚动取消 inline 编辑（对位基准 InlineEditInputBox 的 scroll-cancel 口径：
     // 视口滚动即取消，不提交）。
     connect(m_tree->verticalScrollBar(), &QScrollBar::valueChanged, this, [this]() {
         if (m_inlineMode != InlineMode::None)
@@ -667,9 +667,9 @@ void ExplorerViewPaneContainer::buildTree()
     m_tree->verticalScrollBar()->setStyleSheet(scrollStyle);
     m_tree->horizontalScrollBar()->setStyleSheet(scrollStyle);
 
-    // E2 既有挂载不得回退（对位基准树占满子视图剩余空间）：page0 布局 =
-    // OPEN EDITORS（固定高）+ 树（stretch 1）。E3 重写时此行曾丢失，树沦为
-    // 无布局的自由子 widget（只露一行），实机截图回归抓出。
+    // 对位基准：树占满子视图剩余空间。page0 布局 =
+    // OPEN EDITORS（固定高）+ 树（stretch 1）；树必须进布局，否则沦为
+    // 无布局的自由子 widget，只露一行。
     if (m_layout)
         m_layout->addWidget(m_tree, 1);
 
@@ -689,7 +689,7 @@ void ExplorerViewPaneContainer::buildTree()
     // files.exclude 视图层落地：QFileSystemModel 懒加载/外部增删经 rowsInserted 陆续
     // 到达，逐批对已加载行应用排除表隐藏（含首屏已同步加载的部分）。
     connect(m_model, &QFileSystemModel::rowsInserted, this, [this](const QModelIndex &srcParent, int, int) {
-        // E3 配置化：统一走 applyExcludeHiding（默认表 + 用户 files.exclude）。
+        // 统一走 applyExcludeHiding（默认表 + 用户 files.exclude）。
         const QModelIndex proxyParent = m_iconProxy->mapFromSource(srcParent);
         if (!proxyParent.isValid())
             return;
@@ -714,7 +714,7 @@ void ExplorerViewPaneContainer::buildTree()
             [this](const QModelIndex &tl, const QModelIndex &br, const QVector<int> &roles) {
                 if (!roles.contains(QFileSystemModel::FileNameRole) && !roles.isEmpty())
                     return;
-                // E3 配置化：统一走 applyExcludeHiding（默认表 + 用户 files.exclude）。
+                // 统一走 applyExcludeHiding（默认表 + 用户 files.exclude）。
                 const QModelIndex proxyParent = m_iconProxy->mapFromSource(tl.parent());
                 if (!proxyParent.isValid())
                     return;
@@ -723,7 +723,7 @@ void ExplorerViewPaneContainer::buildTree()
     // 首屏兜底：QFileSystemModel 对本地目录可能在 setRootPath 内同步填充（早于上面
     // 的信号接线），rowsInserted 错过——对工作区 rootIndex 层显式应用一次。
     applyExcludeHiding(m_tree->rootIndex());
-    // E3 ①：空态判定与建树同步（0 行 → EmptyView；guard 内部 nullptr）。
+    // 空态判定与建树同步（0 行 → EmptyView；guard 内部 nullptr）。
     updateEmptyState();
 
     // 文件树键位表（基准 fileActions.contribution.ts 键位规则）：分发器从 currentIndex
@@ -760,7 +760,7 @@ void ExplorerViewPaneContainer::applyExcludeHiding(const QModelIndex &proxyParen
 {
     if (!m_tree || !m_iconProxy)
         return;
-    // E3 配置化：默认表 + 用户 files.exclude 逐键合并（对位基准 object 配置的跨层
+    // 默认表 + 用户 files.exclude 逐键合并（对位基准 object 配置的跨层
     // 逐键合并：用户键覆盖默认键，值为 false 的键 = 反排除）。
     QStringList extra = defaultFilesExcludePatterns();
     QStringList negated;
@@ -821,7 +821,7 @@ void ExplorerViewPaneContainer::setFocusContextKeys(const QFileInfo &info) const
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("resourceFocused"), info.absoluteFilePath());
 }
 
-// ---- E3 ⑤：多选 ----
+// ---- 多选 ----
 
 QStringList ExplorerViewPaneContainer::selectedPaths() const
 {
@@ -840,7 +840,7 @@ QStringList ExplorerViewPaneContainer::selectedPaths() const
 void ExplorerViewPaneContainer::setSelectionContextKeys() const
 {
     // 对位基准 getMultiSelectedResources：多选集参与删除/剪切/粘贴；单选时仍写
-    // 既有单键（E1 paste 语义不回退）。handler 读 explorerResourceMultiSelection
+    // 既有单键。handler 读 explorerResourceMultiSelection
     // （QVariantList<QString>），空 = 按单键走。
     const QStringList paths = selectedPaths();
     auto &ctx = commands::contextKeyService();
@@ -850,7 +850,7 @@ void ExplorerViewPaneContainer::setSelectionContextKeys() const
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceMultiSelection"), list);
 }
 
-// ---- E3 ①：EmptyView 空态占位 ----
+// ---- EmptyView 空态占位 ----
 
 void ExplorerViewPaneContainer::updateEmptyState()
 {
@@ -858,7 +858,7 @@ void ExplorerViewPaneContainer::updateEmptyState()
     // 空跑 setCurrentWidget(nullptr) 会污染 smoke 测试的 warning 计数。
     if (!m_stack || !m_tree || !m_iconProxy || !m_emptyView)
         return;
-    // 空态 = 工作区根未打开 或 根层可见行数 = 0（排除表命中的行不计数，对位"树空"）。
+    // 空态 = 工作区根未打开，或根层可见行数 = 0（排除表命中的行不计数，对位"树空"）。
     int visible = 0;
     const QModelIndex root = m_tree->rootIndex();
     const int rows = m_iconProxy->rowCount(root);
@@ -885,7 +885,7 @@ void ExplorerViewPaneContainer::runEmptyViewCommand(const QString &commandId)
     (void)commands::commandsRegistry().executeById(commandId, QVariantMap(), &error);
 }
 
-// ---- E3 ②：OPEN EDITORS 子视图 ----
+// ---- OPEN EDITORS 子视图 ----
 
 void ExplorerViewPaneContainer::buildOpenEditors()
 {
@@ -990,7 +990,7 @@ void ExplorerViewPaneContainer::refreshOpenEditors()
 
     // explorer.openEditors.visible（基准默认 9）：列表可视条目上限（超出滚动）。
     const int maxVisible = qMax(1, settingInt(QStringLiteral("explorer.openEditors.visible"), 9));
-    // explorer.openEditors.minVisible（E3-R1，基准默认 0）：预分配槽位的最小高度，
+    // explorer.openEditors.minVisible（基准默认 0）：预分配槽位的最小高度，
     // 编辑器少于 N 时面板仍占 N 行；0 = 动态收缩（默认不变）。超配时钳到
     // maxVisible（预分配是下限语义，不应越过可视上限）。
     const int minVisible = qMin(qMax(0, settingInt(QStringLiteral("explorer.openEditors.minVisible"), 0)), maxVisible);
@@ -1071,7 +1071,7 @@ void ExplorerViewPaneContainer::onOpenEditorsContextMenu(const QPoint &pos)
         ctxMenuSvc->showContextMenu(delegate);
 }
 
-// ---- E3 ⑤：拖拽 ----
+// ---- 拖拽 ----
 
 // drop 落点：paths=拖拽源，targetPath=命中行路径（空=树根），copy=Ctrl 拖，external=外部。
 bool ExplorerViewPaneContainer::handleDropAt(const QStringList &paths, const QString &targetPath, bool copy,
@@ -1151,7 +1151,7 @@ bool ExplorerViewPaneContainer::handleDrop(const QStringList &paths, const QStri
     return allOk;
 }
 
-// ---- E3 ⑥：inline 编辑 ----
+// ---- inline 编辑 ----
 
 void ExplorerViewPaneContainer::startInlineEdit(InlineMode mode, const QModelIndex &proxyIndex,
                                                 const QString &initialName)
@@ -1323,7 +1323,7 @@ void ExplorerViewPaneContainer::cancelInlineEdit()
         m_tree->setIndexWidget(target, nullptr);
 }
 
-// ---- E3 ③：autoReveal 消费（编辑器-文件映射降级：打开文件成功后 reveal/选中）----
+// ---- autoReveal 消费（编辑器-文件映射降级：打开文件成功后 reveal/选中）----
 
 void ExplorerViewPaneContainer::revealInTree(const QString &path)
 {
@@ -1346,7 +1346,7 @@ void ExplorerViewPaneContainer::revealInTree(const QString &path)
 
     const QFileInfo info(path);
 
-    // explorer.autoRevealExclude（E3-R1，基准 explorerView.ts FilesFilter 同款合并语义）：
+    // explorer.autoRevealExclude（基准 explorerView.ts FilesFilter 同款合并语义）：
     // 命中 pattern→true 的文件或其任一祖先目录 → 不 reveal/不选中（基准口径：目录命中
     // 即整棵子树排除）；pattern→false 反排除。
     if (auto *services = m_workbench.services())
@@ -1414,7 +1414,7 @@ bool ExplorerViewPaneContainer::openFile(const QString &path)
     const bool opened = editors->openEditor(viewType, ref) != nullptr;
     if (!opened)
     {
-        // E2 既有口径不得回退（main 基线行为）：viewType 命中但 provider 拒收
+        // viewType 命中但 provider 拒收
         // （如 binary 被 default 编辑器 canOpen 拒绝）时写 file-explorer 诊断消息，
         // 不静默失败。
         m_workbench.appendMessage(QStringLiteral("warn"), QStringLiteral("file-explorer"),
@@ -1422,7 +1422,7 @@ bool ExplorerViewPaneContainer::openFile(const QString &path)
                                   ref.resource);
         return false;
     }
-    revealInTree(info.absoluteFilePath()); // E3 ③：explorer.autoReveal 消费点
+    revealInTree(info.absoluteFilePath()); // explorer.autoReveal 消费点
     return true;
 }
 
@@ -1443,8 +1443,8 @@ void ExplorerViewPaneContainer::refreshTree()
     };
     collect(QModelIndex());
 
-    // 整树重建（全新"模型 + 代理 + 树"对象图）：外部新增/删除的条目重新可见，
-    // 与旧对象彻底解耦（模型/代理层与 E1 一致，无过滤竞态面）。
+    // 整树重建（全新"模型 + 代理 + 树"对象图）：外部新增/删除的条目重新可见；
+    // 模型/代理层同步换新，不残留旧对象的过滤态。
     buildTree();
 
     // 按旧展开集恢复 + 稳定校验。QFileSystemModel 异步加载/重排会吞掉刚恢复的
@@ -1504,7 +1504,7 @@ void ExplorerViewPaneContainer::onCustomContextMenu(const QPoint &pos)
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceMoveableToTrash"), writable);
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("explorerResourceRoot"), m_rootPath);
     ctx.set(commands::ContextKeyScope::View, QStringLiteral("resourceFocused"), path);
-    setSelectionContextKeys(); // E3 ⑤：右键作用对象 = 命中行 + 选中集
+    setSelectionContextKeys(); // 右键作用对象 = 命中行 + 选中集
 
     // 对位基准 explorer 右键：只把 menuId + anchor 交给 IContextMenuService，
     // 菜单项由 service 经 ContextMenuMenuDelegate.transform 从 IMenuService 取——

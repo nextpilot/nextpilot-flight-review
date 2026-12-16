@@ -1,4 +1,4 @@
-// CLI 参数层 VSCode 1.148.0 逐字对齐验收（issue IL2SDB / [C1]）。
+// CLI 参数层 VSCode 1.148.0 逐字对齐验收。
 // 覆盖 argv.ts 的 OPTIONS 全表、parseArgs 六阶段语义、buildHelpMessage 形态、
 // buildVersionMessage 三行，以及客观无载体 flag 的如实登记。
 

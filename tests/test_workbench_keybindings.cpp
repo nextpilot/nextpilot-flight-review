@@ -58,8 +58,7 @@ TEST_CASE("keyboard shortcut has exactly one global dispatcher")
     workbench.startup();
 
     // 三条键位覆盖不同 ribbon 页上的按钮：视图页（左栏/底部面板）与开始页（命令面板）。
-    // 末四条为 B1 回归：保存/另存为/转到行/转到符号此前只在 declareShell 写了展示元数据，
-    // 未进 KeybindingsRegistry，窗口内无全局派发持有者，键盘静默失效。
+    // 末四条保存/另存为/转到行/转到符号进 KeybindingsRegistry，窗口内有全局派发持有者。
     const QStringList sequences = {
         QStringLiteral("Ctrl+B"),       // 视图页 · 显示/隐藏左栏
         QStringLiteral("Ctrl+J"),       // 视图页 · 显示/隐藏底部面板

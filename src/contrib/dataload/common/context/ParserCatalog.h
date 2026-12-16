@@ -6,7 +6,7 @@
 
 namespace nextpilot::plotscope::context {
 
-// 解析器目录的宿主门面（M4 前置修：modules 不许直接 include parserProviders）。
+// 解析器目录的宿主门面（modules 不许直接 include parserProviders）。
 //
 // 只有 libs/context 能碰 libs/parser；模块/CLI 想知道"某个文件该用哪个格式、
 // 注册表里有哪些后缀"，一律走这里，不自己写扩展名表。

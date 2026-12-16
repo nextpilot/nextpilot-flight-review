@@ -8,7 +8,7 @@
 
 namespace nextpilot::plotscope::uischema {
 
-// 统一选中模型（P0）。
+// 统一选中模型。
 //
 // 老架构的痛点：plot.selection.changed 只带一条曲线，属性面板拿不到
 // "当前选中的到底是源 / 表 / 列 / 卡片 / 轴 / 曲线 / 协议字段"这层信息，

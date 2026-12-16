@@ -346,7 +346,7 @@ TEST_CASE("test file explorer")
 
     auto *tree = workbench->findChild<QTreeView *>(QStringLiteral("fileExplorer.tree"));
     CHECK(tree != nullptr);
-    // A3 起 tree 挂 FileIconProxyModel（QIdentityProxyModel），底层才是 QFileSystemModel：
+    // tree 挂 FileIconProxyModel（QIdentityProxyModel），底层才是 QFileSystemModel：
     // rootPath 取 sourceModel，rowCount/fetchMore 走 view 的 proxy index（rootIndex 已是 proxy index）。
     QAbstractItemModel *viewModel = tree ? tree->model() : nullptr;
     QFileSystemModel *model = qobject_cast<QFileSystemModel *>(viewModel);
@@ -596,7 +596,7 @@ TEST_CASE("test file explorer")
     }
 }
 
-// W54：文件树缩进参考线契约（1:1 对位 VSCode abstractTree.ts TreeRenderer::_renderIndentGuides，
+// 文件树缩进参考线契约（1:1 对位 VSCode abstractTree.ts TreeRenderer::_renderIndentGuides，
 // renderIndentGuides 默认 onHover）。纯几何裁决，不依赖真渲染；颜色/显隐语义在 ExplorerTreeView。
 TEST_CASE("explorer indentGuides onHover contract")
 {
@@ -633,11 +633,11 @@ TEST_CASE("explorer indentGuides onHover contract")
     CHECK(!explorerGuideOwner(childIdx, -1, rootIdx).isValid());
 }
 
-// W54 视觉探针：offscreen 渲染悬停前后视口截图，供像素级人工核对（issue IL2LZ8 待办1）。
-// 仅当设置 PS_W54_SHOT_DIR 时渲染出图，CI 不跑、断言只守契约不锁像素。
+// offscreen 渲染悬停前后视口截图，供像素级人工核对。
+// 仅当设置 PS_EXPLORER_GUIDE_SHOT_DIR 时渲染出图，CI 不跑、断言只守契约不锁像素。
 TEST_CASE("explorer indentGuides hover screenshots")
 {
-    const char *shotDirEnv = std::getenv("PS_W54_SHOT_DIR");
+    const char *shotDirEnv = std::getenv("PS_EXPLORER_GUIDE_SHOT_DIR");
     if (shotDirEnv == nullptr)
         return;
     static char _arg0[] = "test";
@@ -659,8 +659,8 @@ TEST_CASE("explorer indentGuides hover screenshots")
     writeFile(ws + QStringLiteral("/C/c.txt"), "c\n");
 
     nextpilot::plotscope::product::IProductConfiguration spec;
-    spec.id = QStringLiteral("w54-shot");
-    spec.displayName = QStringLiteral("W54 Shot");
+    spec.id = QStringLiteral("explorer-guide-shot");
+    spec.displayName = QStringLiteral("Explorer indentGuides screenshots");
     spec.version = QStringLiteral("0.1.0");
     spec.workspaceFolder = ws;
     spec.defaultPanels << nextpilot::plotscope::product::ProductPanelPlacement{

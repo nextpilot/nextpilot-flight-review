@@ -82,7 +82,7 @@ void CursorReadoutOverlay::paint(QPainter &painter, const OverlayContext &ctx)
     // 所以不能用"游标靠左就整体下移"的老规则（那会把框白推下去一大截）。
     // 改为几何判定：按默认位置算出框，只有真正与图例矩形相交时才让开。
     double boxTop = plot.top() + (ctx.abActive ? 30 : 8);
-    // 纵向锚点（第3仗 3c / E-4）：游标像素 Y 有效时框跟随游标（boxAnchorY 等效），
+    // 纵向锚点：游标像素 Y 有效时框跟随游标（boxAnchorY 等效），
     // 经限速滑动收敛；无效回顶部锚位（钉住读数/无鼠标路径）。
     if (m_anchorY >= plot.top() && m_anchorY <= plot.bottom())
     {

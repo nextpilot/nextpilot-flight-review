@@ -1,4 +1,4 @@
-// [E3 ②] OPEN EDITORS 子视图验收（对位基准 OpenEditorsView：列表同步 / dirty 徽章 /
+//  OPEN EDITORS 子视图验收（对位基准 OpenEditorsView：列表同步 / dirty 徽章 /
 // 关闭走既有 close 命令 / openEditorsContext 消费 / 默认隐藏 / openEditors.visible）。
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"

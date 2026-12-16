@@ -44,7 +44,7 @@ namespace nextpilot::plotscope::workbench {
 // 对位基准 configuration.ts:41 ConfigurationTarget。C++ 用 enum class 承载（语言差异）。
 // 本仓三层持久化映射：Application/User→user 层，Workspace→workspace 层，
 // WorkspaceFolder→document 层；其余值保留枚举语义但不另设存储层。ConfigurationScope 7 值
-// 经 storageLayerFor 收敛到同样这三层（E9 不豁免，见 configurationRegistry.h）。
+// 经 storageLayerFor 收敛到同样这三层（不豁免，见 configurationRegistry.h）。
 enum class ConfigurationTarget
 {
     Application = 1,

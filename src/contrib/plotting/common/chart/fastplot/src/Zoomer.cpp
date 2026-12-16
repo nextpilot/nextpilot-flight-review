@@ -34,7 +34,7 @@ void clampMinTimeXWidth(double &lo, double &hi)
     hi = center + half;
 }
 
-// 应用级 X/Y 键监听（对标 PJ4 PlotMagnifier::AxisZoomKeys，第3仗 3c / E-3）：
+// 应用级 X/Y 键监听（对标 PJ4 PlotMagnifier::AxisZoomKeys）：
 // 键盘焦点与悬浮画布可能不一致，按住的单轴缩放键必须归属应用而非某个画布。
 // X 或 Y 无修饰键按下时，滚轮缩放只作用于该轴；两键同按/都没按走修饰键回落。
 // 每个应用一份，随事件循环自动消亡（QPointer 防重入）；过滤返回 false，
@@ -166,7 +166,7 @@ bool Zoomer::eventFilter(QObject *watched, QEvent *event)
             // Alt+滚轮保留给图例字号，吞掉但不做视图缩放。
             if (w->modifiers() & Qt::AltModifier)
                 return true;
-            // 滚轮一格 120；上滚放大。优先级：应用级 X/Y 键（E-3）> Shift/Ctrl 修饰键。
+            // 滚轮一格 120；上滚放大。优先级：应用级 X/Y 键 > Shift/Ctrl 修饰键。
             const double factor = std::pow(1.2, -w->angleDelta().y() / 120.0);
             bool xOnly = w->modifiers() & Qt::ShiftModifier;
             bool yOnly = w->modifiers() & Qt::ControlModifier;

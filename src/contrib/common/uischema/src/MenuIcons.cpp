@@ -19,8 +19,7 @@ constexpr qreal kScale = 2.0;
 QColor ink()
 {
     // 一律走 token：切主题后重画即可，不依赖位图资源。
-    // 平台主题服务只读通道（contrib 公共通道，同 ProtocolEditorWidget/GridPickPopup
-    // 先例；目录可见性 v2 禁 common → browser 直引——f7cdb973 后该路径编译红）。
+    // 平台主题服务只读通道（contrib 公共通道；目录可见性禁 common → browser 直引）。
     // 未装配主题服务（CLI）时回退前景灰，调用方回退到无着色图标。
     if (const nextpilot::plotscope::workbench::IThemeService *theme =
             nextpilot::plotscope::workbench::currentThemeService())

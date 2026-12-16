@@ -167,10 +167,10 @@ QJsonObject Axes::saveState() const
     o[QStringLiteral("grid")] = m_axes[sideIndex(AxisSide::Left)].gridVisible();
     o[QStringLiteral("box")] = m_box;
     o[QStringLiteral("legend")] = m_legend.isVisible();
-    o[QStringLiteral("legendCollapsed")] = m_legend.isCollapsed();           // #205
-    o[QStringLiteral("legendFontScale")] = m_legend.fontScale();             // #205
-    o[QStringLiteral("legendCorner")] = static_cast<int>(m_legend.corner()); // 第3仗 3a：图例四角
-    // 参考线（第3仗 3c / F-2）：存相对时间轴值（天然抗 offset）。
+    o[QStringLiteral("legendCollapsed")] = m_legend.isCollapsed();
+    o[QStringLiteral("legendFontScale")] = m_legend.fontScale();
+    o[QStringLiteral("legendCorner")] = static_cast<int>(m_legend.corner()); // 图例四角
+    // 参考线：存相对时间轴值（天然抗 offset）。
     o[QStringLiteral("referenceT")] = m_referenceT.has_value() ? *m_referenceT : -1.0;
     return o;
 }
@@ -200,7 +200,7 @@ bool Axes::restoreState(const QJsonObject &state)
     setGridVisible(state.value(QStringLiteral("grid")).toBool(true));
     setBoxVisible(state.value(QStringLiteral("box")).toBool(false));
     setLegendVisible(state.value(QStringLiteral("legend")).toBool(false));
-    setLegendCollapsed(state.value(QStringLiteral("legendCollapsed")).toBool(false)); // #205
+    setLegendCollapsed(state.value(QStringLiteral("legendCollapsed")).toBool(false));
     {
         const double scale = state.value(QStringLiteral("legendFontScale")).toDouble(1.0);
         if (scale > 0)
@@ -216,7 +216,7 @@ bool Axes::restoreState(const QJsonObject &state)
             m_legend.setCorner(static_cast<Legend::Corner>(corner));
     }
     {
-        // 参考线（第3仗 3c / F-2）：-1 = 无；缺键（旧存档）不动现状。
+        // 参考线：-1 = 无；缺键（旧存档）不动现状。
         if (state.contains(QStringLiteral("referenceT")))
         {
             const double ref = state.value(QStringLiteral("referenceT")).toDouble(-1.0);
@@ -1126,9 +1126,9 @@ void Axes::setLegendItemVisible(int curveIndex, bool visible)
 
 void Axes::paintOverlay(QPainter &painter)
 {
-    // 叠加层调度（第1仗脏标记分层，自研 QPainter 方案，非 PJ4 GPU retained layer 等价物）：
+    // 叠加层调度（自研 QPainter 分层方案，非 PJ4 GPU retained layer 等价物）：
     //   - 稳态组（StateBand/Marker/Bookmark/AB）：内容只在 setXxx 或视口变化时改变，
-    //     缓存到透明 QPixmap，游标移动时不重建（P-2 的渲染侧保证）。
+    //     缓存到透明 QPixmap，游标移动时不重建。
     //   - 游标组（Crosshair/CursorReadout/橡皮筋）：随鼠标每帧变化，实时画在稳态层之上。
     // 注意 paintEvent 每帧用 staticCache 覆盖全画布，所以两组都必须每帧"贴/画"一遍——
     // 缓存的是稳态层的"绘制结果"，跳过的是它的重算，而不是跳过把它显示出来。
@@ -1168,7 +1168,7 @@ void Axes::paintOverlay(QPainter &painter)
 
     // ---- 游标组：每帧实时绘制（画在稳态层之上）----
     ctx.dirtyLayers = OverlayLayerCrosshair | OverlayLayerCursorRead;
-    // 参考线（第3仗 3c / F-2）：竖直虚线 + 顶部 Δ 标注，画在游标层。
+    // 参考线：竖直虚线 + 顶部 Δ 标注，画在游标层。
     if (m_referenceT.has_value())
     {
         const double rx = ctx.vp->toPixel(*m_referenceT, ctx.vp->yLower()).x();

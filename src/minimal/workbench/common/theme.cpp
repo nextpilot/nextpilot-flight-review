@@ -19,9 +19,7 @@
 // 由 WorkbenchThemeService 装配期调用 registerWorkbenchColors()（对位模块加载即注册），
 // 不再由 platform/theme 的 ensureBuiltinColors() 聚合——那是 platform 反向依赖 workbench。
 //
-// 术语沿用基准原名：这些 id 是 VSCode 的边框语义位，不是自造名；此前 UI 借用
-// tree.indentGuidesStroke（#585858，缩进参考线专用）画分隔线，导致深色下三处线条
-// 亮度和语义都对不上。
+// 术语沿用基准原名：这些 id 是 VSCode 的边框语义位，不是自造名。
 
 namespace nextpilot::plotscope::theme::colors {
 namespace {
@@ -47,8 +45,7 @@ void registerWorkbenchColors()
     // tab.selectedBorderTop (:TAB_SELECTED_BORDER_TOP) { dark:focusBorder, light:focusBorder }
     registerColor("tab.selectedBorderTop", four("#0090F1", "#007FD4"), "Border to the top of a selected tab.");
 
-    // 区域底色（workbench/theme.ts 的工作台 part 语义位）。此前四个区域共用
-    // dropdown.background（#3C3C3C），侧栏与编辑器同一灰度、看不出层级。
+    // 区域底色（workbench/theme.ts 的工作台 part 语义位）。
     // sideBar.background (:SIDE_BAR_BACKGROUND) { dark:#252526, light:#F3F3F3 }
     registerColor("sideBar.background", four("#F3F3F3", "#252526"), "Side bar background color.");
     // activityBar.background (:ACTIVITY_BAR_BACKGROUND) { dark:#333333, light:#F8F8F8 }

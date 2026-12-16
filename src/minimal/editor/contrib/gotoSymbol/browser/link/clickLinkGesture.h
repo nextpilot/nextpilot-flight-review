@@ -16,7 +16,7 @@
 //      eventFilter 先例）；鼠标位置经 SCI_POSITIONFROMPOINT 换算（基准 IMouseTarget.position
 //      面）。
 //   2. ClickLinkOptions 多光标修饰键配置面 → Linux/Windows 默认（Ctrl 触发 / Alt 并列）
-//      固定承载；'altKey' 配置面随 E3 配置单元拉起。
+//      固定承载；'altKey' 配置面未实现。
 //   3. MouseMiddleClickAction 中键重定向面 → 中键即执行（无配置面）。
 
 #include <QObject>

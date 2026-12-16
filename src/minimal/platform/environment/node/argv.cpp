@@ -383,7 +383,7 @@ ErrorReporter &ignoringReporter()
 
 // ---------------------------------------------------------------------------
 // parseArgs 六阶段（argv.ts:278-422）——解析内核委托 QCommandLineParser（Qt 承载），
-// 基准特有的 deprecates / ErrorReporter / 子命令 语义由下面的适配层补齐。
+// 基准特有的 deprecates / ErrorReporter / 子命令语义由下面的适配层补齐。
 // ---------------------------------------------------------------------------
 
 namespace {

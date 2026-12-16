@@ -185,7 +185,7 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     MenuService svc;
     const auto items = svc.getMenuActions(MenuId::explorerContext(), &ctx);
     // 对位基准 498-690：文件右键可见 8 项（New File/Folder 需文件夹故不出现；
-    // 3_compare 组的"比较/选择以比较"已按铁律摘除——diff 编辑器未落地，禁空壳，gap 在 [E0] 挂账）。
+    // 3_compare 组的"比较/选择以比较"不出现——diff 编辑器未实现，禁空壳）。
     REQUIRE(items.size() >= 8);
 
     // 逐项核对基准命令 id 都在（顺序按 group localeCompare + order）。
@@ -194,8 +194,8 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
         ids << a.command;
     CHECK(ids.contains(QStringLiteral("explorer.openToSide")));  // fileConstants.ts:11
     CHECK(ids.contains(QStringLiteral("explorer.openWith")));    // fileConstants.ts:12
-    CHECK(!ids.contains(QStringLiteral("compareFiles")));        // fileConstants.ts:16（E1 摘除）
-    CHECK(!ids.contains(QStringLiteral("selectForCompare")));    // fileConstants.ts:13（E1 摘除菜单项）
+    CHECK(!ids.contains(QStringLiteral("compareFiles")));        // fileConstants.ts:16
+    CHECK(!ids.contains(QStringLiteral("selectForCompare")));    // fileConstants.ts:13
     CHECK(ids.contains(QStringLiteral("filesExplorer.cut")));    // :102
     CHECK(ids.contains(QStringLiteral("filesExplorer.copy")));   // :111
     CHECK(ids.contains(QStringLiteral("copyFilePath")));         // fileConstants.ts:18
@@ -355,9 +355,9 @@ TEST_CASE("contextMenu.submenuRenders: submenu 渲染为可展开项（对位 me
     CHECK(view.actionCount() == 2);
 }
 
-// ---- IL2K1V：菜单弹出位置收敛（对位 VSCode base/common/layout.ts:layout2d）----
+// ---- ：菜单弹出位置收敛（对位 VSCode base/common/layout.ts:layout2d）----
 // 纯几何测试，不依赖真桌面。锚点为全局矩形；screenAvailable 为屏幕可视区。
-TEST_CASE("contextMenu.layoutInScreen: 锚点贴右缘→菜单翻到左侧（IL2K1V 最大化 ⋮ 出屏）")
+TEST_CASE("contextMenu.layoutInScreen: 锚点贴右缘→菜单翻到左侧（最大化 ⋮ 出屏）")
 {
     (void)app();
     const QRect screen(0, 0, 1024, 768);
@@ -457,7 +457,7 @@ TEST_CASE("contextMenu.layoutInScreen: 多显示器——锚点所在屏非主�
     CHECK(r.topLeft.x() + menu.width() <= screen.right());
 }
 
-TEST_CASE("contextMenu.showAtIntegrates: showAt 贴右缘锚点→菜单实际 geometry 落在屏幕内（IL2K1V 集成）")
+TEST_CASE("contextMenu.showAtIntegrates: showAt 贴右缘锚点→菜单实际 geometry 落在屏幕内（集成）")
 {
     auto &a = app();
     (void)a;

@@ -1,4 +1,4 @@
-// IL2LR5 验收：无边框窗口四边/四角 resize 命中纯函数（对位 Win32 WM_NCHITTEST 与
+//  验收：无边框窗口四边/四角 resize 命中纯函数（对位 Win32 WM_NCHITTEST 与
 // PR497 的 GetWindowRect 屏幕坐标口径）。纯几何测试，不依赖真窗口/屏幕/DPI，
 // 在 offscreen 下稳定复现"上下边能否命中"——这正是之前只测按钮 geometry 漏掉的部分。
 //
@@ -17,7 +17,7 @@ const QRect kWindow(0, 0, 1024, 728);
 const int kBorder = 8;
 } // namespace
 
-TEST_CASE("windowResize.hitTest: 上下左右四边中点命中对应边（IL2LR5 核心：上下边可拖）")
+TEST_CASE("windowResize.hitTest: 上下左右四边中点命中对应边（上下边可拖）")
 {
     // 顶边中点：y < top+border(8)、x 居中 → Top。
     CHECK(hitTestResizeBorder(QPoint(512, 4), kWindow, kBorder, false) == ResizeEdge::Top);

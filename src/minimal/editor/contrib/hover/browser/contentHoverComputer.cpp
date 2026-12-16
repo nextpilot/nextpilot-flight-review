@@ -52,7 +52,7 @@ bool ContentHoverComputer::compute(const Range &range, ContentHoverResult &out)
 ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
     : m_editor(editor), m_widget(new ContentHoverWidget(editor, this))
 {
-    // 对位 hoverContribution 装配面（E1-C2 gap 清理补录）：dwellStart（鼠标悬停）
+    // 对位 hoverContribution 装配面：dwellStart（鼠标悬停）
     // → 正文区 hover 计算 + widget 呈现；dwellEnd/margin → 清理。
     connect(editor, &ScintillaEditBase::dwellStart, this, [this](int x, int y) {
         if (!m_editor || !m_editor->hasModel())

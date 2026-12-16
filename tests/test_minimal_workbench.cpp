@@ -8,7 +8,7 @@
 #include "workbench/browser/layout.h"
 #include "workbench/services/editor/common/editorService.h"
 #include "platform/configuration/common/configurationService.h"
-#include "platform/configuration/common/configurationRegistry.h" // E9：ConfigurationScope 7 值契约
+#include "platform/configuration/common/configurationRegistry.h" // ConfigurationScope 7 值契约
 #include "workbench/contrib/preferences/browser/settingsWidgets.h"
 #include "workbench/services/preferences/common/preferencesEditorInput.h"
 #include "base/common/fuzzyScorer.h"
@@ -62,7 +62,7 @@ TEST_CASE("test minimal workbench")
     using namespace nextpilot::plotscope;
     using namespace nextpilot::plotscope::workbench;
 
-    // E9（不豁免）：ConfigurationScope 7 值 1:1。数值对位基准 const enum（APPLICATION=1 …
+    //（不豁免）：ConfigurationScope 7 值 1:1。数值对位基准 const enum（APPLICATION=1 …
     // MACHINE_OVERRIDABLE=7，报告曾漏第 7 值）；parseScope 全分支；storageLayerFor 落盘映射。
     {
         using namespace nextpilot::plotscope::configuration;
@@ -115,7 +115,7 @@ TEST_CASE("test minimal workbench")
         // queryLower 参数生效：传入小写缓存与内部计算等价（大小写不敏感匹配）。
         CHECK(scoreFuzzy(exact, QStringLiteral("SET"), QStringLiteral("set"), true) ==
               fuzzy(QStringLiteral("set"), exact));
-        // E12：对位基准 FuzzyScore=[score, positions]——命中时输出升序匹配位置。
+        // 对位基准 FuzzyScore=[score, positions]——命中时输出升序匹配位置。
         {
             QList<int> positions;
             const int score = scoreFuzzy(exact, QStringLiteral("sett"), QStringLiteral("sett"), true, &positions);
@@ -134,7 +134,7 @@ TEST_CASE("test minimal workbench")
         }
     }
 
-    // E11：对位基准 IWebviewViewService.register(viewType, resolver): IDisposable——
+    // 对位基准 IWebviewViewService.register(viewType, resolver): IDisposable——
     // register 返回可撤销句柄，撤销只删本次注册；幂等重复注册返回非空空操作句柄。
     {
         ViewProviderService providers;
@@ -209,7 +209,7 @@ TEST_CASE("test minimal workbench")
         CHECK(window->titlebarPart() != nullptr);
         CHECK(window->titlebarPart()->bar() != nullptr);
         // 对齐 VSCode menubar 分类：!456 新增「编辑」页（undo/redo/clipboard），
-        // 页序按 order 为 开始(0)/文件(1)/编辑(2)/视图(8)。
+        // 页序按 order 依次为开始(0)/文件(1)/编辑(2)/视图(8)。
         CHECK(window->titlebarPart()->visibleRibbonPageLabels() ==
               QStringList(
                   {QStringLiteral("开始"), QStringLiteral("文件"), QStringLiteral("编辑"), QStringLiteral("视图")}));
@@ -274,8 +274,8 @@ TEST_CASE("test minimal workbench")
                 hasReadableTitle = true;
         CHECK(hasReadableTitle);
 
-        // G3 搜索过滤语法（对位 VSCode parseQuery / matchesAnyId）：@id: 精确匹配 key，
-        // 或以 '*' 结尾做前缀通配（W53 组1 从旧的子串语义改为基准语义）。
+        // 搜索过滤语法（对位 VSCode parseQuery / matchesAnyId）：@id: 精确匹配 key，
+        // 或以 '*' 结尾做前缀通配（从旧的子串语义改为基准语义）。
         editor->clearFilters(); // 先清掉 focusSection 留下的聚焦过滤
         const int totalBefore = editor->visibleSettingCount();
         editor->setSearch(QStringLiteral("@id:app/theme")); // 精确命中
@@ -285,14 +285,14 @@ TEST_CASE("test minimal workbench")
         CHECK(editor->visibleSettingCount() == 0);
         editor->setSearch(QStringLiteral("@id:app/*")); // 前缀通配命中 app/theme
         CHECK(editor->visibleSettingCount() >= 1);
-        // G1 无结果提示 + 清除过滤器：搜不到时零行，清除后恢复。
+        // 无结果提示 + 清除过滤器：搜不到时零行，清除后恢复。
         editor->setSearch(QStringLiteral("绝对不存在的键xyz"));
         CHECK(editor->visibleSettingCount() == 0);
         CHECK(editor->hasNoResults());
         editor->clearFilters();
         CHECK(editor->visibleSettingCount() == totalBefore);
         CHECK(!editor->hasNoResults());
-        // G3 @modified：未改过时零行；改一项后命中一项。
+        // @modified：未改过时零行；改一项后命中一项。
         // 先清过滤再改值（真实操作顺序：隐藏行不可见、用户无法在过滤态改它），改后重建可见。
         editor->setSearch(QStringLiteral("@modified"));
         CHECK(editor->visibleSettingCount() == 0);
@@ -302,7 +302,7 @@ TEST_CASE("test minimal workbench")
         CHECK(editor->visibleSettingCount() == 1);
         editor->clearFilters();
 
-        // G4 行工具栏（严格对位 VSCode settingsTree.ts 的 settingActions + More Actions 菜单）：
+        // 行工具栏（严格对位 VSCode settingsTree.ts 的 settingActions + More Actions 菜单）：
         // 复制 ID/JSON/URL 与重置收在齿轮按钮的下拉菜单里，不再平铺成 QPushButton。
         // 断言齿轮存在 + 菜单四项齐全（Reset / Copy ID / Copy JSON / Copy URL）。
         auto *gearButton = editor->findChild<QToolButton *>(QStringLiteral("settings.moreActions"));
@@ -543,7 +543,7 @@ TEST_CASE("test minimal workbench")
         window->close();
     }
 
-    // C10 search/debug 契约（已转正为真实实现）：契约名/枚举值 1:1 对齐基准。
+    // search/debug 契约（真实实现）：契约名/枚举值 1:1 对齐基准。
     {
         using namespace nextpilot::plotscope::workbench;
         // State 四值 + getStateLabel（对位基准 debug.ts:217/224）。

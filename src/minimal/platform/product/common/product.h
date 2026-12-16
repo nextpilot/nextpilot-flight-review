@@ -20,8 +20,8 @@ namespace nextpilot::plotscope::product {
 //   · viewId 为空：该区只放空态占位，不打开任何视图；
 //   · 视图未声明/未注册时打开返回 nullptr，工作台安全跳过，不算错误；
 //   · raiseAfter：装配后把该视图置前（如完整产品默认停在终端页签）。
-// A2b 笔2b 第①步：旧面板类型字段改名 viewId；A2d 第③步：落区字段退场——
-// 落区只来自 contributes.viewsContainers[].area（工作台 openView 按声明解析），占位不带落区。
+// 面板类型字段为 viewId；落区字段退场——落区只来自
+// contributes.viewsContainers[].area（工作台 openView 按声明解析），占位不带落区。
 struct ProductPanelPlacement
 {
     QString viewId;

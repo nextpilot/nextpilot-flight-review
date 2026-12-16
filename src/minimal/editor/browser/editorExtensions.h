@@ -102,9 +102,9 @@ inline std::vector<IEditorContributionDescription> getSomeEditorContributions(co
 } // namespace EditorExtensionsRegistry
 
 // ============================================================================
-// E1 命令面基建（对位 editorExtensions.ts :95-560 的 Command/EditorCommand/
-// EditorAction/MultiEditorAction + EditorActionRegistry）。原先"随对应机制立项时
-// 补齐"的 registerEditorAction / registerEditorCommand 在 E1-C1 单 PR 立项。
+// 命令面基建（对位 editorExtensions.ts :95-560 的 Command/EditorCommand/
+// EditorAction/MultiEditorAction + EditorActionRegistry）。registerEditorAction /
+// registerEditorCommand 未实现，随对应机制立项时补齐。
 //
 // 语言差异（逐条登记）：
 //   - 基准 Command::register() 会写入 KeybindingsRegistry/MenuRegistry/CommandsRegistry

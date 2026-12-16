@@ -275,9 +275,7 @@ TEST_CASE("dataset: UI 视图/加载贡献在 BlockRestore 阶段注册（Editor
 
 TEST_CASE("dataset: 数据源树渲染出 source 行与列节点（数据源不丢失）")
 {
-    // 回归守卫：老 DataManagerPanel 的"数据源树"（源→表→列）曾在新贡献里退化成只列
-    // datasets 的两级树，左侧数据源条全丢。本用例真实构造视图 widget，断言数据源与列
-    // 都渲染出来——堵住"删掉数据源功能测试仍全绿"的漏洞。
+    // 回归守卫：数据源树（源→表→列）须同时渲染数据源与列节点，堵住数据源条丢失的漏洞。
     qputenv("QT_QPA_PLATFORM", "offscreen");
     static int argc = 1;
     static char arg0[] = "dataset_contribution_test";
@@ -380,7 +378,7 @@ public:
 TEST_CASE("dataset: 数据源操作命令真执行（暂停/恢复/重命名/移除）而非 no-op")
 {
     // 回归守卫：widget 右键菜单/行内按钮调用的 data.pause/resume/rename/remove 命令
-    // 必须真改数据源状态。曾一度只有 UI 无注册（0 注册点），按钮点了没反应。
+    // 必须真改数据源状态。
     qputenv("QT_QPA_PLATFORM", "offscreen");
     static int argc = 1;
     static char arg0[] = "dataset_contribution_test";
@@ -1351,7 +1349,7 @@ TEST_CASE("dataset: data.series/export/marker 脚本数据出口（迁移核对�
     delete service;
 }
 
-// P0-2：解析参数（parserOptions）经 IngestOptions 透传到解析器 configure。
+// 解析参数（parserOptions）经 IngestOptions 透传到解析器 configure。
 // 用分号分隔的 CSV：默认按逗号解析时每列都不是合法数值（无有效表），传 delimiter=";"
 // 后 configure 生效 → 正确解析出数值列。借此证明 options 没在编排层被丢弃。
 TEST_CASE("dataset: parserOptions 透传 configure 改变解析结果")

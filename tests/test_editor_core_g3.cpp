@@ -1,4 +1,4 @@
-// editor common/core E0 组③契约验收：编辑描述层（editOperation + edits/ 6 文件）
+// editor common/core 契约验收：编辑描述层（editOperation + edits/ 6 文件）
 // 与 abstractText 链（positionToOffsetImpl / positionToOffset / abstractText），
 // 含 base/common 的 errors/arrays/arraysFind/assert/strings 依赖子集。
 // 对位基准 1.148.0 逐字断言；只链 Qt6::Core + ps_test_main，headless 可跑。

@@ -51,8 +51,7 @@ bool executeFormatDocumentProvider(ScintillaEditorWidget *editor)
 
 bool triggerOnTypeFormatting(ScintillaEditorWidget *editor, QChar ch)
 {
-    // 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts 调度
-    // （E1-C2 gap 清理补录）。
+    // 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts 调度。
     if (!editor || !editor->hasModel())
         return false;
     const QList<OnTypeFormattingEditProvider *> providers =
@@ -66,7 +65,7 @@ bool triggerOnTypeFormatting(ScintillaEditorWidget *editor, QChar ch)
         return applyEdits(editor, edits);
     }
     // 无 provider：'\n' 走基本 autoIndent（缩进继承 + 括号加深——基准语言配置
-    // indentRules 默认面；语言生态 E3 的 indentRules 接入后切 provider 驱动）。
+    // indentRules 默认面；语言生态的 indentRules 接入后切 provider 驱动）。
     if (ch != QLatin1Char('\n'))
         return false;
     const int line0 = editor->currentLine(); // 新行（0 基）
@@ -150,7 +149,7 @@ public:
 };
 
 // 对位 formatActions.ts :30 FormatOnType（'editor.contrib.autoFormat'，
-// BeforeFirstInteraction；E1-C2 gap 清理补录）。
+// BeforeFirstInteraction）。
 class FormatOnType final : public QObject, public IEditorContribution
 {
 public:

@@ -1,10 +1,10 @@
-// fastplot 手动基准（不进 ctest）：追平优化前后的对比数据采集（#IKXD1R 4.4）。
+// fastplot 手动基准（不进 ctest）：优化前后的对比数据采集。
 //
 // 场景：
 //   A) 20 曲线 × 10 万点 pan 拖拽：视口连续平移 30 步，每步一整帧
 //      —— 考察"视口变化"路径的整帧成本（脏调度下稳态层必须重建）。
 //   B) 游标移动 × 60 步：视口固定，只有游标/读数层变化
-//      —— 第1仗脏调度（P-2）的核心收益路径：稳态层缓存命中，
+//      —— 脏调度的核心收益路径：稳态层缓存命中，
 //         每帧只重绘实时层；重建计数 delta 即稳态层重建次数。
 //
 // 用法：fastplot-bench [曲线数=20] [每曲线点数=100000]
@@ -101,7 +101,7 @@ int main(int argc, char *argv[])
                 median(ms), 1000.0 / median(ms), ms.front());
     }
 
-    // ---- B0) 轻稳态负载的游标移动（叠加层为空，纯画曲线+实时层）----
+    // ---- 轻稳态负载的游标移动（叠加层为空，纯画曲线+实时层）----
     {
         const int rebuildsBefore = plot.overlayCacheRebuilds();
         const int curveRebuildsBefore = plot.curveCacheRebuilds();
@@ -121,12 +121,12 @@ int main(int argc, char *argv[])
         const int rebuildsDelta = plot.overlayCacheRebuilds() - rebuildsBefore;
         const int curveDelta = plot.curveCacheRebuilds() - curveRebuildsBefore;
         std::sort(ms.begin(), ms.end());
-        fprintf(stdout, "[B0] 轻稳态游标移动 60步：中位 %.1f ms（%.1f fps） 稳态层重建 delta=%d 曲线层重建 delta=%d\n",
+        fprintf(stdout, "轻稳态游标移动 60步：中位 %.1f ms（%.1f fps） 稳态层重建 delta=%d 曲线层重建 delta=%d\n",
                 median(ms), 1000.0 / median(ms), rebuildsDelta, curveDelta);
     }
 
     // ---- B) 重稳态负载游标移动：AB 测量 + 40 书签 + 20 状态带常驻，
-    //         游标每帧变、稳态组不变——第1仗脏调度（P-2）的核心收益场景 ----
+    //         游标每帧变、稳态组不变——脏调度的核心收益场景 ----
     {
         plot.setAB(true, 150.0, 420.0, true, QStringLiteral("A/B"), {}, false, 0, 0, 0);
         QVector<BookmarkMark> marks;

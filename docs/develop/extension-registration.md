@@ -40,7 +40,7 @@
 
 内置清单位于 `src/minimal/workbench/browser/workbench/BuiltinExtensions.cpp`。新增内置功能时只改对应清单，不在入口逐 feature 写注册。`core.*` / `app.*` 前缀只给内置扩展。
 
-`src/toolbox` 默认全量编译编入（`PS_WORKBENCH_ONLY=OFF`），提供格式声明层（FormatParser）与 SPI 解析器；`PS_WORKBENCH_ONLY=ON` 时跳过。旧 `Pack` 装配机制已删除，按 `src/toolbox/AGENTS.md` 的契约维护。
+`src/toolbox` 默认全量编译编入（`PS_WORKBENCH_ONLY=OFF`），提供格式声明层（FormatParser）与 SPI 解析器；`PS_WORKBENCH_ONLY=ON` 时跳过。装配按 `src/toolbox/AGENTS.md` 的契约维护。
 
 ## 3. 第三方 Extension
 
@@ -86,4 +86,4 @@ Workbench Contribution 不使用这张表：它的声明面由 `initialize()` �
 2. 把 target 接进产品组合根或扩展清单，用 `registerBuiltinExtension(description, factory)` 登记。
 3. 若该包有依赖（`ps_uischema` 等只在全量模式编的机制库），确认链依赖只在 `NOT PS_WORKBENCH_ONLY` 分支引入。
 4. 跑 `tools/ci/preflightcheck.py`、该包测试、全量测试和 `plotscope --smoke`。
-5. 代码不要依赖已删除的旧装配层（`Pack` / `Intent` / `ExtensionRegistry` / `src/product`），按 `src/contrib/AGENTS.md` / `src/toolbox/AGENTS.md` 的契约写，不恢复旧装配层。
+5. 代码不依赖旧装配层（`Pack` / `Intent` / `ExtensionRegistry` / `src/product`），按 `src/contrib/AGENTS.md` / `src/toolbox/AGENTS.md` 的契约写。

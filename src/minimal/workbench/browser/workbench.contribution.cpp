@@ -34,7 +34,7 @@ void applyWorkbenchContributions(PageFn page, GroupFn group, ActivityFn activity
 
     // 编辑页（order 2）：对位基准 MenuId.MenubarEditMenu（menubar.contribution.ts:24-32）。
     // 撤销/重做/剪切/复制/粘贴/全选命令已在 FileActionsContribution 注册真实 handler，
-    // 这里只把这些命令按基准分组挂到可见 ribbon 页（此前仅在 editorContext 右键菜单）。
+    // 这里只把这些命令按基准分组挂到可见 ribbon 页。
     page(QStringLiteral("ribbon.page.edit"), QStringLiteral("编辑"), 2);
     group(QStringLiteral("ribbon.group.edit.undo"), QStringLiteral("撤销"), QStringLiteral("ribbon.page.edit"), 0);
     group(QStringLiteral("ribbon.group.edit.clipboard"), QStringLiteral("剪贴板"), QStringLiteral("ribbon.page.edit"),

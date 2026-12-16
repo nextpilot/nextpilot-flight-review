@@ -13,7 +13,7 @@ using scintillaeditor::ScintillaEditorWidget;
 
 SuggestController::SuggestController(ScintillaEditorWidget *editor) : m_editor(editor), m_model(editor)
 {
-    // 对位 SuggestModel 订阅 editor.onDidType 面（E1-C2 gap 清理补录）：charAdded →
+    // 对位 SuggestModel 订阅 editor.onDidType 面：charAdded →
     // 触发字符匹配 → auto trigger（quickSuggestions 语义）。
     connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) { m_model.onDidType(QString(QChar(ch))); });
 }

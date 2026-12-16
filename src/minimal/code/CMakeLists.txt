@@ -1,4 +1,4 @@
-# 最小工作台 plotscope-minimal（契约 §19/§20，验收 6/18/19/20）。
+# 最小工作台 plotscope-minimal：只做工作台壳，验收覆盖链接面、起停与页签/区域形态。
 #
 # 链接面只许：ps_workbench_browser + libs 层 + Qt Widgets。任何业务 target（模块/扩展/解析）都不许
 # 出现——护栏 ps_guard_shell_links 与 ps_workbench_browser 共用同一道，configure 期硬拦。

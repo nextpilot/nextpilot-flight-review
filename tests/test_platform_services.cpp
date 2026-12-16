@@ -396,7 +396,7 @@ static void testLogService()
     CHECK(all.at(2).level == QStringLiteral("error"));
     svc.flush(); // 对位 logService.ts:55：转发给底层 logger，不崩即可
 
-    // A9：flush() 必须真正落盘（对位基准 fileLog.ts flush）。注入指向临时文件的
+    // flush() 必须真正落盘（对位基准 fileLog.ts flush）。注入指向临时文件的
     // FileLogger，append 后未 flush 时文件为空，flush 后内容含刚写的一条。
     QTemporaryDir tmp;
     CHECK(tmp.isValid());

@@ -854,7 +854,7 @@ target_link_libraries(ps_test_protocol PRIVATE ps_test_main
 target_compile_definitions(ps_test_protocol PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 set_target_properties(ps_test_protocol PROPERTIES AUTOMOC ON)
-# 含性能断言（设计 §9.7 第1条：单轮解析 ≤ 5ms）。该断言度量的是单轮最坏耗时，
+# 含性能断言（单轮解析 ≤ 5ms）。该断言度量的是单轮最坏耗时，
 # 与并行调度强相关：-j4 下其他测试抢 CPU 时最坏轮次会被拉长到 5ms 以上而误红
 # （CI 首次门禁即此现象）。用 RUN_SERIAL 让它在独占 CPU 下跑，保住断言不放宽。
 # 走 discover 的 RUN_SERIAL 注入：doctest 化后测试名是 case 级（ps_protocol.*），
@@ -970,7 +970,7 @@ endif()
 
 # ps_test_instantiation 已上移到公共 minimal 测试集（两种模式都编），此处不再重复定义。
 
-# ps_workbench_common 契约验收（IKXUTD A1b §1.3）：接口可编译 + NullWindow 全 no-op + Subscription。
+# ps_workbench_common 契约验收：接口可编译 + NullWindow 全 no-op + Subscription。
 
 # —— GUI 类测试串行化（抖动治理）——
 # 这批用例各自要起完整 QApplication + MainWindow + dock 布局，在 offscreen 平台上还会

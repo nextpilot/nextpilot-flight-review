@@ -1,6 +1,6 @@
-// A8b ContributionParser 单测：
-//   M1 —— commands + menus.commandPalette + 三坏输入；
-//   M2 —— viewsContainers / views / menus 其余 place / colors / statusbar +  畸形用例。
+// ContributionParser 单测：
+//   commands + menus.commandPalette + 三坏输入；
+//   viewsContainers / views / menus 其余 place / colors / statusbar +  畸形用例。
 // 只链 ps_registry + Qt6::Core，不碰工作台、不碰命令层。
 
 #include "workbench/common/contributions.h"
@@ -36,7 +36,7 @@ TEST_CASE("test contribution parser")
     int _argc = 1;
     QCoreApplication app(_argc, _argv);
 
-    // ===== M1 回归：commands + menus.commandPalette =====
+    // ===== commands + menus.commandPalette =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "commands": [
@@ -58,7 +58,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.commandPalette.at(0).group == QLatin1String("z@1"));
     }
 
-    // ===== M2-A：viewsContainers / views 正常解析 =====
+    // ===== viewsContainers / views 正常解析 =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "viewsContainers": [
@@ -80,7 +80,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.views.at(0).container == QLatin1String("plot.side"));
     }
 
-    // ===== M2-B：menus 其余 place（view/title / view/item/context / menubar / editor/context） =====
+    // ===== menus 其余 place（view/title / view/item/context / menubar / editor/context） =====
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "menus": {
@@ -108,7 +108,7 @@ TEST_CASE("test contribution parser")
         CHECK(findPlace(QStringLiteral("editor/context")) != nullptr);
     }
 
-    // ===== M2-C：colors 正常解析；statusbar 非官方贡献点，按未知键拒收 =====
+    // ===== colors 正常解析；statusbar 非官方贡献点，按未知键拒收 =====
     // VSCode IExtensionContributions（platform/extensions/common/extensions.ts:251）无 statusbar：
     // 状态栏项走运行时 createStatusBarItem/addEntry，manifest 里的 statusbar 必须被拒收防回归。
     {
@@ -405,7 +405,7 @@ TEST_CASE("test contribution parser")
     }
 
     // ===== 坏输入 3：未知键 / 未知字段 → 跳过 + 诊断，其余照常 =====
-    // M2 起 editor/context 已是合法 place，改用 bogusPlace 触发"未支持"诊断。
+    // editor/context 已是合法 place，改用 bogusPlace 触发"未支持"诊断。
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "bogusTop": 1,

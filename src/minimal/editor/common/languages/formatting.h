@@ -59,7 +59,7 @@ private:
     QList<DocumentFormattingEditProvider *> m_providers;
 };
 
-// 对位 languages.ts OnTypeFormattingEditProvider（:2040 系，E1-C2 gap 清理补录）：
+// 对位 languages.ts OnTypeFormattingEditProvider（:2040 系）：
 // 打字触发格式化（provider 逐字符消费，triggerCharacters 收敛为空 = 全字符面）。
 class OnTypeFormattingEditProvider
 {

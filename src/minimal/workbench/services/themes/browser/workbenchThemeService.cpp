@@ -46,7 +46,7 @@ const QString kFocusBorder = QStringLiteral("focusBorder");
 const QString kButtonFg = QStringLiteral("button.foreground");
 
 // QSS 模板：颜色一律写成 $(token) 占位符，渲染时由 mapStyleSheet 替换。
-// 遵守根 ：不给 QWidget 通配背景，只给顶层容器与明确命名的面板；
+// 不给 QWidget 通配背景，只给顶层容器与明确命名的面板；
 // 子控件默认透明，避免 QLabel 在 dock 选中行上盖出色块。
 const QString kGlobalQss = QStringLiteral(R"(
 QMainWindow, QDialog {
@@ -234,7 +234,7 @@ namespace {
 // 竞争胜出：languageIds 规则 < fileExtensions 规则 < fileNames 规则；组内键序即源序。
 // 函数式等价：fileNames 精确命中 > fileExtensions（表序内后命中者优先）> languageIds。
 // 值经 iconDefinitions 的 fontCharacter 字形分组归一：同字形的 `_name`/`_name_1`/
-// `_name_light` 变体合并为规范名 `name`——即 ：/icons/filetype_<name>_light|dark.svg
+// `_name_light` 变体合并为规范名 `name`——即资源名 `:/icons/filetype_<name>_light|dark.svg`
 // 的资源名。本仓只内置 Seti 图标资源子集，官方命中但资源缺失的键由 fileIconFor 的
 // 存在性检查落 default，不悄悄改写官方映射。
 struct SetiAssoc

@@ -10,7 +10,7 @@ namespace nextpilot::plotscope::fastplot {
 // PJ4 CurveTracker 的对应物）。状态由 Axes::setCursorReadout 喂入；
 // 绘制时按 context 避让图例块与 A/B 测量框。
 //
-// 第3仗 3c（E-4，对标 PJ4 CurveTracker.cpp:282-367）：
+// 对标 PJ4 CurveTracker.cpp:282-367：
 //   - 值框纵向跟随游标（setCursorPixelY 喂入锚点），限速 200px/s 滑动；
 //   - 大跳（>20px，seek/翻边）直接 snap 不滑动；
 //   - boxAnchorY clamp：整框不出画布（上/下双向钳制 + 越界翻边）。

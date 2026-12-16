@@ -11,7 +11,7 @@
 // 载体差异（登记）：
 //   1. picker 呈现/ariaLabel/gotoToSymbol 的 peek 分支（:300 accept → Peek/GoToLocation）
 //      候选产出 + 命中跳转语义承载；装配面由 workbench '@' provider 同构承载
-//      （E1-C2 gap 清理收敛，同 editorNavigationQuickAccess）。
+//      （同 editorNavigationQuickAccess）。
 //   2. 拉取源：DocumentSymbolProviderRegistry（documentSymbols.h 先例）——基准
 //      ILanguageFeaturesService.documentSymbolProvider 同构。
 

@@ -45,7 +45,7 @@ bool ClickLinkGesture::eventFilter(QObject *watched, QEvent *event)
     {
         case QEvent::MouseMove: {
             // 对位 onMouseMove 订阅：触发修饰键按下 → onMouseMoveOrRelevantKeyDown；
-            // 松开且此前展示过装饰 → onCancel（基准 :160-166 hover 态漂移）。
+            // 松开且展示过装饰 → onCancel（基准 :160-166 hover 态漂移）。
             auto *mouse = static_cast<QMouseEvent *>(event);
             const int modifiers = mouse->modifiers();
             const bool trigger =

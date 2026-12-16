@@ -1,7 +1,7 @@
 #include "explorerFileContrib.h"
 
 #include "explorerViewlet.h"
-#include "files.contribution.h" // files.exclude 默认表（E3 schema 默认值同源）
+#include "files.contribution.h" // files.exclude 默认表（schema 默认值同源）
 
 #include "platform/commands/common/commands.h"
 #include "platform/configuration/common/configurationService.h"
@@ -73,21 +73,21 @@ IExtensionContributions fileExplorerContributes()
     doc.viewContainers << activityContainer() << sidebarContainer();
     doc.views << fileView();
 
-    // ---- E3 配置注册（对位基准 files.contribution.ts:448-684 的 explorer 节点 +
+    // ---- 配置注册（对位基准 files.contribution.ts:448-684 的 explorer 节点 +
     // :161-171 的 files.exclude；键名/枚举值/默认值/description 逐字）----
     // 消费面说明（验收口径：默认值与基准一致且真实影响行为）：
     //   消费：explorer.autoReveal（打开文件后 reveal/选中）、explorer.confirmDelete、
     //         explorer.incrementalNaming（simple/disabled；smart 走 simple 并登记 follow-up）、
     //         explorer.enableDragAndDrop、explorer.openEditors.visible、
     //         explorer.openEditors.sortOrder、explorer.autoRevealExclude（reveal 前排除
-    //         裁决，E3-R1）、explorer.openEditors.minVisible（列表预分配槽位，E3-R1）、
+    //         裁决）、explorer.openEditors.minVisible（列表预分配槽位）、
     //         files.exclude（视图层隐藏，叠加默认表）。
-    //   摘除并登记 gap（E3-R1，沿用 E1 Compare 摘除先例——注册不消费=假对齐）：
+    //   未声明（注册不消费=假对齐）：
     //         explorer.sortOrder / sortOrderLexicographicOptions / sortOrderReverse
     //         —— QFileSystemModel 无自定义排序谓词通道（无 lessThan 虚钩子，排序内藏
-    //         _q_performDelayedSort 私有实现），自研排序模型已被 E2-R1 裁决否决；
+    //         _q_performDelayedSort 私有实现），自研排序模型不可行；
     //         explorer.compactFolders —— 单子目录压缩需模型/视图双端配合，同上。
-    //         载体可交付时回接（gap 挂账）。
+    //         载体可交付时再声明。
     auto addBool = [](const QString &key, bool def, const QString &description) {
         IConfigurationPropertySchema s;
         s.key = key;
@@ -123,8 +123,8 @@ IExtensionContributions fileExplorerContributes()
         s.hasMinimum = true;
         explorer.properties.append(s);
     }
-    // 基准 'explorer.openEditors.minVisible'（default 0, minimum 0；E3-R1 消费：
-    // OPEN EDITORS 列表最小高度 = minVisible × 行高 22，预分配槽位；0 = 动态收缩）。
+    // 基准 'explorer.openEditors.minVisible'（default 0, minimum 0）。消费：
+    // OPEN EDITORS 列表最小高度 = minVisible × 行高 22，预分配槽位；0 = 动态收缩。
     {
         IConfigurationPropertySchema s =
             addEnum(QStringLiteral("explorer.openEditors.minVisible"), {}, QStringLiteral("0"),
@@ -166,8 +166,8 @@ IExtensionContributions fileExplorerContributes()
                                        QStringLiteral("simple"),
                                        QStringLiteral("Controls which naming strategy to use when giving a new name "
                                                       "to a duplicated Explorer item on paste.")));
-    // 基准 'explorer.autoRevealExclude'（object；E3-R1 消费：reveal 前排除裁决，
-    // 命中 pattern→true 不 reveal/不选中，pattern→false 反排除）。
+    // 基准 'explorer.autoRevealExclude'（object）。消费：reveal 前排除裁决，
+    // 命中 pattern→true 不 reveal/不选中，pattern→false 反排除。
     {
         IConfigurationPropertySchema s;
         s.key = QStringLiteral("explorer.autoRevealExclude");
@@ -266,7 +266,7 @@ ExplorerViewletViewsContribution::ExplorerViewletViewsContribution(
     }
     m_declarations->declare(doc, owner);
     m_editorResolver->declare(doc, owner);
-    // E3：explorer.* / files.exclude 设置 schema 归 ConfigSpecs（对位基准
+    // explorer.* / files.exclude 设置 schema 归 ConfigSpecs（对位基准
     // files.contribution.ts 的 registerConfiguration 顶层自注册；设置页可编辑）。
     if (auto *configurations = accessor.get(workbench::Extensions::ConfigSpecs))
     {

@@ -1,4 +1,4 @@
-// [B4c] 窗口 1px 外沿描边取色纯函数（workbench/browser/layout.h，对位 layout.ts）。
+// 窗口 1px 外沿描边取色纯函数（workbench/browser/layout.h，对位 layout.ts）。
 // 对位 VSCode 1.148 layout.ts:795-820 updateWindowBorder 的判定：
 //   - fullscreen 永不画（基准 windowBorder=false 分支）；
 //   - 激活窗口用 activeBorder，失焦用 inactiveBorder；

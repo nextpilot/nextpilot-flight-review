@@ -13,7 +13,7 @@
 #include "doctest_compat.h"
 
 /*
- * T6.1 MDF 4.x 解析器验收（SPI 视图，headless）：
+ * MDF 4.x 解析器验收（SPI 视图，headless）：
  *   - 元数据：id=mdf4 / streaming=0 / can_sniff=1
  *   - sniff 认头、拒非 MDF
  *   - 喂 fixture demo_compressed.mf4 全字节 → finish 出批，列/行/时间轴自洽
@@ -72,7 +72,7 @@ int32_t onBatch(void *ctx, const PsFrameBatch *batch)
     c->totalRows += batch->rows;
     c->batches.push_back(v);
     // PsFrameBatch 回调契约返回 int32_t（0=继续）；缺 return 是 UB，finish 收集批时
-    // 读这个返回值触发 SIGILL，全量模式才跑本测试，此前未暴露。
+    // 读这个返回值触发 SIGILL，全量模式才跑本测试。
     return 0;
 }
 

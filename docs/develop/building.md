@@ -174,7 +174,7 @@ Qt 的 DLL 在 `<Qt>\bin`，构建期已经处理：`PS_DEPLOY_QT=ON`（默认�
 
 默认全量编译（`PS_WORKBENCH_ONLY=OFF`）：外围 + minimal 一起编——`src/minimal` 工作台壳、全部 `src/contrib` 贡献、`src/toolbox` 内置 SPI 解析器与格式声明层，以及它们的测试都编入。产物是 `plotscope`（主产品）与 `plotscope-cli`；`plotscope-minimal` 是只链壳的独立产物（不链任何 `ps_contrib_*`）。
 
-工作台模式 `-DPS_WORKBENCH_ONLY=ON`：只编 `src/minimal` 相关代码与测试——工作台全部目录、两个作为扩展闭环夹具的轻量贡献（`hello` 示例、`scintillaeditor`），以及 minimal 测试集；外围业务 contrib（scripting/protocol/plot/recording/dataload/mcp）、数据地基（dataset/context/parser/protocol 逻辑库、Rust kernel）、toolbox 全部跳过，产品目标 `plotscope`/`plotscope-cli` 随之不编。此模式下仍产出 `plotscope-minimal` 与 `plotscope-minimal-cli`。依赖已删旧架构的 legacy 死代码（App/Intent/ExtensionRegistry/Pack 及手动 bench 工具）已删除，活跃实现按 VSCode 贡献模型接回。
+工作台模式 `-DPS_WORKBENCH_ONLY=ON`：只编 `src/minimal` 相关代码与测试——工作台全部目录、两个作为扩展闭环夹具的轻量贡献（`hello` 示例、`scintillaeditor`），以及 minimal 测试集；外围业务 contrib（scripting/protocol/plot/recording/dataload/mcp）、数据地基（dataset/context/parser/protocol 逻辑库、Rust kernel）、toolbox 全部跳过，产品目标 `plotscope`/`plotscope-cli` 随之不编。此模式下仍产出 `plotscope-minimal` 与 `plotscope-minimal-cli`。装配一律按 VSCode 贡献模型，`App` / `Intent` / `ExtensionRegistry` / `Pack` 不参与。
 
 ## 格式化
 

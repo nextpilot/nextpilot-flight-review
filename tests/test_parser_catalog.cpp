@@ -8,7 +8,7 @@
 #include "doctest_compat.h"
 
 /*
- * ParserCatalog 验收（M4 前置修的门面，被 modules 与 CLI 共用）：
+ * ParserCatalog 验收（门面，被 modules 与 CLI 共用）：
  *   - 后缀 → 解析器 id 来自**宿主注入的唯一索引**，未登记返回空串（不猜默认格式）
  *   - 后缀大小写不敏感；路径无后缀返回空串
  *   - suffixes()/patterns() 同源：pattern 恰为 "*" + 后缀，且无重复

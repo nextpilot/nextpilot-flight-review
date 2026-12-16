@@ -58,7 +58,7 @@ private:
 };
 
 // 弹层容器：独立 QFrame(Qt::Popup)。
-// 不用 QToolButton::setMenu —— 那只会在按钮上多画一个下拉箭头（main 踩过的坑）。
+// 不用 QToolButton::setMenu —— 那只会在按钮上多画一个下拉箭头。
 class GridPickPopup : public QFrame
 {
     Q_OBJECT

@@ -21,7 +21,7 @@
 //   * ITextModel → OutlineTarget（uri + languageId + 源码字节）。基准 provider 拿模型读
 //     行文本；本仓 ps_language_service 属语言层，不得反向依赖视图层 ICodeEditor，
 //     故以目标文档投影替代，语义等价。
-//   * Promise<DocumentSymbol[]> → 同步返回（C++ 无 Promise，见  承载差异）。
+//   * Promise<DocumentSymbol[]> → 同步返回（C++ 无 Promise，属承载差异）。
 //   * Range/Position 只保留行/列四元（无 UTF-16 offset 概念）。
 //   * IDisposable 返回值 → register/unregister 成对（语言层无 service 容器可回收）。
 

@@ -43,9 +43,7 @@ void setCurrentThemeService(IThemeService *service);
 // 未装配主题服务（CLI）时返回不带着色的原始图标。
 QIcon renderThemeIcon(const base::ThemeIcon &icon);
 
-// 说明：本仓曾在 workbench/common/include/IThemeTokensService.h 自建一个"扩展主题
-// token 读回"接口（基准 `themeService.ts` 无此类型），并入本文件后确认其服务标识
-// `theme.tokens.readback` 无任何注册点、实现类缺失，是一条永远走不到的死链，已删除。
+// `theme.tokens.readback` 无任何注册点、实现类缺失，是一条永远走不到的死链。
 // 主题切换/扩展 token 注入一律走 VSCode 原生机制：IThemeService / IWorkbenchThemeService
 // （setTheme/toggle/color/onDidChangeTheme）+ WorkbenchThemeService 的
 // registerExtensionTokens/registerExtensionColors（扩展 contributes 灌入路径）。

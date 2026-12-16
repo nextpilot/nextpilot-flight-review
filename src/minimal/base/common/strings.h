@@ -1,4 +1,4 @@
-// 对位基准 1.148.0 src/vs/base/common/strings.ts（本次承载 E0 组②所需子集，
+// 对位基准 1.148.0 src/vs/base/common/strings.ts（本仓承载的子集，
 // 成员与实现逐字移植并带基准行号；未承载成员属其它依赖组，随对应组增量补全）。
 // Copyright (c) Microsoft Corporation. Licensed under the MIT License.
 #pragma once

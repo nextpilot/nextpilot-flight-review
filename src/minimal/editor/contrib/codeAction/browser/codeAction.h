@@ -9,7 +9,7 @@
 // （activeCodeActions 状态 + trigger 语义）。
 //
 // 载体差异（登记）：
-//   1. lightBulbWidget 灯泡呈现 → 同目录 lightBulbWidget.{h,cpp} 承载（E1-C2 gap
+//   1. lightBulbWidget 灯泡呈现 → 同目录 lightBulbWidget.{h,cpp} 承载（gap
 //      清理补录，点击 → QMenu 快速修复面）；codeActionMenu/codeActionKeybindingResolver
 //      键位解析面随 workbench 拉起（语义登记）。
 //   2. progress 报告（:130 progress.report(provider)）不承载（同步承载无进度点）。

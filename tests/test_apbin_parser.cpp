@@ -13,7 +13,7 @@
 #include "doctest_compat.h"
 
 /*
- * T6.3 ArduPilot DataFlash（apbin）解析器验收（SPI 直连，headless）：
+ * ArduPilot DataFlash（apbin）解析器验收（SPI 直连，headless）：
  *   - 元数据：id=apbin / streaming=0 / can_sniff=1（A3 95 头）
  *   - fixture demo_apbin.bin：FMT 定义 ATT(1) / FMTU(2) / PARM(3) / UNIT(4)
  *   - 出口口径：按 FMT 出表，TimeUS 当时间轴（微秒，相对首帧），字符串字段跳过

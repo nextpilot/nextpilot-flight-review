@@ -416,7 +416,7 @@ void testNoFactoryActivation()
     CHECK(!ext.registerExtension(bad, {}));
 }
 
-// A16：ExtensionManagementCLI 5 个公开方法对位基准契约（本地 VSIX 承载）。
+// ExtensionManagementCLI 5 个公开方法对位基准契约（本地 VSIX 承载）。
 // install → getInstalled → locate → update(semver.gt) → uninstall 全链路。
 void testExtensionManagementCLI()
 {

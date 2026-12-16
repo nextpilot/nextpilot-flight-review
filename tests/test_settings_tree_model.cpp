@@ -1,4 +1,4 @@
-// W53 组3-F：设置行虚拟化账本纯逻辑验收（headless）。
+// 设置行虚拟化账本纯逻辑验收（headless）。
 // 对位 VSCode 1.148.0 WorkbenchObjectTree 的"数据行数随配置增长、行控件随可见行增长"。
 #include "workbench/contrib/preferences/browser/settingsTreeModels.h"
 

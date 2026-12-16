@@ -29,8 +29,8 @@ bool executeFormatDocumentProvider(scintillaeditor::ScintillaEditorWidget *edito
 // 对位 formattingEdit.ts executeFormatRangeProvider。
 bool executeFormatRangeProvider(scintillaeditor::ScintillaEditorWidget *editor, const core::Range &range);
 
-// 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts :66 调度
-// （E1-C2 gap 清理补录）：charAdded 挂点 → OnTypeFormatting provider 编辑应用；
+// 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts :66 调度：
+// charAdded 挂点 → OnTypeFormatting provider 编辑应用；
 // 无 provider 时换行走基本 autoIndent（缩进继承 + 括号加深，基准语言配置默认面）。
 // 返回是否发生编辑。
 bool triggerOnTypeFormatting(scintillaeditor::ScintillaEditorWidget *editor, QChar ch);

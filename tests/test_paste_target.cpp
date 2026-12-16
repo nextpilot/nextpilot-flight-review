@@ -1,4 +1,4 @@
-// [E1] paste 目标名增量命名纯函数（fileActions.h）。
+// paste 目标名增量命名纯函数（fileActions.h）。
 // 对位 VSCode 1.148 fileActions.ts:355 incrementFileName（explorer.incrementalNaming 默认 simple 模式）：
 //   name(.txt)         => name copy(.txt)
 //   name copy(.txt)    => name copy 2(.txt)

@@ -1,8 +1,7 @@
 #pragma once
 
 // VSCode `IOutputService` / `IOutputChannel`（workbench/services/output/common/output.ts）
-// 的 C++ 1:1 对位。此前 PlotScope 的 OutputViewPane 直接读 LogService 单消息流，
-// 无通道概念——本文件补上基准的多通道注册/激活/追加契约，并让输出面板作为消费端
+// 的 C++ 1:1 对位。本文件实现基准的多通道注册/激活/追加契约，并让输出面板作为消费端
 // 走 IOutputService 的 active channel（对位基准 OutputViewPane.showChannel）。
 //
 // C++ 承载差异（合法例外，登记）：

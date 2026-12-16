@@ -1,4 +1,4 @@
-// [E3 ①] EmptyView 空态占位验收（对位基准 emptyView.ts："No Folder Opened" +
+//  EmptyView 空态占位验收（对位基准 emptyView.ts："No Folder Opened" +
 // New File/Folder 按钮直呼既有命令；QStackedLayout 切换）。
 // 验收口径：根层可见行数 = 0 → 空态页；外部新增/命令创建后 → 树页自动恢复。
 

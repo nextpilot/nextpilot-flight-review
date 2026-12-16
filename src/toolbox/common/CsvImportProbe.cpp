@@ -53,7 +53,7 @@ struct DelimiterGuess
     bool ambiguous = false;
 };
 
-// 从首行猜分隔符：, ; \t 空格 中出现次数最多者；两种以上硬分隔符 = 歧义。
+// 从首行猜分隔符：取 , ; \t 与空格中出现次数最多者；两种以上硬分隔符 = 歧义。
 DelimiterGuess detectDelimiter(const QString &line)
 {
     QHash<QChar, int> counts;
@@ -222,7 +222,7 @@ QJsonObject CsvImportProbe::probe(const QString &path)
         columns.append(QJsonObject{{QStringLiteral("name"), names.at(ci)}, {QStringLiteral("kind"), kind}});
     }
 
-    // 建议时间列：列名含 time/stamp/t/时间 且是数值列；否则第一数值列。
+    // 建议时间列：列名含 time/stamp/t/时间且为数值列；否则第一数值列。
     int suggestedTime = -1;
     for (int i = 0; i < names.size(); ++i)
     {

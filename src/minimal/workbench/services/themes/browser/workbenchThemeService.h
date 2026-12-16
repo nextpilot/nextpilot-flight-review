@@ -27,7 +27,7 @@ class DatatypesRegistry; // 文件图标 datatype 兜底层（contributes.dataty
 
 // 主题管理：语义 token -> 双主题色值 -> QSS，一条链收口。
 //
-// 边界（契约 D6 / c6）：
+// 边界：
 //   · **纯 token 层在 platform/theme/common**（ColorRegistry）：基准色表注册机制、默认色解析、
 //     系列分类色与可读性适配——无状态、无 Widgets，只依赖 QtGui 值类型。
 //   · **本类留在 workbench**：当前主题状态与 Settings 持久化、扩展包兜底色、
@@ -37,7 +37,7 @@ class DatatypesRegistry; // 文件图标 datatype 兜底层（contributes.dataty
 // 设计：
 //   · **token 化**：颜色以语义 token 表达（text / textDim / accent ...），
 //     十六进制色值只在 platform/theme/common/colors 的 registerColor 调用里出现一次；
-//     视图代码一律 WorkbenchThemeService::color(token) / styleSheet()，符合根 。
+//     视图代码一律 WorkbenchThemeService::color(token) / styleSheet()，符合根 AGENTS.md。
 //   · **不认识第三方**：WorkbenchThemeService 只产出 token/色/QSS 并发 themeChanged；
 //     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（//     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
 //   · **走命令**：workbench.action.selectTheme / workbench.action.toggleLightDarkThemes

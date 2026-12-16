@@ -226,7 +226,7 @@ public:
                        QVector<double> &values) const;
 
     // 文本列随机读（params / facts 这类 key-value 表）：走 ps_dataset_text_at，
-    // 不是 readColumnRows 的 double 通道——Text 列此前根本无法取值。
+    // 不是 readColumnRows 的 double 通道——Text 列不走该通道取值。
     // textAt：false = 表/列/行不存在，或该列不是 Text（null 单元也返回 false）。
     bool textAt(const QString &table, const QString &column, int row, QString *out) const;
     // readTextRows：从 rowStart 起最多 maxRows 条；null/非文本单元以空串占位。
@@ -274,7 +274,7 @@ public:
     int previewFilter(const QString &qualifiedName, const QString &filterId, const QByteArray &paramsJson, int cap,
                       QVector<double> &outT, QVector<double> &outV, int *total = nullptr, QString *err = nullptr) const;
 
-    // 派生（D1 铁律）：委托 Rust ps_dataset_derive——运行时计算并缓存在 Rust 派生区，
+    // 派生：委托 Rust ps_dataset_derive——运行时计算并缓存在 Rust 派生区，
     // 结果绝不写回本数据集的 typed 表、绝不进 schema（表/列/行数零污染）。
     // outName 是访问名；登记成功后，门面按普通列读（channel/readWindow/lodMinMax/
     // readColumnRows/value_at）即可无感命中派生结果——C++ 侧不持有 t/v。

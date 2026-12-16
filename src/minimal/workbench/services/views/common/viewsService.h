@@ -42,7 +42,7 @@ public:
     virtual QList<nextpilot::plotscope::workbench::IView> viewsInContainer(const QString &containerId) const = 0;
 
     // 容器声明（未命中返回 id 为空的默认值）——工作台把 viewId 解到落区时的只读
-    // readback 面（A2b 笔2b 复审必修 C）：工作台只查一次容器拿 area，不再把三个
+    // readback 面：工作台只查一次容器拿 area，不再把三个
     // area 各扫一遍按字符串猜。补 readback 不是平行入口。
     virtual nextpilot::plotscope::workbench::IViewContainer containerForId(const QString &containerId) const = 0;
 

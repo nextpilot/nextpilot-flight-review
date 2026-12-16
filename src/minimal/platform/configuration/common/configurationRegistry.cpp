@@ -1,6 +1,6 @@
 #include "platform/configuration/common/configurationRegistry.h"
 
-// === E9：ConfigurationScope 7 值 1:1（对位基准 configurationRegistry.ts:193/1235）===
+// === ConfigurationScope 7 值 1:1（对位基准 configurationRegistry.ts:193/1235）===
 namespace nextpilot::plotscope::configuration {
 
 ConfigurationScope parseScope(const QString &scope)

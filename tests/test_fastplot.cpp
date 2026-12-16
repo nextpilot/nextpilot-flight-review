@@ -143,11 +143,8 @@ TEST_CASE("test fastplot")
 
         // 取下轴主刻度，纵向扫整列找网格线。
         //
-        // 这里曾经只在绘图区中线采一个点，是个隐藏的跨平台相位 bug：网格是
-        // Qt::CustomDashLine（4 实 / 3 空，见 Axis::paintGrid），同一份正确渲染在不同
-        // plotRect.top() 下会让中线落进不同的虚线相位 —— Linux top=29 时 171%7==3（实段，
-        // 命中），macOS top=0 时 186%7==4（空隙，全部漏判）。渲染完全正确却得出相反结论，
-        // 表现为 macOS 长期 `hit=1`。改为一列纵向扫，任一段实线即算竖线存在。
+        // 网格是 Qt::CustomDashLine（4 实 / 3 空，见 Axis::paintGrid）；一列纵向扫，
+        // 任一段实线即算竖线存在，避免中线采点落进不同虚线相位。
         const nextpilot::plotscope::fastplot::ScaleDiv &xDiv = plot.axis(nextpilot::plotscope::fastplot::AxisSide::Bottom).scaleDiv();
         const int yTop = std::max(0, static_cast<int>(std::ceil(pr.top())) + 4);
         const int yBottom = std::min(img.height() - 1, static_cast<int>(std::floor(pr.bottom())) - 4);
@@ -769,7 +766,7 @@ TEST_CASE("test fastplot")
         fprintf(stdout, "[ok] 深缩放下限：40 次极端 zoom 后 X 宽度仍 >=1ns（%.3g）\n", w);
     }
 
-    // 8) 第1仗脏调度（P-2 渲染侧）：稳态叠加层缓存，游标移动不触发重建。
+    // 8) 脏调度（渲染侧）：稳态叠加层缓存，游标移动不触发重建。
     {
         using namespace nextpilot::plotscope::fastplot;
         PlotWidget plot;
@@ -819,7 +816,7 @@ TEST_CASE("test fastplot")
                     ++redBefore;
         CHECK(redPixels > redBefore + 10);
 
-        // 游标连续移动：只走实时层，稳态层不重建（核心断言 P-2）
+        // 游标连续移动：只走实时层，稳态层不重建（核心断言）
         for (int i = 0; i < 20; ++i)
         {
             plot.setCursorReadout(0.1 + i * 0.01, true, false,
@@ -926,7 +923,7 @@ TEST_CASE("test fastplot")
         fprintf(stdout, "[ok] 曲线层缓存 IKXNDM：游标移动零重建+像素不变，视口/样式/数据变化各重建1次\n");
     }
 
-    // 9) 第3仗 3a：图例四角 + 显隐 set 版（单一出口地基）
+    // 9) 图例四角 + 显隐 set 版（单一出口地基）
     {
         using namespace nextpilot::plotscope::fastplot;
 
@@ -974,7 +971,7 @@ TEST_CASE("test fastplot")
         cornerRestored.resize(400, 300);
         CHECK(cornerRestored.restoreState(cornerState));
         CHECK(cornerRestored.legendCorner() == Legend::Corner::BottomLeft);
-        // 缺键（第1仗之前的旧存档）：保持默认右上，不误复原
+        // 缺键（旧存档）：保持默认右上，不误复原
         QJsonObject legacyState = cornerState;
         legacyState.remove(QStringLiteral("legendCorner"));
         PlotWidget legacyRestored;
@@ -1008,11 +1005,11 @@ TEST_CASE("test fastplot")
         fprintf(stdout, "[ok] 显隐 set 版：set/toggle 同信号、同值静默、索引与值正确\n");
     }
 
-    // 10) 第3仗 3c：X/Y 键单轴缩放 + 参考线 + 读数框跟随
+    // 10) X/Y 键单轴缩放 + 参考线 + 读数框跟随
     {
         using namespace nextpilot::plotscope::fastplot;
 
-        // --- E-3：应用级 X/Y 键单轴缩放（Key_X 按住 = 滚轮只缩 X 轴）---
+        // --- 应用级 X/Y 键单轴缩放（Key_X 按住 = 滚轮只缩 X 轴）---
         {
             PlotWidget plot;
             plot.resize(400, 300);
@@ -1071,7 +1068,7 @@ TEST_CASE("test fastplot")
             fprintf(stdout, "[ok] X/Y 键单轴缩放：应用级键监听优先于修饰键，释放回落双轴\n");
         }
 
-        // --- F-2：参考线（相对时间轴值）随状态 round-trip ---
+        // --- 参考线（相对时间轴值）随状态 round-trip ---
         {
             PlotWidget plot;
             plot.resize(400, 300);
@@ -1106,7 +1103,7 @@ TEST_CASE("test fastplot")
             fprintf(stdout, "[ok] 参考线：存相对轴值 round-trip，缺键保持现状\n");
         }
 
-        // --- E-4：读数框纵向跟随（clamp + 大跳 snap + 限速）---
+        // --- 读数框纵向跟随（clamp + 大跳 snap + 限速）---
         {
             PlotWidget plot;
             plot.resize(400, 300);

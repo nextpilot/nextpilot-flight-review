@@ -420,8 +420,7 @@ inline bool degradeSeg(RecAttempt &r, const CompiledSeg &seg, TypedVec &col, int
     return true;
 }
 
-// checks 谓词（eq/ne/lt/le/gt/ge/in/range/mask）：text 路径此前只有二进制 readFrame 执行它，
-// 导致模板里写 checks 在流式协议里静默失效。这里补齐，语义与 checkFrame 一致。
+// checks 谓词（eq/ne/lt/le/gt/ge/in/range/mask）：流式协议路径同样执行，语义与 checkFrame 一致。
 static bool cmpTyped(const TypedValue &a, const TypedValue &b, int &cmp)
 {
     if (a.type == ValueType::Text || b.type == ValueType::Text)
@@ -1093,7 +1092,7 @@ bool attemptRecord(const CompiledProgram &prog, const uint8_t *p, size_t n, RecA
         size_t nextPos = n;
         if (!seg.key.empty())
         {
-            // key=value：定位 "key="，值到下一个 , ; 空白 或记录尾
+            // key=value：定位 "key="，值取到下一个逗号、分号、空白或记录尾
             const std::string pat = seg.key + "=";
             size_t at = 0;
             if (!findBytes(p, pos, n, pat, at))

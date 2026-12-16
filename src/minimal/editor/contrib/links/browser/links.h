@@ -10,8 +10,8 @@
 //
 // 载体差异（登记）：
 //   1. 基准 ClickLinkGesture + 悬停下划线装饰 → gotoSymbol/link/clickLinkGesture
-//      （eventFilter 承载）+ SCI indicator 槽位 9 承载（E1-C2 gap 清理补录；
-//      debounce 不承载——同步按需计算，同差异 2）。
+//      （eventFilter 承载）+ SCI indicator 槽位 9 承载；
+//      debounce 不承载——同步按需计算，同差异 2。
 //   2. debounce（languageFeatureDebounce 1000-4000ms）不承载——同步按需计算。
 //   3. openLinkOccurrence 的 OpenerService → QDesktopServices::openUrl 承载；
 //      内部 scheme（file:）走 QUrl::fromLocalFile。
@@ -80,8 +80,8 @@ public:
     // 对位 :557 openLinkOccurrence(link, openToSide=false)：解析 → 打开。
     bool openLinkOccurrence(Link &link, QString &error); // resolve 回填语义（对位 :39 resolve 可变）
 
-    // 对位 links.ts :503-525 updateDecorations 面（Ctrl 悬停 → 链接下划线装饰；
-    // E1-C2 gap 清理补录）。position = Scintilla 字节偏移；-1 = 清装饰。
+    // 对位 links.ts :503-525 updateDecorations 面（Ctrl 悬停 → 链接下划线装饰）。
+    // position = Scintilla 字节偏移；-1 = 清装饰。
     void updateDecorations(int position, bool hasTriggerModifier);
     void removeDecorations();
 

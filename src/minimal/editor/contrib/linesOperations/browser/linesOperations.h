@@ -19,7 +19,7 @@
 //      SCI_MOVESELECTEDLINESUP/DOWN 平移承载，缩进不重排（登记 gap，语言层无
 //      indent 计算入口时的等价承载）。
 //   3. 多光标语义（基准全部命令支持 selections 数组）：单区间承载，选区语义按
-//      当前单一选区登记（路线图 C1 multiCursor 登记差异同源）。
+//      当前单一选区登记（路线图 multiCursor 登记差异同源）。
 //   4. transformToSnakecase/Camelcase/Pascalcase 的正则词界切分按基准实现
 //      （:1240-1416 的 caseBoundary/singleLetters 正则语义）。
 //   5. kbOpts/menuOpts 呈现面不落 editor 层（editorExtensions.h 文件头块注释）。

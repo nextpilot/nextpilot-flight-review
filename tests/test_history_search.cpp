@@ -246,7 +246,7 @@ TEST_CASE("search: 缓存键覆盖大小写开关，include/exclude glob 生效"
     ISearchQuery q;
     q.type = QueryType::Text;
     q.folderQueries << dir.path();
-    q.filePattern = QStringLiteral("*.txt"); // 通配写法：此前被直接跳过，形同虚设
+    q.filePattern = QStringLiteral("*.txt"); // 通配写法 filePattern
     q.contentPattern.pattern = QStringLiteral("alpha");
 
     // *.txt 通配生效 → 只扫 sample.txt，不扫 sample.log（两文件都含 alpha）。

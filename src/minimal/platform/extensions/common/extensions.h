@@ -98,7 +98,7 @@ struct IViewContainer
     QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 
     // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
-    // 容器留空。此前挂在 ActivityItem 上，现由容器承载：ActivityItem 只描述入口外观，
+    // 容器留空。归属字段由容器承载：ActivityItem 只描述入口外观，
     // 归属绑定归容器声明，工作台/装配期只消费不解析业务语义。
     QStringList panelTypes;          // 属于本 activity 的面板类型 id
     QString centralEditor;           // 点击后打开的中央编辑器 viewType（空=不动中央）

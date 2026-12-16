@@ -51,8 +51,7 @@ bool applyRenameEdits(ScintillaEditorWidget *editor, const QList<RenameLocation>
 RenameController::RenameController(ScintillaEditorWidget *editor)
     : m_editor(editor), m_widget(new RenameWidget(editor, this))
 {
-    // 对位 rename.ts :380 accept(newName)/cancelRenameInput 与 widget 回调链
-    // （E1-C2 gap 清理补录）。
+    // 对位 rename.ts :380 accept(newName)/cancelRenameInput 与 widget 回调链。
     m_widget->setCallbacks([this](const QString &newName) { accept(newName); }, [this]() { cancel(); });
 }
 
@@ -97,7 +96,7 @@ bool RenameController::run()
     wordRange.endColumn = static_cast<int>(m_editor->send(SCI_GETCOLUMN, wordEnd)) + 1;
     m_prepareRange = wordRange;
     m_renaming = true;
-    // 对位 beginRename 输入框打开语义（E1-C2 gap 清理补录）：renameWidget 呈现。
+    // 对位 beginRename 输入框打开语义：renameWidget 呈现。
     const QString currentName = QString::fromUtf8(
         reinterpret_cast<const char *>(m_editor->send(SCI_GETRANGEPOINTER, wordStart, wordEnd - wordStart)));
     m_widget->showAt(m_prepareRange, currentName);

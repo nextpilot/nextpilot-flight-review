@@ -244,7 +244,6 @@ void PlotEditorWidget::pushSemanticColors(fastplot::Axes *axes)
             axes->axis(static_cast<fastplot::AxisSide>(side)).setGridInk(gridInk);
     // 轴标签色与图例标题色走同一 token（charts.foreground = foreground，
     // VSCode dark #CCCCCC / light #616161），与上面网格线同一套注入机制。
-    // 此前 Axis::m_labelColor 固定浅灰，深色主题可读、浅色主题近白底几乎看不清。
     const QColor labelInk = m_theme->color(QStringLiteral("charts.foreground"));
     if (labelInk.isValid() && labelInk != sentinel)
         for (int side = 0; side < 4; ++side)

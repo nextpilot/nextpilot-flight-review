@@ -93,7 +93,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
         menus.registerMenuGroup(QString::fromLatin1(kRibbonPage), QString::fromLatin1(g.id), QString::fromUtf8(g.label),
                                 g.order, owner);
 
-    // 数据页 · 播放组（order 1，排在 常用 之后、数据源 之前）。
+    // 数据页 · 播放组（order 1，排在常用之后、数据源之前）。
     // 不排在数据源之后：数据源是图库组，SARibbon 的布局按图库面板 sizeHint 估算宽度
     // （远大于它被 setMaximumWidth 夹住后的实绘宽度），排在它后面的组会被推到页外不可见。
     menus.registerMenuGroup(QString::fromLatin1(kDataRibbonPage), QStringLiteral("ribbon.group.plot.playback"),
@@ -446,7 +446,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
                     QStringLiteral("常用图表"), [kind](PlotEditorWidget *w) { w->setChartType(kind); });
     }
 
-    // 编辑器页签条右侧的 ＋（[W23b]）：壳只负责按钮，开新文档由贡献实现。这里无条件新开
+    // 编辑器页签条右侧的 ＋：壳只负责按钮，开新文档由贡献实现。这里无条件新开
     // 一份空绘图（不看当前激活页——"新建"语义就是再要一个文档，与 VSCode 标签栏 ＋ 同）。
     if (auto reg = commands.registerCommand(
             QStringLiteral("workbench.action.files.newUntitledFile"),
@@ -466,7 +466,7 @@ registerPlotRibbon(const nextpilot::plotscope::instantiation::ServicesAccessor &
             }))
         tokens.push_back(std::move(reg));
 
-    // 数据集 → 绘图 的数据通道：跨模块只经命令 id + QVariantMap 契约，
+    // 数据集 → 绘图的数据通道：跨模块只经命令 id + QVariantMap 契约，
     // 绘图侧不认识 dataset 门面、不 include dataload 头文件（见 plotting/CMakeLists.txt）。
     // 入参：datasetOrigin（来源标识，file:... / stream:... / 数字 datasetId）、
     //       channels（QStringList，"table.column"）、title（页标题，可空）。

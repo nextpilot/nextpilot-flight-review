@@ -262,12 +262,12 @@ Workbench::Workbench(const product::IProductConfiguration &spec, const QString &
     //   - 标题栏拖拽 → 系统 move loop → 贴边 Snap 预览/自动分屏/Aero Shake 全免费；
     //   - 标题栏双击最大化由系统处理（helper 的模拟双击收不到事件，自然退位）；
     //   - 边缘 resize 仍走 SAFramelessHelper 模拟路径（边缘是 HTCLIENT，事件可达），
-    //     IL2LR5 的子件边缘转发逻辑不变。
+    //     子件边缘转发逻辑照旧生效。
     setWindowFlags(windowFlags() & ~Qt::FramelessWindowHint);
     setFrameShadowEnabled(true);
 #endif
 
-    // [B4c] 无边框窗口 1px 外沿描边：把布局整体内缩 1px，让窗口 paintEvent 画的
+    // 无边框窗口 1px 外沿描边：把布局整体内缩 1px，让窗口 paintEvent 画的
     // window.border 线不被 central/statusbar/menuWidget 槽盖住（QMainWindowLayout
     // 从 contentsRect 摆子件）。描边本体在 paintEvent。
     setContentsMargins(1, 1, 1, 1);
@@ -484,7 +484,7 @@ void Workbench::startup()
 
         // Ctrl+O 文件对话框选中后的落地：对位基准 FileDialogService.setOpenFilesHandler
         // （vs/workbench/services/dialogs/browser/fileDialogService.ts），把 pick 到的 URI
-        // 经 IEditorService 打开。此前该回调从未注入，导致 pickFileAndOpen 选完文件无动作。
+        // 经 IEditorService 打开。
         // 延迟执行（用户交互期），此时 m_editorService 已就绪。
         fileDialogs->setOpenFilesHandler([this](const QList<foundation::URI> &picked) {
             for (const foundation::URI &uri : picked)
@@ -533,7 +533,7 @@ void Workbench::startup()
     // （对位基准 registerKeybindingRule，键位由 descriptor 驱动而非硬编码表）。
     if (!m_keybindings)
         m_keybindings = std::make_unique<KeybindingsRegistry>();
-    // 阶段3：按 VSCode 基准文件归位的 Action2 布局动作（渐进迁移，旧 id 兼容路径并存）。
+    // 布局动作按 VSCode 基准文件组织，走 Action2 descriptor 声明。
     registerLayoutActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
     registerPanelActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
     registerAuxiliaryBarActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
@@ -1044,10 +1044,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // WorkbenchThemeService::registerExtensionTokens/Colors 灌入（VSCode contributes 路径）。
 
     // 3.0) 默认面板布局：清单来自产品 spec（完整产品 / 空工作台各一份）。
-    // A2c 收工：12 个业务面板注册点全部迁 views 声明（owner data/plot/script/
-    // automotive），工作台内置 5 点早已迁（A2b 第②步）——defaultPanels 全走 openView，
-    // 落区由 viewsContainers[].area 决定（A2d：旧打开入口接口本体与旧工厂类型
-    // 已随旧契约删除；placement.location 字段本卡删除）。
+    // 业务面板全部由 views 声明（owner data/plot/script/automotive），工作台
+    // 内置面板同口径——defaultPanels 全走 openView，落区由
+    // viewsContainers[].area 决定，placement 不带落区字段。
     for (const auto &placement : m_spec.defaultPanels)
     {
         if (placement.viewId.isEmpty())
@@ -1384,7 +1383,7 @@ bool Workbench::setPartHidden(bool hidden, Parts part)
             statusBar()->setVisible(target);
             break;
         case Parts::Panel: {
-            // VSCode 底部面板默认含 问题/输出/调试控制台 三个 tab（对位
+            // VSCode 底部面板默认含问题/输出/调试控制台三个 tab（对位
             // builtinWorkbenchViewContributes 的三个内置 view；基准第四 tab Terminal 本仓
             // 无终端实现，不造假 tab，差异登记）。本仓 lazily 建：
             // 首次显示前把三个内置 view 都 openView 出来，否则面板只长出一个 tab，且
@@ -1601,9 +1600,7 @@ void Workbench::buildCommandLayer()
         {"actions.find", "Ctrl+F", "editorTextFocus || editorIsOpen"},
         {"editor.action.startFindReplaceAction", "Ctrl+H", "editorTextFocus || editorIsOpen"},
         // 对位基准 fileCommands.ts / gotoLineQuickAccess.ts / gotoSymbolQuickAccess.ts / editorStatus.ts
-        // 的默认键位。这些命令此前只在 declareShell 写了展示元数据（metadata.shortcut），
-        // 未进 KeybindingsRegistry，导致窗口内无持有者——Ctrl+S 等键盘操作静默失效，
-        // 只能经命令面板/菜单触发。此处补齐注册使键盘派发生效（B1）。
+        // 的默认键位进 KeybindingsRegistry，使键盘派发生效。
         // when 取空：基准 save/saveAll 不挂 editorTextFocus（焦点在侧栏/画布时照样保存活动编辑器），
         // gotoLine/gotoSymbol 与语言模式本仓无 notebook 前置，保持一致。
         {"workbench.action.files.save", "Ctrl+S", ""},
@@ -1759,7 +1756,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         return true;
     };
 
-    // shell 命令 op → GUI 动作的集中分派（D7：命令层无代码，这里是工作台的 UI 实现）。
+    // shell 命令 op → GUI 动作的集中分派（命令层无代码，这里是工作台的 UI 实现）。
     if (op == QStringLiteral("workbench.action.reopenWithEditor"))
     {
         // 对位 VSCode `workbench.action.reopenWithEditor`（editorCommands.ts:935-1010）：
@@ -2675,7 +2672,7 @@ QList<CommandPalette::Item> Workbench::buildCommandItems()
     //   `menuService.getMenuActions(MenuId.CommandPalette, ...)` —— 命令面板的候选来自
     //   MenuRegistry 的 MenuId.CommandPalette 贡献点，不再全量遍历命令注册表。
     // 新增命令只需 registerAction2(f1=true) 或 appendMenuItem(MenuId.CommandPalette)，
-    // 无需修改命令面板的数据源代码（用户裁定：否决 C7「聚成单类/中央收集」）。
+    // 无需修改命令面板的数据源代码。
     const QList<workbench::RibbonMenuItem> contributed =
         m_menuRegistry->getMenuItems(workbench::MenuId::commandPalette());
     for (const workbench::RibbonMenuItem &menuItem : contributed)
@@ -3036,7 +3033,7 @@ QList<CommandPalette::Item> Workbench::buildFileItems(const QString &query) cons
     if (root.isEmpty() || !QDir(root).exists())
         return items;
 
-    // 对位基准：文件候选经 ISearchService.fileSearch 提供（C10 骨架的真实消费者）。
+    // 对位基准：文件候选经 ISearchService.fileSearch 提供。
     // 上限防止超大工作区遍历拖垮面板；排除规则在 SearchService 内对位 search.exclude。
     ISearchQuery searchQuery;
     searchQuery.type = QueryType::File;
@@ -3284,8 +3281,7 @@ void Workbench::rebuildKeybindingActions()
             action->setShortcutContext(Qt::WindowShortcut);
             addAction(action);
             // 对位基准 AbstractKeybindingService._doDispatch：分派前按 when 求值。
-            // 此前通用 QAction 快捷键无条件 executeCommand，when 只对 nextEditor/closeActiveEditor
-            // 两条硬编码命令生效（审查发现的 1:1 硬缺口）。when 依赖运行时上下文，故在触发时求值：
+            // 通用 QAction 快捷键按 when 求值分派。when 依赖运行时上下文，触发时求值：
             // 不满足则拒绝分派（基准 keybindingResolver 的 when 为 false 即不 resolve）。
             connect(action, &QAction::triggered, this, [this, id]() {
                 if (!evaluateWhen(m_keybindings->whenFor(id)))
@@ -3327,7 +3323,7 @@ bool Workbench::isTitleBarDragTarget(const QPoint &globalPos) const
 
 bool Workbench::eventFilter(QObject *watched, QEvent *event)
 {
-    // IL2LR5：无边框窗口边缘 resize 转发。SAFramelessHelper 的 filter 只装在 mainWindow，
+    // 无边框窗口边缘 resize 转发。SAFramelessHelper 的 filter 只装在 mainWindow，
     // 落在状态栏/ADS dock/系统按钮栏等子控件上的边缘鼠标事件被吞、到不了框架 resize 状态机。
     // 这里在 qApp 级 filter 把命中窗口外缘（屏幕坐标口径，同 WM_NCHITTEST）的按键序列转发回
     // mainWindow（正如 SARibbon 为 ribbon 所做的那样）。纯 Qt、跨平台，不动 vendored SARibbon。
@@ -3513,7 +3509,7 @@ bool Workbench::eventFilter(QObject *watched, QEvent *event)
     return SARibbonMainWindow::eventFilter(watched, event);
 }
 
-// [B4c] 无边框窗口 1px 外沿描边：基准 layout.ts updateWindowBorder 的 Qt 等效层。
+// 无边框窗口 1px 外沿描边：基准 layout.ts updateWindowBorder 的 Qt 等效层。
 // 本仓 Qt frameless 没有 DWM/原生窗口描边，浅色主题下整窗白色与桌面背景融合；
 // 布局已在构造时 contentsMargins 内缩 1px，这里沿外沿画 1px 线即可露出不被子件盖住。
 // 取色判定（fullscreen 排除 / 激活-失焦两 token / inactive 缺省回退 active）在
@@ -3547,7 +3543,7 @@ storage::IStorageService *Workbench::storage() const
 }
 
 namespace {
-// 运行态键名（每个名字都在  有出处，铁律要求先补表再用）：
+// 运行态键名（每个名字都在基准或豁免表里有出处，先补表再用）：
 //   - `windowsState`：对位基准 windowsStateHandler.ts:72 的 `windowsState`（APPLICATION scope）
 //   - `layout.dockVersion` / `layout.adsLayout`：「无 VSCode 对位」，由 Layout 持有（ADS 豁免控件）
 //   - `titlebar.ribbonPage`：「无 VSCode 对位」，由 RibbonPart（对位 TitlebarPart）持有

@@ -1,7 +1,6 @@
 # Plot 恢复模型：存档语义与恢复链
 
-> 依据：追平方案 #IKXD18 v3（第2仗 !34/!38/!39，第3仗 !41/!44/!50）。
-> 本文是随码设计文档（Q-2），描述布局/视图状态的存档口径、恢复链时序与晚到数据绑定。
+> 随码设计文档，描述布局/视图状态的存档口径、恢复链时序与晚到数据绑定。
 > ULP 不在本文范围内：断言口径统一为"相对秒视口往返精度（1e-9 级）+ 不被覆盖"，无 ULP 补丁。
 
 ## 单一真值与单位口径
@@ -30,7 +29,7 @@ preflightDocumentSpec   # 开档前体检：origin 可满足性/通道缺口清�
 
 时序是正确性的核心：**先绑曲线再 restoreViewState**。绑曲线触发 pushToPlot
 （旧实现会 `setXRange(m_t0, m_t1)` 用数据全范围覆盖视口）；恢复顺序反过来，
-存档视口必然被冲掉。第3仗 3b 在 AxesView 加 `m_restoreInProgress` 作用域守卫 +
+存档视口必然被冲掉。在 AxesView 加 `m_restoreInProgress` 作用域守卫 +
 `m_preserveRangeOnNextPush` 一次性标志，恢复链内所有 pushToPlot 都不覆盖视口。
 
 ## 状态通道：单一通道，无第二真值
@@ -64,7 +63,7 @@ AxesView::saveViewState  ──►  CanvasSpec.state  ──►  AxesView::resto
 - `chooseDatasetFor`：多数据集并存时按通道可满足性打分选最佳拟合，并列取登记序第一个。
 - 显式色与显隐在重绑后保留（身份不随数据集消失而丢，kept 语义）。
 
-## 全工作区快照 undo（第3仗 3b）
+## 全工作区快照 undo
 
 - `WorkspaceHistory`：快照 = `toDocumentSpec()`（页结构 + 曲线/样式/视口状态），栈上限 64。
 - 体验标准：变更后安静 200ms 结算一步（连续手势 = 1 步 undo）；与基线相同的快照丢弃；

@@ -1,4 +1,4 @@
-// editor common/core E0 组④契约验收：textChange（文本变更记录/压缩）+
+// editor common/core 契约验收：textChange（文本变更记录/压缩）+
 // text/getPositionOffsetTransformerFromTextModel + misc/indentation + editorColorRegistry。
 // 压缩器用例逐条对位基准 textChange.test.ts（simple 1/2、complex1、gen1-6、issue #118041）。
 // 只链 Qt6::Core/Gui + ps_test_main + ps_theme，headless 可跑。

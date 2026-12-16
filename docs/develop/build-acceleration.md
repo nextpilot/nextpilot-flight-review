@@ -65,7 +65,7 @@ set(PS_DEPS_NANOARROW_URL
 - 填上游 tar.gz 的哈希 → 走镜像时下载成功但校验失败，构建中断。
 
 镜像同步完成后，若要开启校验，需填入 **Gitee zip 的实际哈希**，且必须保证镜像与该哈希一一对应；
-否则宁可留空。`FetchContent_Declare` 侧已改为条件追加 `URL_HASH`，留空时不会生成校验参数。
+否则宁可留空。`FetchContent_Declare` 条件追加 `URL_HASH`，留空时不生成校验参数。
 
 ## 编译缓存
 
@@ -103,7 +103,7 @@ ccache 的配置**不要堆在 shell 环境变量里**。环境变量优先级�
 “这次构建”，会检查解析出的 `CCACHE_DIR` 是否存在且可写、`CCACHE_DISABLE` 是否关闭，并用生成器最终
 选中的编译器实编两次验证命中；Linux 本地 `PS_REQUIRE_CCACHE` 默认 ON，不通过直接失败。
 
-内核写的 `ccache.conf`（`install` 时确保它存在；**`depend_mode` 按平台区分，IL2L1I**）：
+内核写的 `ccache.conf`（`install` 时确保它存在；**`depend_mode` 按平台区分**）：
 
 ```ini
 max_size = 5G
@@ -119,7 +119,7 @@ sloppiness = pch_defines,time_macros
 二次全命中从 90ms 降到 65ms，命中判断不再跑完整预处理）。但 MSVC 的依赖信息
 走 `/showIncludes`（stdout 文本解析）而非 `-MD/.d`，实测 ccache direct hit 命中时
 可能不回放包含链，CMake/Ninja 的头文件依赖缺项——**改接口头文件不触发重编，
-陈旧 TU 虚表槽位错位直接崩溃**（IL2K1T，见下文变体二）。正确性优先于命中速度，
+陈旧 TU 虚表槽位错位直接崩溃**（见下文变体二）。正确性优先于命中速度，
 Windows 下显式关闭；老机器上按旧模板生成的 conf 会被 `write_conf` 自动迁移。
 
 **为什么 `base_dir` 不进 conf**：它与 checkout 的绝对路径绑定，写死在
@@ -158,7 +158,7 @@ ninja -t clean && CCACHE_RECACHE=1 cmake --build build   # 强制真编一遍，
 
 ### 多 worktree 并行开发：缓存必须落持久盘，`base_dir` 取公共父目录
 
-并行开发时每个分支一个 worktree（`wt-c6` / `wt-c7` / `wt-c9` …），每个 worktree 有自己的
+并行开发时每个分支一个 worktree（`wt-<分支名>` …），每个 worktree 有自己的
 build 目录。若不做下面两件事，**每开一个新 worktree 都是百分百冷构建**，缓存工具形同虚设。
 
 #### 两个真实故障
@@ -168,9 +168,8 @@ build 目录。若不做下面两件事，**每开一个新 worktree 都是百�
    `XDG_CACHE_HOME`（本机为 `/runtime/cache/user`，overlay 临时层，**环境回收即清空**）。
    表象是"缓存目录只有 1.8MB、`Hits` 恒为 0"，一路以为是"没命中"，其实是**根本没走那个目录**
    ——盘上那份 31MB / 1623 文件的真缓存从未被用过。
-2. **`CCACHE_BASEDIR` 取仓库根，兄弟 worktree 不归一化。** 若 `base_dir` 指到
-   `/home/user/nextpilot/nextpilot-flight-review`，而实际编译在 `/home/user/wt-c9`，
-   两者的 `-I` / `-o` 绝对路径都不在 base 之下，无法折算成相对路径 → 跨 worktree 永远 miss。
+2. **`CCACHE_BASEDIR` 取仓库根，兄弟 worktree 不归一化。** `base_dir` 指到仓库根、
+   编译发生在另一个 worktree 时，两边的 `-I` / `-o` 绝对路径都不在 base 之下，无法折算成相对路径 → 跨 worktree 永远 miss。
 
 #### 正确配置
 
@@ -196,7 +195,7 @@ export CCACHE_MAXSIZE=5G
 | **c9 全新 worktree 首轮**  | 同上                             | **338 / 911（37.10%）** |
 
 最后一行是关键判据：**全新 worktree、全新 build 目录的首轮就能命中三分之一**，
-说明条目确实跨 worktree 复用（这些 TU 在 `wt-c8` 编过）。缓存体积随之从 1.8MB 长到 53MB。
+说明条目确实跨 worktree 复用（这些 TU 在其它 worktree 编过）。缓存体积随之从 1.8MB 长到 53MB。
 
 反过来若首轮命中率仍是 0%，先查两件事：`ccache -s` 的 `cache_dir` 是不是临时层、
 `base_dir` 是不是取成了仓库根。
@@ -263,7 +262,7 @@ ccache 的命中计数，不是看 make/ninja 打印了多少条。
 | PCH 开 + ccache     | 246.0s |            245.6s |     5.8s |   1416MB |
 
 PCH 在这个工程里是**纯负收益**：冷构建更慢（+27%），缓存体积涨 86 倍，
-增量也慢一倍。所以默认关闭。PCH 的实验开关与实现由构建加速的另一条工作提供
+增量也慢一倍。所以默认关闭。PCH 的实验开关与实现保留
 （默认 `PS_USE_PCH=OFF`），仅供"没有 ccache、且反复全量重编"的场景显式开启。
 
 用 8 文件最小工程做了机制验证（秒级，与真实工程结论一致）：
@@ -318,7 +317,7 @@ pip 用户在 `pip.conf` 显式配过 index 时脚本不覆盖；apt 仅对 Ubun
 目标文件：轻微时链接报未定义符号，严重时运行期随机段错误（读坏 `QString` / `std::function`
 只字段即崩）。
 
-实测过一次（`cc6fc053` 给 `IWebviewEditor` 加 `canSupportResource` 字段之后）：
+典型场景（给 `IWebviewEditor` 加 `canSupportResource` 字段之后）：
 
 | 现象                                                                            | 干净重建后 |
 | ------------------------------------------------------------------------------- | ---------- |
@@ -339,7 +338,7 @@ cmake --preset default && cmake --build --preset default
 判断依据：**同一份 main 上 CI 全绿、只有本机某个旧 build 目录崩**，且删目录重建即消失，
 就是这个问题，不是代码回归。别用改断言、删用例、`#ifdef` 的方式绕过去。
 
-#### 变体二：虚表槽位错位（IL2K1T，Windows 双击文件 AV）
+#### 变体二：虚表槽位错位（Windows 双击文件 AV）
 
 同一根因的另一种表现，比字段布局错位更隐蔽——崩在虚函数调用而非结构体拷贝。
 
@@ -363,7 +362,7 @@ cmake --preset default && cmake --build --preset default
 `/showIncludes` 的包含链，CMake/Ninja 的头文件依赖因此缺项，`ninja -n` 显示"无需重编"，
 旧 TU 就被一直复用。这是**构建缓存与本仓增量依赖的耦合**，不是 openEditor 的代码缺陷。
 
-配置层根治（issue IL2L1I）：`tools/setup/setup.py` 的 ccache 模板已按平台拆分——
+配置层根治：`tools/setup/setup.py` 的 ccache 模板已按平台拆分——
 Windows/MSVC 下显式 `depend_mode = false`（正确性优先于命中速度），POSIX 保持 `true`；
 老机器上按旧模板生成的 conf 属模板产物，`write_conf` 会自动迁移，真手工定制仍保留。
 

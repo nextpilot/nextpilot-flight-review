@@ -22,7 +22,7 @@ using BreadcrumbColorProvider = std::function<QColor(const QString &token)>;
 // picker line-height:22px / item height:100%）。
 inline constexpr int kBreadcrumbsHeight = 22;
 
-// 面包屑叠加条：对位 VSCode breadcrumbsControl.ts。显示 文件 › 符号 › 子符号 路径，
+// 面包屑叠加条：对位 VSCode breadcrumbsControl.ts。显示「文件 › 符号 › 子符号」路径，
 // 每段带 SymbolKind codicon 图标（breadcrumbs.icons）并可点击跳转或弹出 picker。
 class BreadcrumbsWidget final : public QWidget
 {

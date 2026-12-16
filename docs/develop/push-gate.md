@@ -18,7 +18,7 @@ CI 与本地同一口径：特性分支和手动触发取 `merge-base(目标分�
 ```bash
 python3 tools/ci/preflightcheck.py --stage commit   # 模拟提交：暂存区格式化 + 重排告警
 python3 tools/ci/preflightcheck.py --stage push     # 推前：格式 / 脚本 / workflow / mypy / 重排告警
-python3 tools/ci/preflightcheck.py --stage ci       # 全量：加 构建 + ctest + tidy + arch-guard
+python3 tools/ci/preflightcheck.py --stage ci       # 全量：加构建 + ctest + tidy + arch-guard
 ```
 
 Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。

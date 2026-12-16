@@ -43,7 +43,7 @@ void registerMiscColors()
     // window.activeBorder / window.inactiveBorder (workbench/common/theme.ts:916/923)
     // 基准 light/dark 默认 null：Windows/macOS 有 DWM/原生窗口描边兜底。本仓 Workbench 是
     // Qt frameless（SARibbon UseRibbonFrame，无 DWM 等效层），浅色主题下整窗与桌面背景
-    // 融合（[B4c]），故补默认色（等效 DWM 描边灰）；基准 hc 口径为 contrastBorder，本仓
+    // 融合（浅色主题下），故补默认色（等效 DWM 描边灰）；基准 hc 口径为 contrastBorder，本仓
     // 无 hc 主题不展开。基准语义见 layout.ts:795-820：激活用 active、失焦用 inactive
     // （missing 时回退 active）、fullscreen 不画。
     registerColor("window.activeBorder", four("#c8c8c8", "#444444"),

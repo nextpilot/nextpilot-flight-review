@@ -19,7 +19,7 @@
 //   2. snippet 插入（:230 snippet 语义展开）不承载——insertText 直插承载（snippet
 //      引擎 gap，登记）。
 //   3. suggestCommitCharacters（:860 acceptNextChar/acceptNextWord 打字续接）不承载
-//      ——charAdded 挂点承载（E1-C2 gap 清理补录：SuggestModel.onDidType）。
+//      ——charAdded 挂点承载（SuggestModel.onDidType）。
 //   4. acceptAlternativeSelectedSuggestion（Shift+Enter 变体）与 acceptSelectedSuggestion
 //      同语义承载（overtype 面差异载体 gap）。
 

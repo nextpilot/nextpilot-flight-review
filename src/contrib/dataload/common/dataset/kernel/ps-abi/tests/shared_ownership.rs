@@ -1,6 +1,6 @@
 //! 3b 验收：内核侧串行化门让同一个 PsDataset 可被多持有者并发访问。
 //!
-//! 背景（裁定见 docs/design/SESSION_STATE.md §6 阶段3 / 3b）：
+//! 背景：
 //! 读 ABI 表面是 `*mut PsDataset`，内部 `read()` 要归并 pending 段（`&mut self`）。
 //! C++ 侧 Dataset 是 QSharedDataPointer + shared_ptr，拷贝即共享同一 native；
 //! 若两个线程各自持有一份拷贝并发读，旧契约（"调用方自行串行化"）挡不住，

@@ -1,4 +1,4 @@
-//! 向量算子：全部成批、整块处理，禁止逐点进 Lua（见 D5 / §5.1）。
+//! 向量算子：全部成批、整块处理，禁止逐点进 Lua。
 //! scale / add / moving_avg 是 M0 的三件；M1 过滤器在 filters；
 //! 分析类算子分模块：stats / fft / psd / iir / decimate。
 

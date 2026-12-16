@@ -1,4 +1,4 @@
-// A0-M6c 回归：中央区第二页签（脚本编辑器）里的内层页签必须被识别为多页签。
+// 回归：中央区第二页签（脚本编辑器）里的内层页签必须被识别为多页签。
 // 旧实现只看 EditorPart::content()（首个中央内容画布）的祖先链，脚本页签恒被判 false。
 
 #include "parts/editor/editorPart.h"
@@ -262,7 +262,7 @@ TEST_CASE("test dock placement guards")
     check(sideDock->dockAreaWidget() != nullptr, "side dock still docked after center drop");
     check(!part.isEditorArea(sideDock->dockAreaWidget()), "side dock bounced out of editor area");
 
-    // 页签 ×（[W23a]）：全局开 ActiveTabHasCloseButton，但关闭按钮只在页签自身可关闭时
+    // 页签 ×：全局开 ActiveTabHasCloseButton，但关闭按钮只在页签自身可关闭时
     // 才显示（ADS updateCloseButtonVisibility = Closable && active && flag）。侧栏视图
     // Closable=false → 侧栏页签没有 ×；编辑器页签 Closable=true → 当前页签才有 ×。
     check(ads::CDockManager::testConfigFlag(ads::CDockManager::ActiveTabHasCloseButton),
@@ -344,7 +344,7 @@ TEST_CASE("test dock placement guards")
     check(part.groupCount() == groupsBeforeTabDrop, "group count unchanged after tab-area drop");
 
     // 反方向：编辑器页签被投进侧区（用户把绘图页签往侧栏拖）。此时原编辑组一个页签都不剩，
-    // ADS 把整条 area 连根摘掉、页签挂进侧区（区内还有侧栏视图），组 area 悬空后崩溃（[W29]）。
+    // ADS 把整条 area 连根摘掉、页签挂进侧区（区内还有侧栏视图），组 area 悬空后崩溃。
     // 守卫必须把页签搬回中央编辑器区，组与内容都不能丢，且不得与侧栏视图混在一条 area。
     ads::CDockAreaWidget *editorAreaBefore = editorTab->dockAreaWidget();
     layout.dock()->addDockWidget(ads::LeftDockWidgetArea, editorTab);

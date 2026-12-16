@@ -13,7 +13,7 @@
 #include "doctest_compat.h"
 
 /*
- * T6.2 ROS2 bag（.db3）解析器验收（SPI 直连，headless）：
+ * ROS2 bag（.db3）解析器验收（SPI 直连，headless）：
  *   - 元数据：id=rosbag2 / streaming=0 / can_sniff=1（SQLite 头）
  *   - fixture demo_rosbag2.db3：/imu 与 /speed 各 100 条、10 ms 间隔
  *   - 表名 = topic 去前导 '/'（imu / speed），列 = CDR 解出的字段

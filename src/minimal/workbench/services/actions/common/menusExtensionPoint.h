@@ -1,7 +1,6 @@
 #pragma once
 
 // menusExtensionPoint.h —— 对位 VSCode workbench/services/actions/common/menusExtensionPoint.ts。
-// 已按基准归位到 workbench/services/actions/common（PR534 后 A 类清零批次）。
 // 基准唯一职责：place key（contributes.menus 的键原串）→ MenuId（不透明 id）的映射表，
 // 由 registerContributedMenus 与 place 校验共同以求值，不再各写一份枚举。
 //

@@ -28,12 +28,12 @@ class SettingsEntryQTest : public QObject
 private slots:
     void gearClickOpensSettings();
     void commandPaletteKeyboardOpensSettings();
-    void tocBehaviorOnSearch();             // W53-C：搜索时 TOC hide（默认）/ filter（配置）
-    void defaultValuePlaceholder();         // W53-H：未显式设置时默认值占位，显式后生效值
-    void settingsJsonReloadRefreshesPage(); // W53-E：配置 reload 后设置页生效值同步
-    void virtualizedInstances();            // W53-F：实例行数随过滤可见行变化，非配置总数
-    void searchReusesRowWidgets();          // W53-F：搜索不整表重建，仍可见的行控件被复用
-    void editorPaneIdentity();              // W53-G：settings2 在 EditorPane 面、不在 customEditor 面
+    void tocBehaviorOnSearch();             // ：搜索时 TOC hide（默认）/ filter（配置）
+    void defaultValuePlaceholder();         // ：未显式设置时默认值占位，显式后生效值
+    void settingsJsonReloadRefreshesPage(); // ：配置 reload 后设置页生效值同步
+    void virtualizedInstances();            // ：实例行数随过滤可见行变化，非配置总数
+    void searchReusesRowWidgets();          // ：搜索不整表重建，仍可见的行控件被复用
+    void editorPaneIdentity();              // ：settings2 在 EditorPane 面、不在 customEditor 面
     void settingsViewUsesRealModel();       // Settings2EditorModel 真模型：输入 resolve → 视图数据经模型
 };
 
@@ -118,7 +118,7 @@ void SettingsEntryQTest::commandPaletteKeyboardOpensSettings()
 }
 
 // 构造一个带自定义 schema 的独立设置页（内存存储，不落盘）。
-// spec: 纯 string + pattern + defaultValue，用于 W53-C/H 验收。
+// spec: 纯 string + pattern + defaultValue，用于验收。
 static settings::SettingsEditorWidget *makeWidgetWithSchema(configuration::ConfigurationService &settings,
                                                             settings::ConfigurationService &configuration,
                                                             QWidget *parent)
@@ -183,7 +183,7 @@ void SettingsEntryQTest::defaultValuePlaceholder()
 
 void SettingsEntryQTest::settingsJsonReloadRefreshesPage()
 {
-    // W53-E：settings.json 被外部编辑保存后 reloadConfiguration → reloaded 事件 →
+    // ：settings.json 被外部编辑保存后 reloadConfiguration → reloaded 事件 →
     // SettingsEditorWidget 订阅并 refresh，生效值同步（editAndSaveReloadsPage）。
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
@@ -226,7 +226,7 @@ void SettingsEntryQTest::settingsJsonReloadRefreshesPage()
 
 void SettingsEntryQTest::virtualizedInstances()
 {
-    // W53-F：声明 300 个键。实例化行数随"过滤后可见行"变化，而非固定为配置总数——
+    // ：声明 300 个键。实例化行数随"过滤后可见行"变化，而非固定为配置总数——
     // 搜索收窄后绝大多数行控件被回收，只保留命中行的模板（对位 WorkbenchObjectTree 行复用）。
     configuration::ConfigurationService settings;
     settings::ConfigurationService configuration(settings);
@@ -261,7 +261,7 @@ void SettingsEntryQTest::virtualizedInstances()
 
 void SettingsEntryQTest::searchReusesRowWidgets()
 {
-    // W53-F：搜索不整表 deleteLater。仍可见的行，其行控件指针在搜索前后保持不变（被复用）。
+    // ：搜索不整表 deleteLater。仍可见的行，其行控件指针在搜索前后保持不变（被复用）。
     configuration::ConfigurationService settings;
     settings::ConfigurationService configuration(settings);
     IConfigurationPropertySchema keep;
@@ -292,7 +292,7 @@ void SettingsEntryQTest::searchReusesRowWidgets()
 
 void SettingsEntryQTest::editorPaneIdentity()
 {
-    // W53-G：真实 workbench 装配后，settings2 注册在 EditorPane 面，且不在 CustomTextEditorProvider 面。
+    // ：真实 workbench 装配后，settings2 注册在 EditorPane 面，且不在 CustomTextEditorProvider 面。
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     Workbench workbench(testProduct(), dir.filePath(QStringLiteral("settings.json")));

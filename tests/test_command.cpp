@@ -254,7 +254,7 @@ static void testKeybindings()
     CHECK(bindings.whenFor(QStringLiteral("workbench.action.nextEditor")).isEmpty());
 }
 
-// A3+A4 契约（对位 commands.ts:33-65）：ICommand 合一 / ICommandMetadata 参数校验 /
+// 命令契约（对位 commands.ts:33-65）：ICommand 合一 / ICommandMetadata 参数校验 /
 // registerCommand 返回 IDisposable / 后注册优先 / onDidRegisterCommand / getCommand /
 // getCommands / registerCommandAlias。
 static void testCommandRegistryContract()
@@ -274,7 +274,7 @@ static void testCommandRegistryContract()
     CHECK(all.size() == 1);
     CHECK(all.contains(QStringLiteral("workbench.action.openSettings")));
 
-    // registerCommand(ICommand)（对位 commands.ts:61）+ metadata 参数校验元数据（A3）。
+    // registerCommand(ICommand)（对位 commands.ts:61）+ metadata 参数校验元数据。
     auto metadata = std::make_shared<ICommandMetadata>();
     metadata->description = QStringLiteral("打开设置");
     ICommandArgument arg;

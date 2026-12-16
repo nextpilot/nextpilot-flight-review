@@ -13,7 +13,7 @@
 //
 // C++ 承载差异（合法例外，登记见 vscode-alignment.md）：
 //   - Promise<T> → 同步返回 T（基准 async confirm/prompt/input/info/... 返回 Promise）。
-//     模态对话框天然同步，结果语义一致（E8 豁免保留的正是这一条）。
+//     模态对话框天然同步，结果语义一致（豁免保留的正是这一条）。
 //   - Event<void> → 回调 + 撤销句柄（IDisposable），本仓统一事件承载形态。
 //   - IMarkdownString detail → QString（本仓无 Markdown 渲染，降级为纯文本；
 //     基准 dialogs.ts 亦允许 native handler 降级为纯文本）。

@@ -1,7 +1,6 @@
 # 画布 Overlay 脏标记分层契约
 
-> 依据：追平方案 #IKXD18（第1仗，!29 / !64）。本文是对"第1仗地基"的随码设计文档（Q-2），
-> 描述 `src/contrib/plotting/common/chart/fastplot` 画布的绘制分层、脏标记传播规则与性能不变量。
+> 随码设计文档，描述 `src/contrib/plotting/common/chart/fastplot` 画布的绘制分层、脏标记传播规则与性能不变量。
 > **定位声明：这是我们的 QPainter 自研分层方案，不是 PJ4 GPU retained layer 的等价物**——
 > PJ4 的分层服务它自己的渲染后端；我们只对标其"游标移动不重算稳态内容"的体验，不移植其机制。
 
@@ -40,14 +39,14 @@
 
 ## 性能不变量（测试锚点）
 
-| 不变量                         | 测试                           | 断言                                                |
-| ------------------------------ | ------------------------------ | --------------------------------------------------- |
-| 游标移动稳态层零重建           | `test_fastplot.cpp` 脏调度测试 | 20 次游标移动 `overlayCacheRebuilds` delta == 0     |
-| 稳态/视口变化正确重建          | 同上                           | 置脏后下一帧 delta == 1                             |
-| 游标移动 LOD 计数不变          | 同上（LodCache 视口键）        | 视口不变时聚合不重算                                |
-| NaN gap 断线（!64 / !74 补漏） | `test_fastplot.cpp` 6c         | 四种缺测模式像素级断线 + 无假 gap（含稀疏静默缺测） |
+| 不变量                | 测试                           | 断言                                                |
+| --------------------- | ------------------------------ | --------------------------------------------------- |
+| 游标移动稳态层零重建  | `test_fastplot.cpp` 脏调度测试 | 20 次游标移动 `overlayCacheRebuilds` delta == 0     |
+| 稳态/视口变化正确重建 | 同上                           | 置脏后下一帧 delta == 1                             |
+| 游标移动 LOD 计数不变 | 同上（LodCache 视口键）        | 视口不变时聚合不重算                                |
+| NaN gap 断线          | `test_fastplot.cpp`            | 四种缺测模式像素级断线 + 无假 gap（含稀疏静默缺测） |
 
-## 缺测判定语义（!64 / !74）
+## 缺测判定语义
 
 数据缺测有两种信号，绘制端将其判为断线（不把缺测区间连成直线）：
 
@@ -67,19 +66,13 @@
 见 [plot-backends-benchmark.md](plot-backends-benchmark.md) 的"追平优化实测"一节
 （20 曲线拖拽 fps、游标移动帧耗、稳态层重建计数，优化前后同口径对比）。
 
-## 已知的下一步优化空间（不在追平范围内）
+## 曲线层像素缓存与剩余优化空间
 
-实测表明每帧成本由 **paintCurves**（每帧重画 20 条包络，Qt raster 逐线）主导；
-稳态叠加层缓存的墙钟收益在叠加层内容轻量时不显著。若未来要继续提帧率，
-方向是给曲线层引入视口键控的像素缓存（pan 期间失效、游标移动期间命中）——
-这是第1仗分层地基上的自然延伸，不属于追平范围。已钉入
-[Plot 性能-后续 issue](https://gitee.com/nextpilot/nextpilot-advance-plotscope/issues/IKXNDM)。
-
-**已落地（IKXNDM，2026-11）**：曲线层已引入整层 QPixmap 缓存（签名 = 视口 +
-尺寸/DPR + 曲线集合 stamp + 每条曲线数据/样式版本），游标移动命中缓存跳过
-`paintCurves`，实测 ~199 ms → ~0.2 ms；LOD gap 阈值同步改为按数据版本预计算缓存。
-pan 路径因视口键控缓存天然失效、暂无收益，仍是下一步方向。实测见
-[plot-backends-benchmark.md](plot-backends-benchmark.md) 的 D 节。
+曲线层有整层 QPixmap 缓存，签名 = 视口 + 尺寸/DPR + 曲线集合 stamp + 每条曲线
+数据/样式版本。游标移动命中缓存，跳过 `paintCurves`（~199 ms → ~0.2 ms）；
+LOD gap 阈值按数据版本预计算并缓存。pan 期间视口键控缓存必然失效，
+帧成本回到逐帧重画 20 条包络（Qt raster 逐线），这是当前的性能上限。
+实测见 [plot-backends-benchmark.md](plot-backends-benchmark.md) 的 D 节。
 
 两条路径的缓存性差异（实现时遵循）：
 

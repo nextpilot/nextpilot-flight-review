@@ -13,7 +13,7 @@
 //
 // 载体差异（登记）：
 //   1. ParameterHintsWidget（悬浮签名面板 + Context.Visible/MultipleSignatures context key）
-//      parameterHintsWidget 覆层承载（E1-C2 gap 清理补录，载体差异见
+//      parameterHintsWidget 覆层承载（载体差异见
 //      parameterHintsWidget.h）；模型 onHintsChanged 语义以结果缓存 +
 //      hints() 读取面承载。
 //   2. 事件订阅面（onDidBlurEditorWidget/onDidChangeModel/... onDidType 触发字符重触发）
@@ -37,7 +37,7 @@ class ParameterHintsModel
 public:
     explicit ParameterHintsModel(scintillaeditor::ScintillaEditorWidget *editor);
 
-    // 宿主编辑器访问面（charAdded 触发字符钩子消费，E1-C2 gap 清理补录）。
+    // 宿主编辑器访问面（charAdded 触发字符钩子消费）。
     scintillaeditor::ScintillaEditorWidget *editor() const { return m_editor; }
 
     // 对位 :104 cancel(silent)：清结果；silent=false 额外 fire undefined（载体：hints 置空）。

@@ -1,4 +1,4 @@
-// [E1] 系统回收站平台函数（fileActions.h/.cpp）。
+// 系统回收站平台函数（fileActions.h/.cpp）。
 // 对位 VSCode 1.148 删除路径：fileCommands.ts deleteFile 默认 useTrash（files.enableTrash=true）。
 // Linux 走 gio trash；本机无 gio / 路径不存在时返回 false（调用方降级）。
 // 沙箱与 CI 环境差异大，断言按 trashAvailable() 分路。

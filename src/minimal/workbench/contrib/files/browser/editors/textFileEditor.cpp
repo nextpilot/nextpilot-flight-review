@@ -24,10 +24,10 @@ namespace nextpilot::plotscope::workbench::files {
 
 namespace {
 // 对位基准 TextFileEditor 的大文件上限（本仓既有取值 5 MiB，不随退役改变）：
-// 超过则正文不装载、编辑器只给提示（载入判定 提示同源，避免两处阈值漂移）。
+// 超过则正文不装载、编辑器只给提示（载入判定与提示同源，避免两处阈值漂移）。
 constexpr qint64 kMaxTextFileBytes = 5LL * 1024 * 1024;
 // 工作副本的 typeId 即本编辑器注册的 viewType（EditorContribution.cpp 的 kViewType 同源）：
-// 默认编辑器归位后即 DEFAULT_EDITOR_ASSOCIATION.id（"default"），不再用旧的 editor.scintilla / workbench.editor.text。
+// 默认编辑器的 typeId 即 DEFAULT_EDITOR_ASSOCIATION.id（"default"）。
 constexpr const char *kWorkingCopyTypeId = workbench::DEFAULT_EDITOR_ASSOCIATION.id;
 QString refKeyOf(const workbench::IResourceEditorInput &ref) { return ref.resource + QLatin1Char('\n') + ref.mime; }
 
@@ -50,7 +50,7 @@ bool isTextMime(const QString &mime)
 
 // 对位基准 TextFileWorkingCopy：一个文件一份模型（文本 + 脏态 + 保存），
 // 多组视图共享它。保存/脏态归 EditorInput（对位 VSCode editorInput.ts:249/63/72），
-// provider 只建输入 视图。Qt 以 QByteArray 承载文本（Scintilla 按字节，含内嵌 \0）。
+// provider 只建输入视图。Qt 以 QByteArray 承载文本（Scintilla 按字节，含内嵌 \0）。
 // 对位 VSCode TextFileWorkingCopy：一个文件一份模型，同时是 EditorInput（工作台页签语义）
 //   IWorkingCopy（备份/崩溃恢复语义）。两个契约共用同一份 m_text/m_dirty，不复制状态。
 class TextFileEditor::ScintillaEditorInput final : public workbench::EditorInput, public workbench::IWorkingCopy
@@ -466,7 +466,7 @@ bool TextFileEditor::saveAs(const workbench::IResourceEditorInput &ref)
         if (!input)
             continue;
         // 用 saveAs 返回的新资源身份 input 替换模型表旧条目：旧 input 的 resource() 仍是
-        // 旧路径，按新键重插旧对象会让键 身份错位、脏态回写错文件。新 input 共享同一份文本。
+        // 旧路径，按新键重插旧对象会让键身份错位、脏态回写错文件。新 input 共享同一份文本。
         auto savedAs = input->saveAs(ref);
         if (!savedAs)
             continue;

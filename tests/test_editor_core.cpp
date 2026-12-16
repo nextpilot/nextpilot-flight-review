@@ -1,4 +1,4 @@
-// Editor common/core E0 契约验收（VSCode 1.148.0 组①纯数据结构 13 文件）。
+// Editor common/core 契约验收（VSCode 1.148.0 组①纯数据结构 13 文件）。
 // doctest 驱动，只链 Qt6::Core + ps_test_main，headless 可跑。
 // 对位基准：
 //   2d/point.ts / 2d/size.ts / 2d/rect.ts

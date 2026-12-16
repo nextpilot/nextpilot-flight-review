@@ -240,7 +240,7 @@ target_include_directories(ps_workbench_browser PUBLIC
     # 注册半（BuiltinViewProviders）需要 gui/views 各面板的导出头（复审必修 2：
     # 工厂实现留在 parts/views，ps_workbench_browser 自己 include 自己的子目录，不沾装配层）。
     ${CMAKE_CURRENT_SOURCE_DIR}/../contrib/output/browser)
-# c8（契约 §11 链接关 / 验收 6）：ps_workbench_browser 的链接依赖**只许**是 libs 层
+# 链接关：ps_workbench_browser 的链接依赖**只许**是 libs 层
 # （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_workbench_theme / ps_base_browser / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
 # 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
@@ -253,7 +253,7 @@ target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug 
                                     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg)
 set_target_properties(ps_workbench_browser PROPERTIES AUTOMOC ON AUTORCC ON)
 
-# 工作台链接护栏（契约 §11 链接关 / 验收 6）：函数定义见 cmake/WorkbenchLinkGuard.cmake，
+# 工作台链接护栏：函数定义见 cmake/WorkbenchLinkGuard.cmake，
 # 罩 ps_workbench_browser 与最小工作台 plotscope-minimal。
 include(${CMAKE_SOURCE_DIR}/cmake/WorkbenchLinkGuard.cmake)
 ps_guard_shell_links(ps_workbench_browser)

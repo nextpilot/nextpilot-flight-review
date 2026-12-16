@@ -41,7 +41,7 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
     }
     CompletionModel model;
     model.set(items.items, prefix, options.snippetSortOrder);
-    // 对位 suggestModel.ts _suggestMemoryService/WordDistance 面（E1-C2 gap 清理补录）：
+    // 对位 suggestModel.ts _suggestMemoryService/WordDistance 面：
     // memory select 决定初始选中项；localityBonus 开 → wordDistance 重排。
     if (m_memory)
     {

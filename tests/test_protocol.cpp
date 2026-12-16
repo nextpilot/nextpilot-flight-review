@@ -874,7 +874,7 @@ TEST_CASE("test protocol")
         DOCTEST_INFO("v3 blocks/derived：解析进模型、回写保真、回写产物自校验通过");
     }
 
-    // --- 11c) 位序负例：rbit 也必须写 宽@偏移，且位域块内同样认 ---
+    // --- 11c) 位序负例：rbit 也必须写「宽@偏移」，且位域块内同样认 ---
     {
         auto doc = [](const QString &type, const QString &count) {
             QJsonObject seg{{QStringLiteral("name"), QStringLiteral("x")},
@@ -903,7 +903,7 @@ TEST_CASE("test protocol")
         if (!bend.isEmpty())
             fprintf(stderr, "位域块 rbit 校验失败：%s\n", bend.join(QStringLiteral("; ")).toUtf8().constData());
         CHECK(bend.isEmpty());
-        DOCTEST_INFO("位序负例：rbit 缺 宽@偏移 被拒，位域块内 bit/rbit 可混用");
+        DOCTEST_INFO("位序负例：rbit 缺「宽@偏移」被拒，位域块内 bit/rbit 可混用");
     }
 
 

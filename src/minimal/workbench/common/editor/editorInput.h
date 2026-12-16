@@ -138,7 +138,7 @@ public:
         Q_UNUSED(ref);
         return true;
     }
-    // 创建编辑器控件；工作台只拿不透明 QWidget*（只对内置扩展有效，外置扩展归 A5b）。
+    // 创建编辑器控件；工作台只拿不透明 QWidget*（只对内置扩展有效，外置扩展不承载）。
     virtual QWidget *createEditor(const IResourceEditorInput &ref, QWidget *parent) = 0;
 
     // ---- 模型 / 视图分离（对位 vscode `CustomTextEditorProvider.createEditorInput` / `createEditor`）----

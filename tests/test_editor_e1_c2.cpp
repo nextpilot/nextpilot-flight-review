@@ -1,4 +1,4 @@
-// test_editor_e1_c2.cpp —— E1-C2 批次二回归：
+// test_editor_e1_c2.cpp —— 批次回归：
 // editorState / links / linkedEditing / rename / parameterHints / quickAccess /
 // gotoSymbol / codeAction / hover / suggest。
 // 模式沿用 test_editor_e1_commands（QApplication 静态实例 + offscreen + TestEditor 基座）。
@@ -654,7 +654,7 @@ TEST_CASE("editor e1-c2: 贡献注册表完整性（对位 codeEditorContributio
     }
 }
 
-// ==================== E1-C2 gap 清理批次回归 ====================
+// ==================== 增量回归 ====================
 
 #include "editor/contrib/suggest/browser/suggestMemory.h"
 #include "editor/contrib/suggest/browser/wordDistance.h"

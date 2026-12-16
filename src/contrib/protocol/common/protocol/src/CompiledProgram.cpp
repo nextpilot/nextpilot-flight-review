@@ -663,8 +663,8 @@ static ExprPtr constCountExpr(int64_t n)
 
 // 把 segments 里"type 指向块名"的段摊平成普通段，后续编译/解码无需知道块的存在。
 //   位域块（of 非空）：先造一个读容器的占位段（不出通道），再让每个字段的位窗口相对容器起点；
-//   顺序块（of 为空）：字段按序读字节，通道名摊成 段名.字段名。
-// 常量 count=N 摊成 N 份，命名 段名[i].字段名（对应界面里的 payload[i].a）。
+//   顺序块（of 为空）：字段按序读字节，通道名摊成「段名.字段名」。
+// 常量 count=N 摊成 N 份，命名为「段名[i].字段名」（对应界面里的 payload[i].a）。
 // count:"*"（整组重复到帧尾）需要组循环，尚未接入，这里明确报错而不是静默按 1 处理。
 // 深拷贝表达式树，并把指向 from 的 Ref 换名成 to。
 // v3 的 transform 表达式里 self 指本段原始值：编译成字节码时直接换成该段自己的槽位名。
@@ -858,7 +858,7 @@ bool nextpilot::plotscope::protocol::compileProgram(const ProtocolDocument &doc,
         slot.elemSize = s.type.size;
         slot.bigEndian = s.bigEndian;
         c.slotOf[s.name] = static_cast<int32_t>(out.slotTable.size());
-        // 块内字段摊平后名字是 块名.字段名，表达式里只认裸字段名：补一条别名指到同一槽位。
+        // 块内字段摊平后名字是「块名.字段名」，表达式里只认裸字段名：补一条别名指到同一槽位。
         // 同一裸名出现多次时以最早的那个实例为准（与校验端的注册顺序一致）。
         const size_t dot = s.name.rfind('.');
         if (dot != std::string::npos)
@@ -897,11 +897,11 @@ bool nextpilot::plotscope::protocol::compileProgram(const ProtocolDocument &doc,
         cs.offset = s.offset;
         cs.identityPhys = (s.scale == 1.0 && s.offset == 0.0);
         cs.emitMode = (s.emitMode == EmitMode::Channel) ? 0 : (s.emitMode == EmitMode::Aux ? 1 : 2);
-        // 段级降级策略与文本词法参数在 bin 段同样生效（此前只在 text 编译函数里赋值）。
+        // 段级降级策略与文本词法参数的取值在 bin 段同样生效。
         cs.onMismatch = (s.onMismatch == "warn") ? 1 : (s.onMismatch == "skip" ? 2 : 0);
         cs.pattern = s.pattern;
         cs.emptyPolicy = s.emptyPolicy;
-        // repeat 同样是"仅 bin"键，此前只在 text 编译函数里编译 → bin 段 repeat 一直静默为 0。
+        // repeat 是"仅 bin"键，bin 段同样编译。
         if (!s.repeatMode.empty())
         {
             cs.repeatMode = (s.repeatMode == "eos") ? 1 : 2;

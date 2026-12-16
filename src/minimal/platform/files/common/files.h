@@ -62,8 +62,7 @@ struct IFileContent
 };
 
 // 对位基准 FileChangeType（files.ts:1007）：文件变更类型。逐字对齐基准枚举名与数值
-// （基准 const enum 无显式赋值 → UPDATED=0/ADDED=1/DELETED=2）。此前写 Changed=1/Added=2/
-// Deleted=3 混用了扩展 API vscode.FileChangeType 的取值，与所声称对位的内部 files.ts 不符，已修正。
+// （基准 const enum 无显式赋值 → UPDATED=0/ADDED=1/DELETED=2）。
 enum class FileChangeType
 {
     Updated = 0, // 基准 UPDATED
@@ -77,7 +76,7 @@ struct IFileChange
     foundation::URI resource;
     FileChangeType type = FileChangeType::Updated;
     // 对位基准 IFileChange.cId?: number（files.ts:1016）：关联 id，0 = 全局事件。
-    // 此前用 QString correlationId 且名/类型均不符，已改为 cId + 数值承载。
+    // cId 为数值承载。
     int cId = 0;
 };
 
@@ -144,7 +143,7 @@ public:
     virtual ~IFileSystemProvider() = default;
 
     // 对位基准 IFileSystemProvider.onDidChangeFile: Event<readonly IFileChange[]>（files.ts:689）。
-    // 此前为 Event<void> 空壳，改为携带真实变更集合；无 watch 能力的 provider 仍可返回空事件。
+    // 携带真实变更集合；无 watch 能力的 provider 仍可返回空事件。
     virtual foundation::Event<QVector<IFileChange>> onDidChangeFile() const
     {
         return foundation::eventNone<QVector<IFileChange>>();

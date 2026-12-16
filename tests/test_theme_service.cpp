@@ -1,4 +1,4 @@
-// A0-M6d 回归：WorkbenchThemeService 实现 IThemeService，主题状态与取色走实例；
+// 回归：WorkbenchThemeService 实现 IThemeService，主题状态与取色走实例；
 // 全局 QSS 不再生成 SARibbon/ADS 选择器。
 
 #include "workbenchThemeService.h"

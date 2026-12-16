@@ -110,7 +110,7 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         // 对位 :203-237 + moveLinesCommand：平移选区行。SCI_MOVESELECTEDLINESUP/DOWN
-        // 承载；移动后按新邻居行缩进重排（头注 2 gap 清理补录——moveLinesCommand
+        // 承载；移动后按新邻居行缩进重排（对位 moveLinesCommand
         // autoIndent 语义的基本承载：取目标位置邻行前导空白回填）。
         const int selStartLine =
             static_cast<int>(editor->send(SCI_LINEFROMPOSITION, editor->send(SCI_GETSELECTIONSTART)));

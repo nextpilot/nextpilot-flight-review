@@ -1,4 +1,4 @@
-// [E3 ⑥] inline 编辑验收（对位基准 InlineEditInputBox：行内输入、默认选中 basename、
+//  inline 编辑验收（对位基准 InlineEditInputBox：行内输入、默认选中 basename、
 // Enter 提交 / Escape 取消、输入即换图标、滚动取消）。rename / newFile / newFolder
 // 全部走树内编辑器；交互经真实 QKeyEvent 注入（走 QAbstractItemView 事件过滤链）。
 

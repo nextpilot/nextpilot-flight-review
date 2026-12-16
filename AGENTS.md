@@ -79,7 +79,7 @@
 
 ```bash
 python3 tools/ci/preflightcheck.py --stage push   # 推前：格式 / 脚本 / workflow / mypy / 重排告警
-python3 tools/ci/preflightcheck.py --stage ci    # 全量：加 构建 + ctest + tidy + arch-guard
+python3 tools/ci/preflightcheck.py --stage ci    # 全量：加构建 + ctest + tidy + arch-guard
 ```
 
 Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。

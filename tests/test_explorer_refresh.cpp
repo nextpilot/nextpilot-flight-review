@@ -1,8 +1,8 @@
-// [E2/E2-R1] refresh/collapse 命令集成验收（workbench.files.action.refreshFilesExplorer /
+//  refresh/collapse 命令集成验收（workbench.files.action.refreshFilesExplorer /
 // collapseExplorerFolders；对位 explorerView.ts:1156/1186 命令入口）。
 // 验收口径：外部新增文件后 refresh 可见、目录展开集保持、collapse 全树折叠；
 // 同时核对 files.exclude 默认表在真实树的视图层隐藏语义（.git 在模型中存在但
-// setRowHidden 不可见——E2-R1 裁决：过滤在视图层，模型层不过滤）。
+// setRowHidden 不可见—— 裁决：过滤在视图层，模型层不过滤）。
 
 #include "platform/commands/common/commands.h"
 #include "product.h"

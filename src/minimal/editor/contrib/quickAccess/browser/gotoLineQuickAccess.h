@@ -10,7 +10,7 @@
 // 载体差异（登记）：
 //   1. picker 呈现/0 基偏移切换按钮（IQuickInputButton + storageService 记忆）不承载
 //      ——useZeroBasedOffset 以构造参数承载；装配面由 workbench ':' provider 同构承载
-//      （E1-C2 gap 清理收敛，同 editorNavigationQuickAccess）。
+//      （同 editorNavigationQuickAccess）。
 //   2. ScrollType.Smooth reveal 与相对行号临切（:160-165）不承载——revealPosition 承载。
 
 #include <QString>

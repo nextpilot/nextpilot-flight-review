@@ -10,7 +10,7 @@
 // 画布拿到后发 plot.channel 意图取数，与双击走完全相同的路径。
 //
 // 视图之间仍互不 include：数据树只 encode，画布只 decode，
-// 两者唯一共享的是这张无依赖的小头文件（c6 下沉 libs/dataset，纯数据协议，无 Widgets）。
+// 两者唯一共享的是这张无依赖的小头文件（下沉 libs/dataset，纯数据协议，无 Widgets）。
 
 #include "Dataset.h"
 

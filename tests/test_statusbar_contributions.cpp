@@ -319,7 +319,7 @@ TEST_CASE("statusbar-contrib: F16 status.problems 问题计数逐字对齐并随
     MarkerService::instance().clear();
 }
 
-TEST_CASE("statusbar-contrib: W57 条目文案变长后重新排布，几何不相交")
+TEST_CASE("statusbar-contrib: 条目文案变长后重新排布，几何不相交")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
@@ -400,7 +400,7 @@ TEST_CASE("statusbar-contrib: W57 条目文案变长后重新排布，几何不�
     CHECK(allDisjoint(snapshot()));
 }
 
-TEST_CASE("statusbar-contrib: W57 连续两轮条目收缩再回填，几何不累积漂移")
+TEST_CASE("statusbar-contrib: 连续两轮条目收缩再回填，几何不累积漂移")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
@@ -479,7 +479,7 @@ TEST_CASE("statusbar-contrib: W57 连续两轮条目收缩再回填，几何不�
         CHECK(startup.at(i) == round2Grown.at(i));
 }
 
-TEST_CASE("statusbar-contrib: W57 显式隐藏的条目不在 (0,0) 占位")
+TEST_CASE("statusbar-contrib: 显式隐藏的条目不在 (0,0) 占位")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
@@ -530,7 +530,7 @@ TEST_CASE("statusbar-contrib: W57 显式隐藏的条目不在 (0,0) 占位")
     CHECK(visibleProgress);
 }
 
-TEST_CASE("statusbar-contrib: W57 条目刷新不夺走状态栏内焦点")
+TEST_CASE("statusbar-contrib: 条目刷新不夺走状态栏内焦点")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};

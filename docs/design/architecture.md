@@ -237,7 +237,6 @@ typedef struct PsParserVtable {
   默认把参数快照存进受保护 `m_params`；派生类只用 `param(key, default)` 读取
   （支持 `time.mode` 点分嵌套）。**硬约束：只读 configure 传入的值，禁止读全局**
   （SettingsStore / QSettings / 环境变量 / 固定文件路径）——否则无法单测、无法重放、多实例串味。
-  老 NMEA 解析器在构造函数里扫全局路径找模板，正是被这条约束纠正的坏味道：
   新实现默认用内置模板，换模板只能由宿主经 `database_path` 参数传入。
 - 样板：`toolbox/gnss/NmeaMessageParser`（继承 + 自述 + configure + parse）。
 
@@ -283,7 +282,7 @@ Rust 里的 typed 表集合。C++ 侧只有门面（句柄 + schema 投影 + 有
 struct RecordingTarget {
     QString formatId;    // raw / mcap / 插件自定义
     QString backendId;   // file / udp  / 插件自定义
-    QString endpoint;    // 文件路径 或 "host:port"
+    QString endpoint;    // 文件路径或 "host:port"
     bool enabled = true;
 };
 ```
@@ -384,7 +383,7 @@ GUI 点一下通道，脚本随后 query 得到同一答案。
   （带 `record=false`，避免把恢复出来的源又当新打开重复记录），对每条配方发
   `data.derive` 重算。数据本体始终在 Rust，settings 全程只有"怎么做"。
 - `data.load` 成功即增量记一条申请单；`data.workspace.save` 负责 flush 到磁盘。
-- **解析参数已端到端闭环**（P0-2）：导入对话框收集的 `options` JSON 由
+- **解析参数已端到端闭环**：导入对话框收集的 `options` JSON 由
   `data.load.pick` → `data.load` 的 `options` 参数 → `loadAndOpen` → `IngestOptions.parserOptions`
   → `IngestPipeline` 调解析器 `configure(ctx, json)` 全链路透传；工作区快照把主解析器的
   `parserOptions` 一并落盘，`data.workspace.restore` 读回并随 `data.load` 重放。
@@ -919,11 +918,8 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
   libs 里允许的静态真实对象仅限一种形态：**进程一份、无生命周期、自注册表**
   （`ParserService` 的 C ABI 表、录制格式/后端表），必须挂 `[静态纪律·合法]` 注释；
   有运行时生命周期的状态禁止放静态存储，一律由服务持有。
-- 历史遗留已清除：`IToolContribution` / 6 个 `I*Contribution` / `IToolPack` /
-  `ToolPack` 六个 add 方法 / `IndexedByKind` / `ContributionKind`（kind 字符串）全部删除。
-
-**词汇表纪律**：`Repository` 一词已消灭——会话实例容器一律 `XxxRegistry`，
-内部委托泛型表；看到类名即知"运行态实例"还是"进程级能力"。
+  **词汇表纪律**：`Repository` 一词已消灭——会话实例容器一律 `XxxRegistry`，
+  内部委托泛型表；看到类名即知"运行态实例"还是"进程级能力"。
 
 > 不设 `SinkRegistry` / `data.sink.*`（流录制会话）：自造契约一律不要。录制能力由
 > `RecordingFormatRegistry` / `RecordingBackendRegistry`（`ps_recording`）承担，录制路走
@@ -1144,7 +1140,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
   视图只认 token      ThemeService 认领 theme.* 意图
 ```
 
-**组成部分**（c6 起纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
+**组成部分**（纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
 
 | 部件                                        | 职责                                                                                                                                                | 关键约束                                                                                                                |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -1153,7 +1149,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 | `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                                                    | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
 | `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题                                                 | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
 
-**四条设计判据**（都是踩过坑或守住红线的结果）：
+**四条设计判据**：
 
 1. **三通道一起换肤，缺一不可**。只设 QSS 会漏掉自绘画布与 SARibbon 内部控件；
    必须 `Fusion style + 全局 palette + 全局 QSS` 三管齐下，再给 SARibbon 单独设
@@ -1250,7 +1246,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 不传裸指针）。两端职责严格切开：
 
 - **数据树**只 `encode`，**画布**只 `decode`——两者唯一共享的是无依赖小头 `ChannelMime.h`
-  （`libs/dataset`，c6 下沉），互不 include（星形解耦，不是网状）。
+  （`libs/dataset`），互不 include（星形解耦，不是网状）。
 - `AxesView::dropEvent` 解码合法 MIME 后**只发 `channelDropped` 信号**，不认识意图层；
   `ChannelView` 订阅后调 `setActiveChannel` → `activeChannelChanged` → `showChannel`
   → `plot.channel` 意图取数。**与双击同一条单一路径**，所以拖拽/双击/脚本三条入口
@@ -1299,7 +1295,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
 ### 6.8 图库与快捷键
 
 - **gallery 是纯数据声明**：`UiAction` 加 `galleryGroup`（组名）与 `icon`（缩略图 id，
-  值域 `plot/<kind>`，A2c 呈现侧归并后单一字段）等字符串字段，headless 可读、core 不碰
+  值域 `plot/<kind>`，呈现侧归并后单一字段）等字符串字段，headless 可读、core 不碰
   QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，工作台只按 id 查表。`RibbonPart` 按组把动作收进一个
   `SARibbonGallery`（单行模式 + IconOnly + 分组）。某个包卸载，图库项随动作一起消失。
 - **plot 类型 gallery**（`ribbon.group.home.plottype`）：12 种图型缩略图
@@ -1339,7 +1335,7 @@ UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达
 - 白名单语法：`!`、`&&`、`||`、括号；`==` `!=` `<` `<=` `>` `>=`；`in` / `not in`；
   `=~` / `not =~`。未定义键求值为假，解析失败折成恒假。
 - 三层作用域 `Shell / Panel / View`：求值从最内层 View 往外查，先命中者胜；**同名键
-  内层覆盖外层**（View 盖 Panel、Panel 盖 Shell），清空内层逐级回退（D15）。
+  内层覆盖外层**（View 盖 Panel、Panel 盖 Shell），清空内层逐级回退。
 - 同一 `when` 串启动期只解析一次，重复求值走编译缓存；上下文变化只重算结论。
 - 键名空间按域划分，模块只能写自己域内声明的键。细则见分层一节的「when 可见条件
   与三层作用域」。
@@ -1542,8 +1538,8 @@ VSCode 参考基线固定为 `microsoft/vscode` tag `1.148.0`（commit `661626d0
 | `src/minimal/editor/contrib/{folding,codelens,stickyScroll,find}/browser/`                   | L3  | `ps_editor_scintilla`                                                                                                                                                               | 编辑器贡献控制器，路径/类名/ID 逐字对位基准（`folding.ts`→FoldingController、ID `editor.contrib.folding`（folding.ts:70）；`codelensController.ts`→CodeLensContribution、ID `css.editor.codeLens`（:31）；`stickyScrollController.ts`→StickyScrollController、ID `store.contrib.stickyScrollController`（:52）+ `stickyScrollContribution.cpp` 对位 stickyScrollContribution.ts 的注册件；`findWidget.*`→FindWidget 对位 contrib/find/browser/findWidget.ts）；`stickyScrollProvider.h` 对位 stickyScrollProvider.ts 纯逻辑；2026-12-15 从 widget 拆出并接入 registerEditorContribution 注册机制（290 ctest 兜底） |
 | `src/minimal/editor/common/model/bracketPairsTextModelPart/`                                 | L3  | 编入 `ps_editor_scintilla`（header-only）                                                                                                                                           | 括号对彩色化模型层（对位 VSCode 同名目录）：`bracketPairsImpl.h`（纯计算，对位 bracketPairsImpl.ts）+ `colorizedBracketPairsDecorationProvider.h`（对位同名 :20 的配置状态与装饰产出）；Scintilla indicator 绘制留在 widget（载体差异）                                                                                                                                                                                                                                                                                                                                                                            |
 | `src/minimal/workbench/contrib/debug/browser/`                                               | L3  | `ps_editor_scintilla`                                                                                                                                                               | `breakpointEditorContribution.*`（对位 VSCode `workbench/contrib/debug/browser/breakpointEditorContribution.ts:1184`，类名 BreakpointEditorContribution）：断点/暂停行 marker、glyph margin 点击增删断点；`debug.contribution.cpp` 对位 debug.contribution.ts:111 的注册件（`BREAKPOINT_EDITOR_CONTRIBUTION_ID = 'editor.contrib.breakpoint'`，debug.ts:126）；断点状态唯一源仍是 `debug/common` 的 DebugModel；callStack/DebugEditorContribution 未立项，不注册空壳                                                                                                                                               |
-| `src/contrib/dataload/`                                                                      | L4  | `ps_contrib_dataload`                                                                                                                                                               | 普通 Workbench Contribution：进程级数据中枢 + 六个贡献（`core.data` / `core.dataset` / `core.dataTable` / `core.dataFileViewer` / `core.dataExplorer` / `core.dataLoad`）外加格式发现 `core.dataLoad.formats`——数据命令与 Ribbon、状态栏、数据表格 customEditor、`data.load` 来源画廊、数据集树 view；只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），只链产品目标，不进 minimal 闭包。老 `DataModule`/`host`/`Events`/`common/context` 死符号类已物理删除                                                                                                                                                        |
-| `src/toolbox/<领域>/`                                                                        | L4  | `ps_toolbox_common` · `ps_toolbox_autopilot` · `ps_toolbox_automotive` · `ps_toolbox_robotics` · `ps_toolbox_gnss`                                                                  | 官方内置 Extension（`common` / `autopilot` / `automotive` / `robotics` / `gnss`）；保留格式声明层（FormatParser）与 SPI 解析器，默认全量编译编入，`PS_WORKBENCH_ONLY=ON` 时跳过；旧 `Pack` 机制（依赖已删的 `PS_REGISTER_PACK`）已删除                                                                                                                                                                                                                                                                                                                                                                             |
+| `src/contrib/dataload/`                                                                      | L4  | `ps_contrib_dataload`                                                                                                                                                               | 普通 Workbench Contribution：进程级数据中枢 + 六个贡献（`core.data` / `core.dataset` / `core.dataTable` / `core.dataFileViewer` / `core.dataExplorer` / `core.dataLoad`）外加格式发现 `core.dataLoad.formats`——数据命令与 Ribbon、状态栏、数据表格 customEditor、`data.load` 来源画廊、数据集树 view；只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），只链产品目标，不进 minimal 闭包                                                                                                                                                                                                                             |
+| `src/toolbox/<领域>/`                                                                        | L4  | `ps_toolbox_common` · `ps_toolbox_autopilot` · `ps_toolbox_automotive` · `ps_toolbox_robotics` · `ps_toolbox_gnss`                                                                  | 官方内置 Extension（`common` / `autopilot` / `automotive` / `robotics` / `gnss`）；保留格式声明层（FormatParser）与 SPI 解析器，默认全量编译编入，`PS_WORKBENCH_ONLY=ON` 时跳过                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `src/plugin/<id>/`                                                                           | L4  | 规划中                                                                                                                                                                              | 第三方 Extension；运行时扫描 / 加载，数据走 C ABI，UI 走 uischema；目录尚未建立                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `src/contrib/common/{intent,uischema}/`                                                      | L1  | `ps_intent` · `ps_uischema` · `ps_uischema_widgets`                                                                                                                                 | 跨包共用的机制库；`common/registry/`（通用容器 `OrderedTable`/`StaticTable`/`EntryBase`）业务表用 Qt 容器 `QMap`/`QList`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `src/contrib/<包>/common/<机制库>/`                                                          | L1  | `ps_dataset` · `ps_context` · `ps_parser` · `ps_parser_core` · `ps_parsers_builtin` · `ps_protocol` · `fastplot` · `ps_arrow` · `ps_data_tablemodel`                                | 单包引擎（数据集 / 摄取编排 / 解析契约 / 内置解析器 / 协议 / 绘图 / 表格模型），物理寄居包内；这些机制库随所属包只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），供 data.load 摄取与表格贡献使用                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1754,12 +1750,12 @@ Windows 上两个 GUI 产物是 GUI 子系统（`WIN32_EXECUTABLE`，对位 VSCo
 | `tests/`                                      | 测试 target   | 可依赖任意层做验证；不被任何生产 target 依赖                                   |
 | `tools/`                                      | 开发/CI 脚本  | 构建、打包、preflight 门禁                                                     |
 
-**遗留与规划**：
+**现状与规划**：
 
-- `src/toolbox` 是 L4 的官方内置 Extension 层，默认全量编译（`PS_WORKBENCH_ONLY=OFF`）编入格式声明层与 SPI 解析器；`PS_WORKBENCH_ONLY=ON` 时跳过。旧装配层（`Pack` / `PS_REGISTER_PACK` / `App` / `Intent`）已删除，活跃实现按 `src/toolbox/AGENTS.md` 的契约维护。
+- `src/toolbox` 是 L4 的官方内置 Extension 层，默认全量编译（`PS_WORKBENCH_ONLY=OFF`）编入格式声明层与 SPI 解析器；`PS_WORKBENCH_ONLY=ON` 时跳过。装配按 `src/toolbox/AGENTS.md` 的契约维护。
 - `src/plugin` 是 L4 的第三方 Extension 层，目录尚未建立；建立后按 `package.json` 扫描 + 动态库加载 + C ABI/uischema 契约接入。
 
-**命名撞车的裁定**：`ps_parser`（精确名）是 L1 的协议解析契约库（`contrib/protocol/common/parser`，含 IMessageParser→uischema，工作台模式不编）；`ps_parser_core`（同目录）是其无 uischema 依赖的底座（ParserService/IByteSource/SPI），`ps_parsers_builtin`（`toolbox/common`）是内置解析器的 `PS_REGISTER_PARSER` 自注册 TU，两者均为 L1、只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），供 data.load 摄取链。`ps_parser_blf` / `ps_parser_mdf` / `ps_parser_rosbag2`（`^ps_parser_` 前缀）是遗留工具箱里的格式解析器，属业务、不属 L1，由精确名 `ps_parser_core`/`ps_parsers_builtin` 单独认领 L1 覆盖前缀规则。层守卫按这个口径归类，链接守卫也把 `^ps_parser_` 留在业务黑名单里——**链接关严于层号判定**：一个 target 即使被认领进某层，只要它在业务前缀集合里，照样不许进工作台闭包（L1 的 `ps_parser_core`/`ps_parsers_builtin` 通过 `L4_ALLOWED_INTERNAL_LINKS` 白名单对数据贡献开放）。
+**命名撞车的裁定**：`ps_parser`（精确名）是 L1 的协议解析契约库（`contrib/protocol/common/parser`，含 IMessageParser→uischema，工作台模式不编）；`ps_parser_core`（同目录）是其无 uischema 依赖的底座（ParserService/IByteSource/SPI），`ps_parsers_builtin`（`toolbox/common`）是内置解析器的 `PS_REGISTER_PARSER` 自注册 TU，两者均为 L1、只在全量模式编（`PS_WORKBENCH_ONLY=ON` 时跳过），供 data.load 摄取链。`ps_parser_blf` / `ps_parser_mdf` / `ps_parser_rosbag2`（`^ps_parser_` 前缀）是工具箱里的格式解析器，属业务、不属 L1，由精确名 `ps_parser_core`/`ps_parsers_builtin` 单独认领 L1 覆盖前缀规则。层守卫按这个口径归类，链接守卫也把 `^ps_parser_` 留在业务黑名单里——**链接关严于层号判定**：一个 target 即使被认领进某层，只要它在业务前缀集合里，照样不许进工作台闭包（L1 的 `ps_parser_core`/`ps_parsers_builtin` 通过 `L4_ALLOWED_INTERNAL_LINKS` 白名单对数据贡献开放）。
 
 ### 依赖矩阵（可依赖 = ✓，禁止 = ✗）
 
@@ -1814,8 +1810,8 @@ L1 同层依赖按库定位单向（`uischema_widgets` → `uischema`、`ps_cont
   `toolbox/common|autopilot|automotive|robotics|gnss/`（知识层，纯数据，
   CLI 也链接）+ `toolbox/<域>/gui/`（呈现层，QWidget 面板，只 GUI 链接，
   依赖方向呈现层 → 装配期 provider 注册（`installXxxViewFactories`），绝不依赖 ps_workbench_browser）。
-- **CLI 按领域分组展示**：`--list-parser` 按 通用→飞控→汽车→机器人→卫导→视频
-  的顺序分节列出驱动；`driversByDomain(domain)` / `domainName(domain)` 是
+- **CLI 按领域分组展示**：`--list-parser` 按通用 → 飞控 → 汽车 → 机器人 → 卫导 → 视频的顺序
+  分节列出驱动；`driversByDomain(domain)` / `domainName(domain)` 是
   查询契约（test_architecture 断言覆盖领域归属与中文域名）。
 
 ## 附录 B 脚本工作台与 Lua 调试器

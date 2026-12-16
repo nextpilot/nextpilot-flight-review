@@ -210,7 +210,7 @@ private:
 
 // ==================== 窗口外框取色（对位基准同文件 layout.ts:780 updateWindowBorder） ====================
 
-// 窗口 1px 外沿描边的取色判定（[B4c] 浅色主题下无边框窗口与周围白背景无边界）。
+// 窗口 1px 外沿描边的取色判定（浅色主题下无边框窗口与周围白背景无边界）。
 //
 // 基准对位 VSCode 1.148 layout.ts:795-820 的 updateWindowBorder：
 //   - fullscreen 永不画；

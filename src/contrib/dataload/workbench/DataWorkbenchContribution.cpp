@@ -278,7 +278,7 @@ void DataWorkbenchContribution::registerRibbon()
         if (item)
             m_disposables.append(std::shared_ptr<base::IDisposable>(std::move(item)));
         // 命令面板贡献：与绘图命令 registerOne 同一套机制（对位 VSCode registerAction2
-        // 的 f1=true）。此前数据命令只挂 menubar，Ctrl+Shift+P 搜不到。
+        // 的 f1=true）。命令面板可搜到数据命令。
         if (auto paletteItem = menus.appendMenuItem(workbench::MenuId::commandPalette(),
                                                     workbench::RibbonMenuItem(id, QString(), QString(), QVariant(), 0,
                                                                               owner, QString::fromUtf8(a.label),

@@ -356,7 +356,7 @@ QStringList validateBin(const QJsonObject &root)
             if (!of.isEmpty())
             {
                 // 位域块：子字段只允许 bit + 宽@偏移，且不得重叠、不得超出容器
-                // 位域块子字段：bit（lsb0）或 rbit（msb0），宽@偏移 相对容器起点
+                // 位域块子字段：bit（lsb0）或 rbit（msb0），「宽@偏移」相对容器起点
                 if (type != QLatin1String("bit") && type != QLatin1String("rbit"))
                     errs << QStringLiteral("%1 在位域块里必须是 type:bit 或 type:rbit").arg(owner);
                 const QJsonValue cv = f.value(QStringLiteral("count"));
@@ -432,7 +432,7 @@ QStringList validateBin(const QJsonObject &root)
             errs << QStringLiteral("段名重复：%1").arg(name);
         ctx.names.insert(name);
         ctx.order.insert(name, index++);
-        // 块内字段在表达式里就用裸字段名引用（带点的 块名.字段名 不是合法标识符）。
+        // 块内字段在表达式里就用裸字段名引用（带点的「块名.字段名」不是合法标识符）。
         // 注册点取"引用该块的段"的位置，这样 derived 能引用、且仍受"只能引用前序"约束。
         // 同名冲突时不覆盖：裸名解析到最早出现的那个块实例。
         {

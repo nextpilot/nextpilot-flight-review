@@ -1,4 +1,4 @@
-// [E2] 文件树键位表单测（fileActions.contribution 键位表：键 → 命令 id 映射，逐键对位基准）。
+// 文件树键位表单测（fileActions.contribution 键位表：键 → 命令 id 映射，逐键对位基准）。
 // when 谓词（root/writable/folder/trashable/cut）由 ExplorerKeyState 表达，纯函数可单测；
 // 集成段：真实文件树 QTest::keyClick 注入 → context key / 真实文件操作断言。
 

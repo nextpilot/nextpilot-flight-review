@@ -181,7 +181,7 @@ void checkEmit(const QJsonObject &seg, const QString &name, QStringList &errs)
 } // namespace
 
 // 通用段键校验——bin 与 text 两种形态同口径执行，
-// 此前这几项只在 checkTextSegment 里校验，bin 段写错类型会被静默放行。
+// bin 与 text 两种形态同口径校验。
 void checkCommonSegment(const QJsonObject &seg, const QString &name, const QMap<QString, int> &order,
                         const QSet<QString> &names, int selfIndex, bool textSeg, QStringList &errs)
 {

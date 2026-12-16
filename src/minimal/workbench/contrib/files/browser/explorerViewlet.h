@@ -76,14 +76,13 @@ void setActiveExplorerView(ExplorerViewPaneContainer *view);
 // 内置 File Explorer：QFileSystemModel + FileIconProxyModel（QIdentityProxyModel，
 // 1:1 镜像无过滤）+ QTreeView，根为工作区文件夹。
 // files.exclude 过滤在**视图层**落地（QTreeView::setRowHidden 反应式应用，
-// 决策逻辑在 files.contribution.h 纯函数）：E2 曾自研 ExplorerModel 承载过滤，
-// 评审裁决底层模型/代理自研长期技术债过高而回退；QSortFilterProxyModel 开过滤
-// 叠加 QFileSystemModel 动态填充在 Qt 6.8.3 有持久索引越界崩溃（7 探针实证），
-// identity 代理不过滤、不受影响（E1 已实证稳定）。
+// 决策逻辑在 files.contribution.h 纯函数）。底层模型/代理不自研：
+// QSortFilterProxyModel 开过滤叠加 QFileSystemModel 动态填充在 Qt 6.8.3 会持久索引
+// 越界崩溃，identity 代理不过滤、不受影响。
 // 双击文件 → 走工作台编辑器推荐链路：先 IEditorResolverService::resolveEditor，
 // 文本回退内置文本编辑器，无匹配给诊断消息。
 //
-// E3 结构补齐（issue IL2RZS，六项的容器承载）：
+// 容器结构（六项承载）：
 //   ① EmptyView：工作区根未打开/无子项时占位（"No Folder Opened" + New File/Folder
 //      按钮直呼既有命令，对位基准 emptyView.ts 的空态占位）；
 //   ② OPEN EDITORS 子视图：对接 EditorPart 组模型（数据源 EditorService::openedEditors
@@ -154,14 +153,14 @@ private:
     // 递归版：layoutChanged 后对根层 + 已展开的已加载层重应用。
     void applyExcludeHidingRecursive(const QModelIndex &proxyParent);
 
-    // ---- E3 ①：EmptyView 空态占位 ----
+    // ---- EmptyView 空态占位 ----
     // 空态判定：工作区根未打开（rootPath 空）或根无子项（模型层口径，排除行不计数）。
     // rowsInserted/modelReset/rootIndex 变化后同步占位显隐。
     void updateEmptyState();
     // EmptyView 按钮落点：以树根为聚焦资源执行 newFile/newFolder 命令。
     void runEmptyViewCommand(const QString &commandId);
 
-    // ---- E3 ②：OPEN EDITORS 子视图 ----
+    // ---- OPEN EDITORS 子视图 ----
     void buildOpenEditors();
     // 从 EditorPart 组模型刷新列表（title/dirty/active 对位基准 OpenEditorsView）。
     void refreshOpenEditors();
@@ -170,20 +169,20 @@ private:
     void activateOpenEditor(int row);
     void closeOpenEditor(int row);
 
-    // ---- E3 ⑤：多选 ----
+    // ---- 多选 ----
     // 选中集（第 0 列，源路径；对位基准 getMultiSelectedResources：无多选时 = 焦点项）。
     QStringList selectedPaths() const;
     // 把选中集写入 context keys（explorerResourceMultiSelection；单选时保持既有单键语义）。
     void setSelectionContextKeys() const;
 
-    // ---- E3 ⑤：拖拽 ----
+    // ---- 拖拽 ----
     // drop 落点（树视图 dropEvent 转译后的统一入口）：目标判定（explorerDropTarget.h
     // 纯函数 findValidDropTarget 对位基准 findValidPasteFileTarget）→ handleDrop。
     bool handleDropAt(const QStringList &paths, const QString &targetPath, bool copy, bool fromExternal);
     // 确认 + 执行（树内拖=移动、Ctrl 拖=复制、外部拖入=导入；增量命名与 paste 同口径）。
     bool handleDrop(const QStringList &paths, const QString &targetDir, bool copy, bool fromExternal);
 
-    // ---- E3 ⑥：inline 编辑状态 ----
+    // ---- inline 编辑状态 ----
     enum class InlineMode
     {
         None,
@@ -195,7 +194,7 @@ private:
     void finishInlineEdit(const QString &text); // Enter 提交（rename/create 的统一落点）
     void cancelInlineEdit();                    // Escape/滚动/失焦取消
 
-    // ---- E3 ③：explorer.* 配置读回 ----
+    // ---- explorer.* 配置读回 ----
     bool settingBool(const QString &key, bool fallback) const;
     QString settingString(const QString &key, const QString &fallback) const;
     int settingInt(const QString &key, int fallback) const;
@@ -210,11 +209,11 @@ private:
     QBoxLayout *m_layout = nullptr;
     std::function<bool(QKeyEvent *)> m_keyDispatcher;
 
-    // E3 ①：树与空态占位共居的堆叠层（page0=树，page1=EmptyView）。
+    // 树与空态占位共居的堆叠层（page0=树，page1=EmptyView）。
     QStackedLayout *m_stack = nullptr;
     QWidget *m_emptyView = nullptr;
 
-    // E3 ②：OPEN EDITORS 子视图（标题条 + 列表；默认隐藏）。
+    // OPEN EDITORS 子视图（标题条 + 列表；默认隐藏）。
     QWidget *m_openEditorsPane = nullptr;
     QListWidget *m_openEditorsList = nullptr;
     // 已订阅 onDidModelChange 的组模型（refreshOpenEditors 懒补订，防重复订阅）。
@@ -231,15 +230,15 @@ private:
     };
     QList<OpenEditorRow> m_openEditorRows;
 
-    // E3 ⑥：inline 编辑态。
+    // inline 编辑态。
     InlineMode m_inlineMode = InlineMode::None;
     QModelIndex m_inlineIndex; // rename：目标行；create：父目录行
     QString m_inlineParent;    // create 的父目录
     QStyledItemDelegate *m_delegate = nullptr;
 
-    // E3 ③：配置订阅句柄（dispose 撤销；explorer.* 变化时重应用显隐/列表）。
+    // 配置订阅句柄（dispose 撤销；explorer.* 变化时重应用显隐/列表）。
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_configSubscription;
-    // E3 ②：组模型变化订阅句柄（OPEN EDITORS 列表同步；析构撤销）。
+    // 组模型变化订阅句柄（OPEN EDITORS 列表同步；析构撤销）。
     std::vector<std::unique_ptr<nextpilot::plotscope::base::IDisposable>> m_groupModelSubscriptions;
 };
 

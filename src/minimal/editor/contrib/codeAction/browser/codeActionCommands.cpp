@@ -217,7 +217,7 @@ public:
 namespace {
 
 // 对位 codeActionModel.ts :120 CodeActionModel + lightBulbWidget 装配
-// （'editor.contrib.quickFixEditor' 类贡献面，E1-C2 gap 清理补录）：
+// （'editor.contrib.quickFixEditor' 类贡献面）：
 // 光标漂移 → 当行 quickfix 探测 → 灯泡呈现；灯泡点击 → QMenu 快速修复面
 // （载体差异 2：quick pick UI 收敛为 QMenu）。
 class QuickFixLightBulbContribution final : public QObject, public IEditorContribution

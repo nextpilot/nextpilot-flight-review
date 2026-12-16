@@ -11,7 +11,7 @@
 //
 // 载体差异（登记）：
 //   1. RenameWidget（renameWidget.ts 悬浮输入框 + CONTEXT_RENAME_INPUT_VISIBLE）不承载
-//      ——renameWidget.{h,cpp} 覆层承载（E1-C2 gap 清理补录，载体差异见 renameWidget.h）；
+//      ——renameWidget.{h,cpp} 覆层承载（载体差异见 renameWidget.h）；
 //      控制器暴露 trigger/accept(newName)/
 //      cancel 编程面，accept 直接以给定名执行（对位 :380 accept(newName) 路径）。
 //   2. RenameCommand 三命令的 precondition CONTEXT_RENAME_INPUT_VISIBLE → 控制器
@@ -63,7 +63,7 @@ private:
     Range m_prepareRange;
     int m_positionLine1 = 0;
     int m_positionColumn1 = 0;
-    RenameWidget *m_widget = nullptr; // 输入框呈现面（E1-C2 gap 清理补录）
+    RenameWidget *m_widget = nullptr; // 输入框呈现面
 };
 
 } // namespace nextpilot::plotscope::editor

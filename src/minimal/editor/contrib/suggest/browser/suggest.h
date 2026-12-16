@@ -13,7 +13,7 @@
 //      不承载（同步 provider 契约，登记 gap）。
 //   2. StopWatch duration 记账与 telemetry 面不承载（载体 gap）。
 //   3. suggestInlineCompletions.ts → 同目录 suggestInlineCompletions.{h,cpp} 独立承载
-//      （E1-C2 gap 清理补录，InlineCompletionsProvider 契约见 languageProviders.h）。
+//      （InlineCompletionsProvider 契约见 languageProviders.h）。
 
 #include <QList>
 #include <QString>

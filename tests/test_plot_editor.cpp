@@ -162,7 +162,7 @@ TEST_CASE("test plot editor")
         CHECK(widget.currentSampleCount() == 5); // 真实通道 5 点而非 demo 64 点
     }
 
-    // 多通道（[W49]）：canvas 声明两条通道 = 两条曲线，不再只画第一条；
+    // 多通道：canvas 声明两条通道 = 两条曲线，不再只画第一条；
     // 且未落盘文档可由 loadDocument 注入（新建 untitled 绘图走这条路，无磁盘内容可读）。
     {
         QJsonObject canvas;
@@ -489,7 +489,7 @@ TEST_CASE("test plot editor")
         auto *plotWidget = dynamic_cast<PlotEditorWidget *>(opened);
         CHECK(plotWidget != nullptr);
 
-        // H2/IL22V0：openedEditors() 读回当前页签（对位基准 getEditors），是
+        // openedEditors() 读回当前页签（对位基准 getEditors），是
         // saveState 写 workspace 存储 editorpart.state 的数据源。刚开的绘图页须在列。
         {
             const auto openedList = workbench.editorService()->openedEditors();
@@ -523,9 +523,9 @@ TEST_CASE("test plot editor")
         CHECK(plotWidget->abEnabled());
         execPlot(QStringLiteral("plot.ab.toggle"));
         CHECK(!plotWidget->abEnabled());
-        // O1/IL22V1：状态栏 flash 必须在命令 handler 里发出，使命令面板（无参 executeById）
-        // 与 Ribbon 按钮两条路径共用同一反馈。曾一度只在按钮层 flash，命令面板执行静默。
-        // 这里走 execPlot（命令面板等价路径），捕获 statusFlashed 断言反馈确实到达状态栏。
+        // 状态栏 flash 在命令 handler 里发出，命令面板（无参 executeById）与 Ribbon 按钮
+        // 两条路径共用同一反馈。这里走 execPlot（命令面板等价路径），捕获 statusFlashed
+        // 断言反馈到达状态栏。
         QStringList flashed;
         QObject::connect(&workbench.statusbarService(),
                          &nextpilot::plotscope::statusbar::StatusbarService::statusFlashed,
@@ -704,7 +704,7 @@ TEST_CASE("test plot editor")
         delete datasetService;
     }
 
-    // [W49] 数据集 → 绘图：数据侧把 origin+channels 交给绘图侧后，绘图侧经
+    //  数据集 → 绘图：数据侧把 origin+channels 交给绘图侧后，绘图侧经
     // setInitialDocument 装载未落盘文档（untitled:），多通道各成一条曲线。
     {
         using namespace nextpilot::plotscope;

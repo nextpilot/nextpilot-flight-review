@@ -1,4 +1,4 @@
-// W53 组2-I：设置命令族契约验收（对位 VSCode preferences.contribution.ts:260-406）。
+// 设置命令族契约验收（对位 VSCode preferences.contribution.ts:260-406）。
 // 纯逻辑 header-only，headless 可跑。
 #include "workbench/contrib/preferences/browser/preferences.contribution.h"
 

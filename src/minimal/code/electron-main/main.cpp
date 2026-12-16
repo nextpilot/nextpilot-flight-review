@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
 
     // SARibbonBar 以静态库形式链接，AUTORCC 生成的资源初始化符号不会被链接器自动保留：
     // 不显式初始化时 `:/SARibbon/image/resource/*` 全部缺失，图库的上/下/更多按钮图标为空、
-    // 按钮画不出来（[W28b]）。资源必须在任何 QIcon 取值前就位，故紧跟 QApplication 初始化
+    // 按钮画不出来。资源必须在任何 QIcon 取值前就位，故紧跟 QApplication 初始化
     // （对位 VSCode 入口里的 Q_INIT_RESOURCE 用法）。
     Q_INIT_RESOURCE(SARibbonResource);
 

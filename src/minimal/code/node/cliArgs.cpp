@@ -140,8 +140,8 @@ CliArgs parseCliArgs(const QStringList &arguments)
     QString errorMessage;
     reporter.onUnknownOption = [&](const QString &id) {
         // 本地扩展 flag 与贡献命令不是基准选项，从未知选项里排除。
-        // --shot / --driver-* 为 E2 files 提交引入的产品本地命令，未登记进 OPTIONS 表，
-        // 必须在此排除，否则会被 parseArgs 的未知选项上报误判（对位 issue IL2SDB 迁移约束）。
+        // --shot / --driver-* 是产品本地命令，未登记进 OPTIONS 表，
+        // 必须在此排除，否则会被 parseArgs 的未知选项上报误判（迁移约束）。
         // --enable-smoke-test-driver 已登记进 OPTIONS 表，本不会触发，列入仅为防御性冗余。
         static const QStringList localFlags = {QStringLiteral("contributions"),
                                                QStringLiteral("smoke"),
@@ -195,8 +195,7 @@ void printCliHelp(QTextStream &out)
                                                environment::argv::options());
 
     // 本产品本地扩展命令（VSCode 基准无对应物，追加在基准 help 之后，不污染对位部分）。
-    // rebase 到 E2 files 提交后，并入该提交新增的 --shot / --driver-* 截图与驱动命令，
-    // 保证 headless help 不漏本地命令。
+    // --shot / --driver-* 截图与驱动命令一并列入，保证 headless help 不漏本地命令。
     out << "\n\n本地扩展命令（本产品，VSCode 基准无对应物）:\n"
         << "  --list-extensions          列出扩展（本地别名 --extensions）\n"
         << "  -s, --status               进程与环境诊断（Version/OS/Memory/Process，对位 VSCode --status）\n"

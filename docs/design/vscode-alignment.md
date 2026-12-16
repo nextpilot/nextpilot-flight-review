@@ -100,7 +100,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 #include "base/common/lifecycle.h"
 ```
 
-不要再加 `base/common/include/` 容器目录，也不要给 `base/common` 第二套 `-I`：同一字符串在两个根下会解析到不同文件，编译期可能静默选错（已踩过一次）。
+不要再加 `base/common/include/` 容器目录，也不要给 `base/common` 第二套 `-I`：同一字符串在两个根下会解析到不同文件，编译期可能静默选错。
 
 ## 3. 无 VSCode 对位（仓内类型，注释里必须标注“无 VSCode 对位”）
 
@@ -193,7 +193,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 
 快速访问面板 `CommandPalette` 拆成两段，对位 VSCode Quick Access 的 provider + 打分模型：
 
-1. **前缀 provider 分派**（`platform/quickinput/common/quickAccess.h` 的 `IQuickAccessProvider`）：同一面板按输入首字符分派数据源——`""` 默认、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`）、`"@"` 符号（`buildSymbolItems`）、`"%"` 文件搜索（`buildFileItems`，保留为兼容别名）。后三者里的跳转类动作调 `ICodeEditor::revealPosition(line, column)`（老 `AbstractTextEditor::revealLineInCenter` 随手写编辑器退役已删），文件项复用 file-explorer 的 `editorService` 打开链。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
+1. **前缀 provider 分派**（`platform/quickinput/common/quickAccess.h` 的 `IQuickAccessProvider`）：同一面板按输入首字符分派数据源——`""` 默认、`">"` 命令（`buildCommandItems`）、`":"` 行号（`buildLineItems`）、`"@"` 符号（`buildSymbolItems`）、`"%"` 文件搜索（`buildFileItems`，保留为兼容别名）。后三者里的跳转类动作调 `ICodeEditor::revealPosition(line, column)`，文件项复用 file-explorer 的 `editorService` 打开链。对位 VSCode `IQuickAccessProvider` 的 prefix / placeholder / provide。Ctrl+Shift+P 预填 `>`、Ctrl+P 走默认；删掉前缀回退默认，Esc 关闭并归还焦点。
    - **Ctrl+P = Go to File**：基准 `workbench.action.quickOpen` 的 title 是 "Go to File..."，空前缀即按文件名搜工作区文件。空前缀 default provider 合并 `buildQuickItems()` + `buildFileItems(query)`，统一交 `scoreFuzzy` 排序：空输入列出已打开的编辑器/面板，输入文件名即命中工作区文件；`%` 为兼容别名，命令 title 为"转到文件"。实机证据见 `screenshots/vscode-vs-plotscope/02 vs 04/05`。
 2. **模糊打分 + 排序**（`base/common/fuzzyScorer.h/.cpp`）：`scoreFuzzy(target, query, queryLower, allowNonContiguousMatches)` 一维扫描，连续命中/词边界/camelCase/首字符命中加分、gap 惩罚，不匹配返回 -1（签名与参数顺序对位基准 `fuzzyScorer.ts:25`）。输出参数 `QList<int> *outPositions`，命中时填升序匹配位置，对位基准 `FuzzyScore=[score, positions]`（`fuzzyScorer.ts:16,155`），默认 nullptr 兼容只消费分数的调用。标题拼接串与命令 id 各打一次取高值。排序为「分数降序 → 同分看 MRU → 保持原序」，灰显项（`reason` 非空，含 `when` 不满足/`disabledReason`）仍展示但统一置后、回车不执行。
 

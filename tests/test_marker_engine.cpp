@@ -1,4 +1,4 @@
-// MarkerEngine golden 验收：。
+// MarkerEngine golden 验收。
 // 时间单位改为秒（NG 全局契约；PJ4 用纳秒）。覆盖：spike 点/region+band/快捷方式/
 // when 条件 DSL(above/below/between/outside/changes)/backgroundColor/event/verticalLine/
 // 编译错/看门狗/输出上限/JSON 往返。

@@ -1,6 +1,6 @@
 #pragma once
 
-// 录制录制路管理（sink 层）：进程级持有所有录制路，每路 = 格式 × 后端 的一个 Recorder。
+// 录制录制路管理（sink 层）：进程级持有所有录制路，每路 = 格式 × 后端的一个 Recorder。
 //
 // 架构定位（对齐 PlotScope 数据流 source → parse → dataset → sink）：
 //   sink 是数据流的出口——把已解析数据或原始字节送到文件/UDP 等目的地。

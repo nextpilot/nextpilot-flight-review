@@ -2,7 +2,7 @@
 // "后缀→语言"的所有权；编辑器归属则相反：产品里 Scintilla 是唯一的文本编辑器，
 // minimal 的内置文本编辑器只在没有 Default 编辑器时兜底（裸壳装配）。
 //
-// 断言名即验收项名，与 issue ⑦ 一一对应：
+// 断言名即验收项名：
 //   languages.pythonHasExtensions / language.byExtension / language.associationOverride /
 //   scintilla.defaultEditor / textEditor.yieldsToDefaultEditor / textEditor.notCustomEditor
 #include "workbench/contrib/files/browser/files.contribution.h"
@@ -328,8 +328,7 @@ TEST_CASE("textEditor.notCustomEditor")
 }
 
 // ---------------------------------------------------------------------------
-// W51 issue IL2FYT：默认编辑器归位 'default' + 五档优先级 1:1 对位 VSCode 1.148.0。
-// 断言名即 issue ⑦ 验收项。
+// 默认编辑器归位 'default' + 五档优先级 1:1 对位 VSCode 1.148.0。
 // ---------------------------------------------------------------------------
 
 TEST_CASE("editorPriority.rankVscodeAlignment")

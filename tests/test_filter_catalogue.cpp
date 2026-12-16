@@ -1,4 +1,4 @@
-// 内置过滤器库 golden 验收：。
+// 内置过滤器库 golden 验收。
 // 12 个 bundled 过滤器从内嵌 Luau 源加载，逐个断言行为（抑制/显式时间/时间重基/PJ3 pad-with-current）。
 #include "FilterCatalogue.h"
 

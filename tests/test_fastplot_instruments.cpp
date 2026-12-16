@@ -266,8 +266,7 @@ TEST_CASE("test fastplot instruments")
         traj.setTracks(&xD, &yD, &zD, QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("z"));
 
         QVector<nextpilot::plotscope::fastplot::ArrayData> holders;
-        // 必须先 reserve：曲线只持指针，QVector 扩容会把 ArrayData 搬走，
-        // 之前取到的指针立刻变成野指针（这里踩过一次，直接 segfault）。
+        // 必须先 reserve：曲线只持指针，QVector 扩容会把 ArrayData 搬走，指针会变野。
         holders.reserve(4);
         QVector<const nextpilot::plotscope::fastplot::IPlotData *> series;
         QVector<QColor> colors;

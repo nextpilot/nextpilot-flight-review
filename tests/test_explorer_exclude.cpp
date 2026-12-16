@@ -1,4 +1,4 @@
-// [E2] files.exclude 默认排除表纯函数单测（files.contribution.h）。
+// files.exclude 默认排除表纯函数单测（files.contribution.h）。
 // 对位 VSCode 1.148.0 files.contribution.ts 默认表 + explorerViewer.ts FileFilter 的
 // "无路径分隔符 glob 匹配 basename" 口径。关键回归：**/.git 不得误伤 .gitignore/.gitconfig。
 
@@ -50,7 +50,7 @@ TEST_CASE("files.contribution: wildcard 匹配口径")
     CHECK(matchesExcludePattern(QStringLiteral("**/*.log"), QStringLiteral("x.y.log")));
     CHECK(!matchesExcludePattern(QStringLiteral("**/*.log"), QStringLiteral("a.txt")));
     CHECK(!matchesExcludePattern(QStringLiteral("**/.git"), QStringLiteral(".gitmodules")));
-    // 非 "**/<name>" 形态（带路径分隔符 / 反排除）E2 不支持，返回 false。
+    // 非 "**/<name>" 形态（带路径分隔符 / 反排除），返回 false。
     CHECK(!matchesExcludePattern(QStringLiteral("a/.git"), QStringLiteral(".git")));
     CHECK(!matchesExcludePattern(QStringLiteral("!**/.git"), QStringLiteral(".git")));
 }

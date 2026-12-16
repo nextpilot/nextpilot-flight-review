@@ -21,7 +21,7 @@ IExtensionDescription ReportModule::description()
     d.version = QStringLiteral("1.0");
     d.isBuiltin = true;
     d.activationEvents = {QStringLiteral("onStartupFinished")};
-    // A8b-M2：声明式数据（单一通道）。「报告」页 = "导出"组：一键导出 PDF。
+    // 声明式数据（单一通道）。「报告」页 = "导出"组：一键导出 PDF。
     IExtensionContributions c;
     c.ribbonPages.append(RibbonPageDescriptor{QStringLiteral("ribbon.page.report"), QStringLiteral("报告"), 7});
     c.ribbonGroups.append(RibbonGroupDescriptor{QStringLiteral("ribbon.group.report.export"), QStringLiteral("导出"),

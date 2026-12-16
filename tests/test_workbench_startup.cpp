@@ -63,7 +63,7 @@ TEST_CASE("test workbench startup")
     CHECK(window->viewsService() != nullptr);
     CHECK(window->editorService() != nullptr);
     CHECK(window->viewProviderService()->provider(QStringLiteral("workbench.panel.output")) != nullptr);
-    // W53-G：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
+    // ：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
     CHECK(nextpilot::plotscope::workbench::EditorPaneRegistry::instance().hasEditorPane(
         QStringLiteral("workbench.editor.settings2")));
     CHECK(window->editorResolver()->providerFor(QStringLiteral("workbench.editor.settings2")) == nullptr);
@@ -174,8 +174,7 @@ TEST_CASE("test workbench startup")
         CHECK(!mixed);
 
         // 编辑页（对位基准 MenuId.MenubarEditMenu）：6 条标准编辑命令须挂到可见 ribbon 页。
-        // 这些命令的 handler 在 FileActionsContribution 注册，此前仅在 editorContext 右键菜单，
-        // 现补到编辑页；断言命令 id 与组归属，防止挂到错误页面成为死按钮。
+        // 这些命令的 handler 在 FileActionsContribution 注册，挂到编辑页；断言命令 id 与组归属，防止挂到错误页面成为死按钮。
         const auto editItems =
             menus->getMenuItems(nextpilot::plotscope::workbench::MenuId::menubar(QStringLiteral("ribbon.page.edit")));
         const struct

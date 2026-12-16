@@ -35,7 +35,7 @@ inline int fuzzyScoreLite(const QString &target, const QString &query)
 }
 
 // 带命中位置变体（对位基准 scoreFuzzy FuzzyScore.positions 输出面——completionModel
-// highlight 渲染消费，E1-C2 gap 清理补录）。命中字符的下标序列（升序）。
+// highlight 渲染消费）。命中字符的下标序列（升序）。
 inline QList<int> fuzzyScorePositions(const QString &target, const QString &query)
 {
     QList<int> positions;

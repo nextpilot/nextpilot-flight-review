@@ -242,7 +242,7 @@ TEST_CASE("test workbench extensions")
     for (const auto &editor : window->editorResolver()->customEditorsOf(QStringLiteral("core.settings")))
         settingsOwnerHasView |= editor.viewType == settings::SettingsEditor2::viewType();
     CHECK(settingsOwnerHasView);
-    // W53-G：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
+    // ：settings2 迁到 EditorPane 注册面，不再在 CustomTextEditorProvider 表。
     CHECK(nextpilot::plotscope::workbench::EditorPaneRegistry::instance().hasEditorPane(
         settings::SettingsEditor2::viewType()));
     CHECK(window->editorResolver()->providerFor(settings::SettingsEditor2::viewType()) == nullptr);
@@ -309,7 +309,7 @@ TEST_CASE("test workbench extensions")
                                       [](const instantiation::ServicesAccessor &) { return new PhaseProbe(); }));
     auto menuRegistry = &nextpilot::plotscope::workbench::menuRegistry();
     CHECK(menuRegistry != nullptr);
-    // E2 起 view/title 有内置标题条条目（explorer 标题条，fileActions.contribution 注册），
+    //  view/title 有内置标题条条目（explorer 标题条，fileActions.contribution 注册），
     // 扩展断言按 owner 过滤，不假设内置条目数量。
     const auto menuItems = menuRegistry->getMenuItems(QStringLiteral("view/title"));
     const auto ownedByExt = [&](const auto &m) { return m.owner == viewDesc.identifier; };
@@ -453,7 +453,7 @@ TEST_CASE("test workbench extensions")
     CHECK(configSpecs->configurations().size() == configCount - 1);
 
     // 未激活扩展同样在登记时挂载声明；卸载必须无条件回收，不能走激活态 early-return。
-    // E2 起 view/title 有内置条目：用动态基线断言登记/回收的增量。
+    //  view/title 有内置条目：用动态基线断言登记/回收的增量。
     const int viewTitleBase = menuRegistry->getMenuItems(QStringLiteral("view/title")).size();
     IExtensionDescription unactivatedDesc;
     unactivatedDesc.identifier = QStringLiteral("test.unactivated");
