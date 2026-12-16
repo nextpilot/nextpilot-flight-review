@@ -76,17 +76,21 @@ inline QString configurationTargetToString(ConfigurationTarget target)
     return {};
 }
 
-// 对位基准 configuration.ts:65-83 IConfigurationChange / IConfigurationChangeEvent。
-// C++ 承载：ReadonlySet<string> → QStringList，affectsConfiguration 按点号前缀判定。
-struct ConfigurationChange
+// 对位基准 configuration.ts:64 IConfigurationChange：变更的键与按 language override 分组。
+// C++ 承载：ReadonlySet<string> → QStringList；overrides 的 [string,string[]] → QMap<QString,QStringList>。
+struct IConfigurationChange
 {
     QStringList keys;
+    QMap<QString, QStringList> overrides;
 };
 
-struct ConfigurationChangeEvent
+// 对位基准 configuration.ts:69 IConfigurationChangeEvent：source + affectedKeys + change。
+// C++ 承载：ReadonlySet<string> → QStringList，affectsConfiguration 按点号前缀判定。
+struct IConfigurationChangeEvent
 {
     ConfigurationTarget source = ConfigurationTarget::User;
-    ConfigurationChange change;
+    QStringList affectedKeys;
+    IConfigurationChange change;
 
     bool affectsConfiguration(const QString &section) const
     {
@@ -97,30 +101,32 @@ struct ConfigurationChangeEvent
     }
 };
 
-// 单层来源（inspect 用）：value 为 Undefined 表示该层未显式设置。
-// 对位基准 configuration.ts:78 IInspectValue<T>（value 为 T，C++ 以 QJsonValue 承载）。
-struct ConfigurationLayer
+// 对位基准 configuration.ts:78 IInspectValue<T>：单层来源的 value/override/overrides。
+// C++ 承载：T 以 QJsonValue 具化；value===undefined 判未设置 → 显式 set 标志（语言差异）。
+template <typename T = QJsonValue> struct IInspectValue
 {
-    QJsonValue value;
+    T value;
     bool set = false; // C++ 承载：基准以 value===undefined 判未设置，此处显式标志（语言差异）。
 };
 
-// 对位基准 configuration.ts:84-108 IConfigurationValue<T>。
-// 键的全景视图：每层来源 + 声明默认值 + 合并结果（value）+ 声明者。
+// 对位基准 configuration.ts:84 IConfigurationValue<T>：键的全景视图（各层来源 + 合并结果）。
 // 基准多层字段在本仓按物理存储收敛为 3 层（user/workspace/document）；7 值 ConfigurationScope
 // 经 storageLayerFor 映射到这三层。declared/declaredOwner/scope 为设置页诊断附加（功能裁剪登记）。
-struct ConfigurationInspect
+template <typename T = QJsonValue> struct IConfigurationValue
 {
     QString key;
     bool declared = false;        // 是否仍在某 owner 的 configuration 声明中
     QString declaredOwner;        // 声明者（未声明为空串）
     QString scope;                // 声明的 VSCode ConfigurationScope（决定哪些层参与合并）
-    ConfigurationLayer user;      // ConfigurationTarget::User / Application
-    ConfigurationLayer workspace; // ConfigurationTarget::Workspace
-    ConfigurationLayer document;  // ConfigurationTarget::WorkspaceFolder
-    QJsonValue defaultValue;      // 声明默认值（未声明 = Undefined）
-    QJsonValue value;             // 对位基准 IConfigurationValue.value（合并结果）
+    IInspectValue<T> user;        // ConfigurationTarget::User / Application
+    IInspectValue<T> workspace;   // ConfigurationTarget::Workspace
+    IInspectValue<T> document;    // ConfigurationTarget::WorkspaceFolder
+    T defaultValue;               // 声明默认值（未声明 = Undefined）
+    T value;                      // 对位基准 IConfigurationValue.value（合并结果）
 };
+
+// QJsonValue 具化便利名（对位 std::string = basic_string<char>：模板具化简写，非等效承载者）。
+using ConfigInspect = IConfigurationValue<QJsonValue>;
 
 // === 对位基准 configuration.ts 的数据契约（一比一补齐，部分当前无使用者，供后续消费）===
 
@@ -229,7 +235,7 @@ public:
     // 对位基准 onDidChangeConfiguration: Event<IConfigurationChangeEvent>。
     // C++ 承载：回调 + IDisposable 句柄（语言差异，同 iconRegistry.onDidChange）。
     virtual std::unique_ptr<base::IDisposable>
-    onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener) = 0;
+    onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener) = 0;
 
     // 对位基准 getValue<T>()：合并读 document ← workspace ← user ← 声明默认值。
     virtual QJsonValue getValue(const QString &section) const = 0;
@@ -242,7 +248,7 @@ public:
     virtual void updateValue(const QString &key, const QJsonValue &value, ConfigurationTarget target) = 0;
 
     // 对位基准 inspect<T>(key)：每层来源全景（设置页"哪层覆盖了谁"的数据源）。
-    virtual ConfigurationInspect inspect(const QString &key) const = 0;
+    virtual IConfigurationValue<QJsonValue> inspect(const QString &key) const = 0;
 
     // 对位基准 reloadConfiguration(target?)：从磁盘重载。
     virtual void reloadConfiguration(ConfigurationTarget target = ConfigurationTarget::User) = 0;

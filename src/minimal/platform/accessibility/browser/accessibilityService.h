@@ -13,7 +13,7 @@
 #include "platform/accessibility/common/accessibility.h"
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"
-// onConfigChanged 的参数类型 ConfigurationChangeEvent 与 IConfigurationService 都需要完整定义。
+// onConfigChanged 的参数类型 IConfigurationChangeEvent 与 IConfigurationService 都需要完整定义。
 // 注意本仓配置契约虽落在 platform/configuration 头，类型却在 workbench 命名空间。
 #include "platform/configuration/common/configuration.h"
 
@@ -22,9 +22,9 @@
 
 namespace nextpilot::plotscope::accessibility {
 
-// 本仓 IConfigurationService / ConfigurationChangeEvent 归属 workbench 命名空间。
+// 本仓 IConfigurationService / IConfigurationChangeEvent 归属 workbench 命名空间。
 using ConfigService = ::nextpilot::plotscope::workbench::IConfigurationService;
-using ConfigChangeEvent = ::nextpilot::plotscope::workbench::ConfigurationChangeEvent;
+using ConfigChangeEvent = ::nextpilot::plotscope::workbench::IConfigurationChangeEvent;
 
 class AccessibilityService final : public IAccessibilityService, public base::IDisposable
 {

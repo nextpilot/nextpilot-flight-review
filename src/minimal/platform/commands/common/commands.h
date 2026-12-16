@@ -117,6 +117,21 @@ public:
     virtual QVariant executeCommand(const QString &id, const QVariantMap &args) = 0;
 };
 
+// 对位基准 commands.ts:58 ICommandRegistry（命令登记接口）。
+// CommandsRegistry 是它的具体实现，显式继承使基准接口在公共面有具名承载者。
+class ICommandRegistry
+{
+public:
+    virtual ~ICommandRegistry() = default;
+    using CommandListener = std::function<void(const QString &commandId)>;
+    virtual std::unique_ptr<base::IDisposable> onDidRegisterCommand(CommandListener listener) = 0;
+    virtual std::unique_ptr<base::IDisposable> registerCommand(const QString &id, CommandHandler handler) = 0;
+    virtual std::unique_ptr<base::IDisposable> registerCommand(const ICommand &command) = 0;
+    virtual std::unique_ptr<base::IDisposable> registerCommandAlias(const QString &oldId, const QString &newId) = 0;
+    virtual std::optional<ICommand> getCommand(const QString &id) const = 0;
+    virtual ICommandsMap getCommands() const = 0;
+};
+
 } // namespace nextpilot::plotscope::commands
 
 // workbench 侧命令面别名（对位 VSCode commands.ts 的 ICommandService：
@@ -165,31 +180,31 @@ struct CommandPresentation
 // 对位基准 `ICommandRegistry`（commands.ts:58-65）+ `CommandsRegistry`（commands.ts:67-147）。
 // 内部用 QHash<id, QList<Entry>> 承载基准 LinkedList<ICommand>：registerCommand 用 prepend
 // （对位 unshift = 后注册优先），dispose 只移除本次注册的那一条（对位 removeFn），空链表删 key。
-class CommandsRegistry
+class CommandsRegistry : public ICommandRegistry
 {
 public:
     // 对位基准 `onDidRegisterCommand: Event<string>`（commands.ts:59,71-72）。
     // 注册命令时 fire(id)。返回 IDisposable，dispose 撤销该监听。
     using CommandListener = std::function<void(const QString &commandId)>;
-    std::unique_ptr<base::IDisposable> onDidRegisterCommand(CommandListener listener);
+    std::unique_ptr<base::IDisposable> onDidRegisterCommand(CommandListener listener) override;
 
     // 对位基准 `registerCommand(id, handler): IDisposable`（commands.ts:60）。
     // 便捷形态：handler 无 accessor，注册时包装成 ICommand。
-    std::unique_ptr<base::IDisposable> registerCommand(const QString &id, CommandHandler handler);
+    std::unique_ptr<base::IDisposable> registerCommand(const QString &id, CommandHandler handler) override;
     // 对位基准 `registerCommand(id, handler)` 的 accessor 形态（本仓补充，供 registerAction2）。
     std::unique_ptr<base::IDisposable> registerCommand(const QString &id, AccessorCommandHandler handler);
     // 对位基准 `registerCommand(command: ICommand): IDisposable`（commands.ts:61）。
     // metadata.args 非空时在注册期包装 handler 做参数校验（对位 commands.ts:87-98）。
-    std::unique_ptr<base::IDisposable> registerCommand(const ICommand &command);
+    std::unique_ptr<base::IDisposable> registerCommand(const ICommand &command) override;
 
     // 对位基准 `registerCommandAlias(oldId, newId): IDisposable`（commands.ts:62,125-127）：
     // 注册 oldId 的 handler，转发到 newId —— 基准经 accessor.get(ICommandService).executeCommand。
-    std::unique_ptr<base::IDisposable> registerCommandAlias(const QString &oldId, const QString &newId);
+    std::unique_ptr<base::IDisposable> registerCommandAlias(const QString &oldId, const QString &newId) override;
 
     // 对位基准 `getCommand(id): ICommand | undefined`（commands.ts:63,129-135）：取最近注册的一条。
-    std::optional<ICommand> getCommand(const QString &id) const;
+    std::optional<ICommand> getCommand(const QString &id) const override;
     // 对位基准 `getCommands(): ICommandsMap`（commands.ts:64,137-146）：每个 id 取其最近一条。
-    ICommandsMap getCommands() const;
+    ICommandsMap getCommands() const override;
 
     // ---- 以下为 C++ 承载的执行面（基准归在 ICommandService，本仓 registry 内实现同口径）----
 

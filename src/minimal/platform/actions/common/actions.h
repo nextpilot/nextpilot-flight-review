@@ -264,7 +264,26 @@ struct RibbonMenuGroup : public IMenuGroup
     QString owner;
 };
 
-class MenuRegistry : public QObject
+// 对位基准 actions.ts:508 IMenuRegistry（菜单登记接口）。
+// MenuRegistry 是它的具体实现（本仓带 Ribbon 呈现扩展），显式继承使基准接口在公共面有具名承载者。
+class IMenuRegistry
+{
+public:
+    virtual ~IMenuRegistry() = default;
+    virtual std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const RibbonMenuItem &item) = 0;
+    virtual std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const ISubmenuItem &item) = 0;
+    virtual QList<RibbonMenuItem> getMenuItems(const QString &menuId) const = 0;
+};
+
+// 对位基准 actions.ts:474 IMenuRegistryChangeEvent（has(id) 判定菜单是否受影响）。
+// 命名空间级具名接口；MenuRegistry::MenuRegistryChangeEvent 是其值语义承载实现。
+struct IMenuRegistryChangeEvent
+{
+    virtual ~IMenuRegistryChangeEvent() = default;
+    virtual bool has(const QString &id) const = 0;
+};
+
+class MenuRegistry : public QObject, public IMenuRegistry
 {
     Q_OBJECT
 
@@ -273,21 +292,22 @@ public:
 
     // 对位基准 IMenuRegistryChangeEvent（actions.ts:474）：C++ 承载 Set 为 QStringList，
     // has(id) 语义与基准一致。
-    struct MenuRegistryChangeEvent
+    struct MenuRegistryChangeEvent final : public IMenuRegistryChangeEvent
     {
+        explicit MenuRegistryChangeEvent(QStringList value) : ids(std::move(value)) {}
         QStringList ids;
-        bool has(const QString &id) const { return ids.contains(id); }
+        bool has(const QString &id) const override { return ids.contains(id); }
     };
 
     // `MenuRegistry.appendMenuItem(menu, item): IDisposable`：VSCode 原签名，返回句柄 dispose
     // 撤销本次登记；item.owner 另用于卸载时整批撤销。同 menuId 同 id 先到者为准。
     // 存 RibbonMenuItem（含基准 IMenuItem 契约 + Ribbon 呈现扩展）。
-    std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const RibbonMenuItem &item);
+    std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const RibbonMenuItem &item) override;
 
     // 对位基准 appendMenuItem(menu, item: IMenuItem | ISubmenuItem)（actions.ts:519）的
     // ISubmenuItem 一支。C++ 承载：转成 submenuId 非空的 RibbonMenuItem 存同一容器，
     // 语义等价于 union 的另一支；menuService 读 submenuId 递归展开。
-    std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const ISubmenuItem &item);
+    std::unique_ptr<base::IDisposable> appendMenuItem(const QString &menuId, const ISubmenuItem &item) override;
 
     // 对位基准 appendMenuItems(items): IDisposable。
     std::unique_ptr<base::IDisposable> appendMenuItems(const QList<std::pair<QString, RibbonMenuItem>> &items);
@@ -298,7 +318,7 @@ public:
     int removeMenuItemsByOwner(const QString &owner);
 
     // `MenuRegistry.getMenuItems`：登记顺序，同 id 只出第一条。
-    QList<RibbonMenuItem> getMenuItems(const QString &menuId) const;
+    QList<RibbonMenuItem> getMenuItems(const QString &menuId) const override;
 
     // 菜单与组的展示元数据（无命令）：登记/撤销/读回。
     void registerMenu(const QString &menuId, const QString &title, int order, const QString &owner);
@@ -397,6 +417,31 @@ struct IMenuItemHide
     bool isModifiedFromDefault = false;
     QVariant hide;
     QVariant toggle;
+};
+
+// 对位基准 actions.ts:472 ICommandsMap = Map<string, ICommandAction>。
+// C++ 以 QMap 承载，键为命令 id；ICommandAction 在本仓以 IMenuItem 的命令面对位。
+using ICommandsMap = QMap<QString, IMenuItem>;
+
+// 对位基准 actions.ts:666 MenuItemAction（implements IAction，菜单项的可执行承载）。
+// 基准 IAction 事件面在本仓无订阅者，故以值语义承载 id/label/enabled/checked/run。
+struct MenuItemAction
+{
+    QString id;
+    QString label;
+    QString tooltip;
+    bool enabled = true;
+    std::optional<bool> checked;
+    QString groupTitle;
+    std::function<void(const QVariantMap &)> run;
+};
+
+// 对位基准 actions.ts:642 SubmenuItemAction extends SubmenuAction（子菜单项动作）。
+// 子项以 MenuAction 递归承载（对位基准 actions: readonly IAction[]）。
+struct SubmenuItemAction : public MenuItemAction
+{
+    ISubmenuItem item;
+    QList<actions::MenuAction> actions;
 };
 
 // 对位基准 actions.ts:764 IAction2CommonOptions（extends ICommandAction）。

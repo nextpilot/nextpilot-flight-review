@@ -227,7 +227,7 @@ SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<Settings2EditorModel>
     // 对位基准 SettingsEditor2：订阅 model.onDidChangeGroups → 分组数据变化时重建。
     m_groupsChangedSub = m_editorModel->onDidChangeGroups([this]() { refresh(); });
     // 订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
-    m_configChangeSub = m_svc->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) { refresh(); });
+    m_configChangeSub = m_svc->onDidChangeConfiguration([this](const IConfigurationChangeEvent &) { refresh(); });
 }
 
 SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)

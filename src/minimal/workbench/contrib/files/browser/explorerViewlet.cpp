@@ -523,7 +523,7 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     {
         if (auto *config = services->accessor().get(Extensions::ConfigSpecs))
         {
-            m_configSubscription = config->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) {
+            m_configSubscription = config->onDidChangeConfiguration([this](const IConfigurationChangeEvent &) {
                 applyExcludeHidingRecursive(m_tree ? m_tree->rootIndex() : QModelIndex());
                 refreshOpenEditors();
             });

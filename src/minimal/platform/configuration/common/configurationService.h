@@ -103,11 +103,11 @@ public:
 
     // === 对位基准 IConfigurationService 契约（C++ 承载形式）===
     std::unique_ptr<base::IDisposable>
-    onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener) override;
+    onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener) override;
     QJsonValue getValue(const QString &section) const override;
     void updateValue(const QString &key, const QJsonValue &value) override;
     void updateValue(const QString &key, const QJsonValue &value, ConfigurationTarget target) override;
-    ConfigurationInspect inspect(const QString &key) const override;
+    ConfigInspect inspect(const QString &key) const override;
     void reloadConfiguration(ConfigurationTarget target = ConfigurationTarget::User) override;
     QStringList keys() const override;
     QJsonObject getConfigurationData() const override;

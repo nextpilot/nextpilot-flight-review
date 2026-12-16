@@ -218,7 +218,7 @@ MenuRegistry::onDidChangeMenu(std::function<void(const MenuRegistryChangeEvent &
 {
     QMetaObject::Connection conn = connect(this, &MenuRegistry::menuChanged, this, [listener](const QString &changed) {
         if (listener)
-            listener(MenuRegistryChangeEvent{{changed}});
+            listener(MenuRegistryChangeEvent{QStringList{changed}});
     });
     return base::toDisposable([conn]() mutable { QObject::disconnect(conn); });
 }

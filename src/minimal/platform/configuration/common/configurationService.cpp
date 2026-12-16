@@ -265,7 +265,6 @@ namespace nextpilot::plotscope::workbench::settings {
 
 namespace {
 using nextpilot::plotscope::configuration::ConfigurationScope;
-using nextpilot::plotscope::workbench::ConfigurationInspect;
 using nextpilot::plotscope::workbench::IConfigurationNode;
 using nextpilot::plotscope::workbench::IConfigurationPropertySchema;
 
@@ -395,12 +394,12 @@ void ConfigurationService::updateValue(const QString &key, const QJsonValue &val
 // C++ 承载：订阅底层 configuration::ConfigurationService 的 changed 信号，转发为事件对象；
 // 返回 IDisposable 句柄（dispose 断开连接，对齐基准订阅返回 Disposable）。
 std::unique_ptr<base::IDisposable>
-ConfigurationService::onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener)
+ConfigurationService::onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener)
 {
     QMetaObject::Connection conn =
         QObject::connect(&m_settings, &nextpilot::plotscope::configuration::ConfigurationService::changed, &m_settings,
                          [listener](int, const QString &key) {
-                             ConfigurationChangeEvent event;
+                             IConfigurationChangeEvent event;
                              event.source = ConfigurationTarget::User;
                              event.change.keys = {key};
                              listener(event);
@@ -409,7 +408,7 @@ ConfigurationService::onDidChangeConfiguration(std::function<void(const Configur
     // 的全局变更事件（对位 IConfigurationChangeEvent 的全量形态），令设置页刷新生效值。
     QMetaObject::Connection reloadConn = QObject::connect(
         &m_settings, &nextpilot::plotscope::configuration::ConfigurationService::reloaded, &m_settings, [listener]() {
-            ConfigurationChangeEvent event;
+            IConfigurationChangeEvent event;
             event.source = ConfigurationTarget::User;
             listener(event);
         });
@@ -463,9 +462,9 @@ QJsonValue ConfigurationService::getValue(const QString &key) const
     return defaultValue;
 }
 
-ConfigurationInspect ConfigurationService::inspect(const QString &key) const
+ConfigInspect ConfigurationService::inspect(const QString &key) const
 {
-    ConfigurationInspect ins;
+    ConfigInspect ins;
     ins.key = key;
     ins.scope = QStringLiteral("application");
     for (const auto &cfg : configurations())
