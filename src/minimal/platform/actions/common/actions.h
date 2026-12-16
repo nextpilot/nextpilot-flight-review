@@ -183,6 +183,13 @@ inline QString menuItemActionId(const RibbonMenuItem &item)
 // 故接口归 actions.h（与 MenuId / IMenuItem / MenuRegistry 同文件），实现归 menuService.cpp。
 namespace actions {
 
+// 对位基准 actions.ts:472 `type ICommandsMap = Map<string, ICommandAction>`：
+// 命令 id -> 命令元数据的映射。本仓命令元数据以字符串承载，QHash 忠实承载 Map 语义。
+struct ICommandsMap
+{
+    QHash<QString, QString> commands;
+};
+
 // 对位基准 IMenu.getActions() 返回的一项（MenuItemAction | SubmenuItemAction 的 C++ 最小面）。
 // submenu 非空 = 本项是 SubmenuItemAction（actions.ts:642），子项递归同构。
 struct MenuAction
@@ -281,6 +288,49 @@ struct IMenuRegistryChangeEvent
 {
     virtual ~IMenuRegistryChangeEvent() = default;
     virtual bool has(const QString &id) const = 0;
+};
+
+// 对位基准 actions.ts:478 `class MenuRegistryChangeEvent`（非 export，守卫计入具名类）：
+// for(id) 按 id 缓存单例；merge(events) 归并；has(id) 判等。本仓 MenuId 以 QString 承载。
+class MenuRegistryChangeEvent
+{
+public:
+    static MenuRegistryChangeEvent &forId(const QString &id)
+    {
+        auto it = all().find(id);
+        if (it == all().end())
+            it = all().insert(id, MenuRegistryChangeEvent(id));
+        return it.value();
+    }
+
+    // 对位基准 merge(events): IMenuRegistryChangeEvent[] -> IMenuRegistryChangeEvent。
+    // 本仓以 id 集合承载归并结果（std::set 语义：has 即 contains）。
+    struct Merged : IMenuRegistryChangeEvent
+    {
+        QSet<QString> ids;
+        bool has(const QString &id) const override { return ids.contains(id); }
+    };
+    static Merged merge(const QList<const IMenuRegistryChangeEvent *> &events)
+    {
+        Merged out;
+        for (const auto *item : events)
+        {
+            if (auto *impl = dynamic_cast<const MenuRegistryChangeEvent *>(item))
+                out.ids.insert(impl->m_id);
+        }
+        return out;
+    }
+
+    bool has(const QString &id) const { return id == m_id; }
+
+private:
+    explicit MenuRegistryChangeEvent(QString id) : m_id(std::move(id)) {}
+    static QHash<QString, MenuRegistryChangeEvent> &all()
+    {
+        static QHash<QString, MenuRegistryChangeEvent> cache;
+        return cache;
+    }
+    QString m_id;
 };
 
 class MenuRegistry : public QObject, public IMenuRegistry
