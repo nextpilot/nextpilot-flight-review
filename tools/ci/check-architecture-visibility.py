@@ -8,7 +8,10 @@
   [[forbid]]  优先级更高；任一命中即拒绝，`allow` 不豁免；`except` 列出可豁免的源路径。
 
 判定只有三步：forbid（含 except）→ allow → 默认拒绝。
-结构错误退 2，违规退 1。
+
+退出码：0 通过；1 有违规；2 声明跳过（本次无源文件改动、或缺 Python 3.11+ 的
+tomllib）；3 契约写错（TOML 结构、索引内容不合法）——退回 3 是为了让门禁变红，
+配置写错不该被当成跳过。
 """
 
 from __future__ import annotations
@@ -27,8 +30,10 @@ from typing import NoReturn
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover
-    print("契约错误: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
+    print("[skip] 环境不满足: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
     raise SystemExit(2) from None
+
+STAGES = {"develop": "check", "push": "check", "ci": "all"}
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"
@@ -135,7 +140,7 @@ def guard() -> Guard:
 
 def die(message: str) -> NoReturn:
     print(f"契约错误: {message}", file=sys.stderr)
-    raise SystemExit(2)
+    raise SystemExit(3)
 
 
 @dataclass(frozen=True)
@@ -538,22 +543,25 @@ def list_files(root: Path) -> list[Path]:
     return [root / name for name in dict.fromkeys(names)]
 
 
-def changed_paths(root: Path) -> set[Path] | None:
+def changed_paths(root: Path, scope: str) -> set[Path] | None:
+    """按 git 取本次改动的源文件。
+
+    `scope` 是门禁传下来的 diff 参数串（如 `<base>...HEAD`、`--cached`），给了就按它取，
+    否则退回工作区改动。不能用工作区状态单独顶：push 门禁跑的时候改动已经提交，
+    工作区是干净的，那会得出「没有改动」而误报通过。
+    """
+    cmd = ["git", "diff", "--name-only", "--diff-filter=ACMR"]
+    if scope:
+        cmd.extend(scope.split())
+    else:
+        cmd.append("HEAD")
     try:
-        raw = subprocess.run(
-            ["git", "status", "--porcelain", "-uall"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
+        raw = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
     paths: set[Path] = set()
-    for line in raw.splitlines():
-        text = line[3:].strip().strip('"')
-        if " -> " in text:
-            text = text.split(" -> ", 1)[1]
+    for text in raw.splitlines():
+        text = text.strip().strip('"')
         path = (root / text).resolve()
         if path.suffix in guard().source_suffixes and path.is_file():
             paths.add(path)
@@ -670,8 +678,18 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="全量；默认只查本次改动文件")
     parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
     parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
+    # 门禁按统一参数集调用每个检查器，这里照单全收：--scope 是改动范围，其余由门禁解释。
+    parser.add_argument("--scope", default="", help="git diff 参数串，如 <base>...HEAD、--cached")
+    parser.add_argument("--work", type=Path, default=None, help="门禁的临时目录（此处不用）")
+    parser.add_argument("--stage", default="", help="门禁阶段（此处不用）")
+    parser.add_argument("--action", default="check", help="动作：check 按改动查，all 全量查")
+    parser.add_argument("--include", action="append", default=[], help="门禁追加的包含规则（此处不用）")
+    parser.add_argument("--ignore", action="append", default=[], help="门禁追加的忽略规则（此处不用）")
+    parser.add_argument("--env", action="append", default=[], help="门禁追加的环境覆盖（此处不用）")
     args = parser.parse_args()
     root = args.root.resolve()
+    if args.action == "all":
+        args.all = True
 
     contract = load(CONTRACT, root)
     global _GUARD
@@ -693,12 +711,12 @@ def main() -> int:
 
     only: set[Path] | None = None
     if not args.all:
-        only = changed_paths(root)
+        only = changed_paths(root, args.scope)
         if only is None:
             print("=== 目录可见性：git 信息不可用，退回全量扫描 ===")
         elif not only:
-            print("=== 目录可见性：本次无源文件改动，跳过 ===")
-            return 0
+            print("[skip] 目录可见性：本次无源文件改动")
+            return 2
 
     index, sources = build_index(root)
 

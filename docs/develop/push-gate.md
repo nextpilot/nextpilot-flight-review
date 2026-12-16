@@ -39,6 +39,17 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 工具缺失打印 `[skip]` 并继续，退出码只由真实失败决定。**`[skip]` 落在你改过的类型上，要自己确认对应 CI job 不会红**。
 
+检查器退出码的口径，统一四条：
+
+| 退出码 | 含义                                                  | 门禁记成 |
+| ------ | ----------------------------------------------------- | -------- |
+| 0      | 通过                                                  | ok       |
+| 1      | 有违规                                                | FAIL     |
+| 2      | 检查器声明跳过：本次没它要查的东西，或缺依赖/基准清单 | skip     |
+| 3      | 配置写错（契约 TOML、台账、索引内容不合法）           | FAIL     |
+
+「声明跳过」必须由检查器自己打印 `[skip]` 并明说原因。argparse 认不出参数的退出码也是 2，门禁按 `unrecognized arguments` / `the following arguments are required` 这类字样识别出来，直接记 FAIL——检查器与门禁的参数面对不上，等于它从来没跑过，这不是跳过。生成器（如 `gen-vscode-symbols.py`）不参与阶段调度，登记在 `SKIP_CHECKERS` 里。
+
 `ci` 阶段的构建落在 `build/preflight-Release` 与 `build/preflight-Debug` 两个目录：Debug 不清 `NDEBUG`，`assert` 与析构顺序这类崩溃只在它现形。tidy 复用 `build/check` 里的 `compile_commands.json`。互不干扰，也不碰 `build/release/`（preset default 的日常构建目录）。
 
 ## 阶段与 CI job

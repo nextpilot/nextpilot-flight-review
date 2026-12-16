@@ -22,7 +22,21 @@ from check_runtime import STAGES, bootstrap, git, jobs, normalize_stage, scope_b
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
-SKIP_CHECKERS = {"preflightcheck.py", "check_runtime.py", "check-product-bins.py", "architecture_contract.py"}
+SKIP_CHECKERS = {
+    "preflightcheck.py",
+    "check_runtime.py",
+    "check-product-bins.py",
+    "architecture_contract.py",
+    # 生成器：必填 --tree / --out，不是阶段检查器。
+    "gen-vscode-symbols.py",
+}
+
+# argparse 自己的报错退出码也是 2，和检查器「声明跳过」的 2 撞车。这几条串能认出是参数问题。
+USAGE_ERROR_MARKERS = (
+    "unrecognized arguments",
+    "the following arguments are required",
+    "error: argument ",
+)
 
 bootstrap()
 PYTHON = os.environ.get("PS_PYTHON") or sys.executable
@@ -54,14 +68,16 @@ class CheckSpec:
 
 def common_args(stage: str, action: str, scope: str, base: str) -> tuple[str, ...]:
     # scope 是 git diff 参数串（push/ci 默认为 "<base>...HEAD"），原样透传给检查器。
-    args: list[str] = ["--root", "{root}", "--scope", scope, "--work", "{work}"]
+    # 值一律用 `=` 连接：commit 阶段的 scope 是 `--cached`，写成 `--scope --cached`
+    # 会被 argparse 当成另一个选项，报「expected one argument」。
+    args: list[str] = ["--root={root}", f"--scope={scope}", "--work", "{work}"]
     if stage:
         args.extend(("--stage", stage))
     if action:
         args.extend(("--action", action))
     for flag, values in (("--include", INCLUDE), ("--ignore", IGNORE), ("--env", ENV_OVERRIDES)):
         for value in values:
-            args.extend((flag, value))
+            args.append(f"{flag}={value}")
     return tuple(args)
 
 
@@ -123,18 +139,17 @@ def discover(stage: str) -> list[CheckSpec]:
 
 
 def expand(arg: str) -> list[str]:
-    if arg == "{base}":
-        return [BASE]
-    if arg == "{root}":
-        return [str(ROOT)]
-    if arg == "{work}":
-        return [str(ROOT / "build" / "check")]
-    if arg == "{tmp}":
-        return [str(TMP)]
-    if arg == "{python}":
-        return [PYTHON]
-    if arg == "{jobs}":
-        return [JOBS]
+    # 占位符可以出现在参数中间（`--root={root}`），所以按子串替换，不做整串相等判断。
+    values = {
+        "{base}": BASE,
+        "{root}": str(ROOT),
+        "{work}": str(ROOT / "build" / "check"),
+        "{tmp}": str(TMP),
+        "{python}": PYTHON,
+        "{jobs}": JOBS,
+    }
+    for key, value in values.items():
+        arg = arg.replace(key, value)
     return [arg]
 
 
@@ -174,6 +189,7 @@ def run_check(check: CheckSpec) -> str:
     env = os.environ.copy()
     env.update(check.env)
     log = Path(check.log) if check.log else None
+    output = ""
 
     if log is not None:
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -194,6 +210,7 @@ def run_check(check: CheckSpec) -> str:
             except subprocess.TimeoutExpired:
                 handle.write(f"超时：{check.timeout}s\n".encode())
                 rc = 124
+        output = _tail(log)
     else:
         try:
             result = subprocess.run(
@@ -208,8 +225,9 @@ def run_check(check: CheckSpec) -> str:
                 check=False,
             )
             rc = result.returncode
+            output = result.stdout + result.stderr
             if rc:
-                out = (result.stdout + result.stderr).strip().splitlines()
+                out = output.strip().splitlines()
                 if out:
                     print("\n".join(out[-30:]))
         except FileNotFoundError:
@@ -220,10 +238,13 @@ def run_check(check: CheckSpec) -> str:
     if rc == 0:
         print(f"  [ok] {check.ok or check.name}")
         return "ok"
-    if rc == 2:
-        print(f"  [skip] {check.script} 自报跳过（环境不满足：缺依赖或基准清单）")
+    usage_error = rc == 2 and any(marker in output for marker in USAGE_ERROR_MARKERS)
+    if rc == 2 and not usage_error:
+        print(f"  [skip] {check.script} 自报跳过（检查器声明本次无事可做，或环境不满足）")
         return "skip"
-    if rc == 3:
+    if usage_error:
+        print(f"  [FAIL] {check.name} 参数不被接受（检查器收到自己不认识的参数，按违规处理）")
+    elif rc == 3:
         print(f"  [FAIL] {check.name} 配置错误（exit 3：台账/索引写错，不按跳过处理）")
     else:
         print(f"  [FAIL] {check.fail or check.name}")
