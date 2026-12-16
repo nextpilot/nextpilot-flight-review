@@ -2,10 +2,12 @@
 // stopwatch / range / lazy / numbers 的成员面。
 // 覆盖自增 id、只调用一次包装、层级 kind 的四则关系、计时启停、
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口。
+#include "base/common/controlFlow.h"
 #include "base/common/functional.h"
 #include "base/common/hierarchicalKind.h"
 #include "base/common/idGenerator.h"
 #include "base/common/ime.h"
+#include "base/common/jsonc.h"
 #include "base/common/lazy.h"
 #include "base/common/linkedText.h"
 #include "base/common/marshallingIds.h"
@@ -14,7 +16,10 @@
 #include "base/common/range.h"
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
+#include "base/common/uuid.h"
 
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QString>
 
 #include <doctest/doctest.h>
@@ -25,6 +30,7 @@
 #include <vector>
 
 using namespace nextpilot::plotscope::base;
+using nextpilot::plotscope::foundation::BugIndicatingError;
 
 TEST_SUITE("common_utils")
 {
@@ -254,5 +260,61 @@ TEST_SUITE("common_utils")
         CHECK(static_cast<int>(MarshalledId::Uri) == 1);
         CHECK(static_cast<int>(MarshalledId::Regexp) == 2);
         CHECK(static_cast<int>(MarshalledId::ChatResponsePullRequestPart) == 27);
+    }
+
+    TEST_CASE("ReentrancyBarrier：占用期间跳过、抛出、包一层")
+    {
+        ReentrancyBarrier barrier;
+        int entered = 0;
+
+        barrier.runExclusivelyOrSkip([&] {
+            ++entered;
+            CHECK(barrier.isOccupied());
+            barrier.runExclusivelyOrSkip([&] { ++entered; });
+        });
+        CHECK(entered == 1);
+        CHECK_FALSE(barrier.isOccupied());
+
+        CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] {
+            CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] { ++entered; }), BugIndicatingError);
+        }),
+                        BugIndicatingError);
+        CHECK_FALSE(barrier.isOccupied());
+
+        auto wrapped = barrier.makeExclusiveOrSkip([&] { ++entered; });
+        wrapped();
+        CHECK(entered == 2);
+    }
+
+    TEST_CASE("uuid：格式校验与带前缀生成")
+    {
+        const QString generated = generateUuid();
+        CHECK(isUUID(generated));
+        CHECK(generated.size() == 36);
+        CHECK_FALSE(isUUID(QStringLiteral("not-a-uuid")));
+
+        const QString prefixed = prefixedUuid(QStringLiteral("abc"));
+        CHECK(prefixed.startsWith(QStringLiteral("abc-")));
+        CHECK(isUUID(prefixed.mid(4)));
+    }
+
+    TEST_CASE("jsonc：去注释、保留字符串、去尾逗号")
+    {
+        const QString content = QStringLiteral("{\n"
+                                               "  // 行注释\n"
+                                               "  \"url\": \"https://a.b//c\",\n"
+                                               "  /* 块注释 */\n"
+                                               "  \"n\": [1, 2,],\n"
+                                               "}\n");
+
+        const QString stripped = stripComments(content);
+        CHECK_FALSE(stripped.contains(QStringLiteral("行注释")));
+        CHECK_FALSE(stripped.contains(QStringLiteral("块注释")));
+        CHECK(stripped.contains(QStringLiteral("\"https://a.b//c\"")));
+        CHECK(stripped.contains(QStringLiteral("\n")));
+
+        const QJsonDocument document = parse(content);
+        CHECK(document.object().value(QStringLiteral("url")).toString() == QStringLiteral("https://a.b//c"));
+        CHECK(document.object().value(QStringLiteral("n")).toArray().size() == 2);
     }
 }
