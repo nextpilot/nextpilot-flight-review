@@ -17,6 +17,9 @@
 #include "base/common/hierarchicalKind.h"
 #include "base/common/codicons.h"
 #include "base/common/dataTransfer.h"
+#include "base/common/date.h"
+#include "base/common/extpath.h"
+#include "base/common/scrollable.h"
 #include "base/common/defaultAccount.h"
 #include "base/common/image.h"
 #include "base/common/keybindingLabels.h"
@@ -1882,4 +1885,109 @@ TEST_CASE("keybindingLabels：四个标签提供者的修饰键样式与拼装")
     // 键无法表达时整串返回 undefined
     const KeyLabelProvider<TestModifiers> unknownKey = [](const TestModifiers &) { return std::optional<QString>(); };
     CHECK_FALSE(UserSettingsLabelProvider.toLabel(OperatingSystem::Windows, chords, unknownKey).has_value());
+}
+
+TEST_CASE("date：过期时间 / 剩余秒 / 相对时间 / 时长 / 本地 ISO")
+{
+    using namespace nextpilot::plotscope::base;
+
+    // 过期时间与剩余秒
+    CHECK_FALSE(getExpirationTime(std::nullopt).has_value());
+    CHECK(getExpirationTime(60, 1000.0).value() == 61000.0);
+    CHECK_FALSE(isExpired(std::nullopt));
+    CHECK(isExpired(1000.0, 1000.0));
+    CHECK_FALSE(isExpired(1001.0, 1000.0));
+    CHECK(getRemainingTimeInSeconds(5000.0, 1000.0).value() == 4);
+    CHECK(getRemainingTimeInSeconds(5500.0, 1000.0).value() == 5);
+    CHECK_FALSE(getRemainingTimeInSeconds(1000.0, 1000.0).has_value());
+
+    // 相对时间：now / 秒 / 分钟（基准文案逐字保留）
+    const double now = static_cast<double>(QDateTime::currentMSecsSinceEpoch());
+    CHECK(fromNow(now) == QStringLiteral("now"));
+    CHECK(fromNow(now - 1000, true) == QStringLiteral("1 sec ago"));
+    CHECK(fromNow(now - 2000, true, true) == QStringLiteral("2 seconds ago"));
+    CHECK(fromNow(now - 3000, false, true) == QStringLiteral("3 seconds"));
+    CHECK(fromNow(now - 65 * 1000) == QStringLiteral("1 min"));
+    CHECK(fromNowByDay(now) == QStringLiteral("Today"));
+
+    // 时长字符串
+    CHECK(getDurationString(40) == QStringLiteral("40ms"));
+    CHECK(getDurationString(3400) == QStringLiteral("3.4s"));
+    CHECK(getDurationString(3400, true) == QStringLiteral("3.4 seconds"));
+    CHECK(getDurationString(40, true) == QStringLiteral("40 milliseconds"));
+
+    // 本地 ISO：三位毫秒 + Z 后缀（与基准逐字一致）
+    const QDateTime stamp(QDate(2024, 1, 2), QTime(3, 4, 5, 678));
+    CHECK(toLocalISOString(stamp) == QStringLiteral("2024-01-02T03:04:05.678Z"));
+}
+
+TEST_CASE("extpath：斜杠 / 根 / 合法名 / 行列解析")
+{
+    using namespace nextpilot::plotscope::foundation;
+
+    CHECK(toSlashes(QStringLiteral("a\\b/c")) == QStringLiteral("a/b/c"));
+    CHECK(toPosixPath(QStringLiteral("C:\\x")) == QStringLiteral("/C:/x"));
+    CHECK(getRoot(QStringLiteral("/user/far")) == QStringLiteral("/"));
+    CHECK(getRoot(QStringLiteral("c:\\files")) == QStringLiteral("c:/"));
+    CHECK(getRoot(QStringLiteral("files:///files/path")) == QStringLiteral("files:///"));
+
+    CHECK(isValidBasename(QStringLiteral("a.txt")));
+    CHECK_FALSE(isValidBasename(QStringLiteral("con")));
+    CHECK_FALSE(isValidBasename(QStringLiteral("a<b")));
+    CHECK_FALSE(isValidBasename(std::nullopt));
+
+    CHECK(hasDriveLetter(QStringLiteral("C:\\x")));
+    CHECK(getDriveLetter(QStringLiteral("C:\\x")).value() == QStringLiteral("C"));
+    CHECK_FALSE(getDriveLetter(QStringLiteral("/x")).has_value());
+
+    const auto gotoArg = parseLineAndColumnAware(QStringLiteral("C:\\a.txt:12:3"));
+    CHECK(gotoArg.path == QStringLiteral("C:\\a.txt"));
+    CHECK(gotoArg.line.value() == 12);
+    CHECK(gotoArg.column.value() == 3);
+    CHECK(parseLineAndColumnAware(QStringLiteral("C:\\a.txt:12")).column.value() == 1);
+
+    CHECK(isEqualOrParent(QStringLiteral("/a/b/c"), QStringLiteral("/a/b")));
+    CHECK_FALSE(isEqualOrParent(QStringLiteral("/a/bc"), QStringLiteral("/a/b")));
+}
+
+TEST_CASE("scrollable：状态夹紧 / 变更事件 / 立即滚动")
+{
+    using namespace nextpilot::plotscope::foundation;
+
+    const ScrollState state(false, 100, 500, 450, 50, 400, 380);
+    CHECK(state.scrollLeft() == 400);
+    CHECK(state.scrollTop() == 350);
+    CHECK(state.rawScrollLeft == 450);
+    CHECK(state.rawScrollTop == 380);
+
+    const ScrollState moved =
+        state.withScrollPosition(INewScrollPosition{std::optional<int>(10), std::optional<int>(20)});
+    CHECK(moved.scrollLeft() == 10);
+    const ScrollEvent event = moved.createScrollEvent(state, false);
+    CHECK(event.scrollLeftChanged);
+    CHECK_FALSE(event.widthChanged);
+    CHECK(event.oldScrollTop == 350);
+
+    IScrollableOptions options;
+    options.forceIntegerValues = false;
+    options.smoothScrollDuration = 0;
+    options.scheduleAtNextAnimationFrame = [](const std::function<void()> &callback) -> std::unique_ptr<IDisposable> {
+        callback();
+        return toDisposable([] {});
+    };
+
+    Scrollable scrollable(options);
+    scrollable.setScrollDimensions(INewScrollDimensions{std::optional<int>(100), std::optional<int>(500),
+                                                        std::optional<int>(50), std::optional<int>(400)},
+                                   false);
+
+    int fired = 0;
+    auto subscription = scrollable.onScroll()([&](const ScrollEvent &e) {
+        fired++;
+        CHECK(e.scrollTop == 100);
+    });
+    scrollable.setScrollPositionNow(INewScrollPosition{std::nullopt, std::optional<int>(100)});
+    CHECK(fired == 1);
+    CHECK(scrollable.getCurrentScrollPosition().scrollTop() == 100);
+    subscription->dispose();
 }
