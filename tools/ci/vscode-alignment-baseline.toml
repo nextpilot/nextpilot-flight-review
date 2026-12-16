@@ -102,7 +102,10 @@ class = [
     "CliArgs",
     "CliCommand",
     "CliCommandsRegistry",
-    "ClipboardService",
+    # contextkey.ts 的 16 个 Expr 各自 implements IContextKeyExpression、基准无公共基类；
+    # C++ 以这两个实现辅助基类收敛公共字段/默认方法（一比一具名层仍逐个对齐 16 个 Expr）。
+    "ContextKeyExprBase",
+    "ContextKeyCompareExprBase",
     "CodeLensCommand",
     "CodeLensProviderRegistry",
     "CommandPalette",
@@ -157,7 +160,6 @@ class = [
     # 本仓聚合选项接口承载 EditorAction 构造参数，属承载差异。
     "IEditorActionOptions",
     "ILanguageContribution",
-    "INotificationChoice",
     "ItemContextSpec",
     "KeybindingConflict",
     "KeybindingDialog",

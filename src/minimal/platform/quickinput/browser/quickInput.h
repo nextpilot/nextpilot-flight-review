@@ -8,7 +8,10 @@
 
 #include "platform/quickinput/common/quickInput.h"
 
+#include <QVariant>
 #include <QString>
+#include <functional>
+#include <optional>
 #include <memory>
 #include <vector>
 
@@ -45,7 +48,7 @@ public:
 
     // IQuickPick —— 属性读
     std::vector<QuickPickInput> items() const override { return m_items; }
-    QString value() const override { return m_value; }
+    QString value() const { return m_value; }
     QString placeholder() const override { return m_placeholder; }
     std::vector<IQuickPickItem> selectedItems() const override { return m_selectedItems; }
     std::vector<IQuickPickItem> activeItems() const override { return m_activeItems; }
@@ -137,5 +140,137 @@ private:
 // matchOnLabel / matchOnDescription / matchOnDetail 决定参与匹配的字段（基准同名字段）。
 bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool matchOnLabel, bool matchOnDescription,
                           bool matchOnDetail);
+
+// === 以下逐项对位 quickinput/browser/quickInput.ts 具名契约 ===
+// DOM/Widget 类型本仓无对位物，用 void*/QVariant 承载字段位置；方法用轻量签名。
+
+// quickInput.ts:81 IQuickInputWidgetStyles。
+struct IQuickInputWidgetStyles
+{
+    std::optional<QString> quickInputBackground;
+    std::optional<QString> quickInputForeground;
+    std::optional<QString> quickInputTitleBackground;
+    std::optional<QString> widgetBorder;
+    std::optional<QString> widgetShadow;
+};
+
+// quickInput.ts:69 IQuickInputStyles。
+struct IQuickInputStyles
+{
+    IQuickInputWidgetStyles widget;
+    QVariant inputBox;
+    QVariant toggle;
+    QVariant countBadge;
+    QVariant button;
+    QVariant progressBar;
+    QVariant keybindingLabel;
+    QVariant list;
+    struct PickerGroup
+    {
+        std::optional<QString> border;
+        std::optional<QString> foreground;
+    };
+    PickerGroup pickerGroup;
+};
+
+// quickInput.ts:53 IQuickInputOptions。
+struct IQuickInputOptions
+{
+    QString idPrefix;
+    void *container = nullptr; // HTMLElement
+    std::function<bool()> ignoreFocusOut;
+    std::function<QString()> backKeybindingLabel;
+    std::function<void(const QString &)> setContextKey;
+    std::function<void(const QString &)> linkOpenerDelegate;
+    std::function<void()> returnFocus;
+    QVariant hoverDelegate;
+    IQuickInputStyles styles;
+};
+
+// quickInput.ts:137 Visibilities。
+struct Visibilities
+{
+    std::optional<bool> title;
+    std::optional<bool> description;
+    std::optional<bool> checkAll;
+    std::optional<bool> inputBox;
+    std::optional<bool> checkBox;
+    std::optional<bool> visibleCount;
+    std::optional<bool> count;
+    std::optional<bool> message;
+    std::optional<bool> list;
+    std::optional<bool> tree;
+    std::optional<bool> ok;
+    std::optional<bool> customButton;
+    std::optional<bool> progressBar;
+};
+
+// quickInput.ts:97 QuickInputUI（UI 容器面，void* 承载 DOM 元素）。
+struct QuickInputUI
+{
+    void *container = nullptr;
+    void *widget = nullptr;
+    void *inputBox = nullptr;
+    void *list = nullptr;
+    void *tree = nullptr;
+    Visibilities visibilities;
+    bool ignoreFocusOut = false;
+    void show() {}
+    void setVisibilities(const Visibilities &v) { visibilities = v; }
+    void setEnabled(bool) {}
+    void hide() {}
+};
+
+// quickInput.ts:153 QuickInput extends Disposable implements IQuickInput（abstract 基类）。
+class QuickInput : public IQuickInput
+{
+public:
+    ~QuickInput() override = default;
+    QuickInputType type() const override { return m_type; }
+    void show() override { m_visible = true; }
+    void hide() override { m_visible = false; }
+    void dispose() override {}
+    bool visible() const { return m_visible; }
+
+protected:
+    explicit QuickInput(QuickInputType type) : m_type(type) {}
+    QuickInputType m_type;
+    bool m_visible = false;
+};
+
+// quickInput.ts:1182 InputBox extends QuickInput implements IInputBox。
+class InputBox final : public QuickInput
+{
+public:
+    InputBox() : QuickInput(QuickInputType::InputBox) {}
+    QString value() const { return m_value; }
+    void value(const QString &v) { m_value = v; }
+
+private:
+    QString m_value;
+};
+
+// quickInput.ts:1327 QuickWidget extends QuickInput implements IQuickWidget。
+class QuickWidget final : public QuickInput
+{
+public:
+    QuickWidget() : QuickInput(QuickInputType::QuickWidget) {}
+    void widget(QVariant *out) const
+    {
+        if (out)
+            *out = m_widget;
+    }
+
+private:
+    QVariant m_widget;
+};
+
+// quickInput.ts:1368 QuickInputHoverDelegate extends WorkbenchHoverDelegate（hover 代理面）。
+class QuickInputHoverDelegate
+{
+public:
+    virtual ~QuickInputHoverDelegate() = default;
+    std::function<void(const QString &)> showHover;
+};
 
 } // namespace nextpilot::plotscope::quickinput

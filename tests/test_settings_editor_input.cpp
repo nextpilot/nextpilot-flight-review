@@ -16,7 +16,7 @@ class FakeConfigurationService final : public IConfigurationService
 {
 public:
     std::unique_ptr<base::IDisposable>
-    onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener) override
+    onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener) override
     {
         m_listeners.append(std::move(listener));
         return std::unique_ptr<base::IDisposable>(new Sub(this, m_listeners.size() - 1));
@@ -24,7 +24,7 @@ public:
     QJsonValue getValue(const QString &) const override { return {}; }
     void updateValue(const QString &, const QJsonValue &) override {}
     void updateValue(const QString &, const QJsonValue &, ConfigurationTarget) override {}
-    ConfigurationInspect inspect(const QString &) const override { return {}; }
+    ConfigInspect inspect(const QString &) const override { return {}; }
     void reloadConfiguration(ConfigurationTarget) override {}
     QStringList keys() const override { return {}; }
     QJsonObject getConfigurationData() const override { return {}; }
@@ -34,7 +34,7 @@ public:
     void setConfigs(QList<IConfigurationNode> configs) { m_configs = std::move(configs); }
     void fireChange()
     {
-        ConfigurationChangeEvent event;
+        IConfigurationChangeEvent event;
         event.source = ConfigurationTarget::User;
         const auto snapshot = m_listeners;
         for (const auto &l : snapshot)
@@ -69,7 +69,7 @@ private:
     };
 
     QList<IConfigurationNode> m_configs;
-    QList<std::function<void(const ConfigurationChangeEvent &)>> m_listeners;
+    QList<std::function<void(const IConfigurationChangeEvent &)>> m_listeners;
 };
 
 IConfigurationNode makeNode(const QString &id, int propCount)

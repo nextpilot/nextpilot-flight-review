@@ -9,12 +9,17 @@
 #include "base/common/lifecycle.h" // IDisposable（Event 订阅句柄，语言差异承载）
 
 #include <QHash>
+#include <QJsonObject>
 #include <QJsonValue>
+#include <QMap>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 
 #include <functional>
 #include <memory>
+#include <optional>
+#include <variant>
 #include <vector>
 
 namespace nextpilot::plotscope::configuration {
@@ -67,6 +72,100 @@ ConfigurationStorageLayer storageLayerFor(ConfigurationScope scope);
 
 namespace nextpilot::plotscope::workbench {
 
+// === 以下为基准 configurationRegistry.ts 的数据契约，一比一补齐（部分当前无使用者）===
+
+// 对位基准 configurationRegistry.ts:19 EditPresentationTypes（enum，值为字符串）。
+// C++ 以 enum class 承载，值语义对齐（multilineText / singlelineText）。
+enum class EditPresentationTypes
+{
+    Multiline = 0, // 'multilineText'
+    Singleline = 1 // 'singlelineText'
+};
+
+inline QString editPresentationTypesToString(EditPresentationTypes t)
+{
+    switch (t)
+    {
+        case EditPresentationTypes::Multiline: return QStringLiteral("multilineText");
+        case EditPresentationTypes::Singleline: return QStringLiteral("singlelineText");
+    }
+    return {};
+}
+
+// 对位基准 configurationRegistry.ts:77 AgentHostConfigurationSyncScope（const enum，字符串值）。
+enum class AgentHostConfigurationSyncScope
+{
+    All = 0,    // 'all'
+    Local = 1,  // 'local'
+    Ambient = 2 // 'ambient'
+};
+
+inline QString agentHostConfigurationSyncScopeToString(AgentHostConfigurationSyncScope s)
+{
+    switch (s)
+    {
+        case AgentHostConfigurationSyncScope::All: return QStringLiteral("all");
+        case AgentHostConfigurationSyncScope::Local: return QStringLiteral("local");
+        case AgentHostConfigurationSyncScope::Ambient: return QStringLiteral("ambient");
+    }
+    return {};
+}
+
+// 对位基准 configurationRegistry.ts:363 IExtensionInfo。
+struct IExtensionInfo
+{
+    QString id;
+    std::optional<QString> displayName; // displayName?: string
+};
+
+// 对位基准 configurationRegistry.ts:381 ConfigurationDefaultSource = IExtensionInfo | string。
+// C++ 以 std::variant 承载联合类型（一比一，非降级）。
+using ConfigurationDefaultSource = std::variant<IExtensionInfo, QString>;
+
+// 对位基准 configurationRegistry.ts:411 ConfigurationDefaultValueSource
+// = ConfigurationDefaultSource | Map<string, ConfigurationDefaultSource>。
+using ConfigurationDefaultValueSource =
+    std::variant<ConfigurationDefaultSource, QMap<QString, ConfigurationDefaultSource>>;
+
+// 对位基准 configurationRegistry.ts:414 IConfigurationDefaults。
+struct IConfigurationDefaults
+{
+    QJsonObject overrides; // IStringDictionary<unknown>
+    std::optional<ConfigurationDefaultSource> source;
+    bool donotCache = false;
+    bool preventExperimentOverride = false;
+};
+
+// 对位基准 configurationRegistry.ts:433 IConfigurationDefaultOverride。
+struct IConfigurationDefaultOverride
+{
+    QVariant value; // unknown
+    std::optional<ConfigurationDefaultSource> source;
+};
+
+// 对位基准 configurationRegistry.ts:438 IConfigurationDefaultOverrideValue。
+struct IConfigurationDefaultOverrideValue
+{
+    QVariant value; // unknown
+    std::optional<ConfigurationDefaultValueSource> source;
+};
+
+// 对位基准 configurationRegistry.ts:51 IAgentHostConfigurationSync。
+// transform/derivedKeys 的 (value: unknown) => unknown → std::function<QVariant(const QVariant &)>。
+using AgentHostTransform = std::function<QVariant(const QVariant &)>;
+struct IAgentHostConfigurationSync
+{
+    QString key;
+    std::optional<AgentHostTransform> transform;
+    QMap<QString, AgentHostTransform> derivedKeys;
+    AgentHostConfigurationSyncScope scope = AgentHostConfigurationSyncScope::All;
+};
+
+// 对位基准 configurationRegistry.ts:28 ManagedSettingsPresentationValue
+// = ManagedSettingValue | readonly string[] | Readonly<Record<string, readonly string[]>>。
+// 本仓无 policy/ManagedSettingValue 对位物，以其基准来源 QVariant 承载第一支；后两支按结构承载。
+using ManagedSettingsPresentationValue = std::variant<QVariant, QStringList, QMap<QString, QStringList>>;
+
 // 对位基准 configurationRegistry.ts:225 IConfigurationPropertySchema。
 // contributes.configuration[] —— 设置属性声明（设置 UI 归工作台 Settings editor）。
 // key 是全局扁平点号键（如 "plot.lineWidth"）；scope 缺省 window，字段白名单，
@@ -102,6 +201,16 @@ struct IConfigurationNode
     QString iconId;
     int order = 0;
     QList<IConfigurationPropertySchema> properties; // 只留整条校验通过的属性
+};
+
+// 对位基准 configurationRegistry.ts:30 IConfigurationDelta。
+// 配置注册表的增删差量：defaults/configurations 的 added/removed（registry 同步用）。
+struct IConfigurationDelta
+{
+    QList<IConfigurationDefaults> removedDefaults;
+    QList<IConfigurationNode> removedConfigurations;
+    QList<IConfigurationDefaults> addedDefaults;
+    QList<IConfigurationNode> addedConfigurations;
 };
 
 // 对位基准 configurationRegistry.ts:225 IConfigurationPropertySchema（注册态，含基准

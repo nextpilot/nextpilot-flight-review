@@ -34,6 +34,19 @@ enum class WorkbenchState
     WORKSPACE, // 打开多根工作区
 };
 
+// 对位基准 workspace.ts:106 IBaseWorkspaceIdentifier：每个工作区都有唯一 id。
+struct IBaseWorkspaceIdentifier
+{
+    QString id;
+};
+
+// 对位基准 workspace.ts:88 IBaseWorkspace：remote authority + transient 标志。
+struct IBaseWorkspace
+{
+    std::optional<QString> remoteAuthority; // 对位 remoteAuthority：标记远程窗口
+    bool transient = false;                 // 对位 transient：一次性工作区
+};
+
 // 对位基准 workspace.ts:307 IWorkspaceFolderData。
 struct IWorkspaceFolderData
 {
@@ -85,19 +98,124 @@ struct IWorkspaceFoldersWillChangeEvent
 using WorkspaceFoldersChangeEvent = IWorkspaceFoldersWillChangeEvent::IWorkspaceFoldersChangeEvent;
 
 // 对位基准 workspace.ts:119/130/138 三种工作区标识。
-struct ISingleFolderWorkspaceIdentifier
+struct ISingleFolderWorkspaceIdentifier : IBaseWorkspaceIdentifier
 {
-    QString id;
     QString uri; // 承载 URI：单目录路径
 };
-struct IWorkspaceIdentifier
+struct IWorkspaceIdentifier : IBaseWorkspaceIdentifier
 {
-    QString id;
     QString configPath; // 多根工作区配置文件路径
 };
-struct IEmptyWorkspaceIdentifier
+struct IEmptyWorkspaceIdentifier : IBaseWorkspaceIdentifier
 {
+};
+
+// 对位基准 workspace.ts:199 ISerializedSingleFolderWorkspaceIdentifier。
+struct ISerializedSingleFolderWorkspaceIdentifier : IBaseWorkspaceIdentifier
+{
+    QString uri; // 承载 UriComponents：序列化后的单目录路径
+};
+
+// 对位基准 workspace.ts:203 ISerializedWorkspaceIdentifier。
+struct ISerializedWorkspaceIdentifier : IBaseWorkspaceIdentifier
+{
+    QString configPath; // 承载 UriComponents：序列化后的多根配置路径
+};
+
+// 对位基准 workspace.ts:128 IResolvedWorkspace extends IWorkspace + IBaseWorkspaceIdentifier。
+struct IResolvedWorkspace : IBaseWorkspaceIdentifier
+{
+    QString uri;                          // 承载 URI
+    QList<IWorkspaceFolder> folders;      // 根文件夹
+    bool transient = false;               // 对位 transient
+    std::optional<QString> configuration; // 对位 configuration
+    std::optional<QString> name;          // 对位 name
+};
+
+// 对位基准 workspace.ts:422 IRawFileWorkspaceFolder。
+struct IRawFileWorkspaceFolder
+{
+    QString path;                // 对位 path：原始（可能相对/未归一化）路径
+    std::optional<QString> name; // 对位 name
+};
+
+// 对位基准 workspace.ts:427 IRawUriWorkspaceFolder。
+struct IRawUriWorkspaceFolder
+{
+    QString uri;                 // 承载 URI 字符串
+    std::optional<QString> name; // 对位 name
+};
+
+// 对位基准 workspace.ts:438 WorkspaceFolder implements IWorkspaceFolder。
+class WorkspaceFolder final : public IWorkspaceFolder
+{
+public:
+    WorkspaceFolder() = default;
+    WorkspaceFolder(const IWorkspaceFolderData &data) : IWorkspaceFolder{data} {}
+    WorkspaceFolder(const IWorkspaceFolderData &data, const std::optional<IRawFileWorkspaceFolder> &rawFile,
+                    const std::optional<IRawUriWorkspaceFolder> &rawUri)
+        : IWorkspaceFolder{data}, raw(rawFile), rawUri(rawUri)
+    {
+    }
+
+    // 对位基准 raw：原始元数据（相对路径/未归一化路径）。
+    std::optional<IRawFileWorkspaceFolder> raw;
+    std::optional<IRawUriWorkspaceFolder> rawUri;
+};
+
+// 对位基准 workspace.ts:344 Workspace implements IWorkspace。
+// 承载差异：基准 ignorePathCasing(key) 回调与 foldersMap（TernaryTree）在本仓文件服务层，
+// 此处只承载 id/uri/folders/transient/configuration/name 的数据面与 getFolder/toJSON。
+class Workspace final
+{
+public:
+    Workspace() = default;
+    Workspace(QString id, QList<WorkspaceFolder> folders, bool transient, std::optional<QString> configuration,
+              std::optional<QString> name = std::nullopt, std::optional<QString> uri = std::nullopt)
+        : id(std::move(id)), folders(std::move(folders)), transient(transient), configuration(std::move(configuration)),
+          name(std::move(name))
+    {
+        // 对位基准构造器：_uri ??= _configuration ?? (folders.length===1 ? folders[0].uri : undefined)。
+        if (!this->uri)
+            this->uri = this->configuration;
+        if (!this->uri && this->folders.size() == 1)
+            this->uri = this->folders.first().uri;
+    }
+
     QString id;
+    std::optional<QString> uri;
+    QList<WorkspaceFolder> folders;
+    bool transient = false;
+    std::optional<QString> configuration;
+    std::optional<QString> name;
+
+    // 对位基准 getFolder(resource)：按最长前缀匹配根文件夹。
+    std::optional<IWorkspaceFolder> getFolder(const QString &resource) const
+    {
+        if (resource.isEmpty())
+            return std::nullopt;
+        const IWorkspaceFolder *best = nullptr;
+        for (const auto &folder : folders)
+            if (resource.startsWith(folder.uri) && (!best || folder.uri.size() > best->uri.size()))
+                best = &folder;
+        if (best)
+            return *best;
+        return std::nullopt;
+    }
+
+    // 对位基准 toJSON(): IWorkspace。
+    IWorkspace toJSON() const
+    {
+        IWorkspace out;
+        out.id = id;
+        out.uri = uri;
+        out.transient = transient;
+        out.configuration = configuration;
+        out.name = name;
+        for (const auto &f : folders)
+            out.folders.append(f);
+        return out;
+    }
 };
 
 // 对位基准 workspace.ts:18 IWorkspaceContextService。

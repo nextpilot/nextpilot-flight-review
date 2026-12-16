@@ -12,7 +12,11 @@
 // getIcons、getIcon、onDidChange 触发时机——逐条对位基准 iconRegistry.ts:94-147/191-240。
 
 #include <QHash>
+#include "base/common/event.h"
+#include "base/common/uri.h"
 #include <QIcon>
+#include <QVariant>
+#include <variant>
 #include <QString>
 
 #include <cstddef>
@@ -30,6 +34,51 @@ namespace nextpilot::plotscope::workbench {
 // 对位基准 vs/base/common/themables.ts `ThemeIcon`：数据模型已在 base/common 落下，
 // 本文件只复用，不再自定义同义结构（避免与基准分裂成两个"ThemeIcon"）。
 using base::ThemeIcon;
+
+// === 以下逐项对位 iconRegistry.ts 具名契约 ===
+// 对位基准 iconRegistry.ts:89 IconFontSource。
+struct IconFontSource
+{
+    foundation::URI location;
+    QString format;
+};
+
+// 对位基准 iconRegistry.ts:61 IconFontDefinition。
+struct IconFontDefinition
+{
+    std::optional<QString> weight;
+    std::optional<QString> style;
+    QList<IconFontSource> src;
+};
+
+// 对位基准 iconRegistry.ts:56 IconFontContribution。
+struct IconFontContribution
+{
+    QString id;
+    IconFontDefinition definition;
+};
+
+// 对位基准 iconRegistry.ts:29 IconDefinition。
+struct IconDefinition
+{
+    std::optional<IconFontContribution> font;
+    QString fontCharacter;
+};
+
+// 对位基准 iconRegistry.ts:27 IconDefaults = ThemeIcon | IconDefinition。
+using IconDefaults = std::variant<base::ThemeIcon, IconDefinition>;
+
+// 对位基准 iconRegistry.ts:94 IIconRegistry。
+class IIconRegistry
+{
+public:
+    virtual ~IIconRegistry() = default;
+    virtual foundation::Event<void> onDidChange() const = 0;
+    virtual base::ThemeIcon registerIcon(const QString &id, const QVariant &defaults,
+                                         const std::optional<QString> &description = std::nullopt) = 0;
+    virtual QVariant getIcon(const QString &id) const = 0;
+    virtual QList<QString> getIcons() const = 0;
+};
 
 // 对位基准 iconRegistry.ts:35 `IconContribution`。
 struct IconContribution

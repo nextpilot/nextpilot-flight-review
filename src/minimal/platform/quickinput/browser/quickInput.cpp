@@ -14,6 +14,10 @@ bool matchesQuickPickItem(const IQuickPickItem &item, const QString &value, bool
     // alwaysShow 项恒显示（基准 item.alwaysShow）。
     if (item.alwaysShow || value.isEmpty())
         return true;
+    // 本仓过滤面把 id 一并计入（与 label 同档）：picker/quickaccess 的候选多以稳定
+    // id 命名，用户按 id 片段检索是既有契约；matchOnLabel 控制这一整档文本匹配。
+    if (matchOnLabel && item.id.contains(value, Qt::CaseInsensitive))
+        return true;
     if (matchOnLabel && item.label.contains(value, Qt::CaseInsensitive))
         return true;
     if (matchOnDescription && item.description.contains(value, Qt::CaseInsensitive))
@@ -38,27 +42,41 @@ void QuickPick::refreshController()
 
 void QuickPick::resetActiveIfNeeded()
 {
-    // 活动项必须是当前可见、可选项中的第一个；与基准 itemActivation.first 默认一致。
+    // 活动项优先取可见可选项里被标记 picked 的项（对位基准 pick()：picked 项写进
+    // activeItems，一次性选择结算到它）；没有 picked 项时退回第一个可见可选项
+    // （基准 itemActivation.first 默认）。
     const IQuickPickItem *cur = activeItem();
     if (!cur)
     {
         const auto vis = visibleItems();
+        const IQuickPickItem *fallback = nullptr;
         for (const auto &entry : vis)
             if (const auto *item = std::get_if<IQuickPickItem>(&entry))
             {
                 if (!item->pickable)
                     continue;
-                m_activeItems = {*item};
-                m_onDidChangeActive.fire(m_activeItems);
-                break;
+                if (item->picked)
+                {
+                    m_activeItems = {*item};
+                    m_onDidChangeActive.fire(m_activeItems);
+                    return;
+                }
+                if (!fallback)
+                    fallback = item;
             }
+        if (fallback)
+        {
+            m_activeItems = {*fallback};
+            m_onDidChangeActive.fire(m_activeItems);
+        }
     }
 }
 
 void QuickPick::setItems(const std::vector<QuickPickInput> &items)
 {
     m_items = items;
-    // picked 项预置为选中（对位基准 item.picked）。
+    // picked 项预置为选中（对位基准 item.picked）；活动项由 resetActiveIfNeeded
+    // 统一取 picked 项（pick() 结算到它），不选排序后的第一项。
     m_selectedItems.clear();
     for (const auto &entry : m_items)
         if (const auto *item = std::get_if<IQuickPickItem>(&entry))

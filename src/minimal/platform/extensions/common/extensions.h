@@ -21,7 +21,14 @@
 #include <QString>
 #include <QStringList>
 
+#include "base/common/uri.h"
+
 #include <functional>
+#include <optional>
+#include <stdexcept>
+#include <variant>
+#include <QMap>
+#include <QSet>
 
 // === contributes 契约数据结构（对位 VSCode platform/extensions/common/extensions.ts 的
 // IExtensionContributions / ICommand / IMenu / IView / IViewContainer / IColor / IWebviewEditor）===
@@ -425,5 +432,412 @@ struct ParseResult
 
 // 单次解析、无副作用。contributes 为已取出的 contributes 对象，owner 为声明者 id。
 ParseResult parseManifestContributes(const QJsonObject &contributes, const QString &owner);
+
+// ============================================================================
+// 以下逐项对位 VSCode 1.148.0 platform/extensions/common/extensions.ts 的具名契约。
+// 基准 ?: 字段用 std::optional 承载；联合类型用 std::variant/QVariant 承载；
+// readonly 按值语义保留。IExtensionContributions/ICommand/IMenu/IColor/IView/
+// IViewContainer/IWebviewEditor 已有上方简化承载，不重复定义。
+// ============================================================================
+
+// extensions.ts:61 IDebugger。
+struct IDebugger
+{
+    std::optional<QString> label;
+    QString type;
+    std::optional<QString> runtime;
+};
+
+// extensions.ts:67 IGrammar。
+struct IGrammar
+{
+    std::optional<QString> language;
+};
+
+// extensions.ts:71 IJSONValidation。fileMatch: string | string[]。
+struct IJSONValidation
+{
+    std::variant<QString, QStringList> fileMatch;
+    QString url;
+};
+
+// extensions.ts:76 IJSONValidationRegistry。
+struct IJSONValidationRegistry
+{
+    QString url;
+};
+
+// extensions.ts:80 IKeyBinding。
+struct IKeyBinding
+{
+    QString command;
+    QString key;
+    std::optional<QString> when;
+    std::optional<QString> mac;
+    std::optional<QString> linux;
+    std::optional<QString> win;
+};
+
+// extensions.ts:89 ILanguage。
+struct ILanguage
+{
+    QString id;
+    QStringList extensions;
+    QStringList aliases;
+};
+
+// extensions.ts:102 ISnippet。
+struct ISnippet
+{
+    QString language;
+};
+
+// extensions.ts:106 ITheme。
+struct ITheme
+{
+    QString label;
+};
+
+// extensions.ts:134 ICodeActionContributionAction。
+struct ICodeActionContributionAction
+{
+    QString kind;
+    QString title;
+    std::optional<QString> description;
+};
+
+// extensions.ts:140 ICodeActionContribution。
+struct ICodeActionContribution
+{
+    QStringList languages;
+    QList<ICodeActionContributionAction> actions;
+};
+
+// extensions.ts:145 IAuthenticationContribution。
+struct IAuthenticationContribution
+{
+    QString id;
+    QString label;
+    std::optional<QStringList> authorizationServerGlobs;
+};
+
+// extensions.ts:151 IWalkthroughStep。media 为 4 支联合，用 QVariant 承载。
+struct IWalkthroughStep
+{
+    QString id;
+    QString title;
+    std::optional<QString> description;
+    QVariant media;
+    QStringList completionEvents;
+    std::optional<QString> doneOn; // { command: string } 用 command 承载
+    std::optional<QString> when;
+};
+
+// extensions.ts:166 IWalkthrough。
+struct IWalkthrough
+{
+    QString id;
+    QString title;
+    std::optional<QString> icon;
+    QString description;
+    QList<IWalkthroughStep> steps;
+    std::optional<QStringList> featuredFor;
+    std::optional<QString> when;
+};
+
+// extensions.ts:176 IStartEntry。
+struct IStartEntry
+{
+    QString title;
+    QString description;
+    QString command;
+    std::optional<QString> when;
+    QString category; // 'file' | 'folder' | 'notebook'
+};
+
+// extensions.ts:184 INotebookEntry。
+struct INotebookEntry
+{
+    QString type;
+    QString displayName;
+};
+
+// extensions.ts:189 INotebookRendererContribution。
+struct INotebookRendererContribution
+{
+    QString id;
+    QString displayName;
+    QStringList mimeTypes;
+};
+
+// extensions.ts:195 IDebugVisualizationContribution。
+struct IDebugVisualizationContribution
+{
+    QString id;
+    QString when;
+};
+
+// extensions.ts:200 ITranslation。
+struct ITranslation
+{
+    QString id;
+    QString path;
+};
+
+// extensions.ts:205 ILocalizationContribution。
+struct ILocalizationContribution
+{
+    QString languageId;
+    std::optional<QString> languageName;
+    std::optional<QString> localizedLanguageName;
+    QList<ITranslation> translations;
+    QVariant minimalTranslations; // { [key:string]: string }
+};
+
+// extensions.ts:213 IChatParticipantContribution。
+struct IChatParticipantContribution
+{
+    QString id;
+    QString name;
+    QString fullName;
+    std::optional<QString> description;
+    std::optional<bool> isDefault;
+    QVariant commands; // { name: string }[]
+};
+
+// extensions.ts:222 IToolContribution。
+struct IToolContribution
+{
+    QString name;
+    QString displayName;
+    QString modelDescription;
+    std::optional<QString> userDescription;
+};
+
+// extensions.ts:229 IToolSetContribution。
+struct IToolSetContribution
+{
+    QString name;
+    QString referenceName;
+    QString description;
+    std::optional<QString> icon;
+    QStringList tools;
+};
+
+// extensions.ts:237 IMcpCollectionContribution。
+struct IMcpCollectionContribution
+{
+    QString id;
+    QString label;
+    std::optional<QString> when;
+};
+
+// extensions.ts:243 IChatFileContribution。
+struct IChatFileContribution
+{
+    QString path;
+    std::optional<QString> name;
+    std::optional<QString> description;
+    std::optional<QString> when;
+    std::optional<QStringList> sessionTypes;
+};
+
+// extensions.ts:324-329 workspace support 类型族。
+struct LimitedWorkspaceSupportType
+{
+    QString value = QStringLiteral("limited");
+};
+using ExtensionUntrustedWorkspaceSupportType = std::variant<bool, QString>;
+struct ExtensionUntrustedWorkspaceSupport
+{
+    bool supported = false;
+    QString description;
+    std::optional<QStringList> restrictedConfigurations;
+};
+using ExtensionVirtualWorkspaceSupportType = std::variant<bool, QString>;
+struct ExtensionVirtualWorkspaceSupport
+{
+    bool supported = false;
+    QString description;
+};
+
+// extensions.ts:289 IExtensionCapabilities。
+struct IExtensionCapabilities
+{
+    std::optional<ExtensionVirtualWorkspaceSupport> virtualWorkspaces;
+    std::optional<ExtensionUntrustedWorkspaceSupport> untrustedWorkspaces;
+    struct AgentsWindow
+    {
+        bool supported = false;
+    };
+    std::optional<AgentsWindow> agentsWindow;
+};
+
+// extensions.ts:341 IExtensionIdentifier。
+struct IExtensionIdentifier
+{
+    QString id;
+    std::optional<QString> uuid;
+};
+
+// extensions.ts:403 ExtensionType / :408 TargetPlatform（const enum → enum class）。
+enum class ExtensionType
+{
+    System,
+    User
+};
+enum class TargetPlatform
+{
+    WIN32_X64,
+    WIN32_ARM64,
+    LINUX_X64,
+    LINUX_ARM64,
+    LINUX_ARMHF,
+    ALPINE_X64,
+    ALPINE_ARM64,
+    DARWIN_X64,
+    DARWIN_ARM64,
+    WEB,
+    UNIVERSAL,
+    UNKNOWN,
+    UNDEFINED
+};
+
+// extensions.ts:369 IRelaxedExtensionManifest（本仓 contributes 用现有 IExtensionContributions）。
+struct IRelaxedExtensionManifest
+{
+    QString name;
+    std::optional<QString> displayName;
+    QString publisher;
+    QString version;
+    struct Engines
+    {
+        QString vscode;
+    } engines;
+    std::optional<QString> description;
+    std::optional<QString> main;
+    std::optional<QString> type;
+    std::optional<QString> browser;
+    std::optional<bool> preview;
+    std::optional<QString> l10n;
+    std::optional<QString> icon;
+    std::optional<QStringList> categories;
+    std::optional<QStringList> keywords;
+    std::optional<QStringList> activationEvents;
+    std::optional<QStringList> extensionDependencies;
+    std::optional<QStringList> extensionAffinity;
+    std::optional<QStringList> extensionPack;
+    QVariant extensionKind; // ExtensionKind | ExtensionKind[]
+    std::optional<IExtensionContributions> contributes;
+    std::optional<QString> repository; // { url }
+    std::optional<QString> bugs;       // { url }
+    std::optional<QStringList> originalEnabledApiProposals;
+    std::optional<QStringList> enabledApiProposals;
+    std::optional<QString> api;
+    QVariant scripts; // { [key:string]: string }
+    std::optional<IExtensionCapabilities> capabilities;
+};
+using IExtensionManifest = IRelaxedExtensionManifest; // 基准 Readonly<IRelaxedExtensionManifest>
+
+// extensions.ts:429 IExtension。
+struct IExtension
+{
+    ExtensionType type = ExtensionType::User;
+    bool isBuiltin = false;
+    IExtensionIdentifier identifier;
+    IRelaxedExtensionManifest manifest;
+    foundation::URI location;
+    TargetPlatform targetPlatform = TargetPlatform::UNKNOWN;
+    std::optional<QString> publisherDisplayName;
+    std::optional<foundation::URI> readmeUrl;
+    std::optional<foundation::URI> changelogUrl;
+    bool isValid = false;
+    QVariant validations; // [Severity, string][]
+    bool preRelease = false;
+};
+
+// extensions.ts:460 ExtensionIdentifier（大小写不敏感 id，保留原始大小写）。
+class ExtensionIdentifier
+{
+public:
+    explicit ExtensionIdentifier(QString value) : value(std::move(value)), lower(this->value.toLower()) {}
+    QString value;
+    QString lower; // _lower：toKey 用
+
+    static bool equals(const QString &a, const QString &b) { return a.toLower() == b.toLower(); }
+    static QString toKey(const QString &id) { return id.toLower(); }
+};
+
+// extensions.ts:504 ExtensionIdentifierSet（大小写不敏感集合）。
+class ExtensionIdentifierSet
+{
+public:
+    void add(const QString &id) { m_set.insert(ExtensionIdentifier::toKey(id)); }
+    bool remove(const QString &id) { return m_set.remove(ExtensionIdentifier::toKey(id)) > 0; }
+    bool has(const QString &id) const { return m_set.contains(ExtensionIdentifier::toKey(id)); }
+    int size() const { return m_set.size(); }
+
+private:
+    QSet<QString> m_set;
+};
+
+// extensions.ts:533 ExtensionIdentifierMap<T>（大小写不敏感映射）。
+// clang-format off
+template <typename T>
+class ExtensionIdentifierMap
+// clang-format on
+{
+public:
+    void clear() { m_map.clear(); }
+    void remove(const QString &id) { m_map.remove(ExtensionIdentifier::toKey(id)); }
+    std::optional<T> get(const QString &id) const
+    {
+        auto it = m_map.constFind(ExtensionIdentifier::toKey(id));
+        if (it == m_map.constEnd())
+            return std::nullopt;
+        return it.value();
+    }
+    bool has(const QString &id) const { return m_map.contains(ExtensionIdentifier::toKey(id)); }
+    void set(const QString &id, const T &value) { m_map.insert(ExtensionIdentifier::toKey(id), value); }
+
+private:
+    QMap<QString, T> m_map;
+};
+
+// extensions.ts:573 ExtensionError extends Error（本仓以 std::runtime_error 承载）。
+class ExtensionError : public std::runtime_error
+{
+public:
+    ExtensionError(const ExtensionIdentifier &extension, const QString &message)
+        : std::runtime_error(message.toStdString()), extension(extension)
+    {
+    }
+    ExtensionIdentifier extension;
+};
+
+// extensions.ts:591 IRelaxedExtensionDescription extends IRelaxedExtensionManifest。
+struct IRelaxedExtensionDescription : IRelaxedExtensionManifest
+{
+    std::optional<QString> id;
+    ExtensionIdentifier identifier{QString{}};
+    std::optional<QString> uuid;
+    std::optional<QString> publisherDisplayName;
+    TargetPlatform targetPlatform = TargetPlatform::UNKNOWN;
+    bool isBuiltin = false;
+    bool isUserBuiltin = false;
+    bool isUnderDevelopment = false;
+    foundation::URI extensionLocation;
+    bool preRelease = false;
+};
+// 基准 IExtensionDescription = Readonly<IRelaxedExtensionDescription>：本仓 workbench 已有同名
+// struct IExtensionDescription 承载（extensionDescriptionRegistry.h），不重复定义以免冲突。
+
+// extensions.ts:631 IBuiltinExtensionsScannerService。
+struct IBuiltinExtensionsScannerService
+{
+    virtual ~IBuiltinExtensionsScannerService() = default;
+    using ScanDone = std::function<void(QList<IExtension>)>;
+    virtual void scanBuiltinExtensions(ScanDone done) = 0;
+};
 
 } // namespace nextpilot::plotscope::workbench

@@ -13,6 +13,12 @@
 
 namespace nextpilot::plotscope::workbench {
 
+// 对位基准 helpQuickAccess.ts:14 IHelpQuickAccessPickItem extends IQuickPickItem。
+struct IHelpQuickAccessPickItem : quickinput::IQuickPickItem
+{
+    QString prefix;
+};
+
 class HelpQuickAccessProvider final : public IQuickAccessProvider
 {
 public:

@@ -1739,7 +1739,7 @@ void Workbench::applyEditorWatermark()
     if (m_configurationSpecs && !m_watermarkConfigSubscription)
     {
         m_watermarkConfigSubscription =
-            m_configurationSpecs->onDidChangeConfiguration([this](const ConfigurationChangeEvent &event) {
+            m_configurationSpecs->onDidChangeConfiguration([this](const IConfigurationChangeEvent &event) {
                 if (event.affectsConfiguration(QStringLiteral("workbench.tips.enabled")))
                     applyEditorWatermark();
             });

@@ -8,6 +8,8 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QVariant>
+#include <optional>
 #include <QString>
 #include <memory>
 #include <vector>
@@ -89,6 +91,56 @@ private:
     QuickPick *m_current = nullptr; // 当前显示的 pick（QuickPick 非 QObject，裸指针；hide 时置空）
     bool m_centered = false;
     int m_hoverRow = -1; // 列表悬停行号（对位基准 row:hover 显示行内按钮）
+};
+
+// === 以下逐项对位 quickinput/browser/quickInputController.ts 具名契约 ===
+
+// 对位基准 quickInputController.ts:54 QuickInputViewState。
+struct QuickInputViewState
+{
+    std::optional<int> top;
+    std::optional<int> left;
+};
+
+// 对位基准 quickInputController.ts:59 QuickInputOverlayLayoutCorrection（IRect 用 QVariant 承载）。
+struct QuickInputOverlayLayoutCorrection
+{
+    QVariant anchor; // IRect
+    int left = 0;
+    int right = 0;
+    int top = 0;
+    int bottom = 0;
+    int width = 0;
+};
+
+// 对位基准 quickInputController.ts:1270 IQuickInputControllerHost extends ILayoutService。
+// 本仓无 ILayoutService 具名类型，以布局/焦点服务的轻量方法面承载。
+class IQuickInputControllerHost
+{
+public:
+    virtual ~IQuickInputControllerHost() = default;
+    virtual void layout() = 0;
+    virtual void focus() = 0;
+};
+
+// 对位基准 quickInputController.ts:1272 QuickInputDragAndDropController extends Disposable。
+// dndViewState/snapThreshold 等状态字段与 alignment 对位基准成员。
+class QuickInputDragAndDropController
+{
+public:
+    struct DndViewState
+    {
+        std::optional<int> top;
+        std::optional<int> left;
+        bool done = false;
+    };
+    std::optional<DndViewState> dndViewState;
+    bool enabled = true;
+    int snapThreshold = 20;
+    double snapLineHorizontalRatio = 0.25;
+    QuickInputAlignment alignment = QuickInputAlignment::Top;
+
+    void enable(bool value) { enabled = value; }
 };
 
 } // namespace nextpilot::plotscope::quickinput

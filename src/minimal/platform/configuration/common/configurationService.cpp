@@ -206,6 +206,58 @@ bool ConfigurationService::saveToDisk(QString *err) const
     return true;
 }
 
+// 对位基准 ConfigurationEditing::write(path, value)：按点号 JSONPath 定位并写入键值。
+// 本仓无 IFileService/文本 Edit，直接读整文件 → 嵌套对象按 path 写入 → QSaveFile 原子覆写。
+namespace {
+// 递归合并：把 leaf 值写入 obj 中 path[0..] 指向的嵌套位置（对齐基准 setProperty）。
+void writeJsonPath(QJsonObject &obj, const QStringList &path, const QJsonValue &value)
+{
+    if (path.isEmpty())
+        return;
+    if (path.size() == 1)
+    {
+        obj.insert(path.first(), value);
+        return;
+    }
+    const QString head = path.first();
+    QJsonObject child = obj.value(head).toObject(); // 非对象时 toObject() 返回空对象
+    writeJsonPath(child, path.mid(1), value);
+    obj.insert(head, child);
+}
+} // namespace
+
+bool ConfigurationEditing::write(const QStringList &path, const QVariant &value)
+{
+    QJsonObject root;
+    QFile in(m_settingsPath);
+    if (in.open(QIODevice::ReadOnly))
+    {
+        const QJsonDocument doc = QJsonDocument::fromJson(in.readAll());
+        if (doc.isObject())
+            root = doc.object();
+        in.close();
+    }
+
+    // 空 path 表示整体替换为 value（基准同款语义）；否则按点号路径写入。
+    if (path.isEmpty())
+    {
+        const QJsonObject replacement = value.toJsonObject();
+        if (replacement.isEmpty() && !value.toString().isEmpty())
+            return false;
+        root = replacement;
+    }
+    else
+    {
+        writeJsonPath(root, path, QJsonValue::fromVariant(value));
+    }
+
+    QSaveFile out(m_settingsPath);
+    if (!out.open(QIODevice::WriteOnly))
+        return false;
+    out.write(QJsonDocument(root).toJson());
+    return out.commit();
+}
+
 } // namespace nextpilot::plotscope::configuration
 
 // === workbench::settings::ConfigurationService 实现（第三节 #9 移来）===
@@ -213,7 +265,6 @@ namespace nextpilot::plotscope::workbench::settings {
 
 namespace {
 using nextpilot::plotscope::configuration::ConfigurationScope;
-using nextpilot::plotscope::workbench::ConfigurationInspect;
 using nextpilot::plotscope::workbench::IConfigurationNode;
 using nextpilot::plotscope::workbench::IConfigurationPropertySchema;
 
@@ -343,12 +394,12 @@ void ConfigurationService::updateValue(const QString &key, const QJsonValue &val
 // C++ 承载：订阅底层 configuration::ConfigurationService 的 changed 信号，转发为事件对象；
 // 返回 IDisposable 句柄（dispose 断开连接，对齐基准订阅返回 Disposable）。
 std::unique_ptr<base::IDisposable>
-ConfigurationService::onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener)
+ConfigurationService::onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener)
 {
     QMetaObject::Connection conn =
         QObject::connect(&m_settings, &nextpilot::plotscope::configuration::ConfigurationService::changed, &m_settings,
                          [listener](int, const QString &key) {
-                             ConfigurationChangeEvent event;
+                             IConfigurationChangeEvent event;
                              event.source = ConfigurationTarget::User;
                              event.change.keys = {key};
                              listener(event);
@@ -357,7 +408,7 @@ ConfigurationService::onDidChangeConfiguration(std::function<void(const Configur
     // 的全局变更事件（对位 IConfigurationChangeEvent 的全量形态），令设置页刷新生效值。
     QMetaObject::Connection reloadConn = QObject::connect(
         &m_settings, &nextpilot::plotscope::configuration::ConfigurationService::reloaded, &m_settings, [listener]() {
-            ConfigurationChangeEvent event;
+            IConfigurationChangeEvent event;
             event.source = ConfigurationTarget::User;
             listener(event);
         });
@@ -411,9 +462,9 @@ QJsonValue ConfigurationService::getValue(const QString &key) const
     return defaultValue;
 }
 
-ConfigurationInspect ConfigurationService::inspect(const QString &key) const
+ConfigInspect ConfigurationService::inspect(const QString &key) const
 {
-    ConfigurationInspect ins;
+    ConfigInspect ins;
     ins.key = key;
     ins.scope = QStringLiteral("application");
     for (const auto &cfg : configurations())
@@ -428,18 +479,18 @@ ConfigurationInspect ConfigurationService::inspect(const QString &key) const
 
     if (m_settings.contains(key))
     {
-        ins.user.value = m_settings.value(key).toJsonValue();
-        ins.user.set = true;
+        ins.userLayer.value = m_settings.value(key).toJsonValue();
+        ins.userLayer.set = true;
     }
     if (layerSet(m_settings, ConfigurationScope::Window, key))
     {
-        ins.workspace.value = layerValue(m_settings, ConfigurationScope::Window, key);
-        ins.workspace.set = true;
+        ins.workspaceLayer.value = layerValue(m_settings, ConfigurationScope::Window, key);
+        ins.workspaceLayer.set = true;
     }
     if (layerSet(m_settings, ConfigurationScope::Resource, key))
     {
-        ins.document.value = layerValue(m_settings, ConfigurationScope::Resource, key);
-        ins.document.set = true;
+        ins.documentLayer.value = layerValue(m_settings, ConfigurationScope::Resource, key);
+        ins.documentLayer.set = true;
     }
     ins.value = getValue(key);
     return ins;

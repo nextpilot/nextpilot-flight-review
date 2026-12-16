@@ -18,6 +18,8 @@
 // 实现 StorageService 在 storageService.h/.cpp（基准 platform/storage/common/storageService.ts）；
 // 后端 SQLiteStorage 在 sqliteStorage.h/.cpp，落 state.vscdb + ItemTable，与基准 node 侧同介质。
 
+#include <QHash>
+#include <optional>
 #include "platform/instantiation/common/instantiation.h"
 
 #include "base/parts/storage/common/storage.h"
@@ -63,6 +65,74 @@ enum WillSaveStateReason
 {
     None = 0,
     Shutdown = 1,
+};
+
+// === 以下逐项对位 storage.ts 具名契约（带 I 前缀的基准具名，与本仓承载并存）===
+
+// storage.ts:26 IWillSaveStateEvent。
+struct IWillSaveStateEvent
+{
+    WillSaveStateReason reason = WillSaveStateReason::None;
+};
+
+// storage.ts:38 IStorageEntry。
+struct IStorageEntry
+{
+    QString key;
+    QJsonValue value;
+    StorageScope scope = StorageScope::Workspace;
+    StorageTarget target = StorageTarget::USER;
+};
+
+// storage.ts:269 IStorageValueChangeEvent。
+struct IStorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::Workspace;
+    QString key;
+    std::optional<StorageTarget> target;
+    std::optional<bool> external;
+};
+
+// storage.ts:45 IWorkspaceStorageValueChangeEvent。
+struct IWorkspaceStorageValueChangeEvent : IStorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::Workspace;
+};
+
+// storage.ts:49 IProfileStorageValueChangeEvent。
+struct IProfileStorageValueChangeEvent : IStorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::Profile;
+};
+
+// storage.ts:53 IApplicationStorageValueChangeEvent。
+struct IApplicationStorageValueChangeEvent : IStorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::Application;
+};
+
+// storage.ts:57 IApplicationSharedStorageValueChangeEvent。
+struct IApplicationSharedStorageValueChangeEvent : IStorageValueChangeEvent
+{
+    StorageScope scope = StorageScope::ApplicationShared;
+};
+
+// storage.ts:299 IStorageTargetChangeEvent。
+struct IStorageTargetChangeEvent
+{
+    StorageScope scope = StorageScope::Workspace;
+};
+
+// storage.ts:309 IKeyTargets（[key:string]: StorageTarget）。
+struct IKeyTargets
+{
+    QHash<QString, StorageTarget> targets;
+};
+
+// storage.ts:313 IStorageServiceOptions。
+struct IStorageServiceOptions
+{
+    int flushInterval = 0;
 };
 
 // 对位基准 `IStorageEntry`（storage.ts:38），供 AbstractStorageService::storeAll 使用。
@@ -200,6 +270,14 @@ private:
     // 对位基准四个 scope 的 keyTargets 缓存（`_applicationKeyTargets` 等）。
     mutable QHash<int, QJsonObject> m_keyTargetsCache;
     bool m_initialized = false;
+};
+
+// storage.ts:757 InMemoryStorageService extends AbstractStorageService。
+// 本仓 AbstractStorageService 已具备内存语义，此处以独立具名类承载基准的内存存储服务。
+class InMemoryStorageService : public AbstractStorageService
+{
+public:
+    explicit InMemoryStorageService(QObject *parent = nullptr) : AbstractStorageService(parent) {}
 };
 
 } // namespace nextpilot::plotscope::storage

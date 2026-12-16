@@ -9,12 +9,17 @@
 
 #include "base/browser/ui/actionbar/actionbar.h" // base::IAction（对位基准 getActions(): IAction[]）
 #include "base/common/event.h"
+#include "base/common/lifecycle.h" // base::IDisposable（对位基准 render(): IDisposable）
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QRect>
 #include <QString>
+#include <QVariant>
 #include <functional>
+#include <memory>
 #include <vector>
+
+class QWidget; // 对位基准 HTMLElement：Qt 侧以 QWidget 承载（前向声明，避免 contextview → Qt Widgets 头依赖）
 
 namespace nextpilot::plotscope::workbench {
 
@@ -85,9 +90,52 @@ public:
     virtual foundation::Event<void> onDidHideContextMenu() = 0;
 };
 
+// 对位基准 contextview.ts:64 IOpenContextView（showContextView 的返回值，只有一个 close）。
+struct IOpenContextView
+{
+    virtual ~IOpenContextView() = default;
+    virtual void close() = 0;
+};
+
+// 对位基准 contextview.ts:30 IContextViewDelegate。
+// DOM 专属字段按 C++ 承载差异裁剪：getAnchor 的 HTMLElement|StandardMouseEvent|IAnchor
+// 收敛为 QRect（锚点矩形，与 IContextMenuDelegate::getAnchor 一致）；render(container) 的
+// HTMLElement → QWidget*；onDOMEvent（DOM 事件）无 Qt 对位物，不承载；IContextViewRenderContext /
+// IContextViewCloseAnimation / AnchorAxisAlignment / AnchorPosition 无本仓对位物，以枚举/空结构
+// 占位保留签名面。canRelayout/layer/hostAsPopover 等可选字段保留为带默认实现的虚方法。
+struct IContextViewDelegate
+{
+    virtual ~IContextViewDelegate() = default;
+    virtual QRect getAnchor() const = 0;
+    virtual std::unique_ptr<base::IDisposable> render(QWidget *container) = 0;
+    virtual void onHide(const QVariant &data = {}) { (void)data; }
+    virtual void focus() {}
+    virtual void layout() {}
+    virtual bool canRelayout() const { return true; }
+    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+    virtual int layer() const { return 0; }
+    virtual bool hostAsPopover() const { return false; }
+};
+
+// 对位基准 contextview.ts:19 IContextViewService extends IContextViewProvider。
+// IContextViewProvider 的三方法（showContextView/hideContextView/layout）已并入本接口，
+// 避免为纯契约再拆一层；C++ 承载：HTMLElement → QWidget*，showContextView 返回 IOpenContextView。
+class IContextViewService
+{
+public:
+    virtual ~IContextViewService() = default;
+    virtual IOpenContextView *showContextView(const IContextViewDelegate &delegate, QWidget *container = nullptr) = 0;
+    virtual void hideContextView(const QVariant &data = {}) = 0;
+    virtual QWidget *getContextViewElement() = 0;
+    virtual void layout() = 0;
+    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+};
+
 namespace Extensions {
 constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<IContextMenuService> ContextMenuService{
     "contextMenuService"};
+constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<IContextViewService> ContextViewService{
+    "contextViewService"};
 } // namespace Extensions
 
 } // namespace nextpilot::plotscope::workbench

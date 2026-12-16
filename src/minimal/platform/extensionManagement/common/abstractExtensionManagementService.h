@@ -19,10 +19,17 @@
 //      由 `scanNativeExtensions`（native extension scanner）承载，注册表在
 //      `workbench/services/extensions/common/extensions.h`。
 
+#include "base/common/uri.h"
+
 #include <QList>
 #include <QObject>
 #include <QSet>
 #include <QString>
+#include <QVariant>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -37,6 +44,208 @@ struct ILocalExtension
 
     // 对位基准"返回 undefined 表示失败"的 C++ 承载：空 identity 即无效。
     bool isValid() const { return !identifier.isEmpty() && !location.isEmpty(); }
+};
+
+// === 以下逐项对位 abstractExtensionManagementService.ts 的具名契约 ===
+// 依赖的 gallery/product/manifest 类型本仓尚未建模，用 QVariant/前向声明承载其字段位置；
+// 字段/方法名逐项对齐基准，Promise<T> 用 std::function 回调承载（C++ 语言差异）。
+
+// 对位基准 extensionManagement.ts:392 InstallOperation（const enum）。
+enum class InstallOperation
+{
+    Install = 1,
+    Update = 2,
+    Reinstall = 3,
+    Download = 4,
+    InstallVSIX = 5
+};
+
+// 对位基准 extensionManagement.ts:592 InstallOptions（本仓最小字段面 + context）。
+struct InstallOptions
+{
+    std::optional<bool> isBuiltin;
+    std::optional<bool> isWorkspaceScoped;
+    std::optional<bool> isMachineScoped;
+    std::optional<bool> isApplicationScoped;
+    std::optional<bool> pinned;
+    std::optional<bool> donotIncludePackAndDependencies;
+    std::optional<bool> installGivenVersion;
+    std::optional<bool> preRelease;
+    std::optional<bool> installPreReleaseVersion;
+    std::optional<bool> donotVerifySignature;
+    std::optional<InstallOperation> operation;
+    std::optional<foundation::URI> profileLocation;
+    std::optional<bool> keepExisting;
+    std::optional<bool> downloadExtensionsLocally;
+    QVariant context;
+};
+
+// 对位基准 extensionManagement.ts:614 UninstallOptions。
+struct UninstallOptions
+{
+    std::optional<foundation::URI> profileLocation;
+    std::optional<bool> donotIncludePack;
+    std::optional<bool> donotCheckDependents;
+    std::optional<bool> versionOnly;
+    std::optional<bool> remove;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:36 InstallableExtension。
+struct InstallableExtension
+{
+    QVariant manifest;  // IExtensionManifest（本仓未建模）
+    QVariant extension; // IGalleryExtension | URI
+    InstallOptions options;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:38 InstallExtensionTaskOptions。
+struct InstallExtensionTaskOptions : InstallOptions
+{
+    foundation::URI profileLocation;
+    QVariant productVersion; // IProductVersion（本仓未建模）
+};
+
+// 对位基准 abstractExtensionManagementService.ts:39 IInstallExtensionTask。
+struct IInstallExtensionTask
+{
+    virtual ~IInstallExtensionTask() = default;
+    QVariant manifest;  // IExtensionManifest
+    QString identifier; // IExtensionIdentifier.id
+    QVariant source;    // IGalleryExtension | URI
+    InstallOperation operation = InstallOperation::Install;
+    InstallExtensionTaskOptions options;
+    std::optional<int> verificationStatus; // ExtensionSignatureVerificationCode
+    virtual void run(std::function<void(ILocalExtension)> done, std::function<void(QString)> fail = {}) = 0;
+    virtual void waitUntilTaskIsFinished(std::function<void(ILocalExtension)> done) = 0;
+    virtual void cancel() = 0;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:51 UninstallExtensionTaskOptions。
+struct UninstallExtensionTaskOptions : UninstallOptions
+{
+    foundation::URI profileLocation;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:52 IUninstallExtensionTask。
+struct IUninstallExtensionTask
+{
+    virtual ~IUninstallExtensionTask() = default;
+    UninstallExtensionTaskOptions options;
+    ILocalExtension extension;
+    virtual void run(std::function<void()> done, std::function<void(QString)> fail = {}) = 0;
+    virtual void waitUntilTaskIsFinished(std::function<void()> done) = 0;
+    virtual void cancel() = 0;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:60 CommontExtensionManagementService
+// （基准拼写即 Commont）extends Disposable implements IExtensionManagementService。
+// 本仓以纯虚接口 struct 承载其可覆写面；构造依赖 productService/allowedExtensionsService 用
+// QVariant 承载，preferPreReleases 对位基准只读属性。
+struct CommontExtensionManagementService
+{
+    virtual ~CommontExtensionManagementService() = default;
+    bool preferPreReleases = false;
+    virtual void run() = 0;
+};
+
+// 对位基准 abstractExtensionManagementService.ts:1121 AbstractExtensionTask<T>（模板任务骨架）。
+// barrier/cancellablePromise 用 std::function + bool 承载；doRun 纯虚对位基准 protected abstract doRun。
+template <typename T> class AbstractExtensionTask
+{
+public:
+    virtual ~AbstractExtensionTask() = default;
+
+    void waitUntilTaskIsFinished(std::function<void(T)> done)
+    {
+        if (m_finished && m_result)
+            done(*m_result);
+        else
+            m_waiters.push_back(std::move(done));
+    }
+
+    void run()
+    {
+        if (!m_started)
+        {
+            m_started = true;
+            doRun([this](T value) {
+                m_result = std::move(value);
+                m_finished = true;
+                for (auto &w : m_waiters)
+                    w(*m_result);
+                m_waiters.clear();
+            });
+        }
+    }
+
+    void cancel()
+    {
+        if (!m_started)
+        {
+            m_started = true;
+            m_finished = true;
+        }
+        m_cancelled = true;
+    }
+
+protected:
+    virtual void doRun(std::function<void(T)> done) = 0;
+
+private:
+    bool m_started = false;
+    bool m_finished = false;
+    bool m_cancelled = false;
+    std::optional<T> m_result;
+    std::vector<std::function<void(T)>> m_waiters;
+};
+
+// AbstractExtensionTask<void> 特化（对位基准 UninstallExtensionInProfileTask 用 T=void）：
+// std::optional<void> 非法，void 特化用 bool 承载完成态，无结果值。
+template <> class AbstractExtensionTask<void>
+{
+public:
+    virtual ~AbstractExtensionTask() = default;
+
+    void waitUntilTaskIsFinished(std::function<void()> done)
+    {
+        if (m_finished)
+            done();
+        else
+            m_waiters.push_back(std::move(done));
+    }
+
+    void run()
+    {
+        if (!m_started)
+        {
+            m_started = true;
+            doRun([this] {
+                m_finished = true;
+                for (auto &w : m_waiters)
+                    w();
+                m_waiters.clear();
+            });
+        }
+    }
+
+    void cancel()
+    {
+        if (!m_started)
+        {
+            m_started = true;
+            m_finished = true;
+        }
+        m_cancelled = true;
+    }
+
+protected:
+    virtual void doRun(std::function<void()> done) = 0;
+
+private:
+    bool m_started = false;
+    bool m_finished = false;
+    bool m_cancelled = false;
+    std::vector<std::function<void()>> m_waiters;
 };
 
 // 对位基准 `PendingExtension`（abstractExtensionManagementService.ts）：安装进行中的条目。

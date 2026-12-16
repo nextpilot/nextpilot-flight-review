@@ -20,12 +20,31 @@
 // listExtensions 仍收扫描根（基准从服务取已安装列表）：它输出的是「扫描+校验+加载」全量报告，
 // 比已安装列表多出被拒绝的 issue 与 provider 装配结果，属诊断用承载差异。
 
+#include "base/common/uri.h"
+#include "platform/extensionManagement/common/abstractExtensionManagementService.h"
+
 #include <QString>
 #include <QStringList>
 
 namespace nextpilot::plotscope::workbench {
 
 class AbstractExtensionManagementService;
+
+// 对位基准 extensionManagementCLI.ts:23 InstallVSIXInfo = { vsix: URI; installOptions: InstallOptions }。
+struct InstallVSIXInfo
+{
+    foundation::URI vsix;
+    InstallOptions installOptions;
+};
+
+// 对位基准 extensionManagementCLI.ts:24 InstallGalleryExtensionInfo
+// = { id: string; version?: string; installOptions: InstallOptions }。
+struct InstallGalleryExtensionInfo
+{
+    QString id;
+    std::optional<QString> version;
+    InstallOptions installOptions;
+};
 
 class ExtensionManagementCLI
 {

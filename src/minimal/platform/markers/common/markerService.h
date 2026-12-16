@@ -8,43 +8,40 @@
 
 #include "platform/markers/common/markers.h"
 
+#include <QMap>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVector>
+#include <optional>
 
 namespace nextpilot::plotscope::markers {
 
-// 对位基准 markers.ts:115 IMarkerData。
-struct IMarkerData
+// IMarkerData/IResourceMarker/IMarker/MarkerStatistics/IMarkerReadOptions/IMarkerChangeOptions
+// 已归位到 markers.h（基准 markers.ts 的归属文件），本文件经 include 可见。
+// 对位基准 markerService.ts:25 DoubleResourceMap<V>（按 owner + resource 两级索引）。
+template <typename V> class DoubleResourceMap
 {
-    QString code;
-    MarkerSeverity severity = MarkerSeverity::Hint;
-    QString message;
-    QString source;
-    int startLineNumber = 0;
-    int startColumn = 0;
-    int endLineNumber = 0;
-    int endColumn = 0;
-    int modelVersionId = 0;
+public:
+    void set(const QString &owner, const QString &resource, const V &value) { m_map[owner][resource] = value; }
+    std::optional<V> get(const QString &owner, const QString &resource) const
+    {
+        auto o = m_map.constFind(owner);
+        if (o == m_map.constEnd())
+            return std::nullopt;
+        auto r = o->constFind(resource);
+        if (r == o->constEnd())
+            return std::nullopt;
+        return r.value();
+    }
+    bool contains(const QString &owner, const QString &resource) const { return get(owner, resource).has_value(); }
+
+private:
+    QMap<QString, QMap<QString, V>> m_map;
 };
 
-// 对位基准 markers.ts:130 IResourceMarker。
-struct IResourceMarker
-{
-    QString resource;
-    IMarkerData marker;
-};
-
-// 对位基准 markers.ts:137 IMarker（IMarkerData + owner + resource）。
-struct IMarker
-{
-    QString owner;
-    QString resource;
-    IMarkerData data;
-};
-
-// 对位基准 markers.ts:152 MarkerStatistics。
-struct MarkerStatistics
+// 对位基准 markerService.ts:91 MarkerStats implements MarkerStatistics。
+struct MarkerStats
 {
     int errors = 0;
     int warnings = 0;
@@ -52,18 +49,10 @@ struct MarkerStatistics
     int unknowns = 0;
 };
 
-// 对位基准 markers.ts:13 IMarkerReadOptions。
-struct IMarkerReadOptions
+// 对位基准 markerService.ts:86 IMarkers（marker owner 集合）。
+struct IMarkers
 {
-    QString owner;
-    QString resource;
-    MarkerSeverity severity = MarkerSeverity::Hint;
-};
-
-// 对位基准 markers.ts:20 IMarkerChangeOptions。
-struct IMarkerChangeOptions
-{
-    bool isTruncated = false;
+    QSet<QString> owners;
 };
 
 // 对位基准 markerService.ts IMarkerService + markers.ts:161 MarkerService。

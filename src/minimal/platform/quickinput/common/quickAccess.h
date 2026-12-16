@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace nextpilot::plotscope::quickinput {
@@ -25,6 +26,24 @@ struct IQuickAccessProviderRunOptions
     QString placeholder;
     // 对位基准 handleAccept(item, isBackgroundAccept)：本次打开接受的项回调。
     std::function<void(const IQuickPickItem &item, bool isBackgroundAccept)> handleAccept;
+};
+
+// 对位基准 quickAccess.ts:31 AnythingQuickAccessProviderRunOptions extends IQuickAccessProviderRunOptions。
+struct AnythingQuickAccessProviderRunOptions : IQuickAccessProviderRunOptions
+{
+    std::optional<bool> includeHelp;
+    std::function<bool(const QVariant &)> filter; // (IQuickPickItem | IQuickPickSeparator) => boolean
+    QVariant additionPicks;                       // QuickPickItem[]
+};
+
+// 对位基准 quickAccess.ts:150 IQuickAccessProviderHelp。
+struct IQuickAccessProviderHelp
+{
+    std::optional<QString> prefix;
+    QString description;
+    std::optional<QString> commandId;
+    std::optional<int> commandCenterOrder;
+    std::optional<QString> commandCenterLabel;
 };
 
 // 对位基准 quickAccess.ts:59 IQuickAccessOptions 的本仓最小面：留空的字段退回 provider 自带文案。

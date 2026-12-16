@@ -121,7 +121,8 @@ private:
     QString m_fragment;
 };
 
-// 对位基准 uri.ts:426 UriComponents：URI 的段结构（scheme 必填，其余段可选）。
+// 对位基准 uri.ts:426 UriComponents：URI 的可序列化分量形式（scheme 必填，其余段可选）。
+// 基准 IMarkdownString.baseUri / uris 用 UriComponents 承载，故在此补齐具名契约。
 struct UriComponents
 {
     QString scheme;

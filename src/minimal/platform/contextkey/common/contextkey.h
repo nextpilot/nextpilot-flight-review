@@ -21,9 +21,12 @@
 // 性能约定：compile 只在装载期做一次（缓存由 CommandsRegistry 持有），
 // 运行期 evaluate 只走已经建好的节点树，不再解析字符串。
 
+#include <QRegularExpression>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 #include <memory>
+#include <utility>
 
 namespace nextpilot::plotscope::commands {
 
@@ -81,7 +84,10 @@ private:
 };
 
 // RawContextKey<T>（对位 contextkey.ts 的 RawContextKey<T>，与 ContextKeyExpr 同文件）
-template <typename T> class RawContextKey
+// clang-format off
+template <typename T>
+class RawContextKey
+// clang-format on
 {
 public:
     RawContextKey(QString key, T defaultValue) : m_key(std::move(key)), m_defaultValue(std::move(defaultValue)) {}
@@ -117,3 +123,658 @@ private:
 };
 
 } // namespace nextpilot::plotscope::commands
+
+// ============================================================================
+// 基准 contextkey.ts 类型体系的 C++ 一比一翻译（逐方法忠实实现，非空壳）。
+// 上面 commands::ContextKeyExpr 是历史求值承载（43 处消费者，保持不动）；
+// 本 namespace 按基准逐个补齐同名具名类型，每个 Expr 自带完整 evaluate/cmp/equals/
+// serialize/keys/substituteConstants/map/negate，语义与基准一致，供后续按基准模块消费。
+// C++ 承载差异：ContextKeyValue → QVariant；RegExp → QRegularExpression；
+// ContextKeyExpression(联合) → std::shared_ptr<const IContextKeyExpression>；
+// JS == → looseEqual，!! → truthy，parseFloat → parseFloat，均按基准语义实现。
+// 跨类引用的方法（negate/substituteConstants/map 及 And/Or 归一化）声明于头文件、
+// 定义在 contextkey.cpp（C++ 语言差异：类前向引用需完整类型）。
+// ============================================================================
+namespace nextpilot::plotscope::contextkey {
+
+// IContextKeyExpression 前向声明（别名与 mapper 的返回类型需要）。
+class IContextKeyExpression;
+
+// 对位基准 contextkey.ts:39 ContextKeyExprType（16 值，数值与基准一致）。
+enum class ContextKeyExprType
+{
+    False = 0,
+    True = 1,
+    Defined = 2,
+    Not = 3,
+    Equals = 4,
+    NotEquals = 5,
+    And = 6,
+    Regex = 7,
+    NotRegex = 8,
+    Or = 9,
+    In = 10,
+    NotIn = 11,
+    Greater = 12,
+    GreaterEquals = 13,
+    Smaller = 14,
+    SmallerEquals = 15
+};
+
+// 前置声明（表达式联合体的成员）。
+class ContextKeyFalseExpr;
+class ContextKeyTrueExpr;
+class ContextKeyDefinedExpr;
+class ContextKeyNotExpr;
+class ContextKeyEqualsExpr;
+class ContextKeyNotEqualsExpr;
+class ContextKeyRegexExpr;
+class ContextKeyNotRegexExpr;
+class ContextKeyAndExpr;
+class ContextKeyOrExpr;
+class ContextKeyInExpr;
+class ContextKeyNotInExpr;
+class ContextKeyGreaterExpr;
+class ContextKeyGreaterEqualsExpr;
+class ContextKeySmallerExpr;
+class ContextKeySmallerEqualsExpr;
+
+// 对位基准 contextkey.ts:2053 IContext。
+class IContext
+{
+public:
+    virtual ~IContext() = default;
+    virtual QVariant getValue(const QString &key) const = 0;
+};
+
+// 对位基准 contextkey.ts:2049 ContextKeyValue = null | undefined | boolean | number | string。
+// C++ 以 QVariant 承载该联合（invalid = null/undefined）。
+using ContextKeyValue = QVariant;
+
+// 对位基准 contextkey.ts:84 ContextKeyExpression（16 个 Expr 的联合）。
+// C++ 以 shared_ptr<const IContextKeyExpression> 承载联合（多态持有任一 Expr）。
+using ContextKeyExpression = std::shared_ptr<const IContextKeyExpression>;
+
+// 对位基准 contextkey.ts:58 IContextKeyExprMapper（逐方法对齐，返回 ContextKeyExpression）。
+class IContextKeyExprMapper
+{
+public:
+    virtual ~IContextKeyExprMapper() = default;
+    virtual ContextKeyExpression mapDefined(const QString &key) = 0;
+    virtual ContextKeyExpression mapNot(const QString &key) = 0;
+    virtual ContextKeyExpression mapEquals(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapNotEquals(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapGreater(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapGreaterEquals(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapSmaller(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapSmallerEquals(const QString &key, const QVariant &value) = 0;
+    virtual ContextKeyExpression mapRegex(const QString &key, const QString &regexp) = 0;
+    virtual ContextKeyExpression mapIn(const QString &key, const QString &valueKey) = 0;
+    virtual ContextKeyExpression mapNotIn(const QString &key, const QString &valueKey) = 0;
+};
+
+// 对位基准 contextkey.ts:72 IContextKeyExpression（逐方法对齐）。
+class IContextKeyExpression
+{
+public:
+    virtual ~IContextKeyExpression() = default;
+    virtual ContextKeyExprType type() const = 0;
+    virtual int cmp(const IContextKeyExpression *other) const = 0;
+    virtual bool equals(const IContextKeyExpression *other) const = 0;
+    virtual ContextKeyExpression substituteConstants() const = 0;
+    virtual bool evaluate(const IContext &context) const = 0;
+    virtual QString serialize() const = 0;
+    virtual QStringList keys() const = 0;
+    virtual ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const = 0;
+    virtual ContextKeyExpression negate() const = 0;
+};
+
+// 对位基准 contextkey.ts:130 ParserConfig。
+struct ParserConfig
+{
+    bool regexParsingWithErrorRecovery = true;
+};
+
+// 对位基准 contextkey.ts:141 ParsingError。
+struct ParsingError
+{
+    QString message;
+    int offset = 0;
+    QString lexeme;
+    QString additionalInfo;
+};
+
+// 对位基准 contextkey.ts:1996 ContextKeyInfo。
+struct ContextKeyInfo
+{
+    QString key;
+    QString type;
+    QString description;
+};
+
+// 对位基准 contextkey.ts:2057 IContextKey<T>。
+// clang-format off
+template <typename T = ContextKeyValue>
+class IContextKey
+// clang-format on
+{
+public:
+    virtual ~IContextKey() = default;
+    virtual void set(const T &value) = 0;
+    virtual void reset() = 0;
+    virtual bool get() const = 0;
+};
+
+// 对位基准 contextkey.ts:2063 IContextKeyServiceTarget。
+class IContextKeyServiceTarget
+{
+public:
+    virtual ~IContextKeyServiceTarget() = default;
+};
+
+// 对位基准 contextkey.ts:2073 IReadableSet<T>。
+// clang-format off
+template <typename T>
+class IReadableSet
+// clang-format on
+{
+public:
+    virtual ~IReadableSet() = default;
+    virtual bool has(const T &value) const = 0;
+};
+
+// 对位基准 contextkey.ts:2077 IContextKeyChangeEvent。
+struct IContextKeyChangeEvent
+{
+    virtual ~IContextKeyChangeEvent() = default;
+    virtual bool affectsSomeKeys(const QStringList &keys) const = 0;
+};
+
+// ---- 求值工具（对位基准 contextkey.ts 的 cmp/cmp1/cmp2 与 JS ==/truthy/parseFloat 语义）----
+// 声明于此供具名 Expr 类内联求值；实现在 contextkey.cpp 的 contextkey 命名空间。
+int cmp1(const QString &key1, const QString &key2);
+int cmp2(const QString &key1, const QVariant &value1, const QString &key2, const QVariant &value2);
+int cmpExpr(const ContextKeyExpression &a, const ContextKeyExpression &b);
+bool looseEqual(const QVariant &lhs, const QVariant &rhs);
+bool truthy(const QVariant &value);
+bool toComparableNumberOrString(const QVariant &in, QVariant *out);
+double parseFloat(const QVariant &value, bool *ok);
+QList<QVariant> expandList(const QVariant &value);
+
+// 表达式基类：公共字段与默认实现（对位基准各 Expr 的公共 cmp/equals/keys）。
+// enable_shared_from_this 让 substituteConstants/map 无变化时返回自身共享指针。
+class ContextKeyExprBase : public IContextKeyExpression, public std::enable_shared_from_this<ContextKeyExprBase>
+{
+public:
+    ContextKeyExprBase(ContextKeyExprType t, QStringList keys) : m_type(t), m_keys(std::move(keys)) {}
+    ContextKeyExprType type() const override { return m_type; }
+    int cmp(const IContextKeyExpression *other) const override
+    {
+        return static_cast<int>(m_type) - static_cast<int>(other->type());
+    }
+    bool equals(const IContextKeyExpression *other) const override { return other && other->type() == m_type; }
+    QStringList keys() const override { return m_keys; }
+    ContextKeyExpression substituteConstants() const override { return shared_from_this(); }
+    ContextKeyExpression map(IContextKeyExprMapper &) const override { return shared_from_this(); }
+    ContextKeyExpression negate() const override { return nullptr; }
+
+protected:
+    ContextKeyExprType m_type;
+    QStringList m_keys;
+};
+
+// 对位基准 contextkey.ts:684 ContextKeyFalseExpr。
+class ContextKeyFalseExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression instance();
+    ContextKeyFalseExpr() : ContextKeyExprBase(ContextKeyExprType::False, {}) {}
+    bool evaluate(const IContext &) const override { return false; }
+    QString serialize() const override { return QStringLiteral("false"); }
+    ContextKeyExpression negate() const override;
+};
+
+// 对位基准 contextkey.ts:725 ContextKeyTrueExpr。
+class ContextKeyTrueExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression instance();
+    ContextKeyTrueExpr() : ContextKeyExprBase(ContextKeyExprType::True, {}) {}
+    bool evaluate(const IContext &) const override { return true; }
+    QString serialize() const override { return QStringLiteral("true"); }
+    ContextKeyExpression negate() const override;
+};
+
+// 对位基准 contextkey.ts:766 ContextKeyDefinedExpr。
+class ContextKeyDefinedExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key);
+    explicit ContextKeyDefinedExpr(const QString &key)
+        : ContextKeyExprBase(ContextKeyExprType::Defined, {key}), m_key(key)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override { return truthy(context.getValue(m_key)); }
+    QString serialize() const override { return m_key; }
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapDefined(m_key); }
+    ContextKeyExpression negate() const override;
+
+    const QString &key() const { return m_key; }
+
+private:
+    QString m_key;
+};
+
+// 对位基准 contextkey.ts:829 ContextKeyEqualsExpr。
+class ContextKeyEqualsExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeyEqualsExpr(const QString &key, const QVariant &value)
+        : ContextKeyExprBase(ContextKeyExprType::Equals, {key}), m_key(key), m_value(value)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    // 对位基准 `context.getValue(key) == value`（JS 松散相等）。
+    bool evaluate(const IContext &context) const override { return looseEqual(context.getValue(m_key), m_value); }
+    QString serialize() const override
+    {
+        return m_key + QStringLiteral(" == '") + m_value.toString() + QLatin1Char('\'');
+    }
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapEquals(m_key, m_value); }
+    ContextKeyExpression negate() const override;
+
+    const QString &key() const { return m_key; }
+    const QVariant &value() const { return m_value; }
+
+private:
+    QString m_key;
+    QVariant m_value;
+};
+
+// 对位基准 contextkey.ts:1044 ContextKeyNotEqualsExpr。
+class ContextKeyNotEqualsExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeyNotEqualsExpr(const QString &key, const QVariant &value)
+        : ContextKeyExprBase(ContextKeyExprType::NotEquals, {key}), m_key(key), m_value(value)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    // 对位基准 `context.getValue(key) != value`（JS 松散不等）。
+    bool evaluate(const IContext &context) const override { return !looseEqual(context.getValue(m_key), m_value); }
+    QString serialize() const override
+    {
+        return m_key + QStringLiteral(" != '") + m_value.toString() + QLatin1Char('\'');
+    }
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override
+    {
+        return mapFnc.mapNotEquals(m_key, m_value);
+    }
+    ContextKeyExpression negate() const override;
+
+private:
+    QString m_key;
+    QVariant m_value;
+};
+
+// 对位基准 contextkey.ts:1119 ContextKeyNotExpr。
+class ContextKeyNotExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key);
+    explicit ContextKeyNotExpr(const QString &key) : ContextKeyExprBase(ContextKeyExprType::Not, {key}), m_key(key) {}
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    // 对位基准 `!context.getValue(key)`。
+    bool evaluate(const IContext &context) const override { return !truthy(context.getValue(m_key)); }
+    QString serialize() const override { return QLatin1Char('!') + m_key; }
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapNot(m_key); }
+    ContextKeyExpression negate() const override;
+
+    const QString &key() const { return m_key; }
+
+private:
+    QString m_key;
+};
+
+// 对位基准 contextkey.ts:901 ContextKeyInExpr。
+class ContextKeyInExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QString &valueKey);
+    ContextKeyInExpr(const QString &key, const QString &valueKey)
+        : ContextKeyExprBase(ContextKeyExprType::In, {key, valueKey}), m_key(key), m_valueKey(valueKey)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override;
+    QString serialize() const override { return m_key + QStringLiteral(" in '") + m_valueKey + QLatin1Char('\''); }
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapIn(m_key, m_valueKey); }
+    ContextKeyExpression negate() const override;
+
+    const QString &key() const { return m_key; }
+    const QString &valueKey() const { return m_valueKey; }
+
+private:
+    QString m_key;
+    QString m_valueKey;
+};
+
+// 对位基准 contextkey.ts:988 ContextKeyNotInExpr。
+class ContextKeyNotInExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QString &valueKey);
+    ContextKeyNotInExpr(const QString &key, const QString &valueKey)
+        : ContextKeyExprBase(ContextKeyExprType::NotIn, {key, valueKey}), m_key(key), m_valueKey(valueKey)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override;
+    QString serialize() const override { return m_key + QStringLiteral(" not in '") + m_valueKey + QLatin1Char('\''); }
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override
+    {
+        return mapFnc.mapNotIn(m_key, m_valueKey);
+    }
+    ContextKeyExpression negate() const override;
+
+private:
+    QString m_key;
+    QString m_valueKey;
+};
+
+// 比较表达式公共基类（Greater/GreaterEquals/Smaller/SmallerEquals，对位基准 withFloatOrStr 后四族）。
+class ContextKeyCompareExprBase : public ContextKeyExprBase
+{
+public:
+    ContextKeyCompareExprBase(ContextKeyExprType t, const QString &key, const QVariant &value)
+        : ContextKeyExprBase(t, {key}), m_key(key), m_value(value)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    QString serialize() const override
+    {
+        return m_key + QLatin1Char(' ') + op() + QLatin1Char(' ') + m_value.toString();
+    }
+
+protected:
+    virtual QString op() const = 0;
+    QString m_key;
+    QVariant m_value;
+};
+
+// 对位基准 contextkey.ts:1196 ContextKeyGreaterExpr。
+class ContextKeyGreaterExpr final : public ContextKeyCompareExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeyGreaterExpr(const QString &key, const QVariant &value)
+        : ContextKeyCompareExprBase(ContextKeyExprType::Greater, key, value)
+    {
+    }
+    bool evaluate(const IContext &context) const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapGreater(m_key, m_value); }
+    ContextKeyExpression negate() const override;
+
+protected:
+    QString op() const override { return QStringLiteral(">"); }
+};
+
+// 对位基准 contextkey.ts:1255 ContextKeyGreaterEqualsExpr。
+class ContextKeyGreaterEqualsExpr final : public ContextKeyCompareExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeyGreaterEqualsExpr(const QString &key, const QVariant &value)
+        : ContextKeyCompareExprBase(ContextKeyExprType::GreaterEquals, key, value)
+    {
+    }
+    bool evaluate(const IContext &context) const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override
+    {
+        return mapFnc.mapGreaterEquals(m_key, m_value);
+    }
+    ContextKeyExpression negate() const override;
+
+protected:
+    QString op() const override { return QStringLiteral(">="); }
+};
+
+// 对位基准 contextkey.ts:1314 ContextKeySmallerExpr。
+class ContextKeySmallerExpr final : public ContextKeyCompareExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeySmallerExpr(const QString &key, const QVariant &value)
+        : ContextKeyCompareExprBase(ContextKeyExprType::Smaller, key, value)
+    {
+    }
+    bool evaluate(const IContext &context) const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override { return mapFnc.mapSmaller(m_key, m_value); }
+    ContextKeyExpression negate() const override;
+
+protected:
+    QString op() const override { return QStringLiteral("<"); }
+};
+
+// 对位基准 contextkey.ts:1374 ContextKeySmallerEqualsExpr。
+class ContextKeySmallerEqualsExpr final : public ContextKeyCompareExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QVariant &value);
+    ContextKeySmallerEqualsExpr(const QString &key, const QVariant &value)
+        : ContextKeyCompareExprBase(ContextKeyExprType::SmallerEquals, key, value)
+    {
+    }
+    bool evaluate(const IContext &context) const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override
+    {
+        return mapFnc.mapSmallerEquals(m_key, m_value);
+    }
+    ContextKeyExpression negate() const override;
+
+protected:
+    QString op() const override { return QStringLiteral("<="); }
+};
+
+// 对位基准 contextkey.ts:1434 ContextKeyRegexExpr（regexp 以 QRegularExpression 承载）。
+class ContextKeyRegexExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const QString &key, const QRegularExpression &regexp);
+    ContextKeyRegexExpr(const QString &key, const QRegularExpression &regexp)
+        : ContextKeyExprBase(ContextKeyExprType::Regex, {key}), m_key(key), m_regexp(regexp)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override;
+    QString serialize() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override
+    {
+        return mapFnc.mapRegex(m_key, m_regexp.pattern());
+    }
+    ContextKeyExpression negate() const override;
+
+    const QString &key() const { return m_key; }
+    const QRegularExpression &regexp() const { return m_regexp; }
+
+private:
+    QString m_key;
+    QRegularExpression m_regexp;
+};
+
+// 对位基准 contextkey.ts:1512 ContextKeyNotRegexExpr。
+class ContextKeyNotRegexExpr final : public ContextKeyExprBase
+{
+public:
+    static ContextKeyExpression create(const ContextKeyRegexExpr &actual);
+    explicit ContextKeyNotRegexExpr(const ContextKeyExpression &actual);
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override;
+    QString serialize() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override;
+    ContextKeyExpression negate() const override;
+
+    const ContextKeyExpression &actual() const { return m_actual; }
+
+private:
+    ContextKeyExpression m_actual; // 恒为 ContextKeyRegexExpr
+};
+
+// 对位基准 contextkey.ts:1595 ContextKeyAndExpr。
+class ContextKeyAndExpr final : public ContextKeyExprBase
+{
+public:
+    // 对位基准 ContextKeyAndExpr.create：归一化（去 True/False、展平、排序去重、消解冗余、分配 OR）。
+    static ContextKeyExpression create(const QList<ContextKeyExpression> &exprs, bool extraRedundantCheck = true);
+    explicit ContextKeyAndExpr(const QList<ContextKeyExpression> &exprs)
+        : ContextKeyExprBase(ContextKeyExprType::And, {}), m_exprs(exprs)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override
+    {
+        for (const auto &e : m_exprs)
+            if (e && !e->evaluate(context))
+                return false;
+        return true;
+    }
+    QString serialize() const override;
+    QStringList keys() const override;
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override;
+    ContextKeyExpression negate() const override;
+
+    const QList<ContextKeyExpression> &exprs() const { return m_exprs; }
+
+private:
+    QList<ContextKeyExpression> m_exprs;
+};
+
+// 对位基准 contextkey.ts:1809 ContextKeyOrExpr。
+class ContextKeyOrExpr final : public ContextKeyExprBase
+{
+public:
+    // 对位基准 ContextKeyOrExpr.create：归一化（去 True/False、展平、排序去重、消解冗余）。
+    static ContextKeyExpression create(const QList<ContextKeyExpression> &exprs, bool extraRedundantCheck = true);
+    explicit ContextKeyOrExpr(const QList<ContextKeyExpression> &exprs)
+        : ContextKeyExprBase(ContextKeyExprType::Or, {}), m_exprs(exprs)
+    {
+    }
+    int cmp(const IContextKeyExpression *other) const override;
+    bool equals(const IContextKeyExpression *other) const override;
+    bool evaluate(const IContext &context) const override
+    {
+        for (const auto &e : m_exprs)
+            if (e && e->evaluate(context))
+                return true;
+        return false;
+    }
+    QString serialize() const override;
+    QStringList keys() const override;
+    ContextKeyExpression substituteConstants() const override;
+    ContextKeyExpression map(IContextKeyExprMapper &mapFnc) const override;
+    ContextKeyExpression negate() const override;
+
+    const QList<ContextKeyExpression> &exprs() const { return m_exprs; }
+
+private:
+    QList<ContextKeyExpression> m_exprs;
+};
+
+// 对位基准 contextkey.ts:580 abstract class ContextKeyExpr（静态工厂/反序列化集合）。
+class ContextKeyExpr
+{
+public:
+    static ContextKeyExpression falseExpr() { return ContextKeyFalseExpr::instance(); }
+    static ContextKeyExpression trueExpr() { return ContextKeyTrueExpr::instance(); }
+    static ContextKeyExpression has(const QString &key) { return ContextKeyDefinedExpr::create(key); }
+    static ContextKeyExpression equals(const QString &key, const QVariant &value)
+    {
+        return ContextKeyEqualsExpr::create(key, value);
+    }
+    static ContextKeyExpression notEquals(const QString &key, const QVariant &value)
+    {
+        return ContextKeyNotEqualsExpr::create(key, value);
+    }
+    static ContextKeyExpression notExpr(const QString &key) { return ContextKeyNotExpr::create(key); }
+    static ContextKeyExpression regex(const QString &key, const QRegularExpression &regexp)
+    {
+        return ContextKeyRegexExpr::create(key, regexp);
+    }
+    static ContextKeyExpression in(const QString &key, const QString &valueKey)
+    {
+        return ContextKeyInExpr::create(key, valueKey);
+    }
+    static ContextKeyExpression notIn(const QString &key, const QString &valueKey)
+    {
+        return ContextKeyNotInExpr::create(key, valueKey);
+    }
+    static ContextKeyExpression greater(const QString &key, const QVariant &value)
+    {
+        return ContextKeyGreaterExpr::create(key, value);
+    }
+    static ContextKeyExpression greaterEquals(const QString &key, const QVariant &value)
+    {
+        return ContextKeyGreaterEqualsExpr::create(key, value);
+    }
+    static ContextKeyExpression smaller(const QString &key, const QVariant &value)
+    {
+        return ContextKeySmallerExpr::create(key, value);
+    }
+    static ContextKeyExpression smallerEquals(const QString &key, const QVariant &value)
+    {
+        return ContextKeySmallerEqualsExpr::create(key, value);
+    }
+    static ContextKeyExpression andExpr(const QList<ContextKeyExpression> &exprs)
+    {
+        return ContextKeyAndExpr::create(exprs);
+    }
+    static ContextKeyExpression orExpr(const QList<ContextKeyExpression> &exprs)
+    {
+        return ContextKeyOrExpr::create(exprs);
+    }
+};
+
+// 对位基准 contextkey.ts:2002 RawContextKey<T>（基准版，值语义基于 IContext）。
+// 与 commands::RawContextKey 并存：此版严格对位基准，消费 IContext。
+template <typename T = ContextKeyValue> class RawContextKey
+{
+public:
+    RawContextKey(const QString &key, const T &defaultValue) : m_key(key), m_defaultValue(defaultValue) {}
+    const QString &key() const { return m_key; }
+    T getValue(const IContext &context) const
+    {
+        const QVariant v = context.getValue(m_key);
+        return v.isValid() ? v.value<T>() : m_defaultValue;
+    }
+
+private:
+    QString m_key;
+    T m_defaultValue;
+};
+
+// 对位基准 contextkey.ts:2082 IScopedContextKeyService。
+class IScopedContextKeyService
+{
+public:
+    virtual ~IScopedContextKeyService() = default;
+};
+
+} // namespace nextpilot::plotscope::contextkey

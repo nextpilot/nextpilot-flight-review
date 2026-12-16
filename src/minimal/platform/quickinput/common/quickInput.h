@@ -11,9 +11,11 @@
 // std::variant 承载（见 minimal/AGENTS.md 豁免 6：语言差异只豁免实现形式）。
 
 #include "base/common/event.h"
+#include "base/common/uri.h"
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 
+#include <QVariant>
 #include <QString>
 #include <functional>
 #include <memory>
@@ -245,6 +247,240 @@ public:
 };
 
 // 服务标识（对位基准 IQuickInputService 的 ServiceIdentifier；本仓 Extensions 命名约定）。
+// === 以下逐项对位 quickinput/common/quickInput.ts 具名契约 ===
+// IMatch/ThemeColor/ResolvedKeybinding/IItemAccessor 等本仓未建模，用 QVariant 承载字段位置。
+
+// quickInput.ts:21 IQuickItemHighlights。
+struct IQuickItemHighlights
+{
+    QVariant label; // IMatch[]
+    std::optional<QVariant> description;
+};
+
+// quickInput.ts:26 IQuickPickItemHighlights extends IQuickItemHighlights。
+struct IQuickPickItemHighlights : IQuickItemHighlights
+{
+    std::optional<QVariant> detail;
+};
+
+// quickInput.ts:35 IQuickItem（本仓 IQuickPickItem 已含其字段，此为基准独立具名）。
+struct IQuickItem
+{
+    std::optional<QString> id;
+    QString label;
+    std::optional<QString> ariaLabel;
+    std::optional<QString> description;
+    std::optional<bool> italic;
+    std::optional<bool> strikethrough;
+    std::optional<QStringList> iconClasses;
+    QVariant iconPath; // { dark: URI; light?: URI }
+    std::optional<QString> iconClass;
+    QVariant iconColor; // ThemeColor
+    std::optional<IQuickItemHighlights> highlights;
+    QVariant buttons; // IQuickInputButton[]
+    std::optional<bool> disabled;
+};
+
+// quickInput.ts:131 IQuickNavigateConfiguration。
+struct IQuickNavigateConfiguration
+{
+    QVariant keybindings; // ResolvedKeybinding[]
+};
+
+// quickInput.ts:135 IPickOptions。
+struct IPickOptions
+{
+    std::optional<QString> title;
+    std::optional<QString> placeHolder;
+    std::optional<QString> prompt;
+    std::optional<bool> canPickMany;
+    std::optional<bool> ignoreFocusLost;
+    std::optional<bool> isCappedAt;
+    std::optional<QVariant> matchOnDescription;
+    std::optional<QVariant> matchOnDetail;
+    QVariant activeItem; // T | undefined
+};
+
+// quickInput.ts:227 IInputOptions。
+struct IInputOptions
+{
+    std::optional<QString> title;
+    std::optional<QString> value;
+    std::optional<QList<int>> valueSelection; // [number, number]
+    std::optional<QString> prompt;
+    std::optional<QString> placeHolder;
+    std::optional<bool> password;
+    std::optional<bool> ignoreFocusLost;
+    QVariant validateInput; // (input) => Promise<...>
+    QVariant anchor;
+    QString anchorPosition; // 'above' | 'overlay'
+};
+
+// quickInput.ts:282 QuickInputHideReason。
+enum class QuickInputHideReason
+{
+    Blur = 1,
+    Gesture,
+    Other
+};
+
+// quickInput.ts:300 IQuickInputHideEvent。
+struct IQuickInputHideEvent
+{
+    QuickInputHideReason reason = QuickInputHideReason::Other;
+};
+
+// quickInput.ts:307 QuickInputType（const enum）。
+enum class QuickInputType
+{
+    QuickPick,
+    InputBox,
+    QuickWidget,
+    QuickTree
+};
+
+// quickInput.ts:317 IQuickInput extends IDisposable（方法面，轻量签名承载）。
+class IQuickInput
+{
+public:
+    virtual ~IQuickInput() = default;
+    virtual QuickInputType type() const = 0;
+    virtual void show() = 0;
+    virtual void hide() = 0;
+    virtual void dispose() = 0;
+};
+
+// quickInput.ts:423 IQuickWidget extends IQuickInput。
+class IQuickWidget : public IQuickInput
+{
+public:
+    ~IQuickWidget() override = default;
+    virtual void widget(QVariant *out) const = 0;
+};
+
+// quickInput.ts:436 IQuickPickWillAcceptEvent。
+struct IQuickPickWillAcceptEvent
+{
+    std::function<void()> veto;
+};
+
+// quickInput.ts:459 ItemActivation。
+enum class ItemActivation
+{
+    NONE,
+    FIRST,
+    SECOND,
+    LAST
+};
+
+// quickInput.ts:481 QuickPickFocus。
+enum class QuickPickFocus
+{
+    First = 1,
+    Second,
+    Last,
+    Next,
+    Previous,
+    NextPage,
+    PreviousPage,
+    NextSeparator,
+    PreviousSeparator
+};
+
+// quickInput.ts:877 IQuickInputButtonWithToggle extends IQuickInputButton。
+struct IQuickInputButtonWithToggle
+{
+    struct Toggle
+    {
+        bool checked = false;
+    } toggle;
+};
+
+// quickInput.ts:899 IQuickPickSeparatorButtonEvent。
+struct IQuickPickSeparatorButtonEvent
+{
+    QVariant button; // IQuickInputButton
+    IQuickPickSeparator separator;
+};
+
+// quickInput.ts:914 IQuickPickItemButtonContext extends IQuickPickItemButtonEvent。
+struct IQuickPickItemButtonContext
+{
+    QVariant button;
+    QVariant item; // IQuickPickItem
+    std::function<void()> removeItem;
+};
+
+// quickInput.ts:926 IQuickPickItemWithResource = IQuickPickItem & { resource?: URI }。
+struct IQuickPickItemWithResource
+{
+    IQuickPickItem item;
+    std::optional<foundation::URI> resource;
+};
+
+// quickInput.ts:928 QuickPickItemScorerAccessor implements IItemAccessor。
+class QuickPickItemScorerAccessor
+{
+public:
+    struct Options
+    {
+        std::optional<bool> skipDescription;
+        std::optional<bool> skipPath;
+    };
+    explicit QuickPickItemScorerAccessor(std::optional<Options> options = std::nullopt) : m_options(std::move(options))
+    {
+    }
+    QString getItemLabel(const IQuickPickItemWithResource &item) const { return item.item.label; }
+
+private:
+    std::optional<Options> m_options;
+};
+
+// quickInput.ts:965 QuickInputAlignment = 'top' | 'center' | 'custom'。
+enum class QuickInputAlignment
+{
+    Top,
+    Center,
+    Custom
+};
+
+// quickInput.ts:754 IInputBox extends IQuickInput。
+class IInputBox : public IQuickInput
+{
+public:
+    ~IInputBox() override = default;
+    virtual QString value() const = 0;
+    virtual void value(const QString &v) = 0;
+};
+
+// quickInput.ts:1091 IQuickTree extends IQuickInput。
+class IQuickTree : public IQuickInput
+{
+public:
+    ~IQuickTree() override = default;
+    virtual QVariant treeData() const = 0;
+};
+
+// quickInput.ts:1242 IQuickTreeItem extends IQuickItem。
+struct IQuickTreeItem : IQuickItem
+{
+    QVariant checked; // boolean | 'mixed'
+};
+
+// quickInput.ts:1272 IQuickTreeCheckboxEvent。
+struct IQuickTreeCheckboxEvent
+{
+    QVariant item;    // IQuickTreeItem
+    QVariant checked; // boolean | 'mixed'
+};
+
+// quickInput.ts:1288 IQuickTreeItemButtonEvent。
+struct IQuickTreeItemButtonEvent
+{
+    QVariant button;
+    QVariant item; // IQuickTreeItem
+};
+
 namespace Extensions {
 constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<IQuickInputService> QuickInputService{
     "quickInputService"};

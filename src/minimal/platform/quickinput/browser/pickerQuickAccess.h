@@ -26,6 +26,22 @@
 
 namespace nextpilot::plotscope::quickinput {
 
+// TriggerAction 基准具名由 common/quickInput.h 承载（成员 NO_ACTION/CLOSE_PICKER/
+// REFRESH_PICKER/REMOVE_ITEM，消费端依赖），本文件经 include 可见，不重复定义。
+// 对位基准 pickerQuickAccess.ts:36 IPickerQuickAccessItem extends IQuickPickItem。
+struct IPickerQuickAccessItem : IQuickPickItem
+{
+    std::function<void(const IKeyMods &, const QVariant &)> accept;
+    std::function<QVariant(int, const IKeyMods &)> trigger;
+    std::function<void(const IKeyMods &, const QVariant &)> attach;
+};
+
+// 对位基准 pickerQuickAccess.ts:72 IPickerQuickAccessSeparator extends IQuickPickSeparator。
+struct IPickerQuickAccessSeparator : IQuickPickSeparator
+{
+    std::function<QVariant(int, const IKeyMods &)> trigger;
+};
+
 using nextpilot::plotscope::base::IDisposable;
 using nextpilot::plotscope::foundation::CancellationToken;
 // 对位基准 IQuickAccessProvider（common/quickAccess.ts:120）：本仓声明在 workbench 命名空间

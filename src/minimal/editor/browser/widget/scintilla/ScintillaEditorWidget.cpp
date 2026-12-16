@@ -660,7 +660,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     m_codeLensContribution->applyConfiguration(m_configuration);
     if (m_configuration)
         m_configSubscription =
-            m_configuration->onDidChangeConfiguration([this](const workbench::ConfigurationChangeEvent &event) {
+            m_configuration->onDidChangeConfiguration([this](const workbench::IConfigurationChangeEvent &event) {
                 if (event.affectsConfiguration(QStringLiteral("editor.minimap")))
                     applyMinimapConfig();
                 if (event.affectsConfiguration(QStringLiteral("editor.lineNumbers")))

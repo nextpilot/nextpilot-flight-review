@@ -78,10 +78,10 @@ bool hasOverrideElsewhere(IConfigurationService *svc, const QString &key, Config
     if (!svc)
         return false;
     const auto ins = svc->inspect(key);
-    const int layers = (ins.user.set ? 1 : 0) + (ins.workspace.set ? 1 : 0) + (ins.document.set ? 1 : 0);
+    const int layers = (ins.userLayer.set ? 1 : 0) + (ins.workspaceLayer.set ? 1 : 0) + (ins.documentLayer.set ? 1 : 0);
     if (layers <= 1)
         return false;
-    const bool currentSet = current == ConfigurationTarget::Workspace ? ins.workspace.set : ins.user.set;
+    const bool currentSet = current == ConfigurationTarget::Workspace ? ins.workspaceLayer.set : ins.userLayer.set;
     return !currentSet || layers > 1;
 }
 } // namespace
@@ -227,7 +227,7 @@ SettingsEditorWidget::SettingsEditorWidget(std::shared_ptr<Settings2EditorModel>
     // 对位基准 SettingsEditor2：订阅 model.onDidChangeGroups → 分组数据变化时重建。
     m_groupsChangedSub = m_editorModel->onDidChangeGroups([this]() { refresh(); });
     // 订阅配置变更（含 settings.json 外部保存后的全量重载），刷新生效值。
-    m_configChangeSub = m_svc->onDidChangeConfiguration([this](const ConfigurationChangeEvent &) { refresh(); });
+    m_configChangeSub = m_svc->onDidChangeConfiguration([this](const IConfigurationChangeEvent &) { refresh(); });
 }
 
 SettingsEditorWidget::SettingsEditorWidget(wb::IConfigurationService &svc, QWidget *parent)
@@ -492,8 +492,8 @@ bool SettingsEditorWidget::isModified(const QString &key) const
     // application-machine）只看 user；落到 ws/doc 的才是任一层显式设置过。
     using namespace nextpilot::plotscope::configuration;
     if (storageLayerFor(parseScope(ins.scope)) == ConfigurationStorageLayer::App)
-        return ins.user.set;
-    return ins.user.set || ins.workspace.set || ins.document.set;
+        return ins.userLayer.set;
+    return ins.userLayer.set || ins.workspaceLayer.set || ins.documentLayer.set;
 }
 
 bool SettingsEditorWidget::isExplicitlySet(const QString &key) const
@@ -508,12 +508,12 @@ QString SettingsEditorWidget::firstSetLayer(const QString &key) const
     using namespace nextpilot::plotscope::configuration;
     if (storageLayerFor(parseScope(ins.scope)) != ConfigurationStorageLayer::App)
     {
-        if (ins.document.set)
+        if (ins.documentLayer.set)
             return QStringLiteral("document");
-        if (ins.workspace.set)
+        if (ins.workspaceLayer.set)
             return QStringLiteral("workspace");
     }
-    if (ins.user.set)
+    if (ins.userLayer.set)
         return QStringLiteral("user");
     return QStringLiteral("默认");
 }

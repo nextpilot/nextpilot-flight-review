@@ -218,13 +218,14 @@ BreadcrumbsControlFactory::BreadcrumbsControlFactory(
     // 对位 factory 对 breadcrumbs.enabled 的订阅：开关翻转时创建 / 销毁 control。
     if (m_configuration)
     {
-        m_configSubscription = m_configuration->onDidChangeConfiguration([this](const ConfigurationChangeEvent &event) {
-            if (!event.affectsConfiguration(QStringLiteral("breadcrumbs")))
-                return;
-            updateControl();
-            if (m_control)
-                m_control->update();
-        });
+        m_configSubscription =
+            m_configuration->onDidChangeConfiguration([this](const IConfigurationChangeEvent &event) {
+                if (!event.affectsConfiguration(QStringLiteral("breadcrumbs")))
+                    return;
+                updateControl();
+                if (m_control)
+                    m_control->update();
+            });
     }
     updateControl();
 }

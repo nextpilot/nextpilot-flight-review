@@ -92,7 +92,7 @@ struct IConfirmationResult : ICheckboxResult
     bool confirmed = false;
 };
 
-// 对位基准 dialogs.ts IInputElement。
+// 对位基准 dialogs.ts:97 IInputElement。
 struct IInputElement
 {
     enum class Type
@@ -176,6 +176,121 @@ struct IDialogArgs
     IConfirmation confirmation;
     IPrompt prompt;
     IInput input;
+};
+
+// ---- 对位基准 dialogs.ts 的具名契约（DOM/泛型/Promise 专属面按 C++ 承载差异收敛）----
+
+// 对位基准 dialogs.ts:59 IConfirmDialogArgs。
+struct IConfirmDialogArgs
+{
+    IConfirmation confirmation;
+};
+
+// 对位基准 dialogs.ts:84 IInputDialogArgs。
+struct IInputDialogArgs
+{
+    IInput input;
+};
+
+// 对位基准 dialogs.ts:111 IPromptDialogArgs。
+struct IPromptDialogArgs
+{
+    IPrompt prompt;
+};
+
+// 对位基准 dialogs.ts:115 IPromptBaseButton<T>（run 返回 T；C++ 以 QVariant 承载 T）。
+struct IPromptBaseButton
+{
+    std::function<QVariant(const ICheckboxResult &)> run;
+};
+
+// 对位基准 dialogs.ts:152 IPromptWithCustomCancel<T>。
+struct IPromptWithCustomCancel : IPrompt
+{
+    IPromptCancelButton cancelButtonCustom;
+};
+
+// 对位基准 dialogs.ts:156 IPromptWithDefaultCancel<T>（cancelButton 为 true|string）。
+struct IPromptWithDefaultCancel : IPrompt
+{
+    QString cancelLabel; // 空串表示 true（默认 Cancel）
+};
+
+// 对位基准 dialogs.ts:168 IPromptResultWithCancel<T>（result 必有）。
+struct IPromptResultWithCancel : IPromptResult
+{
+    QVariant resultValue;
+};
+
+// 对位基准 dialogs.ts:172 IAsyncPromptResult<T>（Promise<T> → QVariant 同步承载）。
+struct IAsyncPromptResult : ICheckboxResult
+{
+    QVariant result;
+};
+
+// 对位基准 dialogs.ts:180 IAsyncPromptResultWithCancel<T>。
+struct IAsyncPromptResultWithCancel : IAsyncPromptResult
+{
+    QVariant resultValue;
+};
+
+// 对位基准 dialogs.ts:292 ICustomDialogOptions。
+// ThemeIcon/CancellationToken 无本仓对位物，icon/token 以字段占位保留签名面。
+struct ICustomDialogOptions
+{
+    QStringList buttonDetails;
+    QStringList classes;
+    bool disableCloseAction = false;
+    enum class Alignment
+    {
+        Horizontal,
+        Vertical,
+    };
+    Alignment alignment = Alignment::Horizontal;
+};
+
+// 对位基准 dialogs.ts:308 ICustomDialogMarkdown。
+// IMarkdownString → QString（markdown 文本）；actionHandler 的 Promise<bool> → bool 同步。
+struct ICustomDialogMarkdown
+{
+    QString markdown;
+    QStringList classes;
+    std::function<bool(const QString &)> actionHandler;
+};
+
+// 对位基准 dialogs.ts:341 DialogKind（内部 enum，按数值对齐）。
+enum class DialogKind
+{
+    Confirmation = 1,
+    Prompt = 2,
+    Input = 3,
+};
+
+// 对位基准 dialogs.ts:318 IDialogHandler（Promise→同步返回）。
+class IDialogHandler
+{
+public:
+    virtual ~IDialogHandler() = default;
+    virtual IConfirmationResult confirm(const IConfirmation &confirmation) = 0;
+    virtual IAsyncPromptResult prompt(const IPrompt &prompt) = 0;
+    virtual IInputResult input(const IInput &input) = 0;
+    virtual void about(const QString &title, const QString &details, const QString &detailsToCopy) = 0;
+};
+
+// 对位基准 dialogs.ts:347 AbstractDialogHandler（implements IDialogHandler 的抽象基类）。
+class AbstractDialogHandler : public IDialogHandler
+{
+public:
+    ~AbstractDialogHandler() override = default;
+};
+
+// 对位基准 dialogs.ts:640 INativeOpenDialogOptions。
+struct INativeOpenDialogOptions
+{
+    bool forceNewWindow = false;
+    QString defaultPath;
+    QString telemetryEventName;
+    QVariantMap telemetryExtraData;
 };
 
 // 对位基准 dialogs.ts IDialogService。

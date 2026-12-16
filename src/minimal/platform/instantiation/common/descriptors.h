@@ -54,7 +54,20 @@ private:
     Factory m_factory;
 };
 
-template <class T> class SyncDescriptor final : public IDescriptor
+// 对位基准 descriptors.ts:19 SyncDescriptor0<T>：无参构造描述符（ctor: new()=>T）。
+// clang-format off
+template <class T>
+struct SyncDescriptor0
+// clang-format on
+{
+    using Factory = std::function<T *()>;
+    Factory ctor;
+};
+
+// clang-format off
+template <class T>
+class SyncDescriptor final : public IDescriptor
+// clang-format on
 {
 public:
     // 对位基准 `new SyncDescriptor(Ctor, args)`：构造期只存工厂，实例化时由容器把

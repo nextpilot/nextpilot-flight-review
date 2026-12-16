@@ -68,6 +68,26 @@ private:
     QHash<QString, QVariant> m_values;
 };
 
+// 对位基准 configurationService.ts:190 ConfigurationEditing（私有写队列类）。
+// 基准经 Queue<void> 串行化对 settings.json 的 JSONPath 写入（write/doWriteConfiguration/
+// getEdits/formattingOptions）。本仓以 QSaveFile 原子整文件写盘，无 IFileService/JSONPath/
+// 文本 Edit 对位物；保留具名类与 write 入口，内部机制按下列承载差异裁剪：
+//   - Queue<void>（串行写队列）→ 本仓直写（QObject 单线程调用点串行）；
+//   - JSONPath → QStringList（点号路径段）；
+//   - fileService.readFile/writeFile + applyEdits → QSaveFile 整文件覆写；
+//   - formattingOptions（eol/insertSpaces/tabSize）→ 由落盘层按平台决定。
+class ConfigurationEditing
+{
+public:
+    explicit ConfigurationEditing(const QString &settingsPath) : m_settingsPath(settingsPath) {}
+
+    // 对位基准 write(path: JSONPath, value: unknown): Promise<void>；同步返回 bool 承载。
+    bool write(const QStringList &path, const QVariant &value);
+
+private:
+    QString m_settingsPath;
+};
+
 } // namespace nextpilot::plotscope::configuration
 
 namespace nextpilot::plotscope::workbench::settings {
@@ -83,11 +103,11 @@ public:
 
     // === 对位基准 IConfigurationService 契约（C++ 承载形式）===
     std::unique_ptr<base::IDisposable>
-    onDidChangeConfiguration(std::function<void(const ConfigurationChangeEvent &)> listener) override;
+    onDidChangeConfiguration(std::function<void(const IConfigurationChangeEvent &)> listener) override;
     QJsonValue getValue(const QString &section) const override;
     void updateValue(const QString &key, const QJsonValue &value) override;
     void updateValue(const QString &key, const QJsonValue &value, ConfigurationTarget target) override;
-    ConfigurationInspect inspect(const QString &key) const override;
+    ConfigInspect inspect(const QString &key) const override;
     void reloadConfiguration(ConfigurationTarget target = ConfigurationTarget::User) override;
     QStringList keys() const override;
     QJsonObject getConfigurationData() const override;

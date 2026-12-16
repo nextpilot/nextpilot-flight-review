@@ -161,7 +161,7 @@ std::unique_ptr<INotificationHandle> NotificationService::notify(const INotifica
         if (neverShowAgainDismissed(nsa.id, scope))
             return std::make_unique<NoOpNotification>();
 
-        INotificationChoice action;
+        IPromptChoice action;
         action.label = QStringLiteral("Don't Show Again");
         action.run = [handleSlot, id = nsa.id, scope, this]() {
             if (*handleSlot)
@@ -209,7 +209,7 @@ std::unique_ptr<INotificationHandle> NotificationService::prompt(Severity severi
     // 对位基准 prompt：choices → primary（非 secondary）/secondary 行为。
     for (const auto &choice : effectiveChoices)
     {
-        INotificationChoice c;
+        IPromptChoice c;
         c.label = choice.label;
         c.run = choice.run;
         c.isSecondary = choice.isSecondary;

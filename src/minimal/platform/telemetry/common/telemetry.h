@@ -11,7 +11,10 @@
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QMap>
+#include <QVariant>
+#include <QVariantMap>
 #include <QString>
+#include <optional>
 
 namespace nextpilot::plotscope::telemetry {
 
@@ -28,6 +31,48 @@ struct TelemetryEvent
     QString name;
     QMap<QString, QString> properties;
     QMap<QString, double> measurements;
+};
+
+// 对位基准 telemetry.ts:11 ITelemetryData。
+struct ITelemetryData
+{
+    std::optional<QString> from;
+    std::optional<QString> target;
+    QVariantMap data; // [key: string]: string | unknown | undefined
+};
+
+// 对位基准 telemetry.ts:85 ITelemetryEndpoint。
+struct ITelemetryEndpoint
+{
+    QString id;
+    QString aiKey;
+    bool sendErrorTelemetry = false;
+};
+
+// 对位基准 telemetry.ts:93 ICustomEndpointTelemetryService。
+class ICustomEndpointTelemetryService
+{
+public:
+    virtual ~ICustomEndpointTelemetryService() = default;
+    virtual void publicLog(const ITelemetryEndpoint &endpoint, const QString &eventName,
+                           const ITelemetryData &data) = 0;
+    virtual void publicLogError(const ITelemetryEndpoint &endpoint, const QString &eventName,
+                                const ITelemetryData &data) = 0;
+};
+
+// 对位基准 telemetry.ts:121 TelemetryConfiguration（const enum）。
+enum class TelemetryConfiguration
+{
+    OFF,
+    CRASH,
+    ERROR,
+    ON
+};
+
+// 对位基准 telemetry.ts:128 ICommonProperties。
+struct ICommonProperties
+{
+    QVariantMap properties; // [key: string]: string | undefined
 };
 
 class ITelemetryService

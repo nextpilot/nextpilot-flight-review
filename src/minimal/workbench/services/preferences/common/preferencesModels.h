@@ -34,7 +34,7 @@ public:
         // 对位基准 constructor 订阅 configurationService.onDidChangeConfiguration +
         // Registry.onDidSchemaChange → dirty + fire。本仓配置声明变更同走 onDidChangeConfiguration
         // （reloaded 广播全量变更），schema 变更亦经此通道，故一条订阅覆盖两种触发。
-        m_configSub = m_svc.onDidChangeConfiguration([this](const ConfigurationChangeEvent &) {
+        m_configSub = m_svc.onDidChangeConfiguration([this](const IConfigurationChangeEvent &) {
             m_dirty = true;
             fireGroupsChanged();
         });
