@@ -4,6 +4,7 @@
 #pragma once
 
 #include "base/common/charCode.h"
+#include "base/common/errors.h"
 #include "base/common/uint.h"
 
 #include <QMap>
@@ -1377,6 +1378,77 @@ inline QString removeAnsiEscapeCodesFromPrompt(const QString &str)
     static const QRegularExpression promptNonPrintable(QStringLiteral("\\\\\\[.*?\\\\\\]"));
     return result.remove(promptNonPrintable);
 }
+
+// 对位 strings.ts:202 RegExpOptions。
+struct RegExpOptions
+{
+    bool matchCase = false; // 对位 :203
+    bool wholeWord = false; // 对位 :204
+    bool multiline = false; // 对位 :205
+    bool global = false;    // 对位 :206
+    bool unicode = false;   // 对位 :207
+};
+
+// 对位 strings.ts:210 createRegExp(searchString, isRegex, options)。
+inline QRegularExpression createRegExp(const QString &searchString, bool isRegex, const RegExpOptions &options = {})
+{
+    if (searchString.isEmpty())
+        throw Error("Cannot create regex from empty string");
+
+    QString pattern = isRegex ? searchString : escapeRegExpCharacters(searchString);
+
+    // wholeWord：首尾不带 \B 的位置补 \b
+    static const QRegularExpression nonBoundary(QStringLiteral("\\B"));
+    if (options.wholeWord)
+    {
+        if (!nonBoundary.match(QString(pattern.at(0))).hasMatch())
+            pattern = QStringLiteral("\\b") + pattern;
+        if (!nonBoundary.match(QString(pattern.at(pattern.size() - 1))).hasMatch())
+            pattern = pattern + QStringLiteral("\\b");
+    }
+
+    QRegularExpression::PatternOptions modifiers = QRegularExpression::NoPatternOption;
+    if (!options.matchCase)
+        modifiers |= QRegularExpression::CaseInsensitiveOption;
+    if (options.multiline)
+        modifiers |= QRegularExpression::MultilineOption;
+    if (options.unicode)
+        modifiers |= QRegularExpression::UseUnicodePropertiesOption;
+
+    return QRegularExpression(pattern, modifiers);
+}
+
+// 对位 strings.ts:242 regExpLeadsToEndlessLoop(regexp)：能匹配空串且不前进即视为死循环。
+inline bool regExpLeadsToEndlessLoop(const QRegularExpression &regexp)
+{
+    // 这几个特例本就用于匹配空串
+    const QString source = regexp.pattern();
+    if (source == QStringLiteral("^") || source == QStringLiteral("^$") || source == QStringLiteral("$") ||
+        source == QStringLiteral("^\\s*$"))
+        return false;
+
+    // 拿空串试匹配：命中且长度不前进即为死循环
+    const QRegularExpressionMatch match = regexp.match(QString());
+    return match.hasMatch() && match.capturedLength() == 0;
+}
+
+// 对位 strings.ts:272 indexOfPattern(str, re)。
+inline int indexOfPattern(const QString &str, const QRegularExpression &re)
+{
+    const QRegularExpressionMatch match = re.match(str);
+    if (match.hasMatch())
+        return static_cast<int>(match.capturedStart());
+    return -1;
+}
+
+// 对位 strings.ts:916 UTF8_BOM_CHARACTER。
+inline const QString UTF8_BOM_CHARACTER = QString(QChar(0xFEFF));
+
+// 对位 strings.ts:918 startsWithUTF8BOM(str)。
+inline bool startsWithUTF8BOM(const QString &str) { return !str.isEmpty() && str.at(0).unicode() == 0xFEFF; }
+
+// 对位 strings.ts:922 stripUTF8BOM(str)。
+inline QString stripUTF8BOM(const QString &str) { return startsWithUTF8BOM(str) ? str.mid(1) : str; }
 
 // 对位基准 strings.ts:930 fuzzyContains(target, query)：query 各字符按序散落在 target 内即命中。
 inline bool fuzzyContains(const QString &target, const QString &query)
