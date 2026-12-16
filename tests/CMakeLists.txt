@@ -204,6 +204,11 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_actions PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_actions TEST_PREFIX "actions." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # ps_test_arrays_find：arraysFind.ts 对位（线性查找 / 单调二分 / MonotonousArray / 极值 / mapFindFirst）。
+    add_executable(ps_test_arrays_find test_arrays_find.cpp)
+    target_link_libraries(ps_test_arrays_find PRIVATE ps_foundation ps_test_main)
+    ps_doctest_discover_tests(ps_test_arrays_find TEST_PREFIX "arraysFind.")
+
     # ps_commands：when 语法 / 编译缓存 / 上下文覆盖 / 键位冲突。
     add_executable(ps_test_command test_command.cpp)
     target_link_libraries(ps_test_command PRIVATE ps_commands ps_keybinding ps_test_main)
