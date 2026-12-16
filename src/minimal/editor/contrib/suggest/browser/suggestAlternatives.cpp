@@ -9,7 +9,8 @@ using scintillaeditor::ScintillaEditorWidget;
 // 对位 suggestAlternatives.ts :14 static OtherSuggestions =
 // new RawContextKey<boolean>('hasOtherSuggestions', false)。
 const commands::RawContextKey<bool> SuggestAlternatives::OtherSuggestions{
-    QStringLiteral("hasOtherSuggestions"), false}; // NOLINT(bugprone-throwing-static-initialization)
+    // NOLINT(bugprone-throwing-static-initialization)
+    QStringLiteral("hasOtherSuggestions"), false};
 
 SuggestAlternatives::SuggestAlternatives(ScintillaEditorWidget *editor) : m_editor(editor)
 {
