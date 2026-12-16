@@ -6,6 +6,7 @@
 // 区间交并补、惰性求值三态与异常重抛、数值工具与滑动窗口、
 // 相等比较器族与结构化 key、序列迭代工具。
 #include "base/common/collections.h"
+#include "base/common/console.h"
 #include "base/common/controlFlow.h"
 #include "base/common/envfile.h"
 #include "base/common/equals.h"
@@ -29,6 +30,8 @@
 #include "base/common/numbers.h"
 #include "base/common/objects.h"
 #include "base/common/parsers.h"
+#include "base/common/performance.h"
+#include "base/common/processes.h"
 #include "base/common/range.h"
 #include "base/common/search.h"
 #include "base/common/stopwatch.h"
@@ -51,6 +54,7 @@
 
 using namespace nextpilot::plotscope::base;
 using nextpilot::plotscope::foundation::BugIndicatingError;
+using nextpilot::plotscope::foundation::platform::IProcessEnvironment;
 
 TEST_SUITE("common_utils")
 {
@@ -784,5 +788,85 @@ TEST_SUITE("common_utils")
         options.anchorPosition = AnchorPosition::ABOVE;
         const ILayout2DResult above = layout2d(viewport, ISize{40, 30}, anchor, &options);
         CHECK(above.top == 20);
+    }
+
+    TEST_CASE("processes：环境变量清洗与危险变量移除")
+    {
+        IProcessEnvironment env{{QStringLiteral("ELECTRON_RUN_AS_NODE"), QStringLiteral("1")},
+                                {QStringLiteral("VSCODE_PORTABLE"), QStringLiteral("p")},
+                                {QStringLiteral("VSCODE_PID"), QStringLiteral("9")},
+                                {QStringLiteral("PATH"), QStringLiteral("/bin")},
+                                {QStringLiteral("DEBUG"), QStringLiteral("1")},
+                                {QStringLiteral("ld_preload"), QStringLiteral("x")}};
+
+        sanitizeProcessEnvironment(env, {QStringLiteral("ELECTRON_KEEP")});
+        CHECK_FALSE(env.count(QStringLiteral("ELECTRON_RUN_AS_NODE")) == 1);
+        CHECK(env.count(QStringLiteral("VSCODE_PORTABLE")) == 1);
+        CHECK(env.count(QStringLiteral("VSCODE_PID")) == 0);
+        CHECK(env.count(QStringLiteral("PATH")) == 1);
+
+        removeDangerousEnvVariables(&env);
+        CHECK(env.count(QStringLiteral("DEBUG")) == 0);
+        CHECK(env.count(QStringLiteral("ld_preload")) == 0);
+        CHECK(env.count(QStringLiteral("PATH")) == 1);
+
+        removeDangerousEnvVariables(nullptr); // 基准 undefined 分支
+
+        const Executable executable{QStringLiteral("ls"), false, {QStringLiteral("-a")}, std::nullopt};
+        CHECK(executable.args.size() == 1);
+        CHECK(static_cast<int>(Source::stdout_) == 0);
+        CHECK(static_cast<int>(TerminateResponseCode::ProcessNotFound) == 3);
+    }
+
+    TEST_CASE("performance：mark/clearMarks/getMarks 与 timeOrigin 保留")
+    {
+        clearMarks();
+        mark(QStringLiteral("first"), 100);
+        mark(QStringLiteral("second"), 200);
+        REQUIRE(getMarks().size() == 2);
+        CHECK(getMarks().front().name == QStringLiteral("first"));
+        CHECK(getMarks().front().startTime == 100);
+
+        clearMarks(QStringLiteral("first"));
+        REQUIRE(getMarks().size() == 1);
+        CHECK(getMarks().front().name == QStringLiteral("second"));
+
+        mark(QStringLiteral("third"));
+        CHECK(getMarks().size() == 2);
+
+        clearMarks();
+        CHECK(getMarks().empty());
+    }
+
+    TEST_CASE("console：远端日志判定 / parse / getFirstFrame")
+    {
+        const QJsonObject entry{{QStringLiteral("type"), QStringLiteral("log")},
+                                {QStringLiteral("severity"), QStringLiteral("warn")},
+                                {QStringLiteral("arguments"), QStringLiteral("[]")}};
+        CHECK(isRemoteConsoleLog(entry));
+        CHECK_FALSE(isRemoteConsoleLog(QJsonObject{{QStringLiteral("type"), 1}}));
+
+        IRemoteConsoleLog log{QStringLiteral("log"), QStringLiteral("error"),
+                              QStringLiteral("[1,\"text\",{\"__$stack\":\"at c:\\\\a\\\\b.js:3:7\"}]")};
+        const auto parsed = parse(log);
+        REQUIRE(parsed.first.size() == 2);
+        CHECK(parsed.first.front().toInt() == 1);
+        CHECK(parsed.first.back().toString() == QStringLiteral("text"));
+        REQUIRE(parsed.second.has_value());
+
+        const auto frame = getFirstFrame(parsed.second);
+        REQUIRE(frame.has_value());
+        CHECK(frame->uri.toString().contains(QStringLiteral("b.js")));
+        CHECK(frame->line == 3);
+        CHECK(frame->column == 7);
+
+        CHECK_FALSE(getFirstFrame(std::optional<QString>()).has_value());
+        CHECK(findFirstFrame(std::optional<QString>(QStringLiteral("at a\nat b"))).value() == QStringLiteral("at a"));
+
+        log.arguments = QStringLiteral("not-json");
+        const auto fallback = parse(log);
+        CHECK(fallback.first.size() == 2);
+        CHECK(fallback.first.front().toString() == QStringLiteral("Unable to log remote console arguments"));
+        CHECK_FALSE(fallback.second.has_value());
     }
 }
