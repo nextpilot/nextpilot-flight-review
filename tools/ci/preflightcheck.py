@@ -221,9 +221,12 @@ def run_check(check: CheckSpec) -> str:
         print(f"  [ok] {check.ok or check.name}")
         return "ok"
     if rc == 2:
-        print(f"  [skip] {check.script} 自报跳过")
+        print(f"  [skip] {check.script} 自报跳过（环境不满足：缺依赖或基准清单）")
         return "skip"
-    print(f"  [FAIL] {check.fail or check.name}")
+    if rc == 3:
+        print(f"  [FAIL] {check.name} 配置错误（exit 3：台账/索引写错，不按跳过处理）")
+    else:
+        print(f"  [FAIL] {check.fail or check.name}")
     if log is not None:
         print(f"    log: {log}")
         tail = _tail(log)

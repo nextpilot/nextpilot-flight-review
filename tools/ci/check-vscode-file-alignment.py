@@ -101,7 +101,8 @@
 审计模式的附加开关：`--list-files`（逐文件覆盖率）、`--list-gaps`（逐文件缺哪些名字）、
 `--list-elsewhere`（全部错位明细）、`--strict`（把错位与函数名升为 FAIL）。
 
-退出码：0 = 无新增漂移；1 = 有 FAIL；2 = 环境/清单问题。
+退出码：0 = 无新增漂移；1 = 有 FAIL；2 = 环境问题（缺清单/解释器太老，门禁记为跳过）；
+3 = 台账或索引内容不合法（门禁必须红）。
 """
 
 from __future__ import annotations
@@ -237,7 +238,7 @@ def load_tree() -> list[str]:
     """读内置基准路径清单；缺失即环境问题（fail-closed，不能静默跳过整道守卫）。"""
     path = ROOT / TREE_FILE
     if not path.is_file():
-        print(f"ERROR: 缺少基准路径清单 {TREE_FILE}，生成命令见 {ALIGNMENT_DOC} §19", file=sys.stderr)
+        print(f"ERROR: 缺少基准路径清单 {TREE_FILE}，生成命令见 {ALIGNMENT_DOC}", file=sys.stderr)
         raise SystemExit(2)
     return read_lines(path)
 
@@ -246,13 +247,13 @@ def load_index() -> Index:
     """读逐文件索引 JSON，并推出「名字 → 所在文件」的反向表。"""
     path = ROOT / INDEX_FILE
     if not path.is_file():
-        print(f"ERROR: 缺少基准逐文件索引 {INDEX_FILE}，生成命令见 {ALIGNMENT_DOC} §19", file=sys.stderr)
+        print(f"ERROR: 缺少基准逐文件索引 {INDEX_FILE}，生成命令见 {ALIGNMENT_DOC}", file=sys.stderr)
         raise SystemExit(2)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         print(f"ERROR: {INDEX_FILE} 不是合法 JSON：{exc}", file=sys.stderr)
-        raise SystemExit(2) from None
+        raise SystemExit(3) from None
 
     index = Index()
     for rel, body in payload.get("files", {}).items():
@@ -271,7 +272,7 @@ def load_index() -> Index:
             index.command_homes.setdefault(command, set()).add(rel)
     if not index.all_files or not index.name_homes:
         print(f"ERROR: {INDEX_FILE} 内容不完整（文件 {len(index.all_files)}）", file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(3)
     return index
 
 
@@ -435,14 +436,22 @@ class Ledger:
 
 
 def die(message: str) -> NoReturn:
-    """台账/索引写错 = 豁免失效或判据失真，一律退 2，不猜。"""
+    """台账/索引写错 = 豁免失效或判据失真，退 3，不猜。
+
+    3 与 2 分开是因为 preflight 把 2 记成「自报跳过」（环境没装基准清单那类），
+    而配置写错必须让门禁红：台账里一条重复登记就足以让整道守卫静默失效。
+    """
     print(f"ERROR: {message}", file=sys.stderr)
-    raise SystemExit(2)
+    raise SystemExit(3)
 
 
 def read_toml(path: Path) -> dict:
     if tomllib is None:
-        die("读 TOML 台账需要 Python 3.11+（标准库 tomllib）；请用 tools/setup 装的 venv 解释器运行本守卫")
+        print(
+            "ERROR: 读 TOML 台账需要 Python 3.11+（标准库 tomllib）；请用 tools/setup 装的 venv 解释器运行本守卫",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
@@ -456,7 +465,7 @@ def check_keys(where: str, data: dict, allowed: set[str]) -> None:
 
 
 def ledger_list(data: dict, path: Path, key: str) -> list[str]:
-    """取台账里的一个字符串数组；类型不对直接退 2。"""
+    """取台账里的一个字符串数组；类型不对直接退 3。"""
     value = data.get(key, [])
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         die(f"{path.relative_to(ROOT)} 的 {key} 必须是字符串数组")
@@ -925,7 +934,7 @@ def main() -> int:
 
     if FAIL:
         print("=== 对位守卫 v2 未通过：出现基准里不存在的结构、名字，或 --strict 下的错位 ===")
-        print(f"处置：改成基准的名字与层级，或登记到 {LEDGER_FILE}，并同步 {ALIGNMENT_DOC} §19")
+        print(f"处置：改成基准的名字与层级，或登记到 {LEDGER_FILE}，并同步 {ALIGNMENT_DOC}")
         return 1
     print("=== 对位守卫 v2 通过：无新增自造结构、自造名词与新增错位 ===")
     return 0

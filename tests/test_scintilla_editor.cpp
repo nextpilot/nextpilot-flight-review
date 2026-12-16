@@ -157,7 +157,7 @@ workbench::LanguageService *scintillaLanguages()
         python.id = QStringLiteral("python");
         python.extensions = {QStringLiteral(".py")};
         service->registerLanguage(python);
-        // F12：注册新语言，供"关键字真实着色"验证（防止只装 lexer 不下发 keyword 的假高亮）。
+        // 注册新语言，供"关键字真实着色"验证（防止只装 lexer 不下发 keyword 的假高亮）。
         const auto reg = [service](const QString &id, const QString &ext) {
             workbench::ILanguageContribution lang;
             lang.id = id;
@@ -225,7 +225,7 @@ TEST_CASE("test scintilla editor")
         CHECK(scintillaeditor::createLexer(QString::fromLatin1(id)) != nullptr);
     CHECK(scintillaeditor::createLexer(QStringLiteral("plaintext")) == nullptr);
 
-    // U7：xml/php 从 lmHTML 拆成 Lexilla 独立模块；GetName() 精确验证三者身份不同，
+    // xml/php 从 lmHTML 拆成 Lexilla 独立模块；GetName() 精确验证三者身份不同，
     // 防止再次退化成"共用 hypertext lexer 导致高亮粒度粗"。三个名字来自 LexHTML.cxx：
     // lmHTML→"hypertext"、lmXML→"xml"、lmPHPSCRIPT→"phpscript"。
     {
@@ -246,7 +246,7 @@ TEST_CASE("test scintilla editor")
         php->Release();
     }
 
-    // F12：Rust/Ruby 走 Lexilla 独立 lexer；GetName() 精确验证它们是专属 lexer，
+    // Rust/Ruby 走 Lexilla 独立 lexer；GetName() 精确验证它们是专属 lexer，
     // 而非退化成 lmCPP 或纯文本。lmRust→"rust"、lmRuby→"ruby"（来自 LexRust/LexRuby.cxx）。
     // C-like 语言（js/ts/java/go/swift）按 Lexilla 官方手段复用 lmCPP，身份为 "cpp"。
     {
@@ -1049,7 +1049,7 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
     CHECK(!wcService.has(id));
 }
 
-// F8：editor.lineNumbers 四模式（对位 VSCode lineNumbers.ts:111-142）。
+// editor.lineNumbers 四模式（对位 VSCode lineNumbers.ts:111-142）。
 TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
 {
     using namespace nextpilot::plotscope::scintillaeditor;
@@ -1112,7 +1112,7 @@ TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
     CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 42);
 }
 
-// F5：括号对彩色化（对位 VSCode colorizedBracketPairsDecorationProvider）。
+// 括号对彩色化（对位 VSCode colorizedBracketPairsDecorationProvider）。
 TEST_CASE("scintilla editor: bracket pair colorization")
 {
     using namespace nextpilot::plotscope::editor;
@@ -1220,7 +1220,7 @@ TEST_CASE("scintilla editor: bracket pair colorization")
     CHECK(deep.send(SCI_INDICATORVALUEAT, 3, 3) == 0); // 不存在第 4 个有效色 indicator
 }
 
-// F4：sticky scroll（对位 VSCode stickyScrollProvider.ts foldingProviderModel）。
+// sticky scroll（对位 VSCode stickyScrollProvider.ts foldingProviderModel）。
 TEST_CASE("scintilla editor: sticky scroll fold chain")
 {
     using namespace nextpilot::plotscope::editor;
@@ -1312,7 +1312,7 @@ TEST_CASE("scintilla editor: sticky scroll fold chain")
     editor.refreshStickyScroll();
 }
 
-// F3：面包屑 breadcrumbs（对位 VSCode breadcrumbsModel.ts 符号路径）。
+// 面包屑 breadcrumbs（对位 VSCode breadcrumbsModel.ts 符号路径）。
 TEST_CASE("scintilla editor: breadcrumb symbol path")
 {
     using namespace nextpilot::plotscope::scintillaeditor;
@@ -1471,7 +1471,7 @@ TEST_CASE("scintilla editor: breadcrumb appearance matches VSCode")
     CHECK(seps.size() >= 1);
 }
 
-// F14：Code Lens 纯逻辑层（对位 VSCode codelens.ts getCodeLensModel 排序 + registry ordered）。
+// Code Lens 纯逻辑层（对位 VSCode codelens.ts getCodeLensModel 排序 + registry ordered）。
 TEST_CASE("scintilla editor: code lens model ordering/registry")
 {
     using ::nextpilot::plotscope::editor::CodeLens;
@@ -1631,7 +1631,7 @@ TEST_CASE("scintilla editor: real cpp scan feeds breadcrumb path")
     CHECK(path[0].children.size() == 2);
 }
 
-// F14：Code Lens widget 反假 UI —— 用真实文档符号 provider 产 lens，annotation 文本非空，开关生效。
+// Code Lens widget 反假 UI —— 用真实文档符号 provider 产 lens，annotation 文本非空，开关生效。
 TEST_CASE("scintilla editor: code lens annotation real data")
 {
     static char _arg0[] = "test";

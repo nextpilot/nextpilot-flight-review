@@ -423,12 +423,12 @@ TEST_CASE("test dock placement guards")
     QCoreApplication::processEvents();
     if (moreButton2)
         moreButton2->click();
-    check(editorTitleInvoked, "more-actions button invokes the EditorTitle handler (U2)");
+    check(editorTitleInvoked, "more-actions button invokes the EditorTitle handler");
     check(!editorTitlePos.isNull(), "more-actions handler receives a screen position");
     check(contextMenuInvocations == 0, "more-actions does NOT use the tab context-menu handler");
 }
 
-TEST_CASE("editor batch close: Close Others / to the Right / All / Saved (U3)")
+TEST_CASE("editor batch close: Close Others / to the Right / All / Saved")
 {
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};

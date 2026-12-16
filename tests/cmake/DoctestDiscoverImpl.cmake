@@ -9,7 +9,7 @@ endif()
 
 # 发现阶段要先把目标自身跑起来（--list-test-cases）。共享运行库不在 exe 旁边时，
 # Windows 只能靠 PATH 找到它们，缺一条就是 0xC0000135：进程直接死，发现失败，
-# 用例静默不进 ctest（[W11]）。这里只改本进程的 PATH，构建产物的环境不受影响。
+# 用例静默不进 ctest。这里只改本进程的 PATH，构建产物的环境不受影响。
 if(TEST_PATH_DIRS)
     # TEST_PATH_DIRS 是 CMake 列表，展开后本身就是以 ; 分隔的 PATH 前缀。
     set(ENV{PATH} "${TEST_PATH_DIRS};$ENV{PATH}")

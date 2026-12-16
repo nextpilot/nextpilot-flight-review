@@ -61,7 +61,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 两道守卫并存，`push` / `ci` 两个阶段都跑：
 
 - **`check-vscode-alignment.py`（v1）** 用扁平名字清单判「全库有没有这个名字」。
-- **`check-vscode-file-alignment.py`（v2）** 用逐文件索引判「这个名字是不是住在本仓同名的那个文件里」，并给出逐文件覆盖。v2 稳定后 v1 连它的两份清单、两份台账一起删。
+- **`check-vscode-file-alignment.py`（v2）** 用逐文件索引判「这个名字是不是住在本仓同名的那个文件里」，并给出逐文件覆盖。v2 的公共面判定与 v1 等价，差异在 `.cpp` 内的工具类型与函数名：v1 会 FAIL，v2 只 WARN。
 
 `check-vscode-alignment.py` 校验两件事：一是 `src/minimal` 下的目录与源文件名是否和 VSCode `1.148.0` 同名同层，二是其中的类名与命令 id 是否沿用基准原名。
 
@@ -77,7 +77,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 - `--gen --tree <副本>`：从 VSCode 副本重算逐文件索引 JSON，只在升级基准时跑。
 - 默认（`--check`）：审计。判据是名字归属三分类——名字在对位 `.ts` 里（`home`）通过；在基准别处（`elsewhere`）报 WARN 并指出基准住哪；全库都没有（`absent`）则公共面类名/枚举名 **FAIL**（头文件顶格声明为准，`.cpp` 内的工具类型与函数名只 WARN），命令 id 全库没有且首段不是登记过的自有命名空间 **FAIL**。`--strict` 把全部 WARN 升 FAIL，`--list-files` / `--list-gaps` / `--list-elsewhere` 出明细。
-- 台账 `tools/ci/vscode-file-alignment-baseline.toml` 一个文件两段：第一段豁免（债务，`dir` / `file` / `class` / `enum` / `function` / `elsewhere` 各一个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大）、第二段声明（`command` 产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小）。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 2。
+- 台账 `tools/ci/vscode-file-alignment-baseline.toml` 一个文件两段：第一段豁免（债务，`dir` / `file` / `class` / `enum` / `function` / `elsewhere` 各一个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大）、第二段声明（`command` 产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小）。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 3——门禁把它记为 FAIL；只有缺基准清单、解释器太老这类环境问题才退 2，门禁记为跳过。
 
 - 升级基准：先按 `tools/ci/gen-vscode-symbols.py` 的命令重生成路径清单，再重生成符号清单与逐文件索引，三份都整文件替换、禁止手改单行。
 

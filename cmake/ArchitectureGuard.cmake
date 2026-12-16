@@ -1,4 +1,4 @@
-# ArchitectureGuard.cmake —— 三条铁律的 configure 期硬守卫（A4a）。
+# ArchitectureGuard.cmake —— 三条铁律的 configure 期硬守卫。
 #
 # 与 LibBoundaryGuard / LayerContractGuard / WorkbenchLinkGuard 互补：那三个查库边界、
 # 层契约、工作台链接面；本守卫查**源码级 include 越界与文件夹归属**，专治"纸面合规、
@@ -175,7 +175,7 @@ function(ps_arch_guard_contract)
   if(_ps_arch_includes_scan EQUAL 0 OR _ps_arch_folder_scan EQUAL 0)
     message(FATAL_ERROR
       "[架构守卫] 扫描覆盖为 0（include=${_ps_arch_includes_scan} 文件，归属=${_ps_arch_folder_scan} 文件）："
-      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则或更新 docs/design/architecture.md §11。")
+      "规则 glob 未覆盖任何文件，守卫失效。请按现目录修正规则，并同步架构设计记录的层契约。")
   endif()
   message(STATUS
     "[架构守卫] 通过：include 规则 ${_ps_arch_includes_rules} 条全部有覆盖、扫描 ${_ps_arch_includes_scan} 个文件、归属扫描 ${_ps_arch_folder_scan} 个文件、退役概念无违规")

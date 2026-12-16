@@ -7,7 +7,7 @@ add_library(ps_uischema STATIC
     src/Selection.cpp
     src/PropertySchema.cpp
     # TransformParam→ParamSpec 适配（transformParamSpecs）产 uischema::ParamSpec，
-    # 与 uischema 同namespace/同层，源码此前未接入构建；全量测试 test_transform_adapter 需要它。
+    # 与 uischema 同 namespace、同层；全量测试 test_transform_adapter 需要它参与构建。
     ../transform/Transform.cpp
     ../transform/Transform.h
     include/ParamSpec.h
@@ -17,15 +17,15 @@ add_library(ps_uischema STATIC
     include/PropertySchema.h
 )
 # 源码 include 用 "contrib/common/result.h"/"base/common/errors.h" 这类从 src/ 起算的路径，
-# 与 ps_dataset 等机制库一致，需把 src/ 根加进 include 路径（此前工作台模式不编本库，
-# 全量模式打开后才暴露该遗漏）。
+# 与 ps_dataset 等机制库一致，需把 src/ 根加进 include 路径——源码按 "contrib/common/…"
+# 这类从 src/ 起算的路径写 include。
 target_include_directories(ps_uischema PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../transform
     ${CMAKE_SOURCE_DIR}/src)
 # 只链真正用到的 foundation：SchemaEngine/FormSchema/Selection/PropertySchema 均不引用
-# actions/contributions/views。此前 PUBLIC 挂着那三个 L3 库，全量编译打开后触发层契约
-# 倒挂（L1 → L3），属过度链接，去掉。菜单图标在 uischema_widgets（MenuIcons.cpp）里，
+# actions/contributions/views。PUBLIC 只挂 foundation：挂那三个 L3 库会触发层契约倒挂
+# （L1 → L3），属过度链接。菜单图标在 uischema_widgets（MenuIcons.cpp）里，
 # 若将来需要 MenuId 由调用方注入，不反向依赖 platform 实现。
 target_link_libraries(ps_uischema PUBLIC Qt6::Core Qt6::Gui ps_foundation)
 set_target_properties(ps_uischema PROPERTIES AUTOMOC ON)

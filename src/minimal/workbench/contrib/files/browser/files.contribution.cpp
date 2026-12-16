@@ -107,7 +107,7 @@ FilesContribution::FilesContribution(const nextpilot::plotscope::instantiation::
             QStringLiteral("text/x-diff"), QStringLiteral("default"));
         reg(QStringLiteral("bat"), {QStringLiteral(".bat"), QStringLiteral(".cmd")}, QStringLiteral("Batch"),
             QStringLiteral("text/x-bat"), QStringLiteral("windows"));
-        // F12：常用语言补齐（对位 VSCode 1.148.0 内置语言 id / 后缀 / Seti 图标 id）。
+        // 常用语言补齐（对位 VSCode 1.148.0 内置语言 id / 后缀 / Seti 图标 id）。
         // C-like 语言由 lmCPP + keyword 表着色；Rust/Ruby 由各自独立 lexer 着色。
         reg(QStringLiteral("javascript"),
             {QStringLiteral(".js"), QStringLiteral(".jsx"), QStringLiteral(".mjs"), QStringLiteral(".cjs")},

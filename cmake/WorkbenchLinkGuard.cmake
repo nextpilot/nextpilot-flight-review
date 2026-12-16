@@ -1,4 +1,4 @@
-# WorkbenchLinkGuard.cmake —— 工作台链接护栏（契约 §11 链接关 / 验收 6）。
+# WorkbenchLinkGuard.cmake —— 工作台链接护栏（链接关）。
 #
 # 工作台 target（ps_workbench_browser 与最小工作台 plotscope-minimal）的链接依赖**只许**是
 # 骨架库（minimal/base|platform|workbench 下的 ps_*）与 Qt；不许出现任何业务扩展
@@ -43,7 +43,7 @@ function(ps_guard_shell_links _target)
             if(_biz)
                 message(FATAL_ERROR
                     "${_target} 链了业务包 ${_l}：工作台只许依赖骨架库 + Qt"
-                    "（契约 §11 链接关 / 验收 6），装配权归组合根。")
+                    "（链接关），装配权归组合根。")
             endif()
         endforeach()
     endforeach()
@@ -56,7 +56,7 @@ function(ps_guard_shell_links _target)
     message(STATUS "[shell-guard] ${_target} 直接链接面 ${_checked} 项，无业务包")
 endfunction()
 
-# 最小 app 组装闭包护栏（契约 §11 链接关 / 验收 20）。
+# 最小 app 组装闭包护栏（链接关）。
 #
 # 与 ps_guard_shell_links 的差别：那个只看工作台自己的**直接**链接面，这个走
 # 传递闭包——`plotscope-minimal` 自己链的都是骨架库，但某个 lib 一旦 INTERFACE
@@ -69,7 +69,7 @@ function(_ps_walk_closure _lib _visited_var)
     _ps_is_business_target("${_lib}" _biz)
     if(_biz)
         message(FATAL_ERROR
-            "最小 app 闭包里出现业务包 ${_lib}（契约 §11 链接关 / 验收 20）："
+            "最小 app 闭包里出现业务包 ${_lib}（链接关）："
             "业务扩展只能由可执行文件层装配，不许从骨架库传递进来。")
     endif()
     if(_lib MATCHES "^\\$" OR _lib MATCHES "^/" OR NOT TARGET ${_lib})

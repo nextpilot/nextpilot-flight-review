@@ -50,8 +50,8 @@ def main() -> int:
 
     tmp = Path(os.environ.get("PS_TMPDIR") or os.environ.get("TMPDIR") or "/tmp")
 
-    # 构建矩阵：全量 Release/Debug + 工作台最小闭包（Debug）。工作台模式此前无 CI
-    # 覆盖，编译断裂与测试回归均无法暴露（实际发生过），故单列一个构建轴。
+    # 构建矩阵：全量 Release/Debug + 工作台最小闭包（Debug）。工作台模式单列一个构建轴，
+    # 否则该模式的编译断裂与测试回归都不会暴露。
     # 每项：(目录后缀, CMAKE_BUILD_TYPE, 额外 cmake 参数)。
     matrix: tuple[tuple[str, str, list[str]], ...] = (
         ("Release", "Release", []),

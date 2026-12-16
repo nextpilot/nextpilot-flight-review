@@ -440,7 +440,7 @@ TEST_CASE("test minimal workbench")
         palette->setQuery(QStringLiteral("打开设置"));
         CHECK(palette->query().startsWith(QStringLiteral(">")));
         CHECK(palette->visibleIds().contains(QStringLiteral("workbench.action.openSettings")));
-        // W7：首项与其余条目同一套格式——类别前缀只由面板拼「类别: 标题」（对位基准
+        // 首项与其余条目同一套格式——类别前缀只由面板拼「类别: 标题」（对位基准
         // commandsQuickAccess.ts getGlobalCommandPicks() 的 commandWithCategory），
         // 命令自身不许再带「首选项：」这类前缀；列表也不再顶一行表头。
         auto *rows = palette->findChild<QTreeWidget *>(QStringLiteral("commandPalette.list"));

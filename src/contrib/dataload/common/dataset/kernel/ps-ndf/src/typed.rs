@@ -22,7 +22,7 @@ pub enum ValueType {
     U8,
     Bool,
     Text,
-    /// 对象引用：列内每行存一个 u64 句柄，payload 在 ObjectStore 里（S4）。
+    /// 对象引用：列内每行存一个 u64 句柄，payload 在 ObjectStore 里。
     Object,
 }
 
@@ -356,7 +356,7 @@ pub enum ColumnData {
     U8(Vec<u8>),
     Bool(Vec<bool>),
     Text(Vec<String>),
-    /// 每行一个 ObjectStore 句柄；payload 在数据集的 ObjectStore 里（S4）。
+    /// 每行一个 ObjectStore 句柄；payload 在数据集的 ObjectStore 里。
     Object(Vec<u64>),
     /// 压缩列：逻辑类型 + codec + 载荷 + 行数。列内无连续原生数组，
     /// columnRaw 不支持整列裸借出；LOD 经单行解码聚合。
@@ -1813,7 +1813,7 @@ impl Table {
 /// Dataset = 库，Table = 表；表名在 Dataset 内唯一。
 #[derive(Debug, Clone, Default)]
 pub struct Dataset {
-    // BJ4a：表数据字段全部私有化——数据视图只能经 read() 守卫发放，
+    // 表数据字段全部私有化——数据视图只能经 read() 守卫发放，
     // 外部 crate 无法再 `let d = &*ds;` 绕过统一读入口（D5 类缺陷编译期封死）。
     tables: Vec<Table>,
     /// 新建表的默认 ring 字节预算；`None` 表示离线 Dataset 不裁剪。
@@ -1822,7 +1822,7 @@ pub struct Dataset {
     /// 读侧用它做 generation 快照隔离——代际未变则派生视图无需重算。
     /// 单调不回绕（u64 溢出用 saturating_add 钳位，实际不可能达到）。
     generation: u64,
-    /// 对象列 payload 池（S4）。对象列只存句柄，payload 在这里按稳定句柄寻址。
+    /// 对象列 payload 池。对象列只存句柄，payload 在这里按稳定句柄寻址。
     objects: ObjectStore,
 }
 

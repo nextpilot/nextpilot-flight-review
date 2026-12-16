@@ -23,6 +23,6 @@ add_library(ps_toolbox_common OBJECT
 target_include_directories(ps_toolbox_common PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # CsvFormatParser/CustomProtocolFormatParser 继承 IMessageParser（属 ps_parser），
 # 链 ps_parser 才能拿到该头与 ParamSpec.h；ps_protocol 只提供解码内核、不传这条链。
-# 工作台模式不编 toolbox，全量模式打开后才暴露此前缺失的这条链接。
+# 链 ps_parser 才带进 IMessageParser 与 ParamSpec 头；ps_protocol 只给解码内核。
 target_link_libraries(ps_toolbox_common PUBLIC ps_context ps_protocol ps_parser)
 set_target_properties(ps_toolbox_common PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

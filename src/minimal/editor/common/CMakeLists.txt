@@ -20,7 +20,6 @@ add_library(ps_language_service STATIC
     ../contrib/documentSymbols/browser/outlineModel.h
     # Code Lens 纯逻辑契约 + 本仓内置 provider（对位 languages.ts CodeLensProvider +
     # codelens.ts getCodeLensModel；数据源真实，来自文档符号）。
-    # A15: codeLensModel 归位为 editor/contrib/codelens/browser/codelens（对位基准同名 codelens.ts）。
     ../contrib/codelens/browser/codelens.cpp
     ../contrib/codelens/browser/codelens.h
     # 颜色登记（对位基准 editor/common/core/editorColorRegistry.ts）：编辑器特有 ColorId

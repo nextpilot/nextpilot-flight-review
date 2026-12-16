@@ -220,7 +220,7 @@ add_library(ps_workbench_browser OBJECT
 target_include_directories(ps_workbench_browser PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}
-    # C11：以 minimal 根为 include 根，跨目录头一律写全路径
+    # 以 minimal 根为 include 根，跨目录头一律写全路径
     # （editor/common/... 、workbench/services/... ），不再把 contrib 目录塞进 include 路径。
     ${CMAKE_SOURCE_DIR}/src/minimal
     ${CMAKE_CURRENT_SOURCE_DIR}/parts
@@ -244,7 +244,7 @@ target_include_directories(ps_workbench_browser PUBLIC
 # 链接关：ps_workbench_browser 的链接依赖**只许**是 libs 层
 # （ps_workbench_actions / ps_configuration ps_log ps_statusbar / ps_commands / ps_keybinding / ps_workbench_theme / ps_base_browser / 其余 libs/*）
 # 与 Qt；不许出现任何业务模块、工具箱、解析器库，也不含 fastplot / ps_protocol——
-# 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接（A1a）。
+# 绘图在 plot 模块、协议在 protocol 模块，外壳零业务链接。
 # 装配权上移到组合根（exe / 装配层），工作台只接收 workbench 读回服务接口（经装配层注册）。
 # 下方护栏在 configure 期硬拦。
 target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_workbench_theme ps_base_browser ps_notification_service ps_accessibility_service ps_dialog_service ps_textmodel_resolver ps_workspace_service ps_clipboard ps_working_copy_service

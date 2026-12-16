@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """对位守卫：本仓不得长出基准（VSCode 1.148.0）里不存在的目录、源文件与名字。
 
-minimal 1:1 铁律此前有几道机器契约（arch-guard 的 include 边界、architecture-contract
-的依赖矩阵、workbench-guard 的壳行数、doc-drift 的已删类型与文档引用），它们都不校验
-「目录与源文件名是否和基准同名同层」「类名与命令 id 是否沿用基准原名」——于是自造目录
+minimal 1:1 铁律的另外几道机器契约（arch-guard 的 include 边界、architecture-contract
+的依赖矩阵、workbench-guard 的壳行数、doc-drift 的已删类型与文档引用）都不校验
+「目录与源文件名是否和基准同名同层」「类名与命令 id 是否沿用基准原名」——自造目录
 （`workbench/browser/dialogs`、`base/browser/ui/themeIcon`）、自造名词（`workbench 里
-没有的类名`、`theme.set` 这类命令 id）能静默长出来，事后只能靠人眼看。这道守卫补的就是
-这两个洞。
+没有的类名`、`theme.set` 这类命令 id）会静默长出来。这道守卫补的就是这两个洞。
 
 判据（三档，方向相反）：
 - FAIL「多出来的」：本仓子树里存在、而基准同层没有同名目录/源文件的路径。这是自造结构，
@@ -27,7 +26,7 @@ minimal 1:1 铁律此前有几道机器契约（arch-guard 的 include 边界、
 基准来源是仓库内置清单 tools/ci/vscode-tree-1.148.0.txt（src/vs 全量路径，14138 条）
 与 tools/ci/vscode-symbols-1.148.0.txt（名字与命令 id，不含 VSCode 源码），所以 CI 无需
 clone VSCode 即可比对；清单与基线的维护规则见 docs/develop/push-gate.md 与
-docs/design/vscode-alignment.md §8。
+docs/design/vscode-alignment.md。
 
 退出码：0 = 无新增漂移；1 = 有 FAIL；2 = 环境/清单问题。
 """
@@ -119,7 +118,7 @@ def load_tree() -> list[str]:
     """读内置基准清单；缺失即环境问题（fail-closed，不能静默跳过整道守卫）。"""
     path = ROOT / TREE_FILE
     if not path.is_file():
-        print(f"ERROR: 缺少基准清单 {TREE_FILE}，生成命令见 {ALIGNMENT_DOC} §8", file=sys.stderr)
+        print(f"ERROR: 缺少基准清单 {TREE_FILE}，生成命令见 {ALIGNMENT_DOC}", file=sys.stderr)
         raise SystemExit(2)
     return read_lines(path)
 
@@ -167,7 +166,7 @@ def load_symbols() -> tuple[set[str], set[str], Counter]:
     """读内置符号清单，返回（符号名集合，命令 id 集合，按 kind 的名字计数）。"""
     path = ROOT / SYMBOLS_FILE
     if not path.is_file():
-        print(f"ERROR: 缺少基准符号清单 {SYMBOLS_FILE}，生成命令见 {ALIGNMENT_DOC} §8", file=sys.stderr)
+        print(f"ERROR: 缺少基准符号清单 {SYMBOLS_FILE}，生成命令见 {ALIGNMENT_DOC}", file=sys.stderr)
         raise SystemExit(2)
     names: set[str] = set()
     commands: set[str] = set()
@@ -485,9 +484,7 @@ def main() -> int:
 
     if FAIL:
         print("=== 对位守卫未通过：出现基准里不存在的目录、源文件或名字 ===")
-        print(
-            f"处置：改成基准的名字与层级，或登记到 {BASELINE_FILE} / {SYMBOL_BASELINE_FILE}，并同步 {ALIGNMENT_DOC} §8.3 / §8.4"
-        )
+        print(f"处置：改成基准的名字与层级，或登记到 {BASELINE_FILE} / {SYMBOL_BASELINE_FILE}，并同步 {ALIGNMENT_DOC}")
         return 1
     print("=== 对位守卫通过：无新增自造目录/文件/名字 ===")
     return 0

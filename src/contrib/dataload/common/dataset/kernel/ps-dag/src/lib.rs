@@ -315,7 +315,7 @@ struct NodeState {
     pending_swap: Option<(String, Value)>,
 }
 
-/// 重算撤销日志：失败时按逆序精确还原输出，保证事务性（BJ5）。
+/// 重算撤销日志：失败时按逆序精确还原输出，保证事务性。
 #[derive(Debug)]
 enum Undo {
     /// 该节点本次未触碰，无需还原。

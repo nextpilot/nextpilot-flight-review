@@ -39,7 +39,7 @@ function(ps_doctest_discover_tests TARGET)
     # （CI build (Windows) 实测：Batch file failed at line 3）。
     # 但发现阶段必须能启动目标：它自己依赖的共享运行库（ads.dll、Qt6Sql.dll 等）
     # 部署在目标目录与 <build>/src 两处，缺一就 0xC0000135、发现失败、用例静默丢失
-    # （[W11]）。交给 Impl 在进程内补 PATH 前缀，命令行仍是短参数。
+    # 交给 Impl 在进程内补 PATH 前缀，命令行仍是短参数。
     add_custom_command(TARGET ${TARGET} POST_BUILD
         COMMAND ${CMAKE_COMMAND}
             -D "TEST_TARGET=${TARGET}"

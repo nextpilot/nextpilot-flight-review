@@ -2284,7 +2284,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     {
         // 对位基准 notificationsCommands.ts:47 ToggleDoNotDisturbAction.run：
         // 切换全局 filter（Off ↔ Error）。NotificationService.setFilter 落库持久化；
-        // bell 项与通知中心工具栏经 onDidChangeFilter 自刷新（U5）。
+        // bell 项与通知中心工具栏经 onDidChangeFilter 自刷新。
         if (auto *concrete = dynamic_cast<notification::NotificationService *>(m_notificationService))
         {
             const bool dnd = concrete->getFilter() == notification::NotificationsFilter::Error;

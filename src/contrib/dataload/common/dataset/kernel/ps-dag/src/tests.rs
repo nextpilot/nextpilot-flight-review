@@ -211,7 +211,7 @@ fn missing_channel_reports_error() {
     assert_eq!(err, GraphError::ChannelMissing("nonexistent".into()));
 }
 
-// ---- BJ5：迟到输入检测 + 事务性回滚 ----
+// ---- 迟到输入检测 + 事务性回滚 ----
 
 /// 断言两个 Series 逐位一致（NaN 视为相等）。
 fn assert_series_bitwise(a: &Series, b: &Series, label: &str) {
@@ -352,7 +352,7 @@ fn failed_downstream_rolls_back_upstream_too() {
     assert_series_bitwise(eng.output(b).unwrap(), &down_before, "downstream rolled back");
 }
 
-// ---- BJ6：gap 台账只做检测，不参与求值 ----
+// ---- gap 台账只做检测，不参与求值 ----
 
 /// 上报缺口只影响台账，不改变求值输出（issue 范围约束：只加检测、不改求值）。
 #[test]

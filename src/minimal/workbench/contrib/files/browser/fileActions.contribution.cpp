@@ -627,7 +627,7 @@ void FileActionsContribution::registerMenus()
     // editor/title/context（页签右键，对位 editor.contribution.ts:421-435 的
     // Editor Title Context Menu 段）：Close / Close Others / Close to the Right /
     // Close Saved / Close All / Reopen With。命令由 workbench.contribution 声明、
-    // workbench.cpp 按 id 路由到 EditorPart 的批量关闭实现（U3）；页签右键通道在
+    // workbench.cpp 按 id 路由到 EditorPart 的批量关闭实现；页签右键通道在
     // workbench.cpp 接好（menuId=EditorTitleContext），并注入下列 when 键。
     const QString emid = MenuId::editorTitleContext();
     auto addEditor = [this, emid](const QString &command, const QString &title, const QString &group, int order,

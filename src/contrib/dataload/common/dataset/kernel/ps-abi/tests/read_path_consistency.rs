@@ -387,7 +387,7 @@ fn duplicate_timestamps_are_all_retained() {
     }
 }
 
-/// D6：补传后存盘必须含补传行。
+/// 补传后存盘必须含补传行。
 ///
 /// `ps_cache_save_dataset` 直接把 `&typed` 交给 `save_typed_dataset`，而后者按
 /// `row_count()` 写行。若不先归并，pending 段里的补传行不会落盘——缓存静默缺数据，
@@ -421,7 +421,7 @@ fn cache_save_includes_pending_rows() {
     }
 }
 
-/// D7：预览过滤必须覆盖补传行。
+/// 预览过滤必须覆盖补传行。
 ///
 /// `ps_preview_filter` 走 `find_series` 读主表，未归并时输出点数少补传行，
 /// 用户看到的是「预览与最终曲线点数/形状不一致」。
@@ -460,10 +460,10 @@ unsafe fn cstr(buf: &[i8]) -> String {
     std::ffi::CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned()
 }
 
-/// D8：补传后按「真实行数」加列必须成功。
+/// 补传后按「真实行数」加列必须成功。
 ///
-/// `ps_dataset_add_table_column_typed` 先用 `row_count()` 校验列长，但这个校验此前
-/// 读的是主表行数（不含补传段）。调用方若先查 `table_rows`（已归并，得到真实行数）
+/// `ps_dataset_add_table_column_typed` 先用 `row_count()` 校验列长，该口径必须取
+/// 归并后的真实行数（含补传段），不能只读主表。调用方若先查 `table_rows`（已归并，得到真实行数）
 /// 再按它构造列，就会拿到「列点数与表行数不一致」的错误码——把正确调用判成错误。
 #[test]
 fn add_column_after_backfill_uses_real_row_count() {

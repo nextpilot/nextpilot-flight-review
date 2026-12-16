@@ -15,7 +15,7 @@ extern const Lexilla::LexerModule lmBash;
 extern const Lexilla::LexerModule lmCmake;
 extern const Lexilla::LexerModule lmCss;
 extern const Lexilla::LexerModule lmHTML;
-// U7：xml/php 拆成 Lexilla 独立 lexer 模块（均由本仓已 vendored 的 LexHTML.cxx 导出，
+// xml/php 拆成 Lexilla 独立 lexer 模块（均由本仓已 vendored 的 LexHTML.cxx 导出，
 // 零新增 vendored 文件）。lmHTML→"hypertext" / lmXML→"xml" / lmPHPSCRIPT→"phpscript"，
 // 三者 GetName() 不同、语法状态不同（XML 严格标签栈、PHP 内嵌脚本），对位 VSCode 独立语言。
 extern const Lexilla::LexerModule lmXML;
@@ -59,7 +59,7 @@ Scintilla::ILexer5 *createLexer(const QString &languageId)
     if (languageId == QLatin1String("css") || languageId == QLatin1String("scss") ||
         languageId == QLatin1String("less"))
         return lmCss.Create();
-    // U7：xml/php 不再与 html 共用 lmHTML，各用 Lexilla 独立 lexer。
+    // xml/php 不再与 html 共用 lmHTML，各用 Lexilla 独立 lexer。
     // 三者同出于 LexHTML.cxx 且共用 SCE_H_* 样式常量，故配色表（styleTableFor）
     // 仍统一走 kHtmlStyles；但语法状态机不同，GetName() 分别是 hypertext/xml/phpscript。
     if (languageId == QLatin1String("html"))
@@ -78,7 +78,7 @@ Scintilla::ILexer5 *createLexer(const QString &languageId)
         return lmDiff.Create();
     if (languageId == QLatin1String("bat"))
         return lmBatch.Create();
-    // F12：Rust/Ruby 走各自 Lexilla 独立 lexer（词法状态机与关键字集专属）。
+    // Rust/Ruby 走各自 Lexilla 独立 lexer（词法状态机与关键字集专属）。
     if (languageId == QLatin1String("rust"))
         return lmRust.Create();
     if (languageId == QLatin1String("ruby"))

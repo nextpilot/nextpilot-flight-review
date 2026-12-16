@@ -202,6 +202,11 @@ jobs:
       - name: relative links (whole repo)
         run: python3 tools/ci/check-doc-links.py
 
+      # 写法铁律（见根 AGENTS.md）：章节号引用、私有批次代号、历史叙事一律不进仓库。
+      # 扫的是 git 跟踪的 md/源码/CMake，与文档排版无关，同样全仓扫。
+      - name: writing hygiene (whole repo)
+        run: python3 tools/ci/check-writing-hygiene.py
+
   python:
     name: python (format)
     # Changed-files-only python gate: ruff format --check + ruff check.

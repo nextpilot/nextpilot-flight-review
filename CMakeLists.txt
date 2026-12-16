@@ -151,7 +151,7 @@ else()
 endif()
 
 # 预编译头（PCH）：实验开关，产品默认关闭。
-# 与 ccache 存在耦合（可能负收益），是否启用待 [I4] 实测数据决定。
+# 与 ccache 存在耦合（可能负收益），是否启用待实测数据决定。
 # PS_PCH_TARGETS 决定开在哪些 target 上，默认空——即默认行为完全不变。
 option(PS_USE_PCH "为目标启用预编译头（实验开关）" OFF)
 set(PS_PCH_TARGETS "" CACHE STRING "应用 PCH 的目标列表（分号分隔，实验用）")
@@ -171,7 +171,7 @@ endif()
 # 契约数据由唯一真源 tools/ci/architecture_contract.py 生成；CMake 侧不另抄规则。
 include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureContract.cmake")
 
-# 规则与豁免说明见 cmake/LibBoundaryGuard.cmake 顶部及 AGENTS.md §5。
+# 规则与豁免说明见 cmake/LibBoundaryGuard.cmake 顶部与根 AGENTS.md 的仓库运维一节。
 include("${CMAKE_SOURCE_DIR}/cmake/LibBoundaryGuard.cmake")
 ps_lib_guard_boundary()
 
@@ -179,7 +179,7 @@ ps_lib_guard_boundary()
 include("${CMAKE_SOURCE_DIR}/cmake/LayerContractGuard.cmake")
 ps_layer_guard_contract()
 
-# 三条铁律源码级守卫（A4a）：include 黑名单 + 文件夹归属，
+# 三条铁律源码级守卫：include 黑名单 + 文件夹归属，
 # 专拦"纸面合规、源码偷编"（WorkbenchLinkGuard 只看 target 链接面，看不见 include）。
 include("${CMAKE_SOURCE_DIR}/cmake/ArchitectureGuard.cmake")
 ps_arch_guard_contract()

@@ -220,7 +220,7 @@ impl PsDataset {
     /// 而不是自己写 `let d = (*ds).read();` 再祈祷前面调过 materialize。
     /// 历史教训：D2（table_rows 少报）、D3（find_series 少行）、
     /// D6（cache 存盘丢行）、D7（preview 少行）全部是漏调物化导致。
-    /// BJ4a：守卫内 `typed` 是 `MatRef`，表数据无 `&self` 绕过面。
+    /// 守卫内 `typed` 是 `MatRef`，表数据无 `&self` 绕过面。
     #[inline]
     fn read(&mut self) -> Read<'_> {
         let typed = self.typed.read();
@@ -615,7 +615,7 @@ pub unsafe extern "C" fn ps_preview_filter(
             }
         }
     };
-    // 预览走 find_series（读主表）；未归并会漏掉补传行（D7）。
+    // 预览走 find_series（读主表）；未归并会漏掉补传行。
     let d = (*ds).read();
     let Some((time, values, _, _)) = find_series(&d, &input) else {
         write_err(err, err_cap, &format!("找不到输入通道：{input}"));
@@ -1062,7 +1062,7 @@ pub unsafe extern "C" fn ps_cache_save_dataset(
         Ok(p) => p,
         Err(e) => { write_err(err, err_cap, &e); return 1; }
     };
-    // 存盘前必须归并：save_typed_dataset 按 row_count() 写行，补传段未归并会丢行（D6）。
+    // 存盘前必须归并：save_typed_dataset 按 row_count() 写行，补传段未归并会丢行。
     let d = (*ds).read();
     if d.typed.tables().is_empty() {
         write_err(err, err_cap, "数据集没有 typed 表，不能写 PSC1");
@@ -1473,7 +1473,7 @@ pub unsafe extern "C" fn ps_dataset_add_table_column_typed(
         return 2;
     };
     let n = count as usize;
-    // 行数校验必须看归并后的真实行数：否则补传后调用方按真实行数构造列会被误判不一致（D8）。
+    // 行数校验必须看归并后的真实行数：否则补传后调用方按真实行数构造列会被误判不一致。
     let (table_idx, rows) = {
         let d = (*ds).read_table(&table);
         let Some(ti) = d.typed.table_index(&table) else {
@@ -2745,7 +2745,7 @@ mod tests {
         }
     }
 
-    // S3：generation 随追加单调递增；PsChannelInfo.generation 与查询一致。
+    // generation 随追加单调递增；PsChannelInfo.generation 与查询一致。
     #[test]
     fn generation_increments_on_append() {
         unsafe {
@@ -2796,7 +2796,7 @@ mod tests {
         }
     }
 
-    // S3：generation 快照隔离——追加前后取到的代际不同，可据此判定派生视图需刷新。
+    // generation 快照隔离——追加前后取到的代际不同，可据此判定派生视图需刷新。
     #[test]
     fn generation_snapshot_isolation() {
         unsafe {
@@ -2824,7 +2824,7 @@ mod tests {
         }
     }
 
-    // S3：ring 长跑内存有界 + seq 单调不归零。
+    // ring 长跑内存有界 + seq 单调不归零。
     #[test]
     fn ring_long_run_keeps_seq_monotonic() {
         unsafe {
@@ -3216,7 +3216,7 @@ mod tests {
         }
     }
 
-    // S7：DAG 建图/循环检测/增量求值/输出 ABI。
+    // DAG 建图/循环检测/增量求值/输出 ABI。
     #[test]
     fn dag_incremental_via_abi() {
         use std::ffi::CString;
@@ -3452,7 +3452,7 @@ mod tests {
         }
     }
 
-    // BJ6：gap 上报与只读导出（段 id 水位，不看时间戳）。
+    // gap 上报与只读导出（段 id 水位，不看时间戳）。
     #[test]
     fn dag_gap_report_and_read_via_abi() {
         use std::ffi::CString;
@@ -3604,8 +3604,8 @@ pub unsafe extern "C" fn ps_dataset_value_at(
 /// （不含 NUL，便于调用方扩容重试）。返回 0 成功、1 表/列/行不存在、2 非文本列或 null。
 /// 数值列同样可用（走 `value_text` 的 to_string），但参数表只走文本列。
 ///
-/// 为什么必须有这条：`ps_dataset_value_at` 只吐 f64，Text 列里的字符串此前在 C++ 侧
-/// 完全读不到——参数面板只能显示"3 项"而看不到键值。
+/// 为什么必须有这条：`ps_dataset_value_at` 只吐 f64，Text 列里的字符串读不到——
+/// 参数面板只能显示"3 项"而看不到键值。
 #[no_mangle]
 pub unsafe extern "C" fn ps_dataset_text_at(
     ds: *mut PsDataset,

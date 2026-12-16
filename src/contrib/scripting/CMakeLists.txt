@@ -17,12 +17,10 @@ endif()
 # （plot.markers.set / script.transform.eval）：dataload 的 data.marker 带 rule 参数、
 # data.series 命中变换配方时经命令总线调用，模块间零实现头依赖；工作台最小闭包
 # 不含这些引擎，命令面不存在时调用方优雅降级。
-# 此前曾编进构建但从未接线、连测试都没有的 PythonBridge（qrc 资源也从未接入构建，
-# 运行期必然失败）与依赖已删 Intent.h 的 TransformEvaluator（无法编译）已删除。
 
 # FilterCatalogue 的 bundledBuiltinFiltersSource() 由 resources/BundledFilters.cpp.in 生成：
-# 把 12 个内置 Luau 过滤器内嵌成 raw string。此前生成规则从未接入构建（模板/idle 源都在），
-# 导致 FilterCatalogue 编回来后链接缺符号。configure_file 规则补齐。
+# 把 12 个内置 Luau 过滤器内嵌成 raw string；configure_file 生成 BundledFilters.cpp，
+# FilterCatalogue 靠它拿到内置过滤器源码。
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/builtin_filters.luau" _ps_bundled_filters_luau)
 set(BUNDLED_FILTERS_LUA "${_ps_bundled_filters_luau}")
 configure_file(

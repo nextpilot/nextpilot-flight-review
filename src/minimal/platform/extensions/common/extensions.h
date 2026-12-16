@@ -283,14 +283,14 @@ struct ViewTitleActionSpec
 };
 
 // 2) 视图条目右键（VS Code 的 `view/item/context`）：菜单项绑定到"条目"而非视图。
-//    when 里可用 item.* 键，但**只在 View 作用域解析**（D19）：
+//    when 里可用 item.* 键，但**只在 View 作用域解析**：
 //    由持有该视图的模块在选中变化时写进 View 层，切视图即整层替换，跨域不可见。
 struct ItemContextSpec
 {
     QString viewId;    // 条目所属视图
     QString commandId; // 命令 id
     QString when;      // 可含 item.kind / item.id / item.multiSelect
-    QString domain;    // 键空间归属域（data / plot / protocol …），跨层经 adapter 转（D19）
+    QString domain;    // 键空间归属域（data / plot / protocol …），跨层经 adapter 转
     int order = 0;
 
     QString provider; // 归属字段，当前无写入方；条目动作由声明方自行铺开

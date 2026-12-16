@@ -1,7 +1,7 @@
 # VSCode 逐文件对位台账（check-vscode-file-alignment.py 的唯一豁免来源）
 #
 # 这张表登记「已核定、暂时挪不动的存量」。它只能缩小，不能随手加大：新增漂移会被守卫直接 FAIL，
-# 先归位，确属承载差异再登记，并在 docs/design/vscode-alignment.md §19 写清理由与归位条件。
+# 先归位，确属承载差异再登记；理由与归位条件写在该条上方的注释里。
 # 归位完成后立刻删条目——守卫会把不再命中的条目报成「已登记但当前扫描不再出现」WARN，不许留假豁免。
 #
 # 格式（TOML，schema = 1，用标准库 tomllib 读，无第三方依赖）。一个文件两段，规则相反，不许混着写：
@@ -25,53 +25,21 @@
 schema = 1
 
 dir = [
-    # editor/browser/contrib：内容只有 Scintilla 承载（见下方 B 类），不构成对 editor/contrib 的机械归位；
-    # 移过去 scintilla 仍是基准无对位物的漂移，故保留原位（按内容判定，非偷懒降级）。
-    "src/minimal/editor/browser/contrib",
-    # workbench/common/contributions、views：源码 contributions.h/.cpp、views.h/.cpp 已在 workbench/common/ 下
-    # 并对位基准单文件；这两个子目录只放 CMakeLists（ps_contributions / ps_views 的 target 容器），
-    # 属 C++ 一类一 target 的构建拆分，非源码漂移；删目录会打乱构建，保留为承载差异。
-    "src/minimal/workbench/common/contributions",
-    "src/minimal/workbench/common/views",
-    # editor：Scintilla 是 Monaco 的替代引擎，基准无 scintilla 目录与 Scintilla* 命名。
-    "src/minimal/editor/browser/contrib/scintilla",
     "src/minimal/editor/browser/widget/scintilla",
+    # platform/storage/node：具体 StorageService 直接构造 base/parts/storage/node 的
+    # SQLiteStorageDatabase（载层），基准把该类放在 platform/storage/common/storageService.ts；
+    # 本仓按「落盘归 node、骨架归 common」分目录，与 base/parts/storage 的 node 侧同构。
+    "src/minimal/platform/storage/node",
 ]
 
 file = [
     # ==================== A 类：层级 / 命名错位（可机械归位） ====================
-    # workbench/services/extensionContributions：内容对位 platform/extensions/common/extensions.ts 的
-    # IExtensionContributions 家族。客观归位障碍（非偷懒降级）：本仓该头依赖 editorInput.h / contribution.h
-    # （均 L3），而基准 extensions.ts 无任何 workbench import（纯 L1 platform 层）；照名搬到 platform 会形成
-    # L1 反向依赖 L3，LayerContractGuard FATAL、构建崩。契约 docs/design/architecture.md §11:1531 已背书当前落位。
-    "src/minimal/workbench/services/extensions/common/extensionContributions",
-    # 基准 editor/contrib/codelens/browser/codelens.ts，本仓命名 codeLensModel；
-    # codeLensModel 是纯逻辑契约层（对位 languages.ts CodeLensProvider + codelens.ts getCodeLensModel），
-    # 属承载拆分（provider 侧已归 contrib/codelens/browser），契约留在 common 层。
-    "src/minimal/editor/common/codeLensModel",
-    # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts（不在 editor 子树）。
-    "src/minimal/editor/browser/widget/scintilla/BreadcrumbsWidget",
-    # 基准 workbench/browser/parts/editor/breadcrumbsModel.ts（在 workbench 层）。
-    "src/minimal/editor/browser/widget/scintilla/breadcrumbModel",
-    # platform/theme/common/colors/workbenchColors：内容对位 workbench/common/theme.ts 的 ColorId 注册。
-    # 客观归位障碍（非偷懒降级）：registerWorkbenchColors() 被 platform/theme/common/colorUtils.cpp 的
-    # ensureBuiltinColors() 直接调用；移到 workbench(L3) 会让 platform(L1) 反向依赖 L3，层守卫 FATAL。
-    # 为守住唯一 ColorRegistry 注册面保留在 colors/，文件名按基准 theme.ts 命名以便回查。
-    "src/minimal/platform/theme/common/colors/workbenchColors",
     # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
-    # workbench/browser：窗口边框/拖拽/缩放命中测试，基准没有独立文件——这些行为写在
-    # parts/titlebar/titlebarPart.ts 里，靠 DOM 命中测试；Qt 侧无 DOM，按无头命中拆成三个类，
-    # 硬造一个同名空壳只会制造新漂移，待 titlebarPart 对位落位时再评估合并。
-    "src/minimal/workbench/browser/windowBorder",
-    "src/minimal/workbench/browser/windowDragHitTest",
-    "src/minimal/workbench/browser/windowResizeHitTest",
     # base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
     # （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），
     # 图标注册表在 platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
     # `:/icons/<id>.svg` 烘焙成 QIcon，基准无此渲染件，故不复用 themables（common 层不得依赖 Qt）。
     "src/minimal/base/browser/ui/themeIconRenderer",
-    # base/common：VSCode 用 lifecycle/observable 表达异步引用，无同名类型。
-    "src/minimal/base/common/asyncReference",
     # code/electron-main：基准就在该目录（main.ts / app.ts / windowsConsole 无对位物），
     # 没有 windowsConsole.ts；1.148.0 全库既无 windowsConsole / WindowsConsole 符号，也无 AttachConsole 调用——
     # Windows 控制台接回在 Electron 原生入口（Chromium base::RouteStdioToConsole，base/process/launch_win.cc），
@@ -83,10 +51,9 @@ file = [
     "src/minimal/editor/browser/widget/scintilla/ScintillaMinimap",
     "src/minimal/editor/browser/widget/scintilla/ScintillaTextModel",
     "src/minimal/editor/browser/widget/scintilla/ScintillaViewModel",
-    "src/minimal/editor/browser/widget/scintilla/BreadcrumbsPickerWidget",
     "src/minimal/editor/browser/widget/scintilla/lineNumberFormat",
-    # E1-C1 命令面单 PR 载体差异：SCI 目标范围读写/undo 组原语助手，基准文本编辑走
-    # ITextModel.executeEdits，本仓编辑命令单元（linesOperations/comment/…）共用。
+    # SCI 目标范围读写/undo 组原语助手：基准文本编辑走 ITextModel.executeEdits，
+    # 本仓编辑命令单元（linesOperations/comment/…）共用。
     "src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil",
     # editor/contrib/folding/browser/foldingCommands：基准 folding.ts 的 EditorAction 命令面
     # （:546-1260），本仓 folding.ts 承载已在 folding.{h,cpp}，命令面分文件承载。
@@ -94,60 +61,24 @@ file = [
     # editor/common/languages/formatting：基准 formatting provider 契约在 languages.ts 特性区块 +
     # languageFeatureRegistry.ts，本仓按特性分文件承载（同 languages.h 先例）。
     "src/minimal/editor/common/languages/formatting",
-    # editor/contrib 内置 provider：基准的文档符号与代码透镜 provider 由各语言扩展贡献
-    # （contrib/documentSymbols、contrib/codelens 下各自的 registry 实现），没有可改名的
-    # 同层对位物；本仓是内置实现，已落在同层 contrib 下，属承载差异不是层级错位。
-    "src/minimal/editor/contrib/documentSymbols/browser/BuiltinDocumentSymbolProviders",
-    "src/minimal/editor/contrib/documentSymbols/browser/LineSymbolScanner",
-    "src/minimal/editor/contrib/codelens/browser/BuiltinCodeLensProvider",
     # workbench：服务注册与启动的组合根，VSCode 由 workbench.ts + 各 contribution 承担。
     "src/minimal/workbench/workbench.services.main",
     # 基准 CLI 命令在 cli/ 与 workbench/common 之外的入口，本仓单列。
     "src/minimal/workbench/common/cliCommands",
-    # 基准 preferences/browser 的命令、搜索、编辑器输入都并入 preferencesActions/preferencesSearch/
-    # preferencesEditor，本仓按职责拆开。
-    "src/minimal/workbench/contrib/preferences/browser/settingsCommands",
-    "src/minimal/workbench/contrib/preferences/browser/settingsEditor2Input",
-    "src/minimal/workbench/contrib/preferences/browser/settingsSearchQuery",
     # ==================== C 类：产品自有（VSCode 无对应概念） ====================
-    # 原生渲染委托：common 层不带 Widgets，文件对话框/对话框渲染由组合根注入。
-    # 基准 services/dialogs/browser/fileDialogService.ts 是 browser 层实现，本仓对应物在 common。
-    "src/minimal/workbench/services/dialogs/common/fileDialogService",
-    # codeEditor 服务：基准在 workbench/contrib/codeEditor/ 与 editor/browser/widget/codeEditor/，
-    # 本仓按服务落在 services/editor/common。
-    "src/minimal/workbench/services/editor/common/codeEditor",
-    # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念。
-    "src/minimal/workbench/services/extensions/common/ps_native_abi",
+    # Rust 内核（ps-abi）ABI 桥，VSCode 无对应概念；随扩展管理服务落在
+    # platform/extensionManagement/common。
+    "src/minimal/platform/extensionManagement/common/ps_native_abi",
 
-    # E1-C1/E1-C2 批次载体差异：
-    # ScintillaEditUtil：SCI 目标范围读写/undo 组原语助手，基准文本编辑走
-    # ITextModel.executeEdits，本仓编辑命令单元共用（E1-C1 登记，v2 守卫补录）。
-    "src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil",
-    # languages/formatting：基准 formatting provider 契约在 languages.ts 特性区块 +
-    # languageFeatureRegistry.ts，本仓按特性分文件承载（E1-C1 登记，v2 守卫补录）。
-    "src/minimal/editor/common/languages/formatting",
-    # foldingCommands：基准 folding.ts 命令面分文件承载（E1-C1 登记，v2 守卫补录）。
-    "src/minimal/editor/contrib/folding/browser/foldingCommands",
-    # languageProviders：基准 languages.ts 剩余 provider 契约区块分节承载 +
-    # LanguageFeatureRegistry<T> 模板（对位 languageFeatureRegistry.ts）。
+    # languageProviders：基准 languages.ts 的 provider 契约区块按特性分文件承载，
+    # 模板部分对位 languageFeatureRegistry.ts。
     "src/minimal/editor/common/languages/languageProviders",
+    # platform/storage/node/storageService：对位 common/storageService.ts 的 StorageService，
+    # 落点在 node 子目录（见上方 dir 行理由）。
+    "src/minimal/platform/storage/node/storageService",
     # fuzzyScorerLite：base/common/fuzzyScorer.cpp 编译归属 ps_workbench_browser（L5），
     # editor 层不可反向链接——editor 层内联子序列打分承载（同构语义，下沉后切换）。
     "src/minimal/editor/common/fuzzyScorerLite",
-    # E1-C2 gap 清理批次（widget/挂点承载，对位基准同目录文件）：
-    "src/minimal/editor/contrib/gotoSymbol/browser/link/clickLinkGesture",
-    "src/minimal/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition",
-    "src/minimal/editor/contrib/rename/browser/renameWidget",
-    "src/minimal/editor/contrib/parameterHints/browser/parameterHintsWidget",
-    "src/minimal/editor/contrib/hover/browser/contentHoverWidget",
-    "src/minimal/editor/contrib/codeAction/browser/lightBulbWidget",
-    "src/minimal/editor/contrib/suggest/browser/suggestMemory",
-    "src/minimal/editor/contrib/suggest/browser/wordDistance",
-    "src/minimal/editor/contrib/suggest/browser/suggestOvertypingCapturer",
-    "src/minimal/editor/contrib/suggest/browser/suggestInlineCompletions",
-    # E2 bracketMatching（对位基准 contrib/bracketMatching/browser/bracketMatching.ts
-    # + BracketPairsImpl.ts 三查询同名同路径）：
-    "src/minimal/editor/contrib/bracketMatching/browser/bracketMatching",
 ]
 
 
@@ -288,24 +219,28 @@ class = [
     "WillSaveStateEvent",
     "WordClassifierCache",
     "WorkbenchContributionInfo",
-    # A12 落地时引入（platform/extensionManagement/common/abstractExtensionManagementService.h），
-    # 基准同名 .ts 里没有这个声明（只有 AbstractExtensionManagementService / AbstractExtensionTask /
-    # CommontExtensionManagementService / IInstallExtensionTask 等）。头文件注释称「对位基准
-    # PendingExtension」，实为自造名；应改名为基准原名或收进类的私有嵌套后删掉此行。
+    # platform/extensionManagement/common/abstractExtensionManagementService.h 的挂起态载荷：
+    # 基准同名 .ts 只有 AbstractExtensionManagementService / AbstractExtensionTask /
+    # CommontExtensionManagementService / IInstallExtensionTask，没有这个类型。属自造名，
+    # 应改名为基准原名或收进类的私有嵌套后删掉此行。
     "PendingExtension",
-    # ==================== E1-C2 批次二（10 单元）承载差异具名 ====================
+    # ==================== 承载具名（基准是对象字面量或模块级单例，C++ 需具名） ====================
     # editorExtensions：IEditorActionOptions 承载 EditorAction ctor 面板
     # （基准 EditorAction ctor 内联对象字面量，C++ 需聚合具名）。
-    "IEditorActionOptions",
     # comment：CommentTokens 语言注释符表载体（基准 languageCommentTokens 模块级 Map）。
-    "CommentTokens",
     # cursorUndo：CursorStackElement 撤销栈条目（基准同类名，本仓先例登记）。
-    "CursorStackElement",
     # editorState：EditorCancellationTokens 服务实现具名（基准匿名单例类，
     # keybindingCancellation.ts :43，对位 PeekViewService 具名先例）。
     "EditorCancellationTokens",
-    # indentation：GuessedIndentation 结果聚合（基准 guessIndentation 返回对象字面量）。
-    "GuessedIndentation",
+    # formatting：OnTypeFormattingEditProviderRegistry —— 基准是 ILanguageFeaturesService 的
+    # onTypeFormattingEditProvider 字段（LanguageFeatureRegistry<...> 实例），C++ 需具名注册表。
+    "OnTypeFormattingEditProviderRegistry",
+    # suggestOvertypingCapturer：OvertypedInfo —— 基准 getLastOvertypingCapture 返回内联
+    # `{ value, multiline }` 对象字面量，C++ 需具名值类型。
+    "OvertypedInfo",
+    # wordDistance：NoneWordDistance —— 基准只有一个 WordDistance 类，空实现由调用方分支承担；
+    # C++ 以空对象子类承载同一语义。
+    "NoneWordDistance",
     # referencesController：ReferencesWidget 具名承载（基准同类名，peek 对位）。
     "ReferencesWidget",
     # quickAccess：候选/选项聚合具名（基准 IQuickPickItem 字面量面）。
@@ -315,9 +250,7 @@ class = [
     "GotoSymbolQuickPickItem",
     # formatting：LanguageFeatureRegistry<T> 实例类具名（基准模块级单例
     # DocumentFormattingEditProviderRegistry = new LanguageFeatureRegistry<...>()，
-    # C++ 类承载，E1-C1 先例补录）。
-    "DocumentFormattingEditProviderRegistry",
-    "DocumentRangeFormattingEditProviderRegistry",
+    # C++ 类承载）。
 ]
 
 enum = [
@@ -332,11 +265,14 @@ enum = [
     "SettingsTreeRowKind",
     "SymbolScopeStyle",
     "SyncMode",
+    # bracketMatching：MatchBrackets —— 基准 EditorOption.matchBrackets 是
+    # `'never' | 'near' | 'always'` 字符串联合，C++ 以枚举承载。
+    "MatchBrackets",
     # goToCommands：SymbolNavigationKind 结果族枚举（基准 SymbolNavigationAction 类内
     # 泛型分派，C++ 以枚举承载五族）。
     "SymbolNavigationKind",
-    # suggestModel：SuggestState 状态机枚举（基准 State 枚举在 suggestModel.ts :40，
-    # 扫描器未命中——补录）。
+    # suggestModel：SuggestState 状态机枚举（基准 State 枚举在 suggestModel.ts 的类内，
+    # 扫描器只收模块级声明）。
     "SuggestState",
 ]
 

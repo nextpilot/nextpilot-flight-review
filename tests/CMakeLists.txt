@@ -31,7 +31,7 @@ endif()
 # case 级 CTest 粒度：构建后跑 --list-test-cases，每个 TEST_CASE 注册一条记录。
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/DoctestDiscover.cmake)
 
-# W50-2（IL27DG）：QuickPick / IQuickInputService 契约验收（Open With 候选列表地基）。
+# QuickPick / IQuickInputService 契约验收（Open With 候选列表地基）。
 # 放公共区：quickinput 属壳平台层，workbench-only 与 full 两种配置都要覆盖。
 # IL2LR5：无边框窗口四边/四角 resize 命中纯函数单测（跨平台、offscreen 稳定）。
 add_executable(ps_test_window_resize test_window_resize.cpp)
@@ -40,7 +40,7 @@ target_link_libraries(ps_test_window_resize PRIVATE ps_test_main Qt6::Core Qt6::
 set_target_properties(ps_test_window_resize PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_resize TEST_PREFIX "window_resize." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [B4c] 无边框窗口 1px 外沿描边取色纯函数单测（fullscreen 排除 / 激活-失焦两色 / 回退）。
+# 无边框窗口 1px 外沿描边取色纯函数单测（fullscreen 排除 / 激活-失焦两色 / 回退）。
 add_executable(ps_test_window_border test_window_border.cpp)
 target_include_directories(ps_test_window_border PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal ${CMAKE_SOURCE_DIR}/src/minimal/platform/product/common)
 target_link_libraries(ps_test_window_border PRIVATE ps_test_main Qt6::Core Qt6::Gui)
@@ -54,21 +54,21 @@ target_link_libraries(ps_test_window_drag PRIVATE ps_test_main Qt6::Core Qt6::Gu
 set_target_properties(ps_test_window_drag PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_window_drag TEST_PREFIX "window_drag." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E1] paste 目标名增量命名纯函数单测（对位基准 incrementFileName simple 模式样例）。
+# paste 目标名增量命名纯函数单测（对位基准 incrementFileName simple 模式样例）。
 add_executable(ps_test_paste_target test_paste_target.cpp)
 target_include_directories(ps_test_paste_target PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_paste_target PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_paste_target PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_paste_target TEST_PREFIX "paste_target." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E1] copyRelativeFilePath 相对路径纯函数单测（根名 / 相对路径 / 界外回退）。
+# copyRelativeFilePath 相对路径纯函数单测（根名 / 相对路径 / 界外回退）。
 add_executable(ps_test_copy_relative_path test_copy_relative_path.cpp)
 target_include_directories(ps_test_copy_relative_path PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_copy_relative_path PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_copy_relative_path PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_copy_relative_path TEST_PREFIX "copy_relative_path." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E1] 系统回收站平台函数单测（gio 可用性分路 / 缺失路径 / 真实入回收站）。
+# 系统回收站平台函数单测（gio 可用性分路 / 缺失路径 / 真实入回收站）。
 add_executable(ps_test_trash_file test_trash_file.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/fileActions.cpp)
 target_include_directories(ps_test_trash_file PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
@@ -76,7 +76,7 @@ target_link_libraries(ps_test_trash_file PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_trash_file PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_trash_file TEST_PREFIX "trash_file." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E1] 文件操作命令语义集成验收（paste 移动/递归/增量、copyRelativeFilePath，走全局命令注册表）。
+# 文件操作命令语义集成验收（paste 移动/递归/增量、copyRelativeFilePath，走全局命令注册表）。
 add_executable(ps_test_file_actions_semantics test_file_actions_semantics.cpp)
 target_link_libraries(ps_test_file_actions_semantics PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
@@ -92,7 +92,7 @@ target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
 set_target_properties(ps_test_quick_input PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_quick_input TEST_PREFIX "quickinput." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# W50-3（IL27DH）：右键菜单链路验收（menuId / MenuService / ContextMenuService）。
+# 右键菜单链路验收（menuId / MenuService / ContextMenuService）。
 add_executable(ps_test_context_menu test_context_menu.cpp)
 target_link_libraries(ps_test_context_menu PRIVATE ps_test_main
     ps_actions ps_contextview ps_contextkey
@@ -101,14 +101,14 @@ target_link_libraries(ps_test_context_menu PRIVATE ps_test_main
 set_target_properties(ps_test_context_menu PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_context_menu TEST_PREFIX "contextmenu." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E2] files.exclude 默认排除表纯函数单测（默认表逐字 / 不误伤 / wildcard 口径）。
+# files.exclude 默认排除表纯函数单测（默认表逐字 / 不误伤 / wildcard 口径）。
 add_executable(ps_test_explorer_exclude test_explorer_exclude.cpp)
 target_include_directories(ps_test_explorer_exclude PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_exclude PRIVATE ps_test_main Qt6::Core)
 set_target_properties(ps_test_explorer_exclude PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_explorer_exclude TEST_PREFIX "explorer_exclude." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E2] 文件树键位表（纯函数映射逐键 + 真实树按键注入驱动命令；对位基准键位规则）。
+# 文件树键位表（纯函数映射逐键 + 真实树按键注入驱动命令；对位基准键位规则）。
 # explorerCommandForKey 符号由 ps_workbench_browser（已并入 fileActions.contribution.cpp）提供。
 add_executable(ps_test_explorer_keys test_explorer_keys.cpp)
 target_include_directories(ps_test_explorer_keys PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
@@ -120,7 +120,7 @@ target_link_libraries(ps_test_explorer_keys PRIVATE ps_test_main
 set_target_properties(ps_test_explorer_keys PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_keys TEST_PREFIX "explorer_keys." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# [E2] refresh/collapse 命令集成验收（外部新增可见 / 展开集保持 / 全折叠 / .git 整棵隐藏）。
+# refresh/collapse 命令集成验收（外部新增可见 / 展开集保持 / 全折叠 / .git 整棵隐藏）。
 add_executable(ps_test_explorer_refresh test_explorer_refresh.cpp)
 target_include_directories(ps_test_explorer_refresh PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_test_explorer_refresh PRIVATE ps_test_main
@@ -182,7 +182,7 @@ target_link_libraries(ps_test_explorer_inline_edit PRIVATE ps_test_main
 set_target_properties(ps_test_explorer_inline_edit PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_explorer_inline_edit TEST_PREFIX "explorer_inline_edit." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# W50-4（IL27DI）：编辑器选型入口 OpenWithEditorPicker。
+# 编辑器选型入口 OpenWithEditorPicker。
 add_executable(ps_test_open_with_picker test_open_with_picker.cpp)
 target_link_libraries(ps_test_open_with_picker PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
@@ -193,7 +193,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 # === minimal 测试集（两种模式都编）===
 # 这些用例只依赖 src/minimal 骨架 + 两个轻量 contrib 夹具（hello 示例、scintillaeditor），
 # 属于工作台自身的可扩展性 / 编辑器验收。按编译模式定义，src/minimal 所有模式必编，
-# 它的测试同样两种模式都编——全量模式此前因 return 提前退出而漏编这一整组，本次纠正。
+# 它的测试同样两种模式都编：工作台模式与全量模式各建一份。
     # MenuId / MenuRegistry / ActionBar。
     add_executable(ps_test_actions test_actions.cpp)
     target_include_directories(ps_test_actions PRIVATE
@@ -357,7 +357,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 原 ps_test_text_editor（A0-M7h 手写文本编辑器的行号/缩进/括号/查找替换/高亮）
     # 随该编辑器退役一并移除；同等覆盖由 ps_test_scintilla_editor（Scintilla 唯一编辑器）承接。
 
-    # A9h：多视图遗留断言（防抖单次同步、无 createInput 不造副本）。doctest 一个 exe，
+    # 多视图断言（防抖单次同步、无 createInput 不造副本）。doctest 一个 exe，
     # 用例由 ps_doctest_discover_tests 注册成 case 级 CTest，不为每条用例单独建可执行文件。
     add_executable(ps_test_editor_multiview test_editor_multiview.cpp)
     # 防抖同步用例的作用对象是 Scintilla 编辑器（手写文本编辑器退役后按同口径迁移），
@@ -368,7 +368,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_multiview PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_multiview TEST_PREFIX "editor.multiview.")
 
-    # W53 组1-A/B：设置页校验器与搜索解析纯逻辑验收（headless，公共区）。
+    # 设置页校验器与搜索解析纯逻辑验收（headless，公共区）。
     add_executable(ps_test_settings_validation test_settings_validation.cpp)
     target_link_libraries(ps_test_settings_validation PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_validation COMMAND ps_test_settings_validation)
@@ -378,22 +378,22 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     target_link_libraries(ps_test_settings_search PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_search COMMAND ps_test_settings_search)
 
-    # W53 组2-I：设置命令族纯逻辑验收（header-only）。
+    # 设置命令族纯逻辑验收（header-only）。
     add_executable(ps_test_settings_commands test_settings_commands.cpp)
     target_link_libraries(ps_test_settings_commands PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_commands COMMAND ps_test_settings_commands)
 
-    # W53 组3-F：设置行虚拟化账本纯逻辑验收（header-only，headless）。
+    # 设置行虚拟化账本纯逻辑验收（header-only，headless）。
     add_executable(ps_test_settings_tree_model test_settings_tree_model.cpp)
     target_link_libraries(ps_test_settings_tree_model PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_tree_model COMMAND ps_test_settings_tree_model)
 
-    # W53 组4-G 补正：SettingsEditor2Input 独立输入类契约（header-only，headless）。
+    # SettingsEditor2Input 独立输入类契约（header-only，headless）。
     add_executable(ps_test_settings_editor_input test_settings_editor_input.cpp)
     target_link_libraries(ps_test_settings_editor_input PRIVATE ps_test_main ps_configuration Qt6::Core)
     add_test(NAME ps_test_settings_editor_input COMMAND ps_test_settings_editor_input)
 
-    # W53 组4-G：EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser）。
+    # EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser）。
     add_executable(ps_test_editor_pane_registry test_editor_pane_registry.cpp)
     target_link_libraries(ps_test_editor_pane_registry PRIVATE
         ps_test_main ps_workbench_browser ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
@@ -468,7 +468,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_scintilla_minimap PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_scintilla_minimap TEST_PREFIX "minimap." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # W50-5（IL27DJ）：语言层——contributes.languages + files.associations。
+    # 语言层——contributes.languages + files.associations。
     # 断言名即 issue ⑦ 的验收项名（TEST_PREFIX 留空，CTest 名 = TEST_CASE 名）。
     add_executable(ps_test_language_association test_language_association.cpp)
     target_link_libraries(ps_test_language_association PRIVATE ps_test_main
@@ -633,7 +633,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     set_target_properties(ps_test_plot_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_plot_editor TEST_PREFIX "plot_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    # === 注册机制独立验收（B3）===
+    # === 注册机制独立验收 ===
     # === MCP stdio 桥契约测试（工作台模式也建）===
     # 直接调 mcp::handleRequest 纯函数（不经 stdin/stdout），注入本地 CommandsRegistry +
     # 真 AI 工具门面 + data.* stub，不依赖已退役的 App/Intent 与 Workbench 装配。
@@ -689,7 +689,7 @@ else()
     set(PS_TEST_SQLITE SQLite::SQLite3)
 endif()
 
-# === ps_dataset 独立链接验收（B2）===
+# === ps_dataset 独立链接验收 ===
 # 故意只链 ps_dataset + Qt6::Core，不链 ps_context / host / module / extension。
 # 任何 Dataset 对 core 业务类型的反向依赖都会在此链接失败。
 add_executable(ps_test_dataset_standalone test_dataset_standalone.cpp)
@@ -815,7 +815,7 @@ target_link_libraries(ps_test_dataset_tables PRIVATE ps_test_main
     ps_contrib_dataload ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_report
     ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # 测试已改造为"不依赖 App/AppContext"，但链接面残留 ps_app/ps_host/ps_recording
-    # 三个已删除的旧架构库（全量模式才编本测试，此前未暴露）。去掉它们；
+    # 不链三个已删除的旧架构库；
     # ps_contrib_scripting 的 ScriptCliContribution 引用 initHeadlessServices，补 ps_headless_services。
     ps_actions ps_contributions ps_views ps_headless_services ps_context Qt6::Core)
 set_target_properties(ps_test_dataset_tables PROPERTIES AUTOMOC ON)
@@ -904,7 +904,7 @@ ps_doctest_discover_tests(fastplot_api_test TEST_PREFIX "fastplot_api." ENVIRONM
 
 endif()
 
-# === fastplot 仪表族（P5）：六个部件各画各的，互不认识 ===
+# === fastplot 仪表族：六个部件各画各的，互不认识 ===
 
 if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（fastplot_instruments_test）
 add_executable(fastplot_instruments_test test_fastplot_instruments.cpp)
@@ -964,7 +964,7 @@ target_compile_definitions(ps_test_apbin_parser PRIVATE
 set_target_properties(ps_test_apbin_parser PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_apbin_parser TEST_PREFIX "ps_apbin_parser.")
 
-# Arrow 导入导出通道（S6）：标准 nanoarrow IPC reader 消费 + 时间归一 + null 往返，headless。
+# Arrow 导入导出通道：标准 nanoarrow IPC reader 消费 + 时间归一 + null 往返，headless。
 
 endif()
 
@@ -999,9 +999,8 @@ if(_ps_gui_tests_existing)
 endif()
 
 # Windows：测试目录也要部署 ads.dll。application 的三个目录各自调用过
-# ps_deploy_windows_runtime_all()，但 tests 目录此前没有——CI 在 Windows 上跑 ctest 时
-# 可执行找不到 ads.dll 会直接 0xc0000135（STATUS_DLL_NOT_FOUND），只能手工往 PATH 塞目录。
-# 现在 Windows 腿要真跑测试，这条必须补上。非 Windows 平台函数直接空转。
+# ps_deploy_windows_runtime_all()，tests 目录同样要调——CI 在 Windows 上跑 ctest 时，
+# 可执行找不到 ads.dll 会直接 0xc0000135（STATUS_DLL_NOT_FOUND）。非 Windows 平台函数直接空转。
 ps_deploy_windows_runtime_all()
 
 # 快捷键归属回归：键位由全局派发载体独占（见 test_workbench_keybindings.cpp 头部）。
