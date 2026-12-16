@@ -16,10 +16,126 @@
 #include "platform/extensionManagement/common/abstractExtensionManagementService.h"
 #include "platform/extensionManagement/common/extensionsScannerService.h"
 
-#include <QString>
-#include <QStringList>
+#include <QVariant>
+#include <functional>
+#include <optional>
 
 namespace nextpilot::plotscope::workbench {
+
+// === 以下逐项对位 node/extensionManagementService.ts 具名契约 ===
+// 依赖的 gallery/profile/product 类型本仓尚未建模，用 QVariant 承载；Promise<T> 用回调承载。
+
+// 对位基准 :61 INativeServerExtensionManagementService extends IExtensionManagementService。
+struct INativeServerExtensionManagementService
+{
+    virtual ~INativeServerExtensionManagementService() = default;
+    using LocalListDone = std::function<void(QList<ILocalExtension>)>;
+    using LocalDone = std::function<void(std::optional<ILocalExtension>)>;
+    virtual void scanAllUserInstalledExtensions(LocalListDone) = 0;
+    virtual void scanInstalledExtensionAtLocation(const foundation::URI &, LocalDone) = 0;
+    virtual void deleteExtensions(const QList<QVariant> &, std::function<void()>) = 0;
+};
+
+// 对位基准 :68 ExtractExtensionResult。
+struct ExtractExtensionResult
+{
+    ILocalExtension local;
+    std::optional<int> verificationStatus; // ExtensionSignatureVerificationCode
+};
+
+// 对位基准 :521 UpdateMetadataErrorClassification（遥测分类 metadata 承载）。
+struct UpdateMetadataErrorClassification
+{
+    QString owner = QStringLiteral("sandy081");
+    QString comment = QStringLiteral("Update metadata error");
+    QString extensionId;
+    std::optional<QString> code;
+    std::optional<bool> isProfile;
+};
+
+// 对位基准 :528 UpdateMetadataErrorEvent。
+struct UpdateMetadataErrorEvent
+{
+    QString extensionId;
+    std::optional<QString> code;
+    std::optional<bool> isProfile;
+};
+
+// 对位基准 :534 ExtensionsScanner extends Disposable（node 侧 export 类）。
+// 与 common 侧 scanner_detail::ExtensionsScanner 隔离（两个 .ts 各有一个同名类）。
+class ExtensionsScanner
+{
+public:
+    virtual ~ExtensionsScanner() = default;
+};
+
+// 对位基准 :1037 InstallExtensionInProfileTask extends AbstractExtensionTask<ILocalExtension>
+// implements IInstallExtensionTask。构造依赖用 QVariant 承载，doRun 对位基准 protected abstract。
+class InstallExtensionInProfileTask : public AbstractExtensionTask<ILocalExtension>, public IInstallExtensionTask
+{
+public:
+    InstallExtensionInProfileTask(
+        QVariant extensionKey, QVariant manifest, QVariant source, InstallExtensionTaskOptions taskOptions,
+        std::function<void(InstallOperation, std::function<void(ExtractExtensionResult)>)> extractExtensionFn)
+        : m_manifest(std::move(manifest)), m_source(std::move(source)),
+          m_extractExtensionFn(std::move(extractExtensionFn))
+    {
+        options = std::move(taskOptions);
+    }
+
+    // IInstallExtensionTask 面
+    void run(std::function<void(ILocalExtension)> done, std::function<void(QString)> fail = {}) override
+    {
+        AbstractExtensionTask<ILocalExtension>::waitUntilTaskIsFinished(std::move(done));
+        AbstractExtensionTask<ILocalExtension>::run();
+    }
+    void waitUntilTaskIsFinished(std::function<void(ILocalExtension)> done) override
+    {
+        AbstractExtensionTask<ILocalExtension>::waitUntilTaskIsFinished(std::move(done));
+    }
+    void cancel() override { AbstractExtensionTask<ILocalExtension>::cancel(); }
+
+protected:
+    void doRun(std::function<void(ILocalExtension)> done) override
+    {
+        m_extractExtensionFn(operation, [done](ExtractExtensionResult result) { done(std::move(result.local)); });
+    }
+
+private:
+    QVariant m_manifest;
+    QVariant m_source;
+    std::function<void(InstallOperation, std::function<void(ExtractExtensionResult)>)> m_extractExtensionFn;
+};
+
+// 对位基准 :1217 UninstallExtensionInProfileTask extends AbstractExtensionTask<void>
+// implements IUninstallExtensionTask。
+class UninstallExtensionInProfileTask : public AbstractExtensionTask<void>, public IUninstallExtensionTask
+{
+public:
+    UninstallExtensionInProfileTask(ILocalExtension ext, UninstallExtensionTaskOptions taskOptions)
+        : m_removeFn([](std::function<void()> done) { done(); })
+    {
+        extension = std::move(ext);
+        options = std::move(taskOptions);
+    }
+
+    void run(std::function<void()> done, std::function<void(QString)> fail = {}) override
+    {
+        AbstractExtensionTask<void>::waitUntilTaskIsFinished(std::move(done));
+        AbstractExtensionTask<void>::run();
+    }
+    void waitUntilTaskIsFinished(std::function<void()> done) override
+    {
+        AbstractExtensionTask<void>::waitUntilTaskIsFinished(std::move(done));
+    }
+    void cancel() override { AbstractExtensionTask<void>::cancel(); }
+
+protected:
+    void doRun(std::function<void()> done) override { m_removeFn(std::move(done)); }
+
+private:
+    std::function<void(std::function<void()>)> m_removeFn;
+};
 
 // 对位基准 `ExtensionManagementService extends AbstractExtensionManagementService`。
 class ExtensionManagementService : public AbstractExtensionManagementService
