@@ -20,7 +20,7 @@ QClipboard::Mode modeFor(const QString &type)
 
 } // namespace
 
-QString ClipboardService::readText(const QString &type)
+QString BrowserClipboardService::readText(const QString &type)
 {
     QClipboard *clipboard = QGuiApplication::clipboard();
     if (clipboard == nullptr)
@@ -28,7 +28,7 @@ QString ClipboardService::readText(const QString &type)
     return clipboard->text(modeFor(type));
 }
 
-void ClipboardService::writeText(const QString &text, const QString &type)
+void BrowserClipboardService::writeText(const QString &text, const QString &type)
 {
     QClipboard *clipboard = QGuiApplication::clipboard();
     if (clipboard == nullptr)

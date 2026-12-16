@@ -54,6 +54,16 @@
 
 namespace nextpilot::plotscope::commands {
 
+// 对位基准 ICommandEvent（commands.ts:17）：命令执行事件的数据契约（commandId + args）。
+// 基准由 ICommandService 的 onWillExecuteCommand / onDidExecuteCommand 两个事件使用；
+// 本仓命令服务只承载 executeCommand（13 处消费者均只用执行面），两个事件面无使用者，
+// 未展开 emitter 实现，只保留基准数据形状，供后续事件面对位直接取用。
+struct ICommandEvent
+{
+    QString commandId;
+    QList<QVariant> args; // 对位 unknown[]：QVariant 承载任意实参
+};
+
 // 对位基准 `ICommandHandler = (accessor, ...args) => R`（commands.ts:31）：
 // handler 首参是 ServicesAccessor，供 registerAction2 注册的 action.run(accessor, args) 取服务。
 // C++ 同步承载：返回 QVariant（invalid 对位基准 undefined），失败抛 std::exception。

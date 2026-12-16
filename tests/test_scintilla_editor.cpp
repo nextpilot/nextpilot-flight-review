@@ -472,7 +472,7 @@ TEST_CASE("test scintilla editor")
         CHECK(model->getValueInRange(sel) == QStringLiteral("local a"));
 
         // Copy 路径（clipboard.ts:206 workaround 分支）：选区文本 → IClipboardService.writeText。
-        clipboard::ClipboardService clipboardService;
+        clipboard::BrowserClipboardService clipboardService;
         clipboardService.writeText(model->getValueInRange(sel));
         CHECK(clipboardService.readText() == QStringLiteral("local a"));
 

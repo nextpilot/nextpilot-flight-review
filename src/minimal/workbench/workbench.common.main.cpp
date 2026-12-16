@@ -95,7 +95,7 @@ void registerWorkbenchServices()
 
     registerSingleton(clipboard::Extensions::ClipboardService,
                       SyncDescriptor<clipboard::IClipboardService>(
-                          [](const ServicesAccessor &) { return new clipboard::ClipboardService(); }));
+                          [](const ServicesAccessor &) { return new clipboard::BrowserClipboardService(); }));
 
     registerSingleton(Extensions::NotificationService,
                       SyncDescriptor<notification::INotificationService>(
