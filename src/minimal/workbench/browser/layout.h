@@ -267,7 +267,7 @@ enum class ResizeEdge
 //
 // windowRect 用 Qt QRect 闭区间语义构造：QRect(left, top, wr.right-wr.left, ...)，
 // 其 right()/bottom() 是最右/最下那个像素（= Win32 RECT 的 right/bottom - 1）。
-// 命中带（等价于 PR497 的 x >= wr.right-border，左右/上下各 border 个像素）：
+// 命中带（左右/上下各 border 个像素）：
 //   left:  x <  windowRect.left + border；right:  x >  windowRect.right  - border；
 //   top:   y <  windowRect.top + border； bottom: y >  windowRect.bottom - border。
 // 四角优先于四边；最大化/全屏恒返回 None（此时系统 resize 手柄在屏外、不可 resize）。

@@ -1,6 +1,6 @@
 //  验收：无边框窗口四边/四角 resize 命中纯函数（对位 Win32 WM_NCHITTEST 与
-// PR497 的 GetWindowRect 屏幕坐标口径）。纯几何测试，不依赖真窗口/屏幕/DPI，
-// 在 offscreen 下稳定复现"上下边能否命中"——这正是之前只测按钮 geometry 漏掉的部分。
+// GetWindowRect 屏幕坐标口径）。纯几何测试，不依赖真窗口/屏幕/DPI，
+// 在 offscreen 下稳定覆盖"上下边能否命中"。
 //
 // 坐标约定：screenPos 与 windowRect 同为屏幕物理坐标；windowRect 用 Win32 RECT
 // 语义构造（QRect(left, top, right-left, bottom-top)，即 right/bottom 为外缘+1）。

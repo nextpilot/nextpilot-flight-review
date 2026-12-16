@@ -453,7 +453,7 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
     QString error;
     CHECK(gotoSymbol.provideWithTextEditor(ctx, QStringLiteral("@"), error));
 
-    // commands：'>' 编辑器动作全量（含批次一/二已注册动作）。
+    // commands：'>' 编辑器动作全量。
     editor::AbstractEditorCommandsQuickAccessProvider commands;
     const auto items = commands.getEditorCommands(QStringLiteral(""));
     CHECK(items.size() > 10);
