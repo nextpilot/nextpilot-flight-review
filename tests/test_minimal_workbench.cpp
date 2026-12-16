@@ -339,8 +339,8 @@ TEST_CASE("test minimal workbench")
         {
             settings::ConfigurationService checkSvc(window->configuration());
             const auto ins = checkSvc.inspect(QStringLiteral("app/theme"));
-            CHECK(ins.workspace.set);
-            CHECK(ins.workspace.value.toString() == QStringLiteral("dark"));
+            CHECK(ins.workspaceLayer.set);
+            CHECK(ins.workspaceLayer.value.toString() == QStringLiteral("dark"));
         }
         // 恢复：切回 User 并清空 workspace 层，避免污染后续断言。
         editor->setSettingsTarget(ConfigurationTarget::User);
@@ -354,14 +354,14 @@ TEST_CASE("test minimal workbench")
         layered.updateValue(QStringLiteral("app/startup.recovery"), QStringLiteral("full"),
                             ConfigurationTarget::WorkspaceFolder);
         const auto layeredInspect = layered.inspect(QStringLiteral("app/startup.recovery"));
-        CHECK(!layeredInspect.user.set);
-        CHECK(layeredInspect.workspace.set);
-        CHECK(layeredInspect.document.set);
+        CHECK(!layeredInspect.userLayer.set);
+        CHECK(layeredInspect.workspaceLayer.set);
+        CHECK(layeredInspect.documentLayer.set);
         CHECK(layered.getValue(QStringLiteral("app/startup.recovery")).toString() == QStringLiteral("layout"));
         layered.updateValue(QStringLiteral("app/startup.recovery"), QJsonValue::Undefined);
         const auto resetInspect = layered.inspect(QStringLiteral("app/startup.recovery"));
-        CHECK(!resetInspect.workspace.set);
-        CHECK(!resetInspect.document.set);
+        CHECK(!resetInspect.workspaceLayer.set);
+        CHECK(!resetInspect.documentLayer.set);
         editor->setSettingValue(QStringLiteral("app/theme"), QStringLiteral("dark"));
         CHECK(editor->layerHintOf(QStringLiteral("app/theme")) == QStringLiteral("user"));
 

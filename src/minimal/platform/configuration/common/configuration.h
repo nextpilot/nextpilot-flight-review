@@ -102,27 +102,57 @@ struct IConfigurationChangeEvent
 };
 
 // 对位基准 configuration.ts:78 IInspectValue<T>：单层来源的 value/override/overrides。
-// C++ 承载：T 以 QJsonValue 具化；value===undefined 判未设置 → 显式 set 标志（语言差异）。
+// 字段逐项对齐基准；C++ 语言差异：T 以 QJsonValue 具化、overrides 的 value 用 T；
+// set 为本仓额外标志（基准以 value===undefined 判未设置，C++ 无 undefined 故显式化）。
 template <typename T = QJsonValue> struct IInspectValue
 {
     T value;
-    bool set = false; // C++ 承载：基准以 value===undefined 判未设置，此处显式标志（语言差异）。
+    std::optional<T> overrideValue; // 基准 override?: T（override 为 C++ 关键字，用 overrideValue 承载）
+    struct OverrideEntry
+    {
+        QStringList identifiers;
+        T value;
+    };
+    QList<OverrideEntry> overrides; // 基准 overrides?: { identifiers; value }[]
+    bool set = false;               // 本仓附加：value 是否显式设置
 };
 
 // 对位基准 configuration.ts:84 IConfigurationValue<T>：键的全景视图（各层来源 + 合并结果）。
-// 基准多层字段在本仓按物理存储收敛为 3 层（user/workspace/document）；7 值 ConfigurationScope
-// 经 storageLayerFor 映射到这三层。declared/declaredOwner/scope 为设置页诊断附加（功能裁剪登记）。
+// 基准 8 个 *Value 字段与 8 个来源 inspect 字段逐项补齐；policy 用 std::optional<T> 承载 { value?: T }。
+// 本仓额外字段：key/declared/declaredOwner/scope/user/workspace/document（物理存储 3 层收敛 + 设置页诊断），
+// 供 inspect() 消费端使用，与基准字段并存不冲突。
 template <typename T = QJsonValue> struct IConfigurationValue
 {
+    // === 基准字段（逐项对齐）===
+    std::optional<T> defaultValue;
+    std::optional<T> applicationValue;
+    std::optional<T> userValue;
+    std::optional<T> userLocalValue;
+    std::optional<T> userRemoteValue;
+    std::optional<T> workspaceValue;
+    std::optional<T> workspaceFolderValue;
+    std::optional<T> memoryValue;
+    std::optional<T> policyValue;
+    std::optional<T> value;
+    std::optional<IInspectValue<T>> defaultInspect; // 基准 default?: IInspectValue<T>
+    std::optional<IInspectValue<T>> application;
+    std::optional<IInspectValue<T>> user;
+    std::optional<IInspectValue<T>> userLocal;
+    std::optional<IInspectValue<T>> userRemote;
+    std::optional<IInspectValue<T>> workspace;
+    std::optional<IInspectValue<T>> workspaceFolder;
+    std::optional<IInspectValue<T>> memory;
+    std::optional<T> policy; // 基准 policy?: { value?: T }
+    QStringList overrideIdentifiers;
+
+    // === 本仓附加（消费端依赖，物理存储承载）===
     QString key;
-    bool declared = false;      // 是否仍在某 owner 的 configuration 声明中
-    QString declaredOwner;      // 声明者（未声明为空串）
-    QString scope;              // 声明的 VSCode ConfigurationScope（决定哪些层参与合并）
-    IInspectValue<T> user;      // ConfigurationTarget::User / Application
-    IInspectValue<T> workspace; // ConfigurationTarget::Workspace
-    IInspectValue<T> document;  // ConfigurationTarget::WorkspaceFolder
-    T defaultValue;             // 声明默认值（未声明 = Undefined）
-    T value;                    // 对位基准 IConfigurationValue.value（合并结果）
+    bool declared = false;           // 是否仍在某 owner 的 configuration 声明中
+    QString declaredOwner;           // 声明者（未声明为空串）
+    QString scope;                   // 声明的 VSCode ConfigurationScope（决定哪些层参与合并）
+    IInspectValue<T> userLayer;      // 物理层：User / Application
+    IInspectValue<T> workspaceLayer; // 物理层：Workspace
+    IInspectValue<T> documentLayer;  // 物理层：WorkspaceFolder
 };
 
 // QJsonValue 具化便利名（对位 std::string = basic_string<char>：模板具化简写，非等效承载者）。

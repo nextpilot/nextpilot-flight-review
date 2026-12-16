@@ -479,18 +479,18 @@ ConfigInspect ConfigurationService::inspect(const QString &key) const
 
     if (m_settings.contains(key))
     {
-        ins.user.value = m_settings.value(key).toJsonValue();
-        ins.user.set = true;
+        ins.userLayer.value = m_settings.value(key).toJsonValue();
+        ins.userLayer.set = true;
     }
     if (layerSet(m_settings, ConfigurationScope::Window, key))
     {
-        ins.workspace.value = layerValue(m_settings, ConfigurationScope::Window, key);
-        ins.workspace.set = true;
+        ins.workspaceLayer.value = layerValue(m_settings, ConfigurationScope::Window, key);
+        ins.workspaceLayer.set = true;
     }
     if (layerSet(m_settings, ConfigurationScope::Resource, key))
     {
-        ins.document.value = layerValue(m_settings, ConfigurationScope::Resource, key);
-        ins.document.set = true;
+        ins.documentLayer.value = layerValue(m_settings, ConfigurationScope::Resource, key);
+        ins.documentLayer.set = true;
     }
     ins.value = getValue(key);
     return ins;
