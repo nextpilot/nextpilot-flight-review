@@ -284,6 +284,67 @@ inline std::vector<filters::IMatch> normalizeMatches(std::vector<filters::IMatch
     return normalizedMatches;
 }
 
+// 对位 fuzzyScorer.ts:287 FuzzyScore2：`[score, IMatch[]]`，score 为 undefined 表示不匹配。
+struct FuzzyScore2
+{
+    std::optional<int> score;             // 对位 :287 score?: number
+    std::vector<filters::IMatch> matches; // 对位 :287 IMatch[]
+};
+
+// 对位 fuzzyScorer.ts:289 NO_SCORE2。
+inline const FuzzyScore2 NO_SCORE2{};
+
+// 对位 fuzzyScorer.ts:324 doScoreFuzzy2Single。
+inline FuzzyScore2 doScoreFuzzy2Single(const QString &target, const IPreparedQueryPiece &query, int patternStart,
+                                       int wordStart)
+{
+    static const filters::FuzzyScoreOptions options{true,
+                                                    true}; // 对位 {firstMatchCanBeWeak: true, boostFullMatch: true}
+    const std::optional<filters::FuzzyScore> score = filters::fuzzyScore(
+        query.normalized, query.normalizedLowercase, patternStart, target, target.toLower(), wordStart, options);
+    if (!score)
+        return NO_SCORE2;
+
+    return FuzzyScore2{(*score)[0], filters::createMatches(&*score)};
+}
+
+// 对位 fuzzyScorer.ts:303 doScoreFuzzy2Multiple：任一片段不匹配即整体不匹配。
+inline FuzzyScore2 doScoreFuzzy2Multiple(const QString &target, const std::vector<IPreparedQueryPiece> &query,
+                                         int patternStart, int wordStart)
+{
+    int totalScore = 0;
+    std::vector<filters::IMatch> totalMatches;
+
+    for (const IPreparedQueryPiece &queryPiece : query)
+    {
+        const FuzzyScore2 single = doScoreFuzzy2Single(target, queryPiece, patternStart, wordStart);
+        if (!single.score)
+            return NO_SCORE2;
+
+        totalScore += *single.score;
+        totalMatches.insert(totalMatches.end(), single.matches.begin(), single.matches.end());
+    }
+
+    return FuzzyScore2{totalScore, normalizeMatches(totalMatches)};
+}
+
+// 对位 fuzzyScorer.ts:291 scoreFuzzy2。基准入参是 `IPreparedQuery | IPreparedQueryPiece` 联合，
+// C++ 以重载承载同一分派：多片段查询走向量分支，单片查询走单次打分。
+inline FuzzyScore2 scoreFuzzy2(const QString &target, const IPreparedQuery &query, int patternStart = 0,
+                               int wordStart = 0)
+{
+    if (query.values && query.values->size() > 1)
+        return doScoreFuzzy2Multiple(target, *query.values, patternStart, wordStart);
+
+    return doScoreFuzzy2Single(target, query, patternStart, wordStart);
+}
+
+inline FuzzyScore2 scoreFuzzy2(const QString &target, const IPreparedQueryPiece &query, int patternStart = 0,
+                               int wordStart = 0)
+{
+    return doScoreFuzzy2Single(target, query, patternStart, wordStart);
+}
+
 // 对位 fuzzyScorer.ts:499 doScoreItemFuzzySingle。
 inline IItemScore doScoreItemFuzzySingle(const QString &label, const std::optional<QString> &description,
                                          const std::optional<QString> &path, const IPreparedQueryPiece &query,
