@@ -54,6 +54,13 @@ private:
     Factory m_factory;
 };
 
+// 对位基准 descriptors.ts:19 SyncDescriptor0<T>：无参构造描述符（ctor: new()=>T）。
+template <class T> struct SyncDescriptor0
+{
+    using Factory = std::function<T *()>;
+    Factory ctor;
+};
+
 template <class T> class SyncDescriptor final : public IDescriptor
 {
 public:

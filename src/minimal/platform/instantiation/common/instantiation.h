@@ -14,6 +14,18 @@ namespace nextpilot::plotscope::instantiation {
 
 // 服务类型 → 规范 typeTag。默认用 RTTI 名；各服务接口可在自己的头文件里做
 // 全特化给出稳定可读 tag（如 "contextService"）。
+// 对位基准 instantiation.ts:31 BrandedService = { _serviceBrand: undefined }。
+// 服务类的品牌标记：C++ 以空标记基类承载（供 DI 约束识别"这是服务类"）。
+struct BrandedService
+{
+};
+
+// 对位基准 instantiation.ts:33 IConstructorSignature<T, Args>：构造签名契约。
+// C++ 以模板 struct 承载构造签名（T 为产出类型，Args 为显式构造参数包）。
+template <class T, class... Args> struct IConstructorSignature
+{
+};
+
 template <class T> struct ServiceTypeTag
 {
     static QString value() { return QString::fromLatin1(typeid(T).name()); }

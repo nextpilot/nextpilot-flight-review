@@ -22,9 +22,50 @@
 #include <QVector>
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 namespace nextpilot::plotscope::instantiation {
+
+// 对位基准 instantiationService.ts:21 CyclicDependencyError extends Error。
+class CyclicDependencyError : public std::runtime_error
+{
+public:
+    explicit CyclicDependencyError(const QString &detail)
+        : std::runtime_error("cyclic dependency between services"), m_detail(detail)
+    {
+    }
+    const QString &detail() const { return m_detail; }
+
+private:
+    QString m_detail;
+};
+
+// 对位基准 instantiationService.ts:399 TraceType（const enum）。
+enum class TraceType
+{
+    None = 0,
+    Creation = 1,
+    Invocation = 2,
+    Branch = 3,
+};
+
+// 对位基准 instantiationService.ts:406 Trace（DI 构造/调用追踪）。
+// 基准 branch/stop 用于诊断依赖创建链；本仓以其值语义如实承载，供诊断消费。
+class Trace
+{
+public:
+    Trace(TraceType type, QString name) : m_type(type), m_name(std::move(name)) {}
+    TraceType type() const { return m_type; }
+    const QString &name() const { return m_name; }
+    void addDependency(const QString &id, bool first) { m_dependencies.append({id, first}); }
+    const QVector<QPair<QString, bool>> &dependencies() const { return m_dependencies; }
+
+private:
+    TraceType m_type = TraceType::None;
+    QString m_name;
+    QVector<QPair<QString, bool>> m_dependencies;
+};
 
 class InstantiationService final : public IInstantiationService
 {

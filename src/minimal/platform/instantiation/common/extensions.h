@@ -14,6 +14,13 @@
 
 namespace nextpilot::plotscope::instantiation {
 
+// 对位基准 extensions.ts:11 InstantiationType（const enum）：服务实例化时机。
+enum class InstantiationType
+{
+    Eager = 0,   // 消费方依赖时立即实例化
+    Delayed = 1, // 首次使用时才实例化（推荐）
+};
+
 struct SingletonServiceDescriptor
 {
     // 对位基准 `[ServiceIdentifier, SyncDescriptor]` 的对：表里存"怎么 set 进集合"，
