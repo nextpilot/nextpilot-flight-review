@@ -16,6 +16,7 @@
 #include "platform/progress/common/progress.h"
 #include "platform/uriIdentity/common/uriIdentity.h"
 #include "workbench/services/output/common/output.h"
+#include "workbench/contrib/output/browser/outputServices.h"
 #include "workbench/contrib/debug/common/replModel.h"
 
 #include <QHash>

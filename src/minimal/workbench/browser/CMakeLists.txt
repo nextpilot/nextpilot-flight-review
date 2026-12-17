@@ -241,6 +241,9 @@ add_library(ps_workbench_browser OBJECT
     # --- 底部页签（dock.bottom，VS Code 语义）：输出 ---
     ../contrib/output/browser/outputView.cpp
     ../contrib/output/browser/outputView.h
+    # OutputService / OutputViewFilters 实现，对位基准 contrib/output/browser/outputServices.ts
+    # （契约 IOutputService 仍在 services/output/common/output.h）。
+    ../contrib/output/browser/outputServices.h
     # --- 问题面板（workbench.panel.markers，对位 markersView.ts / MarkersView）---
     ../contrib/markers/browser/markersView.cpp
     ../contrib/markers/browser/markersView.h

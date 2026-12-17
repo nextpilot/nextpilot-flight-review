@@ -30,6 +30,8 @@
 #include "workbench/services/textmodelResolver/common/textModelResolverService.h"
 #include "editor/common/services/languageService.h"
 #include "workbench/services/output/common/output.h"
+// OutputService 实现类按基准归位 contrib/output/browser/outputServices.ts。
+#include "workbench/contrib/output/browser/outputServices.h"
 #include "platform/notification/common/notification.h"
 #include "workbench/services/notification/common/notificationService.h"
 // VSCode platform/accessibility：IAccessibilityService 注册（供 accessibilityStatus 状态栏项取用）。
