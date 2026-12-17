@@ -805,8 +805,27 @@ struct IRelaxedExtensionDescription : IRelaxedExtensionManifest
     foundation::URI extensionLocation;
     bool preRelease = false;
 };
-// 基准 IExtensionDescription = Readonly<IRelaxedExtensionDescription>：本仓 workbench 已有同名
-// struct IExtensionDescription 承载（extensionDescriptionRegistry.h），不重复定义以免冲突。
+// 基准 IExtensionDescription = Readonly<IRelaxedExtensionDescription>：C++ 无 Readonly 泛型，
+// 以独立 struct 承载只读视图字段（identifier 唯一主键 + contributes 一份 UI 声明），
+// 按基准同文件归位本文件；workbench 侧只经 include 消费，不再另立同名结构。
+//
+//   identifier      ↔ IExtensionDescription.identifier
+//   name            ↔ IExtensionDescription.displayName
+//   version         ↔ IExtensionDescription.version
+//   dependencies    ↔ IExtensionDescription.extensionDependencies（依赖的 identifier）
+//   activationEvents ↔ IExtensionDescription.activationEvents（"*" / "onStartupFinished" /
+//                     "onCommand:<id>"）
+//   contributes     ↔ package.json 的 contributes 字段（IExtensionContributions 纯数据）
+struct IExtensionDescription
+{
+    QString identifier; // 唯一主键（原模块 id，如 "mod.data"）
+    QString name;       // 显示名
+    QString version;
+    bool isBuiltin = true;
+    QStringList dependencies;            // 依赖的 identifier（取代旧 provides/requires 能力名）
+    QStringList activationEvents;        // "*" / "onStartupFinished" / "onCommand:<id>"
+    IExtensionContributions contributes; // 唯一一份 UI 声明；owner 即 identifier
+};
 
 // extensions.ts:631 IBuiltinExtensionsScannerService。
 struct IBuiltinExtensionsScannerService
