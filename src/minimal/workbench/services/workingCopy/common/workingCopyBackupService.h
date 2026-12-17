@@ -12,6 +12,8 @@
 
 #include "workbench/services/workingCopy/common/workingCopy.h" // IWorkingCopyIdentifier
 
+#include "workbench/services/workingCopy/common/workingCopyBackup.h" // IResolvedWorkingCopyBackup
+
 #include <QByteArray>
 #include <QObject>
 #include <QString>
@@ -22,13 +24,7 @@
 namespace nextpilot::plotscope::workbench {
 
 // IWorkingCopyIdentifier 归位基准 workingCopy.ts（同目录 workingCopy.h），本文件 include 转发。
-
-// 对位基准 IResolvedWorkingCopyBackup（workingCopyBackup.ts:15）：解析后的备份 = value + meta。
-struct IResolvedWorkingCopyBackup
-{
-    QByteArray value;
-    QByteArray meta; // 对位 JSON meta（含 typeId），C++ 以原始 JSON 字节承载
-};
+// IResolvedWorkingCopyBackup 归位基准 workingCopyBackup.ts（同目录 workingCopyBackup.h），同上。
 
 // 可注入的备份目录解析回调（对位基准构造注入 environmentService.userRoamingDataHome +
 // contextService.getWorkspace().id）。装配期注入，避免备份服务反向依赖 environment/workspace 层。

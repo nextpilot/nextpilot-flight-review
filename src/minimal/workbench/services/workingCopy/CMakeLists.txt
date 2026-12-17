@@ -7,6 +7,7 @@ add_library(ps_working_copy_service STATIC
     common/workingCopy.h
     common/workingCopyService.cpp
     common/workingCopyService.h
+    common/workingCopyBackup.h
     common/workingCopyBackupService.cpp
     common/workingCopyBackupService.h
     common/workingCopyBackupTracker.cpp
