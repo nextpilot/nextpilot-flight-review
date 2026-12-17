@@ -9,5 +9,5 @@ add_library(ps_textmodel_resolver STATIC
 target_include_directories(ps_textmodel_resolver PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # 契约头（editor/common/services/resolverService.h、platform/files、platform/uriIdentity）
 # 均 header-only，经 include 根取用；本库只产 resolver 实现，无额外部依赖。
-target_link_libraries(ps_textmodel_resolver PUBLIC Qt6::Core)
+target_link_libraries(ps_textmodel_resolver PUBLIC Qt6::Core Qt6::Gui)
 set_target_properties(ps_textmodel_resolver PROPERTIES AUTOMOC OFF)

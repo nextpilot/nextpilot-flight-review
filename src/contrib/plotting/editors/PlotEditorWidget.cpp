@@ -646,8 +646,8 @@ void PlotEditorWidget::contextMenuEvent(QContextMenuEvent *event)
     auto add = [&actions](const QString &label, std::function<void()> slot, const QString &id) {
         base::IAction a;
         a.id = id;
-        a.text = label;
-        a.trigger = std::move(slot);
+        a.label = label;
+        a.run = std::move(slot);
         actions.push_back(std::move(a));
     };
     add(QStringLiteral("A/B 测量"), [this] { toggleAB(); }, QStringLiteral("plot.toggleAB"));

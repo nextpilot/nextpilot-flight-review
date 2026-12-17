@@ -33,6 +33,17 @@
 
 namespace nextpilot::plotscope::foundation {
 
+namespace detail {
+// TS 比较器是三态（负 / 0 / 正，如 numberComparator = a - b），std::sort 系列要求 bool less：
+// 直接传三态 int 时"非零即 true"，comp(a, b) 与 comp(b, a) 可同时为 true，违反严格弱序，
+// std::sort 产生未定义行为（排序结果错乱）。此处统一适配：compare < 0 即 less。
+template <typename F> struct TsLess
+{
+    F compare;
+    template <typename A, typename B> bool operator()(const A &a, const B &b) const { return compare(a, b) < 0; }
+};
+} // namespace detail
+
 // 对位 tail(arr)（arrays.ts:20）：返回 [除末元素外的全部, 末元素]；空数组抛错。
 template <typename T> inline std::pair<std::vector<T>, T> tail(const std::vector<T> &arr)
 {
@@ -169,7 +180,7 @@ template <typename T, typename F> inline T quickSelect(int nth, const std::vecto
 template <typename T, typename F> inline std::vector<std::vector<T>> groupBy(const std::vector<T> &data, F compare)
 {
     std::vector<T> sorted = data;
-    std::sort(sorted.begin(), sorted.end(), compare);
+    std::sort(sorted.begin(), sorted.end(), detail::TsLess<F>{compare});
 
     std::vector<std::vector<T>> result;
     for (const auto &element : sorted)
@@ -364,7 +375,7 @@ template <typename T, typename F> inline std::vector<T> top(const std::vector<T>
         return {};
     }
     std::vector<T> result(array.begin(), array.begin() + static_cast<long>(std::min(n, array.size())));
-    std::sort(result.begin(), result.end(), compare);
+    std::sort(result.begin(), result.end(), detail::TsLess<F>{compare});
     topStep(array, compare, result, n, array.size());
     return result;
 }
@@ -382,7 +393,7 @@ inline std::future<std::vector<T>> topAsync(std::vector<T> array, F compare, siz
         }
         const size_t size = array.size();
         std::vector<T> result(array.begin(), array.begin() + static_cast<long>(std::min(n, size)));
-        std::sort(result.begin(), result.end(), compare);
+        std::sort(result.begin(), result.end(), detail::TsLess<F>{compare});
         for (size_t i = n; i < size;)
         {
             const size_t m = std::min(i + batch, size);

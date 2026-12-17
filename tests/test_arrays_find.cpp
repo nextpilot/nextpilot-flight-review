@@ -118,7 +118,9 @@ TEST_CASE("arraysFind MonotonousArray")
 
 TEST_CASE("arraysFind 极值与映射")
 {
-    const std::vector<std::string> words{"bb", "ccc", "a", "dddd"};
+    // 两个并列最长者（dddd/eeee）承载基准 findFirstMax（>0 严格更新→首个）与
+    // findLastMax（>=0 更新→最后一个）的语义差异。
+    const std::vector<std::string> words{"bb", "ccc", "dddd", "a", "eeee"};
     auto byLength = [](const std::string &a, const std::string &b) {
         return static_cast<int>(a.size()) - static_cast<int>(b.size());
     };
@@ -128,10 +130,10 @@ TEST_CASE("arraysFind 极值与映射")
     OK(!findFirstMax(empty, byLength).has_value(), "空数组无最大值");
     OK(findMaxIdx(empty, byLength) == -1, "空数组 findMaxIdx 返回 -1");
 
-    OK(*findFirstMax(words, byLength) == "ccc", "findFirstMax 返回首个最长者 ccc");
-    OK(*findLastMax(words, byLength) == "dddd", "findLastMax 返回最后一个最长者 dddd");
+    OK(*findFirstMax(words, byLength) == "dddd", "findFirstMax 返回首个最长者 dddd");
+    OK(*findLastMax(words, byLength) == "eeee", "findLastMax 返回最后一个最长者 eeee");
     OK(*findFirstMin(words, byLength) == "a", "findFirstMin 返回首个最短者 a");
-    OK(findMaxIdx(words, byLength) == 3, "findMaxIdx 指向 dddd");
+    OK(findMaxIdx(words, byLength) == 2, "findMaxIdx 指向首个 dddd");
 
     SUBCASE("mapFindFirst")
     {

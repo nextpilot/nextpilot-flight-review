@@ -12,5 +12,5 @@ add_library(ps_working_copy_service STATIC
     common/workingCopyBackupTracker.h
 )
 target_include_directories(ps_working_copy_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_working_copy_service PUBLIC Qt6::Core ps_instantiation ps_foundation)
+target_link_libraries(ps_working_copy_service PUBLIC Qt6::Core Qt6::Gui ps_instantiation ps_foundation)
 set_target_properties(ps_working_copy_service PROPERTIES AUTOMOC ON)

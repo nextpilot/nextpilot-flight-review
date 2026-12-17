@@ -122,8 +122,8 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
                          std::vector<base::IAction> actions;
                          base::IAction stats;
                          stats.id = QStringLiteral("data.table.stats");
-                         stats.text = QStringLiteral("列统计");
-                         stats.trigger = [view, ds, table, colName, tbl]() {
+                         stats.label = QStringLiteral("列统计");
+                         stats.run = [view, ds, table, colName, tbl]() {
                              QVector<double> values;
                              if (ds->readColumnRows(table, colName, 0, tbl->rows, values) < 0)
                              {
@@ -147,8 +147,8 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
                          actions.push_back(std::move(stats));
                          base::IAction curve;
                          curve.id = QStringLiteral("data.table.addCurve");
-                         curve.text = QStringLiteral("添加为曲线");
-                         curve.trigger = [id, table, colName]() {
+                         curve.label = QStringLiteral("添加为曲线");
+                         curve.run = [id, table, colName]() {
                              // 与数据树「画到当前画布」同一命令面。
                              QVariantMap args;
                              args.insert(QStringLiteral("dataset"), id);

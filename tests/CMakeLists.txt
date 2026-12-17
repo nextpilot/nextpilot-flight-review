@@ -112,7 +112,7 @@ ps_doctest_discover_tests(ps_test_context_menu TEST_PREFIX "contextmenu." ENVIRO
 # files.exclude 默认排除表纯函数单测（默认表逐字 / 不误伤 / wildcard 口径）。
 add_executable(ps_test_explorer_exclude test_explorer_exclude.cpp)
 target_include_directories(ps_test_explorer_exclude PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_test_explorer_exclude PRIVATE ps_test_main Qt6::Core)
+target_link_libraries(ps_test_explorer_exclude PRIVATE ps_test_main Qt6::Core Qt6::Gui)
 set_target_properties(ps_test_explorer_exclude PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_explorer_exclude TEST_PREFIX "explorer_exclude." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -398,7 +398,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 
     # 设置命令族纯逻辑验收（header-only）。
     add_executable(ps_test_settings_commands test_settings_commands.cpp)
-    target_link_libraries(ps_test_settings_commands PRIVATE ps_test_main ps_configuration Qt6::Core)
+    target_link_libraries(ps_test_settings_commands PRIVATE ps_test_main ps_configuration Qt6::Core Qt6::Gui)
     add_test(NAME ps_test_settings_commands COMMAND ps_test_settings_commands)
 
     # 设置行虚拟化账本纯逻辑验收（header-only，headless）。
@@ -408,7 +408,7 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
 
     # SettingsEditor2Input 独立输入类契约（header-only，headless）。
     add_executable(ps_test_settings_editor_input test_settings_editor_input.cpp)
-    target_link_libraries(ps_test_settings_editor_input PRIVATE ps_test_main ps_configuration Qt6::Core)
+    target_link_libraries(ps_test_settings_editor_input PRIVATE ps_test_main ps_configuration Qt6::Core Qt6::Gui)
     add_test(NAME ps_test_settings_editor_input COMMAND ps_test_settings_editor_input)
 
     # EditorPane 注册表契约验收（editor.cpp 在 ps_workbench_browser ps_workbench_contrib ps_editor_scintilla）。

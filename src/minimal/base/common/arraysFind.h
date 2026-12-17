@@ -20,13 +20,15 @@
 namespace nextpilot::plotscope::foundation {
 
 // 前置声明：基准 findLast / findFirst 先于被调者定义（TS 函数提升），C++ 用前向声明保持同序。
-// 默认参数只在定义处给一次（声明处重复会给重定义错误）。
-template <typename T, typename F> inline int findLastIdx(const std::vector<T> &array, F predicate, int fromIndex);
-template <typename T, typename F> inline int findFirstIdx(const std::vector<T> &array, F predicate, int fromIndex);
+// 默认参数只能在模板首次声明处给出（重声明再给默认参数会报错），故挂在下面四处；
+// 后续定义处不再重复默认参数。
+template <typename T, typename F> inline int findLastIdx(const std::vector<T> &array, F predicate, int fromIndex = -1);
+template <typename T, typename F> inline int findFirstIdx(const std::vector<T> &array, F predicate, int fromIndex = 0);
 template <typename T, typename F>
-inline int findLastIdxMonotonous(const std::vector<T> &array, F predicate, int startIdx, int endIdxEx);
+inline int findLastIdxMonotonous(const std::vector<T> &array, F predicate, int startIdx = 0, int endIdxEx = -1);
 template <typename T, typename F>
-inline int findFirstIdxMonotonousOrArrLen(const std::vector<T> &array, F predicate, int startIdx, int endIdxEx);
+inline int findFirstIdxMonotonousOrArrLen(const std::vector<T> &array, F predicate, int startIdx = 0,
+                                          int endIdxEx = -1);
 
 // 对位 arraysFind.ts:10 findLast(array, predicate, fromIndex = array.length - 1)
 template <typename T, typename F>
@@ -39,7 +41,7 @@ inline std::optional<T> findLast(const std::vector<T> &array, F predicate, int f
 }
 
 // 对位 arraysFind.ts:18 findLastIdx(array, predicate, fromIndex = array.length - 1)
-template <typename T, typename F> inline int findLastIdx(const std::vector<T> &array, F predicate, int fromIndex = -1)
+template <typename T, typename F> inline int findLastIdx(const std::vector<T> &array, F predicate, int fromIndex)
 {
     if (fromIndex < 0)
         fromIndex = static_cast<int>(array.size()) - 1;
@@ -63,7 +65,7 @@ inline std::optional<T> findFirst(const std::vector<T> &array, F predicate, int 
 }
 
 // 对位 arraysFind.ts:40 findFirstIdx(array, predicate, fromIndex = 0)
-template <typename T, typename F> inline int findFirstIdx(const std::vector<T> &array, F predicate, int fromIndex = 0)
+template <typename T, typename F> inline int findFirstIdx(const std::vector<T> &array, F predicate, int fromIndex)
 {
     for (int i = fromIndex; i < static_cast<int>(array.size()); i++)
     {
@@ -87,7 +89,7 @@ template <typename T, typename F> inline std::optional<T> findLastMonotonous(con
 // 对位 arraysFind.ts:69 findLastIdxMonotonous(array, predicate, startIdx = 0, endIdxEx = array.length)：
 // 全部为假时返回 startIdx - 1。
 template <typename T, typename F>
-inline int findLastIdxMonotonous(const std::vector<T> &array, F predicate, int startIdx = 0, int endIdxEx = -1)
+inline int findLastIdxMonotonous(const std::vector<T> &array, F predicate, int startIdx, int endIdxEx)
 {
     if (endIdxEx < 0)
         endIdxEx = static_cast<int>(array.size());
@@ -116,7 +118,7 @@ template <typename T, typename F> inline std::optional<T> findFirstMonotonous(co
 // 对位 arraysFind.ts:100 findFirstIdxMonotonousOrArrLen(array, predicate, startIdx = 0, endIdxEx = array.length)：
 // 全部为假时返回 endIdxEx（即 array.length）。
 template <typename T, typename F>
-inline int findFirstIdxMonotonousOrArrLen(const std::vector<T> &array, F predicate, int startIdx = 0, int endIdxEx = -1)
+inline int findFirstIdxMonotonousOrArrLen(const std::vector<T> &array, F predicate, int startIdx, int endIdxEx)
 {
     if (endIdxEx < 0)
         endIdxEx = static_cast<int>(array.size());

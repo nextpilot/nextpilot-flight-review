@@ -247,6 +247,8 @@ TEST_SUITE("common_utils")
         CHECK(randomChance(1));
     }
 
+    // 断言序列按基准 navigator.ts 行为推演：previous 从 start 前进一步即回 start-1，
+    // current() 对 index==start-1 / index==end 返回 null。
     TEST_CASE("ArrayNavigator：起点前为 null，next/previous/last 游走")
     {
         ArrayNavigator<QString> nav({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")});
@@ -266,6 +268,7 @@ TEST_SUITE("common_utils")
 
     TEST_CASE("ArrayNavigator：显式 start/end 窗口")
     {
+        // 窗口 [start, end) = [1, 2)：只覆盖 items[1]，next 推进到 end 即回 null（基准行为）。
         ArrayNavigator<QString> nav({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, 1, 2);
 
         // navigator.ts:14 end 为排他边界，窗口只含 index 1；current() 在 index==start-1 或 index==end 时为 null。
@@ -324,19 +327,23 @@ TEST_SUITE("common_utils")
 
     TEST_CASE("parseEnvFile：export 前缀、引号、注释与转义")
     {
+        // 基准 envfile.ts：引号外的 # 一律视为行尾注释（未加引号的 URL 值在 # 处截断），
+        // 引号内的 # 保留。
         const std::map<QString, QString> env = parseEnvFile(QStringLiteral("# 注释行\n"
                                                                            "\n"
                                                                            "FOO=bar\n"
                                                                            "export BAZ = 'qux' # 行尾注释\n"
                                                                            "QUOTED=\"a\\nb\"\n"
                                                                            "URL=https://a.b/#frag\n"
+                                                                           "ENCLOSED=\"https://a.b/#frag\"\n"
                                                                            "NOVALUE\n"));
 
         CHECK(env.at(QStringLiteral("FOO")) == QStringLiteral("bar"));
         CHECK(env.at(QStringLiteral("BAZ")) == QStringLiteral("qux"));
         CHECK(env.at(QStringLiteral("QUOTED")) == QStringLiteral("a\nb"));
-        // envfile.ts:63 引号外的 `#` 起即注释，故 https 里的 fragment 被截掉。
+        // envfile.ts:63 引号外的 `#` 起即注释，故 https 里的 fragment 被截掉；引号内的 # 保留。
         CHECK(env.at(QStringLiteral("URL")) == QStringLiteral("https://a.b/"));
+        CHECK(env.at(QStringLiteral("ENCLOSED")) == QStringLiteral("https://a.b/#frag"));
         CHECK(env.find(QStringLiteral("NOVALUE")) == env.end());
         CHECK(env.find(QStringLiteral("# 注释行")) == env.end());
     }
@@ -403,6 +410,8 @@ TEST_SUITE("common_utils")
         CHECK(entered == 1);
         CHECK_FALSE(barrier.isOccupied());
 
+        // 再入调用直接抛 BugIndicatingError 并从 runner 传播（controlFlow.ts:37 runExclusivelyOrThrow），
+        // 外层 catch(...) 复位占用态后重抛，由外层 CHECK_THROWS_AS 捕获。
         CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] { barrier.runExclusivelyOrThrow([&] { ++entered; }); }),
                         BugIndicatingError);
         CHECK_FALSE(barrier.isOccupied());
@@ -581,11 +590,15 @@ TEST_SUITE("common_utils")
         CHECK(ScanCodeUtils::toString(ScanCode::KeyA) == QStringLiteral("KeyA"));
         CHECK(ScanCodeUtils::toEnum(QStringLiteral("NoSuchScanCode")) == ScanCode::None);
 
-        // keyCodes.ts:507 KeyA 这一条 immutable 为 0，反查表该项保持默认 DependsOnKbLayout。
+        // 基准 keyCodes.ts 映射表：KeyA 行 immutable=0（依赖布局，不进 IMMUTABLE 表）；
+        // ControlLeft immutable=1 进 CODE_TO_KEY_CODE，但 Ctrl 是修饰键不进 KEY_CODE_TO_CODE；
+        // Escape immutable=1 且非修饰，两表都进。
         CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::KeyA)] == KeyCode::DependsOnKbLayout);
         CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::ControlLeft)] == KeyCode::Ctrl);
+        CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::Escape)] == KeyCode::Escape);
         CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::Enter)] == ScanCode::Enter);
         CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::KeyA)] == ScanCode::DependsOnKbLayout);
+        CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::Escape)] == ScanCode::Escape);
 
         CHECK(EVENT_KEY_CODE_MAP[65] == KeyCode::KeyA);
         CHECK(NATIVE_WINDOWS_KEY_CODE_TO_KEY_CODE.at(QStringLiteral("VK_A")) == KeyCode::KeyA);
@@ -1120,6 +1133,8 @@ TEST_SUITE("common_utils")
         CHECK(encodeBase64(plain) == QStringLiteral("YWJj"));
         CHECK(decodeBase64(QStringLiteral("YWJj")).toString() == QStringLiteral("abc"));
         CHECK(encodeBase64(VSBuffer::fromString(QStringLiteral("ab")), false) == QStringLiteral("YWI"));
+        // 基准 buffer 大小 floor(len*3/4)（len=3 → 2 字节），unpadded 输入 "YWI" 写入 2 字节，
+        // unpadded=bufi=2（补尾前取值），slice(0, 2) → "ab"。
         CHECK(decodeBase64(QStringLiteral("YWI")).toString() == QStringLiteral("ab"));
         CHECK(encodeBase64(VSBuffer::fromString(QStringLiteral("a")), true, true) == QStringLiteral("YQ=="));
         CHECK_FALSE(decodeBase64(QStringLiteral("YQ==")).toString().isEmpty());
@@ -1958,14 +1973,18 @@ TEST_CASE("extpath：斜杠 / 根 / 合法名 / 行列解析")
     CHECK(getRoot(QStringLiteral("c:\\files")) == QStringLiteral("c:/"));
     CHECK(getRoot(QStringLiteral("files:///files/path")) == QStringLiteral("files:///"));
 
+    // 基准 extpath.test.ts 按 isWindowsOS 参数分支断言；本仓 Linux 构建 platform::isWindows=false，
+    // Windows 语义用例显式传 true（与基准同名参数面一致）。
     CHECK(isValidBasename(QStringLiteral("a.txt")));
-    CHECK_FALSE(isValidBasename(QStringLiteral("con")));
-    CHECK_FALSE(isValidBasename(QStringLiteral("a<b")));
+    CHECK(isValidBasename(QStringLiteral("a.txt"), true));
+    CHECK_FALSE(isValidBasename(QStringLiteral("con"), true)); // Windows 保留名
+    CHECK_FALSE(isValidBasename(QStringLiteral("a<b"), true)); // Windows 非法字符
     CHECK_FALSE(isValidBasename(std::nullopt));
+    CHECK(isValidBasename(QStringLiteral("con"), false)); // posix 下无保留名约束
 
-    CHECK(hasDriveLetter(QStringLiteral("C:\\x")));
-    CHECK(getDriveLetter(QStringLiteral("C:\\x")).value() == QStringLiteral("C"));
-    CHECK_FALSE(getDriveLetter(QStringLiteral("/x")).has_value());
+    CHECK(hasDriveLetter(QStringLiteral("C:\\x"), true));
+    CHECK(getDriveLetter(QStringLiteral("C:\\x"), true).value() == QStringLiteral("C"));
+    CHECK_FALSE(getDriveLetter(QStringLiteral("/x"), true).has_value());
 
     const auto gotoArg = parseLineAndColumnAware(QStringLiteral("C:\\a.txt:12:3"));
     CHECK(gotoArg.path == QStringLiteral("C:\\a.txt"));

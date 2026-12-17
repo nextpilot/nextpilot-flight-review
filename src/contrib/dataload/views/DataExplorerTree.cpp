@@ -849,9 +849,9 @@ private:
         for (const QString &path : files)
         {
             base::IAction a;
-            a.text = QFileInfo(path).fileName();
-            a.toolTip = path;
-            a.trigger = [this, path]() {
+            a.label = QFileInfo(path).fileName();
+            a.tooltip = path;
+            a.run = [this, path]() {
                 QVariantMap args;
                 args.insert(QStringLiteral("path"), path);
                 executeIfRegistered(kCmdLoad, args);
@@ -903,8 +903,8 @@ private:
             std::vector<base::IAction> actions;
 
             base::IAction reloadAct;
-            reloadAct.text = QStringLiteral("重载数据源");
-            reloadAct.trigger = [this, sid]() {
+            reloadAct.label = QStringLiteral("重载数据源");
+            reloadAct.run = [this, sid]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), sid.toInt());
                 executeIfRegistered(kCmdReload, a);
@@ -912,8 +912,8 @@ private:
             actions.push_back(std::move(reloadAct));
 
             base::IAction renameAct;
-            renameAct.text = QStringLiteral("重命名…");
-            renameAct.trigger = [this, sid, info]() {
+            renameAct.label = QStringLiteral("重命名…");
+            renameAct.run = [this, sid, info]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), sid.toInt());
                 const QString name =
@@ -930,8 +930,8 @@ private:
             if (isLive)
             {
                 base::IAction toggleAct;
-                toggleAct.text = paused ? QStringLiteral("继续接收") : QStringLiteral("暂停接收");
-                toggleAct.trigger = [this, sid, paused]() {
+                toggleAct.label = paused ? QStringLiteral("继续接收") : QStringLiteral("暂停接收");
+                toggleAct.run = [this, sid, paused]() {
                     QVariantMap a;
                     a.insert(QStringLiteral("id"), sid.toInt());
                     executeIfRegistered(paused ? kCmdResumeSource : kCmdPauseSource, a);
@@ -940,8 +940,8 @@ private:
             }
 
             base::IAction infoAct;
-            infoAct.text = QStringLiteral("数据源信息…");
-            infoAct.trigger = [this, sid]() {
+            infoAct.label = QStringLiteral("数据源信息…");
+            infoAct.run = [this, sid]() {
                 // 1:1 复刻老属性面板 Source provider：完整属性表对话框。
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), sid.toInt());
@@ -952,8 +952,8 @@ private:
             actions.push_back(std::move(infoAct));
 
             base::IAction exportAct;
-            exportAct.text = QStringLiteral("导出数据集 CSV…");
-            exportAct.trigger = [this, info]() {
+            exportAct.label = QStringLiteral("导出数据集 CSV…");
+            exportAct.run = [this, info]() {
                 if (info && !info->datasetIds.isEmpty())
                 {
                     QVariantMap a;
@@ -1017,33 +1017,33 @@ private:
                 };
                 std::vector<base::IAction> exportChildren;
                 base::IAction xlsxAct;
-                xlsxAct.text = QStringLiteral("Excel 工作簿（.xlsx）…");
-                xlsxAct.trigger = [exportAllTrigger]() { exportAllTrigger(true); };
+                xlsxAct.label = QStringLiteral("Excel 工作簿（.xlsx）…");
+                xlsxAct.run = [exportAllTrigger]() { exportAllTrigger(true); };
                 exportChildren.push_back(std::move(xlsxAct));
                 base::IAction dirAct;
-                dirAct.text = QStringLiteral("CSV 目录（每表一个文件）…");
-                dirAct.trigger = [exportAllTrigger]() { exportAllTrigger(false); };
+                dirAct.label = QStringLiteral("CSV 目录（每表一个文件）…");
+                dirAct.run = [exportAllTrigger]() { exportAllTrigger(false); };
                 exportChildren.push_back(std::move(dirAct));
                 actions.push_back(base::SubmenuAction(QStringLiteral("submenuitem.exportAll"),
                                                       QStringLiteral("导出全部表"), std::move(exportChildren)));
             }
 
             base::IAction clearCacheAct;
-            clearCacheAct.text = QStringLiteral("清除解析缓存");
-            clearCacheAct.trigger = [this]() { executeIfRegistered(kCmdClearCache); };
+            clearCacheAct.label = QStringLiteral("清除解析缓存");
+            clearCacheAct.run = [this]() { executeIfRegistered(kCmdClearCache); };
             actions.push_back(std::move(clearCacheAct));
 
             base::IAction activeAct;
-            activeAct.text = QStringLiteral("设为活动数据源");
-            activeAct.trigger = [this, sid]() {
+            activeAct.label = QStringLiteral("设为活动数据源");
+            activeAct.run = [this, sid]() {
                 m_shownSourceId = sid.toInt();
                 rebuildTree();
             };
             actions.push_back(std::move(activeAct));
 
             base::IAction settingsAct;
-            settingsAct.text = QStringLiteral("数据设置…");
-            settingsAct.trigger = [this]() { executeIfRegistered(kCmdOpenSettings); };
+            settingsAct.label = QStringLiteral("数据设置…");
+            settingsAct.run = [this]() { executeIfRegistered(kCmdOpenSettings); };
             actions.push_back(std::move(settingsAct));
 
             // 子菜单「时间对齐」：五模式 1:1（data.time.align → plot.offset.set）。
@@ -1069,9 +1069,9 @@ private:
                 for (const auto &spec : specs)
                 {
                     base::IAction a;
-                    a.text = QString::fromUtf8(spec.label);
+                    a.label = QString::fromUtf8(spec.label);
                     const QString mode = QString::fromUtf8(spec.mode);
-                    a.trigger = [alignTrigger, mode]() { alignTrigger(mode); };
+                    a.run = [alignTrigger, mode]() { alignTrigger(mode); };
                     alignChildren.push_back(std::move(a));
                 }
                 actions.push_back(base::SubmenuAction(QStringLiteral("submenuitem.timeAlign"),
@@ -1082,20 +1082,20 @@ private:
             {
                 std::vector<base::IAction> recordChildren;
                 base::IAction startAct;
-                startAct.text = QStringLiteral("开始录制…");
-                startAct.trigger = [this]() { executeIfRegistered(kCmdRecordStart); };
+                startAct.label = QStringLiteral("开始录制…");
+                startAct.run = [this]() { executeIfRegistered(kCmdRecordStart); };
                 recordChildren.push_back(std::move(startAct));
                 base::IAction stopAct;
-                stopAct.text = QStringLiteral("停止全部录制");
-                stopAct.trigger = [this]() { executeIfRegistered(kCmdRecordStop); };
+                stopAct.label = QStringLiteral("停止全部录制");
+                stopAct.run = [this]() { executeIfRegistered(kCmdRecordStop); };
                 recordChildren.push_back(std::move(stopAct));
                 actions.push_back(base::SubmenuAction(QStringLiteral("submenuitem.record"),
                                                       QStringLiteral("录制（sink）"), std::move(recordChildren)));
             }
 
             base::IAction removeAct;
-            removeAct.text = QStringLiteral("移除数据源");
-            removeAct.trigger = [this, sid]() {
+            removeAct.label = QStringLiteral("移除数据源");
+            removeAct.run = [this, sid]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), sid.toInt());
                 executeIfRegistered(kCmdRemoveSource, a);
@@ -1103,8 +1103,8 @@ private:
             actions.push_back(std::move(removeAct));
 
             base::IAction removeAllAct;
-            removeAllAct.text = QStringLiteral("移除全部数据源");
-            removeAllAct.trigger = [this]() { executeIfRegistered(kCmdRemoveAll); };
+            removeAllAct.label = QStringLiteral("移除全部数据源");
+            removeAllAct.run = [this]() { executeIfRegistered(kCmdRemoveAll); };
             actions.push_back(std::move(removeAllAct));
 
             showContextActions(global, std::move(actions));
@@ -1115,8 +1115,8 @@ private:
         {
             std::vector<base::IAction> actions;
             base::IAction viewAct;
-            viewAct.text = QStringLiteral("查看数据表格");
-            viewAct.trigger = [this, item]() {
+            viewAct.label = QStringLiteral("查看数据表格");
+            viewAct.run = [this, item]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), item->data(0, kRoleDatasetId));
                 a.insert(QStringLiteral("table"), item->data(0, kRoleTable));
@@ -1125,8 +1125,8 @@ private:
             actions.push_back(std::move(viewAct));
 
             base::IAction expandAct;
-            expandAct.text = QStringLiteral("展开数据列到画布（≤8 条）");
-            expandAct.trigger = [this, item]() {
+            expandAct.label = QStringLiteral("展开数据列到画布（≤8 条）");
+            expandAct.run = [this, item]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("dataset"), item->data(0, kRoleDatasetId));
                 a.insert(QStringLiteral("table"), item->data(0, kRoleTable));
@@ -1159,13 +1159,13 @@ private:
             std::vector<base::IAction> actions;
 
             base::IAction plotAct;
-            plotAct.text = QStringLiteral("画到当前画布");
-            plotAct.trigger = [this, baseArgs]() { executeIfRegistered(kCmdActivateChannel, baseArgs()); };
+            plotAct.label = QStringLiteral("画到当前画布");
+            plotAct.run = [this, baseArgs]() { executeIfRegistered(kCmdActivateChannel, baseArgs()); };
             actions.push_back(std::move(plotAct));
 
             base::IAction viewTableAct;
-            viewTableAct.text = QStringLiteral("查看数据表格");
-            viewTableAct.trigger = [this, dsId, table]() {
+            viewTableAct.label = QStringLiteral("查看数据表格");
+            viewTableAct.run = [this, dsId, table]() {
                 QVariantMap a;
                 a.insert(QStringLiteral("id"), dsId);
                 a.insert(QStringLiteral("table"), table);
@@ -1187,8 +1187,8 @@ private:
                 for (const DeriveRecipe &r : kDeriveRecipes)
                 {
                     base::IAction a;
-                    a.text = QString::fromUtf8(r.label);
-                    a.trigger = [deriveTrigger, r]() { deriveTrigger(r); };
+                    a.label = QString::fromUtf8(r.label);
+                    a.run = [deriveTrigger, r]() { deriveTrigger(r); };
                     deriveChildren.push_back(std::move(a));
                 }
                 actions.push_back(base::SubmenuAction(QStringLiteral("submenuitem.derive"), QStringLiteral("派生列"),
@@ -1196,8 +1196,8 @@ private:
             }
 
             base::IAction customDeriveAct;
-            customDeriveAct.text = QStringLiteral("添加变换…");
-            customDeriveAct.trigger = [this, baseArgs, table, column]() {
+            customDeriveAct.label = QStringLiteral("添加变换…");
+            customDeriveAct.run = [this, baseArgs, table, column]() {
                 // 重建老「统一变换编辑器」：minimal 同样是 Qt Widgets，可建对话框。
                 QDialog dlg(this);
                 dlg.setWindowTitle(QStringLiteral("变换编辑器 · %1.%2").arg(table, column));
@@ -1242,8 +1242,8 @@ private:
             actions.push_back(std::move(customDeriveAct));
 
             base::IAction filterAct;
-            filterAct.text = QStringLiteral("过滤…");
-            filterAct.trigger = [this, baseArgs, table, column]() {
+            filterAct.label = QStringLiteral("过滤…");
+            filterAct.run = [this, baseArgs, table, column]() {
                 // 重建老「过滤器编辑器」：选算子 + 参数，走同一派生内核（只读叠加）。
                 QDialog dlg(this);
                 dlg.setWindowTitle(QStringLiteral("过滤器 · %1.%2").arg(table, column));
@@ -1275,8 +1275,8 @@ private:
             actions.push_back(std::move(filterAct));
 
             base::IAction stateAct;
-            stateAct.text = QStringLiteral("状态视图");
-            stateAct.trigger = [this, baseArgs]() { executeCommandValue(kCmdState, baseArgs()); };
+            stateAct.label = QStringLiteral("状态视图");
+            stateAct.run = [this, baseArgs]() { executeCommandValue(kCmdState, baseArgs()); };
             actions.push_back(std::move(stateAct));
 
             // 子菜单「已派生通道…」：右键时查询派生列表，构造 SubmenuAction 子项
@@ -1290,8 +1290,8 @@ private:
                     const QVariantMap m = v.toMap();
                     const QString name = m.value(QStringLiteral("name")).toString();
                     base::IAction rm;
-                    rm.text = QStringLiteral("%1  (%2 点)").arg(name).arg(m.value(QStringLiteral("points")).toInt());
-                    rm.trigger = [this, baseArgs, name]() {
+                    rm.label = QStringLiteral("%1  (%2 点)").arg(name).arg(m.value(QStringLiteral("points")).toInt());
+                    rm.run = [this, baseArgs, name]() {
                         QVariantMap rmArgs = baseArgs();
                         rmArgs.insert(QStringLiteral("name"), name);
                         executeIfRegistered(kCmdDeriveRemove, rmArgs);
@@ -1301,14 +1301,14 @@ private:
                 if (children.empty())
                 {
                     base::IAction none;
-                    none.text = QStringLiteral("（暂无派生通道）");
+                    none.label = QStringLiteral("（暂无派生通道）");
                     children.push_back(std::move(none));
                 }
                 else
                 {
                     base::IAction clearAll;
-                    clearAll.text = QStringLiteral("删除本列全部派生");
-                    clearAll.trigger = [this, baseArgs]() {
+                    clearAll.label = QStringLiteral("删除本列全部派生");
+                    clearAll.run = [this, baseArgs]() {
                         QVariantMap rmArgs = baseArgs();
                         rmArgs.insert(QStringLiteral("name"), QString());
                         executeIfRegistered(kCmdDeriveRemove, rmArgs);
@@ -1320,8 +1320,8 @@ private:
             }
 
             base::IAction propsAct;
-            propsAct.text = QStringLiteral("属性…");
-            propsAct.trigger = [this, baseArgs, table, column]() {
+            propsAct.label = QStringLiteral("属性…");
+            propsAct.run = [this, baseArgs, table, column]() {
                 QVariantMap a = baseArgs();
                 a.insert(QStringLiteral("nodeKind"), QStringLiteral("column"));
                 a.insert(QStringLiteral("column"), column);
@@ -1331,15 +1331,15 @@ private:
             actions.push_back(std::move(propsAct));
 
             base::IAction overlayAct;
-            overlayAct.text = QStringLiteral("叠加全部同名通道…");
-            overlayAct.toolTip = QStringLiteral("把其它源的的同名通道叠到当前画布，曲线名带源前缀");
-            overlayAct.trigger = [this, baseArgs]() { executeCommandValue(kCmdOverlaySame, baseArgs()); };
+            overlayAct.label = QStringLiteral("叠加全部同名通道…");
+            overlayAct.tooltip = QStringLiteral("把其它源的的同名通道叠到当前画布，曲线名带源前缀");
+            overlayAct.run = [this, baseArgs]() { executeCommandValue(kCmdOverlaySame, baseArgs()); };
             actions.push_back(std::move(overlayAct));
 
             base::IAction compareAct;
-            compareAct.text = QStringLiteral("对比同名通道…");
-            compareAct.toolTip = QStringLiteral("只取两条、双色对比，并给出终点对齐的偏移建议");
-            compareAct.trigger = [this, baseArgs]() {
+            compareAct.label = QStringLiteral("对比同名通道…");
+            compareAct.tooltip = QStringLiteral("只取两条、双色对比，并给出终点对齐的偏移建议");
+            compareAct.run = [this, baseArgs]() {
                 const QVariant r = executeCommandValue(kCmdCompareSame, baseArgs());
                 if (m_notify && (r.isNull() || !r.toMap().value(QStringLiteral("ok"), true).toBool()))
                     m_notify->info(QStringLiteral("画布未就绪，或没有其它源的同名通道可比。"),

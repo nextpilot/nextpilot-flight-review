@@ -7,5 +7,5 @@ add_library(ps_editor_group_model STATIC
     editorInput.h
 )
 target_include_directories(ps_editor_group_model PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
-target_link_libraries(ps_editor_group_model PUBLIC ps_foundation Qt6::Core)
+target_link_libraries(ps_editor_group_model PUBLIC ps_foundation Qt6::Core Qt6::Gui)
 target_compile_features(ps_editor_group_model PUBLIC cxx_std_17)

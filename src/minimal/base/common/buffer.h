@@ -373,21 +373,27 @@ inline VSBuffer decodeBase64(const QString &encoded)
     // 基准 buffer.ts:424 `VSBuffer.alloc(encoded.length / 4 * 3)`：TS 是浮点乘除后取整，
     // 而 C++ 整数除法先除后乘在 len 非 4 倍数时会少算容量，故容量按 len*3/4 申请；
     // 末尾 `while (remainder > 0) append(0)` 的补位字节由下方 slice(0, unpadded) 裁掉，容量多留 3 字节。
+    // 同时基准的 Uint8Array 越界写在 JS 中静默忽略、bufi 仍递增，C++ 的 write 显式判断承载同一语义。
     QByteArray buffer(static_cast<int>(static_cast<qint64>(encoded.length()) * 3 / 4) + 3, '\0');
     const auto append = [&buffer, &building, &remainder, &bufi](int value) {
+        const auto write = [&buffer, &bufi](char byte) {
+            if (bufi < buffer.size())
+                buffer[bufi] = byte;
+            bufi++;
+        };
         switch (remainder)
         {
             case 3:
-                buffer[bufi++] = static_cast<char>(building | value);
+                write(static_cast<char>(building | value));
                 remainder = 0;
                 break;
             case 2:
-                buffer[bufi++] = static_cast<char>(building | (value >> 2));
+                write(static_cast<char>(building | (value >> 2)));
                 building = value << 6;
                 remainder = 3;
                 break;
             case 1:
-                buffer[bufi++] = static_cast<char>(building | (value >> 4));
+                write(static_cast<char>(building | (value >> 4)));
                 building = value << 4;
                 remainder = 2;
                 break;
