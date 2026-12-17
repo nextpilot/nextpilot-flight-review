@@ -3,7 +3,7 @@
 时序日志的桌面绘图与分析工具。读飞行日志、车端总线、台架测量、卫导语句与普通 CSV，对齐时间轴、叠加绘图、导出结果。
 
 [![lint](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/lint.yml)
-[![build-test](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/build-test.yml/badge.svg?branch=main)](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/build-test.yml)
+[![build-and-test](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/build-and-test.yml/badge.svg?branch=main)](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/build-and-test.yml)
 [![pack-release](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/pack-release.yml/badge.svg?branch=main)](https://github.com/ComerLater/nextpilot-advance-plotscope/actions/workflows/pack-release.yml)
 ![platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20macOS-0b7285)
 ![C%2B%2B17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&logoColor=white)

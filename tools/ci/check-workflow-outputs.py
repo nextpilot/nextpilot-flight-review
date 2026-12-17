@@ -14,7 +14,7 @@ run 名显示成文件路径、一个 job 都不建，PyYAML 却会静默取后�
 
 用法：
     tools/ci/check-workflow-outputs.py .github/workflows          # 目录
-    tools/ci/check-workflow-outputs.py .github/workflows/build-test.yml   # 单文件
+    tools/ci/check-workflow-outputs.py .github/workflows/build-and-test.yml   # 单文件
 
 退出码：0 = 全部一致；1 = 存在未声明的引用；2 = 参数/文件问题。
 """

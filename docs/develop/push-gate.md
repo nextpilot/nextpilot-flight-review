@@ -57,12 +57,12 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 
 ## 阶段与 CI job
 
-| 阶段    | 何时跑                | 检查项                                                                                                                                                        | CI job                                                                                |
-| ------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                                                   | 无                                                                                    |
-| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                                                      | hook 本地执行                                                                         |
-| push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、VSCode 对位审计、bash -n、shellcheck、actionlint、workflow 输出契约、文档相对链接、写法铁律、许可头、整文件重排告警 | `lint:format` `markdown` `python` `guards` `shell` `workflows`                        |
-| ci      | 改过 `.cpp/.h`，或 CI | push 的全部 + 目录可见性全量 + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + vendored 漂移校验                                                          | `build-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` `guards` |
+| 阶段    | 何时跑                | 检查项                                                                                                                                                        | CI job                                                                                    |
+| ------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| develop | 本地手动              | 快速集，按 `--scope` 选文件                                                                                                                                   | 无                                                                                        |
+| commit  | 每次提交              | 暂存区格式化（只修不拦）、整文件重排告警                                                                                                                      | hook 本地执行                                                                             |
+| push    | 每次推之前            | 基准对齐、C++/Markdown/Python 改动行格式、VSCode 对位审计、bash -n、shellcheck、actionlint、workflow 输出契约、文档相对链接、写法铁律、许可头、整文件重排告警 | `lint:format` `markdown` `python` `guards` `shell` `workflows`                            |
+| ci      | 改过 `.cpp/.h`，或 CI | push 的全部 + 目录可见性全量 + Release/Debug 双构建 + 双 ctest + clang-tidy 增量 + vendored 漂移校验                                                          | `build-and-test:test` `test-clang` `test-sanitizers` `config-matrix` `tidy:tidy` `guards` |
 
 > vendored 漂移校验（ads / doctest / lua / saribbon）不在 push 阶段做：四个库全量逐文件 sha256 要 18 s。CI 有独立的 `.github/workflows/vendoring.yml` 按路径触发，口径相同（离线哈希比对）；本地只在 `--stage ci` 时跑。
 >

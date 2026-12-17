@@ -1,4 +1,4 @@
-name: build-test
+name: build-and-test
 
 # Acceptance gate (contract §7, clauses 10/15): every push to main / PR runs a full build + ctest.
 #
@@ -12,7 +12,7 @@ name: build-test
 #   The Gitee primary repository does not run it; the repo must be mirrored to GitHub.
 #
 # Gitee PR 不会在 GitHub 产生 pull_request 事件。特性分支推送必须直接触发全量构建，
-# 否则只在 PR/main 上跑会漏掉每次推送（M6c 实际只有 lint/tidy，没有 build-test）。
+# 否则只在 PR/main 上跑会漏掉每次推送（M6c 实际只有 lint/tidy，没有 build-and-test）。
 
 on:
   push:
@@ -632,7 +632,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: sccache-windows-${{ hashFiles('versions.env', 'CMakeLists.txt', 'src/CMakeLists.txt', '.github/workflows/build-test.yml') }}
+          key: sccache-windows-${{ hashFiles('versions.env', 'CMakeLists.txt', 'src/CMakeLists.txt', '.github/workflows/build-and-test.yml') }}
           restore-keys: |
             sccache-windows-
 

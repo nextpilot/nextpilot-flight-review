@@ -6,7 +6,7 @@
 
 - Gitee 主仓：`https://gitee.com/nextpilot/nextpilot-advance-plotscope.git`，本地 `origin`。
 - GitHub 镜像：`https://github.com/ComerLater/nextpilot-advance-plotscope`（注意账号是 `ComerLater`）。Gitee 单向推代码到 GitHub，**CI 只在 GitHub 侧跑**；本地没有 GitHub remote，查 CI 走 API 或网页。
-- workflow 名单：`tidy`、`build-test`、`lint`、`vendoring`、`pack-dryrun`、`sanitizers`、`workbench-only`。
+- workflow 名单：`tidy`、`build-and-test`、`lint`、`vendoring`、`pack-dryrun`、`sanitizers`、`workbench-only`。
 
 ## 查 CI 结果
 

@@ -7,7 +7,7 @@ name: lint
 # a doubled Qt kit path, an unknown runner label. bash -n does not catch these,
 # and neither does the compiler.
 #
-# Kept separate from build-test.yml on purpose: this finishes in seconds while the build gate
+# Kept separate from build-and-test.yml on purpose: this finishes in seconds while the build gate
 # takes ~90 minutes, so a lint failure reports immediately instead of sitting behind
 # a build queue.
 

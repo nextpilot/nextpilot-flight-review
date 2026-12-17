@@ -75,7 +75,7 @@ jobs:
 
       - name: Python bridge dependency (numpy)
         run: |
-          # Same reasoning as build-test.yml: the interpreter the bridge actually calls must have
+          # Same reasoning as build-and-test.yml: the interpreter the bridge actually calls must have
           # numpy, otherwise the Python path silently degrades and the run is a false green.
           python3 -m pip install --user numpy
           python3 -c "import sys, numpy; print('python:', sys.executable, 'numpy:', numpy.__version__)"

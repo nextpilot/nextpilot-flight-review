@@ -5,7 +5,7 @@ name: pack-dryrun
 # Why a separate workflow: every packaging failure mode in this repo happens *after*
 # compilation already succeeded — the order in which linuxdeploy/AppRun are applied,
 # the $ORIGIN/lib RPATH written by patchelf, missing Qt platform plugins, the deb
-# Depends list. build-test.yml's build + ctest cannot see any of them.
+# Depends list. build-and-test.yml's build + ctest cannot see any of them.
 #
 # Concrete history: AppImage was once produced before the offscreen plugin was added
 # (`--cli` fell through to the GUI and died on `Could not load the Qt platform plugin

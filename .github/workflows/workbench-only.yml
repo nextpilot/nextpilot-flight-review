@@ -2,7 +2,7 @@ name: workbench-only
 
 # 工作台模式构建门禁（M5）：只构建工作台，不装配任何业务扩展。
 #
-# 与 build-test.yml 并行存在，互不影响：本 workflow 固定 PS_WORKBENCH_ONLY=ON，
+# 与 build-and-test.yml 并行存在，互不影响：本 workflow 固定 PS_WORKBENCH_ONLY=ON，
 # 只验证「shell + libs」能独立 configure / build / ctest 全绿。
 # 触发限定在 feat/** 分支，避免 main 上重复跑全量门禁。
 
