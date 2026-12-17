@@ -60,6 +60,9 @@ QString configurationScopeToString(ConfigurationScope scope);
 // 本仓承载：把基准 7 值 scope 映射到物理存储层（app/ws/doc 三值中的一者）。
 // 这是豁免撤销后的落盘承载——7 个语义值仍落到本仓既有三层，但每个值都有
 // 独立的可写 target 语义（见下），不是丢弃信息的空壳枚举。
+// 判据：基准 1.148.0 全库没有 StorageLayer 相关类名/枚举名，configurationRegistry.ts
+// 只有 :193 ConfigurationScope 一个 scope 枚举，没有"落盘三层"这一层；本仓文件设置
+// 写入物理文件时需区分 app/workspace/document 三个可写目标，属承载差异，保留本名。
 enum class ConfigurationStorageLayer
 {
     App,
@@ -152,6 +155,8 @@ struct IConfigurationDefaultOverrideValue
 
 // 对位基准 configurationRegistry.ts:51 IAgentHostConfigurationSync。
 // transform/derivedKeys 的 (value: unknown) => unknown → std::function<QVariant(const QVariant &)>。
+// 基准这两处在 :64 transform / :71 derivedKeys 都是**成员内联匿名函数类型**，1.148.0 全库
+// 零个具名 AgentHostTransform；本类型只为让两个字段共用同一签名而具名，属承载差异，保留本名。
 using AgentHostTransform = std::function<QVariant(const QVariant &)>;
 struct IAgentHostConfigurationSync
 {

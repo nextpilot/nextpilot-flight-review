@@ -1971,7 +1971,7 @@ registerDataExplorerCommands(const nextpilot::plotscope::instantiation::Services
 {
     using namespace nextpilot::plotscope;
     QVector<std::shared_ptr<base::IDisposable>> tokens;
-    auto regCmd = [&tokens](const char *id, commands::AccessorCommandHandler handler) {
+    auto regCmd = [&tokens](const char *id, commands::ICommandHandler handler) {
         auto token = commands::commandsRegistry().registerCommand(QString::fromLatin1(id), std::move(handler));
         if (token)
             tokens.append(std::shared_ptr<base::IDisposable>(std::move(token)));

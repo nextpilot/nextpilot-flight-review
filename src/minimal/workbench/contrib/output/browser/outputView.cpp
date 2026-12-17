@@ -52,7 +52,7 @@ QString renderLine(const WorkbenchThemeService &theme, const QString &level, con
 
 // 视图工厂（导出，见 OutputViewPane.h）：工作台装配经它注册进 ViewProviderService
 // （registerViewProvider，owner core.workbench，见 WorkbenchViewContributions.cpp）。
-QWidget *createOutputPanel(Workbench &workbench, nextpilot::plotscope::workbench::ICommands &, QWidget *parent)
+QWidget *createOutputPanel(Workbench &workbench, commands::ICommandService &, QWidget *parent)
 {
     return new OutputViewPane(workbench, parent);
 }

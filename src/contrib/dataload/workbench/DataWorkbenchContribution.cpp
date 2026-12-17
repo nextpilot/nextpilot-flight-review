@@ -223,7 +223,7 @@ void DataWorkbenchContribution::unregister()
 void DataWorkbenchContribution::registerCommands()
 {
     using namespace nextpilot::plotscope;
-    auto reg = [this](const char *id, commands::AccessorCommandHandler handler) {
+    auto reg = [this](const char *id, commands::ICommandHandler handler) {
         auto token = commands::commandsRegistry().registerCommand(QString::fromLatin1(id), std::move(handler));
         if (token)
             m_disposables.append(std::shared_ptr<base::IDisposable>(std::move(token)));

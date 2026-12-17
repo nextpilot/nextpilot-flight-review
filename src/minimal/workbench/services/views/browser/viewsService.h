@@ -35,9 +35,9 @@ class ViewsService final : public nextpilot::plotscope::workbench::IViewsService
 public:
     ViewsService(nextpilot::plotscope::workbench::ViewsRegistry &declarations,
                  nextpilot::plotscope::workbench::ViewProviderService &providers,
-                 nextpilot::plotscope::workbench::Workbench &workbench,
-                 nextpilot::plotscope::workbench::ICommands *executor, Layout *layout, EditorPart *editor,
-                 SidebarPart *sidebar, ActivitybarPart *activitybar, QMainWindow *window);
+                 nextpilot::plotscope::workbench::Workbench &workbench, commands::ICommandService *executor,
+                 Layout *layout, EditorPart *editor, SidebarPart *sidebar, ActivitybarPart *activitybar,
+                 QMainWindow *window);
 
     QList<nextpilot::plotscope::workbench::IViewContainer> containersIn(const QString &area) const override;
     QList<nextpilot::plotscope::workbench::IView> viewsInContainer(const QString &containerId) const override;
@@ -72,13 +72,13 @@ private:
     nextpilot::plotscope::workbench::ViewsRegistry &m_declarations;
     nextpilot::plotscope::workbench::ViewProviderService &m_providers;
     nextpilot::plotscope::workbench::Workbench &m_workbench;
-    nextpilot::plotscope::workbench::ICommands *m_executor = nullptr; // 借用
-    Layout *m_layout = nullptr;                                       // 借用
-    EditorPart *m_editor = nullptr;                                   // 借用
-    SidebarPart *m_sidebar = nullptr;                                 // 借用
-    ActivitybarPart *m_activitybar = nullptr;                         // 借用
-    QMainWindow *m_window = nullptr;                                  // 借用，无 dock 宿主时兜底
-    WhenEvaluator m_whenEvaluator;                                    // 工作台注入的上下文求值器
+    commands::ICommandService *m_executor = nullptr; // 借用
+    Layout *m_layout = nullptr;                      // 借用
+    EditorPart *m_editor = nullptr;                  // 借用
+    SidebarPart *m_sidebar = nullptr;                // 借用
+    ActivitybarPart *m_activitybar = nullptr;        // 借用
+    QMainWindow *m_window = nullptr;                 // 借用，无 dock 宿主时兜底
+    WhenEvaluator m_whenEvaluator;                   // 工作台注入的上下文求值器
 
     // 已开簿记：viewId → 已 dock 的活实例（页签关掉后 QPointer 自动失效）。
     QHash<QString, QPointer<QWidget>> m_open;

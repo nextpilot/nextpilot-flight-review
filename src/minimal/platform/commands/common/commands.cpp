@@ -11,8 +11,7 @@ namespace nextpilot::plotscope::commands {
 // 基准在每个 arg 上取 constraint，运行期 validateConstraints(args, constraints)。
 // C++ 承载：constraint 是类型名字符串，按 QVariant 的实际类型做宽松校验；
 // 未给 constraint 的参数跳过。校验失败抛异常，由 executeById 统一转 invalid QVariant。
-AccessorCommandHandler CommandsRegistry::withArgumentValidation(AccessorCommandHandler handler,
-                                                                const ICommandMetadata &metadata)
+ICommandHandler CommandsRegistry::withArgumentValidation(ICommandHandler handler, const ICommandMetadata &metadata)
 {
     if (metadata.args.isEmpty())
         return handler;
@@ -67,7 +66,7 @@ std::unique_ptr<base::IDisposable> CommandsRegistry::registerCommand(const QStri
                  nullptr});
 }
 
-std::unique_ptr<base::IDisposable> CommandsRegistry::registerCommand(const QString &id, AccessorCommandHandler handler)
+std::unique_ptr<base::IDisposable> CommandsRegistry::registerCommand(const QString &id, ICommandHandler handler)
 {
     return registerCommand(ICommand{id, std::move(handler), nullptr});
 }

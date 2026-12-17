@@ -214,7 +214,9 @@ TEST_CASE("test workbench extensions")
     // view provider 由扩展运行层注册；声明 owner 已在 startup 前登记。
     CHECK(window->viewsService()->registerViewProvider(
         QStringLiteral("test.view"),
-        [](Workbench &, ICommands &, QWidget *parent) { return new QLabel(QStringLiteral("test"), parent); },
+        [](Workbench &, commands::ICommandService &, QWidget *parent) {
+            return new QLabel(QStringLiteral("test"), parent);
+        },
         QStringLiteral("test.views")));
     CHECK(startingStarts == 1);
     CHECK(!startingSawViews);

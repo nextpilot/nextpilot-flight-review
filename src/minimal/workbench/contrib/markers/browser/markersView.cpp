@@ -34,7 +34,7 @@ QString severityColor(const WorkbenchThemeService &theme, MarkerSeverity severit
 } // namespace
 
 // 视图工厂（导出）：工作台装配经 registerViewProvider 注册（owner core.workbench）。
-QWidget *createMarkersView(Workbench &workbench, ICommands &, QWidget *parent)
+QWidget *createMarkersView(Workbench &workbench, commands::ICommandService &, QWidget *parent)
 {
     return new MarkersView(workbench, parent);
 }

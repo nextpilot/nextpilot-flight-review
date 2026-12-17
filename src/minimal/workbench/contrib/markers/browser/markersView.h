@@ -51,6 +51,6 @@ private:
 };
 
 // 视图工厂（导出）：工作台装配经 registerViewProvider 注册（owner core.workbench）。
-QWidget *createMarkersView(Workbench &workbench, ICommands &exec, QWidget *parent);
+QWidget *createMarkersView(Workbench &workbench, commands::ICommandService &exec, QWidget *parent);
 
 } // namespace nextpilot::plotscope::workbench

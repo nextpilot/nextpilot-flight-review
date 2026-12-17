@@ -16,7 +16,10 @@ using nextpilot::plotscope::log::Message;
 using nextpilot::plotscope::workbench::Workbench;
 
 // 视图工厂（导出）：工作台装配经 registerViewProvider 注册（owner core.workbench）。
-QWidget *createReplView(Workbench &workbench, ICommands &, QWidget *parent) { return new Repl(workbench, parent); }
+QWidget *createReplView(Workbench &workbench, commands::ICommandService &, QWidget *parent)
+{
+    return new Repl(workbench, parent);
+}
 
 Repl::Repl(Workbench &workbench, QWidget *parent) : QWidget(parent), m_workbench(workbench)
 {

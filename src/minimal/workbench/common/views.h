@@ -96,7 +96,7 @@ public:
     int unregisterOwner(const QString &owner);
     const ProviderEntry *provider(const QString &viewId) const;
     QWidget *create(const QString &viewId, nextpilot::plotscope::workbench::Workbench &workbench,
-                    nextpilot::plotscope::workbench::ICommands &executor, QWidget *parent) const;
+                    commands::ICommandService &executor, QWidget *parent) const;
 
 private:
     QHash<QString, ProviderEntry> m_providers;

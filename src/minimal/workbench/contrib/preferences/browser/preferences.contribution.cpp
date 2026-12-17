@@ -561,7 +561,7 @@ PreferencesActionsContribution::PreferencesActionsContribution(const instantiati
             if (!section.isEmpty() && !settingsWidget->focusSection(section))
                 throw std::runtime_error("settings section focus failed");
             return QVariant(true);
-        }; // 内层 AccessorCommandHandler
+        }; // 内层 ICommandHandler
     }; // makeHandler
 
     for (const QString &cmd : settingCommands)

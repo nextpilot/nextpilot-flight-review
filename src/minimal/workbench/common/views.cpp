@@ -265,7 +265,7 @@ const ViewProviderService::ProviderEntry *ViewProviderService::provider(const QS
 }
 
 QWidget *ViewProviderService::create(const QString &viewId, nextpilot::plotscope::workbench::Workbench &workbench,
-                                     nextpilot::plotscope::workbench::ICommands &executor, QWidget *parent) const
+                                     commands::ICommandService &executor, QWidget *parent) const
 {
     const ProviderEntry *e = provider(viewId);
     return e ? e->factory(workbench, executor, parent) : nullptr;

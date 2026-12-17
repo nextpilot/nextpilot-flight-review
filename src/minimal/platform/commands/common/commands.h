@@ -67,15 +67,20 @@ struct ICommandEvent
 // 对位基准 `ICommandHandler = (accessor, ...args) => R`（commands.ts:31）：
 // handler 首参是 ServicesAccessor，供 registerAction2 注册的 action.run(accessor, args) 取服务。
 // C++ 同步承载：返回 QVariant（invalid 对位基准 undefined），失败抛 std::exception。
-using AccessorCommandHandler = std::function<QVariant(
-    const ::nextpilot::plotscope::instantiation::ServicesAccessor &accessor, const QVariantMap &args)>;
+using ICommandHandler = std::function<QVariant(const ::nextpilot::plotscope::instantiation::ServicesAccessor &accessor,
+                                               const QVariantMap &args)>;
 
 // 便捷形态：无 accessor 的 handler（本仓大量注册点用不到服务）。对位基准
 // `registerCommand(id, handler)` 的 handler 同样首参 accessor，这里在注册时补一个忽略
-// accessor 的包装，统一存成 AccessorCommandHandler。
+// accessor 的包装，统一存成 ICommandHandler。
+// 判据：基准 commands.ts 只有首参 accessor 的 ICommandHandler（:31），没有无 accessor 形态；
+// 全树同名 CommandHandler 只出现在 workbench/api/common/extHostCommands.ts:35 的私有接口里
+// （扩展主机侧的记录结构，不同职责），属本仓注册便利位，保留本名。
 using CommandHandler = std::function<QVariant(const QVariantMap &args)>;
 
-// 对位基准 `ICommandMetadata.args[]` 的单个参数描述（commands.ts:48-54）。
+// 对位基准 `ICommandMetadata.args[]` 的单个参数描述（commands.ts:45-54）。
+// 判据：基准该处是 ICommandMetadata.args 的**内联匿名对象类型**（ReadonlyArray<{...}>），
+// 1.148.0 全库零个具名 ICommandArgument；本仓为让它能被校验逻辑单独引用而具名，属承载差异，保留本名。
 struct ICommandArgument
 {
     QString name;
@@ -98,7 +103,7 @@ struct ICommandMetadata
 struct ICommand
 {
     QString id;
-    AccessorCommandHandler handler;
+    ICommandHandler handler;
     std::shared_ptr<const ICommandMetadata> metadata; // metadata?: ICommandMetadata | null
 };
 
@@ -134,11 +139,9 @@ public:
 
 } // namespace nextpilot::plotscope::commands
 
-// workbench 侧命令面别名（对位 VSCode commands.ts 的 ICommandService：
-// 基准无独立 ICommands 类型，本仓历史保留此别名供工作台部件与模块引用，
-// 与 commands::ICommandService 是同一接口，不另立第二张命令表）。
+// workbench 侧命令面：基准只认 commands.ts:22 ICommandService 一个命令服务接口，
+// 工作台部件与模块一律写 commands::ICommandService（原 ICommands 别名已删除）。
 namespace nextpilot::plotscope::workbench {
-using ICommands = ::nextpilot::plotscope::commands::ICommandService;
 
 // 服务标识（对位 VSCode commands.ts 内 Extensions 常量；去 k 前缀）。
 namespace Extensions {
@@ -192,7 +195,7 @@ public:
     // 便捷形态：handler 无 accessor，注册时包装成 ICommand。
     std::unique_ptr<base::IDisposable> registerCommand(const QString &id, CommandHandler handler) override;
     // 对位基准 `registerCommand(id, handler)` 的 accessor 形态（本仓补充，供 registerAction2）。
-    std::unique_ptr<base::IDisposable> registerCommand(const QString &id, AccessorCommandHandler handler);
+    std::unique_ptr<base::IDisposable> registerCommand(const QString &id, ICommandHandler handler);
     // 对位基准 `registerCommand(command: ICommand): IDisposable`（commands.ts:61）。
     // metadata.args 非空时在注册期包装 handler 做参数校验（对位 commands.ts:87-98）。
     std::unique_ptr<base::IDisposable> registerCommand(const ICommand &command) override;
@@ -253,8 +256,7 @@ private:
     QList<CommandPresentation> m_presentations; // 呈现豁免表
 
     // 参数校验（对位 commands.ts:87-98 的 validateConstraints 包装）。
-    static AccessorCommandHandler withArgumentValidation(AccessorCommandHandler handler,
-                                                         const ICommandMetadata &metadata);
+    static ICommandHandler withArgumentValidation(ICommandHandler handler, const ICommandMetadata &metadata);
 };
 
 // 对位 VSCode `export const CommandsRegistry`：模块级单例，不是服务。

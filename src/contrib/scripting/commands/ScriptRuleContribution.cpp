@@ -139,7 +139,7 @@ QVariant executeTransformEval(const instantiation::ServicesAccessor &, const QVa
 ScriptRuleContribution::ScriptRuleContribution(const ServicesAccessor &)
 {
     using namespace nextpilot::plotscope;
-    auto reg = [](const char *id, commands::AccessorCommandHandler handler) {
+    auto reg = [](const char *id, commands::ICommandHandler handler) {
         return commands::commandsRegistry().registerCommand(QString::fromLatin1(id), std::move(handler));
     };
     if (auto token = reg("plot.markers.set", &executeMarkersSet))

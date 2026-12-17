@@ -21,6 +21,10 @@ enum class InstantiationType
     Delayed = 1, // 首次使用时才实例化（推荐）
 };
 
+// 判据：基准 extensions.ts:9 的注册表是 `[ServiceIdentifier<any>, SyncDescriptor<any>][]`，
+// :38 getSingletonServiceDescriptors() 直接返回这串匿名元组对——基准没有具名结构承载
+// "一条待注册项"。本仓要在类型擦除后仍能按 id 写回集合（C++ 无法持有异构元组数组），
+// 故具名为 SingletonServiceDescriptor，属承载差异，保留本名。
 struct SingletonServiceDescriptor
 {
     // 对位基准 `[ServiceIdentifier, SyncDescriptor]` 的对：表里存"怎么 set 进集合"，
