@@ -148,13 +148,13 @@ dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &tit
 // 基准 handler 直接读 ExplorerView 与服务实例；本仓这些状态由 fileActions.contribution
 // 持有，按显式注入的参数承载（不新造基准里没有的聚合类型，也不在 home 里反查全局）。
 //   currentParent   当前父目录（上下文键 + 视图求值）
+//   inlineCreate    有活动视图时走行内新建（true=文件），返回是否已接手
 //   openFocused     explorer.openToSide（单组降级为普通打开）
 //   openWithFocused explorer.openWith（选型后打开）
 //   dialog          无活动视图时的输入框
-std::vector<std::unique_ptr<base::IDisposable>> registerFileActions(commands::CommandsRegistry &commands,
-                                                                    std::function<QString()> currentParent,
-                                                                    std::function<void()> openFocused,
-                                                                    std::function<void()> openWithFocused,
-                                                                    dialogs::IDialogService *dialog);
+std::vector<std::unique_ptr<base::IDisposable>>
+registerFileActions(commands::CommandsRegistry &commands, std::function<QString()> currentParent,
+                    std::function<bool(bool, const QString &)> inlineCreate, std::function<void()> openFocused,
+                    std::function<void()> openWithFocused, dialogs::IDialogService *dialog);
 
 } // namespace nextpilot::plotscope::workbench::files

@@ -8,8 +8,7 @@
 
 #include "fileActions.h"
 
-#include "fileConstants.h"   // 命令 id 常量（对位 fileConstants.ts:11/12）
-#include "explorerViewlet.h" // activeExplorerView（行内新建的视图读回面）
+#include "fileConstants.h" // 命令 id 常量（对位 fileConstants.ts:11/12）
 
 #include <QDir>
 #include <QFile>
@@ -102,27 +101,23 @@ dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &tit
     return svc->input(in);
 }
 
-std::vector<std::unique_ptr<base::IDisposable>> registerFileActions(commands::CommandsRegistry &commands,
-                                                                    std::function<QString()> currentParent,
-                                                                    std::function<void()> openFocused,
-                                                                    std::function<void()> openWithFocused,
-                                                                    dialogs::IDialogService *dialog)
+std::vector<std::unique_ptr<base::IDisposable>>
+registerFileActions(commands::CommandsRegistry &commands, std::function<QString()> currentParent,
+                    std::function<bool(bool, const QString &)> inlineCreate, std::function<void()> openFocused,
+                    std::function<void()> openWithFocused, dialogs::IDialogService *dialog)
 {
     std::vector<std::unique_ptr<base::IDisposable>> registrations;
 
     // New File... / New Folder...（fileActions.ts:984/991）：有活动视图走行内输入
     // （对位基准 ExplorerView 的 New File 流程：Enter 创建 / Escape 取消）；无活动视图
     // （headless 命令直调）降级 dialog 输入。父目录由注入的 currentParent 求值。
-    commands::ICommandHandler newFile = [currentParent, dialog](const instantiation::ServicesAccessor &,
-                                                                const QVariantMap &) -> QVariant {
+    commands::ICommandHandler newFile = [currentParent, inlineCreate, dialog](const instantiation::ServicesAccessor &,
+                                                                              const QVariantMap &) -> QVariant {
         const QString parent = currentParent ? currentParent() : QString();
         if (parent.isEmpty())
             return QVariant();
-        if (auto *view = activeExplorerView(); view && !view->isEmptyState())
-        {
-            view->startInlineCreateFile(parent);
+        if (inlineCreate && inlineCreate(true, parent))
             return QVariant();
-        }
         const auto r =
             inputText(dialog, QStringLiteral("新建文件"), QStringLiteral("文件名"), QStringLiteral("新文件.txt"));
         if (!r.confirmed || r.values.isEmpty() || r.values.first().isEmpty())
@@ -137,16 +132,13 @@ std::vector<std::unique_ptr<base::IDisposable>> registerFileActions(commands::Co
     };
     registrations.push_back(commands.registerCommand(QString::fromLatin1(NEW_FILE_COMMAND_ID), newFile));
 
-    commands::ICommandHandler newFolder = [currentParent, dialog](const instantiation::ServicesAccessor &,
-                                                                  const QVariantMap &) -> QVariant {
+    commands::ICommandHandler newFolder = [currentParent, inlineCreate, dialog](const instantiation::ServicesAccessor &,
+                                                                                const QVariantMap &) -> QVariant {
         const QString parent = currentParent ? currentParent() : QString();
         if (parent.isEmpty())
             return QVariant();
-        if (auto *view = activeExplorerView(); view && !view->isEmptyState())
-        {
-            view->startInlineCreateFolder(parent);
+        if (inlineCreate && inlineCreate(false, parent))
             return QVariant();
-        }
         const auto r =
             inputText(dialog, QStringLiteral("新建文件夹"), QStringLiteral("文件夹名"), QStringLiteral("新建文件夹"));
         if (!r.confirmed || r.values.isEmpty() || r.values.first().isEmpty())

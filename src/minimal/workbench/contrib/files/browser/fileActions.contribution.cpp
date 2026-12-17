@@ -142,8 +142,20 @@ void FileActionsContribution::registerCommands()
     // New File... / New Folder... / Open With... / Open to the Side：
     // 注册者与 handler 归位基准 home（fileActions.cpp / fileConstants.h，对位
     // fileActions.ts:984/991 与 fileCommands.ts:354），本处只注入本仓持有状态。
+    // 行内新建交给视图（对位基准 NewFileAction 直接读 ExplorerView 实例；本仓视图读回面
+    // 由本贡献持有，故把「有活动视图就接手」作为 delegate 注入 home）。
+    const auto inlineCreate = [](bool createFile, const QString &parent) {
+        auto *view = activeExplorerView();
+        if (!view || view->isEmptyState())
+            return false;
+        if (createFile)
+            view->startInlineCreateFile(parent);
+        else
+            view->startInlineCreateFolder(parent);
+        return true;
+    };
     for (auto &d : files::registerFileActions(
-             *m_commands, [this]() { return currentParent(); }, [this]() { openFocused(); },
+             *m_commands, [this]() { return currentParent(); }, inlineCreate, [this]() { openFocused(); },
              [this]() { openWithFocused(); }, m_dialogService))
         reg(std::move(d));
 

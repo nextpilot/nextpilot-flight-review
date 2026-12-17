@@ -80,8 +80,8 @@ ps_doctest_discover_tests(ps_test_copy_relative_path TEST_PREFIX "copy_relative_
 add_executable(ps_test_trash_file test_trash_file.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/workbench/contrib/files/browser/fileActions.cpp)
 target_include_directories(ps_test_trash_file PRIVATE ${CMAKE_SOURCE_DIR}/src/minimal)
-# fileActions.cpp 的注册面引到编辑器组/主题头（Qt GUI 类型），故一并给 Gui 与 Widgets。
-target_link_libraries(ps_test_trash_file PRIVATE ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core)
+# fileActions.cpp 现在也含 registerFileActions（用到 CommandsRegistry），故补 ps_commands。
+target_link_libraries(ps_test_trash_file PRIVATE ps_test_main ps_commands Qt6::Core)
 set_target_properties(ps_test_trash_file PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_trash_file TEST_PREFIX "trash_file." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
