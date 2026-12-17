@@ -17,6 +17,7 @@
 #include "platform/files/common/files.h"
 #include "platform/files/common/fileService.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
+#include "editor/contrib/clipboard/browser/clipboard.h" // 剪切/复制/粘贴命令 id（基准 home）
 #include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
 #include "workbench/common/editor.h"                                 // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
@@ -446,14 +447,14 @@ void FileActionsContribution::registerEditorCommands()
     //   Undo      → editor.getModel().undo()                                 coreCommands.ts:2107
     //   Redo      → editor.getModel().redo()                                 coreCommands.ts:2122
     //   SelectAll → pushStackElement + CursorMoveCommands.selectAll + setCursorStates  coreCommands.ts:1899
-    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardCutAction"), [](const QVariantMap &) {
+    reg(m_commands->registerCommand(QString::fromLatin1(editor::clipboard::cutCommandId), [](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
             return QVariant();
         editor->trigger(QString(), editor::Handler::Cut, QVariant());
         return QVariant();
     }));
-    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardCopyAction"), [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QString::fromLatin1(editor::clipboard::copyCommandId), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
             return QVariant();
@@ -467,19 +468,20 @@ void FileActionsContribution::registerEditorCommands()
         clipboard->writeText(model->getValueInRange(selection));
         return QVariant();
     }));
-    reg(m_commands->registerCommand(QStringLiteral("editor.action.clipboardPasteAction"), [this](const QVariantMap &) {
-        auto *editor = focusedCodeEditor();
-        if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
-            return QVariant();
-        clipboard::IClipboardService *clipboard = m_clipboard;
-        if (clipboard == nullptr)
-            return QVariant();
-        // 对位 clipboard.ts:326：剪贴板文本经 payload.text 交给编辑器决定插入方式。
-        QVariantMap payload;
-        payload.insert(QStringLiteral("text"), clipboard->readText());
-        editor->trigger(QStringLiteral("keyboard"), editor::Handler::Paste, payload);
-        return QVariant();
-    }));
+    reg(m_commands->registerCommand(QString::fromLatin1(editor::clipboard::pasteCommandId),
+                                    [this](const QVariantMap &) {
+                                        auto *editor = focusedCodeEditor();
+                                        if (editor == nullptr || !editor->hasTextFocus() || !editor->hasModel())
+                                            return QVariant();
+                                        clipboard::IClipboardService *clipboard = m_clipboard;
+                                        if (clipboard == nullptr)
+                                            return QVariant();
+                                        // 对位 clipboard.ts:326：剪贴板文本经 payload.text 交给编辑器决定插入方式。
+                                        QVariantMap payload;
+                                        payload.insert(QStringLiteral("text"), clipboard->readText());
+                                        editor->trigger(QStringLiteral("keyboard"), editor::Handler::Paste, payload);
+                                        return QVariant();
+                                    }));
     reg(m_commands->registerCommand(QString::fromLatin1(editor::SelectAllCommand), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasModel())
@@ -699,12 +701,12 @@ void FileActionsContribution::registerEditorContextMenus()
     add(QStringLiteral("redo"), QStringLiteral("重做"), QStringLiteral("1_undo"), 2, QString());
     // 剪切/复制/粘贴：group '9_cutcopypaste'（clipboard.ts:27），order 1/2/4，
     // Cut/Paste 带 writable 前置（clipboard.ts:63/135），本仓用 editorWritable 键承载。
-    add(QStringLiteral("editor.action.clipboardCutAction"), QStringLiteral("剪切"), QStringLiteral("9_cutcopypaste"), 1,
-        QStringLiteral("editorWritable == true"));
-    add(QStringLiteral("editor.action.clipboardCopyAction"), QStringLiteral("复制"), QStringLiteral("9_cutcopypaste"),
-        2, QString());
-    add(QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("粘贴"), QStringLiteral("9_cutcopypaste"),
-        4, QStringLiteral("editorWritable == true"));
+    add(QString::fromLatin1(editor::clipboard::cutCommandId), QStringLiteral("剪切"),
+        QString::fromLatin1(editor::clipboard::clipboardContextMenuGroup), 1, QStringLiteral("editorWritable == true"));
+    add(QString::fromLatin1(editor::clipboard::copyCommandId), QStringLiteral("复制"),
+        QString::fromLatin1(editor::clipboard::clipboardContextMenuGroup), 2, QString());
+    add(QString::fromLatin1(editor::clipboard::pasteCommandId), QStringLiteral("粘贴"),
+        QString::fromLatin1(editor::clipboard::clipboardContextMenuGroup), 4, QStringLiteral("editorWritable == true"));
     // 全选（editorExtensions.ts:703，group '9_select'）。
     add(QString::fromLatin1(editor::SelectAllCommand), QStringLiteral("全选"), QStringLiteral("9_select"), 1,
         QString());

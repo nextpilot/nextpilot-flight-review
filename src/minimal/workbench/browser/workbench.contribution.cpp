@@ -1,6 +1,7 @@
 #include "workbench/browser/workbench.contribution.h"
 
-#include "editor/browser/editorExtensions.h" // editor::SelectAllCommand
+#include "editor/browser/editorExtensions.h"            // editor::SelectAllCommand
+#include "editor/contrib/clipboard/browser/clipboard.h" // 剪切/复制/粘贴命令 id（基准 home）
 #include "platform/commands/common/commands.h"
 
 #include "platform/actions/common/actions.h"
@@ -281,13 +282,13 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
 
     // 编辑页 · 剪贴板组：剪切/复制/粘贴/全选（对位 clipboard.ts:27 / editorExtensions.ts:703）。
     add(QStringLiteral("edit.cut"), QStringLiteral("剪切"), QStringLiteral("ribbon.group.edit.clipboard"),
-        QStringLiteral("editor.action.clipboardCutAction"), QStringLiteral("scissors"), QStringLiteral("Ctrl+X"), 0,
+        QString::fromLatin1(editor::clipboard::cutCommandId), QStringLiteral("scissors"), QStringLiteral("Ctrl+X"), 0,
         owner);
     add(QStringLiteral("edit.copy"), QStringLiteral("复制"), QStringLiteral("ribbon.group.edit.clipboard"),
-        QStringLiteral("editor.action.clipboardCopyAction"), QStringLiteral("copy"), QStringLiteral("Ctrl+C"), 1,
+        QString::fromLatin1(editor::clipboard::copyCommandId), QStringLiteral("copy"), QStringLiteral("Ctrl+C"), 1,
         owner);
     add(QStringLiteral("edit.paste"), QStringLiteral("粘贴"), QStringLiteral("ribbon.group.edit.clipboard"),
-        QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("paste"), QStringLiteral("Ctrl+V"), 2,
+        QString::fromLatin1(editor::clipboard::pasteCommandId), QStringLiteral("paste"), QStringLiteral("Ctrl+V"), 2,
         owner);
     add(QStringLiteral("edit.selectAll"), QStringLiteral("全选"), QStringLiteral("ribbon.group.edit.clipboard"),
         QString::fromLatin1(editor::SelectAllCommand), QStringLiteral("select-all"), QStringLiteral("Ctrl+A"), 3,
