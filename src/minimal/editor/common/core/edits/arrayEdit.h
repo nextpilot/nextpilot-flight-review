@@ -11,13 +11,19 @@
 namespace nextpilot::plotscope::editor::core {
 
 // 对位 ArrayReplacement<T> 前向声明：基准 ArrayEdit 在 ArrayReplacement 之前定义。
-template <typename T> class ArrayReplacement;
+// clang-format off
+template <typename T>
+class ArrayReplacement;
+// clang-format on
 
 /**
  * 对位 ArrayEdit<T>（arrayEdit.ts:13）：Represents a set of replacements to an array.
  * All these replacements are applied at once.
  */
-template <typename T> class ArrayEdit : public BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>
+// clang-format off
+template <typename T>
+class ArrayEdit : public BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>
+// clang-format on
 {
 public:
     using Base = BaseEdit<ArrayReplacement<T>, ArrayEdit<T>>;
@@ -99,7 +105,10 @@ public:
 };
 
 // 对位 ArrayReplacement<T>（arrayEdit.ts:69）。
-template <typename T> class ArrayReplacement : public BaseReplacement<ArrayReplacement<T>>
+// clang-format off
+template <typename T>
+class ArrayReplacement : public BaseReplacement<ArrayReplacement<T>>
+// clang-format on
 {
 public:
     using Self = ArrayReplacement<T>;

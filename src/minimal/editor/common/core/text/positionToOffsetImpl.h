@@ -25,6 +25,29 @@ class TextReplacement;
 class StringEdit;
 class StringReplacement;
 
+// 对位 positionToOffsetImpl.ts :52 IDeps：打破循环依赖的类型集契约（具名承载）。
+// 基准字段为 typeof 构造器引用；本仓类型直接可见、无需注入（载体差异），以 void* 占位。
+struct IDeps
+{
+    void *StringEditType = nullptr;
+    void *StringReplacementType = nullptr;
+    void *TextReplacementType = nullptr;
+    void *TextEditType = nullptr;
+    void *TextLengthType = nullptr;
+};
+
+// 对位 positionToOffsetImpl.ts :60 Deps：IDeps 的静态持有者。
+class Deps
+{
+public:
+    // 对位 static get deps()：基准未设置时抛错；本仓不注入，返回默认（载体差异）。
+    static const IDeps &deps()
+    {
+        static const IDeps d;
+        return d;
+    }
+};
+
 // 对位 PositionOffsetTransformerBase（positionToOffsetImpl.ts:14）：位置↔偏移变换器基类。
 class PositionOffsetTransformerBase
 {

@@ -25,7 +25,10 @@ template <typename T> class AnnotatedStringEdit;
 template <typename T> class AnnotatedStringReplacement;
 
 // 对位 IEditData<T>（stringEdit.ts:493）：可拼接数据的接口（装饰注解需实现）。
-template <typename T> class IEditData
+// clang-format off
+template <typename T>
+class IEditData
+// clang-format on
 {
 public:
     virtual ~IEditData() = default;

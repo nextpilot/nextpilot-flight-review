@@ -12,9 +12,96 @@
 #include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
 
+#include <QList>
 #include <QString>
 
+#include <algorithm>
+#include <utility>
+#include <memory>
+
 namespace nextpilot::plotscope::editor {
+
+// ===== model.ts 文本/装饰枚举契约（const enum → enum class 一比一）=====
+
+// 对位 model.ts :493 EndOfLineSequence。
+enum class EndOfLineSequence
+{
+    LF = 0,  // :498
+    CRLF = 1 // :502
+};
+// 对位 model.ts :479 DefaultEndOfLine。
+enum class DefaultEndOfLine
+{
+    LF = 1,  // :484
+    CRLF = 2 // :488
+};
+// 对位 model.ts :461 EndOfLinePreference。
+enum class EndOfLinePreference
+{
+    TextDefined = 0, // :466
+    LF = 1,          // :470
+    CRLF = 2         // :474
+};
+// 对位 model.ts :686 TrackedRangeStickiness。
+enum class TrackedRangeStickiness
+{
+    AlwaysGrowsWhenTypingAtEdges = 0, // :689
+    NeverGrowsWhenTypingAtEdges = 1,  // :690
+    GrowsOnlyWhenTypingBefore = 2,    // :691
+    GrowsOnlyWhenTypingAfter = 3,     // :692
+};
+// 对位 model.ts :1466 PositionAffinity。
+enum class PositionAffinity
+{
+    Left = 0,  // :1470
+    Right = 1, // :1474
+};
+// 对位 model.ts :46 GlyphMarginLane。
+enum class GlyphMarginLane
+{
+    Left = 1,   // :48
+    Center = 2, // :49
+    Right = 3,  // :50
+};
+// 对位 model.ts :374 InjectedTextCursorStops。
+enum class InjectedTextCursorStops
+{
+    Both = 0,  // :376
+    Right = 1, // :377
+    Left = 2,  // :378
+    None = 3,  // :379
+};
+// 对位 model.ts :79 MinimapPosition。
+enum class MinimapPosition
+{
+    Inline = 1, // :81
+    Gutter = 2, // :82
+};
+// 对位 model.ts :87 MinimapSectionHeaderStyle。
+enum class MinimapSectionHeaderStyle
+{
+    Normal = 1,     // :89
+    Underlined = 2, // :90
+};
+// 对位 model.ts :325 TextDirection。
+enum class TextDirection
+{
+    LTR = 0, // :327
+    RTL = 1, // :328
+};
+// 对位 model.ts :1512 ModelConstants。
+enum class ModelConstants
+{
+    FIRST_LINE_DETECTION_LENGTH_LIMIT = 1000, // :1514
+};
+// 对位 model.ts :36 OverviewRulerLane。
+enum class OverviewRulerLane
+{
+    Left = 1,   // :38
+    Center = 2, // :39
+    Right = 4,  // :40
+    Full = 7,   // :41
+};
 
 // 对位基准 ITextSnapshot（model.ts:698）：内容快照，read() 返回文本。
 class ITextSnapshot
@@ -154,6 +241,451 @@ public:
         // 越过末尾：钳到末行末列（对位基准 getPositionAt 溢出行为）。
         return core::Position{lineCount, getLineMaxColumn(lineCount)};
     }
+};
+
+// ===== model.ts 数据契约 class（值语义承载）=====
+
+// 对位 model.ts :667 FindMatch。
+class FindMatch
+{
+public:
+    FindMatch(const core::Range &range, const QStringList &matches) : range(range), matches(matches) {}
+    core::Range range;   // 对位 range
+    QStringList matches; // 对位 matches: string[] | null（空表 = null）
+};
+
+// 对位 model.ts :571 TextModelResolvedOptions（模型解析后的缩进/EOL 选项）。
+// 载体差异：bracketPairColorizationOptions（bool enabled + independentColorPool）以内嵌字段承载。
+class TextModelResolvedOptions
+{
+public:
+    struct Src
+    {
+        int tabSize = 4;
+        int indentSize = 4; // -1 表示 'tabSize'
+        bool insertSpaces = true;
+        DefaultEndOfLine defaultEOL = DefaultEndOfLine::LF;
+        bool trimAutoWhitespace = false;
+        bool bracketColorizationEnabled = true;
+        bool independentColorPoolPerBracketType = false;
+    };
+
+    explicit TextModelResolvedOptions(const Src &src)
+        : tabSize(std::max(1, src.tabSize)), indentSize(src.indentSize < 0 ? std::max(1, src.tabSize) : src.indentSize),
+          m_indentSizeIsTabSize(src.indentSize < 0), insertSpaces(src.insertSpaces), defaultEOL(src.defaultEOL),
+          trimAutoWhitespace(src.trimAutoWhitespace), bracketColorizationEnabled(src.bracketColorizationEnabled),
+          independentColorPoolPerBracketType(src.independentColorPoolPerBracketType)
+    {
+    }
+
+    // 对位 get originalIndentSize(): number | 'tabSize'（-1 表示 tabSize）。
+    int originalIndentSize() const { return m_indentSizeIsTabSize ? -1 : indentSize; }
+
+    int tabSize;
+    int indentSize;
+    bool insertSpaces;
+    DefaultEndOfLine defaultEOL;
+    bool trimAutoWhitespace;
+    bool bracketColorizationEnabled;
+    bool independentColorPoolPerBracketType;
+
+private:
+    bool m_indentSizeIsTabSize;
+};
+
+// 前置声明：SearchData/ApplyEditsResult 的依赖契约（详见 I* 接口补齐）。
+class WordCharacterClassifier;
+class IValidEditOperation;
+class IInternalModelContentChange;
+
+// 对位 model.ts :1575 SearchData。
+// 载体差异：RegExp → QString（正则源），wordSeparators → 分类器指针。
+class SearchData
+{
+public:
+    SearchData(const QString &regex, WordCharacterClassifier *wordSeparators, const QString &simpleSearch)
+        : regex(regex), wordSeparators(wordSeparators), simpleSearch(simpleSearch)
+    {
+    }
+    QString regex;                                     // 对位 regex: RegExp → 源串
+    WordCharacterClassifier *wordSeparators = nullptr; // 对位 wordSeparators
+    QString simpleSearch;                              // 对位 simpleSearch（空 = null）
+};
+
+// 对位 model.ts :1608 ApplyEditsResult。
+// 载体差异：IValidEditOperation[]/IInternalModelContentChange[] → 指针列表（具名契约见 model.ts 接口补齐）。
+class ApplyEditsResult
+{
+public:
+    ApplyEditsResult() = default;
+    ApplyEditsResult(QList<IValidEditOperation *> reverseEdits, QList<IInternalModelContentChange *> changes,
+                     const QList<int> &trimAutoWhitespaceLineNumbers)
+        : reverseEdits(std::move(reverseEdits)), changes(std::move(changes)),
+          trimAutoWhitespaceLineNumbers(trimAutoWhitespaceLineNumbers)
+    {
+    }
+    QList<IValidEditOperation *> reverseEdits;    // 对位 reverseEdits（空表 = null）
+    QList<IInternalModelContentChange *> changes; // 对位 changes
+    QList<int> trimAutoWhitespaceLineNumbers;     // 对位 trimAutoWhitespaceLineNumbers（空表 = null）
+};
+
+// ===== model.ts 编辑操作契约（具名 struct，字段对齐基准）=====
+
+// 对位 model.ts :508 ISingleEditOperationIdentifier。
+struct ISingleEditOperationIdentifier
+{
+    int major = 0; // :513
+    int minor = 0; // :517
+};
+
+// 对位 model.ts :522 IIdentifiedSingleEditOperation extends ISingleEditOperation。
+// 载体差异：继承 core::ISingleEditOperation 的 range/text/forceMoveMarkers 由本结构字段承载。
+struct IIdentifiedSingleEditOperation
+{
+    core::Range range;
+    QString text;
+    bool forceMoveMarkers = false;
+    std::optional<ISingleEditOperationIdentifier> identifier; // :527（nullopt = null）
+    bool isAutoWhitespaceEdit = false;                        // :531
+};
+
+// 对位 model.ts IValidEditOperation（Identifier + range/text 的合法编辑）。
+struct IValidEditOperation
+{
+    ISingleEditOperationIdentifier identifier;
+    core::Range range;
+    QString text;
+};
+
+// 对位 model.ts :1519 ValidAnnotatedEditOperation implements IIdentifiedSingleEditOperation。
+class ValidAnnotatedEditOperation
+{
+public:
+    ValidAnnotatedEditOperation(const ISingleEditOperationIdentifier *identifier, const core::Range &range,
+                                const QString &text, bool forceMoveMarkers, bool isAutoWhitespaceEdit, bool isTracked)
+        : identifier(identifier), range(range), text(text), forceMoveMarkers(forceMoveMarkers),
+          isAutoWhitespaceEdit(isAutoWhitespaceEdit), isTracked(isTracked)
+    {
+    }
+    const ISingleEditOperationIdentifier *identifier = nullptr;
+    core::Range range;
+    QString text;
+    bool forceMoveMarkers = false;
+    bool isAutoWhitespaceEdit = false;
+    bool isTracked = false; // 对位 _isTracked
+};
+
+// 对位 model.ts :1621 IInternalModelContentChange extends IModelContentChange。
+struct IInternalModelContentChange
+{
+    core::Range range;        // 对位 range
+    core::Range rangeOffsets; // 对位 rangeOffsets
+    QString text;             // 对位 text
+    int forceMoveMarkers = 0; // 对位 forceMoveMarkers
+};
+
+// 前置声明（装饰选项依赖）。
+struct ITextBuffer;
+
+// 对位 model.ts :95 IDecorationOptions。
+struct IDecorationOptions
+{
+    QString color;     // 对位 color: string | ThemeColor（QString 承载）
+    QString darkColor; // 对位 darkColor?（空 = 未设置）
+};
+
+// 对位 model.ts :105 IModelDecorationGlyphMarginOptions。
+struct IModelDecorationGlyphMarginOptions
+{
+    GlyphMarginLane position = GlyphMarginLane::Left;
+    bool persistLane = false;
+};
+
+// 对位 model.ts :121 IModelDecorationOverviewRulerOptions extends IDecorationOptions。
+struct IModelDecorationOverviewRulerOptions : IDecorationOptions
+{
+    OverviewRulerLane position = OverviewRulerLane::Full;
+};
+
+// 对位 model.ts :130 IModelDecorationMinimapOptions extends IDecorationOptions。
+struct IModelDecorationMinimapOptions : IDecorationOptions
+{
+    MinimapPosition position = MinimapPosition::Inline;
+    MinimapSectionHeaderStyle sectionHeaderStyle = MinimapSectionHeaderStyle::Normal;
+    QString sectionHeaderText;
+};
+
+// 对位 model.ts :330 InjectedTextOptions。
+struct InjectedTextOptions
+{
+    QString content;
+    QString inlineClassName;
+    bool inlineClassNameAffectsLetterSpacing = false;
+    double widthInEm = 0.0;
+    InjectedTextCursorStops cursorStops = InjectedTextCursorStops::Both;
+};
+
+// 对位 model.ts :145 IModelDecorationOptions：模型装饰选项（核心字段子集）。
+struct IModelDecorationOptions
+{
+    QString description;
+    TrackedRangeStickiness stickiness = TrackedRangeStickiness::AlwaysGrowsWhenTypingAtEdges;
+    QString className;
+    std::optional<IModelDecorationOverviewRulerOptions> overviewRuler;
+    std::optional<IModelDecorationMinimapOptions> minimap;
+    std::optional<IModelDecorationGlyphMarginOptions> glyphMargin;
+    std::optional<InjectedTextOptions> injectedText;
+    bool isWholeLine = false;
+};
+
+// 对位 model.ts IGlyphMarginLanesModel。
+struct IGlyphMarginLanesModel
+{
+    int requiredLanes = 0;
+};
+
+// 对位 model.ts IModelDecoration：一条模型装饰。
+struct IModelDecoration
+{
+    QString id;
+    QString ownerId;
+    core::Range range;
+    const IModelDecorationOptions *options = nullptr;
+};
+
+// 对位 model.ts IModelDeltaDecoration：新装饰描述。
+struct IModelDeltaDecoration
+{
+    core::Range range;
+    IModelDecorationOptions options;
+};
+
+// 对位 model.ts IModelDecorationsChangeAccessor：装饰批量变更访问器。
+class IModelDecorationsChangeAccessor
+{
+public:
+    virtual ~IModelDecorationsChangeAccessor() = default;
+    virtual QString addDecoration(const IModelDeltaDecoration &decoration)
+    {
+        Q_UNUSED(decoration);
+        return {};
+    }
+    virtual void removeDecoration(const QString &id) { Q_UNUSED(id); }
+    virtual void changeDecoration(const QString &id, const IModelDeltaDecoration &decoration)
+    {
+        Q_UNUSED(id);
+        Q_UNUSED(decoration);
+    }
+    virtual void deltaDecorations(const QStringList &remove, const QList<IModelDeltaDecoration> &add)
+    {
+        Q_UNUSED(remove);
+        Q_UNUSED(add);
+    }
+};
+
+// 对位 model.ts ICursorStateComputer。
+class ICursorStateComputer
+{
+public:
+    virtual ~ICursorStateComputer() = default;
+    // 对位 (invertedTextEdit: IIdentifiedSingleEditOperation[], editCount: number) => IIdentifiedSingleEditOperation[] | null。
+    virtual QList<IIdentifiedSingleEditOperation> compute(const QList<IIdentifiedSingleEditOperation> &invertedEdits,
+                                                          int editCount)
+    {
+        Q_UNUSED(invertedEdits);
+        Q_UNUSED(editCount);
+        return {};
+    }
+};
+
+// 对位 model.ts IAttachedView：模型附加视图（setVisibleLines 面）。
+class IAttachedView
+{
+public:
+    virtual ~IAttachedView() = default;
+    virtual void setVisibleLines(const QList<core::Range> &visibleLines, bool stabilized)
+    {
+        Q_UNUSED(visibleLines);
+        Q_UNUSED(stabilized);
+    }
+};
+
+// 对位 model.ts ITextModelUpdateOptions / ITextModelCreationOptions（模型选项）。
+struct ITextModelUpdateOptions
+{
+    std::optional<int> tabSize;
+    std::optional<int> indentSize;
+    std::optional<bool> insertSpaces;
+    std::optional<bool> trimAutoWhitespace;
+};
+struct ITextModelCreationOptions : ITextModelUpdateOptions
+{
+    DefaultEndOfLine defaultEOL = DefaultEndOfLine::LF;
+};
+
+// 对位 model.ts BracketPairColorizationOptions（装饰色池选项）。
+struct BracketPairColorizationOptions
+{
+    bool enabled = true;
+    bool independentColorPoolPerBracketType = false;
+};
+
+// ===== model.ts 文本缓冲区契约 =====
+
+// 前置声明（缓冲区接口互引）。
+class ITextBuffer;
+class ITextBufferFactory;
+
+// 对位 model.ts :1532 IReadonlyTextBuffer（只读文本缓冲契约，核心方法面）。
+// 载体差异：Event<void> → 无事件面（回调由实现层提供），RegExp/Position/Range 用本仓类型。
+class IReadonlyTextBuffer
+{
+public:
+    virtual ~IReadonlyTextBuffer() = default;
+    virtual bool equals(const ITextBuffer *other) const
+    {
+        Q_UNUSED(other);
+        return false;
+    }
+    virtual bool mightContainRTL() const { return false; }
+    virtual bool mightContainUnusualLineTerminators() const { return false; }
+    virtual void resetMightContainUnusualLineTerminators() {}
+    virtual bool mightContainNonBasicASCII() const { return false; }
+    virtual QString getBOM() const { return {}; }
+    virtual QString getEOL() const { return QStringLiteral("\n"); }
+    virtual int getOffsetAt(int lineNumber, int column) const
+    {
+        Q_UNUSED(lineNumber);
+        Q_UNUSED(column);
+        return 0;
+    }
+    virtual core::Position getPositionAt(int offset) const
+    {
+        Q_UNUSED(offset);
+        return core::Position{1, 1};
+    }
+    virtual core::Range getRangeAt(int offset, int length) const
+    {
+        Q_UNUSED(offset);
+        Q_UNUSED(length);
+        return {};
+    }
+    virtual QString getValueInRange(const core::Range &range, EndOfLinePreference eol) const
+    {
+        Q_UNUSED(range);
+        Q_UNUSED(eol);
+        return {};
+    }
+    virtual std::unique_ptr<ITextSnapshot> createSnapshot(bool preserveBOM) const
+    {
+        Q_UNUSED(preserveBOM);
+        return nullptr;
+    }
+    virtual int getValueLengthInRange(const core::Range &range, EndOfLinePreference eol) const
+    {
+        Q_UNUSED(range);
+        Q_UNUSED(eol);
+        return 0;
+    }
+    virtual int getCharacterCountInRange(const core::Range &range, EndOfLinePreference eol) const
+    {
+        Q_UNUSED(range);
+        Q_UNUSED(eol);
+        return 0;
+    }
+    virtual int getLength() const { return 0; }
+    virtual int getLineCount() const { return 0; }
+    virtual QStringList getLinesContent() const { return {}; }
+    virtual QString getLineContent(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return {};
+    }
+    virtual int getLineLength(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return 0;
+    }
+    virtual int getLineMinColumn(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return 1;
+    }
+    virtual int getLineMaxColumn(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return 1;
+    }
+    virtual int getLineFirstNonWhitespaceColumn(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return 1;
+    }
+    virtual int getLineLastNonWhitespaceColumn(int lineNumber) const
+    {
+        Q_UNUSED(lineNumber);
+        return 1;
+    }
+    virtual QList<FindMatch> findMatchesLineByLine(const core::Range &searchRange, const SearchData &searchData,
+                                                   bool captureMatches, int limitResultCount) const
+    {
+        Q_UNUSED(searchRange);
+        Q_UNUSED(searchData);
+        Q_UNUSED(captureMatches);
+        Q_UNUSED(limitResultCount);
+        return {};
+    }
+    virtual QString getNearestChunk(int offset) const
+    {
+        Q_UNUSED(offset);
+        return {};
+    }
+};
+
+// 对位 model.ts :1600 ITextBuffer extends IReadonlyTextBuffer, IDisposable。
+class ITextBuffer : public IReadonlyTextBuffer, public base::IDisposable
+{
+public:
+    virtual void setEOL(const QString &newEOL) { Q_UNUSED(newEOL); }
+    virtual ApplyEditsResult applyEdits(const QList<ValidAnnotatedEditOperation *> &rawOperations,
+                                        bool recordTrimAutoWhitespace, bool computeUndoEdits)
+    {
+        Q_UNUSED(rawOperations);
+        Q_UNUSED(recordTrimAutoWhitespace);
+        Q_UNUSED(computeUndoEdits);
+        return {};
+    }
+};
+
+// 对位 model.ts :1504 ITextBufferFactory。
+class ITextBufferFactory
+{
+public:
+    virtual ~ITextBufferFactory() = default;
+    struct Created
+    {
+        ITextBuffer *textBuffer = nullptr;
+        base::IDisposable *disposable = nullptr;
+    };
+    virtual Created create(DefaultEndOfLine defaultEOL) const
+    {
+        Q_UNUSED(defaultEOL);
+        return {};
+    }
+    virtual QString getFirstLineText(int lengthLimit) const
+    {
+        Q_UNUSED(lengthLimit);
+        return {};
+    }
+};
+
+// 对位 model.ts :1496 ITextBufferBuilder。
+class ITextBufferBuilder
+{
+public:
+    virtual ~ITextBufferBuilder() = default;
+    virtual void acceptChunk(const QString &chunk) { Q_UNUSED(chunk); }
+    virtual ITextBufferFactory *finish() { return nullptr; }
 };
 
 } // namespace nextpilot::plotscope::editor
