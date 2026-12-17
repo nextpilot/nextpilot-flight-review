@@ -129,9 +129,9 @@ TEST_SUITE("policy")
         service.updatePolicyDefinitions({{"declared", booleanDefinition()}});
 
         REQUIRE(service.getPolicyValue("declared").has_value());
-        CHECK(std::get<bool>(*service.getPolicyValue("declared")));
+        CHECK(service.getPolicyValue("declared") == PolicyValue{true});
         CHECK_FALSE(service.getPolicyValue("undeclared").has_value());
-        CHECK(service.getPolicyValueSource("declared").value() == PolicyValueSource::Device);
+        CHECK(service.getPolicyValueSource("declared") == PolicyValueSource::Device);
     }
 
     TEST_CASE("FilePolicyService：文件变化只广播差异键")
@@ -152,7 +152,7 @@ TEST_SUITE("policy")
 
         REQUIRE(events.size() == 1);
         CHECK(events.front() == std::vector<base::PolicyName>{"a"});
-        CHECK_FALSE(std::get<bool>(*service.getPolicyValue("a")));
+        CHECK(service.getPolicyValue("a") != PolicyValue{true});
 
         // 内容未变时不发事件
         fileService.fireChange(resource);
@@ -211,8 +211,8 @@ TEST_SUITE("policy")
 
         // 同名键以后声明的源取值优先
         REQUIRE(service.getPolicyValue("a").has_value());
-        CHECK_FALSE(std::get<bool>(*service.getPolicyValue("a")));
+        CHECK(service.getPolicyValue("a") != PolicyValue{true});
         REQUIRE(service.getPolicyValue("b").has_value());
-        CHECK(std::get<bool>(*service.getPolicyValue("b")));
+        CHECK(service.getPolicyValue("b") == PolicyValue{true});
     }
 }
