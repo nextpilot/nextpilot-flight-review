@@ -89,6 +89,9 @@ add_library(ps_workbench_browser OBJECT
     # VSCode editorGroupWatermark.ts：空组水印（字标 + 快捷键条目）。
     parts/editor/editorGroupWatermark.cpp
     parts/editor/editorGroupWatermark.h
+    # --- editorCommands（对位 browser/parts/editor/editorCommands.ts）：编辑器组命令 ---
+    parts/editor/editorCommands.cpp
+    parts/editor/editorCommands.h
     # VSCode editorStatus.ts：编辑器活动状态栏项（selection/indent/encoding/EOL/mode/info）。
     parts/editor/editorStatus.cpp
     parts/editor/editorStatus.h
@@ -153,6 +156,14 @@ add_library(ps_workbench_browser OBJECT
     # --- fileActions.cpp（对位 fileActions.ts）：paste 增量命名 / 相对路径 / 拖拽目标 / 回收站 ---
     ../contrib/files/browser/fileActions.cpp
     ../contrib/files/browser/fileActions.h
+    # --- fileConstants.h（对位 fileConstants.ts）：命令 id 常量（openToSide / openWith）---
+    ../contrib/files/browser/fileConstants.h
+    # --- fileCommands（对位 fileCommands.ts）：openAndPassFocus ---
+    ../contrib/files/browser/fileCommands.cpp
+    ../contrib/files/browser/fileCommands.h
+    # --- views/explorerView（对位 views/explorerView.ts）：视图标题条命令 ---
+    ../contrib/files/browser/views/explorerView.cpp
+    ../contrib/files/browser/views/explorerView.h
     # --- E2/E2-R1：files.contribution.h 默认排除表（决策纯函数）---
     ../contrib/files/browser/files.contribution.h
     # C10 骨架：search / debug 服务契约（后续 lua 编辑器对接，注释标明当前范围）。
