@@ -20,8 +20,10 @@
 
 #include "base/common/buffer.h"
 #include "base/common/performance.h"
+#include "base/common/platform.h"
 #include "base/common/uri.h"
 #include "base/parts/sandbox/common/sandboxTypes.h"
+#include "platform/configuration/common/configuration.h"
 #include "platform/environment/common/argv.h"
 #include "platform/files/common/files.h"
 #include "platform/log/common/logService.h"
@@ -30,10 +32,13 @@
 #include "platform/userDataProfile/common/userDataProfile.h"
 #include "platform/workspace/common/workspace.h"
 
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QMap>
 #include <QString>
 #include <QVariant>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -542,142 +547,255 @@ inline bool isFolderToOpen(const IWindowOpenable &uriToOpen)
 }
 inline bool isFileToOpen(const IWindowOpenable &uriToOpen) { return std::holds_alternative<IFileToOpen>(uriToOpen); }
 
-// hasNativeContextMenu / hasNativeMenu / getMenuBarVisibility / hasCustomTitlebar /
-// hasNativeTitlebar / getTitleBarStyle / getWindowControlsStyle /
-// useWindowControlsOverlay / useNativeFullScreen 依赖 IConfigurationService 与
-// 平台全局（isWeb/isMacintosh/isNative）。以 void* 承载配置服务，按基准逻辑复刻。
+// window.ts:306-501 的 9 个配置查询函数：签名逐一按基准（`configurationService` 取
+// `IConfigurationService`，可选 `titleBarStyle`）；基准读的全局 `isWeb`/`isMacintosh`/`isNative`
+// 来自本仓 `foundation::platform`，不再作为入参。
+// 基准 `configurationService.getValue<IWindowSettings | undefined>('window')` 落
+// `getValue(QStringLiteral("window"))` 后按字段读 `QJsonObject`（保留 `=== true` / `=== false` /
+// `typeof !== 'boolean'` 三处存在性判定语义）。
 
-inline bool hasNativeContextMenu(void *configurationService, const IWindowSettings *windowConfig,
-                                 std::optional<TitlebarStyle> titleBarStyle, MenuStyleConfiguration menuStyle,
-                                 bool isWeb, bool isMacintosh, bool hasNativeTitle)
+inline bool hasNativeContextMenu(workbench::IConfigurationService &configurationService,
+                                 std::optional<TitlebarStyle> titleBarStyle = std::nullopt);
+inline bool hasNativeMenu(workbench::IConfigurationService &configurationService,
+                          std::optional<TitlebarStyle> titleBarStyle = std::nullopt);
+inline MenuBarVisibility getMenuBarVisibility(workbench::IConfigurationService &configurationService);
+inline bool hasCustomTitlebar(workbench::IConfigurationService &configurationService,
+                              std::optional<TitlebarStyle> titleBarStyle = std::nullopt);
+inline bool hasNativeTitlebar(workbench::IConfigurationService &configurationService,
+                              std::optional<TitlebarStyle> titleBarStyle = std::nullopt);
+inline TitlebarStyle getTitleBarStyle(workbench::IConfigurationService &configurationService);
+inline WindowControlsStyle getWindowControlsStyle(workbench::IConfigurationService &configurationService);
+inline std::optional<IPoint> getMacOSWindowControlsPosition(double height, const QString &osVersion,
+                                                            std::optional<double> horizontalInset = std::nullopt);
+inline bool useWindowControlsOverlay(workbench::IConfigurationService &configurationService);
+inline bool useNativeFullScreen(workbench::IConfigurationService &configurationService);
+
+// window.ts:306 `export function hasNativeContextMenu(configurationService, titleBarStyle?): boolean`
+inline bool hasNativeContextMenu(workbench::IConfigurationService &configurationService,
+                                 std::optional<TitlebarStyle> titleBarStyle)
 {
-    if (isWeb)
-        return false;
-    if (menuStyle == MenuStyleConfiguration::NATIVE)
+    if (foundation::platform::isWeb)
     {
-        if (!isMacintosh && !hasNativeTitle)
+        return false;
+    }
+
+    const bool nativeTitle = hasNativeTitlebar(configurationService, titleBarStyle);
+    const QJsonValue windowConfigurations = configurationService.getValue(QStringLiteral("window"));
+    const QString menuStyle = windowConfigurations.toObject().value(QStringLiteral("menuStyle")).toString();
+
+    if (menuStyle == QStringLiteral("native"))
+    {
+        // Do not support native menu with custom title bar
+        if (!foundation::platform::isMacintosh && !nativeTitle)
+        {
             return false;
+        }
         return true;
     }
-    if (menuStyle == MenuStyleConfiguration::CUSTOM)
+
+    if (menuStyle == QStringLiteral("custom"))
+    {
         return false;
-    (void)configurationService;
-    (void)windowConfig;
-    (void)titleBarStyle;
-    return hasNativeTitle; // 默认继承标题栏样式
+    }
+
+    return nativeTitle; // Default to inherit from title bar style
 }
 
-inline bool hasNativeMenu(void *configurationService, const IWindowSettings *windowConfig,
-                          std::optional<TitlebarStyle> titleBarStyle, MenuStyleConfiguration menuStyle, bool isWeb,
-                          bool isMacintosh, bool hasNativeTitle)
+// window.ts:329 `export function hasNativeMenu(configurationService, titleBarStyle?): boolean`
+inline bool hasNativeMenu(workbench::IConfigurationService &configurationService,
+                          std::optional<TitlebarStyle> titleBarStyle)
 {
-    if (isWeb)
+    if (foundation::platform::isWeb)
+    {
         return false;
-    if (isMacintosh)
+    }
+
+    if (foundation::platform::isMacintosh)
+    {
         return true;
-    return hasNativeContextMenu(configurationService, windowConfig, titleBarStyle, menuStyle, isWeb, isMacintosh,
-                                hasNativeTitle);
+    }
+
+    return hasNativeContextMenu(configurationService, titleBarStyle);
 }
 
-inline MenuBarVisibility getMenuBarVisibility(const IWindowSettings *windowConfig, bool isMacintosh, bool isNative,
-                                              bool hasNativeMenuValue)
+// window.ts:343 `export function getMenuBarVisibility(configurationService): MenuBarVisibility`
+inline MenuBarVisibility getMenuBarVisibility(workbench::IConfigurationService &configurationService)
 {
-    const QString v = windowConfig ? windowConfig->menuBarVisibility : QString();
-    if (v == QStringLiteral("default") || (v == QStringLiteral("compact") && hasNativeMenuValue) ||
-        (isMacintosh && isNative))
+    const QString menuBarVisibility =
+        configurationService.getValue(QStringLiteral("window.menuBarVisibility")).toString();
+
+    if (menuBarVisibility == QStringLiteral("default") ||
+        (menuBarVisibility == QStringLiteral("compact") && hasNativeMenu(configurationService)) ||
+        (foundation::platform::isMacintosh && foundation::platform::isNative))
+    {
         return MenuBarVisibility::Classic;
-    if (v == QStringLiteral("visible"))
+    }
+
+    // 承载：基准原样返回配置值；枚举承载下未列出的取值落 Classic（与默认分支同义）。
+    if (menuBarVisibility == QStringLiteral("visible"))
+    {
         return MenuBarVisibility::Visible;
-    if (v == QStringLiteral("toggle"))
+    }
+    if (menuBarVisibility == QStringLiteral("toggle"))
+    {
         return MenuBarVisibility::Toggle;
-    if (v == QStringLiteral("hidden"))
+    }
+    if (menuBarVisibility == QStringLiteral("hidden"))
+    {
         return MenuBarVisibility::Hidden;
-    if (v == QStringLiteral("compact"))
+    }
+    if (menuBarVisibility == QStringLiteral("compact"))
+    {
         return MenuBarVisibility::Compact;
+    }
     return MenuBarVisibility::Classic;
 }
 
-inline bool hasCustomTitlebar()
+// window.ts:408 `export function hasCustomTitlebar(configurationService, titleBarStyle?): boolean`
+inline bool hasCustomTitlebar(workbench::IConfigurationService &configurationService,
+                              std::optional<TitlebarStyle> titleBarStyle)
 {
-    return true; // window.ts:408 基准直接返回 true
+    // Returns if it possible to have a custom title bar in the curren session
+    // Does not imply that the title bar is visible
+    (void)configurationService;
+    (void)titleBarStyle;
+    return true;
 }
 
-inline TitlebarStyle getTitleBarStyle(const IWindowSettings *windowConfig, bool isWeb, bool isMacintosh)
+// window.ts:414 `export function hasNativeTitlebar(configurationService, titleBarStyle?): boolean`
+inline bool hasNativeTitlebar(workbench::IConfigurationService &configurationService,
+                              std::optional<TitlebarStyle> titleBarStyle)
 {
-    if (isWeb)
+    if (!titleBarStyle)
+    {
+        titleBarStyle = getTitleBarStyle(configurationService);
+    }
+
+    return titleBarStyle == TitlebarStyle::NATIVE;
+}
+
+// window.ts:422 `export function getTitleBarStyle(configurationService): TitlebarStyle`
+inline TitlebarStyle getTitleBarStyle(workbench::IConfigurationService &configurationService)
+{
+    if (foundation::platform::isWeb)
+    {
         return TitlebarStyle::CUSTOM;
-    if (windowConfig)
+    }
+
+    const QJsonValue configurationValue = configurationService.getValue(QStringLiteral("window"));
+    const QJsonObject configuration = configurationValue.toObject();
+    if (configurationValue.isObject())
     {
-        const bool useNativeTabs = isMacintosh && windowConfig->nativeTabs;
+        const bool useNativeTabs =
+            foundation::platform::isMacintosh && configuration.value(QStringLiteral("nativeTabs")).toBool();
         if (useNativeTabs)
-            return TitlebarStyle::NATIVE;
-        const bool useSimpleFullScreen = isMacintosh && !windowConfig->nativeFullScreen;
+        {
+            return TitlebarStyle::NATIVE; // native tabs on macOS do not work with custom title style
+        }
+
+        const QJsonValue nativeFullScreen = configuration.value(QStringLiteral("nativeFullScreen"));
+        const bool useSimpleFullScreen =
+            foundation::platform::isMacintosh && nativeFullScreen.isBool() && !nativeFullScreen.toBool();
         if (useSimpleFullScreen)
+        {
+            return TitlebarStyle::NATIVE; // simple fullscreen does not work well with custom title style
+        }
+
+        const QString style = configuration.value(QStringLiteral("titleBarStyle")).toString();
+        if (style == QStringLiteral("native"))
+        {
             return TitlebarStyle::NATIVE;
-        if (windowConfig->titleBarStyle == QStringLiteral("native"))
-            return TitlebarStyle::NATIVE;
-        if (windowConfig->titleBarStyle == QStringLiteral("custom"))
+        }
+        if (style == QStringLiteral("custom"))
+        {
             return TitlebarStyle::CUSTOM;
+        }
     }
-    return TitlebarStyle::CUSTOM; // 默认 custom
+
+    return TitlebarStyle::CUSTOM; // default to custom on all OS
 }
 
-inline bool hasNativeTitlebar(std::optional<TitlebarStyle> titleBarStyle)
+// window.ts:448 `export function getWindowControlsStyle(configurationService): WindowControlsStyle`
+inline WindowControlsStyle getWindowControlsStyle(workbench::IConfigurationService &configurationService)
 {
-    return titleBarStyle && *titleBarStyle == TitlebarStyle::NATIVE;
-}
-
-inline WindowControlsStyle getWindowControlsStyle(const IWindowSettings *windowConfig, bool isWeb, bool isMacintosh,
-                                                  TitlebarStyle titleBarStyle)
-{
-    if (isWeb || isMacintosh || titleBarStyle == TitlebarStyle::NATIVE)
-        return WindowControlsStyle::NATIVE;
-    if (windowConfig)
+    if (foundation::platform::isWeb || foundation::platform::isMacintosh ||
+        getTitleBarStyle(configurationService) == TitlebarStyle::NATIVE)
     {
-        if (windowConfig->controlsStyle == QStringLiteral("custom"))
-            return WindowControlsStyle::CUSTOM;
-        if (windowConfig->controlsStyle == QStringLiteral("hidden"))
-            return WindowControlsStyle::HIDDEN;
+        return WindowControlsStyle::NATIVE; // only supported on Windows/Linux desktop with custom titlebar
     }
-    return WindowControlsStyle::NATIVE;
+
+    const QJsonValue configurationValue = configurationService.getValue(QStringLiteral("window"));
+    const QString style = configurationValue.toObject().value(QStringLiteral("controlsStyle")).toString();
+    if (style == QStringLiteral("custom"))
+    {
+        return WindowControlsStyle::CUSTOM;
+    }
+    if (style == QStringLiteral("hidden"))
+    {
+        return WindowControlsStyle::HIDDEN;
+    }
+
+    return WindowControlsStyle::NATIVE; // default to native on all OS
 }
 
-inline std::optional<IPoint> getMacOSWindowControlsPosition(double height, bool isTahoeOrNewer,
+// window.ts:465 `export function getMacOSWindowControlsPosition(height, osVersion, horizontalInset?): IPoint | null`
+inline std::optional<IPoint> getMacOSWindowControlsPosition(double height, const QString &osVersion,
                                                             std::optional<double> horizontalInset)
 {
-    const double buttonHeight = isTahoeOrNewer ? 14 : 16;
-    const double offset = static_cast<double>(static_cast<int>((height - buttonHeight) / 2));
-    if (offset == 0 && !horizontalInset)
+    const double buttonHeight = foundation::platform::isTahoeOrNewer(osVersion) ? 14 : 16;
+    const double offset = std::floor((height - buttonHeight) / 2);
+    if (offset == 0 && !horizontalInset.has_value())
+    {
         return std::nullopt;
+    }
     IPoint point;
     point.x = horizontalInset.value_or(offset + 1);
     point.y = offset;
     return point;
 }
 
-inline bool useWindowControlsOverlay(const IWindowSettings *windowConfig, bool isWeb, bool isMacintosh,
-                                     bool hasNativeTitlebarValue)
+// window.ts:471 `export function useWindowControlsOverlay(configurationService): boolean`
+inline bool useWindowControlsOverlay(workbench::IConfigurationService &configurationService)
 {
-    if (isWeb)
-        return false;
-    if (hasNativeTitlebarValue)
-        return false;
-    if (!isMacintosh && windowConfig)
+    if (foundation::platform::isWeb)
     {
-        const QString style = windowConfig->controlsStyle;
-        if (style == QStringLiteral("custom") || style == QStringLiteral("hidden"))
-            return false;
+        return false; // only supported on desktop instances
     }
-    return true;
+
+    if (hasNativeTitlebar(configurationService))
+    {
+        return false; // only supported when title bar is custom
+    }
+
+    if (!foundation::platform::isMacintosh)
+    {
+        const WindowControlsStyle setting = getWindowControlsStyle(configurationService);
+        if (setting == WindowControlsStyle::CUSTOM || setting == WindowControlsStyle::HIDDEN)
+        {
+            return false; // explicitly disabled by choice
+        }
+    }
+
+    return true; // default
 }
 
-inline bool useNativeFullScreen(const IWindowSettings *windowConfig)
+// window.ts:490 `export function useNativeFullScreen(configurationService): boolean`
+inline bool useNativeFullScreen(workbench::IConfigurationService &configurationService)
 {
-    if (!windowConfig || windowConfig->nativeFullScreen)
-        return true; // 默认 true
-    if (windowConfig->nativeTabs)
+    const QJsonValue windowConfigValue = configurationService.getValue(QStringLiteral("window"));
+    const QJsonObject windowConfig = windowConfigValue.toObject();
+    const QJsonValue nativeFullScreen = windowConfig.value(QStringLiteral("nativeFullScreen"));
+    if (!windowConfigValue.isObject() || !nativeFullScreen.isBool())
+    {
+        return true; // default
+    }
+
+    if (windowConfig.value(QStringLiteral("nativeTabs")).toBool())
+    {
         return true;
-    return false;
+    }
+
+    return nativeFullScreen.toBool(); // `nativeFullScreen !== false`
 }
 
 inline double zoomLevelToZoomFactor(double zoomLevel = 0)
