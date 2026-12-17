@@ -21,8 +21,21 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 CursorState（cursorUndo.ts:16）：一次光标状态快照（selections + equals）。
+// 与 cursorCommon.ts 的同名 CursorState 语义不同（此处仅撤销栈用），按基准分别承载，
+// 以子 namespace 规避 C++ 同名冲突（口径：重名换 namespace）。
+namespace cursorundo {
+struct CursorState
+{
+    explicit CursorState(core::Selection selection) : selection(std::move(selection)) {}
+    // 对位 equals（:25）。
+    bool equals(const CursorState &other) const { return core::Selection::selectionsEqual(selection, other.selection); }
+    core::Selection selection;
+};
+} // namespace cursorundo
+
 // 对位 StackElement（cursorUndo.ts:38）。
-struct CursorStackElement
+struct StackElement
 {
     core::Selection selection; // 单区间承载（头注 1）
     int firstLineVisible = 1;  // scrollTop 承载（1 基首可见行）
@@ -43,18 +56,36 @@ public:
     void cursorRedo();                 // 对位 :133
 
     // 测试/宿主观察面
-    const QList<CursorStackElement> &undoStack() const { return m_undoStack; }
-    const QList<CursorStackElement> &redoStack() const { return m_redoStack; }
+    const QList<StackElement> &undoStack() const { return m_undoStack; }
+    const QList<StackElement> &redoStack() const { return m_redoStack; }
 
 private:
-    void applyState(const CursorStackElement &state); // 对位 :117
+    void applyState(const StackElement &state); // 对位 :117
 
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
-    QList<CursorStackElement> m_undoStack;
-    QList<CursorStackElement> m_redoStack;
+    QList<StackElement> m_undoStack;
+    QList<StackElement> m_redoStack;
     bool m_isCursorUndoRedo = false; // 对位 :55
-    CursorStackElement m_prevState;  // 载体差异：updateUi 不带旧状态，缓存上次状态
+    StackElement m_prevState;        // 载体差异：updateUi 不带旧状态，缓存上次状态
     bool m_hasPrevState = false;
+};
+
+// 对位 CursorUndo extends EditorAction（cursorUndo.ts:128）：光标撤销动作（'cursorUndo'）。
+class CursorUndo : public EditorAction
+{
+public:
+    CursorUndo();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 CursorRedo extends EditorAction（cursorUndo.ts:147）：光标重做动作（'cursorRedo'）。
+class CursorRedo : public EditorAction
+{
+public:
+    CursorRedo();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
 };
 
 } // namespace nextpilot::plotscope::editor

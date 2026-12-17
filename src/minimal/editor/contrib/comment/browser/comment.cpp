@@ -71,7 +71,7 @@ public:
         : EditorAction({id, label}), m_type(type)
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    static QVariant exec(ScintillaEditorWidget *editor, CommentType type)
     {
         const CommentTokens tokens = languageCommentTokens(editor->languageId());
         if (tokens.lineCommentTokens.isEmpty())
@@ -92,8 +92,8 @@ public:
         editor->send(SCI_BEGINUNDOACTION);
         // 预判：行注释 Toggle 语义 = 全部已注释则移除，否则添加（基准 :91-100 的
         // shouldRemoveComments 判定）。
-        bool allCommented = m_type == CommentType::Toggle;
-        if (m_type == CommentType::Toggle)
+        bool allCommented = type == CommentType::Toggle;
+        if (type == CommentType::Toggle)
         {
             for (int line = startLine1; line <= endLine1; ++line)
             {
@@ -111,7 +111,7 @@ public:
             const int pos = firstNonWhitespacePos(editor, line);
             const QByteArray text = scintillaEdit::rangeText(editor, pos, pos + token.size());
             const bool has = QString::fromUtf8(text) == token;
-            if (m_type == CommentType::Add || (m_type == CommentType::Toggle && !allCommented))
+            if (type == CommentType::Add || (type == CommentType::Toggle && !allCommented))
             {
                 if (!has)
                 {
@@ -119,7 +119,7 @@ public:
                     scintillaEdit::replaceRange(editor, pos, pos, token.toUtf8() + QByteArray(" "));
                 }
             }
-            else if (m_type == CommentType::Remove || (m_type == CommentType::Toggle && allCommented))
+            else if (type == CommentType::Remove || (type == CommentType::Toggle && allCommented))
             {
                 if (has)
                 {
@@ -135,6 +135,11 @@ public:
         }
         editor->send(SCI_ENDUNDOACTION);
         return QVariant();
+    }
+
+    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    {
+        return exec(editor, m_type);
     }
 
 private:
@@ -210,5 +215,50 @@ struct CommentRegistrar
 const CommentRegistrar s_commentRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
+
+// ---- comment.ts 三个具名 Action + 公共执行入口 ----
+
+QVariant runLineComment(scintillaeditor::ScintillaEditorWidget *editor, int type)
+{
+    // 映射 h 的 int type（0/1/2）→ 实现内部 CommentType。
+    CommentType ct = CommentType::Toggle;
+    switch (type)
+    {
+        case 1: ct = CommentType::Add; break;
+        case 2: ct = CommentType::Remove; break;
+        case 0: ct = CommentType::Toggle; break;
+    }
+    return CommentLineAction::exec(editor, ct);
+}
+
+ToggleCommentLineAction::ToggleCommentLineAction()
+    : EditorAction({QStringLiteral("editor.action.commentLine"), QStringLiteral("Toggle Line Comment")})
+{
+}
+QVariant ToggleCommentLineAction::run(const instantiation::ServicesAccessor &,
+                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &)
+{
+    return runLineComment(editor, 0);
+}
+
+AddLineCommentAction::AddLineCommentAction()
+    : EditorAction({QStringLiteral("editor.action.addCommentLine"), QStringLiteral("Add Line Comment")})
+{
+}
+QVariant AddLineCommentAction::run(const instantiation::ServicesAccessor &,
+                                   scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &)
+{
+    return runLineComment(editor, 1);
+}
+
+RemoveLineCommentAction::RemoveLineCommentAction()
+    : EditorAction({QStringLiteral("editor.action.removeCommentLine"), QStringLiteral("Remove Line Comment")})
+{
+}
+QVariant RemoveLineCommentAction::run(const instantiation::ServicesAccessor &,
+                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &)
+{
+    return runLineComment(editor, 2);
+}
 
 } // namespace nextpilot::plotscope::editor

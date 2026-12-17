@@ -270,4 +270,49 @@ const HoverActionsRegistrar s_hoverActionsRegistrar; // NOLINT(bugprone-throwing
 
 } // namespace
 
+// ---- hoverActions.ts 具名契约（顶格，供守卫与契约取用） ----
+
+// 对位 HoverFocusBehavior（hoverActions.ts:22）：hover 聚焦策略。
+// 基准为字符串 enum，C++ 以 enum class 承载，取值顺序对齐（NoAutoFocus/FocusIfVisible/AutoFocusImmediately）。
+enum class HoverFocusBehavior
+{
+    NoAutoFocus,          // 'noAutoFocus'
+    FocusIfVisible,       // 'focusIfVisible'
+    AutoFocusImmediately, // 'autoFocusImmediately'
+};
+
+// 对位 IncreaseHoverVerbosityLevel extends EditorAction（hoverActions.ts:432）。
+class IncreaseHoverVerbosityLevel final : public EditorAction
+{
+public:
+    IncreaseHoverVerbosityLevel()
+        : EditorAction({QString::fromUtf8(hoverActionIds::INCREASE_HOVER_VERBOSITY_ACTION_ID),
+                        QString::fromUtf8(hoverActionIds::INCREASE_HOVER_VERBOSITY_ACTION_LABEL)})
+    {
+    }
+    QVariant run(const instantiation::ServicesAccessor &, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &) override
+    {
+        ContentHoverController *controller = ContentHoverController::get(editor);
+        return controller && controller->increaseVerbosity() ? QVariant(true) : QVariant();
+    }
+};
+
+// 对位 DecreaseHoverVerbosityLevel extends EditorAction（hoverActions.ts:453）。
+class DecreaseHoverVerbosityLevel final : public EditorAction
+{
+public:
+    DecreaseHoverVerbosityLevel()
+        : EditorAction({QString::fromUtf8(hoverActionIds::DECREASE_HOVER_VERBOSITY_ACTION_ID),
+                        QString::fromUtf8(hoverActionIds::DECREASE_HOVER_VERBOSITY_ACTION_LABEL)})
+    {
+    }
+    QVariant run(const instantiation::ServicesAccessor &, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &) override
+    {
+        ContentHoverController *controller = ContentHoverController::get(editor);
+        return controller && controller->decreaseVerbosity() ? QVariant(true) : QVariant();
+    }
+};
+
 } // namespace nextpilot::plotscope::editor

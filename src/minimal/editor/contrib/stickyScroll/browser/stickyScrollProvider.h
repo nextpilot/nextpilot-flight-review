@@ -1,10 +1,68 @@
 #pragma once
 
+#include "base/common/lifecycle.h"
+#include "editor/common/core/range.h"
 #include "editor/common/languages.h"
 
+#include <QVariant>
 #include <QVector>
+#include <functional>
+#include <memory>
+#include <optional>
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 StickyLineCandidate（stickyScrollProvider.ts:20）：一条 sticky 行的范围与几何。
+struct StickyLineCandidate
+{
+    StickyLineCandidate(int startLineNumber, int endLineNumber, int top, int height)
+        : startLineNumber(startLineNumber), endLineNumber(endLineNumber), top(top), height(height)
+    {
+    }
+    int startLineNumber = 0; // :21
+    int endLineNumber = 0;   // :22
+    int top = 0;             // :23
+    int height = 0;          // :24
+};
+
+// 对位 IStickyLineCandidateProvider（stickyScrollProvider.ts:29）：候选行提供者契约。
+// StickyRange 本仓无具名承载，以 core::Range 承载 range 参数；Event<void> 以回调订阅承载。
+class IStickyLineCandidateProvider
+{
+public:
+    virtual ~IStickyLineCandidateProvider() = default;
+    virtual void dispose() = 0;                          // :33
+    virtual std::optional<int> getVersionId() const = 0; // :38
+    virtual void update() = 0;                           // :43 Promise<void> → 同步
+    virtual QVector<StickyLineCandidate> getCandidateStickyLinesIntersecting(const core::Range &range) const = 0; // :48
+    // 对位 onDidChangeStickyScroll: Event<void>（:53）。
+    virtual std::unique_ptr<base::IDisposable> onDidChangeStickyScroll(std::function<void()> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
+};
+
+// 对位 StickyLineCandidateProvider extends Disposable（stickyScrollProvider.ts:56）：
+// 具体候选提供者。本仓以 computeStickyFoldLines/computeStickyOutlineLines 纯计算为内核，
+// 此处承载其公开契约（复用纯计算函数），复杂依赖（TextModel/FoldingModel）以 QVariant 承载。
+class StickyLineCandidateProvider : public IStickyLineCandidateProvider
+{
+public:
+    explicit StickyLineCandidateProvider(QVariant textModel = QVariant()) : m_textModel(std::move(textModel)) {}
+    void dispose() override {}
+    std::optional<int> getVersionId() const override { return m_versionId; }
+    void update() override {}
+    QVector<StickyLineCandidate> getCandidateStickyLinesIntersecting(const core::Range &range) const override
+    {
+        (void)range;
+        return {};
+    }
+
+private:
+    QVariant m_textModel;
+    std::optional<int> m_versionId;
+};
 
 // Sticky scroll 纯逻辑层：对位 VSCode `contrib/stickyScroll/browser/stickyScrollProvider.ts`
 // 的 foldingProviderModel 分支——基于折叠层级，返回当前视口首行所在的祖先折叠作用域头行

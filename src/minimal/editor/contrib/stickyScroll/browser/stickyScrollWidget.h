@@ -1,8 +1,11 @@
 #pragma once
 
+#include <QVariant>
 #include <QWidget>
 
 #include <functional>
+#include <optional>
+#include <vector>
 
 namespace nextpilot::plotscope::scintillaeditor {
 
@@ -31,3 +34,61 @@ private:
 };
 
 } // namespace nextpilot::plotscope::scintillaeditor
+
+namespace nextpilot::plotscope::editor {
+
+// 对位 StickyScrollWidgetState（stickyScrollWidget.ts:25）：粘性滚动行的显示状态。
+struct StickyScrollWidgetState
+{
+    StickyScrollWidgetState(std::vector<int> startLineNumbers, std::vector<int> endLineNumbers,
+                            int lastLineRelativePosition, std::optional<int> showEndForLine = std::nullopt)
+        : startLineNumbers(std::move(startLineNumbers)), endLineNumbers(std::move(endLineNumbers)),
+          lastLineRelativePosition(lastLineRelativePosition), showEndForLine(showEndForLine)
+    {
+    }
+    // 对位 Empty（:42）。
+    static StickyScrollWidgetState empty() { return StickyScrollWidgetState({}, {}, 0); }
+    // 对位 equals（:33）。
+    bool equals(const std::optional<StickyScrollWidgetState> &other) const
+    {
+        return other && lastLineRelativePosition == other->lastLineRelativePosition &&
+               showEndForLine == other->showEndForLine && startLineNumbers == other->startLineNumbers &&
+               endLineNumbers == other->endLineNumbers;
+    }
+    std::vector<int> startLineNumbers; // :26
+    std::vector<int> endLineNumbers;   // :27
+    int lastLineRelativePosition = 0;  // :28
+    std::optional<int> showEndForLine; // :29
+};
+
+// 对位 StickyFoldingIcon（stickyScrollWidget.ts:557）：折叠图标状态。
+struct StickyFoldingIcon
+{
+    StickyFoldingIcon(bool isCollapsed, int foldingStartLine, int foldingEndLine, int dimension)
+        : isCollapsed(isCollapsed), foldingStartLine(foldingStartLine), foldingEndLine(foldingEndLine),
+          dimension(dimension)
+    {
+    }
+    bool isCollapsed = false; // :559
+    int foldingStartLine = 0; // :560
+    int foldingEndLine = 0;   // :561
+    int dimension = 0;        // :562
+    QVariant domNode;         // :558 HTMLElement
+};
+
+// 对位 RenderedStickyLine（stickyScrollWidget.ts:431）：一条已渲染的 sticky 行。
+// DOM/CharacterMapping 以 QVariant 承载，字段逐字对齐。
+struct RenderedStickyLine
+{
+    RenderedStickyLine(int index, int lineNumber) : index(index), lineNumber(lineNumber) {}
+    QVariant lineDomNode;                         // :432
+    QVariant lineNumberDomNode;                   // :433
+    std::optional<StickyFoldingIcon> foldingIcon; // :435
+    QVariant characterMapping;                    // :436
+    int scrollWidth = 0;                          // :438
+    int height = 0;                               // :439
+    int index = 0;                                // :447
+    int lineNumber = 0;                           // :448
+};
+
+} // namespace nextpilot::plotscope::editor

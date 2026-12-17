@@ -20,8 +20,44 @@
 
 #include "editor/browser/editorExtensions.h"
 #include "editor/common/core/range.h"
+#include "editor/common/model.h"
+
+#include <QVariant>
+#include <functional>
+#include <memory>
+#include <vector>
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 FormattingKind（format.ts:72 const enum）。
+enum class FormattingKind
+{
+    File = 1,      // :73
+    Selection = 2, // :74
+};
+
+// 对位 FormattingMode（format.ts:77 const enum）。
+enum class FormattingMode
+{
+    Explicit = 1, // :78
+    Silent = 2,   // :79
+};
+
+// 对位 IFormattingEditProviderSelector（format.ts:82）：泛型函数接口。
+// formatter 数组 + document + mode + kind → 选中的 provider（本仓以 QVariant 承载 provider）。
+using IFormattingEditProviderSelector =
+    std::function<QVariant(const std::vector<QVariant> &, ITextModel *, FormattingMode, FormattingKind)>;
+
+// 对位 FormattingConflicts（format.ts:86）：格式化 provider 冲突选择器注册表。
+class FormattingConflicts
+{
+public:
+    // 对位 setFormatterSelector（:90）：注册选择器，返回 disposable。
+    static std::unique_ptr<base::IDisposable> setFormatterSelector(IFormattingEditProviderSelector selector);
+    // 对位 select（:95）：取首个选择器从 formatter 中选 provider。
+    static QVariant select(const std::vector<QVariant> &formatter, ITextModel *document, FormattingMode mode,
+                           FormattingKind kind);
+};
 
 // 对位 formattingEdit.ts executeFormatDocumentProvider：取 provider → 应用 TextEdit[]。
 // 返回是否成功（无 provider false）。

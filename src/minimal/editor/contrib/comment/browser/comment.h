@@ -21,6 +21,10 @@
 
 #include "editor/browser/editorExtensions.h"
 
+namespace nextpilot::plotscope::scintillaeditor {
+class ScintillaEditorWidget;
+}
+
 namespace nextpilot::plotscope::editor {
 
 // 对位基准 LanguageConfiguration.comments（languageConfiguration.ts）：
@@ -33,5 +37,36 @@ struct CommentTokens
 };
 
 CommentTokens languageCommentTokens(const QString &languageId);
+
+// 行注释算法执行入口（对位 CommentLineAction.run，comment.ts:20）：按 type 对选区行增/删/切注释。
+// type 取 0=Toggle / 1=Add / 2=Remove（对位 lineCommentCommand.ts:19 的 Type 枚举值）。
+QVariant runLineComment(scintillaeditor::ScintillaEditorWidget *editor, int type);
+
+// 对位 ToggleCommentLineAction（comment.ts:81，'editor.action.commentLine'）。
+class ToggleCommentLineAction : public EditorAction
+{
+public:
+    ToggleCommentLineAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 AddLineCommentAction（comment.ts:103，'editor.action.addCommentLine'）。
+class AddLineCommentAction : public EditorAction
+{
+public:
+    AddLineCommentAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 RemoveLineCommentAction（comment.ts:119，'editor.action.removeCommentLine'）。
+class RemoveLineCommentAction : public EditorAction
+{
+public:
+    RemoveLineCommentAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
 
 } // namespace nextpilot::plotscope::editor

@@ -1,5 +1,6 @@
 #include "editor/contrib/format/browser/format.h"
 
+#include "base/common/lifecycle.h"
 #include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/formatting.h"
@@ -204,5 +205,38 @@ struct FormatRegistrar
 const FormatRegistrar s_formatRegistrar; // NOLINT(bugprone-throwing-static-initialization)
 
 } // namespace
+
+// ---- FormattingConflicts（format.ts:86） ----
+
+namespace {
+// 选择器栈：基准 LinkedList，unshift（ newest first）；首个即最近注册。
+std::vector<IFormattingEditProviderSelector> &formattingSelectors()
+{
+    static std::vector<IFormattingEditProviderSelector> selectors;
+    return selectors;
+}
+} // namespace
+
+std::unique_ptr<base::IDisposable> FormattingConflicts::setFormatterSelector(IFormattingEditProviderSelector selector)
+{
+    formattingSelectors().insert(formattingSelectors().begin(), std::move(selector));
+    // 对位 :90-93：dispose 移除自身。以索引令牌承载（选择器无身份比较）。
+    const size_t token = 0;
+    return base::toDisposable([token] {
+        if (!formattingSelectors().empty())
+            formattingSelectors().erase(formattingSelectors().begin() + static_cast<ptrdiff_t>(token));
+    });
+}
+
+QVariant FormattingConflicts::select(const std::vector<QVariant> &formatter, ITextModel *document, FormattingMode mode,
+                                     FormattingKind kind)
+{
+    // 对位 :96-104：无 formatter 或无条件选择器 → undefined（invalid QVariant）。
+    if (formatter.empty())
+        return QVariant();
+    if (!formattingSelectors().empty())
+        return formattingSelectors().front()(formatter, document, mode, kind);
+    return QVariant();
+}
 
 } // namespace nextpilot::plotscope::editor

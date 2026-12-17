@@ -21,6 +21,9 @@
 
 #include <QObject>
 #include <QPoint>
+#include <QString>
+
+#include <functional>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
@@ -48,6 +51,31 @@ struct ClickLinkMouseEvent
     bool hasSideBySideModifier = false;        // 对位 hasSideBySideModifier
     bool leftClickWithTriggerModifier = false; // 对位 leftClickWithTriggerModifier
     QPoint pos;                                // 视口坐标（SCI_POSITIONFROMPOINT 输入，载体差异 1）
+};
+
+// 对位 TriggerModifier（clickLinkGesture.ts:68）：'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'。
+// 本仓以 QString 承载修饰键名。
+using TriggerModifier = QString;
+
+// 对位 ClickLinkKeyboardEvent（clickLinkGesture.ts:56）：键盘触发判定面。
+struct ClickLinkKeyboardEvent
+{
+    // 对位构造（:62-66）：按 opts 的 triggerKey/triggerModifier 判定。
+    ClickLinkKeyboardEvent(int keyCode, int triggerKey, int triggerSideBySideKey, int triggerModifier)
+        : keyCodeIsTriggerKey(keyCode == triggerKey), keyCodeIsSideBySideKey(keyCode == triggerSideBySideKey),
+          hasTriggerModifier((triggerModifier & keyCode) != 0 || triggerModifier == keyCode)
+    {
+    }
+    bool keyCodeIsTriggerKey = false;    // :57
+    bool keyCodeIsSideBySideKey = false; // :58
+    bool hasTriggerModifier = false;     // :60
+};
+
+// 对位 IClickLinkGestureOptions（clickLinkGesture.ts:115）：gesture 行为配置。
+struct IClickLinkGestureOptions
+{
+    // 对位 extractLineNumberFromMouseEvent（:118）：返回 0 表示该鼠标事件不计入。
+    std::function<int(const ClickLinkMouseEvent &)> extractLineNumberFromMouseEvent;
 };
 
 // 对位 :122 ClickLinkGesture。
