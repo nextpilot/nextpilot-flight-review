@@ -15,7 +15,7 @@ namespace {
 int compareTitles(const QString &a, const QString &b) { return QString::compare(a, b, Qt::CaseSensitive); }
 
 // 对位基准 MenuInfo.compareMenuItems（menuService.ts:349-391）。
-// 模板化：MenuAction（对外承载）与 RibbonMenuItem（registry 存储）同有 group/order/label。
+// 模板化：MenuItemAction（对外承载）与 RibbonMenuItem（registry 存储）同有 group/order/label。
 template <typename Item> bool compareMenuItems(const Item &a, const Item &b)
 {
     const QString aGroup = a.group;
@@ -199,7 +199,7 @@ public:
     {
     }
 
-    // createActionGroups(options): [string, Array][]。本仓摊平为 QList<MenuAction>。
+    // createActionGroups(options): [string, Array][]。本仓摊平为 QList<MenuItemAction>。
     QList<RibbonMenuItem> createActionGroups()
     {
         QList<RibbonMenuItem> result;
@@ -226,7 +226,7 @@ private:
 };
 
 // 前向声明：MenuImpl::getActions / MenuService 成员在下方定义。
-QList<actions::MenuAction> collectActions(const QString &menuId, commands::IContextKeyService *context);
+QList<actions::MenuItemAction> collectActions(const QString &menuId, commands::IContextKeyService *context);
 
 // 对位基准 MenuImpl（menuService.ts:400）：持 menuId + context，getActions 现场求值。
 class MenuImpl final : public actions::IMenu
@@ -234,7 +234,7 @@ class MenuImpl final : public actions::IMenu
 public:
     MenuImpl(const QString &menuId, commands::IContextKeyService *context) : m_menuId(menuId), m_context(context) {}
 
-    QList<actions::MenuAction> getActions() override { return collectActions(m_menuId, m_context); }
+    QList<actions::MenuItemAction> getActions() override { return collectActions(m_menuId, m_context); }
 
     foundation::Event<void> onDidChange() override { return m_onDidChange.event(); }
 
@@ -256,7 +256,7 @@ public:
         return std::make_unique<MenuImpl>(id, context);
     }
     // getMenuActions(id, context): [string, Array][]
-    QList<actions::MenuAction> getMenuActions(const QString &id, commands::IContextKeyService *context) const
+    QList<actions::MenuItemAction> getMenuActions(const QString &id, commands::IContextKeyService *context) const
     {
         return collectActions(id, context);
     }
@@ -278,18 +278,18 @@ private:
 
 // 对位基准 menuService.ts:182-193 `createMenuActionGroups`：
 // MenuRegistry.getMenuItems(id).filter(contextMatchesRules) 再 sort(MenuInfo.compareMenuItems)。
-QList<actions::MenuAction> collectActions(const QString &menuId, commands::IContextKeyService *context)
+QList<actions::MenuItemAction> collectActions(const QString &menuId, commands::IContextKeyService *context)
 {
-    QList<actions::MenuAction> result;
+    QList<actions::MenuItemAction> result;
     for (const auto &item : menuRegistry().getMenuItems(menuId))
     {
         if (!context || !context->contextMatchesRules(item.when))
             continue;
-        actions::MenuAction action;
+        actions::MenuItemAction action;
         if (!item.submenuId.isEmpty())
         {
-            action.submenu = collectActions(item.submenuId, context);
-            if (action.submenu.isEmpty())
+            action.actions = collectActions(item.submenuId, context);
+            if (action.actions.isEmpty())
                 continue;
             action.label = item.label.isEmpty() ? item.submenuId : item.label;
             action.group = item.group;
@@ -297,15 +297,16 @@ QList<actions::MenuAction> collectActions(const QString &menuId, commands::ICont
         }
         else
         {
-            action.command = item.command;
+            action.id = item.command;
             action.label = item.label.isEmpty() ? item.command : item.label;
             action.group = item.group;
             action.order = item.order;
         }
         result.append(action);
     }
-    std::stable_sort(result.begin(), result.end(),
-                     [](const actions::MenuAction &a, const actions::MenuAction &b) { return compareMenuItems(a, b); });
+    std::stable_sort(
+        result.begin(), result.end(),
+        [](const actions::MenuItemAction &a, const actions::MenuItemAction &b) { return compareMenuItems(a, b); });
     return result;
 }
 
@@ -317,8 +318,8 @@ std::unique_ptr<actions::IMenu> actions::MenuService::createMenu(const QString &
     return std::make_unique<MenuImpl>(menuId, context);
 }
 
-QList<actions::MenuAction> actions::MenuService::getMenuActions(const QString &menuId,
-                                                                commands::IContextKeyService *context)
+QList<actions::MenuItemAction> actions::MenuService::getMenuActions(const QString &menuId,
+                                                                    commands::IContextKeyService *context)
 {
     return collectActions(menuId, context);
 }

@@ -1,6 +1,6 @@
 #include "platform/contextview/browser/contextMenuService.h"
 
-#include "platform/actions/common/actions.h"       // actions::IMenuService / MenuAction
+#include "platform/actions/common/actions.h"       // actions::IMenuService / MenuItemAction
 #include "platform/contextkey/common/contextkey.h" // ContextKeyService
 #include "platform/commands/common/commands.h"     // ICommandService（action.trigger 执行命令）
 
@@ -344,26 +344,26 @@ ContextMenuService::ContextMenuService(actions::IMenuService *menuService,
 // 对位基准 ContextMenuMenuDelegate.transform（contextMenuService.ts:81-101）：
 //   target = getFlatContextMenuActions(menuService.getMenuActions(menuId, cks, options))
 //   return delegate.getActions ? Separator.join(delegate.getActions(), target) : target
-// 本仓 MenuAction 摊平即 getFlatContextMenuActions 的结果；Separator 在 C++ 承载里
+// 本仓 MenuItemAction 摊平即 getFlatContextMenuActions 的结果；Separator 在 C++ 承载里
 // 不产生视图项（ActionBar 无 separator 实体），故直接拼接：extra 在前、menu 项在后。
-// 对位基准 createActionViewItem（menuEntryActionViewItem.ts:669）：MenuAction 递归转 IAction；
-// SubmenuItemAction（a.submenu 非空）转成 base::SubmenuAction，其 children 递归同构。
-static base::IAction toAction(const actions::MenuAction &a, commands::ICommandService *cmdSvc)
+// 对位基准 createActionViewItem（menuEntryActionViewItem.ts:669）：MenuItemAction 递归转 IAction；
+// SubmenuItemAction（a.actions 非空）转成 base::SubmenuAction，其 children 递归同构。
+static base::IAction toAction(const actions::MenuItemAction &a, commands::ICommandService *cmdSvc)
 {
-    if (!a.submenu.isEmpty())
+    if (!a.actions.isEmpty())
     {
         std::vector<base::IAction> children;
-        children.reserve(a.submenu.size());
-        for (const auto &child : a.submenu)
+        children.reserve(a.actions.size());
+        for (const auto &child : a.actions)
             children.push_back(toAction(child, cmdSvc));
-        return base::SubmenuAction(a.command.isEmpty() ? QStringLiteral("submenuitem.") + a.label : a.command, a.label,
+        return base::SubmenuAction(a.id.isEmpty() ? QStringLiteral("submenuitem.") + a.label : a.id, a.label,
                                    std::move(children));
     }
     base::IAction action;
-    action.id = a.command;
+    action.id = a.id;
     action.label = a.label;
     // 对位基准 MenuItemAction.run → commandService.executeCommand(command.id)。
-    action.run = [cmdSvc, id = a.command]() {
+    action.run = [cmdSvc, id = a.id]() {
         if (cmdSvc)
             (void)cmdSvc->executeCommand(id, QVariantMap{});
     };
@@ -376,7 +376,7 @@ std::vector<base::IAction> ContextMenuService::transformActions(const IContextMe
 
     if (m_menuService && !delegate.menuId().isEmpty())
     {
-        const QList<actions::MenuAction> menuActions =
+        const QList<actions::MenuItemAction> menuActions =
             m_menuService->getMenuActions(delegate.menuId(), m_contextKeyService);
         // 对位基准 getFlatContextMenuActions 的分组拼接（IMenuService 按组返回 Separator）：
         // group 变化即插分隔线；同组内不插。group 为空的项归"无组"，相邻空组间不插。

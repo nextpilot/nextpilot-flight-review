@@ -12,8 +12,10 @@
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <QVariantMap>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include "base/common/errors.h"
 #include "base/common/event.h"
@@ -190,15 +192,25 @@ struct ICommandsMap
     QHash<QString, QString> commands;
 };
 
-// 对位基准 IMenu.getActions() 返回的一项（MenuItemAction | SubmenuItemAction 的 C++ 最小面）。
-// submenu 非空 = 本项是 SubmenuItemAction（actions.ts:642），子项递归同构。
-struct MenuAction
+// 对位基准 actions.ts:666 `MenuItemAction implements IAction`（菜单项的可执行承载）。
+// 基准把子菜单项单列一型 `SubmenuItemAction extends SubmenuAction`（actions.ts:642，
+// 子项 `readonly IAction[]`）；C++ 值语义下 QList 不能切片，故把子项面并入同一结构：
+// **actions 非空即对位 SubmenuItemAction 项**（基准按类型区分，本仓按该字段区分）。
+// 字段名按基准：id 对位 ICommandAction.id，actions 对位 SubmenuItemAction.actions，
+// group/order 对位 IMenuItem.group / IMenuItem.order（组内排序元数据）。
+// 基准 IAction 的事件面（onDidChange）在本仓无订阅者，故以值语义承载。
+struct MenuItemAction
 {
-    QString command;
+    QString id;
     QString label;
+    QString tooltip;
     QString group;
     int order = 0;
-    QList<MenuAction> submenu; // 对位基准 SubmenuItemAction.actions（actions.ts:643）
+    bool enabled = true;
+    std::optional<bool> checked;
+    QString groupTitle;
+    std::function<void(const QVariantMap &)> run;
+    QList<MenuItemAction> actions;
 };
 
 // 对位基准 IMenu（actions.ts:415）：getActions + onDidChange，IDisposable→RAII 析构。
@@ -206,7 +218,7 @@ class IMenu
 {
 public:
     virtual ~IMenu() = default;
-    virtual QList<MenuAction> getActions() = 0;
+    virtual QList<MenuItemAction> getActions() = 0;
     virtual foundation::Event<void> onDidChange() = 0;
 };
 
@@ -218,7 +230,7 @@ class IMenuService
 public:
     virtual ~IMenuService() = default;
     virtual std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) = 0;
-    virtual QList<MenuAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) = 0;
+    virtual QList<MenuItemAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) = 0;
 };
 
 // 对位基准 menuService.ts:20 `class MenuService extends Disposable implements IMenuService`。
@@ -227,7 +239,7 @@ class MenuService final : public IMenuService
 {
 public:
     std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) override;
-    QList<MenuAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) override;
+    QList<MenuItemAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) override;
 };
 
 } // namespace actions
@@ -452,11 +464,11 @@ struct IMenuChangeEvent
 };
 
 // 对位基准 actions.ts:425 IMenuData。
-// contexts: ReadonlySet<string> → QStringList；actions 的元组数组 → QList<pair<组名, MenuAction 列表>>。
+// contexts: ReadonlySet<string> → QStringList；actions 的元组数组 → QList<pair<组名, MenuItemAction 列表>>。
 struct IMenuData
 {
     QStringList contexts;
-    QList<std::pair<QString, QList<actions::MenuAction>>> actions;
+    QList<std::pair<QString, QList<actions::MenuItemAction>>> actions;
 };
 
 // 对位基准 actions.ts:656 IMenuItemHide。
@@ -473,25 +485,11 @@ struct IMenuItemHide
 // C++ 以 QMap 承载，键为命令 id；ICommandAction 在本仓以 IMenuItem 的命令面对位。
 using ICommandsMap = QMap<QString, IMenuItem>;
 
-// 对位基准 actions.ts:666 MenuItemAction（implements IAction，菜单项的可执行承载）。
-// 基准 IAction 事件面在本仓无订阅者，故以值语义承载 id/label/enabled/checked/run。
-struct MenuItemAction
-{
-    QString id;
-    QString label;
-    QString tooltip;
-    bool enabled = true;
-    std::optional<bool> checked;
-    QString groupTitle;
-    std::function<void(const QVariantMap &)> run;
-};
-
 // 对位基准 actions.ts:642 SubmenuItemAction extends SubmenuAction（子菜单项动作）。
-// 子项以 MenuAction 递归承载（对位基准 actions: readonly IAction[]）。
+// 子项面 actions 由基类 MenuItemAction 承载，与基准 readonly IAction[] 同义。
 struct SubmenuItemAction : public MenuItemAction
 {
     ISubmenuItem item;
-    QList<actions::MenuAction> actions;
 };
 
 // 对位基准 actions.ts:764 IAction2CommonOptions（extends ICommandAction）。

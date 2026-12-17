@@ -99,7 +99,7 @@ class ContextMenuService final : public QObject, public IContextMenuService
 public:
     // 对位基准构造函数注入（contextMenuService.ts:39-46；本仓取 menuId 变换 + 菜单项执行
     // 所需三项。基准菜单项的 run 由 MenuService 造 MenuItemAction 时注入 commandService，
-    // 本仓 MenuAction 是纯数据，run 在此绑定——属 C++/Qt 语言差异承载）。
+    // 本仓 MenuItemAction 是纯数据，run 在此绑定——属 C++/Qt 语言差异承载）。
     ContextMenuService(actions::IMenuService *menuService, commands::IContextKeyService *contextKeyService,
                        commands::ICommandService *commandService);
 
