@@ -192,5 +192,34 @@ class CcacheConfTest(unittest.TestCase):
         self.assertEqual(conf.read_text(encoding="utf-8"), before)
 
 
+class RequirementsParseTest(unittest.TestCase):
+    """requirements 是 pip 包版本唯一源：只认钉死行，注释与下限行不进表。"""
+
+    def test_pinned_lines_collected(self):
+        pins = ps.PythonTool.parse_requirements("clang-tidy==23.1.6\nshellcheck-py==0.11.0.1\n")
+        self.assertEqual(pins, {"clang-tidy": "23.1.6", "shellcheck-py": "0.11.0.1"})
+
+    def test_comments_and_blanks_skipped(self):
+        text = "# 注释行\n\n   \naqtinstall==3.3.0  # 行尾注释\n"
+        self.assertEqual(ps.PythonTool.parse_requirements(text), {"aqtinstall": "3.3.0"})
+
+    def test_non_pinned_lines_ignored(self):
+        # 下限与无约束行没有确切版本，比对不了，不收
+        text = "numpy>=1.26\nruff\n"
+        self.assertEqual(ps.PythonTool.parse_requirements(text), {})
+
+    def test_hyphen_and_underscore_are_same_package(self):
+        # requirements 写 shellcheck-py，pip list 回落 shellcheck_py，不归一永远报缺
+        self.assertEqual(ps.PythonTool._package_key("shellcheck-py"), ps.PythonTool._package_key("shellcheck_py"))
+        self.assertEqual(ps.PythonTool._package_key("Shellcheck.Py"), "shellcheck-py")
+
+    def test_repo_requirements_pins_visible(self):
+        # 仓库里真实那份必须解析出条目：钉死值写错（如空格、等号）会让体检全表落空
+        tool = ps.PythonTool(ps.DepsManifest(), ps.EnvPathLayout.get_default_root())
+        pins = tool.get_requirements_pins()
+        self.assertIn("clang-tidy", pins)
+        self.assertIn("clang-format", pins)
+
+
 if __name__ == "__main__":
     unittest.main()

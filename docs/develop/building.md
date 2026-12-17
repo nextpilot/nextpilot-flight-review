@@ -194,6 +194,8 @@ C/C++ 只格式化变更行（整树重排会毁 git blame）；选面没有基�
 
 工具版本固定在 `requirements.txt`（`clang-format`、`clang-tidy`、`ruff`、`mypy`、`shellcheck-py`），装法 `python3 tools/setup/setup.py install python`；prettier / markdownlint 由 `tools/ci/check-format.py` 用 `npx` 现取固定版本。本地与 CI 必须同版本，否则会出现"本地已格式化、CI 仍报 diff"或 clang-tidy finding 口径不一致。
 
+`check` 的「python 包」段逐条列出 venv 里的实装版本与缺口（`tool` 有可执行、`lib` 只是库）；只补某几项用 `install python --only <包…>`，版本仍取 `requirements.txt`，不整批重装。
+
 `clang-format` 与 `clang-tidy` 都锁到 LLVM 23 系列（见 `requirements.txt`），CI 的 `lint.yml` / `tidy.yml` 直接从该文件 `sed` 取版本、下载 wheel 解包成静态二进制，不再用 apt 的未锁版本（旧版 clang-tidy ≤15 会把 `auto *p = new T()` 误报为 "not initialized"）。wheel 版 clang-tidy 是静态 clang、不带 libstdc++ 头，`tidy.yml` 与 `tools/ci/check-clang-tidy.py` 会自动探测 GCC 的 C++ include 注入 `CPATH`，无需手工设置。
 
 ccache、PCH、Ninja 的默认值和取舍见[构建加速](build-acceleration.md)。

@@ -14,7 +14,8 @@
   1. 路径与清单   EnvPathLayout / Platform / RepoPathLayout / DownloadSources / DepsManifest
   2. 网络与工具   Downloader（只管网络）/ Utils（进程、日志、PATH、哈希、解包）
   3. 组件         ToolBase + ToolRegistry + 一软件一 class（一致的四件套：find_ / detect_ / install / uninstall）
-                  AptTool / GitTool 是系统包层的两个组件；Pip 是 pip 命令的封装，不是组件
+                  AptTool / GitTool 是系统包层的两个组件；pip 包不单独成组件，
+                  装、查、修都归 PythonTool（别的组件走它的 install_package / install_packages）
   4. 导演         Director（三张 Step 表 + 体检/门禁 + 环境根互斥锁），只排顺序、不替人判定
   5. 环境入口     ShellShims（仓库薄壳）/ Entrypoints（env 文件 / 启动文件 / WT / VSCode）
   6. CLI          子命令只有 install / uninstall / check / repair / update，内部接口 prepare 不列进 --help
@@ -30,7 +31,7 @@
   detect_    跑一次命令取事实          detect_version / detect_source
   get_       取已算好的结论            get_tool_field / get_pinned_version / get_channel / get_prefix_dir
   is_/has_   只答是或否                is_applicable / is_reachable / is_version_match / is_worktree
-  pick_      从多个候选里挑一个        pick_index / pick_source
+  pick_      从多个候选里挑一个        pick_pip_index / pick_source
   count_     只数不改                  _count_hits
   probe_     只探一次、不留结论        _probe
   validate_  只校验格式，不改内容      _validate_wt_settings
@@ -1018,98 +1019,6 @@ class ToolRegistry:
         return sources
 
 
-# ---------- pip：安装助手，不是组件（没有 name、不进注册表、不体检）----------
-
-
-class Pip:
-    """pip 命令的封装（不是组件）：选可达 index + 证书问题逐级降级（CA bundle → trusted-host）。"""
-
-    @staticmethod
-    def pick_index(m: DepsManifest) -> str:
-        """轮询 sources.pypi 选第一个可达 index；探测失败回显第一个（让安装阶段报真实错误）。
-        mirrors/official 均为完整 index URL（已含 /simple/）。"""
-        src = m.get_sources("pypi")
-        mirrors = [*src.get("mirrors", []), src.get("official", "")]
-        for u in mirrors:
-            if u and Downloader.is_reachable(u.rstrip("/") + "/"):
-                return u
-        return mirrors[0] if mirrors else ""
-
-    @staticmethod
-    def find_ca_bundle() -> Path | None:
-        """系统 CA bundle 的常见落点，按发行版顺序探测——不写死某一条：
-        Debian/Ubuntu、RHEL/Fedora（新旧两处）、openSUSE、macOS/BSD、Homebrew。
-        都没有就返回 None，调用方直接跳过这一层，不去猜路径。"""
-        for p in (
-            "/etc/ssl/certs/ca-certificates.crt",
-            "/etc/pki/tls/certs/ca-bundle.crt",
-            "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
-            "/etc/ssl/ca-bundle.pem",
-            "/etc/ssl/cert.pem",
-            "/usr/local/etc/openssl@3/cert.pem",
-        ):
-            if Path(p).is_file():
-                return Path(p)
-        return None
-
-    @staticmethod
-    def install(m: DepsManifest, *args: str, env_extra: dict | None = None) -> None:
-        """先原样装；确为证书问题时改用系统 CA bundle（保留校验）；仍失败才降级 --trusted-host，
-        且只信任当前 index 的 host。pip 由入口注入的 PATH 解析，不拼绝对路径。"""
-        index = Pip.pick_index(m)
-        base: list[object] = ["pip", "install", "--quiet", "--disable-pip-version-check"]
-        if index:
-            base += ["--index-url", index]
-        r = Utils.run(
-            base + list(args),
-            capture_output=True,
-            text=True,
-            env={**os.environ, **(env_extra or {})},
-            timeout=INSTALL_MAX_TIME,
-        )
-        if r.returncode == 0:
-            return
-        err = (r.stderr or "") + (r.stdout or "")
-        if re.search(
-            r"CERTIFICATE_VERIFY_FAILED|certificate verify failed|unable to get local issuer certificate", err, re.I
-        ):
-            ca = Pip.find_ca_bundle()
-            if ca:
-                Utils.log(f"pip 证书校验失败，尝试系统 CA bundle：{ca}（保留校验）")
-                r2 = Utils.run(
-                    base + ["--cert", str(ca), *args],
-                    capture_output=True,
-                    text=True,
-                    env={**os.environ, **(env_extra or {})},
-                    timeout=INSTALL_MAX_TIME,
-                )
-                if r2.returncode == 0:
-                    return
-                err = (r2.stderr or "") + (r2.stdout or "")
-            host = ""
-            if index:
-                mm = re.match(r"^[a-z]+://([^/]*)", index)
-                host = mm.group(1) if mm else ""
-            if host:
-                Utils.log(f"系统 CA 仍失败，降级为仅信任当前源 host：{host}（关闭该 host 校验，仅此环境）")
-                env3 = {**os.environ, **(env_extra or {})}
-                r3 = Utils.run(
-                    base + ["--trusted-host", host, *args],
-                    capture_output=True,
-                    text=True,
-                    env=env3,
-                    timeout=INSTALL_MAX_TIME,
-                )
-                if r3.returncode == 0:
-                    return
-                err = (r3.stderr or "") + (r3.stdout or "")
-        # 走 log 而不是直接 print：prepare 模式下日志流已被换成 stderr，
-        # 直接 print 会绕过这个约定，和 stdout 上的 JSON 抢同一条流。
-        if err.strip():
-            Utils.log(f"pip 安装错误详情：\n{err.strip()}")
-        raise RuntimeError(f"pip 安装失败：{' '.join(args)}")
-
-
 class GccTool(ToolBase):
     name = "gcc"
     download_sources = DownloadSources(urls={})  # 系统组件，apt 源见 AptTool
@@ -1178,22 +1087,19 @@ class CmakeTool(ToolBase):
         vcm = self.detect_version(self.root)
         if vcm and DepsManifest.is_version_match(vcm, expr):
             return  # 受管/系统已达标
-        if shutil.which("pip"):
-            pkg = f"cmake=={want}"  # 清单写确切版本：pip 就装这一版，避免「当下最新」漂移
-            Pip.install(m, pkg)
-            src = shutil.which("cmake")
-            if not src:
-                raise RuntimeError("cmake 装完却找不到可执行文件")
-            PLATFORM.make_executable_link(Path(src), cmake_link)
-            Utils.log(f"cmake 由 pip 装入 venv：{cmake_link}（{self.detect_version(self.root)}）")
-            return
-        raise RuntimeError(f"cmake 未就绪（需 {expr}）；先跑 install python 再重跑 install cmake")
+        # 版本只由清单给；pip 渠道归 python 组件，这里只决定装不装、装完怎么落盘。
+        pkg = f"cmake=={want}"  # 清单写确切版本：pip 就装这一版，避免「当下最新」漂移
+        PythonTool(self.m, self.root).install_package(pkg)
+        Utils.prepend_path(p.get_bin_dirs())
+        src = shutil.which("cmake")
+        if not src:
+            raise RuntimeError("cmake 装完却找不到可执行文件")
+        PLATFORM.make_executable_link(Path(src), cmake_link)
+        Utils.log(f"cmake 由 pip 装入 venv：{cmake_link}（{self.detect_version(self.root)}）")
 
     def uninstall(self) -> None:
         self._remove([self.p.bin / f"cmake{self.p.exe}"])
-        if shutil.which("pip"):
-            Utils.run(["pip", "uninstall", "-y", "cmake"], capture_output=True, text=True, timeout=INSTALL_MAX_TIME)
-            Utils.log("venv 内 pip 包 cmake 已卸载")
+        PythonTool(self.m, self.root).uninstall_package("cmake")
 
 
 class NinjaTool(ToolBase):
@@ -1438,28 +1344,259 @@ class PythonTool(ToolBase):
         Utils.log(f"受管 Python 已就位：{p.pbs}（sha256 校验通过）")
         return pbs_exe
 
-    def install(self) -> None:
-        """下载 pbs 解释器、建 venv、装 requirements。
-        venv 已就绪就只补 requirements。"""
-        p, m = self.p, self.m
+    # ---- pip 渠道：pip 包只由本组件装、查、修；别的组件调这里，不自带 pip 逻辑 ----
+
+    def get_requirements_path(self) -> Path:
+        """requirements 文件：清单 python.requirements 指向，缺省仓库根 requirements.txt。"""
+        rel = self.m.get_tool_field("python", "requirements", default="requirements.txt") or ""
+        return REPO.root / rel
+
+    @staticmethod
+    def parse_requirements(text: str) -> dict[str, str]:
+        """只认「包==版本」的钉死行，注释与空行跳过。
+
+        requirements 是 pip 包版本的唯一声明处；这里生成表，不复制版本。
+        """
+        pins: dict[str, str] = {}
+        for line in text.splitlines():
+            body = line.split("#", 1)[0].strip()
+            m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.\-]*)\s*==\s*(\S+)$", body)
+            if m:
+                pins[m.group(1)] = m.group(2)
+        return pins
+
+    @staticmethod
+    def _package_key(name: str) -> str:
+        """PEP 503 归一：shellcheck-py / shellcheck_py / Shellcheck.Py 是同一个包。
+
+        requirements 写连字符、装完 pip list 回落成下划线，不归一就永远报「缺」。
+        """
+        return re.sub(r"[-_.]+", "-", name.strip().lower())
+
+    def get_requirements_pins(self) -> dict[str, str]:
+        """requirements 里的钉死包与版本；文件不存在就是空表。"""
+        req = self.get_requirements_path()
+        if not req.is_file():
+            return {}
+        return PythonTool.parse_requirements(req.read_text(encoding="utf-8", errors="ignore"))
+
+    def pick_pip_index(self) -> str:
+        """轮询 sources.pypi 取第一个可达 index；都不可达回显第一个，让安装阶段报真实错误。"""
+        src = self.m.get_sources("pypi")
+        mirrors = [*src.get("mirrors", []), src.get("official", "")]
+        for u in mirrors:
+            if u and Downloader.is_reachable(u.rstrip("/") + "/"):
+                return u
+        return mirrors[0] if mirrors else ""
+
+    @staticmethod
+    def find_ca_bundle() -> Path | None:
+        """系统 CA bundle 的常见落点（Debian / RHEL / SUSE / BSD / Homebrew）；都没有返回 None。"""
+        for p in (
+            "/etc/ssl/certs/ca-certificates.crt",
+            "/etc/pki/tls/certs/ca-bundle.crt",
+            "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+            "/etc/ssl/ca-bundle.pem",
+            "/etc/ssl/cert.pem",
+            "/usr/local/etc/openssl@3/cert.pem",
+        ):
+            if Path(p).is_file():
+                return Path(p)
+        return None
+
+    def run_pip(self, *args: str, env_extra: dict | None = None) -> None:
+        """跑一条 pip：先原样；证书问题改用系统 CA bundle；仍失败才降级只信任当前 host。
+
+        pip 由入口注入的 PATH 解析（venv 在前），不拼绝对路径。
+        """
+        index = self.pick_pip_index()
+        base: list[object] = ["pip", "install", "--quiet", "--disable-pip-version-check"]
+        if index:
+            base += ["--index-url", index]
+        r = Utils.run(
+            base + list(args),
+            capture_output=True,
+            text=True,
+            env={**os.environ, **(env_extra or {})},
+            timeout=INSTALL_MAX_TIME,
+        )
+        if r.returncode == 0:
+            return
+        err = (r.stderr or "") + (r.stdout or "")
+        if re.search(
+            r"CERTIFICATE_VERIFY_FAILED|certificate verify failed|unable to get local issuer certificate", err, re.I
+        ):
+            ca = PythonTool.find_ca_bundle()
+            if ca:
+                Utils.log(f"pip 证书校验失败，尝试系统 CA bundle：{ca}（保留校验）")
+                r2 = Utils.run(
+                    base + ["--cert", str(ca), *args],
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, **(env_extra or {})},
+                    timeout=INSTALL_MAX_TIME,
+                )
+                if r2.returncode == 0:
+                    return
+                err = (r2.stderr or "") + (r2.stdout or "")
+            host = ""
+            if index:
+                mm = re.match(r"^[a-z]+://([^/]*)", index)
+                host = mm.group(1) if mm else ""
+            if host:
+                Utils.log(f"系统 CA 仍失败，降级为仅信任当前源 host：{host}（关闭该 host 校验，仅此环境）")
+                r3 = Utils.run(
+                    base + ["--trusted-host", host, *args],
+                    capture_output=True,
+                    text=True,
+                    env={**os.environ, **(env_extra or {})},
+                    timeout=INSTALL_MAX_TIME,
+                )
+                if r3.returncode == 0:
+                    return
+                err = (r3.stderr or "") + (r3.stdout or "")
+        # 走 log 而不是直接 print：prepare 模式下日志流已被换成 stderr，
+        # 直接 print 会绕过这个约定，和 stdout 上的 JSON 抢同一条流。
+        if err.strip():
+            Utils.log(f"pip 安装错误详情：\n{err.strip()}")
+        raise RuntimeError(f"pip 安装失败：{' '.join(args)}")
+
+    def ensure_venv(self) -> Path:
+        """保证 venv 可用（缺就下载 pbs 解释器建），返回 venv 里的 python 入口。幂等。"""
+        p = self.p
+        py = p.venv_bin / f"python{p.exe}"
         pip_exe = p.venv_bin / f"pip{p.exe}"
         if pip_exe.is_file():
-            Utils.log(f"venv 已存在：{p.venv}")
-        else:
-            # 缺解释器就下载解压，sha256 校验
-            pbs = self.install_pbs(self.root)
-            # pbs 的 install_only 包自带 ensurepip，可直接建 venv
-            p.venv.parent.mkdir(parents=True, exist_ok=True)
-            Utils.log(f"创建 venv：{p.venv}")
-            r = Utils.run([str(pbs), "-m", "venv", str(p.venv)], timeout=INSTALL_MAX_TIME)
-            if r.returncode != 0 or not pip_exe.is_file():
-                shutil.rmtree(p.venv, ignore_errors=True)
-                raise RuntimeError(f"venv 创建失败：{p.venv}（pbs 解释器 {pbs}）")
+            return py
+        # 缺解释器就下载解压，sha256 校验
+        pbs = self.install_pbs(self.root)
+        # pbs 的 install_only 包自带 ensurepip，可直接建 venv
+        p.venv.parent.mkdir(parents=True, exist_ok=True)
+        Utils.log(f"创建 venv：{p.venv}")
+        r = Utils.run([str(pbs), "-m", "venv", str(p.venv)], timeout=INSTALL_MAX_TIME)
+        if r.returncode != 0 or not pip_exe.is_file():
+            shutil.rmtree(p.venv, ignore_errors=True)
+            raise RuntimeError(f"venv 创建失败：{p.venv}（pbs 解释器 {pbs}）")
+        return py
 
-        req = REPO.root / (m.get_tool_field("python", "requirements", default="requirements.txt") or "")
-        if req.is_file():
-            Pip.install(m, "-r", str(req))
-            Utils.log(f"pip 依赖已安装：{req}")
+    def install_packages(self, only: list[str] | None = None) -> None:
+        """按 requirements 装 pip 包：only 为空装全部，给了就只装这几项（版本仍取 requirements）。"""
+        self.ensure_venv()
+        if only:
+            pins = self.get_requirements_pins()
+            by_key = {self._package_key(n): n for n in pins}
+            unknown = [n for n in only if self._package_key(n) not in by_key]
+            if unknown:
+                raise RuntimeError(f"requirements 里没有 {'/'.join(unknown)}（可选：{'/'.join(pins)}）")
+            for given in only:
+                name = by_key[self._package_key(given)]
+                self.run_pip(f"{name}=={pins[name]}")
+            Utils.log(f"pip 包已安装：{'、'.join(only)}")
+            return
+        req = self.get_requirements_path()
+        if not req.is_file():
+            return
+        self.run_pip("-r", str(req))
+        Utils.log(f"pip 依赖已安装：{req}")
+
+    def install_package(self, spec: str) -> None:
+        """装一个显式规格的包（版本由调用方给，如 cmake==…）：只建 venv，不连带整批 requirements。"""
+        self.ensure_venv()
+        self.run_pip(spec)
+
+    def uninstall_package(self, name: str) -> None:
+        """从 venv 卸一个包；venv 不在就跳过。"""
+        py = self.p.venv_bin / f"python{self.p.exe}"
+        if not py.is_file():
+            return
+        Utils.run(
+            [str(py), "-m", "pip", "uninstall", "-y", name],
+            capture_output=True,
+            text=True,
+            timeout=INSTALL_MAX_TIME,
+        )
+        Utils.log(f"venv 内 pip 包已卸载：{name}")
+
+    def get_installed_packages(self) -> dict[str, str]:
+        """venv 里已装的包 {归一名字: 版本}；一次 pip list 全表，不按包起进程。"""
+        py = self.p.venv_bin / f"python{self.p.exe}"
+        if not py.is_file():
+            return {}
+        out = Utils.capture_output([str(py), "-m", "pip", "list", "--format=json", "--disable-pip-version-check"])
+        if not out:
+            return {}
+        try:
+            items = json.loads(out)
+        except json.JSONDecodeError:
+            return {}
+        return {
+            PythonTool._package_key(str(e.get("name", ""))): str(e.get("version", ""))
+            for e in items
+            if isinstance(e, dict)
+        }
+
+    def get_console_scripts(self) -> dict[str, list[str]]:
+        """{包名小写: 可执行名}——有可执行的算工具，没有的算库。
+
+        两种装法都算：声明 console_scripts 的（clang-format、mypy、aqtinstall），
+        和直接把二进制塞进 venv 脚本目录的（ruff 的 wheel 就是这种，没有入口点）。
+        """
+        py = self.p.venv_bin / f"python{self.p.exe}"
+        if not py.is_file():
+            return {}
+        code = (
+            "import importlib.metadata as m, json\n"
+            "out = {}\n"
+            "for d in m.distributions():\n"
+            "    name = d.metadata['Name']\n"
+            "    if not name:\n"
+            "        continue\n"
+            "    names = {e.name for e in d.entry_points if e.group == 'console_scripts'}\n"
+            "    for f in d.files or ():\n"
+            "        s = str(f)\n"
+            "        if s.startswith('../../../bin/') or s.startswith('../../../Scripts/'):\n"
+            "            names.add(s.rsplit('/', 1)[-1])\n"
+            "    out[name.lower()] = sorted(names)\n"
+            "print(json.dumps(out))\n"
+        )
+        out = Utils.capture_output([str(py), "-c", code])
+        if not out:
+            return {}
+        try:
+            return {PythonTool._package_key(k): list(v) for k, v in json.loads(out).items()}
+        except json.JSONDecodeError:
+            return {}
+
+    def get_packages(self) -> list[dict]:
+        """requirements 逐条体检：装了哪版、有入口还是库、合不合钉死值。"""
+        pins = self.get_requirements_pins()
+        actual = self.get_installed_packages()
+        scripts = self.get_console_scripts()
+        rows = []
+        for name, want in pins.items():
+            key = self._package_key(name)
+            got = actual.get(key, "")
+            rows.append(
+                {
+                    "name": name,
+                    "require": want,
+                    "actual": got or "缺",
+                    "kind": "tool" if scripts.get(key) else "lib",
+                    "ok": got == want,
+                }
+            )
+        return rows
+
+    def get_health_record(self) -> dict:
+        """python 记录带上 pip 包逐条状态；整体 ok 仍只看解释器，包缺失在 packages 里各自标。"""
+        rec = super().get_health_record()
+        rec["packages"] = self.get_packages()
+        return rec
+
+    def install(self) -> None:
+        """建 venv，再按 requirements 装齐 pip 包（venv 已就绪就只补包）。"""
+        self.ensure_venv()
+        self.install_packages()
 
 
 class CcacheTool(ToolBase):
@@ -2218,8 +2355,9 @@ class QtTool(ToolBase):
             Utils.log(f"Qt {qver} 已存在：{existing}")
             return
         if not shutil.which("aqt"):
-            if (p.venv_bin / f"pip{p.exe}").is_file():
-                Pip.install(m, "aqtinstall")
+            # aqtinstall 的版本在 requirements，装它归 python 组件；装完仍缺才算失败。
+            PythonTool(self.m, self.root).install_packages(["aqtinstall"])
+            Utils.prepend_path(p.get_bin_dirs())
             if not shutil.which("aqt"):
                 raise RuntimeError("缺 aqt：先跑 install python（venv 里装 aqtinstall）")
 
@@ -2728,13 +2866,19 @@ class Director:
 
     # ---- 三张计划表 ----
 
-    def get_install_plan(self, names: list[str] | None = None, skip_system: bool = False) -> list[Step]:
-        """这次装哪些、什么顺序：顺序只认 install_order，names 只做过滤。"""
+    def get_install_plan(
+        self, names: list[str] | None = None, skip_system: bool = False, only: list[str] | None = None
+    ) -> list[Step]:
+        """这次装哪些、什么顺序：顺序只认 install_order，names 只做过滤。
+
+        only 只给 python 用：只补 requirements 里这几项，不重跑整批。
+        """
         unknown = [n for n in (names or []) if n not in self.tools]
         if unknown:
             raise RuntimeError(f"未知组件 {'/'.join(unknown)}（可选：{'/'.join(self.tools)}）")
         steps: list[Director.Step] = []
-        if not PLATFORM.is_windows and not skip_system and os.environ.get("PS_SKIP_SYSTEM") != "1":
+        # --only 是补 pip 包，系统包与它无关，别顺手动 apt
+        if not PLATFORM.is_windows and not skip_system and not only and os.environ.get("PS_SKIP_SYSTEM") != "1":
             steps.append(
                 Director.Step("系统依赖", AptTool(self.m, self.root).install, "warn", "系统依赖（可手动补齐后重跑）")
             )
@@ -2744,6 +2888,11 @@ class Director:
             # msvc 是 Windows 专属：全量安装时非 Windows 必须跳过，否则它的 install
             # 必抛「只在 Windows 上有意义」被计为失败项，让干净环境 install 返回 1。
             if name == "msvc" and not PLATFORM.is_windows:
+                continue
+            if name == "python" and only:
+                # only 只走 PythonTool.install_packages(only)：不重跑整批 requirements
+                tool = cast(PythonTool, self.tools[name])
+                steps.append(Director.Step(name, partial(tool.install_packages, only), "warn", f"{name} 安装失败"))
                 continue
             steps.append(Director.Step(name, self.tools[name].install, "warn", f"{name} 安装失败"))
         # 单项补装后 env.sh 可能是“无 Qt”时生成的，刷新让 PS_QT_DIR/CMAKE_PREFIX_PATH 跟上
@@ -2780,13 +2929,18 @@ class Director:
 
     # ---- 门面：三条改动环境根的动作（各自持锁） ----
 
-    def run_install(self, names: list[str] | None = None, skip_system: bool = False) -> int:
+    def run_install(
+        self, names: list[str] | None = None, skip_system: bool = False, only: list[str] | None = None
+    ) -> int:
         """装（names 为空则全量 + 收尾），返回失败步数；全量失败直接上抛。
-        全量的第 0 步是 git：hooks 与后续下载都靠它，裸机也得先有。"""
+        全量的第 0 步是 git：hooks 与后续下载都靠它，裸机也得先有。
+        only 是 python 的 pip 包子集：只补这几项，不整批重装。"""
+        if only and names != ["python"]:
+            raise RuntimeError("--only 只用于 install python（只补 requirements 里指定的包）")
         with self.lock_root():
             self.p.make_dirs()
             if names:
-                return self.run_steps(self.get_install_plan(names, skip_system))
+                return self.run_steps(self.get_install_plan(names, skip_system, only))
             fails = self.run_steps(
                 [Director.Step("git", GitTool(self.m, self.root).install, "warn" if skip_system else "fatal", "git")]
             )
@@ -2874,7 +3028,23 @@ class Director:
 
         修法由各组件自己的 install_hint() 回答，这里只负责摆位置。
         """
-        lines = [self.render_table(rows), "", "  落点："]
+        lines = [self.render_table(rows), ""]
+        pkgs = next((r.get("packages") for r in rows if r.get("tool") == "python"), None)
+        if pkgs:
+            lines.append("  python 包（requirements）：")
+            for q in pkgs:
+                lines.append(
+                    "    {:<16} {:<10} {:<6} {}".format(q["name"], q["actual"], q["kind"], "✓" if q["ok"] else "✗")
+                )
+            miss = [q["name"] for q in pkgs if not q["ok"]]
+            if miss:
+                lines.append(
+                    "    缺/不符：{} → python tools/setup/setup.py install python --only {}".format(
+                        "、".join(miss), " ".join(miss)
+                    )
+                )
+            lines.append("")
+        lines.append("  落点：")
         for r in rows:
             fallback = "（未找到）" if not r["ok"] else "（不适用）"
             lines.append("    {:<8} {:<10} {}".format(r["tool"], f"({r['source']})", r["path"] or fallback))
@@ -3707,12 +3877,18 @@ class Cli:
     @staticmethod
     def cmd_install(ctx: CliContext, args: argparse.Namespace, names: list[str]) -> int:
         director = Director(ctx.m, ctx.root)
+        only = list(args.only or [])
+        if only and names != ["python"]:
+            raise RuntimeError("--only 只用于 install python（只补 requirements 里指定的包）")
         if args.dry_run:
-            for n in names or ["git", *Director.install_order]:
+            targets = names or ["git", *Director.install_order]
+            for n in targets:
                 Utils.log(f"将安装 {n}（当前 {director.tools[n].detect_version() or '缺'}）")
+            if only:
+                Utils.log(f"只补 pip 包：{'、'.join(only)}")
             Utils.log("dry-run：未改动任何文件")
             return 0
-        return 0 if director.run_install(names, skip_system=args.skip_system) == 0 else 1
+        return 0 if director.run_install(names, skip_system=args.skip_system, only=only) == 0 else 1
 
     @staticmethod
     def build_parser() -> argparse.ArgumentParser:
@@ -3748,6 +3924,13 @@ class Cli:
             help="cmake / ninja / ccache / python / rust / qt / msvc / git / actionlint / prettier",
         )
         p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
+        p.add_argument(
+            "--only",
+            nargs="+",
+            default=[],
+            metavar="包",
+            help="配 python 用：只补 requirements 里这几项（版本仍取 requirements）",
+        )
         p.add_argument("--skip-system", action="store_true", help=hidden)
 
         p = sub.add_parser("uninstall", parents=[common], help="卸组件（all=全部）")
