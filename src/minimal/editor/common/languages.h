@@ -22,7 +22,7 @@
 //     行文本；本仓 ps_language_service 属语言层，不得反向依赖视图层 ICodeEditor，
 //     故以目标文档投影替代，语义等价。
 //   * Promise<DocumentSymbol[]> → 同步返回（C++ 无 Promise，属承载差异）。
-//   * Range/Position 只保留行/列四元（无 UTF-16 offset 概念）。
+//   * core::IRange / core::Range / core::Position 直接用 core/ 下真身（只保留行/列四元，无 UTF-16 offset 概念）。
 //   * IDisposable 返回值 → register/unregister 成对（语言层无 service 容器可回收）。
 
 #include <QByteArray>
@@ -78,14 +78,10 @@ enum class SymbolKind
 // 对位基准 SymbolKinds.toLocalizedString：符号面板/大纲显示的类别名。
 QString symbolKindLabel(SymbolKind kind);
 
-// 对位基准 languages.ts:34 IRange（只保留行列四元）。
-struct Range
-{
-    int startLineNumber = 1;
-    int startColumn = 1;
-    int endLineNumber = 1;
-    int endColumn = 1;
-};
+// Range / IRange 的唯一真身在 editor/common/core/range.h（本文件 include 后只用不声明）：
+// 基准 languages.ts:19 `import { IRange, Range } from './core/range.js';`，两者定义在
+// core/range.ts:11（IRange）/ :33（class Range）。本文件按基准字段原样使用 core::IRange，
+// 少数基准用类的位置用 core::Range；不再本地重复声明四元 POD。
 
 // 对位基准 languages.ts:145 DocumentSymbol。children 承载层级（本仓 provider 目前只产顶层，
 // 层级留给后续 LSP 接入，字段与基准同名同位）。
@@ -94,8 +90,8 @@ struct DocumentSymbol
     QString name;
     QString detail;
     SymbolKind kind = SymbolKind::Variable;
-    Range range;
-    Range selectionRange;
+    core::IRange range;
+    core::IRange selectionRange;
     QList<DocumentSymbol> children;
 };
 
@@ -131,7 +127,7 @@ struct CodeLensCommand
 // 对位基准 languages.ts:2484 CodeLens。
 struct CodeLens
 {
-    Range range;
+    core::IRange range;
     QString id;
     CodeLensCommand command;
     bool hasCommand = false;
@@ -290,7 +286,7 @@ struct HoverContext
 // 对位 languages.ts:260 EvaluatableExpression。
 struct EvaluatableExpression
 {
-    Range range;
+    core::IRange range;
     std::optional<QString> expression;
 };
 
@@ -313,14 +309,14 @@ struct InlineValueContext
 // 对位 languages.ts:299 InlineValueText。
 struct InlineValueText
 {
-    Range range;
+    core::IRange range;
     QString text;
 };
 
 // 对位 languages.ts:309 InlineValueVariableLookup。
 struct InlineValueVariableLookup
 {
-    Range range;
+    core::IRange range;
     std::optional<QString> variableName;
     bool caseSensitiveLookup = false;
 };
@@ -328,7 +324,7 @@ struct InlineValueVariableLookup
 // 对位 languages.ts:320 InlineValueExpression。
 struct InlineValueExpression
 {
-    Range range;
+    core::IRange range;
     std::optional<QString> expression;
 };
 
@@ -367,8 +363,8 @@ enum class CompletionItemInsertTextRule
 // 对位 languages.ts:549 CompletionItemRanges。
 struct CompletionItemRanges
 {
-    Range insert;
-    Range replace;
+    core::IRange insert;
+    core::IRange replace;
 };
 
 // 对位 languages.ts:664 PartialAcceptInfo。
@@ -397,7 +393,7 @@ struct IInlineCompletionChangeHint
 // 对位 languages.ts:819 SelectedSuggestionInfo。
 struct SelectedSuggestionInfo
 {
-    Range range;
+    core::IRange range;
     QString text;
     int completionKind = 0;
     bool isSnippetText = false;
@@ -443,7 +439,7 @@ enum class InlineCompletionHintStyle
 // 对位 languages.ts:918 IInlineCompletionHint。
 struct IInlineCompletionHint
 {
-    Range range;
+    core::IRange range;
     InlineCompletionHintStyle style = InlineCompletionHintStyle::Code;
     QString content;
 };
@@ -649,7 +645,7 @@ enum class DocumentHighlightKind
 // 对位 languages.ts:1376 DocumentHighlight。
 struct DocumentHighlight
 {
-    Range range;
+    core::IRange range;
     std::optional<DocumentHighlightKind> kind;
 };
 
@@ -684,7 +680,7 @@ public:
 struct Location
 {
     QVariant uri;
-    Range range;
+    core::IRange range;
 };
 
 // 对位 languages.ts:1544 Definition（联合，Location | Location[] | LocationLink[]）。
@@ -717,7 +713,7 @@ public:
     virtual ~NewSymbolNamesProvider() = default;
     virtual QStringList languageIds() const = 0;
     virtual bool supportsAutomaticNewSymbolNamesTriggerKind() const { return false; }
-    virtual QList<NewSymbolName> provideNewSymbolNames(const OutlineTarget &target, const Range &range,
+    virtual QList<NewSymbolName> provideNewSymbolNames(const OutlineTarget &target, const core::IRange &range,
                                                        NewSymbolNameTriggerKind triggerKind) = 0;
 };
 
@@ -732,8 +728,8 @@ struct Rejection
 // 对位 languages.ts:1777 DiffTextChange。
 struct DiffTextChange
 {
-    Range originalRange;
-    Range modifiedRange;
+    core::IRange originalRange;
+    core::IRange modifiedRange;
 };
 
 // 对位 languages.ts:1783 StructuralDiffContext。
@@ -748,8 +744,8 @@ struct StructuralDiffItem
     QString name;
     std::optional<QString> detail;
     SymbolKind kind = SymbolKind::File;
-    Range range;
-    std::optional<Range> selectionRange;
+    core::IRange range;
+    std::optional<core::IRange> selectionRange;
 };
 
 // 对位 languages.ts:1797 StructuralDiffClassification。
@@ -772,7 +768,7 @@ enum class StructuralDiffTag
 struct StructuralDiffCoverage
 {
     int textChangeIndex = 0;
-    Range range;
+    core::IRange range;
     StructuralDiffClassification classification = StructuralDiffClassification::Other;
     QList<StructuralDiffTag> tags;
 };
@@ -835,7 +831,7 @@ struct FormattingOptions
 struct IInplaceReplaceSupportResult
 {
     QString value;
-    Range range;
+    core::IRange range;
 };
 
 // ==================== color 组（对位 languages.ts:2000-2047） ====================
@@ -851,7 +847,7 @@ struct IColorPresentation
 // 对位 languages.ts:2022 IColorInformation。
 struct IColorInformation
 {
-    Range range;
+    core::IRange range;
     QVariant color;
 };
 
@@ -904,7 +900,7 @@ public:
 
 struct SelectionRange
 {
-    Range range;
+    core::IRange range;
 };
 
 class SelectionRangeProvider
@@ -1206,7 +1202,7 @@ struct CommentingRangeResourceHint
 struct CommentingRanges
 {
     QVariant resource;
-    QList<Range> ranges;
+    QList<core::IRange> ranges;
     bool fileComments = false;
     std::optional<bool> showRangeBar;
 };
@@ -1219,7 +1215,7 @@ struct PendingComment
 
 struct PendingCommentThread
 {
-    std::optional<Range> range;
+    std::optional<core::IRange> range;
     QVariant uri;
     QString uniqueOwner;
     bool isReply = false;
@@ -1272,7 +1268,7 @@ struct CommentThreadChangedEvent
 
 struct CommentWidget
 {
-    CommentThread<Range> commentThread;
+    CommentThread<core::IRange> commentThread;
     std::optional<Comment> comment;
     QString input;
 };
@@ -1280,7 +1276,7 @@ struct CommentWidget
 struct CommentInfo
 {
     std::optional<QString> extensionId;
-    QList<CommentThread<Range>> threads;
+    QList<CommentThread<core::IRange>> threads;
     QList<PendingCommentThread> pendingCommentThreads;
     CommentingRanges commentingRanges;
 };
@@ -1290,7 +1286,7 @@ struct CommentInfo
 // 对位 languages.ts TextEdit（range + newText）。
 struct TextEdit
 {
-    Range range;
+    core::IRange range;
     QString newText;
 };
 
@@ -1309,7 +1305,8 @@ class DocumentRangeFormattingEditProvider
 public:
     virtual ~DocumentRangeFormattingEditProvider() = default;
     virtual QStringList languageIds() const = 0;
-    virtual QList<TextEdit> provideDocumentRangeFormattingEdits(const OutlineTarget &target, const Range &range) = 0;
+    virtual QList<TextEdit> provideDocumentRangeFormattingEdits(const OutlineTarget &target,
+                                                                const core::Range &range) = 0;
 };
 
 // 对位 languages.ts OnTypeFormattingEditProvider（:2040 系）：
@@ -1329,9 +1326,9 @@ public:
 struct LocationLink
 {
     QString uri;
-    Range range; // 目标全范围（对位 targetRange）
-    Range targetSelectionRange;
-    Range originSelectionRange; // 可选（默认空 = 未设置）
+    core::IRange range; // 目标全范围（对位 targetRange）
+    core::IRange targetSelectionRange;
+    core::IRange originSelectionRange; // 可选（默认空 = 未设置）
     bool hasOriginSelectionRange = false;
     bool hasTargetSelectionRange = false; // 载体差异：languages::Range 无空值面 → 显式标志
 };
@@ -1391,7 +1388,7 @@ public:
 // 对位 languages.ts ILink（:2495）。
 struct ILink
 {
-    Range range;
+    core::IRange range;
     QString url; // 对位 URI | string → QString
     QString tooltip;
     bool hasUrl = false; // 对位 url 可选（resolveLink 延迟解析）
@@ -1417,7 +1414,7 @@ public:
 // 对位 languages.ts LinkedEditingRanges（:2440）：ranges + wordPattern。
 struct LinkedEditingRanges
 {
-    QList<Range> ranges;
+    QList<core::IRange> ranges;
     QString wordPattern; // 本仓以正则字符串承载（QRegularExpression 使用方解析）
     bool hasWordPattern = false;
 };
@@ -1434,7 +1431,7 @@ public:
 // 对位 languages.ts RenameLocation（:2130）。
 struct RenameLocation
 {
-    Range range;
+    core::IRange range;
     QString text;
 };
 
@@ -1447,7 +1444,7 @@ public:
     virtual QList<RenameLocation> provideRenameEdits(const OutlineTarget &target, int line1, int column1,
                                                      const QString &newName) = 0;
     // 对位 prepareRename?: 返回 false = 该位置不可重命名。
-    virtual bool prepareRename(const OutlineTarget &, int, int, Range &) { return false; }
+    virtual bool prepareRename(const OutlineTarget &, int, int, core::IRange &) { return false; }
 };
 
 // 对位 languages.ts SignatureHelpTriggerKind（:1260）。
@@ -1570,7 +1567,7 @@ public:
     virtual QStringList languageIds() const = 0;
     // 对位 providedCodeActionKinds?: 可选（空 = 不声明）。
     virtual QList<CodeActionKind> providedCodeActionKinds() const { return {}; }
-    virtual QList<CodeAction> provideCodeActions(const OutlineTarget &target, const Range &range,
+    virtual QList<CodeAction> provideCodeActions(const OutlineTarget &target, const core::Range &range,
                                                  const CodeActionContext &context) = 0;
 };
 
@@ -1578,7 +1575,7 @@ public:
 struct Hover
 {
     QStringList contents;
-    Range range; // 可选（空 range = 未设置）
+    core::IRange range; // 可选（空 range = 未设置）
     bool hasRange = false;
 };
 
@@ -1654,7 +1651,7 @@ struct CompletionItem
     QString sortText;
     QString filterText;
     QString insertText;
-    Range range;           // 默认由 suggest.ts word 区间回填（见 suggest 单元）
+    core::IRange range;    // 默认由 suggest.ts word 区间回填（见 suggest 单元）
     bool hasRange = false; // 载体差异：languages::Range 无空值面 → 显式标志
     bool deprecated = false;
     QStringList tags; // 对位 tags?: ReadonlyArray<CompletionItemTag>
@@ -1703,7 +1700,7 @@ struct InlineCompletion
 {
     QString insertText;
     bool isSnippet = false; // 对位 insertText: { snippet } 二态
-    Range range;            // 对位 range?: IRange（同必须行内语义）
+    core::IRange range;     // 对位 range?: IRange（同必须行内语义）
     bool hasRange = false;
     QString commandId; // 对位 command?: Command → id 承载
 };
