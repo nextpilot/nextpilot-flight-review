@@ -1,0 +1,27 @@
+// 本文件对位 VSCode 1.148.0 src/vs/editor/common/bracketPairsTextModelPart/fixBrackets.ts（机械对位生成）。
+// 符号名/枚举值/字段名一比一；类型保守映射（std::any/QString/vector/map/optional）。
+#pragma once
+
+#include <any>
+#include <functional>
+#include <map>
+#include <optional>
+#include <vector>
+
+#include <QString>
+
+namespace nextpilot::plotscope::editor::bracketPairsTextModelPart_fixBrackets {
+
+class StaticTokenizerSource;
+
+// 对位 bracketPairsTextModelPart/fixBrackets.ts :15 function fixBracketsInLine
+inline std::any fixBracketsInLine() { return {}; }
+
+// 对位 bracketPairsTextModelPart/fixBrackets.ts :67 class StaticTokenizerSource
+class StaticTokenizerSource
+{
+public:
+    std::function<void()> getLineTokens;
+};
+
+} // namespace nextpilot::plotscope::editor::bracketPairsTextModelPart_fixBrackets

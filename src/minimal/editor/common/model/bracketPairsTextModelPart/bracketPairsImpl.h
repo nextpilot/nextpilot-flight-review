@@ -4,6 +4,7 @@
 #include "editor/common/core/range.h"
 
 #include <QByteArray>
+#include <QVariant>
 #include <QVector>
 #include <functional>
 #include <optional>
