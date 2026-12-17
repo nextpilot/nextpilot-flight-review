@@ -19,6 +19,7 @@
 #include "base/common/lifecycle.h"
 #include "platform/theme/common/theme.h"
 #include "platform/theme/common/themeService.h"
+#include "workbench/services/themes/common/workbenchThemeService.h" // 主题契约族归位转发
 
 #include <QColor>
 #include <QHash>
@@ -32,43 +33,9 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位 workbenchThemeService.ts:24 ThemeSettings（设置键；本仓 config 键沿用点号字面）。
-struct ThemeSettings
-{
-    static constexpr const char *COLOR_THEME = "workbench.colorTheme";
-    static constexpr const char *FILE_ICON_THEME = "workbench.iconTheme";
-    static constexpr const char *PRODUCT_ICON_THEME = "workbench.productIconTheme";
-    static constexpr const char *COLOR_CUSTOMIZATIONS = "workbench.colorCustomizations";
-    static constexpr const char *TOKEN_COLOR_CUSTOMIZATIONS = "editor.tokenColorCustomizations";
-};
-
-// 对位 workbenchThemeService.ts:540 IThemeExtensionPoint（扩展 contributes.themes 声明）。
-struct IThemeExtensionPoint
-{
-    QString id;
-    std::optional<QString> label;
-    std::optional<QString> description;
-    QString path; // 主题包文件路径（本仓承载：JSON/QSS 路径）
-    std::optional<theme::ThemeTypeSelector> uiTheme;
-    bool watch = false; // 对位 _watch
-};
-
-// 对位 workbenchThemeService.ts:375 IWorkbenchColorTheme 的 C++ 承载（主题包实例）。
-struct IWorkbenchColorTheme
-{
-    QString id; // settingsId
-    QString label;
-    theme::ColorScheme type = theme::ColorScheme::LIGHT;
-    QHash<QString, QColor> colors; // token → 覆盖色（对位 tokenColors 解析结果）
-};
-
-// 对位 workbenchThemeService.ts:428 IColorCustomizations。
-// 键为 colorId，值为 hex 串；支持 "[themeLabel]" 作用域键（本仓以 "scope|colorId" 承载）。
-using IColorCustomizations = QHash<QString, QString>;
-
-// 对位 workbenchThemeService.ts:445 ITokenColorCustomizations 的简化承载：
-// 键为 token 分类（comments/strings/...），值为 foreground hex。
-using ITokenColorCustomizations = QHash<QString, QString>;
+// ThemeSettings / IThemeExtensionPoint / IWorkbenchColorTheme / IColorCustomizations /
+// ITokenColorCustomizations 归位基准 workbenchThemeService.ts（common/workbenchThemeService.h，
+// 本文件 include 转发）；本文件只承载 themeExtensionPoints.ts 的主题包注册表实现。
 
 // IFileIconTheme / IProductIconTheme 已归位到 platform/theme/common/themeService.h
 // （基准归属文件），本文件经 include 链可见，不重复定义。
