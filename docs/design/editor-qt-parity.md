@@ -22,10 +22,11 @@
 - **内核自带的能力不重复造**：内核承载映射表列出这些能力；
 - **内核没有的能力宿主自绘**：minimap 经 `SCI_GETSTYLEDTEXT` 自绘缩略图、sticky scroll 自绘（对位基准 viewParts），语义与基准一致；
 - **承载差异如实登记**：JS RegExp→Scintilla POSIX 正则、多选区→单区间、encoding 固定 UTF-8（未接入保存编码转换——记未实现不虚标）。
+- **对位止于契约，不止于实现**：基准 `editor/browser` 的自绘渲染栈（`view`、`viewParts`、`widget`、`gpu`、`controller`、`config`、`services`）与 monaco 入口（`editor.main`、`editor.all`、`editor.worker.start`）是 canvas/DOM 专属管线，Scintilla 载体不复刻其内部实现；这些路径上的本仓文件只为被引用的契约服务，零引用即删，不按件补。2026-12-17 已按此口径清掉 324 个零引用骨架件（含同目录短名 include 解析后剩余的 10 件）。
 
 ## 2. 差距总览
 
-基准 `src/vs/editor` 生产代码 ≈725 文件：core 35 / model 43 / languages 20 / services 34 / browser 154（widget 41）/ contrib 60 单元 342 文件 / standalone ~29。本仓 `src/minimal/editor` 现有 53 文件，真实覆盖 **7/60 个 contrib 单元** + core 契约子集 4/35 + services 1/34。
+基准 `src/vs/editor` 生产代码 ≈725 文件：core 35 / model 43 / languages 20 / services 34 / browser 154（widget 41）/ contrib 60 单元 342 文件 / standalone ~29。本仓 `src/minimal/editor` 现有 398 个 `.h`/`.cpp`：Scintilla 承载层 12 件、其余为契约与贡献件，其中 180 件仍是机械对位生成的契约骨架（首行标注基准锚点，成员以 `std::any` 等保守类型占位，载体差异待各自功能立项时收实）。真实覆盖 **7/60 个 contrib 单元** + core 契约子集 4/35 + services 1/34。
 
 | 层               |             基准 |                                                                                    本仓 |                                    缺项 |
 | ---------------- | ---------------: | --------------------------------------------------------------------------------------: | --------------------------------------: |
