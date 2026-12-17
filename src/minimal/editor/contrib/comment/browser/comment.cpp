@@ -226,7 +226,7 @@ QVariant runLineComment(scintillaeditor::ScintillaEditorWidget *editor, int type
     {
         case 1: ct = CommentType::Add; break;
         case 2: ct = CommentType::Remove; break;
-        case 0: ct = CommentType::Toggle; break;
+        default: ct = CommentType::Toggle; break;
     }
     return CommentLineAction::exec(editor, ct);
 }

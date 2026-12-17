@@ -365,9 +365,11 @@ protected:
     QByteArray _modifyText(const QByteArray &text, const QByteArray &languageId) const override;
 
 private:
-    static BackwardsCompatibleRegExp caseBoundary;       // :1349
-    static BackwardsCompatibleRegExp singleLetters;      // :1350
-    static BackwardsCompatibleRegExp underscoreBoundary; // :1351
+    // 对位 :1349-1351 三个 static 正则。C++ 承载：function-local static 引用访问面，
+    // 首次访问构造，规避静态初始化抛异常面（先例 9680053 / files.contribution.cpp）。
+    static const BackwardsCompatibleRegExp &caseBoundary();       // :1349
+    static const BackwardsCompatibleRegExp &singleLetters();      // :1350
+    static const BackwardsCompatibleRegExp &underscoreBoundary(); // :1351
 };
 
 } // namespace nextpilot::plotscope::editor

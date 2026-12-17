@@ -142,7 +142,7 @@ void DeleteWordLeftCommand::_delete(ScintillaEditorWidget *editor) const
         return;
     }
     const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-    int from;
+    int from = caret;
     if (m_wordNavigationType == WordNavigationType::WordEnd)
     {
         from = static_cast<int>(editor->send(SCI_WORDENDPOSITION, caret, false));
@@ -165,7 +165,7 @@ void DeleteWordRightCommand::_delete(ScintillaEditorWidget *editor) const
         return;
     }
     const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-    int to;
+    int to = caret;
     if (m_wordNavigationType == WordNavigationType::WordEnd)
     {
         to = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, caret, false));

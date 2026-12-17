@@ -569,10 +569,21 @@ QByteArray PascalCaseAction::_modifyText(const QByteArray &text, const QByteArra
     return camelCase(text, true);
 }
 
-BackwardsCompatibleRegExp KebabCaseAction::caseBoundary(QStringLiteral("(\\p{Ll})(\\p{Lu})"), QStringLiteral("gmu"));
-BackwardsCompatibleRegExp KebabCaseAction::singleLetters(QStringLiteral("(\\p{Lu}|\\p{N})(\\p{Lu}\\p{Ll})"),
-                                                         QStringLiteral("gmu"));
-BackwardsCompatibleRegExp KebabCaseAction::underscoreBoundary(QStringLiteral("(\\S)(_)(\\S)"), QStringLiteral("gm"));
+const BackwardsCompatibleRegExp &KebabCaseAction::caseBoundary()
+{
+    static const BackwardsCompatibleRegExp v(QStringLiteral("(\\p{Ll})(\\p{Lu})"), QStringLiteral("gmu"));
+    return v;
+}
+const BackwardsCompatibleRegExp &KebabCaseAction::singleLetters()
+{
+    static const BackwardsCompatibleRegExp v(QStringLiteral("(\\p{Lu}|\\p{N})(\\p{Lu}\\p{Ll})"), QStringLiteral("gmu"));
+    return v;
+}
+const BackwardsCompatibleRegExp &KebabCaseAction::underscoreBoundary()
+{
+    static const BackwardsCompatibleRegExp v(QStringLiteral("(\\S)(_)(\\S)"), QStringLiteral("gm"));
+    return v;
+}
 
 KebabCaseAction::KebabCaseAction()
     : AbstractCaseAction(
@@ -581,7 +592,7 @@ KebabCaseAction::KebabCaseAction()
 }
 bool KebabCaseAction::isSupported()
 {
-    return caseBoundary.isSupported() && singleLetters.isSupported() && underscoreBoundary.isSupported();
+    return caseBoundary().isSupported() && singleLetters().isSupported() && underscoreBoundary().isSupported();
 }
 QByteArray KebabCaseAction::_modifyText(const QByteArray &text, const QByteArray &) const { return kebabCase(text); }
 
