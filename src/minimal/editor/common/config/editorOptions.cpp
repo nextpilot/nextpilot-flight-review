@@ -189,3 +189,17 @@
 #include "editor/common/tokens/sparseTokensStore.h"
 #include "editor/common/tokens/tokenWithTextArray.h"
 #include "editor/common/standalone/standaloneEnums.h"
+
+// editor 根 + browser 根对位头纳入编译校验。
+#include "editor/editor.all.h"
+#include "editor/editor.api.h"
+#include "editor/editor.main.h"
+#include "editor/editor.worker.start.h"
+#include "editor/browser/coreCommands.h"
+#include "editor/browser/dataTransfer.h"
+#include "editor/browser/editorDom.h"
+#include "editor/browser/editorMarkdownSanitizer.h"
+#include "editor/browser/observableCodeEditor.h"
+#include "editor/browser/stableEditorScroll.h"
+#include "editor/browser/triggerInlineEditCommandsRegistry.h"
+#include "editor/browser/view.h"
