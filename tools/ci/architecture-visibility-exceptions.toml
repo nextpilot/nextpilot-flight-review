@@ -14,20 +14,8 @@
 # 这个文件里不许写 allow / forbid，结构性规则回主文件加。
 # ============================================================================
 
-[[include]]
-path = 'src/minimal/platform/actions/common/**'
-except = ['@layers.browser']
-reason = '环境泄漏待收敛（IL32ZI）'
 
-[[include]]
-path = 'src/minimal/platform/commands/common/**'
-except = ['@layers.browser']
-reason = '环境泄漏待收敛（IL32ZI）'
 
-[[include]]
-path = 'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.cpp'
-except = ['@workbench']
-reason = '反向依赖待收敛（IL32OA）'
 
 [[include]]
 path = 'src/contrib/dataload/commands/DatasetCommands.cpp'
