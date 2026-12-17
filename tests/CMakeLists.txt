@@ -759,9 +759,15 @@ ps_doctest_discover_tests(ps_test_dataset_standalone TEST_PREFIX "ps_dataset_sta
 
 # 业务测试：工作台模式下不建（ps_test_parser_catalog）
 if(NOT PS_WORKBENCH_ONLY)
+# 数据格式身份表（dataset/common/datatypes）：声明 → 后缀/首行查询、合并、整批撤。
+add_executable(ps_test_dataformat_registry test_dataformat_registry.cpp)
+target_link_libraries(ps_test_dataformat_registry PRIVATE ps_dataformat Qt6::Core ps_test_main)
+set_target_properties(ps_test_dataformat_registry PROPERTIES AUTOMOC ON)
+ps_doctest_discover_tests(ps_test_dataformat_registry TEST_PREFIX "ps_dataformat.")
+
 add_executable(ps_test_parser_catalog test_parser_catalog.cpp)
 # 需要真实解析器自注册进注册表：link OBJECT 库带进 CsvParser 等内置解析器 TU。
-target_link_libraries(ps_test_parser_catalog PRIVATE ps_context ps_toolbox_common Qt6::Core ps_test_main)
+target_link_libraries(ps_test_parser_catalog PRIVATE ps_context ps_builtin_formats Qt6::Core ps_test_main)
 set_target_properties(ps_test_parser_catalog PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_parser_catalog TEST_PREFIX "ps_parser_catalog.")
 
@@ -870,7 +876,7 @@ add_executable(ps_test_dataset_tables test_dataset_tables.cpp)
 target_include_directories(ps_test_dataset_tables PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_dataset_tables PRIVATE ps_test_main
     ps_contrib_dataload ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_report
-    ps_toolbox_common ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
+    ps_builtin_formats ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # 测试已改造为"不依赖 App/AppContext"，但链接面残留 ps_app/ps_host/ps_recording
     # 不链三个已删除的旧架构库；
     # ps_contrib_scripting 的 ScriptCliContribution 引用 initHeadlessServices，补 ps_headless_services。
@@ -907,7 +913,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_pr
 add_executable(ps_test_protocol test_protocol.cpp)
 # ps_host/ps_recording 已删除的旧架构库，测试已不依赖（同 dataset_tables 清理），去掉。
 target_link_libraries(ps_test_protocol PRIVATE ps_test_main
-    ps_protocol ps_toolbox_common ps_context Qt6::Core)
+    ps_protocol ps_builtin_formats ps_context Qt6::Core)
 target_compile_definitions(ps_test_protocol PRIVATE
     PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 set_target_properties(ps_test_protocol PROPERTIES AUTOMOC ON)

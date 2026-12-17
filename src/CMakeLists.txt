@@ -139,6 +139,9 @@ add_subdirectory("${PS_THIRDPARTY_DIR}/lexilla" "${CMAKE_CURRENT_BINARY_DIR}/3rd
                  EXCLUDE_FROM_ALL)
 
 add_subdirectory(minimal/base/common)
+# 扩展点注册机制（对位基准 platform/extensions 的 extensionsRegistry）：
+# 骨架与业务两侧共用，故早于任何使用方定义。
+add_subdirectory(minimal/platform/extensions/common)
 
 # 实例化服务（VSCode platform/instantiation 对位）：按 id 注册/取用服务实例。
 # 纯 Qt Core，headless 可用；不依赖任何机制库，故紧随 foundation 定义。
@@ -199,14 +202,14 @@ if(NOT PS_WORKBENCH_ONLY)
   # 只编纯 SPI 实现（字节→批），不编依赖 Intent 的 CsvFormatParser/CustomProtocolFormatParser
   # 声明层（那是 AppContext 工具箱的 IMessageParser 门面，data.load 不需要）。
   add_library(ps_parsers_builtin OBJECT
-      plotscope/toolbox/common/CsvParser.cpp
-      plotscope/toolbox/common/CsvParser.h
-      plotscope/toolbox/common/CustomProtocolParser.cpp
-      plotscope/toolbox/common/CustomProtocolParser.h
-      plotscope/toolbox/common/PspxParser.cpp
-      plotscope/toolbox/common/PspxParser.h
+      plotscope/dataset/contrib/common/CsvParser.cpp
+      plotscope/dataset/contrib/common/CsvParser.h
+      plotscope/dataset/contrib/common/CustomProtocolParser.cpp
+      plotscope/dataset/contrib/common/CustomProtocolParser.h
+      plotscope/dataset/contrib/common/PspxParser.cpp
+      plotscope/dataset/contrib/common/PspxParser.h
   )
-  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plotscope/toolbox/common)
+  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plotscope/dataset/contrib/common)
   # CustomProtocolParser 用 ps_protocol 的 SequentialCodec；PspxParser 同理。
   target_link_libraries(ps_parsers_builtin PUBLIC ps_parser_core ps_protocol)
   set_target_properties(ps_parsers_builtin PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -259,12 +262,10 @@ if(PS_WORKBENCH_ONLY)
 else()
 # === 协议逻辑库（顺序段协议解码内核）===
 # 纯逻辑（只 Qt Core），协议页与 SPI 解析器共用；两者都是外围业务，工作台模式不编。
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/plotscope/workbench/contrib/protocol/common/protocol" "${CMAKE_CURRENT_BINARY_DIR}/plotscope/workbench/contrib/protocol/common/protocol")
 add_subdirectory(plotscope/workbench/common)
 add_subdirectory(plotscope/workbench/contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。
 # 每个领域一个包，保留格式声明层与 SPI 解析器；旧 Pack 机制（PS_REGISTER_PACK）已删除。
-add_subdirectory(plotscope/toolbox/common)
 add_subdirectory(plotscope/toolbox/autopilot)
 add_subdirectory(plotscope/toolbox/autopilot/apbin)
 add_subdirectory(plotscope/toolbox/automotive)
