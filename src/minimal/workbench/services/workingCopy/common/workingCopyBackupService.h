@@ -10,6 +10,8 @@
 // 基准：vs/workbench/services/workingCopy/common/workingCopyBackup.ts:37；
 //       vs/workbench/services/workingCopy/common/workingCopyBackupService.ts:225-342/411-530/645-675。
 
+#include "workbench/services/workingCopy/common/workingCopy.h" // IWorkingCopyIdentifier
+
 #include <QByteArray>
 #include <QObject>
 #include <QString>
@@ -19,16 +21,7 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 IWorkingCopyIdentifier（workingCopy.ts:85）：typeId + resource 唯一确定一个 working copy。
-struct IWorkingCopyIdentifier
-{
-    QString typeId;
-    QString resource;
-    bool operator==(const IWorkingCopyIdentifier &other) const
-    {
-        return typeId == other.typeId && resource == other.resource;
-    }
-};
+// IWorkingCopyIdentifier 归位基准 workingCopy.ts（同目录 workingCopy.h），本文件 include 转发。
 
 // 对位基准 IResolvedWorkingCopyBackup（workingCopyBackup.ts:15）：解析后的备份 = value + meta。
 struct IResolvedWorkingCopyBackup

@@ -4,6 +4,7 @@
 # 不构成倒挂。
 # 对位基准：workingCopyService.ts / workingCopyBackupService.ts / workingCopyBackupTracker.ts。
 add_library(ps_working_copy_service STATIC
+    common/workingCopy.h
     common/workingCopyService.cpp
     common/workingCopyService.h
     common/workingCopyBackupService.cpp
