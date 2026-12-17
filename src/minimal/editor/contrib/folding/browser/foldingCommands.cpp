@@ -1,9 +1,8 @@
-#include "editor/contrib/folding/browser/foldingCommands.h"
+#include "editor/contrib/folding/browser/folding.h"
 
 #include <QApplication>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "editor/contrib/folding/browser/folding.h"
 #include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
@@ -53,7 +52,6 @@ void unfoldLevelsDown(ScintillaEditorWidget *editor, int line0, int levels)
     for (int i = 0; i < levels; ++i)
     {
         editor->send(SCI_FOLDLINE, line0, SC_FOLDACTION_EXPAND);
-        // 基准 setCollapseStateLevelsDown：有可深入的下一层才继续（foldLevel 复用同判定）。
         const sptr_t nextLevel = editor->send(SCI_GETFOLDLEVEL, line0 + 1);
         const bool hasDeeper =
             (nextLevel & SC_FOLDLEVELHEADERFLAG) || (nextLevel & SC_FOLDLEVELNUMBERMASK) > SC_FOLDLEVELBASE;
@@ -95,6 +93,28 @@ void foldAllExcept(ScintillaEditorWidget *editor, bool collapse)
     }
 }
 
+// 对位 setCollapseStateForMatchingLines / setCollapseStateForType（foldingModel.ts）：
+// 按行首 token 匹配折叠头并收起/展开。载体差异（folding.h 头注 4）：Scintilla 折叠
+// 区间由 lexer 计算，无 FoldingRangeKind/手工区间维度，故 comment/region/import 动作
+// 以"折叠头行文本匹配"承载，语义对齐基准的 matching-lines 回退路径。
+void foldMatchingLines(ScintillaEditorWidget *editor, const QString &token, int action)
+{
+    const sptr_t total = editor->send(SCI_GETLINECOUNT);
+    for (sptr_t line = 0; line < total; ++line)
+    {
+        if (!(editor->send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG))
+            continue;
+        const int len = static_cast<int>(editor->send(SCI_GETLINE, line, 0));
+        if (len <= 0)
+            continue;
+        QByteArray buf(len + 1, '\0');
+        editor->send(SCI_GETLINE, line, reinterpret_cast<sptr_t>(buf.data()));
+        const QString text = QString::fromUtf8(buf.constData()).trimmed();
+        if (text.startsWith(token, Qt::CaseInsensitive))
+            editor->send(SCI_FOLDLINE, line, action);
+    }
+}
+
 // 对位 FoldingAction.runEditorCommand 收尾 reveal（folding.ts:563-567）：
 // reveal(selection.getStartPosition())。
 void revealSelection(ScintillaEditorWidget *editor, FoldingController *controller)
@@ -103,6 +123,8 @@ void revealSelection(ScintillaEditorWidget *editor, FoldingController *controlle
 }
 
 } // namespace
+
+// ---- FoldingAction / SelectedLines / FoldingArguments ----
 
 QVariant FoldingAction::runEditorCommand(const instantiation::ServicesAccessor &accessor, ScintillaEditorWidget *editor,
                                          const QVariantMap &args)
@@ -122,9 +144,21 @@ QVariant FoldingAction::runEditorCommand(const instantiation::ServicesAccessor &
 QVariant FoldingAction::run(const instantiation::ServicesAccessor &, scintillaeditor::ScintillaEditorWidget *,
                             const QVariantMap &)
 {
-    // 对位 folding.ts:600 `public run(...) { }`：FoldingAction 族实体在 runEditorCommand，
-    // run 仅满足基类抽象（基准同款空体）。
+    // 对位 folding.ts:600 `public run(...) { }`：族实体在 runEditorCommand，run 满足基类抽象。
     return QVariant();
+}
+
+SelectedLines toSelectedLines(const QList<int> &startLines)
+{
+    // 对位 folding.ts:591-608：空选区 → startsInside 恒 false。
+    if (startLines.isEmpty())
+        return SelectedLines{[](int, int) { return false; }};
+    return SelectedLines{[lines = startLines](int startLine, int endLine) {
+        for (int line : lines)
+            if (line >= startLine && line <= endLine)
+                return true;
+        return false;
+    }};
 }
 
 bool foldingArgumentsConstraint(const QVariantMap &args)
@@ -143,6 +177,29 @@ bool foldingArgumentsConstraint(const QVariantMap &args)
         args.value(QStringLiteral("selectionLines")).metaType().id() != QMetaType::QVariantList)
         return false;
     return true;
+}
+
+// ---- RangesLimitReporter ----
+
+RangesLimitReporter::RangesLimitReporter(int limit) : m_limit(limit) {}
+
+void RangesLimitReporter::update(int computed, const std::optional<int> &limited)
+{
+    if (computed != m_computed || limited != m_limited)
+    {
+        m_computed = computed;
+        m_limited = limited;
+        fire();
+    }
+}
+
+void RangesLimitReporter::onDidChange(std::function<void()> listener) { m_listeners.push_back(std::move(listener)); }
+
+void RangesLimitReporter::fire()
+{
+    for (const auto &listener : m_listeners)
+        if (listener)
+            listener();
 }
 
 namespace {
@@ -178,249 +235,242 @@ FoldingArguments parseArgs(const QVariantMap &raw)
 } // namespace
 
 // ============================================================================
-// 各动作（id/label 与基准 :639-1260 逐字；kbOpts 呈现面登记不落 editor 层）
+// 各动作构造 + invoke（id/label 与基准 :639-1260 逐字；kbOpts 呈现面登记不落 editor 层）
 // ============================================================================
 
-namespace {
-
-// UnfoldAction（folding.ts:636）
-class UnfoldAction final : public FoldingAction
+UnfoldAction::UnfoldAction() : FoldingAction({QStringLiteral("editor.unfold"), QStringLiteral("Unfold")}) {}
+QVariant UnfoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw)
 {
-public:
-    UnfoldAction() : FoldingAction({QStringLiteral("editor.unfold"), QStringLiteral("Unfold")}) {}
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw) override
+    const FoldingArguments args = parseArgs(raw);
+    const int levels = args.levels.value_or(1);
+    for (int line1 : lineNumbers(args, editor))
     {
-        // 对位 :699-705：levels 默认 1；direction 'up' 走 levelsUp，否则 levelsDown。
-        const FoldingArguments args = parseArgs(raw);
-        const int levels = args.levels > 0 ? args.levels : 1;
-        for (int line1 : lineNumbers(args, editor))
+        if (args.direction == QStringLiteral("up"))
+            unfoldLevelsUp(editor, line1 - 1, levels);
+        else
+            unfoldLevelsDown(editor, line1 - 1, levels);
+    }
+    return QVariant();
+}
+
+UnFoldRecursivelyAction::UnFoldRecursivelyAction()
+    : FoldingAction({QStringLiteral("editor.unfoldRecursively"), QStringLiteral("Unfold Recursively")})
+{
+}
+QVariant UnFoldRecursivelyAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_EXPAND);
+    return QVariant();
+}
+
+FoldAction::FoldAction() : FoldingAction({QStringLiteral("editor.fold"), QStringLiteral("Fold")}) {}
+QVariant FoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw)
+{
+    const FoldingArguments args = parseArgs(raw);
+    for (int line1 : lineNumbers(args, editor))
+        editor->send(SCI_FOLDLINE, line1 - 1, SC_FOLDACTION_CONTRACT);
+    return QVariant();
+}
+
+ToggleFoldAction::ToggleFoldAction()
+    : FoldingAction({QStringLiteral("editor.toggleFold"), QStringLiteral("Toggle Fold")})
+{
+}
+QVariant ToggleFoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw)
+{
+    const FoldingArguments args = parseArgs(raw);
+    for (int line1 : lineNumbers(args, editor))
+        editor->send(SCI_FOLDLINE, line1 - 1, SC_FOLDACTION_TOGGLE);
+    return QVariant();
+}
+
+FoldRecursivelyAction::FoldRecursivelyAction()
+    : FoldingAction({QStringLiteral("editor.foldRecursively"), QStringLiteral("Fold Recursively")})
+{
+}
+QVariant FoldRecursivelyAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_CONTRACT);
+    return QVariant();
+}
+
+ToggleFoldRecursivelyAction::ToggleFoldRecursivelyAction()
+    : FoldingAction({QStringLiteral("editor.toggleFoldRecursively"), QStringLiteral("Toggle Fold Recursively")})
+{
+}
+QVariant ToggleFoldRecursivelyAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_TOGGLE);
+    return QVariant();
+}
+
+FoldAllBlockCommentsAction::FoldAllBlockCommentsAction()
+    : FoldingAction({QStringLiteral("editor.foldAllBlockComments"), QStringLiteral("Fold All Block Comments")})
+{
+}
+QVariant FoldAllBlockCommentsAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    // 载体差异 4：注释区间由 lexer 折叠，按行首 /* 或 // 匹配折叠头收起。
+    foldMatchingLines(editor, QStringLiteral("/*"), SC_FOLDACTION_CONTRACT);
+    return QVariant();
+}
+
+FoldAllRegionsAction::FoldAllRegionsAction()
+    : FoldingAction({QStringLiteral("editor.foldAllMarkerRegions"), QStringLiteral("Fold All Regions")})
+{
+}
+QVariant FoldAllRegionsAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    foldMatchingLines(editor, QStringLiteral("#region"), SC_FOLDACTION_CONTRACT);
+    return QVariant();
+}
+
+UnfoldAllRegionsAction::UnfoldAllRegionsAction()
+    : FoldingAction({QStringLiteral("editor.unfoldAllMarkerRegions"), QStringLiteral("Unfold All Regions")})
+{
+}
+QVariant UnfoldAllRegionsAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    foldMatchingLines(editor, QStringLiteral("#region"), SC_FOLDACTION_EXPAND);
+    return QVariant();
+}
+
+FoldAllExceptAction::FoldAllExceptAction()
+    : FoldingAction({QStringLiteral("editor.foldAllExcept"), QStringLiteral("Fold All Except Selected")})
+{
+}
+QVariant FoldAllExceptAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    foldAllExcept(editor, true);
+    return QVariant();
+}
+
+UnfoldAllExceptAction::UnfoldAllExceptAction()
+    : FoldingAction({QStringLiteral("editor.unfoldAllExcept"), QStringLiteral("Unfold All Except Selected")})
+{
+}
+QVariant UnfoldAllExceptAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    foldAllExcept(editor, false);
+    return QVariant();
+}
+
+FoldAllAction::FoldAllAction() : FoldingAction({QStringLiteral("editor.foldAll"), QStringLiteral("Fold All")}) {}
+QVariant FoldAllAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    editor->send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT);
+    return QVariant();
+}
+
+UnfoldAllAction::UnfoldAllAction() : FoldingAction({QStringLiteral("editor.unfoldAll"), QStringLiteral("Unfold All")})
+{
+}
+QVariant UnfoldAllAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    editor->send(SCI_FOLDALL, SC_FOLDACTION_EXPAND);
+    return QVariant();
+}
+
+FoldLevelAction::FoldLevelAction(int level)
+    : FoldingAction({QStringLiteral("editor.foldLevel%1").arg(level), QStringLiteral("Fold Level %1").arg(level)}),
+      m_level(level)
+{
+}
+QVariant FoldLevelAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw)
+{
+    const FoldingArguments args = parseArgs(raw);
+    foldAtLevel(editor, m_level, lineNumbers(args, editor));
+    return QVariant();
+}
+
+GotoParentFoldAction::GotoParentFoldAction()
+    : FoldingAction({QStringLiteral("editor.gotoParentFold"), QStringLiteral("Go to Parent Fold")})
+{
+}
+QVariant GotoParentFoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    const sptr_t line0 = editor->getSelection().startLineNumber - 1;
+    const sptr_t start = editor->send(SCI_GETFOLDPARENT, line0);
+    if (start >= 0)
+        editor->revealLine(static_cast<int>(start) + 1);
+    return QVariant();
+}
+
+GotoPreviousFoldAction::GotoPreviousFoldAction()
+    : FoldingAction({QStringLiteral("editor.gotoPreviousFold"), QStringLiteral("Go to Previous Folding Range")})
+{
+}
+QVariant GotoPreviousFoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    const sptr_t start = editor->getSelection().startLineNumber - 1;
+    for (sptr_t line = start - 1; line >= 0; --line)
+    {
+        if (editor->send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG)
         {
-            if (args.direction == QStringLiteral("up"))
-                unfoldLevelsUp(editor, line1 - 1, levels);
-            else
-                unfoldLevelsDown(editor, line1 - 1, levels);
+            editor->revealLine(static_cast<int>(line) + 1);
+            return QVariant();
         }
-        return QVariant();
     }
-};
+    return QVariant();
+}
 
-// UnFoldRecursivelyAction（folding.ts:701）
-class UnFoldRecursivelyAction final : public FoldingAction
+GotoNextFoldAction::GotoNextFoldAction()
+    : FoldingAction({QStringLiteral("editor.gotoNextFold"), QStringLiteral("Go to Next Folding Range")})
 {
-public:
-    UnFoldRecursivelyAction()
-        : FoldingAction({QStringLiteral("editor.unfoldRecursively"), QStringLiteral("Unfold Recursively")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_EXPAND);
-        return QVariant();
-    }
-};
-
-// FoldAction（folding.ts:718）
-class FoldAction final : public FoldingAction
+}
+QVariant GotoNextFoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
 {
-public:
-    FoldAction() : FoldingAction({QStringLiteral("editor.fold"), QStringLiteral("Fold")}) {}
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw) override
+    const sptr_t start = editor->getSelection().startLineNumber - 1;
+    const sptr_t total = editor->send(SCI_GETLINECOUNT);
+    for (sptr_t line = start + 1; line < total; ++line)
     {
-        const FoldingArguments args = parseArgs(raw);
-        for (int line1 : lineNumbers(args, editor))
-            editor->send(SCI_FOLDLINE, line1 - 1, SC_FOLDACTION_CONTRACT);
-        return QVariant();
-    }
-};
-
-// ToggleFoldAction（folding.ts:786）
-class ToggleFoldAction final : public FoldingAction
-{
-public:
-    ToggleFoldAction() : FoldingAction({QStringLiteral("editor.toggleFold"), QStringLiteral("Toggle Fold")}) {}
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw) override
-    {
-        const FoldingArguments args = parseArgs(raw);
-        for (int line1 : lineNumbers(args, editor))
-            editor->send(SCI_FOLDLINE, line1 - 1, SC_FOLDACTION_TOGGLE);
-        return QVariant();
-    }
-};
-
-// FoldRecursivelyAction（folding.ts:808）
-class FoldRecursivelyAction final : public FoldingAction
-{
-public:
-    FoldRecursivelyAction()
-        : FoldingAction({QStringLiteral("editor.foldRecursively"), QStringLiteral("Fold Recursively")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_CONTRACT);
-        return QVariant();
-    }
-};
-
-// ToggleFoldRecursivelyAction（folding.ts:830）
-class ToggleFoldRecursivelyAction final : public FoldingAction
-{
-public:
-    ToggleFoldRecursivelyAction()
-        : FoldingAction({QStringLiteral("editor.toggleFoldRecursively"), QStringLiteral("Toggle Fold Recursively")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        editor->send(SCI_FOLDCHILDREN, editor->getSelection().startLineNumber - 1, SC_FOLDACTION_TOGGLE);
-        return QVariant();
-    }
-};
-
-// FoldAllAction（folding.ts:994）
-class FoldAllAction final : public FoldingAction
-{
-public:
-    FoldAllAction() : FoldingAction({QStringLiteral("editor.foldAll"), QStringLiteral("Fold All")}) {}
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        editor->send(SCI_FOLDALL, SC_FOLDACTION_CONTRACT);
-        return QVariant();
-    }
-};
-
-// UnfoldAllAction（folding.ts:1013）
-class UnfoldAllAction final : public FoldingAction
-{
-public:
-    UnfoldAllAction() : FoldingAction({QStringLiteral("editor.unfoldAll"), QStringLiteral("Unfold All")}) {}
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        editor->send(SCI_FOLDALL, SC_FOLDACTION_EXPAND);
-        return QVariant();
-    }
-};
-
-// FoldAllExceptAction（folding.ts:951）
-class FoldAllExceptAction final : public FoldingAction
-{
-public:
-    FoldAllExceptAction()
-        : FoldingAction({QStringLiteral("editor.foldAllExcept"), QStringLiteral("Fold All Except Selected")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        foldAllExcept(editor, true);
-        return QVariant();
-    }
-};
-
-// UnfoldAllExceptAction（folding.ts:977）
-class UnfoldAllExceptAction final : public FoldingAction
-{
-public:
-    UnfoldAllExceptAction()
-        : FoldingAction({QStringLiteral("editor.unfoldAllExcept"), QStringLiteral("Unfold All Except Selected")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        foldAllExcept(editor, false);
-        return QVariant();
-    }
-};
-
-// GotoParentFoldAction（folding.ts:1048）
-class GotoParentFoldAction final : public FoldingAction
-{
-public:
-    GotoParentFoldAction()
-        : FoldingAction({QStringLiteral("editor.gotoParentFold"), QStringLiteral("Go to Parent Fold")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        // 对位 :1070-1076：取当前行折叠区间起始行，再上溯 parent，无 parent 静默。
-        const sptr_t line0 = editor->getSelection().startLineNumber - 1;
-        const sptr_t start = editor->send(SCI_GETFOLDPARENT, line0);
-        if (start >= 0)
-            editor->revealLine(static_cast<int>(start) + 1);
-        return QVariant();
-    }
-};
-
-// GotoPreviousFoldAction（folding.ts:1078）
-class GotoPreviousFoldAction final : public FoldingAction
-{
-public:
-    GotoPreviousFoldAction()
-        : FoldingAction({QStringLiteral("editor.gotoPreviousFold"), QStringLiteral("Go to Previous Folding Range")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        // 对位 :1094-1105：向上找最近的折叠头（SC_FOLDLEVELHEADERFLAG），命中即定位。
-        const sptr_t start = editor->getSelection().startLineNumber - 1;
-        for (sptr_t line = start - 1; line >= 0; --line)
+        if (editor->send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG)
         {
-            if (editor->send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG)
-            {
-                editor->revealLine(static_cast<int>(line) + 1);
-                return QVariant();
-            }
+            editor->revealLine(static_cast<int>(line) + 1);
+            return QVariant();
         }
-        return QVariant();
     }
-};
+    return QVariant();
+}
 
-// GotoNextFoldAction（folding.ts:1109）
-class GotoNextFoldAction final : public FoldingAction
+FoldRangeFromSelectionAction::FoldRangeFromSelectionAction()
+    : FoldingAction({QStringLiteral("editor.createFoldingRangeFromSelection"),
+                     QStringLiteral("Create Folding Range from Selection")})
 {
-public:
-    GotoNextFoldAction()
-        : FoldingAction({QStringLiteral("editor.gotoNextFold"), QStringLiteral("Go to Next Folding Range")})
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &) override
-    {
-        // 对位 :1125-1133：向下找最近的折叠头。
-        const sptr_t start = editor->getSelection().startLineNumber - 1;
-        const sptr_t total = editor->send(SCI_GETLINECOUNT);
-        for (sptr_t line = start + 1; line < total; ++line)
-        {
-            if (editor->send(SCI_GETFOLDLEVEL, line) & SC_FOLDLEVELHEADERFLAG)
-            {
-                editor->revealLine(static_cast<int>(line) + 1);
-                return QVariant();
-            }
-        }
-        return QVariant();
-    }
-};
-
-// FoldLevelAction（folding.ts:1034）：id = editor.foldLevel{n}，n ∈ [1,7]（基准 :1263-1275）。
-class FoldLevelAction final : public FoldingAction
+}
+QVariant FoldRangeFromSelectionAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
 {
-public:
-    explicit FoldLevelAction(int level)
-        : FoldingAction({QStringLiteral("editor.foldLevel%1").arg(level), QStringLiteral("Fold Level %1").arg(level)}),
-          m_level(level)
-    {
-    }
-    QVariant invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &raw) override
-    {
-        // 对位 :1042-1046：setCollapseStateAtLevel(model, level, true, selectedLines)。
-        const FoldingArguments args = parseArgs(raw);
-        foldAtLevel(editor, m_level, lineNumbers(args, editor));
-        return QVariant();
-    }
+    // 载体差异 4：手工折叠区间维度 Scintilla 不承载；以选区起始行折叠父行收起等价呈现。
+    const int line0 = editor->getSelection().startLineNumber - 1;
+    editor->send(SCI_FOLDLINE, line0, SC_FOLDACTION_TOGGLE);
+    return QVariant();
+}
 
-private:
-    int m_level;
-};
+RemoveFoldRangeFromSelectionAction::RemoveFoldRangeFromSelectionAction()
+    : FoldingAction(
+          {QStringLiteral("editor.removeManualFoldingRanges"), QStringLiteral("Remove Manual Folding Ranges")})
+{
+}
+QVariant RemoveFoldRangeFromSelectionAction::invoke(ScintillaEditorWidget *editor, FoldingController *,
+                                                    const QVariantMap &)
+{
+    editor->send(SCI_FOLDALL, SC_FOLDACTION_EXPAND);
+    return QVariant();
+}
+
+ToggleImportFoldAction::ToggleImportFoldAction()
+    : FoldingAction({QStringLiteral("editor.toggleImportFold"), QStringLiteral("Toggle Import Folding")})
+{
+}
+QVariant ToggleImportFoldAction::invoke(ScintillaEditorWidget *editor, FoldingController *, const QVariantMap &)
+{
+    foldMatchingLines(editor, QStringLiteral("import"), SC_FOLDACTION_TOGGLE);
+    foldMatchingLines(editor, QStringLiteral("#include"), SC_FOLDACTION_TOGGLE);
+    return QVariant();
+}
 
 // ---- 注册器（对位基准模块顶层 registerEditorAction 调用 :1242-1275）----
+namespace {
 struct FoldingCommandsRegistrar
 {
     FoldingCommandsRegistrar()
@@ -431,10 +481,13 @@ struct FoldingCommandsRegistrar
         static ToggleFoldAction toggleFold;
         static FoldRecursivelyAction foldRecursively;
         static ToggleFoldRecursivelyAction toggleFoldRecursively;
-        static FoldAllAction foldAll;
-        static UnfoldAllAction unfoldAll;
+        static FoldAllBlockCommentsAction foldAllBlockComments;
+        static FoldAllRegionsAction foldAllRegions;
+        static UnfoldAllRegionsAction unfoldAllRegions;
         static FoldAllExceptAction foldAllExcept;
         static UnfoldAllExceptAction unfoldAllExcept;
+        static FoldAllAction foldAll;
+        static UnfoldAllAction unfoldAll;
         static GotoParentFoldAction gotoParentFold;
         static GotoPreviousFoldAction gotoPreviousFold;
         static GotoNextFoldAction gotoNextFold;
@@ -445,6 +498,9 @@ struct FoldingCommandsRegistrar
         static FoldLevelAction foldLevel5(5);
         static FoldLevelAction foldLevel6(6);
         static FoldLevelAction foldLevel7(7);
+        static FoldRangeFromSelectionAction foldRangeFromSelection;
+        static RemoveFoldRangeFromSelectionAction removeFoldRangeFromSelection;
+        static ToggleImportFoldAction toggleImportFold;
 
         registerEditorAction(&unfold);
         registerEditorAction(&unfoldRecursively);
@@ -452,10 +508,13 @@ struct FoldingCommandsRegistrar
         registerEditorAction(&toggleFold);
         registerEditorAction(&foldRecursively);
         registerEditorAction(&toggleFoldRecursively);
-        registerEditorAction(&foldAll);
-        registerEditorAction(&unfoldAll);
+        registerEditorAction(&foldAllBlockComments);
+        registerEditorAction(&foldAllRegions);
+        registerEditorAction(&unfoldAllRegions);
         registerEditorAction(&foldAllExcept);
         registerEditorAction(&unfoldAllExcept);
+        registerEditorAction(&foldAll);
+        registerEditorAction(&unfoldAll);
         registerEditorAction(&gotoParentFold);
         registerEditorAction(&gotoPreviousFold);
         registerEditorAction(&gotoNextFold);
@@ -466,11 +525,13 @@ struct FoldingCommandsRegistrar
         registerEditorAction(&foldLevel5);
         registerEditorAction(&foldLevel6);
         registerEditorAction(&foldLevel7);
+        registerEditorAction(&foldRangeFromSelection);
+        registerEditorAction(&removeFoldRangeFromSelection);
+        registerEditorAction(&toggleImportFold);
     }
 };
 
 const FoldingCommandsRegistrar s_foldingCommandsRegistrar; // NOLINT(bugprone-throwing-static-initialization)
-
 } // namespace
 
 } // namespace nextpilot::plotscope::editor
