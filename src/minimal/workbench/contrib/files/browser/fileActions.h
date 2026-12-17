@@ -6,6 +6,11 @@
 // 原先分散的 copyRelativePath.h / pasteTargetName.h / explorerDropTarget.h / trashFile.{h,cpp}
 // 基准均无同层同名文件，已并回本文件。
 
+#include "base/common/lifecycle.h"
+#include "platform/actions/common/actions.h"
+#include "platform/commands/common/commands.h"
+#include "platform/dialogs/common/dialogs.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -13,7 +18,16 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+#include <memory>
+#include <vector>
+
 namespace nextpilot::plotscope::workbench::files {
+
+// 对位 fileActions.ts:64/66 的命令 id 常量（基准常量名逐字沿用）。
+// 字面量只留在本文件（fileActions.cpp），消费点（菜单/命令面板/键位表）引用常量。
+constexpr const char *NEW_FILE_COMMAND_ID = "explorer.newFile";
+constexpr const char *NEW_FOLDER_COMMAND_ID = "explorer.newFolder";
 
 // 对位 fileActions.contribution.ts:150 copyPathCommand 的 relative 分支
 //（fileCommands.ts copyPath(relative = true)）：取相对 workspace folder 的路径。
@@ -122,5 +136,25 @@ bool trashAvailable();
 
 // 把路径移入系统回收站；失败返回 false（调用方降级为永久删除并确认）。
 bool moveToTrash(const QString &path);
+
+// 对位基准 dialogService.input({inputs:[{type:text,value}]})：构造单输入框。
+// 由 New File/New Folder（本文件）与 rename（contribution）共用。
+dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &title, const QString &message,
+                                const QString &defaultValue);
+
+// 注册 explorer.newFile / explorer.newFolder / explorer.openToSide / explorer.openWith
+// （对位 fileActions.ts:984/991 registerAction2(NewFileAction/NewFolderAction) 与
+// fileCommands.ts:354 OPEN_WITH / OPEN_TO_SIDE handler）。
+// 基准 handler 直接读 ExplorerView 与服务实例；本仓这些状态由 fileActions.contribution
+// 持有，按显式注入的参数承载（不新造基准里没有的聚合类型，也不在 home 里反查全局）。
+//   currentParent   当前父目录（上下文键 + 视图求值）
+//   openFocused     explorer.openToSide（单组降级为普通打开）
+//   openWithFocused explorer.openWith（选型后打开）
+//   dialog          无活动视图时的输入框
+std::vector<std::unique_ptr<base::IDisposable>> registerFileActions(commands::CommandsRegistry &commands,
+                                                                    std::function<QString()> currentParent,
+                                                                    std::function<void()> openFocused,
+                                                                    std::function<void()> openWithFocused,
+                                                                    dialogs::IDialogService *dialog);
 
 } // namespace nextpilot::plotscope::workbench::files

@@ -30,6 +30,10 @@
 #include "explorerViewlet.h"                              // activeExplorerView（refresh/collapse 命令的视图读回面）
 #include "explorerFileContrib.h"                          // fileExplorerViewId（view == 该 id 的 view/title 条目）
 #include "fileActions.h"                                  // 粘贴重名/拖拽目标/相对路径/回收站（对位 fileActions.ts）
+#include "fileConstants.h"                                // OPEN_TO_SIDE / OPEN_WITH 命令 id（对位 fileConstants.ts）
+#include "fileCommands.h"                                 // OPEN_AND_PASS_FOCUS 命令 id 与注册（对位 fileCommands.ts）
+#include "views/explorerView.h"                           // 视图标题条命令 id 与注册（对位 views/explorerView.ts）
+#include "editor/browser/editorExtensions.h"              // editor::SelectAllCommand（对位 editorExtensions.ts:702）
 
 // explorer.confirmDelete / incrementalNaming 配置消费。
 #include "platform/configuration/common/configurationService.h"
@@ -95,20 +99,6 @@ QStringList focusedPaths(ci::ContextKeyService *ctx)
     return paths;
 }
 
-// 对位基准 dialogService.input({...inputs:[{type:text,value}]})：构造单输入框。
-dialogs::IInputResult inputText(dialogs::IDialogService *svc, const QString &title, const QString &message,
-                                const QString &defaultValue)
-{
-    dialogs::IInput in;
-    in.title = title;
-    in.message = message;
-    dialogs::IInputElement el;
-    el.type = dialogs::IInputElement::Type::Text;
-    el.value = defaultValue;
-    in.inputs.append(el);
-    return svc->input(in);
-}
-
 // 目录递归复制：上提到 fileOperations.h（paste 与拖拽共用同一实现）。
 } // namespace
 
@@ -149,59 +139,13 @@ void FileActionsContribution::reg(std::unique_ptr<base::IDisposable> d)
 
 void FileActionsContribution::registerCommands()
 {
-    // New File... / New Folder...（fileActions.ts:64-67）： inline 编辑
-    // （对位基准 ExplorerView 的 New File 流程：行内输入 Enter 创建 / Escape 取消）；
-    // 无活动视图（headless 命令直调）降级 dialog 输入。
-    reg(m_commands->registerCommand(QStringLiteral("explorer.newFile"), [this](const QVariantMap &) {
-        const QString parent = currentParent();
-        if (parent.isEmpty())
-            return QVariant();
-        if (auto *view = files::activeExplorerView(); view && !view->isEmptyState())
-        {
-            view->startInlineCreateFile(parent);
-            return QVariant();
-        }
-        const auto r = inputText(m_dialogService, QStringLiteral("新建文件"), QStringLiteral("文件名"),
-                                 QStringLiteral("新文件.txt"));
-        if (!r.confirmed || r.values.isEmpty() || r.values.first().isEmpty())
-            return QVariant();
-        QFile f(QDir(parent).filePath(r.values.first()));
-        if (f.open(QIODevice::WriteOnly))
-        {
-            f.close();
-            return QVariant(parent);
-        }
-        return QVariant();
-    }));
-    reg(m_commands->registerCommand(QStringLiteral("explorer.newFolder"), [this](const QVariantMap &) {
-        const QString parent = currentParent();
-        if (parent.isEmpty())
-            return QVariant();
-        if (auto *view = files::activeExplorerView(); view && !view->isEmptyState())
-        {
-            view->startInlineCreateFolder(parent);
-            return QVariant();
-        }
-        const auto r = inputText(m_dialogService, QStringLiteral("新建文件夹"), QStringLiteral("文件夹名"),
-                                 QStringLiteral("新建文件夹"));
-        if (!r.confirmed || r.values.isEmpty() || r.values.first().isEmpty())
-            return QVariant();
-        if (QDir(parent).mkdir(r.values.first()))
-            return QVariant(parent);
-        return QVariant();
-    }));
-
-    // Open With...：OpenWithEditorPicker 选编辑器，选完以该编辑器打开，不改关联。
-    // 对位基准 fileCommands.ts:354-370（OPEN_WITH_EXPLORER_COMMAND_ID handler）。
-    reg(m_commands->registerCommand(QStringLiteral("explorer.openWith"), [this](const QVariantMap &) {
-        openWithFocused();
-        return QVariant();
-    }));
-    // Open to the Side：基准在侧组打开；本仓编辑器组由 IEditorService 统一打开。
-    reg(m_commands->registerCommand(QStringLiteral("explorer.openToSide"), [this](const QVariantMap &) {
-        openFocused();
-        return QVariant();
-    }));
+    // New File... / New Folder... / Open With... / Open to the Side：
+    // 注册者与 handler 归位基准 home（fileActions.cpp / fileConstants.h，对位
+    // fileActions.ts:984/991 与 fileCommands.ts:354），本处只注入本仓持有状态。
+    for (auto &d : files::registerFileActions(
+             *m_commands, [this]() { return currentParent(); }, [this]() { openFocused(); },
+             [this]() { openWithFocused(); }, m_dialogService))
+        reg(std::move(d));
 
     // Cut / Copy（fileActions.ts cutFileHandler/copyFileHandler）：暂存路径集。
     // 多选：选中集参与剪切/复制（对位基准 getMultiSelectedResources）；
@@ -362,7 +306,8 @@ void FileActionsContribution::registerCommands()
             return QVariant();
         }
         const QFileInfo info(p);
-        const auto r = inputText(m_dialogService, QStringLiteral("重命名"), QStringLiteral("新名称"), info.fileName());
+        const auto r =
+            files::inputText(m_dialogService, QStringLiteral("重命名"), QStringLiteral("新名称"), info.fileName());
         if (!r.confirmed || r.values.isEmpty() || r.values.first().isEmpty())
             return QVariant();
         return QVariant(QFile::rename(p, QDir(info.absolutePath()).filePath(r.values.first())));
@@ -457,13 +402,10 @@ void FileActionsContribution::registerCommands()
         m_contextKeys->set(ci::ContextKeyScope::View, QStringLiteral("explorerResourceCut"), false);
         return QVariant();
     }));
-    // openAndPassFocus（fileCommands.ts:131）：打开选中文件并把焦点交给编辑器。
-    // 降级：单编辑组现状下 = 普通打开（openEditor 聚焦新页签）；多组 openEditors 到
-    // SIDE_GROUP 的能力落地前按"打开"承载。
-    reg(m_commands->registerCommand(QStringLiteral("explorer.openAndPassFocus"), [this](const QVariantMap &) {
-        openFocused();
-        return QVariant();
-    }));
+    // openAndPassFocus（fileCommands.ts:129）：注册与 handler 归位 fileCommands.cpp，
+    // 本处只注入"打开选中项"动作。
+    for (auto &d : files::registerFileCommands(*m_commands, [this]() { openFocused(); }))
+        reg(std::move(d));
     // openFilePreserveFocus（fileActions.contribution.ts:142）：打开且焦点留在文件树。
     // 降级：本仓 openEditor 无 preserveFocus 选项，单编辑组下与普通打开一致；登记 gap。
     reg(m_commands->registerCommand(QStringLiteral("filesExplorer.openFilePreserveFocus"), [this](const QVariantMap &) {
@@ -471,30 +413,11 @@ void FileActionsContribution::registerCommands()
         return QVariant();
     }));
 
-    // ---- 视图标题条命令（explorerView.ts ViewTitle 导航组；id/图标/order 对位基准）----
-    // createFileFromExplorer / createFolderFromExplorer：基准 run 就是转发 NEW_FILE/NEW_FOLDER
-    // 命令（explorerView.ts:1123/1146 executeCommand），对位 registerCommandAlias。
-    reg(m_commands->registerCommandAlias(QStringLiteral("workbench.files.action.createFileFromExplorer"),
-                                         QStringLiteral("explorer.newFile")));
-    reg(m_commands->registerCommandAlias(QStringLiteral("workbench.files.action.createFolderFromExplorer"),
-                                         QStringLiteral("explorer.newFolder")));
-    // refreshFilesExplorer（explorerView.ts:1156）：基准 run = openView + explorerService.refresh()；
-    // 本仓 refresh = 重建 QFileSystemModel 根并按旧展开集恢复（explorerViewlet.refreshTree）。
-    reg(m_commands->registerCommand(QStringLiteral("workbench.files.action.refreshFilesExplorer"),
-                                    [this](const QVariantMap &) {
-                                        if (m_viewsService)
-                                            (void)m_viewsService->openView(fileExplorerViewId());
-                                        if (auto *view = files::activeExplorerView())
-                                            view->refreshTree();
-                                        return QVariant();
-                                    }));
-    // collapseExplorerFolders（explorerView.ts:1186）：基准 run = view.collapseAll()。
-    reg(m_commands->registerCommand(QStringLiteral("workbench.files.action.collapseExplorerFolders"),
-                                    [](const QVariantMap &) {
-                                        if (auto *view = files::activeExplorerView())
-                                            view->collapseAll();
-                                        return QVariant();
-                                    }));
+    // ---- 视图标题条命令 ----
+    // 四条命令（createFile/createFolder/refresh/collapse）的注册与 handler 归位
+    // views/explorerView.cpp（对位 explorerView.ts:1113/1136/1159/1187），本处只注入视图服务。
+    for (auto &d : files::registerExplorerViewActions(*m_commands, m_viewsService, fileExplorerViewId()))
+        reg(std::move(d));
 
     registerEditorCommands();
 }
@@ -545,7 +468,7 @@ void FileActionsContribution::registerEditorCommands()
         editor->trigger(QStringLiteral("keyboard"), editor::Handler::Paste, payload);
         return QVariant();
     }));
-    reg(m_commands->registerCommand(QStringLiteral("editor.action.selectAll"), [this](const QVariantMap &) {
+    reg(m_commands->registerCommand(QString::fromLatin1(editor::SelectAllCommand), [this](const QVariantMap &) {
         auto *editor = focusedCodeEditor();
         if (editor == nullptr || !editor->hasModel())
             return QVariant();
@@ -592,13 +515,14 @@ void FileActionsContribution::registerMenus()
     };
 
     // navigation（:498-535）
-    add(QStringLiteral("explorer.newFile"), QStringLiteral("新建文件..."), QStringLiteral("navigation"), 4,
+    add(QString::fromLatin1(files::NEW_FILE_COMMAND_ID), QStringLiteral("新建文件..."), QStringLiteral("navigation"), 4,
         QStringLiteral("explorerResourceIsFolder"));
-    add(QStringLiteral("explorer.newFolder"), QStringLiteral("新建文件夹..."), QStringLiteral("navigation"), 6,
-        QStringLiteral("explorerResourceIsFolder"));
-    add(QStringLiteral("explorer.openToSide"), QStringLiteral("在侧边打开"), QStringLiteral("navigation"), 10,
-        QStringLiteral("!explorerResourceIsFolder && explorerResourceFocused != ''"));
-    add(QStringLiteral("explorer.openWith"), QStringLiteral("打开方式..."), QStringLiteral("navigation"), 20,
+    add(QString::fromLatin1(files::NEW_FOLDER_COMMAND_ID), QStringLiteral("新建文件夹..."),
+        QStringLiteral("navigation"), 6, QStringLiteral("explorerResourceIsFolder"));
+    add(QString::fromLatin1(files::OPEN_TO_SIDE_COMMAND_ID), QStringLiteral("在侧边打开"), QStringLiteral("navigation"),
+        10, QStringLiteral("!explorerResourceIsFolder && explorerResourceFocused != ''"));
+    add(QString::fromLatin1(files::OPEN_WITH_EXPLORER_COMMAND_ID), QStringLiteral("打开方式..."),
+        QStringLiteral("navigation"), 20,
         QStringLiteral("!explorerResourceIsFolder && explorerResourceAvailableEditorIds == true"));
 
     // 3_compare（:537-556）：diff 编辑器未实现，不提供"比较/选择以比较"菜单项。
@@ -698,13 +622,13 @@ void FileActionsContribution::registerMenus()
             reg(m_menus->appendMenuItem(MenuId::commandPalette(), palette));
         }
     };
-    viewTitleAction(QStringLiteral("workbench.files.action.createFileFromExplorer"), QStringLiteral("New File..."),
+    viewTitleAction(QString::fromLatin1(files::CREATE_FILE_FROM_EXPLORER_COMMAND_ID), QStringLiteral("New File..."),
                     QStringLiteral("new-file"), 10, false);
-    viewTitleAction(QStringLiteral("workbench.files.action.createFolderFromExplorer"), QStringLiteral("New Folder..."),
+    viewTitleAction(QString::fromLatin1(files::CREATE_FOLDER_FROM_EXPLORER_COMMAND_ID), QStringLiteral("New Folder..."),
                     QStringLiteral("new-folder"), 20, false);
-    viewTitleAction(QStringLiteral("workbench.files.action.refreshFilesExplorer"), QStringLiteral("Refresh Explorer"),
+    viewTitleAction(QString::fromLatin1(files::REFRESH_EXPLORER_COMMAND_ID), QStringLiteral("Refresh Explorer"),
                     QStringLiteral("refresh"), 30, true);
-    viewTitleAction(QStringLiteral("workbench.files.action.collapseExplorerFolders"),
+    viewTitleAction(QString::fromLatin1(files::COLLAPSE_EXPLORER_FOLDERS_COMMAND_ID),
                     QStringLiteral("Collapse Folders in Explorer"), QStringLiteral("collapse-all"), 40, true);
 
     // ---- 命令面板（对位基准 appendToCommandPalette，fileActions.contribution.ts:233-300；
@@ -719,8 +643,10 @@ void FileActionsContribution::registerMenus()
         RibbonMenuItem item(id, QString(), QString(), QVariant(), 0, fileExplorerOwner());
         reg(m_menus->appendMenuItem(MenuId::commandPalette(), item));
     };
-    paletteEntry(QStringLiteral("explorer.newFile"), QStringLiteral("New File..."), QStringLiteral("File"));     // :283
-    paletteEntry(QStringLiteral("explorer.newFolder"), QStringLiteral("New Folder..."), QStringLiteral("File")); // :289
+    paletteEntry(QString::fromLatin1(files::NEW_FILE_COMMAND_ID), QStringLiteral("New File..."),
+                 QStringLiteral("File")); // :283
+    paletteEntry(QString::fromLatin1(files::NEW_FOLDER_COMMAND_ID), QStringLiteral("New Folder..."),
+                 QStringLiteral("File")); // :289
     paletteEntry(QStringLiteral("copyFilePath"), QStringLiteral("Copy Path of Active File"),
                  QStringLiteral("File")); // :233
     paletteEntry(QStringLiteral("copyRelativeFilePath"), QStringLiteral("Copy Relative Path of Active File"),
@@ -768,7 +694,8 @@ void FileActionsContribution::registerEditorContextMenus()
     add(QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("粘贴"), QStringLiteral("9_cutcopypaste"),
         4, QStringLiteral("editorWritable == true"));
     // 全选（editorExtensions.ts:703，group '9_select'）。
-    add(QStringLiteral("editor.action.selectAll"), QStringLiteral("全选"), QStringLiteral("9_select"), 1, QString());
+    add(QString::fromLatin1(editor::SelectAllCommand), QStringLiteral("全选"), QStringLiteral("9_select"), 1,
+        QString());
 }
 
 // ---- 辅助 ----
@@ -864,11 +791,11 @@ QString explorerCommandForKey(const QKeyEvent &event, const ExplorerKeyState &st
     if (event.key() == Qt::Key_Escape && mods == Qt::NoModifier && state.cut)
         return QStringLiteral("filesExplorer.cancelCut");
     if (event.key() == Qt::Key_Return && mods == Qt::NoModifier && !state.isFolder)
-        return QStringLiteral("explorer.openAndPassFocus");
+        return QString::fromLatin1(OPEN_AND_PASS_FOCUS_COMMAND_ID);
     if (event.key() == Qt::Key_Space && mods == Qt::NoModifier && !state.isFolder)
         return QStringLiteral("filesExplorer.openFilePreserveFocus");
     if (event.key() == Qt::Key_Return && onlyCtrl)
-        return QStringLiteral("explorer.openToSide");
+        return QString::fromLatin1(OPEN_TO_SIDE_COMMAND_ID);
     return QString();
 }
 

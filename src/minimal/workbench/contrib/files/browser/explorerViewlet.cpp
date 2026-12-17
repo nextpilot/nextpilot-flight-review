@@ -492,11 +492,11 @@ ExplorerViewPaneContainer::ExplorerViewPaneContainer(Workbench &workbench, QStri
     auto *newFileBtn = new QPushButton(QStringLiteral("New File..."), m_emptyView);
     newFileBtn->setObjectName(QStringLiteral("explorer.emptyView.newFile"));
     connect(newFileBtn, &QPushButton::clicked, this,
-            [this]() { runEmptyViewCommand(QStringLiteral("explorer.newFile")); });
+            [this]() { runEmptyViewCommand(QString::fromLatin1(NEW_FILE_COMMAND_ID)); });
     auto *newFolderBtn = new QPushButton(QStringLiteral("New Folder..."), m_emptyView);
     newFolderBtn->setObjectName(QStringLiteral("explorer.emptyView.newFolder"));
     connect(newFolderBtn, &QPushButton::clicked, this,
-            [this]() { runEmptyViewCommand(QStringLiteral("explorer.newFolder")); });
+            [this]() { runEmptyViewCommand(QString::fromLatin1(NEW_FOLDER_COMMAND_ID)); });
     btns->addWidget(newFileBtn);
     btns->addWidget(newFolderBtn);
     btns->addStretch(1);
