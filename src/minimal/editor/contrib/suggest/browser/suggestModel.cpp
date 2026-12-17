@@ -1,5 +1,6 @@
 #include "editor/contrib/suggest/browser/suggestModel.h"
 
+#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
 #include "Scintilla.h"
 
 #include <algorithm>
@@ -9,6 +10,52 @@
 namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::ScintillaEditorWidget;
+
+// ---- suggestModel.ts:65 LineContext ----
+
+bool LineContext::shouldAutoTrigger(ScintillaEditorWidget *editor)
+{
+    // 对位 :67-83：无模型 / 光标非词尾 / 纯数字词 → 不自动触发。
+    if (!editor || !editor->hasModel())
+        return false;
+    const int line1 = editor->currentLine();
+    const int column1 = editor->currentColumn();
+    const long pos = editor->positionFromLineColumn(line1, column1);
+    const long wordStart = editor->send(SCI_WORDSTARTPOSITION, pos, true);
+    const long wordEnd = editor->send(SCI_WORDENDPOSITION, pos, true);
+    if (wordEnd != pos) // 光标须在词尾（:76）
+        return false;
+    if (wordStart == wordEnd)
+        return false;
+    const QByteArray word = scintillaEdit::rangeText(editor, static_cast<int>(wordStart), static_cast<int>(wordEnd));
+    bool numeric = !word.isEmpty();
+    for (char c : word)
+    {
+        if (c < '0' || c > '9')
+        {
+            numeric = false;
+            break;
+        }
+    }
+    return !numeric; // :81 纯数字不触发
+}
+
+LineContext::LineContext(ScintillaEditorWidget *editor, const core::Position &position,
+                         const SuggestTriggerOptions &triggerOptions)
+    : m_lineNumber(position.lineNumber), m_column(position.column), m_triggerOptions(triggerOptions)
+{
+    // 对位 :91-96：leadingLineContent = 行文本 [0, column-1)；leadingWord = 光标前词。
+    if (editor && editor->hasModel())
+    {
+        const long lineStart = editor->send(SCI_POSITIONFROMLINE, m_lineNumber);
+        const long caret = editor->positionFromLineColumn(m_lineNumber, m_column);
+        m_leadingLineContent =
+            QString::fromUtf8(scintillaEdit::rangeText(editor, static_cast<int>(lineStart), static_cast<int>(caret)));
+        const long wordStart = editor->send(SCI_WORDSTARTPOSITION, caret, true);
+        m_leadingWord =
+            QString::fromUtf8(scintillaEdit::rangeText(editor, static_cast<int>(wordStart), static_cast<int>(caret)));
+    }
+}
 
 SuggestModel::SuggestModel(ScintillaEditorWidget *editor) : m_editor(editor) {}
 
@@ -82,7 +129,7 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
     }
     m_items = items;
     m_visible = true;
-    m_state = auto_ ? SuggestState::Auto : SuggestState::Manual;
+    m_state = auto_ ? State::Auto : State::Manual;
     m_selectedIndex = -1;
     return true;
 }
@@ -114,7 +161,7 @@ void SuggestModel::cancel()
     // 对位 :200-230 cancel：清模型 + 记账复位。
     m_items = CompletionItemModel();
     m_visible = false;
-    m_state = SuggestState::Idle;
+    m_state = State::Idle;
     m_selectedIndex = -1;
 }
 

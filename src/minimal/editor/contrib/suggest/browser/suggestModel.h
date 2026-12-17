@@ -3,7 +3,8 @@
 // suggestModel.h —— 对位 VSCode
 // `editor/contrib/suggest/browser/suggestModel.ts`（1.148.0）。
 //
-// 基准出处：suggestModel.ts :40 State（Idle/Triggered/Manual/Auto）、:60 SuggestModel
+// 基准出处：suggestModel.ts :104 State（Idle/Manual/Auto）、:38-64 事件/触发选项接口、
+// :65 LineContext、:60 SuggestModel
 // （ID 面、:120 trigger、:200 cancel、:240 selectNext/selectPrev/selectNextPage/
 // selectPrevPage/selectFirst/selectLast/focus 面、wordContextKey 记账）、
 // suggestOvertypingCapturer.ts / wordDistance.ts / suggestMemory.ts 同目录承载
@@ -28,13 +29,68 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 suggestModel.ts :40 State。
-enum class SuggestState
+// 对位 suggestModel.ts:38 ICancelEvent：取消事件（retrigger 触发源）。
+struct ICancelEvent
 {
-    Idle,
-    Triggered,
-    Manual,
-    Auto,
+    bool retrigger = false;
+};
+
+// 对位 suggestModel.ts:42 ITriggerEvent：触发事件（auto/shy + 位置）。
+struct ITriggerEvent
+{
+    bool auto_ = false;
+    bool shy = false;
+    core::Position position;
+};
+
+// 对位 suggestModel.ts:54 SuggestTriggerOptions：触发选项面（auto/shy/refilter/retrigger/...）。
+struct SuggestTriggerOptions
+{
+    bool auto_ = false;
+    bool shy = false;
+    bool refilter = false;
+    bool retrigger = false;
+    QString triggerCharacter;
+    QString clipboardText;
+};
+
+// 对位 suggestModel.ts:48 ISuggestEvent：建议事件（completionModel + frozen + 触发选项）。
+struct ISuggestEvent
+{
+    CompletionModel *completionModel = nullptr;
+    bool isFrozen = false;
+    SuggestTriggerOptions triggerOptions;
+};
+
+// 对位 suggestModel.ts:104 State（const enum，建议模型状态机三态）。
+enum class State
+{
+    Idle = 0,
+    Manual = 1,
+    Auto = 2,
+};
+
+// 对位 suggestModel.ts:65 LineContext：光标所在行的前缀词上下文（shouldAutoTrigger + 行内容 +
+// 前导词 + 触发选项）。C++ 以前导行文本承载 leadingWord（同 completionModel 消费）。
+class LineContext
+{
+public:
+    static bool shouldAutoTrigger(scintillaeditor::ScintillaEditorWidget *editor);
+    LineContext(scintillaeditor::ScintillaEditorWidget *editor, const core::Position &position,
+                const SuggestTriggerOptions &triggerOptions);
+
+    int lineNumber() const { return m_lineNumber; }
+    int column() const { return m_column; }
+    const QString &leadingLineContent() const { return m_leadingLineContent; }
+    const QString &leadingWord() const { return m_leadingWord; }
+    const SuggestTriggerOptions &triggerOptions() const { return m_triggerOptions; }
+
+private:
+    int m_lineNumber = 1;
+    int m_column = 1;
+    QString m_leadingLineContent;
+    QString m_leadingWord;
+    SuggestTriggerOptions m_triggerOptions;
 };
 
 // 对位 :60 SuggestModel。
@@ -63,7 +119,7 @@ public:
     const CompletionItemModel &items() const { return m_items; }
     // 对位 :128 _completionModel（trigger 时 set 后持有；重排面同步更新）。
     const CompletionModel &completionModel() const { return m_completionModel; }
-    SuggestState state() const { return m_state; }
+    State state() const { return m_state; }
 
     // memory 服务（select 排序）+ localityBonus（wordDistance 开关）。
     void setMemory(SuggestMemoryService *memory) { m_memory = memory; }
@@ -77,7 +133,7 @@ public:
 
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
-    SuggestState m_state = SuggestState::Idle;
+    State m_state = State::Idle;
     bool m_visible = false;
     int m_selectedIndex = -1;
     CompletionItemModel m_items;
