@@ -5,12 +5,13 @@
 // 基准 `LogService`（logService.ts:10）是门面，内部持有一个 `ILogger` 并把 trace/debug/
 // info/warn/error/flush 全部转发给它；真正落盘的是 `FileLogger`（fileLog.ts）：消息先进
 // 内存 buffer，`flush()` 把 buffer 追加写入文件（ThrottledDelayer 只是节流，不改变语义）。
-// `ILogger` / `NullLogger` 的声明面在 log.h（基准同在 log.ts）。
+// `ILogger` / `ILogService` / `NullLogger` 的声明面在 log.h（基准同在 log.ts）。
 //
-// 本仓对应实现：log.h 的 ILogger 抽象（门面接缝）+ FileLogger（真实落盘）。C++ 承载差异：
+// C++ 承载差异：
 //   - 基准 FileLogger 用 ThrottledDelayer(100ms) 延迟刷；本仓同步 flush（语言差异，结果一致）。
 //   - 基准 format 输出 `${timestamp} [${level}] ${message}\n`；本仓按同一格式落盘。
 
+#include "base/common/event.h"
 #include "base/common/lifecycle.h"
 #include "platform/log/common/log.h"
 
@@ -26,10 +27,20 @@ namespace nextpilot::plotscope::log {
 class FileLogger final : public ILogger
 {
 public:
-    explicit FileLogger(QString filePath);
+    explicit FileLogger(QString filePath, LogLevel level = LogLevel::Info);
     ~FileLogger() override;
 
-    void log(const QString &level, const QString &message) override;
+    foundation::Event<LogLevel> onDidChangeLogLevel() override { return m_onDidChangeLogLevel.event(); }
+
+    LogLevel getLevel() const override { return m_level; }
+    void setLevel(LogLevel level) override;
+
+    void trace(const QString &message, const QString &source = QStringLiteral("log")) override;
+    void debug(const QString &message, const QString &source = QStringLiteral("log")) override;
+    void info(const QString &message, const QString &source = QStringLiteral("log")) override;
+    void warn(const QString &message, const QString &source = QStringLiteral("log")) override;
+    void error(const QString &message, const QString &source = QStringLiteral("log")) override;
+
     void flush() override;
 
     const QString &filePath() const { return m_filePath; }
@@ -38,8 +49,16 @@ public:
     int bufferedCount() const { return static_cast<int>(m_buffer.size()); }
 
 private:
+    // 对位基准 fileLog.ts:57 `protected log(level, message)`：按级别格式化后进缓冲。
+    void log(LogLevel level, const QString &message);
+
+    // 对位基准 fileLog.ts:93 `stringifyLogLevel(level)`。
+    QString stringifyLogLevel(LogLevel level) const;
+
     QString m_filePath;
     QString m_buffer;
+    LogLevel m_level = LogLevel::Info;
+    foundation::Emitter<LogLevel> m_onDidChangeLogLevel;
 };
 
 // 默认日志文件路径（对位 VSCode 把窗口日志写到 userData/logs）。C++ 承载：
@@ -48,8 +67,8 @@ QString defaultLogFilePath();
 
 // 对位基准 fileLog.ts:105 FileLoggerService extends AbstractLoggerService implements ILoggerService。
 // 基准按 resource 懒创建 FileLogger（doCreateLogger），logLevel/logsHome/fileService 注入。
-// 本仓无 ILoggerService/AbstractLoggerService/LogLevel 具名类型，以本类承载"按路径管理多个
-// FileLogger 并统一 flush"的服务面；logLevel 用 QString 承载，logsHome 用 QString 目录。
+// 本仓以本类承载"按路径管理多个 FileLogger 并统一 flush"的服务面；logLevel 用 QString 承载，
+// logsHome 用 QString 目录。
 class FileLoggerService
 {
 public:
@@ -75,11 +94,6 @@ public:
     {
         for (auto &logger : m_loggers)
             logger->flush();
-    }
-
-    void log(const QString &resource, const QString &level, const QString &message)
-    {
-        loggerFor(resource)->log(level, message);
     }
 
     const QString &logLevel() const { return m_logLevel; }

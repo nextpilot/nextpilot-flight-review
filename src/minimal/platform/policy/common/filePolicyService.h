@@ -10,8 +10,7 @@
 //   - `JSON.parse` → base::parse（base/common/jsonc.h）；解析失败与"不是对象"走基准同一条错误分支。
 //   - `PolicyValue = string | number | boolean`：JSON 里的对象、数组、null 落不进变体，
 //     按未设置处理（基准 TS 无运行时检查，这里是 C++ 类型边界）。
-//   - 基准注入 `@ILogService`；本仓 log 模块只提供具体 LogService，未提供 ILogService 接口，
-//     故按具体类型注入并允许为空，读文件失败的上报能力与基准一致。
+//   - 基准注入 `@ILogService`；本仓 platform/log/common/log.h 承载同名接口，按同一类型注入。
 
 #include "base/common/uri.h"
 #include "platform/files/common/files.h"
@@ -35,7 +34,7 @@ std::vector<base::PolicyName> keysDiff(const std::map<base::PolicyName, PolicyVa
 class FilePolicyService final : public AbstractPolicyService
 {
 public:
-    FilePolicyService(foundation::URI file, files::IFileService &fileService, log::LogService *logService);
+    FilePolicyService(foundation::URI file, files::IFileService &fileService, log::ILogService *logService);
 
     // 对位基准 refresh()：读盘、比差异、整表替换、有差异才发事件。
     void refresh();
@@ -50,7 +49,7 @@ private:
 
     foundation::URI m_file;
     files::IFileService &m_fileService;
-    log::LogService *m_logService = nullptr;
+    log::ILogService *m_logService = nullptr;
 };
 
 } // namespace nextpilot::plotscope::policy

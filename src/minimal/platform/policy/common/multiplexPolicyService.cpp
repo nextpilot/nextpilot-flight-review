@@ -8,7 +8,7 @@
 namespace nextpilot::plotscope::policy {
 
 MultiplexPolicyService::MultiplexPolicyService(std::vector<IPolicyService *> policyServices,
-                                               log::LogService *logService)
+                                               log::ILogService *logService)
     : m_policyServices(std::move(policyServices)), m_logService(logService)
 {
     updatePolicies();

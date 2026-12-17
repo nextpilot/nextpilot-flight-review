@@ -62,7 +62,7 @@ std::vector<base::PolicyName> keysDiff(const std::map<base::PolicyName, PolicyVa
 }
 
 FilePolicyService::FilePolicyService(foundation::URI file, files::IFileService &fileService,
-                                     log::LogService *logService)
+                                     log::ILogService *logService)
     : m_file(std::move(file)), m_fileService(fileService), m_logService(logService)
 {
     registerDisposable(m_fileService.watch(m_file).release());

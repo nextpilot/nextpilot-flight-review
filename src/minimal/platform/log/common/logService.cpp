@@ -6,33 +6,6 @@
 
 namespace nextpilot::plotscope::log {
 
-namespace {
-
-// 事件撤销句柄（复用 IconRegistry 建立的模式，对位基准 IDisposable）。
-class SubscriptionHandle final : public base::IDisposable
-{
-public:
-    SubscriptionHandle(std::size_t key, std::function<void(std::size_t)> onDispose)
-        : m_key(key), m_onDispose(std::move(onDispose))
-    {
-    }
-
-    void dispose() override
-    {
-        if (!m_onDispose)
-            return;
-        auto fn = std::move(m_onDispose);
-        m_onDispose = nullptr;
-        fn(m_key);
-    }
-
-private:
-    std::size_t m_key;
-    std::function<void(std::size_t)> m_onDispose;
-};
-
-} // namespace
-
 LogService::LogService() : m_logger(std::make_shared<FileLogger>(defaultLogFilePath())) {}
 
 std::shared_ptr<ILogger> LogService::setLogger(std::shared_ptr<ILogger> logger)
@@ -55,25 +28,10 @@ void LogService::setLevel(LogLevel level)
     if (m_level == level)
         return;
     m_level = level;
-    for (auto &entry : m_listeners)
-        if (entry.second)
-            entry.second(level);
-}
-
-std::unique_ptr<base::IDisposable> LogService::onDidChangeLogLevel(std::function<void(LogLevel)> listener)
-{
-    const std::size_t key = m_nextListenerId++;
-    m_listeners.emplace_back(key, std::move(listener));
-    return std::make_unique<SubscriptionHandle>(key, [this](std::size_t k) {
-        for (auto it = m_listeners.begin(); it != m_listeners.end(); ++it)
-        {
-            if (it->first == k)
-            {
-                m_listeners.erase(it);
-                return;
-            }
-        }
-    });
+    m_onDidChangeLogLevel.fire(level);
+    // 对位基准 logService.ts:26-28：门面把级别一并下发给底层 logger。
+    if (m_logger)
+        m_logger->setLevel(level);
 }
 
 QString levelName(LogLevel level)
@@ -151,11 +109,21 @@ void LogService::append(const Message &message)
         m_messages.removeFirst();
     // 对位基准：门面 append 后底层 ILogger 也会收到同一条（logService.ts 转发给
     // this.logger.*）。本仓把 Message 交给 FileLogger 缓冲，flush() 时真正落盘。
-    if (m_logger)
-        m_logger->log(message.level,
-                      QStringLiteral("[%1] %2%3")
-                          .arg(message.source, message.text,
-                               message.locator.isEmpty() ? QString() : QStringLiteral(" @") + message.locator));
+    if (!m_logger)
+        return;
+    const QString text = QStringLiteral("[%1] %2%3")
+                             .arg(message.source, message.text,
+                                  message.locator.isEmpty() ? QString() : QStringLiteral(" @") + message.locator);
+    // 对位基准 logService.ts:34-52：门面按级别把同一条转发给底层 logger。
+    switch (levelFromName(message.level))
+    {
+        case LogLevel::Off: return;
+        case LogLevel::Trace: m_logger->trace(text, message.source); return;
+        case LogLevel::Debug: m_logger->debug(text, message.source); return;
+        case LogLevel::Info: m_logger->info(text, message.source); return;
+        case LogLevel::Warning: m_logger->warn(text, message.source); return;
+        case LogLevel::Error: m_logger->error(text, message.source); return;
+    }
 }
 
 void LogService::append(const QString &level, const QString &source, const QString &text, const QString &locator)

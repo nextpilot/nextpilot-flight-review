@@ -376,7 +376,7 @@ static void testLogService()
     // 级别变更事件（对位基准 onDidChangeLogLevel）：变化才 fire，dispose 后退订。
     int fired = 0;
     LogLevel lastFired = LogLevel::Info;
-    auto handle = svc.onDidChangeLogLevel([&](LogLevel level) {
+    auto handle = svc.onDidChangeLogLevel()([&](LogLevel level) {
         ++fired;
         lastFired = level;
     });
