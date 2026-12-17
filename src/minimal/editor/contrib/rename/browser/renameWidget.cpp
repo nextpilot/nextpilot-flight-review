@@ -14,6 +14,34 @@ namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::ScintillaEditorWidget;
 
+// ---- renameWidget.ts:666 / :895 / :1009 三个视图类（DOM → QWidget 承载）----
+
+RenameCandidateListView::RenameCandidateListView(QWidget *parent) : QWidget(parent) {}
+
+void RenameCandidateListView::setCandidates(const QStringList &candidates)
+{
+    m_candidates = candidates;
+    m_selected = m_candidates.isEmpty() ? -1 : 0;
+}
+
+QString RenameCandidateListView::selected() const
+{
+    return (m_selected >= 0 && m_selected < m_candidates.size()) ? m_candidates.at(m_selected) : QString();
+}
+
+InputWithButton::InputWithButton(QWidget *parent) : QWidget(parent)
+{
+    m_input = new QLineEdit(this);
+    connect(m_input, &QLineEdit::textChanged, this, &InputWithButton::inputChanged);
+}
+
+QString InputWithButton::text() const { return m_input ? m_input->text() : QString(); }
+
+RenameCandidateView::RenameCandidateView(const QString &label, QWidget *parent) : QWidget(parent), m_labelText(label)
+{
+    m_labelWidget = new QLabel(label, this);
+}
+
 RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 :200 domNode 'monaco-editor rename-box' + :232 _label。
@@ -27,7 +55,7 @@ RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent) : QOb
     connect(m_input, &QLineEdit::returnPressed, this, [this]() {
         if (m_accept)
         {
-            const QString newName = acceptInput();
+            const QString newName = acceptInput(false);
             m_input->hide();
             m_label->hide();
             m_accept(newName);
@@ -82,7 +110,30 @@ void RenameWidget::showAt(const Range &renameRange, const QString &currentName, 
     m_input->setFocus();
 }
 
-QString RenameWidget::acceptInput() { return m_input ? m_input->text() : QString(); }
+QString RenameWidget::acceptInput(bool wantsPreview)
+{
+    (void)wantsPreview; // preview 记账由控制器承载（文件头注 3）
+    return m_input ? m_input->text() : QString();
+}
+
+void RenameWidget::cancelInput(bool focusEditor, const QString &caller)
+{
+    (void)focusEditor;
+    (void)caller;
+    cancel();
+    if (m_cancel)
+        m_cancel();
+}
+
+void RenameWidget::focusNextRenameSuggestion()
+{
+    // 单输入框承载：无候选联想列表焦点可移（文件头注 2）。
+}
+
+void RenameWidget::focusPreviousRenameSuggestion()
+{
+    // 单输入框承载：无候选联想列表焦点可移（文件头注 2）。
+}
 
 void RenameWidget::cancel()
 {
