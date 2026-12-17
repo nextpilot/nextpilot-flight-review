@@ -5,8 +5,9 @@
 //
 // 四项主题深度项逐项核对（主题包注册表 / IColorTheme token 面 /
 // colorCustomizations / icon theme）：
-//   · IColorTheme token 面 —— platform/theme/common/colorUtils.h 的 IColorTheme +
-//     ColorRegistry + WorkbenchThemeService::getColor/defines 已完整实现，非缺口；
+//   · IColorTheme token 面 —— platform/theme/common/themeService.h 的 IColorTheme（唯一声明，
+//     对位 themeService.ts:43）+ ColorRegistry + WorkbenchThemeService::getColor/defines 已实现；
+//     getTokenStyleMetadata 本仓无语义高亮来源，如实返回空；
 //   · 其余三项 —— 本文件补齐契约，并接进 WorkbenchThemeService 与 IconRegistry。
 //
 // C++ 承载差异（合法例外，登记）：

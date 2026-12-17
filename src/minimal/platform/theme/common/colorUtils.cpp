@@ -38,7 +38,8 @@ void ColorRegistry::deregisterColor(const QString &id) { m_colorsById.remove(id)
 
 QList<ColorContribution> ColorRegistry::getColors() const { return m_colorsById.values(); }
 
-std::optional<QColor> ColorRegistry::resolveDefaultColor(const ColorIdentifier &id, const IColorTheme &theme) const
+std::optional<QColor> ColorRegistry::resolveDefaultColor(const ColorIdentifier &id,
+                                                         const workbench::IColorTheme &theme) const
 {
     // 对位 :220-227：查 contribution.defaults，按 theme.type 取分支，再 resolveColorValue。
     auto it = m_colorsById.constFind(id);
@@ -109,16 +110,27 @@ void ensureBuiltinColors()
 
 namespace {
 // 无实例的固定 scheme 上下文（供 resolveDefaultColor 选 defaults[theme.type]）。
-class FixedSchemeTheme final : public IColorTheme
+// 实现 themeService.ts:43 的 IColorTheme：label 取当前 scheme 名，token 面本仓未实现语义高亮，
+// 如实返回空（不做假实现）。
+class FixedSchemeTheme final : public workbench::IColorTheme
 {
 public:
     explicit FixedSchemeTheme(ColorScheme scheme) : m_scheme(scheme) {}
     ColorScheme type() const override { return m_scheme; }
-    std::optional<QColor> getColor(const ColorIdentifier &id, bool = true) const override
+    QString label() const override
+    {
+        return m_scheme == ColorScheme::DARK ? QStringLiteral("Dark") : QStringLiteral("Light");
+    }
+    std::optional<QColor> getColor(const QString &id, bool = true) const override
     {
         return getColorRegistry().resolveDefaultColor(id, *this);
     }
-    bool defines(const ColorIdentifier &) const override { return false; }
+    bool defines(const QString &) const override { return false; }
+    std::optional<workbench::ITokenStyle> getTokenStyleMetadata(const QString &, const QStringList &,
+                                                                const QString &) const override
+    {
+        return std::nullopt; // 本仓无语义高亮（token 着色规则）来源，未实现。
+    }
 
 private:
     ColorScheme m_scheme;
@@ -135,7 +147,7 @@ std::optional<QColor> resolveDefaultColorForScheme(ColorScheme scheme, const Col
 
 // ---- resolveColorValue / executeTransform（对位 colorUtils.ts:266 / :366）----
 
-std::optional<QColor> resolveColorValue(const ColorValue &value, const IColorTheme &theme)
+std::optional<QColor> resolveColorValue(const ColorValue &value, const workbench::IColorTheme &theme)
 {
     if (std::holds_alternative<QColor>(value))
         return std::get<QColor>(value);
@@ -152,7 +164,7 @@ std::optional<QColor> resolveColorValue(const ColorValue &value, const IColorThe
     return executeTransform(*transform, theme);
 }
 
-std::optional<QColor> executeTransform(const ColorTransform &t, const IColorTheme &theme)
+std::optional<QColor> executeTransform(const ColorTransform &t, const workbench::IColorTheme &theme)
 {
     switch (t.type)
     {

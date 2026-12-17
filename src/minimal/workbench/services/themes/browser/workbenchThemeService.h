@@ -42,9 +42,7 @@ class DatatypesRegistry; // 文件图标 datatype 兜底层（contributes.dataty
 //     SARibbon / ADS 的换肤由绑定器订阅 themeChanged 自己套用（//     只有绑定器知道 SARibbon/ADS）。于是 core/host 与 GUI 第三方都不污染。
 //   · **走命令**：workbench.action.selectTheme / workbench.action.toggleLightDarkThemes
 //     由 Workbench 注册命令，与 CLI/脚本同一条命令路径；本类只提供纯操作。
-class WorkbenchThemeService final : public QObject,
-                                    public IWorkbenchThemeService,
-                                    public nextpilot::plotscope::theme::IColorTheme
+class WorkbenchThemeService final : public QObject, public IWorkbenchThemeService, public IColorTheme
 {
     Q_OBJECT
 public:
@@ -61,13 +59,18 @@ public:
     QColor color(const QString &token) const override;
     QMetaObject::Connection onDidChangeTheme(std::function<void(const QString &themeId)> listener) override;
 
-    // --- theme::IColorTheme（对位 themeService.ts:40 IColorTheme）---
-    // 本类即当前 IColorTheme：type/getColor/defines。getColor 照抄基准——
+    // --- IColorTheme（themeService.ts:43，唯一声明在 platform/theme/common/themeService.h）---
+    // 本类即当前 IColorTheme：type/label/getColor/defines/token 面。getColor 照抄基准——
     // 主题覆盖（扩展 contributes.colors）优先，未命中回退 ColorRegistry.resolveDefaultColor。
     nextpilot::plotscope::theme::ColorScheme type() const override;
+    QString label() const override;
     std::optional<QColor> getColor(const nextpilot::plotscope::theme::ColorIdentifier &id,
                                    bool useDefault = true) const override;
     bool defines(const nextpilot::plotscope::theme::ColorIdentifier &id) const override;
+    // 基准 IColorTheme.getTokenStyleMetadata（themeService.ts:64）读 token 着色规则；本仓没有
+    // 语义高亮来源，返回空并如实标注未实现。
+    std::optional<ITokenStyle> getTokenStyleMetadata(const QString &type, const QStringList &modifiers,
+                                                     const QString &modelLanguage) const override;
 
     // --- 当前主题状态 ---
     Theme current() const { return m_current; }

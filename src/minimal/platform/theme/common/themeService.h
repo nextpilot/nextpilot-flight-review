@@ -43,12 +43,16 @@ public:
     std::optional<double> lineHeightMultiplier;
 };
 
-// themeService.ts:43 IColorTheme。
+// themeService.ts:43 IColorTheme。基准全库只有这一份声明（colorUtils.ts:13 只是 import 使用），
+// 本仓的取色机制（ColorRegistry / executeTransform / resolveColorValue）一律用这一份。
+// type() 按基准 :44 `readonly type: ColorScheme` 返回 ColorScheme；getColor/defines 的入参在基准是
+// ColorIdentifier（colorUtils.ts:19 的 string 别名，本仓为 QString），此处不写别名以免与
+// colorUtils.h 形成 include 环。
 class IColorTheme
 {
 public:
     virtual ~IColorTheme() = default;
-    virtual QString type() const = 0;
+    virtual theme::ColorScheme type() const = 0;
     virtual QString label() const = 0;
     virtual std::optional<QColor> getColor(const QString &color, bool useDefault = true) const = 0;
     virtual bool defines(const QString &color) const = 0;

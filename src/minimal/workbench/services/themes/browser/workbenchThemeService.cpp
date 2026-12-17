@@ -6,8 +6,8 @@
 
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
-#include "editor/common/services/languageService.h"                      // ILanguageService 文件图标 languageIds 兜底层
-#include "platform/extensions/common/extensions.h"                       // DatatypesRegistry 文件图标 datatype 兜底层
+#include "editor/common/services/languageService.h" // ILanguageService 文件图标 languageIds 兜底层
+#include "platform/extensions/common/extensions.h"  // DatatypesRegistry 文件图标 datatype 兜底层
 
 #include <QApplication>
 #include <QDebug>
@@ -881,9 +881,17 @@ void WorkbenchThemeService::unregisterExtensionTokens(const QString &owner)
     rebuildExtensionTokens();
 }
 
-// ---- theme::IColorTheme（对位 themeService.ts IColorTheme）----
+// ---- IColorTheme（themeService.ts:43；唯一声明在 platform/theme/common/themeService.h）----
 
 themeApi::ColorScheme WorkbenchThemeService::type() const { return m_current; }
+
+QString WorkbenchThemeService::label() const { return currentName(); }
+
+std::optional<ITokenStyle> WorkbenchThemeService::getTokenStyleMetadata(const QString &, const QStringList &,
+                                                                        const QString &) const
+{
+    return std::nullopt; // 本仓无语义高亮的 token 着色规则来源，未实现。
+}
 
 bool WorkbenchThemeService::defines(const themeApi::ColorIdentifier &id) const
 {

@@ -13,6 +13,7 @@
 // 需要的变换暗色/提亮/透明/mix 在 colorUtils.cpp 内按基准算法实现。
 
 #include "platform/theme/common/theme.h"
+#include "platform/theme/common/themeService.h"
 
 #include <QColor>
 #include <QHash>
@@ -91,18 +92,9 @@ struct ColorContribution
     QString deprecationMessage;
 };
 
-// 对位 themeService.ts:40 `interface IColorTheme`：type/label/getColor/defines。
-// 前方声明：具体实现在 workbench 层（WorkbenchThemeService）。
-// 基准 colorUtils.ts 通过 IColorTheme.type 选默认值分支、getColor 解析 ColorValue（主题覆盖优先）。
-class IColorTheme
-{
-public:
-    virtual ~IColorTheme() = default;
-    // 对位 IColorTheme.type（基准为 ColorScheme）。本仓无高对比色表，仅 LIGHT/DARK。
-    virtual ColorScheme type() const = 0;
-    virtual std::optional<QColor> getColor(const ColorIdentifier &id, bool useDefault = true) const = 0;
-    virtual bool defines(const ColorIdentifier &id) const = 0;
-};
+// IColorTheme 的唯一归属是 themeService.h（对位基准 themeService.ts:43 `export interface IColorTheme`）；
+// 基准 colorUtils.ts:13 只是 import 它来取色，所以本文件不另立副本、也不另起别名，一律写
+// workbench::IColorTheme。
 
 // 对位 colorUtils.ts:93 `interface IColorRegistry`（本仓裁剪 schema 相关面：JSON schema 生成
 // 属 VSCode 设置编辑器产物，本仓无消费者；保留注册/撤销/读回/解析/更新默认色契约）。
@@ -115,7 +107,8 @@ public:
                                           const QString &description, bool needsTransparency = false) = 0;
     virtual void deregisterColor(const QString &id) = 0;
     virtual QList<ColorContribution> getColors() const = 0;
-    virtual std::optional<QColor> resolveDefaultColor(const ColorIdentifier &id, const IColorTheme &theme) const = 0;
+    virtual std::optional<QColor> resolveDefaultColor(const ColorIdentifier &id,
+                                                      const workbench::IColorTheme &theme) const = 0;
     virtual void updateDefaultColor(const QString &id,
                                     const std::variant<std::monostate, ColorDefaults, ColorValue> &defaults) = 0;
 };
@@ -129,7 +122,8 @@ public:
                                   const QString &description, bool needsTransparency = false) override;
     void deregisterColor(const QString &id) override;
     QList<ColorContribution> getColors() const override;
-    std::optional<QColor> resolveDefaultColor(const ColorIdentifier &id, const IColorTheme &theme) const override;
+    std::optional<QColor> resolveDefaultColor(const ColorIdentifier &id,
+                                              const workbench::IColorTheme &theme) const override;
     void updateDefaultColor(const QString &id,
                             const std::variant<std::monostate, ColorDefaults, ColorValue> &defaults) override;
 
@@ -148,8 +142,8 @@ ColorIdentifier registerColor(const QString &id,
 void ensureBuiltinColors();
 
 // 对位 colorUtils.ts:266 `executeTransform` + :366 `resolveColorValue`。
-std::optional<QColor> executeTransform(const ColorTransform &transform, const IColorTheme &theme);
-std::optional<QColor> resolveColorValue(const ColorValue &value, const IColorTheme &theme);
+std::optional<QColor> executeTransform(const ColorTransform &transform, const workbench::IColorTheme &theme);
+std::optional<QColor> resolveColorValue(const ColorValue &value, const workbench::IColorTheme &theme);
 
 // 按指定 ColorScheme 离线解析 registry 默认色（基准 resolveDefaultColor(id, theme) 的
 // 无实例便捷形式，供无主题服务时的 headless fallback 取色）。defines 恒 false（无主题覆盖）。
