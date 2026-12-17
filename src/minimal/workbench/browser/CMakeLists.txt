@@ -201,6 +201,7 @@ add_library(ps_workbench_browser OBJECT
     ../../base/common/fuzzyScorer.cpp
     ../../base/common/fuzzyScorer.h
     ../../base/common/glob.cpp
+    ../../base/common/markdownLinks.cpp
     ../../platform/quickinput/common/quickAccess.h
     # QuickAccessController（对位 quickAccess.ts）：IQuickInputService.quickAccess 的调度面。
     ../../platform/quickinput/browser/quickAccess.cpp
