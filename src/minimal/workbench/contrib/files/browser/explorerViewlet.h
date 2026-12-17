@@ -1,5 +1,9 @@
 #pragma once
 
+#include "base/common/lifecycle.h"
+#include "platform/instantiation/common/instantiation.h"
+#include "workbench/common/contributions.h"
+
 #include <QModelIndex>
 #include <QStringList>
 #include <QWidget>
@@ -23,6 +27,12 @@ class IDisposable;
 
 namespace nextpilot::plotscope::workbench {
 class Workbench;
+class ViewsRegistry;
+class ViewProviderService;
+class EditorResolverService;
+namespace settings {
+class ConfigurationService;
+}
 }
 
 namespace nextpilot::plotscope::workbench::files {
@@ -240,6 +250,33 @@ private:
     std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_configSubscription;
     // 组模型变化订阅句柄（OPEN EDITORS 列表同步；析构撤销）。
     std::vector<std::unique_ptr<nextpilot::plotscope::base::IDisposable>> m_groupModelSubscriptions;
+};
+
+// 内置文件能力的激活体（对位 explorerViewlet.ts ExplorerViewletViewsContribution）。
+// 归位判据：基准把它声明在 explorerViewlet.ts（与 ExplorerViewPaneContainer 同文件），
+// files.contribution.ts 只是注册点，因此声明落本文件、注册留在 explorerFileContrib。
+class ExplorerViewletViewsContribution final : public nextpilot::plotscope::workbench::IWorkbenchContribution,
+                                               public nextpilot::plotscope::base::IDisposable
+{
+public:
+    // 对位基准：ctor 由 InstantiationService 用 ServicesAccessor 解析，装配在构造期完成
+    // （原 initialize 逻辑并入此处）。marker 接口无 initialize 钩子。
+    explicit ExplorerViewletViewsContribution(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor);
+    ~ExplorerViewletViewsContribution() override = default;
+
+    // IDisposable：反激活时按 owner 整批撤销。
+    void dispose() override;
+
+private:
+    // 声明 + provider 三块按 owner 整批撤（失败回滚与 dispose 共用）。
+    void rollback(const QString &owner);
+
+    nextpilot::plotscope::workbench::ViewsRegistry *m_declarations = nullptr;
+    nextpilot::plotscope::workbench::ViewProviderService *m_providers = nullptr;
+    nextpilot::plotscope::workbench::EditorResolverService *m_editorResolver = nullptr;
+    // explorer.* / files.exclude 设置 schema 声明面（declare/undeclare 对称）。
+    nextpilot::plotscope::workbench::settings::ConfigurationService *m_configSpecs = nullptr;
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_viewRegistration;
 };
 
 } // namespace nextpilot::plotscope::workbench::files

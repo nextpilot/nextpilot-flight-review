@@ -4,6 +4,7 @@
 #include "platform/extensions/common/extensions.h"
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
+#include "workbench/contrib/files/browser/explorerViewlet.h" // ExplorerViewletViewsContribution 归位 explorerViewlet.ts
 
 #include <memory>
 
@@ -42,30 +43,7 @@ QString fileExplorerOwner();
 // 本声明面不再含任何内置文本编辑器条目（对位基准 `files.contribution.ts` 只声明视图）。
 nextpilot::plotscope::workbench::IExtensionContributions fileExplorerContributes();
 
-// 只给 minimal 组合根使用的内置贡献：在工作区根上注册 File Explorer 视图 provider
-// 与文本编辑器 provider。完整产品不注册它，避免把 minimal 的文件能力带进业务产品。
-class ExplorerViewletViewsContribution final : public nextpilot::plotscope::workbench::IWorkbenchContribution,
-                                               public nextpilot::plotscope::base::IDisposable
-{
-public:
-    // 对位基准：ctor 由 InstantiationService 用 ServicesAccessor 解析，装配在构造期完成
-    // （原 initialize 逻辑并入此处）。marker 接口无 initialize 钩子。
-    explicit ExplorerViewletViewsContribution(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor);
-    ~ExplorerViewletViewsContribution() override = default;
-
-    // IDisposable：反激活时按 owner 整批撤销。
-    void dispose() override;
-
-private:
-    // 声明 + provider 三块按 owner 整批撤（失败回滚与 dispose 共用）。
-    void rollback(const QString &owner);
-
-    nextpilot::plotscope::workbench::ViewsRegistry *m_declarations = nullptr;
-    nextpilot::plotscope::workbench::ViewProviderService *m_providers = nullptr;
-    nextpilot::plotscope::workbench::EditorResolverService *m_editorResolver = nullptr;
-    // explorer.* / files.exclude 设置 schema 声明面（declare/undeclare 对称）。
-    nextpilot::plotscope::workbench::settings::ConfigurationService *m_configSpecs = nullptr;
-    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_viewRegistration;
-};
+// ExplorerViewletViewsContribution 归位 explorerViewlet.ts（本文件经 explorerViewlet.h 可见）：
+// 基准 files.contribution.ts 只做注册，激活体与 ExplorerViewPaneContainer 同文件。
 
 } // namespace nextpilot::plotscope::workbench::files
