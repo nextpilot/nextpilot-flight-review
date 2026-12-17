@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -140,30 +141,40 @@ def main() -> int:
         return 2
 
     cfg_log = tmp / "ps_tidy_configure.log"
-    rc = run(
-        [
-            "cmake",
-            "-S",
-            ".",
-            "-B",
-            str(ctx.work),
-            "-G",
-            "Ninja",
-            # 与 .github/workflows/tidy.yml 的 Generate compile_commands 步骤逐字对齐：
-            # tests 必须 ON，否则 tests/*.cpp 没有编译数据库条目，clang-tidy 用空参数
-            # 兜底会把 doctest/doctest.h 等测试专属 include 报成 file-not-found 伪 finding；
-            # 本 job 只生成数据库不编译，ccache 关掉避免无 .o 时的门禁误红。
-            "-DPS_BUILD_TESTS=ON",
-            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-            "-DPS_USE_CCACHE=OFF",
-        ],
-        root=ctx.root,
-        log=cfg_log,
-    ).returncode
-    if rc:
-        print(f"tidy configure 失败：{cfg_log}")
-        print(cfg_log.read_text(encoding="utf-8", errors="replace")[-3000:])
-        return 1
+    cdb_path = ctx.work / "compile_commands.json"
+    if cdb_path.is_file():
+        # 复用已有编译数据库：本地开发时 work 目录是长期存在的，重复 configure
+        # 在 Windows 上要跑几分钟（每次还要 vcvars），CI 的 work 目录每次都是空的，
+        # 因此这条复用对 CI 行为无影响。
+        print(f"[tidy] 复用已有编译数据库：{cdb_path}")
+    else:
+        rc = run(
+            [
+                "cmake",
+                "-S",
+                ".",
+                "-B",
+                str(ctx.work),
+                "-G",
+                "Ninja",
+                # 与 .github/workflows/tidy.yml 的 Generate compile_commands 步骤逐字对齐：
+                # tests 必须 ON，否则 tests/*.cpp 没有编译数据库条目，clang-tidy 用空参数
+                # 兜底会把 doctest/doctest.h 等测试专属 include 报成 file-not-found 伪 finding；
+                # 本 job 只生成数据库不编译，ccache 关掉避免无 .o 时的门禁误红。
+                "-DPS_BUILD_TESTS=ON",
+                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                "-DPS_USE_CCACHE=OFF",
+            ],
+            root=ctx.root,
+            log=cfg_log,
+        ).returncode
+        if rc:
+            print(f"tidy configure 失败：{cfg_log}")
+            print(cfg_log.read_text(encoding="utf-8", errors="replace")[-3000:])
+            if os.name == "nt":
+                # Windows 上 cmake 需要 MSVC 环境（cl 在 PATH），否则连编译器都找不到。
+                print("提示：Windows 本地请先引入 tools/setup 生成的 env.bat（含 vcvars64）再跑本检查器。")
+            return 1
 
     log = tmp / "tidy.log"
     log.write_bytes(b"")
@@ -175,14 +186,21 @@ def main() -> int:
     # 系统 apt 版 clang-tidy 不受影响（CPATH 只是补充搜索路径）。
     child_env = os.environ.copy()
     if "CPATH" not in child_env:
-        probe = subprocess.run(
-            ["c++", "-std=c++17", "-E", "-x", "c++", "-", "-v"],
-            input="",
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        block = probe.stderr
+        # 探测 `c++` 的 include 搜索路径仅在 POSIX 有意义：那是 GCC 的 CPATH 机制，
+        # Windows 用 MSVC 头、clang-tidy 直接吃 compile_commands 里的 /external:I，
+        # 而且 Windows 上没有 `c++` 这个命令（硬探测会直接抛 FileNotFoundError）。
+        try:
+            probe = subprocess.run(
+                ["c++", "-std=c++17", "-E", "-x", "c++", "-", "-v"],
+                input="",
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            probe = None
+            print("[tidy] 未找到 c++，跳过 GCC include 探测（Windows/MSVC 无需 CPATH）")
+        block = probe.stderr if probe is not None else ""
         if "search starts here:" in block:
             includes = block.split("search starts here:", 1)[1].split("End of search list", 1)[0]
             cxx_dirs = [
@@ -193,9 +211,6 @@ def main() -> int:
     # 与 CI（tidy.yml 的 Run clang-tidy step）一致：只 tidy 有编译数据库条目的 TU。
     # PS_WORKBENCH_ONLY=ON 下 `if(NOT PS_WORKBENCH_ONLY)` 的测试没有条目；跳过它们，
     # 否则 clang-tidy 空参数兜底会报伪 "file not found" + "not initialized"。
-    import json
-
-    cdb_path = ctx.work / "compile_commands.json"
     cdb_units = set()
     if cdb_path.is_file():
         try:
