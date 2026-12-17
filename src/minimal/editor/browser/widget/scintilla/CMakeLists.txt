@@ -30,6 +30,7 @@ add_library(ps_editor_scintilla OBJECT
     ${_editor_find_dir}/findWidget.h
     ${_editor_find_dir}/findController.cpp
     ${_editor_find_dir}/findController.h
+    ${_editor_find_dir}/findModel.h
     ${_editor_zonewidget_dir}/zoneWidget.cpp
     ${_editor_zonewidget_dir}/zoneWidget.h
     ${_editor_peekview_dir}/peekView.cpp
@@ -124,6 +125,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/clipboard/browser/clipboard.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActionIds.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.h

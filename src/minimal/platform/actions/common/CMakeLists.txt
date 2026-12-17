@@ -8,6 +8,7 @@ add_library(ps_actions STATIC
     # 已按基准归位到 workbench 子树，仍由本 target 编译——与 actions.h 同模块、保持 Link 关系不变）
     ${CMAKE_SOURCE_DIR}/src/minimal/workbench/services/actions/common/menusExtensionPoint.h
     ${CMAKE_CURRENT_SOURCE_DIR}/menuService.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/menuService.h
 )
 target_include_directories(ps_actions PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # registerAction2 调用 CommandsRegistry（命令 handler + 元数据登记）与 KeybindingsRegistry
