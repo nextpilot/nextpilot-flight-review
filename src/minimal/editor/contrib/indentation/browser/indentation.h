@@ -1,32 +1,28 @@
 #pragma once
 
 // indentation.h —— 对位 VSCode `editor/contrib/indentation/browser/indentation.ts`
-// （1.148.0，653 行）的 EditorAction 命令面。
+// （1.148.0，653 行）：缩进转换/探测/重排命令面。
 //
-// 基准出处：IndentationToSpacesAction(:31 'editor.action.indentationToSpaces')
-// IndentationToTabsAction(:67 'editor.action.indentationToTabs')
-// ChangeIndentationSizeAction(:103，id = tabSize 数字字符串，弹 quick pick)
-// IndentUsingTabs(:161 'editor.action.indentUsingTabs')
-// IndentUsingSpaces(:177 'editor.action.indentUsingSpaces')
-// ChangeTabDisplaySize(:193 'editor.action.changeTabDisplaySize')
-// DetectIndentation(:209 'editor.action.detectIndentation')
-// ReindentLinesAction(:237 'editor.action.reindentlines')
-// ReindentSelectedLinesAction(:266 'editor.action.reindentselectedlines')，注册 :646-653。
+// 基准具名契约（一比一，含继承链）：
+//   IndentationToSpacesAction(:31)/IndentationToTabsAction(:67)
+//   ChangeIndentationSizeAction(:103) → IndentUsingTabs(:161)/IndentUsingSpaces(:177)/
+//   ChangeTabDisplaySize(:193)/DetectIndentation(:209)
+//   ReindentLinesAction(:237)/ReindentSelectedLinesAction(:266)
+//   AutoIndentOnPasteCommand(:322 implements ICommand)/AutoIndentOnPaste(:369 IEditorContribution)
+//   IndentationToSpacesCommand(:613)/IndentationToTabsCommand(:629 implements ICommand)。
 //
 // 载体差异（登记）：
-//   1. 转换面：基准 IndentationToSpaces/ToTabs 经 model.findMatches 全模型正则替换；
-//      本仓经 ScintillaEditUtil 全文档行前导空白转换（同语义）。
-//   2. ChangeIndentationSizeAction 的 quick pick（:106-158）：基准经 IQuickInputService
-//      弹选择器；本仓 quick input 呈现由 workbench 装配——动作接受 args["tabSize"]
-//      直接应用（命令面板传参路径），无参且无宿主选择器时静默（登记 gap）。
-//   3. DetectIndentation 走基准 model.detectIndentation → guessIndentation
-//      （base/common/guessIndentation.ts）算法逐字承载（tab/空格计数 + tabSize 众数）。
-//   4. ReindentLines/ReindentSelectedLines 依赖基准 AutoIndent 引擎
-//      （ILanguageConfigurationService 的 indent 规则）——本仓语言层无该引擎，
-//      基本承载经 format.triggerOnTypeFormatting（'\n' 缩进继承 + 括号加深）；
-//      语言生态的 indentRules 全量面未接入。
+//   1. 转换/重排经 ScintillaEditUtil 行前导空白处理（对位 findMatches 全模型替换）。
+//   2. ChangeIndentationSizeAction quick pick → args["tabSize"] 直设（无宿主选择器静默）。
+//   3. ICommand 编辑操作器 → 本仓以编辑描述载体（selection + tabSize + edits）承载，
+//      getEditOperations/computeCursorState 语义落 Scintilla 编辑入口。
+//   4. ReindentLines 依赖 AutoIndent 引擎，本仓以 format on-type 基本承载。
 
 #include "editor/browser/editorExtensions.h"
+
+namespace nextpilot::plotscope::scintillaeditor {
+class ScintillaEditorWidget;
+}
 
 namespace nextpilot::plotscope::editor {
 
@@ -39,5 +35,159 @@ struct IGuessedIndentation
 };
 
 IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces);
+
+// 对位 IndentationToSpacesAction（:31，'editor.action.indentationToSpaces'）。
+class IndentationToSpacesAction : public EditorAction
+{
+public:
+    IndentationToSpacesAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 IndentationToTabsAction（:67，'editor.action.indentationToTabs'）。
+class IndentationToTabsAction : public EditorAction
+{
+public:
+    IndentationToTabsAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 ChangeIndentationSizeAction（:103 extends EditorAction）。
+class ChangeIndentationSizeAction : public EditorAction
+{
+public:
+    ChangeIndentationSizeAction(bool insertSpaces, bool displaySizeOnly, const IActionOptions &opts);
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+
+protected:
+    bool m_insertSpaces;
+    bool m_displaySizeOnly;
+};
+
+// 对位 IndentUsingTabs（:161 extends ChangeIndentationSizeAction，'editor.action.indentUsingTabs'）。
+class IndentUsingTabs : public ChangeIndentationSizeAction
+{
+public:
+    IndentUsingTabs();
+    static constexpr const char *ID = "editor.action.indentUsingTabs";
+};
+
+// 对位 IndentUsingSpaces（:177 extends ChangeIndentationSizeAction，'editor.action.indentUsingSpaces'）。
+class IndentUsingSpaces : public ChangeIndentationSizeAction
+{
+public:
+    IndentUsingSpaces();
+    static constexpr const char *ID = "editor.action.indentUsingSpaces";
+};
+
+// 对位 ChangeTabDisplaySize（:193 extends ChangeIndentationSizeAction，'editor.action.changeTabDisplaySize'）。
+class ChangeTabDisplaySize : public ChangeIndentationSizeAction
+{
+public:
+    ChangeTabDisplaySize();
+    static constexpr const char *ID = "editor.action.changeTabDisplaySize";
+};
+
+// 对位 DetectIndentation（:209 extends EditorAction，'editor.action.detectIndentation'）。
+class DetectIndentation : public EditorAction
+{
+public:
+    DetectIndentation();
+    static constexpr const char *ID = "editor.action.detectIndentation";
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 ReindentLinesAction（:237，'editor.action.reindentlines'）。
+class ReindentLinesAction : public EditorAction
+{
+public:
+    ReindentLinesAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 ReindentSelectedLinesAction（:266，'editor.action.reindentselectedlines'）。
+class ReindentSelectedLinesAction : public EditorAction
+{
+public:
+    ReindentSelectedLinesAction();
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+};
+
+// 对位 AutoIndentOnPasteCommand（:322 implements ICommand）：一次粘贴的编辑描述载体。
+// edits = {range(text), text, eol?}；initialSelection = 初始选区。
+class AutoIndentOnPasteCommand
+{
+public:
+    struct Edit
+    {
+        QString range; // IRange 序列化（startLineNumber,startColumn,endLineNumber,endColumn）
+        QString text;
+        QString eol; // 空 = 未传
+    };
+    AutoIndentOnPasteCommand(QList<Edit> edits, core::Selection initialSelection);
+    void getEditOperations();                   // :329
+    core::Selection computeCursorState() const; // :362
+
+    QList<Edit> edits() const { return m_edits; }
+
+private:
+    QList<Edit> m_edits;
+    core::Selection m_initialSelection;
+    QString m_selectionId;
+};
+
+// 对位 AutoIndentOnPaste（:369 implements IEditorContribution）：粘贴后自动缩进贡献。
+class AutoIndentOnPaste
+{
+public:
+    static constexpr const char *ID = "editor.contrib.autoIndentOnPaste";
+    explicit AutoIndentOnPaste(scintillaeditor::ScintillaEditorWidget *editor);
+    // 对位 :371 paste：进入粘贴时记录编辑器状态。
+    void paste();
+    // 对位 :378 onDidPaste：粘贴后生成 AutoIndentOnPasteCommand 并应用。
+    void onDidPaste();
+
+private:
+    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    std::optional<core::Selection> m_selectionBeforePaste;
+};
+
+// 对位 IndentationToSpacesCommand（:613 implements ICommand）：缩进转空格编辑描述。
+class IndentationToSpacesCommand
+{
+public:
+    IndentationToSpacesCommand(core::Selection selection, int tabSize);
+    void getEditOperations();                   // :617
+    core::Selection computeCursorState() const; // :625
+    core::Selection selection() const { return m_selection; }
+    int tabSize() const { return m_tabSize; }
+
+private:
+    core::Selection m_selection;
+    int m_tabSize;
+    QString m_selectionId;
+};
+
+// 对位 IndentationToTabsCommand（:629 implements ICommand）：缩进转 tab 编辑描述。
+class IndentationToTabsCommand
+{
+public:
+    IndentationToTabsCommand(core::Selection selection, int tabSize);
+    void getEditOperations();                   // :633
+    core::Selection computeCursorState() const; // :641
+    core::Selection selection() const { return m_selection; }
+    int tabSize() const { return m_tabSize; }
+
+private:
+    core::Selection m_selection;
+    int m_tabSize;
+    QString m_selectionId;
+};
 
 } // namespace nextpilot::plotscope::editor

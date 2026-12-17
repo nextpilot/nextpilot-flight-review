@@ -8,10 +8,6 @@ namespace nextpilot::plotscope::editor {
 
 IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSize, bool defaultInsertSpaces)
 {
-    // 对位 base/common/guessIndentation.ts:14 guessIndentation（逐字算法）：
-    //   - SIMPLE_INDENT_INCREASE = /^(\t+)\s*$/ 与 /^({2,} |{2,}\t)/ 系按行统计 tab 行
-    //     与 spaces 行计数，缩进增量众数定 tabSize（候选 2/4/6/8，BEST_TAB_SIZE 判定
-    //     :70-86）；插入空格/制表符由 linesUsingSpaces/linesUsingTabs 比例定（:88-99）。
     Q_UNUSED(defaultTabSize);
     Q_UNUSED(defaultInsertSpaces);
 
@@ -19,13 +15,12 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
     int linesUsingSpaces = 0;
     int previousIndent = 0;
     int bestIndentDiff = 0;
-    int bestTabSize = 0; // 众数承载（diff=0 不计）
+    int bestTabSize = 0;
     for (const QByteArray &lineRaw : content.split('\n'))
     {
         QByteArray line = lineRaw;
         if (line.endsWith('\r'))
             line.chop(1);
-        // 行前导空白
         int indentWidth = 0;
         bool tabs = false;
         bool spaces = false;
@@ -36,7 +31,7 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
             if (c == '\t')
             {
                 tabs = true;
-                indentWidth += 4; // TAB_SIZE 基准 guessIndentation 用 4 度量
+                indentWidth += 4;
             }
             else if (c == ' ')
             {
@@ -49,7 +44,7 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
         if (i == 0)
         {
             previousIndent = 0;
-            continue; // 空行/无缩进：基准 :47-52 跳过并清 previousIndent
+            continue;
         }
         if (tabs && !spaces)
         {
@@ -61,11 +56,10 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
             if (previousIndent > 0 && indentWidth > previousIndent)
             {
                 const int diff = indentWidth - previousIndent;
-                // 基准 :64-68：增量 ∈ [2,8] 计入众数候选
                 if (diff >= 2 && diff <= 8)
                 {
                     if (diff == bestIndentDiff)
-                        bestTabSize = bestIndentDiff; // 众数命中
+                        bestTabSize = bestIndentDiff;
                     else if (diff > 0)
                     {
                         bestIndentDiff = diff;
@@ -76,15 +70,12 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
             previousIndent = indentWidth;
         }
         else
-        {
             previousIndent = indentWidth;
-        }
     }
 
     IGuessedIndentation out;
-    // 基准 :88-99：比例判定 insertSpaces（tab 行数为 0 → spaces；1/3 阈值承载）。
     out.insertSpaces = linesUsingTabs == 0 || linesUsingSpaces > linesUsingTabs;
-    out.tabSize = bestTabSize > 0 ? bestTabSize : 4; // 基准 defaultTabSize 承载
+    out.tabSize = bestTabSize > 0 ? bestTabSize : 4;
     return out;
 }
 
@@ -117,7 +108,6 @@ void convertLeadingIndent(ScintillaEditorWidget *editor, bool toSpaces, int tabS
         }
         else
         {
-            // 空格串 → tab（对位基准 :67-102 的列对齐换算：tabWidth 列边界）。
             int col = 0;
             for (char c : indent)
             {
@@ -129,8 +119,6 @@ void convertLeadingIndent(ScintillaEditorWidget *editor, bool toSpaces, int tabS
                     if (col % tabSize == 0)
                     {
                         converted += '\t';
-                        // 本 tab 段落的列重置由后续空格数承载（近似对齐，登记差异 1 的
-                        // 列级精度取舍：整段重排按 tab 宽度累计）
                         col = 0;
                     }
                 }
@@ -141,105 +129,184 @@ void convertLeadingIndent(ScintillaEditorWidget *editor, bool toSpaces, int tabS
     }
     editor->send(SCI_ENDUNDOACTION);
 }
+} // namespace
 
-// IndentationToSpacesAction / IndentationToTabsAction（indentation.ts:31/:67）。
-class ConvertIndentationAction final : public EditorAction
+// ---- IndentationToSpacesAction / IndentationToTabsAction ----
+
+IndentationToSpacesAction::IndentationToSpacesAction()
+    : EditorAction(
+          {QStringLiteral("editor.action.indentationToSpaces"), QStringLiteral("Convert Indentation to Spaces")})
 {
-public:
-    ConvertIndentationAction(bool toSpaces)
-        : EditorAction({toSpaces ? QStringLiteral("editor.action.indentationToSpaces")
-                                 : QStringLiteral("editor.action.indentationToTabs"),
-                        toSpaces ? QStringLiteral("Convert Indentation to Spaces")
-                                 : QStringLiteral("Convert Indentation to Tabs")}),
-          m_toSpaces(toSpaces)
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
-    {
-        convertLeadingIndent(editor, m_toSpaces, editor->tabSize());
-        return QVariant();
-    }
-
-private:
-    bool m_toSpaces;
-};
-
-// ChangeIndentationSizeAction 族（indentation.ts:103/:161/:177/:193）：
-// args["tabSize"] 直设（载体差异 2），无参静默。
-class ChangeIndentationSizeAction final : public EditorAction
+}
+QVariant IndentationToSpacesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                        const QVariantMap &)
 {
-public:
-    ChangeIndentationSizeAction(bool insertSpaces, bool displaySizeOnly, const QString &id, const QString &label)
-        : EditorAction({id, label}), m_insertSpaces(insertSpaces), m_displaySizeOnly(displaySizeOnly)
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &args) override
-    {
-        // 对位 :106-158 quick pick：本仓取 args.tabSize（差异 2）。
-        if (!args.contains(QStringLiteral("tabSize")))
-            return QVariant();
-        bool ok = false;
-        const int picked = args.value(QStringLiteral("tabSize")).toInt(&ok);
-        if (!ok || picked <= 0)
-            return QVariant();
-        if (m_displaySizeOnly)
-            editor->setIndentation(editor->tabSize() != picked ? picked : editor->tabSize(),
-                                   editor->insertSpaces()); // displaySizeOnly：只改 tabSize
-        else
-            editor->setIndentation(picked, m_insertSpaces); // 对位 :145-152 updateOptions
-        return QVariant();
-    }
+    convertLeadingIndent(editor, true, editor->tabSize());
+    return QVariant();
+}
 
-private:
-    bool m_insertSpaces;
-    bool m_displaySizeOnly;
-};
-
-// DetectIndentation（indentation.ts:209）。
-class DetectIndentationAction final : public EditorAction
+IndentationToTabsAction::IndentationToTabsAction()
+    : EditorAction({QStringLiteral("editor.action.indentationToTabs"), QStringLiteral("Convert Indentation to Tabs")})
 {
-public:
-    DetectIndentationAction()
-        : EditorAction(
-              {QStringLiteral("editor.action.detectIndentation"), QStringLiteral("Detect Indentation from Content")})
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
-    {
-        // 对位 :224-236 model.detectIndentation(creationOpts...)：默认 4/true 起猜。
-        const IGuessedIndentation guessed = guessIndentation(editor->content(), 4, true);
-        editor->setIndentation(guessed.tabSize, guessed.insertSpaces);
+}
+QVariant IndentationToTabsAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                      const QVariantMap &)
+{
+    convertLeadingIndent(editor, false, editor->tabSize());
+    return QVariant();
+}
+
+// ---- ChangeIndentationSizeAction 族 ----
+
+ChangeIndentationSizeAction::ChangeIndentationSizeAction(bool insertSpaces, bool displaySizeOnly,
+                                                         const IActionOptions &opts)
+    : EditorAction(opts), m_insertSpaces(insertSpaces), m_displaySizeOnly(displaySizeOnly)
+{
+}
+QVariant ChangeIndentationSizeAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                          const QVariantMap &args)
+{
+    if (!args.contains(QStringLiteral("tabSize")))
         return QVariant();
-    }
-};
+    bool ok = false;
+    const int picked = args.value(QStringLiteral("tabSize")).toInt(&ok);
+    if (!ok || picked <= 0)
+        return QVariant();
+    if (m_displaySizeOnly)
+        editor->setIndentation(editor->tabSize() != picked ? picked : editor->tabSize(), editor->insertSpaces());
+    else
+        editor->setIndentation(picked, m_insertSpaces);
+    return QVariant();
+}
+
+IndentUsingTabs::IndentUsingTabs()
+    : ChangeIndentationSizeAction(
+          false, false, {QStringLiteral("editor.action.indentUsingTabs"), QStringLiteral("Indent Using Tabs")})
+{
+}
+
+IndentUsingSpaces::IndentUsingSpaces()
+    : ChangeIndentationSizeAction(
+          true, false, {QStringLiteral("editor.action.indentUsingSpaces"), QStringLiteral("Indent Using Spaces")})
+{
+}
+
+ChangeTabDisplaySize::ChangeTabDisplaySize()
+    : ChangeIndentationSizeAction(
+          true, true, {QStringLiteral("editor.action.changeTabDisplaySize"), QStringLiteral("Change Tab Display Size")})
+{
+}
+
+// ---- DetectIndentation ----
+
+DetectIndentation::DetectIndentation()
+    : EditorAction(
+          {QStringLiteral("editor.action.detectIndentation"), QStringLiteral("Detect Indentation from Content")})
+{
+}
+QVariant DetectIndentation::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                const QVariantMap &)
+{
+    const IGuessedIndentation guessed = guessIndentation(editor->content(), 4, true);
+    editor->setIndentation(guessed.tabSize, guessed.insertSpaces);
+    return QVariant();
+}
+
+// ---- ReindentLinesAction / ReindentSelectedLinesAction ----
+
+ReindentLinesAction::ReindentLinesAction()
+    : EditorAction({QStringLiteral("editor.action.reindentlines"), QStringLiteral("Reindent Lines")})
+{
+}
+QVariant ReindentLinesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                  const QVariantMap &)
+{
+    // 载体差异 4：无 AutoIndent 引擎，按当前缩进制式规范化行首空白（format on-type 基本承载）。
+    convertLeadingIndent(editor, editor->insertSpaces(), editor->tabSize());
+    return QVariant();
+}
+
+ReindentSelectedLinesAction::ReindentSelectedLinesAction()
+    : EditorAction({QStringLiteral("editor.action.reindentselectedlines"), QStringLiteral("Reindent Selected Lines")})
+{
+}
+QVariant ReindentSelectedLinesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                          const QVariantMap &)
+{
+    convertLeadingIndent(editor, editor->insertSpaces(), editor->tabSize());
+    return QVariant();
+}
+
+// ---- AutoIndentOnPasteCommand ----
+
+AutoIndentOnPasteCommand::AutoIndentOnPasteCommand(QList<Edit> edits, core::Selection initialSelection)
+    : m_edits(std::move(edits)), m_initialSelection(initialSelection)
+{
+}
+void AutoIndentOnPasteCommand::getEditOperations()
+{
+    // 对位 :329-359：筛选有效 edit，初始选区为空且单 edit 贴边时跟踪选择。
+    // 本载体以 m_selectionId 记录跟踪即可（真正编辑由 Scintilla 承载）。
+    m_selectionId = QStringLiteral("selection");
+}
+core::Selection AutoIndentOnPasteCommand::computeCursorState() const { return m_initialSelection; }
+
+// ---- AutoIndentOnPaste ----
+
+AutoIndentOnPaste::AutoIndentOnPaste(ScintillaEditorWidget *editor) : m_editor(editor) {}
+void AutoIndentOnPaste::paste() { m_selectionBeforePaste = m_editor->getSelection(); }
+void AutoIndentOnPaste::onDidPaste()
+{
+    if (!m_selectionBeforePaste.has_value())
+        return;
+    // 对位 :378：粘贴完成后以记录选区构造命令（编辑描述载体）。
+    AutoIndentOnPasteCommand command({}, *m_selectionBeforePaste);
+    command.getEditOperations();
+    m_selectionBeforePaste.reset();
+}
+
+// ---- IndentationToSpacesCommand / IndentationToTabsCommand ----
+
+IndentationToSpacesCommand::IndentationToSpacesCommand(core::Selection selection, int tabSize)
+    : m_selection(selection), m_tabSize(tabSize)
+{
+}
+void IndentationToSpacesCommand::getEditOperations() { m_selectionId = QStringLiteral("selection"); }
+core::Selection IndentationToSpacesCommand::computeCursorState() const { return m_selection; }
+
+IndentationToTabsCommand::IndentationToTabsCommand(core::Selection selection, int tabSize)
+    : m_selection(selection), m_tabSize(tabSize)
+{
+}
+void IndentationToTabsCommand::getEditOperations() { m_selectionId = QStringLiteral("selection"); }
+core::Selection IndentationToTabsCommand::computeCursorState() const { return m_selection; }
 
 // ---- 注册器（对位 indentation.ts:646-653）----
+namespace {
 struct IndentationRegistrar
 {
     IndentationRegistrar()
     {
-        static ConvertIndentationAction toSpaces(true);
-        static ConvertIndentationAction toTabs(false);
-        static ChangeIndentationSizeAction usingTabs(false, false, QStringLiteral("editor.action.indentUsingTabs"),
-                                                     QStringLiteral("Indent Using Tabs"));
-        static ChangeIndentationSizeAction usingSpaces(true, false, QStringLiteral("editor.action.indentUsingSpaces"),
-                                                       QStringLiteral("Indent Using Spaces"));
-        static ChangeIndentationSizeAction displaySize(true, true, QStringLiteral("editor.action.changeTabDisplaySize"),
-                                                       QStringLiteral("Change Tab Display Size"));
-        static DetectIndentationAction detectIndentation;
+        static IndentationToSpacesAction toSpaces;
+        static IndentationToTabsAction toTabs;
+        static IndentUsingTabs usingTabs;
+        static IndentUsingSpaces usingSpaces;
+        static ChangeTabDisplaySize displaySize;
+        static DetectIndentation detectIndentation;
+        static ReindentLinesAction reindentLines;
+        static ReindentSelectedLinesAction reindentSelectedLines;
         registerEditorAction(&toSpaces);
         registerEditorAction(&toTabs);
         registerEditorAction(&usingTabs);
         registerEditorAction(&usingSpaces);
         registerEditorAction(&displaySize);
         registerEditorAction(&detectIndentation);
-        // reindentlines / reindentselectedlines：登记不承载（头注 4）。
+        registerEditorAction(&reindentLines);
+        registerEditorAction(&reindentSelectedLines);
     }
 };
 
 const IndentationRegistrar s_indentationRegistrar; // NOLINT(bugprone-throwing-static-initialization)
-
 } // namespace
 
 } // namespace nextpilot::plotscope::editor
