@@ -1,4 +1,4 @@
-// clipboardService.cpp —— 对位 VSCode src/vs/platform/clipboard/electron-browser/clipboardService.ts。
+// clipboardService.cpp —— 对位 VSCode src/vs/platform/clipboard/browser/clipboardService.ts。
 // Qt 承载：QClipboard 的文本通道（clipboard/text selection 两类）。基准的 find pasteboard
 // （macOS 特有）与资源/图片通道本仓无消费者，不实现。
 

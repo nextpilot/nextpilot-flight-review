@@ -1,6 +1,6 @@
 #pragma once
 
-// 扩展服务抽象。对位 VSCode `src/vs/workbench/services/extensions/common/extensionService.ts`
+// 扩展服务抽象。对位 VSCode `src/vs/workbench/services/extensions/common/extensions.ts`
 // 的 `class ExtensionService implements IExtensionService`；activationEvents 的编排细节
 // 对位 `src/vs/workbench/services/extensions/common/extensionsActivator.ts`（ExtensionsActivator）。
 //
