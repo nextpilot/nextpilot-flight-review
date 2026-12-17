@@ -140,6 +140,9 @@ add_library(ps_workbench_browser OBJECT
     ../services/preferences/common/preferencesModels.h
     ../contrib/preferences/browser/preferences.contribution.cpp
     ../contrib/preferences/browser/preferences.contribution.h
+    # --- 主题命令贡献（VSCode workbench/contrib/themes/browser/themes.contribution.ts 对位）---
+    ../contrib/themes/browser/themes.contribution.cpp
+    ../contrib/themes/browser/themes.contribution.h
     # --- 内置 File Explorer（VSCode workbench/contrib/files 对位）---
     ../contrib/files/browser/explorerFileContrib.cpp
     ../contrib/files/browser/explorerFileContrib.h

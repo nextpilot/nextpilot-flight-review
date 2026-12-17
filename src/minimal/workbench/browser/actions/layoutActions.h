@@ -45,7 +45,15 @@ private:
     mutable IAction2Options m_desc;
 };
 
-// 注册本文件所有 Action2（对位 layoutActions.ts 末尾的 registerAction2 调用）。
+// 对位 layoutActions.ts:1339 AlignQuickInputTopAction
+// （id: workbench.action.alignQuickInputTop，f1: false——只经 CustomizeLayout 选项触发）。
+// 基准是匿名 Action2（无类名），本仓用命令注册面等值承载（元数据 + ICommandHandler），
+// 不新造基准里不存在的类名；注册点在同一文件的 registerLayoutActions 内。
+//
+// 对位 layoutActions.ts:1355 AlignQuickInputCenterAction
+// （id: workbench.action.alignQuickInputCenter，f1: false）。
+
+// 注册本文件所有布局命令（对位 layoutActions.ts 末尾的 registerAction2 调用）。
 void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &menus,
                            commands::KeybindingsRegistry &keybindings);
 

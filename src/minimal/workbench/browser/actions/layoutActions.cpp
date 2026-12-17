@@ -1,6 +1,8 @@
 #include "workbench/browser/actions/layoutActions.h"
 
 #include "workbench/services/layout/browser/layoutService.h"
+
+#include "platform/quickinput/common/quickInput.h" // quickinput::Extensions::QuickInputService
 #include <stdexcept>
 
 namespace nextpilot::plotscope::workbench {
@@ -45,6 +47,34 @@ QVariant ToggleSidebarVisibilityAction::run(const instantiation::ServicesAccesso
     return QVariant(!visible);
 }
 
+namespace {
+
+// 对位 layoutActions.ts:1339-1368 的两条匿名 Action2：元数据（id/title/category，f1: false）
+// + handler（run 里 accessor.get(IQuickInputService).setAlignment(...)）。基准 run 无第二参消费。
+void registerAlignQuickInput(commands::CommandsRegistry &commands, const QString &id, const QString &title,
+                             bool centered)
+{
+    commands::CommandPresentation metadata;
+    metadata.id = id;
+    metadata.title = title;
+    metadata.category = QStringLiteral("视图");
+    metadata.provider = QStringLiteral("app.shell");
+    (void)commands.addCommandPresentation(metadata);
+
+    // 基准 f1: false——不贡献 MenuId.CommandPalette（只经 CustomizeLayout 选项触发）。
+    commands::ICommandHandler handler = [centered](const instantiation::ServicesAccessor &accessor,
+                                                   const QVariantMap &) -> QVariant {
+        auto *quickInput = accessor.get(quickinput::Extensions::QuickInputService);
+        if (!quickInput)
+            return QVariant();
+        quickInput->setCentered(centered);
+        return QVariant();
+    };
+    (void)commands.registerCommand(id, handler);
+}
+
+} // namespace
+
 void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &menus,
                            commands::KeybindingsRegistry &keybindings)
 {
@@ -55,6 +85,13 @@ void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &m
     (void)registerAction2(&statusbarAction, commands, menus, keybindings);
     static ToggleActivityBarVisibilityAction activityBarAction;
     (void)registerAction2(&activityBarAction, commands, menus, keybindings);
+    // 对位 layoutActions.ts:1339/1355 registerAction2(AlignQuickInputTop/CenterAction)：
+    // 基准两条动作是匿名类且 f1: false（只经 CustomizeLayout 选项触发），本仓按同一口径
+    // 只挂命令元数据 + handler，不贡献命令面板项，也不新造类名。
+    registerAlignQuickInput(commands, QStringLiteral("workbench.action.alignQuickInputTop"),
+                            QStringLiteral("快速输入置于顶部"), false);
+    registerAlignQuickInput(commands, QStringLiteral("workbench.action.alignQuickInputCenter"),
+                            QStringLiteral("快速输入垂直居中"), true);
 }
 
 // ---- 共用：显隐开关类命令的 run 骨架（对位基准 isVisible → setPartHidden）----

@@ -207,10 +207,6 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.moveSideBarRight"), QStringLiteral("主侧栏移到右侧"),
                  QStringLiteral("视图"), QString(), QString());
-    declareShell(QStringLiteral("workbench.action.alignQuickInputTop"), QStringLiteral("快速输入置于顶部"),
-                 QStringLiteral("视图"), QString(), QString());
-    declareShell(QStringLiteral("workbench.action.alignQuickInputCenter"), QStringLiteral("快速输入垂直居中"),
-                 QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.customizeLayout"), QStringLiteral("自定义布局..."),
                  QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.openGlobalKeybindings"), QStringLiteral("快捷键设置"),

@@ -89,6 +89,7 @@
 #include "platform/theme/browser/iconsStyleSheet.h" // renderThemeIcon（browser 面）
 #include "workbench/browser/workbench.contribution.h"
 #include "workbench/browser/actions/layoutActions.h"
+#include "workbench/contrib/themes/browser/themes.contribution.h"
 #include "workbench/browser/parts/panel/panelActions.h"
 #include "workbench/browser/parts/auxiliarybar/auxiliaryBarActions.h"
 #include "workbench/workbench.common.main.h"
@@ -582,6 +583,8 @@ void Workbench::startup()
     registerLayoutActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
     registerPanelActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
     registerAuxiliaryBarActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
+    // 主题命令（对位 contrib/themes/browser/themes.contribution.ts 末尾的 registerAction2）。
+    themes::registerThemesContribution(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
 
     // 5) build（renderWorkbench）：骨架 + 部件 + 命令层。
     build(m_rootServices.get(), *m_commandService, m_extensionService, *m_menuRegistry);
@@ -1061,19 +1064,8 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
         // 工作台不再持有跨画布色表，也不经任何"token 读回服务"重推。
     });
     m_theme->applyCurrent(); // 把 settings 里的初始值落到全局 QSS 与 ribbon
-    // 主题命令沿用基准 id（themes.contribution.ts:405 / :786）：selectTheme 按名选主题，
-    // toggleLightDarkThemes 在明暗之间切换。读当前主题走 service，不设命令。
-    commands::commandsRegistry().registerCommand(
-        QStringLiteral("workbench.action.selectTheme"), [this](const QVariantMap &args) {
-            const QString name = args.value(QStringLiteral("theme"), QStringLiteral("light")).toString();
-            m_theme->setTheme(name == QStringLiteral("dark") ? theme::ColorScheme::DARK : theme::ColorScheme::LIGHT);
-            return QVariant(m_theme->currentName());
-        });
-    commands::commandsRegistry().registerCommand(QStringLiteral("workbench.action.toggleLightDarkThemes"),
-                                                 [this](const QVariantMap &) {
-                                                     m_theme->toggle();
-                                                     return QVariant(m_theme->currentName());
-                                                 });
+    // 主题命令（selectTheme / toggleLightDarkThemes）的声明与 handler 归位基准 home
+    // contrib/themes/browser/themes.contribution.cpp，注册点见本文件 register* 调用组。
 
     // 2.2) 「文件 → 设置」= 工作台内置 Settings editor 页签（非模态对话框）。
     //   直接走基准命令 workbench.action.openSettings（由 PreferencesActionsContribution 注册真实 handler），
@@ -1991,16 +1983,6 @@ bool Workbench::runShellAction(const QString &op, QString *error)
         if (!m_layout)
             return false;
         return m_layout->moveSidebar(op == QStringLiteral("workbench.action.moveSideBarLeft"));
-    }
-    if (op == QStringLiteral("workbench.action.alignQuickInputTop") ||
-        op == QStringLiteral("workbench.action.alignQuickInputCenter"))
-    {
-        // 对位基准 alignQuickInputTop/Center（layoutActions.ts:1343/1359）：改 quickInput.alignment。
-        auto *quickInput = m_services ? m_services->accessor().get(quickinput::Extensions::QuickInputService) : nullptr;
-        if (!quickInput)
-            return false;
-        quickInput->setCentered(op == QStringLiteral("workbench.action.alignQuickInputCenter"));
-        return true;
     }
     if (op == QStringLiteral("workbench.action.customizeLayout"))
     {
