@@ -68,12 +68,12 @@ CLI 参数层由声明表驱动：`argv` 提供 `OPTIONS` 全表 + `parseArgs` +
 
 **C++ 类型承载裁剪（如实登记）**：以下为 TS 类型到 C++ 的必要映射，语义与输出逐字对位，仅载体不同：
 
-| 基准 TS 构造                                                   | 本仓 C++ 承载                                                                                                  | 客观原因                                                                                              |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `NativeParsedArgs['sync']?: 'on'\|'off'`                       | `enum class SyncMode { On, Off }`                                                                              | C++ 无字符串字面量联合类型；enum 二值对位，解析归一到 `On`/`Off`                                      |
-| `helpCategories` 的 `const` 对象字面量 / `Option<OptionType>`  | `helpCategories` 常量对象（无名类 + 具名常量，键沿用 `o`/`e`/`t`/`m`）/ `Option` 结构 + `OptionEntry` 条目变体 | C++ 无对象字面量推断：常量用同形具名对象承载，映射表的条目值联合用 `Option`/`Subcommand` 并置结构承载 |
-| `buildHelpMessage(..., capabilities?)` 的 options 参数类型联合 | `HelpCapabilities` 结构 + `OptionDescriptions`                                                                 | C++ 无联合/映射类型，用结构与 `vector<pair>` 对位                                                     |
-| `buildVersionMessage` 内部读 `process.arch`                    | 增补 `arch` 参数（调用方传 `QSysInfo::currentCpuArchitecture()`）                                              | C++ 无 `process.arch` 全局；输出三行逐字对位 version/commit/arch                                      |
+| 基准 TS 构造                                                   | 本仓 C++ 承载                                                                                                                     | 客观原因                                                                                                                           |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `NativeParsedArgs['sync']?: 'on'\|'off'`                       | `enum class SyncMode { On, Off }`                                                                                                 | C++ 无字符串字面量联合类型；enum 二值对位，解析归一到 `On`/`Off`                                                                   |
+| `helpCategories` 的 `const` 对象字面量 / `Option<OptionType>`  | `helpCategories` 常量对象（无名类 + 具名常量，键沿用 `o`/`e`/`t`/`m`）/ `Option` 结构 + `std::variant<Option, Subcommand>` 条目值 | C++ 无对象字面量推断：常量用同形具名对象承载，映射表的条目值联合用 `std::variant` 承载，按变体下标判别（等价基准 `type` 判别字段） |
+| `buildHelpMessage(..., capabilities?)` 的 options 参数类型联合 | `HelpCapabilities` 结构 + `OptionDescriptions`                                                                                    | C++ 无联合/映射类型，用结构与 `vector<pair>` 对位                                                                                  |
+| `buildVersionMessage` 内部读 `process.arch`                    | 增补 `arch` 参数（调用方传 `QSysInfo::currentCpuArchitecture()`）                                                                 | C++ 无 `process.arch` 全局；输出三行逐字对位 version/commit/arch                                                                   |
 
 `description` 全文逐字照抄基准（含多句长文案，如 `log` / `install-extension` / `profile` / `merge`），`--help` 输出与基准逐行对位；不取首句简写。
 
