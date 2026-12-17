@@ -389,14 +389,21 @@ TEST_CASE("test plot editor")
         }
         // 兜底色非空且不是洋红哨兵：主题取色能拿到真实颜色（历史硬编码 #f2b134 一族）。
         {
-            struct ThemeStub : theme::IColorTheme
+            // 唯一声明在 platform/theme/common/themeService.h（对位 themeService.ts:43）。
+            struct ThemeStub : workbench::IColorTheme
             {
                 theme::ColorScheme type() const override { return theme::ColorScheme::DARK; }
+                QString label() const override { return QStringLiteral("stub"); }
                 std::optional<QColor> getColor(const theme::ColorIdentifier &, bool) const override
                 {
                     return std::nullopt;
                 }
                 bool defines(const theme::ColorIdentifier &) const override { return false; }
+                std::optional<ITokenStyle> getTokenStyleMetadata(const QString &, const QStringList &,
+                                                                 const QString &) const override
+                {
+                    return std::nullopt;
+                }
             } stub;
             const auto cursor = colorReg.resolveDefaultColor(QStringLiteral("charts.cursor"), stub);
             CHECK(cursor.has_value());

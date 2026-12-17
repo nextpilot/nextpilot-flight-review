@@ -136,16 +136,24 @@ private:
 
 // ---- 测试用 IColorTheme：无主题覆盖（defaults 直落） ----
 
-class FixedTestTheme : public nextpilot::plotscope::theme::IColorTheme
+// IColorTheme 的唯一声明在 platform/theme/common/themeService.h（对位 themeService.ts:43）；
+// label()/getTokenStyleMetadata() 是该接口的基准成员，测试桩给空实现。
+class FixedTestTheme : public nextpilot::plotscope::workbench::IColorTheme
 {
 public:
     explicit FixedTestTheme(nextpilot::plotscope::theme::ColorScheme scheme) : _scheme(scheme) {}
     nextpilot::plotscope::theme::ColorScheme type() const override { return _scheme; }
+    QString label() const override { return QStringLiteral("fixed-test"); }
     std::optional<QColor> getColor(const nextpilot::plotscope::theme::ColorIdentifier &, bool) const override
     {
         return std::nullopt; // 测试主题无覆盖 → 走 defaults 解析或 id 引用失败
     }
     bool defines(const nextpilot::plotscope::theme::ColorIdentifier &) const override { return false; }
+    std::optional<nextpilot::plotscope::workbench::ITokenStyle>
+    getTokenStyleMetadata(const QString &, const QStringList &, const QString &) const override
+    {
+        return std::nullopt;
+    }
 
 private:
     nextpilot::plotscope::theme::ColorScheme _scheme;
