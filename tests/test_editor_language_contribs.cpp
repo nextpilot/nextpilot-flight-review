@@ -465,7 +465,7 @@ TEST_CASE("editor e1-c2: quickAccess（对位 gotoLine parsePosition + gotoSymbo
         QString prefix() const override { return QStringLiteral("@"); }
         QString placeholder() const override { return QStringLiteral("Go to symbol"); }
 
-        QList<editor::GotoSymbolQuickPickItem> symbolsFor(editor::ICodeEditor *target, const QString &query) const
+        QList<editor::IGotoSymbolQuickPickItem> symbolsFor(editor::ICodeEditor *target, const QString &query) const
         {
             return provideSymbols(target, query);
         }

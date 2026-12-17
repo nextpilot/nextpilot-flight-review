@@ -8,6 +8,7 @@
 #include <QList>
 #include <QString>
 
+#include <functional>
 #include <memory>
 
 #include "base/common/cancellation.h"
@@ -19,15 +20,27 @@ namespace nextpilot::plotscope::editor {
 // 对位 :28 IGotoSymbolQuickPickItem：符号、容器路径与定位区间。
 // 基准项自带 location，由 picker 的 selectedItems 取回；本仓项非泛型，跳转行为挂在项自身的
 // accept 上（同 platform/quickinput/browser/pickerQuickAccess.ts 的 IGotoSymbolQuickPickItem
-// 承载方式）。
-struct GotoSymbolQuickPickItem
+// 承载方式）。基准字段对齐：kind/index/score?/uri?/symbolName?/range?/attach?。
+struct IGotoSymbolQuickPickItem
 {
-    QString name;
+    QString name; // 对位 symbolName?
     QString containerLabel;
-    SymbolKind kind = SymbolKind::Variable;
-    Range range;
-    Range selectionRange;
-    int score = 0; // fuzzyScorer 打分（基准 itemMatches 命中面）
+    SymbolKind kind = SymbolKind::Variable; // 对位 kind
+    int index = 0;                          // 对位 index
+    Range range;                            // 对位 range.decoration
+    Range selectionRange;                   // 对位 range.selection
+    int score = 0;                          // 对位 score? / fuzzyScorer 打分（基准 itemMatches 命中面）
+    std::function<void()> attach;           // 对位 attach?(keyMods, event)：本仓无 keyMods/event 面，
+                                            // 收敛为无参回调
+};
+
+// 对位 :38 IGotoSymbolQuickAccessProviderOptions extends IEditorNavigationQuickAccessOptions。
+struct IGotoSymbolQuickAccessProviderOptions : IEditorNavigationQuickAccessOptions
+{
+    // 对位 openSideBySideDirection?: () => undefined | 'right' | 'down'。
+    std::function<QString()> openSideBySideDirection;
+    // 对位 handleAccept?: (item: IQuickPickItem) => void。
+    std::function<void(const quickinput::IQuickPickItem &)> handleAccept;
 };
 
 // 对位 :48 AbstractGotoSymbolQuickAccessProvider。
@@ -52,7 +65,7 @@ protected:
 
     // 对位 :141 doProvideWithEditorSymbols：符号全量拉取 + query 打分过滤（'@:' 前缀 =
     // 按符号类别过滤，基准 :247 filterBySymbolKind）。
-    QList<GotoSymbolQuickPickItem> provideSymbols(editor::ICodeEditor *editor, const QString &query) const;
+    QList<IGotoSymbolQuickPickItem> provideSymbols(editor::ICodeEditor *editor, const QString &query) const;
 
 private:
     // 对位 :247 filterBySymbolKind：'@:' 后缀为符号类别子串（大小写不敏感）。

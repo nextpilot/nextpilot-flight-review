@@ -10,6 +10,8 @@
 //   gotoLocation :128、getModel :140、onDidActiveTextEditorControlChange :162、
 //   activeTextEditorControl :167）
 
+#include <QString>
+
 #include <functional>
 #include <memory>
 
@@ -21,6 +23,14 @@
 #include "platform/quickinput/common/quickInput.h"
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 editorNavigationQuickAccess.ts :22 IEditorLineDecoration：goto 时的行内高亮与
+// 概览标尺装饰 id（由平台 decorationService 注册后回填到编辑器）。
+struct IEditorLineDecoration
+{
+    QString rangeHighlightId;
+    QString overviewRulerDecorationId;
+};
 
 // 对位 :24 IEditorNavigationQuickAccessOptions。
 struct IEditorNavigationQuickAccessOptions

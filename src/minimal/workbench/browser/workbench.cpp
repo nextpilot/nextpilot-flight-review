@@ -2950,7 +2950,7 @@ quickinput::Picks Workbench::buildSymbolItems(const QString &query)
     for (const editor::DocumentSymbol &symbol : model->asFlatList())
     {
         quickinput::IQuickPickItem item;
-        // 对位基准 GotoSymbolQuickPickItem：项带符号位置，accept 时 reveal 到该位置。
+        // 对位基准 IGotoSymbolQuickPickItem：项带符号位置，accept 时 reveal 到该位置。
         // id 只作稳定标识（同一文件允许重名符号，行列保证唯一），不承担分派。
         item.id = QStringLiteral("symbol.%1,%2")
                       .arg(symbol.selectionRange.startLineNumber)

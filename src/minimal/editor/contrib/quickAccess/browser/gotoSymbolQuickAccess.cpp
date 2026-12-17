@@ -26,14 +26,19 @@ using scintillaeditor::ScintillaEditorWidget;
 namespace {
 
 // 递归展平 DocumentSymbol（基准 doProvideWithEditorSymbols 对 children 递归遍历）。
-void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel, QList<GotoSymbolQuickPickItem> &out)
+void flatten(const QList<DocumentSymbol> &symbols, const QString &containerLabel, QList<IGotoSymbolQuickPickItem> &out)
 {
     for (const DocumentSymbol &symbol : symbols)
     {
         const QString nextContainer =
             containerLabel.isEmpty() ? symbol.name : containerLabel + QStringLiteral("::") + symbol.name;
-        out.append(
-            GotoSymbolQuickPickItem{symbol.name, containerLabel, symbol.kind, symbol.range, symbol.selectionRange, 0});
+        IGotoSymbolQuickPickItem item;
+        item.name = symbol.name;
+        item.containerLabel = containerLabel;
+        item.kind = symbol.kind;
+        item.range = symbol.range;
+        item.selectionRange = symbol.selectionRange;
+        out.append(item);
         flatten(symbol.children, nextContainer, out);
     }
 }
@@ -55,16 +60,16 @@ bool AbstractGotoSymbolQuickAccessProvider::filterBySymbolKind(const QString &qu
     return true;
 }
 
-QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(editor::ICodeEditor *codeEditor,
-                                                                                     const QString &query) const
+QList<IGotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSymbols(editor::ICodeEditor *codeEditor,
+                                                                                      const QString &query) const
 {
-    QList<GotoSymbolQuickPickItem> out;
+    QList<IGotoSymbolQuickPickItem> out;
     ScintillaEditorWidget *editor = dynamic_cast<ScintillaEditorWidget *>(codeEditor);
     if (!editor || !editor->hasModel())
         return out;
 
     // 全量拉取（基准 :193 prepareQuery 之前 getModelData 一面）。
-    QList<GotoSymbolQuickPickItem> all;
+    QList<IGotoSymbolQuickPickItem> all;
     const QList<DocumentSymbolProvider *> providers =
         DocumentSymbolProviderRegistry::instance().ordered(editor->languageId());
     for (DocumentSymbolProvider *provider : providers)
@@ -86,20 +91,20 @@ QList<GotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSym
     if (value.isEmpty())
         return all;
 
-    for (GotoSymbolQuickPickItem &item : all)
+    for (IGotoSymbolQuickPickItem &item : all)
     {
         const QString category = symbolKindLabel(item.kind);
         const QString haystack = kindFilter.isEmpty() ? item.name : category;
         item.score = fuzzyScoreLite(haystack, value);
     }
-    QList<GotoSymbolQuickPickItem> matched;
-    for (const GotoSymbolQuickPickItem &item : all)
+    QList<IGotoSymbolQuickPickItem> matched;
+    for (const IGotoSymbolQuickPickItem &item : all)
     {
         if (item.score > 0)
             matched.append(item);
     }
     std::sort(matched.begin(), matched.end(),
-              [](const GotoSymbolQuickPickItem &a, const GotoSymbolQuickPickItem &b) { return a.score > b.score; });
+              [](const IGotoSymbolQuickPickItem &a, const IGotoSymbolQuickPickItem &b) { return a.score > b.score; });
     return matched;
 }
 
@@ -129,10 +134,10 @@ AbstractGotoSymbolQuickAccessProvider::provideWithTextEditor(const IQuickAccessT
     // 输入变化即按当前 query 重算候选（基准 doProvideWithEditorSymbols 的 items 填充面）。
     auto updatePicker = std::make_shared<std::function<void()>>();
     *updatePicker = [this, context, picker, updatePicker]() {
-        const QList<GotoSymbolQuickPickItem> symbols = provideSymbols(context.editor, picker->value());
+        const QList<IGotoSymbolQuickPickItem> symbols = provideSymbols(context.editor, picker->value());
         std::vector<IQuickPickItem> items;
         items.reserve(static_cast<size_t>(symbols.size()));
-        for (const GotoSymbolQuickPickItem &symbol : symbols)
+        for (const IGotoSymbolQuickPickItem &symbol : symbols)
         {
             IQuickPickItem item;
             item.label = symbol.name;

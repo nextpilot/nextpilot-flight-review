@@ -14,6 +14,13 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 gotoLineQuickAccess.ts :21 IGotoLineQuickPickItem extends IQuickPickItem, Partial<IPosition>。
+// 基准的 Partial<IPosition>（lineNumber/column）本仓上提到基础项 quickinput::IQuickPickItem
+// 承载（语言差异已登记），此处以公有继承表达 extends，接口体与基准一致为空。
+struct IGotoLineQuickPickItem : quickinput::IQuickPickItem
+{
+};
+
 // 对位 :23 AbstractGotoLineQuickAccessProvider。
 // 前缀、活动编辑器来源与 0 基偏移记忆由工作台的 provider 子类给出。
 class AbstractGotoLineQuickAccessProvider : public AbstractEditorNavigationQuickAccessProvider
