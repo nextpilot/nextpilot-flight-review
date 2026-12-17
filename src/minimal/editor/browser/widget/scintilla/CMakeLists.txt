@@ -56,6 +56,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/comment/browser/comment.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/indentation/browser/indentation.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/bracketMatching/browser/bracketMatching.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/wordHighlighter/browser/wordHighlighter.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/fontZoom/browser/fontZoom.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/caretOperations/browser/caretOperations.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/anchorSelect/browser/anchorSelect.cpp
@@ -131,6 +132,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/common/types.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/clipboard/browser/clipboard.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/wordHighlighter/browser/wordHighlighter.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/hoverActionIds.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.h

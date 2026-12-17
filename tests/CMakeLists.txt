@@ -483,6 +483,15 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_bracket_matching PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_bracket_matching TEST_PREFIX "editor.bracketMatching." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E2 wordHighlighter：出现处高亮（整词 + 大小写不敏感 + 跨行）+ F7/Shift+F7 导航
+    # + 视图状态 + 贡献/动作注册面。
+    add_executable(ps_test_editor_word_highlighter test_editor_word_highlighter.cpp)
+    target_link_libraries(ps_test_editor_word_highlighter PRIVATE ps_test_main
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_word_highlighter PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_word_highlighter TEST_PREFIX "editor.wordHighlighter." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # E2-C3 基础交互八单元：fontZoom / caretOperations / anchorSelect / insertFinalNewLine /
     # toggleTabFocusMode / wordPartOperations / unusualLineTerminators / inPlaceReplace。
     add_executable(ps_test_editor_basic_interactions test_editor_basic_interactions.cpp)
