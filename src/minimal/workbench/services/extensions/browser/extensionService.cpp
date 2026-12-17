@@ -45,8 +45,9 @@ void registerContributedCommands(nextpilot::plotscope::instantiation::Instantiat
         metadata.category = declared.category;
         metadata.icon = declared.icon;
         metadata.provider = description.identifier;
-        for (const CommandPaletteMenuItem &item : description.contributes.commandPalette)
-            if (item.command == declared.command && !item.when.isEmpty())
+        for (const IMenu &item : description.contributes.menuItems)
+            if (item.place == QLatin1String("commandPalette") && item.command == declared.command &&
+                !item.when.isEmpty())
                 metadata.when = item.when;
         if (!nextpilot::plotscope::commands::commandsRegistry().addCommandPresentation(metadata))
             qWarning() << "[ExtensionService] duplicate command contribution:" << declared.command;
@@ -54,8 +55,10 @@ void registerContributedCommands(nextpilot::plotscope::instantiation::Instantiat
 
     // 对位基准 `menus.commandPalette` 贡献点：扩展命令显式贡献到 MenuId.CommandPalette，
     // 命令面板 provider 从该菜单收集（不再全量遍历命令注册表）。owner=扩展 id，卸载可整批撤销。
-    for (const CommandPaletteMenuItem &item : description.contributes.commandPalette)
+    for (const IMenu &item : description.contributes.menuItems)
     {
+        if (item.place != QLatin1String("commandPalette"))
+            continue;
         if (item.command.isEmpty())
             continue;
         // group 为 "group@N"，order 由后缀给出（基准 menus.commandPalette 排序归外壳）。

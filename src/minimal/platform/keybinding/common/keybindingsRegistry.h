@@ -25,13 +25,18 @@ struct KeybindingConflict
     QStringList commandIds;
 };
 
-// 对位基准 IKeybindingItem（keybindingsRegistry.ts:14）：C++ 承载字段。
-struct KeybindingItem
+// 对位基准 :14 IKeybindingItem。
+struct IKeybindingItem
 {
-    QString commandId; // 对位 id
-    QString sequence;  // 对位 primary/secondary（QString 承载 keycode）
-    QString when;      // 对位 when（ContextKeyExpression → 字符串）
-    bool isBuiltin = true;
+    std::optional<int> keybinding; // Keybinding | null
+    std::optional<QString> command;
+    QVariant commandArgs;
+    QString when; // ContextKeyExpression
+    int weight1 = 0;
+    int weight2 = 0;
+    std::optional<QString> extensionId;
+    bool isBuiltinExtension = false;
+    std::optional<bool> systemWide;
 };
 
 // 对位基准 IKeybindingRule（keybindingsRegistry.ts:44）：C++ 承载字段。
@@ -61,7 +66,7 @@ public:
     QStringList secondariesFor(const QString &commandId) const { return m_secondaries.value(commandId); }
 
     // 对位基准 getDefaultKeybindings(): IKeybindingItem[]。
-    QList<KeybindingItem> getDefaultKeybindings() const;
+    QList<IKeybindingItem> getDefaultKeybindings() const;
 
     bool setOverride(const QString &commandId, const QString &sequence);
     bool clearOverride(const QString &commandId);
@@ -106,20 +111,6 @@ struct IKeybindings
     std::optional<Platform> win;
     std::optional<Platform> linux;
     std::optional<Platform> mac;
-};
-
-// 对位基准 :14 IKeybindingItem。
-struct IKeybindingItem
-{
-    std::optional<int> keybinding; // Keybinding | null
-    std::optional<QString> command;
-    QVariant commandArgs;
-    QString when; // ContextKeyExpression
-    int weight1 = 0;
-    int weight2 = 0;
-    std::optional<QString> extensionId;
-    bool isBuiltinExtension = false;
-    std::optional<bool> systemWide;
 };
 
 // 对位基准 :60 IExtensionKeybindingRule。
@@ -191,19 +182,7 @@ public:
         m_aliases.append(alias);
         return {};
     }
-    QList<IKeybindingItem> getDefaultKeybindings() const override
-    {
-        QList<IKeybindingItem> out;
-        for (const auto &item : m_inner.getDefaultKeybindings())
-        {
-            IKeybindingItem converted;
-            converted.command = item.commandId;
-            converted.when = item.when;
-            converted.isBuiltinExtension = item.isBuiltin;
-            out.append(converted);
-        }
-        return out;
-    }
+    QList<IKeybindingItem> getDefaultKeybindings() const override { return m_inner.getDefaultKeybindings(); }
     QList<IKeybindingItem> getDefaultKeybindingsForOS(int) const override { return getDefaultKeybindings(); }
     QList<IKeybindingAlias> getKeybindingAliases() const override { return m_aliases; }
 

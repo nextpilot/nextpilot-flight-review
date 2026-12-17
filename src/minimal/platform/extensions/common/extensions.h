@@ -41,7 +41,7 @@ struct RibbonPageDescriptor
     QString id;
     QString label;
     int order = 0;
-    QString provider; // 归属（mount 时 stamp；卸载按 provider 整批撤，沿用 UiAction/ActivityItem 同名）
+    QString provider; // 归属（mount 时 stamp；卸载按 provider 整批撤，沿用 UiAction/IViewContainer 同名）
     QString when;     // 页级可见条件（VSCode contributes 原生键名；空 = 恒真，求值归命令层）
 };
 
@@ -64,14 +64,6 @@ struct ICommand
     QString category; // 命令面板分组标题
     QString icon;     // iconId；未注册用占位图标（icons 键落地后校验）
     int order = 0;
-};
-
-// contributes.menus.commandPalette[] —— 条目 {command, group, when}。
-struct CommandPaletteMenuItem
-{
-    QString command; // 指向 commands[].command
-    QString group;   // "group@N"，排序归外壳
-    QString when;    // 上下文表达式，只存串，求值归命令层
 };
 
 // contributes.menus 其余 place[]（固定枚举）：
@@ -105,7 +97,7 @@ struct IViewContainer
     QString owner; // 声明者归属（parse 不填；ViewsRegistry::declare 时写）
 
     // Activity Bar 入口（area=activitybar）的归属字段；普通 sidebar/bottom/auxiliary/ribbon
-    // 容器留空。归属字段由容器承载：ActivityItem 只描述入口外观，
+    // 容器留空。归属字段由容器承载：IViewContainer 只描述入口外观，
     // 归属绑定归容器声明，工作台/装配期只消费不解析业务语义。
     QStringList panelTypes;          // 属于本 activity 的面板类型 id
     QString centralEditor;           // 点击后打开的中央编辑器 viewType（空=不动中央）
@@ -226,7 +218,7 @@ struct IWebviewEditor
 // IConfigurationPropertySchema / IConfigurationNode 已按 1:1 归位到基准
 // platform/configuration/common/configurationRegistry.h，经顶部 include 暴露，语义/字段名不变。
 
-// === 五类声明数据（UiAction / ActivityItem / ViewTitleActionSpec / ItemContextSpec /
+// === 五类声明数据（UiAction / IViewContainer / ViewTitleActionSpec / ItemContextSpec /
 //     ThemeTokenSpec）：纯数据，解析器见 parseManifestContributes ===
 // 与 IExtensionContributions 同处一个头，对位基准 extensions.ts 把 contributes 的各 interface
 // 写在同一文件的做法；这些结构没有任何虚函数与容器逻辑，身份（id / provider）是字段。
@@ -314,29 +306,14 @@ struct ThemeTokenSpec
     QString provider; // 归属由 registerExtensionTokens 的 owner 参数携带，本字段不参与
 };
 
-// 一个 Activity Bar 入口：点击后切左栏 section 栈并同步 Ribbon 页。
-// 纯数据，不持有 QWidget；实际控件由外壳按描述创建。
-// VSCode `IViewContainerDescriptor` 的 activity 入口最小面：只描述“入口长什么样”，
-// 不携带 Ribbon 页、面板栈或中央编辑器引用。这些归属绑定属于容器声明
-// （IViewContainer）与 owner 的显式打开动作，由装配期/消费方解析。
-struct ActivityItem
-{
-    QString id;    // 稳定标识，如 "script"
-    QString label; // 显示名，如 "脚本"
-    QString icon;  // 图标名，如 "script"
-    int order = 0; // Activity Bar 排序
-
-    QString provider; // 装配时由 ActivitybarPart 从 owner 填入
-};
-
 // 一个 owner 解析后的 contributes 表（全文唯一名）。
 struct IExtensionContributions
 {
     QString owner;
     QList<ICommand> commands;
-    QList<CommandPaletteMenuItem> commandPalette;
 
     // 视图/菜单/颜色声明（对位 VSCode contributes 同名键）。
+    // commandPalette 条目与基准一致：不做专用结构，统一落 menuItems（place = "commandPalette"）。
     QList<IViewContainer> viewContainers;
     QList<IView> views;
     QList<IMenu> menuItems;
@@ -366,15 +343,14 @@ struct IExtensionContributions
     QList<RibbonPageDescriptor> ribbonPages;
     QList<RibbonGroupDescriptor> ribbonGroups;
     QList<UiAction> actions;
-    QList<ActivityItem> activities;
     QList<ThemeTokenSpec> themeTokens;
 
     bool isEmpty() const
     {
-        return commands.isEmpty() && commandPalette.isEmpty() && viewContainers.isEmpty() && views.isEmpty() &&
-               menuItems.isEmpty() && colors.isEmpty() && customEditors.isEmpty() && configurations.isEmpty() &&
-               languages.isEmpty() && datatypes.isEmpty() && ribbonPages.isEmpty() && ribbonGroups.isEmpty() &&
-               actions.isEmpty() && activities.isEmpty() && themeTokens.isEmpty();
+        return commands.isEmpty() && viewContainers.isEmpty() && views.isEmpty() && menuItems.isEmpty() &&
+               colors.isEmpty() && customEditors.isEmpty() && configurations.isEmpty() && languages.isEmpty() &&
+               datatypes.isEmpty() && ribbonPages.isEmpty() && ribbonGroups.isEmpty() && actions.isEmpty() &&
+               themeTokens.isEmpty();
     }
 };
 

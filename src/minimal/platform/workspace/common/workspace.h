@@ -76,15 +76,19 @@ struct IWorkspace
     std::optional<QString> name;          // 展示名
 };
 
-// 对位基准 workspace.ts:240/254 文件夹变更事件。Promise join → C++ 同步回调承载。
+// 对位基准 workspace.ts:254 IWorkspaceFoldersChangeEvent（顶层具名接口）。
+// 基准里 IWorkspaceFoldersWillChangeEvent.changes 就指向它，C++ 需先定义再被按值引用。
+struct IWorkspaceFoldersChangeEvent
+{
+    QList<IWorkspaceFolder> added;
+    QList<IWorkspaceFolder> removed;
+    QList<IWorkspaceFolder> changed;
+};
+
+// 对位基准 workspace.ts:240 IWorkspaceFoldersWillChangeEvent。Promise join → C++ 同步回调承载。
 struct IWorkspaceFoldersWillChangeEvent
 {
-    struct IWorkspaceFoldersChangeEvent
-    {
-        QList<IWorkspaceFolder> added;
-        QList<IWorkspaceFolder> removed;
-        QList<IWorkspaceFolder> changed;
-    } changes;
+    IWorkspaceFoldersChangeEvent changes;
     bool fromCache = false;
     std::optional<bool> isFolderLocationChange;
     // 对位基准 join(promise)：C++ 以可排入"变更完成回调"的方式承载（同步执行）。
@@ -93,9 +97,6 @@ struct IWorkspaceFoldersWillChangeEvent
             fn();
     };
 };
-
-// 对位基准 workspace.ts:254 IWorkspaceFoldersChangeEvent（顶层，便于监听者单列使用）。
-using WorkspaceFoldersChangeEvent = IWorkspaceFoldersWillChangeEvent::IWorkspaceFoldersChangeEvent;
 
 // 对位基准 workspace.ts:119/130/138 三种工作区标识。
 struct ISingleFolderWorkspaceIdentifier : IBaseWorkspaceIdentifier
@@ -230,7 +231,7 @@ public:
     // --- 基准事件（workspace.ts:25-40）---
     virtual foundation::Event<WorkbenchState> onDidChangeWorkbenchState() const = 0;
     virtual foundation::Event<void> onDidChangeWorkspaceName() const = 0;
-    virtual foundation::Event<WorkspaceFoldersChangeEvent> onDidChangeWorkspaceFolders() const = 0;
+    virtual foundation::Event<IWorkspaceFoldersChangeEvent> onDidChangeWorkspaceFolders() const = 0;
     virtual foundation::Event<IWorkspaceFoldersWillChangeEvent> onWillChangeWorkspaceFolders() const = 0;
 
     // --- 基准方法（workspace.ts:45-81）---

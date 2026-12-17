@@ -32,10 +32,11 @@ nextpilot::plotscope::workbench::IExtensionDescription HelloExtension::descripti
     command.category = QStringLiteral("Hello");
     description.contributes.commands.append(command);
 
-    nextpilot::plotscope::workbench::CommandPaletteMenuItem paletteItem;
+    nextpilot::plotscope::workbench::IMenu paletteItem;
+    paletteItem.place = QStringLiteral("commandPalette");
     paletteItem.command = command.command;
     paletteItem.group = QStringLiteral("hello@1");
-    description.contributes.commandPalette.append(paletteItem);
+    description.contributes.menuItems.append(paletteItem);
     return description;
 }
 

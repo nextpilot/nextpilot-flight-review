@@ -246,7 +246,7 @@ void filterPicksByQuery(quickinput::Picks &picks, const QString &query)
     if (query.isEmpty())
         return;
     const QString queryLower = query.toLower();
-    std::vector<std::pair<int, quickinput::PickerPick>> scored;
+    std::vector<std::pair<int, quickinput::Pick>> scored;
     scored.reserve(picks.size());
     for (auto &entry : picks)
     {
@@ -1010,9 +1010,9 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 状态栏：先接好信号，模块 onAttach（activate 内）声明状态项时即可排布。
     setupStatusBar();
 
-    m_parts.activitybar->setActivatedHandler([this](const ActivityItem &spec) {
+    m_parts.activitybar->setActivatedHandler([this](const IViewContainer &spec) {
         // Activity 的侧栏切换由 ActivitybarPart 完成；这里只处理"要打开哪个中央面板"。
-        // 中央编辑器引用不在 ActivityItem 里：按容器 id 从 ActivitybarPart 读回
+        // 中央编辑器引用不在 IViewContainer 里：按容器 id 从 ActivitybarPart 读回
         // IViewContainer（装配期绑定），工作台只透传不解析 uri；
         // 同 ref 已开时 EditorService 簿记置前复用。
         const auto binding = m_parts.activitybar->activityBinding(spec.id);
@@ -2687,8 +2687,8 @@ void Workbench::registerShellCommands()
     const QStringList activities = m_parts.activitybar->activityIds();
     for (const QString &activityId : activities)
     {
-        const ActivityItem spec = m_parts.activitybar->activitySpec(activityId);
-        const QString label = spec.id.isEmpty() ? activityId : spec.label;
+        const IViewContainer spec = m_parts.activitybar->activitySpec(activityId);
+        const QString label = spec.id.isEmpty() ? activityId : spec.title;
         const QString id = QStringLiteral("activity.activate.%1").arg(activityId);
         if (m_commands->hasHandler(id))
             continue;
@@ -2807,10 +2807,10 @@ quickinput::Picks Workbench::buildQuickItems()
 
     for (const QString &activityId : m_parts.activitybar->activityIds())
     {
-        const ActivityItem spec = m_parts.activitybar->activitySpec(activityId);
+        const IViewContainer spec = m_parts.activitybar->activitySpec(activityId);
         quickinput::IQuickPickItem pick;
         pick.id = QStringLiteral("quick.activity.%1").arg(activityId);
-        pick.label = spec.id.isEmpty() ? activityId : spec.label;
+        pick.label = spec.id.isEmpty() ? activityId : spec.title;
         pick.description = QStringLiteral("Activity");
         pick.detail = activityId;
         pick.accept = [this, activityId]() {

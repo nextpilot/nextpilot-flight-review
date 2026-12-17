@@ -57,15 +57,17 @@ KeybindingsRegistry::registerKeybindingRule(const QString &commandId, const QStr
 }
 
 // 对位基准 getDefaultKeybindings(): IKeybindingItem[]。
-QList<KeybindingItem> KeybindingsRegistry::getDefaultKeybindings() const
+// 承载差异：基准的 keybinding 是 keycode（Keybinding = number），本仓注册表按 QString 键位串存默认键位，
+// 键位串→keycode 的换算在中性键位服务层做，故此处 keybinding 留空（与改造前一致，不新增信息丢失）。
+QList<IKeybindingItem> KeybindingsRegistry::getDefaultKeybindings() const
 {
-    QList<KeybindingItem> items;
+    QList<IKeybindingItem> items;
     for (auto it = m_defaults.constBegin(); it != m_defaults.constEnd(); ++it)
     {
-        KeybindingItem item;
-        item.commandId = it.key();
-        item.sequence = it.value();
+        IKeybindingItem item;
+        item.command = it.key();
         item.when = m_when.value(it.key());
+        item.isBuiltinExtension = true;
         items.append(item);
     }
     return items;

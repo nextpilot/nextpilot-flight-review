@@ -71,7 +71,7 @@ foundation::Event<void> WorkspaceService::onDidChangeWorkspaceName() const
 {
     return m_onDidChangeWorkspaceName.event();
 }
-foundation::Event<WorkspaceFoldersChangeEvent> WorkspaceService::onDidChangeWorkspaceFolders() const
+foundation::Event<IWorkspaceFoldersChangeEvent> WorkspaceService::onDidChangeWorkspaceFolders() const
 {
     return m_onDidChangeWorkspaceFolders.event();
 }
@@ -141,7 +141,7 @@ bool WorkspaceService::setFolders(const QStringList &folders)
         return false;
 
     const WorkbenchState before = getWorkbenchState();
-    WorkspaceFoldersChangeEvent diff;
+    IWorkspaceFoldersChangeEvent diff;
     for (const QString &oldFolder : m_folders)
         if (!next.contains(oldFolder))
             diff.removed.append(toFolder(oldFolder, 0));

@@ -60,11 +60,11 @@ void AbstractStorageService::remove(const QString &key, StorageScope scope)
     });
 }
 
-void AbstractStorageService::storeAll(const QList<StorageEntry> &entries, bool external)
+void AbstractStorageService::storeAll(const QList<IStorageEntry> &entries, bool external)
 {
     // 对位基准 storeAll()：暂停事件，逐条 store。
     withPausedEmitters([&]() {
-        for (const StorageEntry &entry : entries)
+        for (const IStorageEntry &entry : entries)
         {
             if (IStorage *storage = getStorage(entry.scope))
             {
@@ -129,7 +129,7 @@ void AbstractStorageService::emitDidChangeValue(StorageScope scope, const IStora
     {
         // TARGET_KEY 变了：对应 scope 的映射缓存失效，改发 didChangeTarget。
         m_keyTargetsCache.remove(static_cast<int>(scope));
-        fireTargetEvent(StorageTargetChangeEvent{scope});
+        fireTargetEvent(IStorageTargetChangeEvent{scope});
         return;
     }
 
@@ -137,10 +137,10 @@ void AbstractStorageService::emitDidChangeValue(StorageScope scope, const IStora
     const QJsonObject keyTargets = getKeyTargets(scope);
     const StorageTarget target =
         static_cast<StorageTarget>(keyTargets.value(event.key).toInt(static_cast<int>(StorageTarget::USER)));
-    fireValueEvent(StorageValueChangeEvent{scope, event.key, target, event.external});
+    fireValueEvent(IStorageValueChangeEvent{scope, event.key, target, event.external});
 }
 
-void AbstractStorageService::fireValueEvent(const StorageValueChangeEvent &event)
+void AbstractStorageService::fireValueEvent(const IStorageValueChangeEvent &event)
 {
     // 对位基准 PauseableEmitter.fire：暂停时入队，否则直接发。
     if (m_emitPauseCount > 0)
@@ -151,7 +151,7 @@ void AbstractStorageService::fireValueEvent(const StorageValueChangeEvent &event
     emit didChangeValue(event);
 }
 
-void AbstractStorageService::fireTargetEvent(const StorageTargetChangeEvent &event)
+void AbstractStorageService::fireTargetEvent(const IStorageTargetChangeEvent &event)
 {
     if (m_emitPauseCount > 0)
     {
@@ -163,7 +163,7 @@ void AbstractStorageService::fireTargetEvent(const StorageTargetChangeEvent &eve
 
 void AbstractStorageService::emitWillSaveState(WillSaveStateReason reason)
 {
-    emit willSaveState(WillSaveStateEvent{reason});
+    emit willSaveState(IWillSaveStateEvent{reason});
 }
 
 void AbstractStorageService::updateKeyTarget(const QString &key, StorageScope scope,

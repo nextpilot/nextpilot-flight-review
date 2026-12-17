@@ -47,16 +47,11 @@ using nextpilot::plotscope::foundation::CancellationToken;
 // 对位基准 IQuickAccessProvider（common/quickAccess.ts:120）：本仓声明在 workbench 命名空间
 // （契约层归位尚未覆盖到它），这里按基准的持有关系直接继承，不再自造一层接口。
 using nextpilot::plotscope::workbench::IQuickAccessProvider;
-// 对位基准 IPickerQuickAccessItem（extends IQuickPickItem，带 accept/trigger）：本仓
-// IQuickPickItem 已在基础项上承载这两个字段（见 common/quickInput.h 的语言差异注释），
-// 故此处不需要再派生一层，别名只保留基准的可读名。
-using PickerQuickAccessItem = IQuickPickItem;
-
-// 对位基准 Pick<T> = T | IQuickPickSeparator（pickerQuickAccess.ts:117）。
-using PickerPick = QuickPickInput;
-// 对位基准 Picks<T> = readonly Pick<T>[] | PicksWithActive<T>（pickerQuickAccess.ts:119）：
+// 对位基准 Pick<T> = T | IQuickPickSeparator（pickerQuickAccess.ts:104）。
+using Pick = QuickPickInput;
+// 对位基准 Picks<T> = readonly Pick<T>[] | PicksWithActive<T>（pickerQuickAccess.ts:106）：
 // PicksWithActive 承载 active 项，本仓 picker 用 selectedItems 表达同一语义（语言差异）。
-using Picks = std::vector<PickerPick>;
+using Picks = std::vector<Pick>;
 
 // 对位基准 IPickerQuickAccessProviderOptions。
 struct IPickerQuickAccessProviderOptions

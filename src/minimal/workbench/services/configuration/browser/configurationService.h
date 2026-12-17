@@ -22,7 +22,7 @@ public:
     // --- IWorkspaceContextService 基准事件 ---
     foundation::Event<WorkbenchState> onDidChangeWorkbenchState() const override;
     foundation::Event<void> onDidChangeWorkspaceName() const override;
-    foundation::Event<WorkspaceFoldersChangeEvent> onDidChangeWorkspaceFolders() const override;
+    foundation::Event<IWorkspaceFoldersChangeEvent> onDidChangeWorkspaceFolders() const override;
     foundation::Event<IWorkspaceFoldersWillChangeEvent> onWillChangeWorkspaceFolders() const override;
 
     // --- IWorkspaceContextService 基准方法 ---
@@ -47,7 +47,7 @@ public:
 private:
     mutable foundation::Emitter<WorkbenchState> m_onDidChangeWorkbenchState;
     mutable foundation::Emitter<void> m_onDidChangeWorkspaceName;
-    mutable foundation::Emitter<WorkspaceFoldersChangeEvent> m_onDidChangeWorkspaceFolders;
+    mutable foundation::Emitter<IWorkspaceFoldersChangeEvent> m_onDidChangeWorkspaceFolders;
     mutable foundation::Emitter<IWorkspaceFoldersWillChangeEvent> m_onWillChangeWorkspaceFolders;
     QStringList m_folders;
 };

@@ -355,27 +355,17 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
 
                     if (!requireId(obj, path, QStringLiteral("command"), result))
                         continue;
-                    // commandPalette 保持专用结构（向后兼容 ExtensionService 命令绑定）。
-                    if (placeKey == QLatin1String("commandPalette"))
-                    {
-                        CommandPaletteMenuItem item;
-                        item.command = obj.value(QStringLiteral("command")).toString();
-                        item.group = obj.value(QStringLiteral("group")).toString();
-                        item.when = obj.value(QStringLiteral("when")).toString();
-                        result.doc.commandPalette.append(item);
-                    }
-                    else
-                    {
-                        IMenu item;
-                        item.place = placeKey;
-                        item.command = obj.value(QStringLiteral("command")).toString();
-                        item.group = obj.value(QStringLiteral("group")).toString();
-                        item.when = obj.value(QStringLiteral("when")).toString();
-                        item.label = obj.value(QStringLiteral("label")).toString();
-                        item.icon = obj.value(QStringLiteral("icon")).toString();
-                        item.order = readInt(obj, QStringLiteral("order"));
-                        result.doc.menuItems.append(item);
-                    }
+                    // 对位基准 contributions.menus: { [context]: IMenu[] }——commandPalette 只是
+                    // place 之一，与其余 place 共用 IMenu，不再保留专用结构。
+                    IMenu item;
+                    item.place = placeKey;
+                    item.command = obj.value(QStringLiteral("command")).toString();
+                    item.group = obj.value(QStringLiteral("group")).toString();
+                    item.when = obj.value(QStringLiteral("when")).toString();
+                    item.label = obj.value(QStringLiteral("label")).toString();
+                    item.icon = obj.value(QStringLiteral("icon")).toString();
+                    item.order = readInt(obj, QStringLiteral("order"));
+                    result.doc.menuItems.append(item);
                 }
             }
         }

@@ -135,15 +135,6 @@ struct IStorageServiceOptions
     int flushInterval = 0;
 };
 
-// 对位基准 `IStorageEntry`（storage.ts:38），供 AbstractStorageService::storeAll 使用。
-struct StorageEntry
-{
-    QString key;
-    QJsonValue value;
-    StorageScope scope = StorageScope::Workspace;
-    StorageTarget target = StorageTarget::USER;
-};
-
 class IStorageService
 {
 public:
@@ -164,27 +155,6 @@ public:
     virtual bool isNew(StorageScope scope) const = 0;
 };
 
-// 对位基准 IStorageValueChangeEvent（storage.ts:269）。
-struct StorageValueChangeEvent
-{
-    StorageScope scope = StorageScope::Workspace;
-    QString key;
-    StorageTarget target = StorageTarget::USER;
-    bool external = false;
-};
-
-// 对位基准 IStorageTargetChangeEvent（storage.ts:299）。
-struct StorageTargetChangeEvent
-{
-    StorageScope scope = StorageScope::Workspace;
-};
-
-// 对位基准 IWillSaveStateEvent（storage.ts:26）。
-struct WillSaveStateEvent
-{
-    WillSaveStateReason reason = WillSaveStateReason::None;
-};
-
 // 对位基准 AbstractStorageService extends Disposable implements IStorageService。
 class AbstractStorageService : public QObject, public IStorageService
 {
@@ -194,9 +164,9 @@ public:
     ~AbstractStorageService() override = default;
 
     // ---- 基准事件（Qt signal 承载）----
-    Q_SIGNAL void didChangeValue(const StorageValueChangeEvent &event);
-    Q_SIGNAL void didChangeTarget(const StorageTargetChangeEvent &event);
-    Q_SIGNAL void willSaveState(const WillSaveStateEvent &event);
+    Q_SIGNAL void didChangeValue(const IStorageValueChangeEvent &event);
+    Q_SIGNAL void didChangeTarget(const IStorageTargetChangeEvent &event);
+    Q_SIGNAL void willSaveState(const IWillSaveStateEvent &event);
 
     // ---- IStorageService 通用实现（对位基准 AbstractStorageService 的具体方法）----
     QString get(const QString &key, StorageScope scope, const QString &fallback = QString()) const override;
@@ -210,7 +180,7 @@ public:
     bool isNew(StorageScope scope) const override;
 
     // 对位基准 storeAll(entries, external)：批量存，先暂停事件再统一发射。
-    void storeAll(const QList<StorageEntry> &entries, bool external = false);
+    void storeAll(const QList<IStorageEntry> &entries, bool external = false);
 
     // 对位基准 keys(scope, target?)：带 target 时按 TARGET_KEY 映射过滤（storage.ts:536-551）。
     QStringList keys(StorageScope scope) const;
@@ -262,10 +232,10 @@ private:
     // 对位基准 PauseableEmitter（base/common/event.ts:1544-1593）：暂停计数 + 事件队列，
     // resume 到 0 时按入队顺序逐个 fire（基准默认不带 merge 函数，所以是延迟而不是合并）。
     int m_emitPauseCount = 0;
-    QVector<StorageValueChangeEvent> m_valueEventQueue;
-    QVector<StorageTargetChangeEvent> m_targetEventQueue;
-    void fireValueEvent(const StorageValueChangeEvent &event);
-    void fireTargetEvent(const StorageTargetChangeEvent &event);
+    QVector<IStorageValueChangeEvent> m_valueEventQueue;
+    QVector<IStorageTargetChangeEvent> m_targetEventQueue;
+    void fireValueEvent(const IStorageValueChangeEvent &event);
+    void fireTargetEvent(const IStorageTargetChangeEvent &event);
 
     // 对位基准四个 scope 的 keyTargets 缓存（`_applicationKeyTargets` 等）。
     mutable QHash<int, QJsonObject> m_keyTargetsCache;

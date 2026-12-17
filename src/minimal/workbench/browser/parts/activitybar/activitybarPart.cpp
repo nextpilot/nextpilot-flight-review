@@ -148,7 +148,7 @@ void ActivityBarCompositeBar::setBackgroundColor(const QColor &color)
     update();
 }
 
-void ActivityBarCompositeBar::setActivities(const QList<ActivityItem> &activities)
+void ActivityBarCompositeBar::setActivities(const QList<IViewContainer> &activities)
 {
     // 重建前记住徽标：模块重声明不该把未读数清零。
     QHash<QString, int> badges;
@@ -163,9 +163,9 @@ void ActivityBarCompositeBar::setActivities(const QList<ActivityItem> &activitie
         m_settings = nullptr;
     }
 
-    for (const ActivityItem &spec : activities)
+    for (const IViewContainer &spec : activities)
     {
-        m_bar->addItem(spec.id, spec.label, spec.icon, QStringLiteral("activity.") + spec.id);
+        m_bar->addItem(spec.id, spec.title, spec.icon, QStringLiteral("activity.") + spec.id);
         m_bar->setBadge(spec.id, badges.value(spec.id, 0));
     }
 
@@ -214,22 +214,13 @@ void ActivitybarPart::attachWorkbench(Layout *layout, SidebarPart *sidebar, Brow
     m_ribbon = ribbon;
 }
 
-QList<nextpilot::plotscope::workbench::ActivityItem> ActivitybarPart::activities() const
+QList<nextpilot::plotscope::workbench::IViewContainer> ActivitybarPart::activities() const
 {
-    QList<nextpilot::plotscope::workbench::ActivityItem> out;
+    // 对位基准 activitybarPart.ts：活动栏入口就是 viewsContainers 中 location=activitybar 的
+    // IViewContainer 本身，不再投影成另一层结构。
     if (!m_views)
-        return out;
-    for (const auto &c : m_views->containersIn(QStringLiteral("activitybar")))
-    {
-        nextpilot::plotscope::workbench::ActivityItem spec;
-        spec.id = c.id;
-        spec.label = c.title;
-        spec.icon = c.icon;
-        spec.order = c.order;
-        spec.provider = c.owner;
-        out.append(spec);
-    }
-    return out;
+        return {};
+    return m_views->containersIn(QStringLiteral("activitybar"));
 }
 
 nextpilot::plotscope::workbench::IViewContainer ActivitybarPart::activityBinding(const QString &id) const
@@ -238,23 +229,23 @@ nextpilot::plotscope::workbench::IViewContainer ActivitybarPart::activityBinding
     return m_views ? m_views->containerForId(id) : nextpilot::plotscope::workbench::IViewContainer{};
 }
 
-nextpilot::plotscope::workbench::ActivityItem ActivitybarPart::activitySpec(const QString &id) const
+nextpilot::plotscope::workbench::IViewContainer ActivitybarPart::activitySpec(const QString &id) const
 {
     for (const auto &spec : activities())
         if (spec.id == id)
             return spec;
-    return nextpilot::plotscope::workbench::ActivityItem{};
+    return nextpilot::plotscope::workbench::IViewContainer{};
 }
 
 void ActivitybarPart::rebuild()
 {
     if (!m_bar)
         return;
-    QList<nextpilot::plotscope::workbench::ActivityItem> specs = activities();
+    QList<nextpilot::plotscope::workbench::IViewContainer> specs = activities();
     const QStringList &order = m_order;
     if (!order.isEmpty())
     {
-        QList<nextpilot::plotscope::workbench::ActivityItem> ordered;
+        QList<nextpilot::plotscope::workbench::IViewContainer> ordered;
         QStringList orderedIds;
         for (const QString &id : order)
             for (const auto &spec : specs)
@@ -442,7 +433,7 @@ bool ActivitybarPart::pinView(ads::CDockWidget *dock, const QString &activityId)
     return true;
 }
 
-void ActivitybarPart::notifyActivated(const nextpilot::plotscope::workbench::ActivityItem &spec) const
+void ActivitybarPart::notifyActivated(const nextpilot::plotscope::workbench::IViewContainer &spec) const
 {
     if (m_activatedHandler)
         m_activatedHandler(spec);

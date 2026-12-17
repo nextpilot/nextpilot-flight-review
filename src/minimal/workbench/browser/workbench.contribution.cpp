@@ -351,15 +351,7 @@ workbench::IExtensionContributions shellContributes()
             groupDecl.order = order;
             doc.ribbonGroups.append(groupDecl);
         },
-        [&doc](const workbench::ActivityItem &spec) {
-            workbench::IViewContainer container;
-            container.id = spec.id;
-            container.title = spec.label;
-            container.area = QStringLiteral("activitybar");
-            container.icon = spec.icon;
-            container.order = spec.order;
-            doc.viewContainers.append(container);
-        });
+        [&doc](const workbench::IViewContainer &spec) { doc.viewContainers.append(spec); });
 
     // workbench.editorAssociations：对位基准同键设置（glob → editorId，"default" 表示内置）。
     // 写入口是 `Reopen Editor With...`；设置页可直接编辑这一项。
