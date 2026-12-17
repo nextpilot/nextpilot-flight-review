@@ -63,26 +63,30 @@ struct LineIndex
 };
 
 // 对位 findMatches(word.word, true, false, true, USUAL_WORD_SEPARATORS, false)
-// （textualHighlightProvider.ts:32）：全词、大小写不敏感。差异 3：Scintilla
-// SCFIND_WHOLEWORD + 默认 wordchars 承载（词字符集与 USUAL_WORD_SEPARATORS 边界一致）。
-QList<core::Range> findWordMatches(ScintillaEditorWidget *editor, const LineIndex &index, const QByteArray &word)
+// （textualHighlightProvider.ts:32）：全词、大小写不敏感。差异 3：本仓按 wordchars
+// 逐字节扫描承载（不与 SCI_SEARCHINTARGET 的 target/搜索态耦合，词字符集与
+// USUAL_WORD_SEPARATORS 的边界一致）。
+QList<core::Range> findWordMatches(const QByteArray &source, const LineIndex &index, const QByteArray &word)
 {
     QList<core::Range> ranges;
-    const int length = static_cast<int>(editor->send(SCI_GETLENGTH));
-    editor->send(SCI_SETSEARCHFLAGS, SCFIND_WHOLEWORD);
-    int start = 0;
-    while (start <= length)
+    const int length = static_cast<int>(source.size());
+    const int wordLength = static_cast<int>(word.size());
+    if (wordLength <= 0)
+        return ranges;
+    for (int start = 0; start + wordLength <= length; ++start)
     {
-        editor->send(SCI_SETTARGETSTART, static_cast<uptr_t>(start));
-        editor->send(SCI_SETTARGETEND, static_cast<uptr_t>(length));
-        const int match = static_cast<int>(editor->send(SCI_SEARCHINTARGET, static_cast<uptr_t>(word.size()),
-                                                        reinterpret_cast<sptr_t>(word.constData())));
-        if (match < 0)
-            break; // 对位 findMatches 迭代结束
-        const core::Position from = index.positionOf(match);
-        const core::Position to = index.positionOf(static_cast<int>(match + word.size()));
+        // 全词边界：前一字与后一字都不能是词字符（对位 wordSeparators=true）。
+        if (start > 0 && isWordChar(source.at(start - 1)))
+            continue;
+        if (start + wordLength < length && isWordChar(source.at(start + wordLength)))
+            continue;
+        // 大小写不敏感（对位 caseSensitive=false）。
+        if (qstrnicmp(source.constData() + start, word.constData(), wordLength) != 0)
+            continue;
+        const core::Position from = index.positionOf(start);
+        const core::Position to = index.positionOf(start + wordLength);
         ranges.append(core::Range{from.lineNumber, from.column, to.lineNumber, to.column});
-        start = match + std::max(1, static_cast<int>(word.size())); // 对位 findMatches 不重叠前进
+        start += wordLength - 1; // 对位 findMatches：命中后不重叠前进
     }
     return ranges;
 }
@@ -160,6 +164,8 @@ void WordHighlighter::scheduleRun()
 
 void WordHighlighter::run()
 {
+    qWarning("WH-DIAG run: editor=%d hasModel=%d mode=%s", m_editor != nullptr, m_editor && m_editor->hasModel(),
+             qPrintable(m_occurrencesHighlight));
     // 对位 _run（:675）：off / 无模型 / 大文件 → 停高亮。
     if (!m_editor || !m_editor->hasModel() || m_occurrencesHighlight == QStringLiteral("off"))
     {
@@ -167,6 +173,9 @@ void WordHighlighter::run()
         return;
     }
     const core::Selection selection = m_editor->getSelection();
+    qWarning("WH-DIAG selection empty=%d start=%d,%d pos=%d,%d", selection.isEmpty(),
+             selection.selectionStartLineNumber(), selection.selectionStartColumn(), selection.positionLineNumber(),
+             selection.positionColumn());
     if (!selection.isEmpty())
     {
         // 差异（头注 9）：基准对单行内含词选区仍高亮该词；此处按折叠光标载体口径停高亮。
@@ -197,8 +206,11 @@ void WordHighlighter::run()
         return;
     }
     const QByteArray word = source.mid(wordStart, wordEnd - wordStart);
+    qWarning("WH-DIAG source.size=%d offset=%d wordStart=%d wordEnd=%d word=[%s]", int(source.size()), offset,
+             wordStart, wordEnd, word.constData());
 
-    const QList<core::Range> highlights = findWordMatches(m_editor, index, word);
+    const QList<core::Range> highlights = findWordMatches(source, index, word);
+    qWarning("WH-DIAG highlights=%d", int(highlights.size()));
     if (highlights.isEmpty())
     {
         stop();
