@@ -53,6 +53,12 @@ private:
 // 对位 layoutActions.ts:1355 AlignQuickInputCenterAction
 // （id: workbench.action.alignQuickInputCenter，f1: false）。
 
+// 对位 layoutActions.ts:1343/1359 的 alignQuickInputTop / alignQuickInputCenter 命令 id。
+// 基准在 registerAction2 / CreateOptionLayoutItem / executeCommand 三处内联同一字面量；
+// 本仓字面量只留在 layoutActions.cpp，消费点（CustomizeLayout 选项表）引用常量。
+constexpr const char *AlignQuickInputTopCommandId = "workbench.action.alignQuickInputTop";
+constexpr const char *AlignQuickInputCenterCommandId = "workbench.action.alignQuickInputCenter";
+
 // 注册本文件所有布局命令（对位 layoutActions.ts 末尾的 registerAction2 调用）。
 void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &menus,
                            commands::KeybindingsRegistry &keybindings);

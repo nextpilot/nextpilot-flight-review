@@ -2071,9 +2071,9 @@ bool Workbench::runShellAction(const QString &op, QString *error)
                                            QStringLiteral("layoutSidebarRight"), m_layout->isSidebarRight()));
             }
             items.push_back(separator(QStringLiteral("快速输入位置"))); // 'quickOpen'
-            items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputTop"), QStringLiteral("顶部"),
+            items.push_back(optionItem(QString::fromLatin1(AlignQuickInputTopCommandId), QStringLiteral("顶部"),
                                        QStringLiteral("arrowUp"), !quickInput->isCentered()));
-            items.push_back(optionItem(QStringLiteral("workbench.action.alignQuickInputCenter"), QStringLiteral("居中"),
+            items.push_back(optionItem(QString::fromLatin1(AlignQuickInputCenterCommandId), QStringLiteral("居中"),
                                        QStringLiteral("circle"), quickInput->isCentered()));
             items.push_back(separator(QStringLiteral("模式"))); // 'layoutModes'
             items.push_back(optionItem(QStringLiteral("workbench.action.toggleFullScreen"), QStringLiteral("全屏"),
@@ -2128,7 +2128,7 @@ bool Workbench::runShellAction(const QString &op, QString *error)
                 (void)setPartHidden(false, Parts::Panel);
             if (m_layout && m_layout->isSidebarRight())
                 (void)m_layout->moveSidebar(true);
-            (void)executeCommand(QStringLiteral("workbench.action.alignQuickInputTop"));
+            (void)executeCommand(QString::fromLatin1(AlignQuickInputTopCommandId));
             pick->setItems(buildItems());
         });
         pick->onDidHide()([this]() { m_customizeLayoutPick.reset(); });

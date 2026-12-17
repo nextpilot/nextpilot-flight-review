@@ -88,9 +88,9 @@ void registerLayoutActions(commands::CommandsRegistry &commands, MenuRegistry &m
     // 对位 layoutActions.ts:1339/1355 registerAction2(AlignQuickInputTop/CenterAction)：
     // 基准两条动作是匿名类且 f1: false（只经 CustomizeLayout 选项触发），本仓按同一口径
     // 只挂命令元数据 + handler，不贡献命令面板项，也不新造类名。
-    registerAlignQuickInput(commands, QStringLiteral("workbench.action.alignQuickInputTop"),
+    registerAlignQuickInput(commands, QString::fromLatin1(AlignQuickInputTopCommandId),
                             QStringLiteral("快速输入置于顶部"), false);
-    registerAlignQuickInput(commands, QStringLiteral("workbench.action.alignQuickInputCenter"),
+    registerAlignQuickInput(commands, QString::fromLatin1(AlignQuickInputCenterCommandId),
                             QStringLiteral("快速输入垂直居中"), true);
 }
 
