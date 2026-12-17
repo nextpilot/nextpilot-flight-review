@@ -23,6 +23,23 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 gotoError.ts:28 MarkerController implements IEditorContribution：编辑器维度 marker
+// 导航控制器（get 单例 + navigate(next, multiFile)）。本仓导航落地到 MarkerNavigationService。
+class MarkerController
+{
+public:
+    static constexpr const char *ID = "editor.contrib.markerController";
+    static MarkerController *get(scintillaeditor::ScintillaEditorWidget *editor);
+
+    explicit MarkerController(scintillaeditor::ScintillaEditorWidget *editor);
+
+    // 对位 :navigate：下一/上一条 marker，multiFile 变体本仓单文档同语义（差异 2）。
+    void navigate(bool next, bool multiFile);
+
+private:
+    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+};
+
 // 对位 markerNavigationService.ts :26 MarkerNavigationService：marker 有序导航。
 class MarkerNavigationService
 {
@@ -38,6 +55,48 @@ public:
 private:
     QList<QPair<int, int>> m_markers; // (1 基行号, severity) 按 severity 降序 + 行升序
     int m_index = -1;
+};
+
+// 对位 gotoError.ts:175 MarkerNavigationAction extends EditorAction：next/prev × 文件内/跨文件
+// 导航命令基类（构造 next + multiFile + opts，run 调 MarkerController.navigate）。
+class MarkerNavigationAction : public EditorAction
+{
+public:
+    MarkerNavigationAction(bool next, bool multiFile, const IActionOptions &opts);
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+
+protected:
+    bool m_next;
+    bool m_multiFile;
+};
+
+// 对位 gotoError.ts:192 NextMarkerAction（ID 'editor.action.marker.next'）。
+class NextMarkerAction final : public MarkerNavigationAction
+{
+public:
+    NextMarkerAction();
+};
+
+// 对位 gotoError.ts:216 PrevMarkerAction（ID 'editor.action.marker.prev'）。
+class PrevMarkerAction final : public MarkerNavigationAction
+{
+public:
+    PrevMarkerAction();
+};
+
+// 对位 gotoError.ts:240 NextMarkerInFilesAction（ID 'editor.action.marker.nextInFiles'）。
+class NextMarkerInFilesAction final : public MarkerNavigationAction
+{
+public:
+    NextMarkerInFilesAction();
+};
+
+// 对位 gotoError.ts:262 PrevMarkerInFilesAction（ID 'editor.action.marker.prevInFiles'）。
+class PrevMarkerInFilesAction final : public MarkerNavigationAction
+{
+public:
+    PrevMarkerInFilesAction();
 };
 
 } // namespace nextpilot::plotscope::editor

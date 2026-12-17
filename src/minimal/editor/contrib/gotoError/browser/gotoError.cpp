@@ -3,7 +3,82 @@
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "Scintilla.h"
 
+#include <QHash>
+
 namespace nextpilot::plotscope::editor {
+
+using scintillaeditor::ScintillaEditorWidget;
+
+// ---- gotoError.ts:28 MarkerController ----
+
+MarkerController *MarkerController::get(ScintillaEditorWidget *editor)
+{
+    static QHash<ScintillaEditorWidget *, MarkerController *> registry;
+    if (!editor)
+        return nullptr;
+    auto it = registry.find(editor);
+    if (it != registry.end())
+        return it.value();
+    auto *controller = new MarkerController(editor);
+    registry.insert(editor, controller);
+    return controller;
+}
+
+MarkerController::MarkerController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+
+void MarkerController::navigate(bool next, bool multiFile)
+{
+    // 对位 :navigate：MarkerNavigationService.move → revealLine（单文档，inFiles 同语义）。
+    Q_UNUSED(multiFile);
+    if (!m_editor)
+        return;
+    int line1 = 0;
+    if (MarkerNavigationService::instance().move(next, m_editor->getSelection().startLineNumber, line1))
+        m_editor->revealLine(line1);
+}
+
+// ---- gotoError.ts:175 MarkerNavigationAction + 四个子类 ----
+
+MarkerNavigationAction::MarkerNavigationAction(bool next, bool multiFile, const IActionOptions &opts)
+    : EditorAction(opts), m_next(next), m_multiFile(multiFile)
+{
+}
+
+QVariant MarkerNavigationAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                                     const QVariantMap &)
+{
+    if (editor && editor->hasModel())
+        MarkerController::get(editor)->navigate(m_next, m_multiFile);
+    return QVariant();
+}
+
+NextMarkerAction::NextMarkerAction()
+    : MarkerNavigationAction(
+          true, false,
+          {QStringLiteral("editor.action.marker.next"), QStringLiteral("Go to Next Problem (Error, Warning, Info)")})
+{
+}
+
+PrevMarkerAction::PrevMarkerAction()
+    : MarkerNavigationAction(false, false,
+                             {QStringLiteral("editor.action.marker.prev"),
+                              QStringLiteral("Go to Previous Problem (Error, Warning, Info)")})
+{
+}
+
+NextMarkerInFilesAction::NextMarkerInFilesAction()
+    : MarkerNavigationAction(true, true,
+                             {QStringLiteral("editor.action.marker.nextInFiles"),
+                              QStringLiteral("Go to Next Problem in Files (Error, Warning, Info)")})
+{
+}
+
+PrevMarkerInFilesAction::PrevMarkerInFilesAction()
+    : MarkerNavigationAction(false, true,
+                             {QStringLiteral("editor.action.marker.prevInFiles"),
+                              QStringLiteral("Go to Previous Problem in Files (Error, Warning, Info)")})
+{
+}
 
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
@@ -65,48 +140,14 @@ bool MarkerNavigationService::move(bool next, int currentLine1, int &outLine1)
 
 namespace {
 
-// MarkerNavigationAction（gotoError.ts:175）：next/prev × 文件内（本仓单文档，差异 2）。
-class MarkerNavigationAction final : public EditorAction
-{
-public:
-    MarkerNavigationAction(bool next, bool inFiles) : EditorAction({idFor(next, inFiles), labelFor(next)}), m_next(next)
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
-    {
-        // 对位 :202-238：MarkerNavigationService.move → revealLine。
-        int line1 = 0;
-        if (!MarkerNavigationService::instance().move(m_next, editor->getSelection().startLineNumber, line1))
-            return QVariant();
-        editor->revealLine(line1);
-        return QVariant();
-    }
-
-private:
-    static QString idFor(bool next, bool inFiles)
-    {
-        if (next)
-            return inFiles ? QStringLiteral("editor.action.marker.nextInFiles")
-                           : QStringLiteral("editor.action.marker.next");
-        return inFiles ? QStringLiteral("editor.action.marker.prevInFiles")
-                       : QStringLiteral("editor.action.marker.prev");
-    }
-    static QString labelFor(bool next)
-    {
-        return next ? QStringLiteral("Go to Next Problem (Error, Warning, Info)")
-                    : QStringLiteral("Go to Previous Problem (Error, Warning, Info)");
-    }
-    bool m_next;
-};
-
 struct GotoErrorRegistrar
 {
     GotoErrorRegistrar()
     {
-        static MarkerNavigationAction nextMarker(true, false);
-        static MarkerNavigationAction prevMarker(false, false);
-        static MarkerNavigationAction nextInFiles(true, true);
-        static MarkerNavigationAction prevInFiles(false, true);
+        static NextMarkerAction nextMarker;
+        static PrevMarkerAction prevMarker;
+        static NextMarkerInFilesAction nextInFiles;
+        static PrevMarkerInFilesAction prevInFiles;
         registerEditorAction(&nextMarker);
         registerEditorAction(&prevMarker);
         registerEditorAction(&nextInFiles); // 单文档同语义（差异 2）
