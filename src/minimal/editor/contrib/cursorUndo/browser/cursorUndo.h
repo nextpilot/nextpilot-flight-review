@@ -10,9 +10,13 @@
 // 载体差异（登记）：
 //   1. 基准栈元素存全部 selections + scrollTop/scrollLeft；本仓单区间承载（路线图
 //      multiCursor 登记差异同源）：StackElement 存单一 Selection + 滚动位置。
-//   2. 栈上限 20、onDidChangeCursorSelection 记账、_isCursorUndoRedo 防回环（:55-115）
+//   2. 栈上限、onDidChangeCursorSelection 记账、_isCursorUndoRedo 防回环（:55-115）
 //      语义逐字；编辑器 undo/redo 触发的 selection 变化不入栈（基准 :85-90 同款判断——
 //      本仓以 QSharedPointer<bool> 哨兵承载 undo 联动过滤）。
+//   3. 通知面（:77 onDidChangeCursorSelection）→ 编辑器宿主信号 selectionChanged 承载：
+//      Scintilla 的 SCN_UPDATEUI 由 idle 定时器派发，且可编程改选区不 arm idler，只靠
+//      updateUi 会漏发/迟发；宿主在 setSelection 与 updateUi 两路都发，记账按「当前态
+//      与上次记录态是否相等」幂等去重，重复通知不重复入栈。
 
 #include <QObject>
 
@@ -66,7 +70,7 @@ private:
     QList<StackElement> m_undoStack;
     QList<StackElement> m_redoStack;
     bool m_isCursorUndoRedo = false; // 对位 :55
-    StackElement m_prevState;        // 载体差异：updateUi 不带旧状态，缓存上次状态
+    StackElement m_prevState;        // 载体差异：宿主通知不带旧状态，缓存上次记录态
     bool m_hasPrevState = false;
 };
 

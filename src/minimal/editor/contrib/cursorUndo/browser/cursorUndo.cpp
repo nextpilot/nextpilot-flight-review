@@ -8,8 +8,8 @@ namespace nextpilot::plotscope::editor {
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 
-// 对位基准 :77-96：selection 变化记账（上限 20，基准 :92 "keep the cursor undo stack
-// bounded" 常量）。
+// 对位基准 :77-96：selection 变化记账（基准 :92 "keep the cursor undo stack bounded"
+// 的栈上限常量）。
 constexpr int kMaxStackSize = 50;
 
 // 从编辑器取当前状态（对位 :38-44 CursorState/StackElement 构造）。
@@ -21,13 +21,25 @@ StackElement currentState(ScintillaEditorWidget *editor)
     return el;
 }
 
+// 栈元素等价（对位 CursorState.equals 与 StackElement 的滚动位比较合并；载体差异 3 用于幂等去重）。
+bool statesEqual(const StackElement &lhs, const StackElement &rhs)
+{
+    return core::Selection::selectionsEqual(lhs.selection, rhs.selection) &&
+           lhs.firstLineVisible == rhs.firstLineVisible;
+}
+
 } // namespace
 
 CursorUndoRedoController::CursorUndoRedoController(ScintillaEditorWidget *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
     // 对位基准 :77 onDidChangeCursorSelection 记账入口：接编辑器选择变化通知。
-    connect(editor, &ScintillaEditBase::updateUi, this, [this]() { onDidChangeCursorSelection(); });
+    // 用宿主的 selectionChanged 而非 updateUi：后者由 Scintilla idle 定时器派发，可编程
+    // 改选区时可能不发/迟发（载体差异 3），而契约要求每次变化都通知。
+    if (m_editor)
+        m_prevState = currentState(m_editor);
+    m_hasPrevState = m_editor != nullptr;
+    connect(editor, &ScintillaEditorWidget::selectionChanged, this, [this]() { onDidChangeCursorSelection(); });
 }
 
 CursorUndoRedoController *CursorUndoRedoController::get(ScintillaEditorWidget *editor)
@@ -46,16 +58,15 @@ void CursorUndoRedoController::dispose()
 void CursorUndoRedoController::onDidChangeCursorSelection()
 {
     // 对位基准 :83-106：push 的是变化前状态 prevState（与栈顶去重），redo 清空，
-    // 上限 50（基准 :99 "keep the cursor undo stack bounded"）。Scintilla updateUi
-    // 不携带旧状态（载体差异）：以 m_prevState 缓存上次事件状态承载。
-    if (m_isCursorUndoRedo)
+    // 上限 50（基准 :99 "keep the cursor undo stack bounded"）。
+    // 载体差异 3：宿主两路发通知（setSelection 同步补发 + SCN_UPDATEUI），故记账幂等——
+    // 先比「当前态 vs 上次记录态」，相同即视为重复通知，不入栈。
+    if (m_isCursorUndoRedo || !m_editor)
         return;
-    if (m_hasPrevState)
+    const StackElement current = currentState(m_editor);
+    if (m_hasPrevState && !statesEqual(m_prevState, current))
     {
-        const bool equalToLastUndoStack =
-            !m_undoStack.isEmpty() &&
-            core::Selection::selectionsEqual(m_undoStack.last().selection, m_prevState.selection) &&
-            m_undoStack.last().firstLineVisible == m_prevState.firstLineVisible;
+        const bool equalToLastUndoStack = !m_undoStack.isEmpty() && statesEqual(m_undoStack.last(), m_prevState);
         if (!equalToLastUndoStack)
         {
             m_undoStack.append(m_prevState);
@@ -63,9 +74,13 @@ void CursorUndoRedoController::onDidChangeCursorSelection()
             if (m_undoStack.size() > kMaxStackSize)
                 m_undoStack.removeFirst();
         }
+        m_prevState = current;
     }
-    m_prevState = currentState(m_editor);
-    m_hasPrevState = true;
+    else if (!m_hasPrevState)
+    {
+        m_prevState = current;
+        m_hasPrevState = true;
+    }
 }
 
 void CursorUndoRedoController::applyState(const StackElement &state)
@@ -75,6 +90,9 @@ void CursorUndoRedoController::applyState(const StackElement &state)
     m_editor->setSelection(state.selection);
     m_editor->send(SCI_SETFIRSTVISIBLELINE, state.firstLineVisible - 1);
     m_isCursorUndoRedo = false;
+    // 防回环期间吞掉了这轮通知，记账基准跟到落地态，避免下次变化把旧态重复入栈。
+    m_prevState = currentState(m_editor);
+    m_hasPrevState = true;
 }
 
 void CursorUndoRedoController::cursorUndo()

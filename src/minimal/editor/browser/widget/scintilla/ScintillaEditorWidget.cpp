@@ -593,6 +593,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
         // 选择/光标变化通知（对位 ICodeEditor.onDidChangeCursorSelection 的宿主挂点）。
         if (m_selectionChangedCallback)
             m_selectionChangedCallback();
+        emit selectionChanged();
         // relative/interval 行号随光标移动重算（对位基准 onDidChangeCursorPosition 触发行号重绘）。
         refreshLineNumbers();
     });
@@ -1054,6 +1055,9 @@ void ScintillaEditorWidget::setSelection(const editor::core::Selection &selectio
     const Scintilla::Position caret =
         positionFromLineColumn(selection.positionLineNumber(), selection.positionColumn());
     send(SCI_SETSEL, static_cast<uptr_t>(anchor), static_cast<sptr_t>(caret));
+    // SCI_SETSEL 只置 Scintilla 内部的 needUpdateUI 标记，不 arm idler，SCN_UPDATEUI 可能
+    // 迟迟不发；对位 onDidChangeCursorSelection 要求每次改选区都立即通知，故此处同步补发。
+    emit selectionChanged();
 }
 
 editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(Scintilla::Position position) const

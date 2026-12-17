@@ -245,6 +245,11 @@ signals:
     void statusChanged();
     // 编辑器消息面（对位 IStatusbarService.flash 的数据来源）：文件外部变更一类提示。
     void statusMessage(const QString &text);
+    // 光标/选区变化（对位 ICodeEditor.onDidChangeCursorSelection 的宿主通知面）。
+    // 载体差异：Scintilla 的 SCN_UPDATEUI 由 idle 定时器派发，且可编程改选区（SCI_SETSEL）
+    // 并不 arm idler——只靠 updateUi 通知会漏发/迟发；故 setSelection 与 updateUi 两路
+    // 都发本信号，订阅方按「当前态与上次记录态是否相等」幂等处理重复通知。
+    void selectionChanged();
 
 protected:
     // 跟随控件尺寸重排 minimap 几何与 Scintilla 右侧留白。
