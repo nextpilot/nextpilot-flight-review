@@ -10,6 +10,7 @@
 // 模块内所有默认编辑器身份判断一律引用本常量，不散落字符串字面量。
 
 #include <QString>
+#include <QVariantMap>
 
 #include <optional>
 
@@ -119,6 +120,19 @@ struct IMatchEditorOptions
 {
     bool strictEquals = false;
     std::optional<SideBySideEditor> supportSideBySide;
+};
+
+// 对位基准 editor.ts:88 IEditorPane（extends IComposite）：编辑器页签的身份与视图状态。
+// 基准还声明 layout()/setVisible()/setInput()/clearInput()/create() 等 IComposite 面，本仓编辑器
+// 视图是 QWidget（layout 由 Qt 承载、输入由 EditorPaneDescriptor::instantiate 注入），故只保留
+// 身份与 viewState 三方法；未对位的 IComposite 面如实记为未实现，不虚标已对齐。
+class IEditorPane
+{
+public:
+    virtual ~IEditorPane() = default;
+    virtual QString getId() const = 0;
+    virtual QVariantMap getViewState() const { return {}; }
+    virtual void setViewState(const QVariantMap &) {}
 };
 
 // 对位基准 editor.ts:1736 const enum EditorsOrder（读取顺序）。

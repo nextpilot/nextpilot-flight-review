@@ -14,6 +14,7 @@
 // customEditor 表（md 预览等）保持不变。
 
 #include "base/common/lifecycle.h"
+#include "workbench/common/editor.h" // IEditorPane 归位基准 common/editor.ts
 #include "workbench/common/editor/editorInput.h"
 
 #include <QHash>
@@ -28,16 +29,7 @@ class QWidget;
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 EditorPane（workbench/browser/editor.ts 的 getViewState/setViewState/getId 契约）：
-// 页签身份与视图状态。本仓以 QVariantMap 承载 viewState（TS object 的语言差异）。
-class IEditorPane
-{
-public:
-    virtual ~IEditorPane() = default;
-    virtual QString getId() const = 0;
-    virtual QVariantMap getViewState() const { return {}; }
-    virtual void setViewState(const QVariantMap &) {}
-};
+// IEditorPane 归位基准 common/editor.ts:88（workbench/common/editor.h），本文件 include 转发。
 
 // 对位基准 IEditorPaneDescriptor（editor.ts:26）：typeId + name 的轻量描述。
 struct IEditorPaneDescriptor
