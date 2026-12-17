@@ -105,6 +105,27 @@ inline IPeekViewOptions defaultPeekViewOptions()
     return o;
 }
 
+// ===== PeekContextController（对位 :64 implements IEditorContribution）=====
+
+// 对位 peekView.ts :64 PeekContextController：在嵌入编辑器中绑定 inReferenceSearchEditor
+// context key。载体差异：IContextKeyService/RawContextKey → bool 记账（onDidActiveEditorChange 面）。
+class PeekContextController : public IEditorContribution
+{
+public:
+    static constexpr const char *ID = "editor.contrib.referenceController"; // 对位 :66
+
+    explicit PeekContextController(scintillaeditor::ScintillaEditorWidget *editor, bool embedded = false);
+
+    void dispose() override;
+
+    // 对位 PeekContext.inPeekEditor 记账（context key → bool 承载）。
+    bool inPeekEditor() const { return m_inPeekEditor; }
+
+private:
+    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    bool m_inPeekEditor = false;
+};
+
 // ===== PeekViewWidget（对位 :98 `export abstract class PeekViewWidget extends ZoneWidget`）=====
 
 class PeekViewWidget : public ZoneWidget

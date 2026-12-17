@@ -18,11 +18,13 @@
 
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QString>
 
 #include <memory>
 
 #include "editor/common/core/position.h"
+#include "platform/instantiation/common/instantiation.h"
 
 namespace nextpilot::plotscope {
 namespace editor {
@@ -124,8 +126,24 @@ private:
     int m_seq = 0;
 };
 
+// 对位 suggestMemory.ts :304 ISuggestMemoryService 接口。
+// memorize(model, pos, item) / select(model, pos, items) → int 同步承载 Promise 面。
+// languageId 由调用方解析（本仓 ITextModel 无 languageId 直接读取，载体差异）。
+class ISuggestMemoryService
+{
+public:
+    virtual ~ISuggestMemoryService() = default;
+    virtual void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item) = 0;
+    virtual int select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
+                       const QList<CompletionItem> &items) const = 0;
+};
+
+// 对位 :303 `ISuggestMemoryService = createDecorator<...>('ISuggestMemories')`。
+// 变量名带 Id 后缀：C++ 同名变量会遮蔽类型名（同 IPeekViewServiceId 先例）。
+inline constexpr instantiation::ServiceIdentifier<ISuggestMemoryService> ISuggestMemoryServiceId{"ISuggestMemories"};
+
 // 对位 :242 SuggestMemoryService（ISuggestMemoryService 契约同文件承载）。
-class SuggestMemoryService
+class SuggestMemoryService : public ISuggestMemoryService
 {
 public:
     SuggestMemoryService() = default;
@@ -134,9 +152,9 @@ public:
     void setServices(storage::IStorageService *storage, workbench::IConfigurationService *config);
 
     // 对位 memorize/select 转发 _withStrategy。languageId 由调用方自编辑器解析传入。
-    void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item);
+    void memorize(const QString &languageId, const core::Position &pos, const CompletionItem &item) override;
     int select(const QString &languageId, const core::Position &pos, const QString &lineSuffix,
-               const QList<CompletionItem> &items) const;
+               const QList<CompletionItem> &items) const override;
 
 private:
     Memory *withStrategy(const QString &languageId, const core::Position &pos) const; // 对位 _withStrategy

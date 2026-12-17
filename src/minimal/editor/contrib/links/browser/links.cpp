@@ -11,6 +11,17 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 links.ts :332 LinkOccurrence.decoration：{range, options} 装饰描述。
+// 载体差异：IModelDeltaDecoration → QVariantMap{range, hoverMessage, className, useMetaKey}。
+QVariantMap LinkOccurrence::decoration(const Link &link, bool useMetaKey)
+{
+    QVariantMap result;
+    result.insert(QStringLiteral("range"), QVariant::fromValue(link.range()));
+    result.insert(QStringLiteral("hoverMessage"), link.tooltip());
+    result.insert(QStringLiteral("useMetaKey"), useMetaKey);
+    return result;
+}
+
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 

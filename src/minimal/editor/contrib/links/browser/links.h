@@ -19,6 +19,8 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QVariant>
+#include <QVariantMap>
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
@@ -46,6 +48,25 @@ public:
 private:
     ILink m_link;
     LinkProvider *m_provider = nullptr;
+};
+
+// 对位 links.ts :330 LinkOccurrence：一条 link + 其装饰 id。
+// 载体差异：decoration(link, useMetaKey) 返回 IModelDeltaDecoration → QVariantMap 承载；
+// _getOptions/hoverMessage 呈现面（MarkdownString）以 QString 承载。
+class LinkOccurrence
+{
+public:
+    LinkOccurrence(const Link &link, const QString &decorationId) : m_link(link), m_decorationId(decorationId) {}
+
+    // 对位 decoration(link, useMetaKey) 静态工厂：返回 {range, options} 装饰描述。
+    static QVariantMap decoration(const Link &link, bool useMetaKey);
+
+    const Link &link() const { return m_link; }
+    const QString &decorationId() const { return m_decorationId; }
+
+private:
+    Link m_link;            // 对位 link
+    QString m_decorationId; // 对位 decorationId
 };
 
 // 对位 getLinks.ts :66 LinksList。

@@ -30,6 +30,7 @@
 
 #include <QPair>
 #include <QPoint>
+#include <QVariant>
 #include <QWidget>
 
 #include <optional>
@@ -37,6 +38,7 @@
 
 #include "Scintilla.h"
 #include "ScintillaEditBase.h"
+#include "editor/browser/editorBrowser.h"
 #include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
 
@@ -47,6 +49,22 @@ class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 zoneWidget.ts :92 OverlayWidgetDelegate implements IOverlayWidget：
+// 把 domNode（本仓 QWidget→QVariant 承载）挂到编辑器 overlay 层，position 恒 null。
+class OverlayWidgetDelegate : public IOverlayWidget
+{
+public:
+    OverlayWidgetDelegate(const QString &id, const QVariant &domNode) : m_id(id), m_domNode(domNode) {}
+
+    QString getId() const override { return m_id; }
+    QVariant getDomNode() const override { return m_domNode; }
+    std::optional<IOverlayWidgetPosition> getPosition() const override { return std::nullopt; }
+
+private:
+    QString m_id;       // 对位 _id
+    QVariant m_domNode; // 对位 _domNode（HTMLElement → QVariant/QWidget 承载）
+};
 
 // 对位 :21 `export interface IOptions`。
 struct IOptions
@@ -147,8 +165,8 @@ public:
 
     // dispose/style/applyStyles 声明为 virtual（TS 方法默认虚；peekView.ts 的 PeekViewWidget
     // 对三者均有 override，C++ 需显式虚才能多态——语义与基准一致，非行为变更）。
-    virtual void dispose();            // 对位 :233 dispose
-    void create();                     // 对位 :255 create
+    virtual void dispose();                    // 对位 :233 dispose
+    void create();                             // 对位 :255 create
     virtual void style(const IStyles &styles); // 对位 :276 style
     // 对位 :328 `get position(): Position | undefined` → optional<Position>。
     std::optional<core::Position> position() const;

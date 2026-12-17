@@ -18,6 +18,9 @@
 //   4. registerEditorFeature → inlineCompletionsProviderRegistry 注册（构造即登记，
 //      对位 :96 '*' 全语言）。
 
+#include <QList>
+
+#include "editor/common/core/editOperation.h"
 #include "editor/common/languages/languageProviders.h"
 #include "editor/contrib/suggest/browser/completionModel.h"
 #include "editor/contrib/suggest/browser/suggestMemory.h"
@@ -25,6 +28,41 @@
 #include <memory>
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 suggestInlineCompletions.ts :28 SuggestInlineCompletion implements InlineCompletion。
+// 基准 ctor 只读字段逐一对位；insertText 的 string|{snippet} 二态由 QString + isSnippet
+// 承载（同 languages.h InlineCompletion 先例），command/gutterMenuLinkAction → Command。
+class SuggestInlineCompletion
+{
+public:
+    SuggestInlineCompletion(const Range &range, const QString &insertText, const QString &filterText)
+        : m_range(range), m_insertText(insertText), m_filterText(filterText)
+    {
+    }
+
+    bool doNotLog() const { return true; } // 对位 readonly doNotLog = true
+    const Range &range() const { return m_range; }
+    const QString &insertText() const { return m_insertText; }
+    const QString &filterText() const { return m_filterText; }
+    const QList<core::ISingleEditOperation> &additionalTextEdits() const { return m_additionalTextEdits; }
+    const QString &commandId() const { return m_commandId; }
+    const QString &gutterMenuLinkCommandId() const { return m_gutterMenuLinkCommandId; }
+    const CompletionItem *completion() const { return m_completion; }
+
+    void setAdditionalTextEdits(const QList<core::ISingleEditOperation> &edits) { m_additionalTextEdits = edits; }
+    void setCommandId(const QString &id) { m_commandId = id; }
+    void setGutterMenuLinkCommandId(const QString &id) { m_gutterMenuLinkCommandId = id; }
+    void setCompletion(const CompletionItem *item) { m_completion = item; }
+
+private:
+    Range m_range;                                           // 对位 range: IRange
+    QString m_insertText;                                    // 对位 insertText: string | { snippet }
+    QString m_filterText;                                    // 对位 filterText
+    QList<core::ISingleEditOperation> m_additionalTextEdits; // 对位 additionalTextEdits?（空 = undefined）
+    QString m_commandId;                                     // 对位 command?: Command → id 承载
+    QString m_gutterMenuLinkCommandId;                       // 对位 gutterMenuLinkAction?: Command → id 承载
+    const CompletionItem *m_completion = nullptr;            // 对位 completion: CompletionItem
+};
 
 // 对位 :35 InlineCompletionResults（model/line/word + completionModel 承载）。
 class InlineCompletionResults

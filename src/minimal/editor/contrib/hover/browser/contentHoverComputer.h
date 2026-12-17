@@ -42,6 +42,17 @@ struct ContentHoverResult
     bool hasRange = false;
 };
 
+// 对位 contentHoverComputer.ts :14 ContentHoverComputerOptions（computeAsync 入参包）。
+// 载体差异：anchor: HoverAnchor → Range（本仓锚点即 hover 区间）、source: HoverStartSource →
+// int（枚举状态值）、insistOnKeepingHoverVisible 逐字段照基准。
+struct ContentHoverComputerOptions
+{
+    bool shouldFocus = false;                 // 对位 shouldFocus
+    Range anchor;                             // 对位 anchor（HoverAnchor → Range）
+    int source = 0;                           // 对位 source（HoverStartSource → int）
+    bool insistOnKeepingHoverVisible = false; // 对位 insistOnKeepingHoverVisible
+};
+
 // 对位 :30 ContentHoverComputer。
 class ContentHoverComputer
 {

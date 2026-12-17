@@ -5,6 +5,8 @@
 #include <QPointer>
 #include <QString>
 
+#include <functional>
+
 #include "editor/common/editorCommon.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
@@ -18,8 +20,35 @@ namespace nextpilot::plotscope::scintillaeditor {
 class ScintillaEditorWidget;
 class StickyScrollWidget;
 }
+namespace nextpilot::plotscope::editor {
+class IStickyLineCandidateProvider;
+}
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 stickyScrollController.ts :35 IStickyScrollController。
+// 载体差异：焦点链（focus/focusNext/focusPrevious/goToFocused/selectEditor）与
+// onDidChangeStickyScrollHeight 事件本仓由覆层/宿主承载，接口给默认实现，控制器真继承并
+// 覆盖 findScrollWidgetState/dispose 等已承载面。
+class IStickyScrollController
+{
+public:
+    virtual ~IStickyScrollController() = default;
+
+    virtual IStickyLineCandidateProvider *stickyScrollCandidateProvider() const { return nullptr; }
+    virtual StickyScrollWidgetState stickyScrollWidgetState() const { return StickyScrollWidgetState::empty(); }
+    virtual int stickyScrollWidgetHeight() const { return 0; }
+    virtual bool isFocused() const { return false; }
+    virtual void focus() {}
+    virtual void focusNext() {}
+    virtual void focusPrevious() {}
+    virtual void goToFocused() {}
+    virtual StickyScrollWidgetState findScrollWidgetState() { return StickyScrollWidgetState::empty(); }
+    virtual void dispose() {}
+    virtual void selectEditor() {}
+    // 对位 onDidChangeStickyScrollHeight: Event<{height:number}> → std::function 承载。
+    std::function<void(int height)> onDidChangeStickyScrollHeight;
+};
 
 // Sticky scroll 控制器：对位 VSCode
 // `editor/contrib/stickyScroll/browser/stickyScrollController.ts` 的 StickyScrollController
@@ -29,7 +58,7 @@ namespace nextpilot::plotscope::editor {
 // outlineModel（对位基准 StickyModelFromCandidateOutlineProvider），降级模型
 // foldingProviderModel（对位基准同名分支，读 Scintilla 折叠层级）。
 // StickyScrollWidget 为 overlay 承载（对位基准 stickyScrollWidget.ts，类名同）。
-class StickyScrollController final : public QObject, public IEditorContribution
+class StickyScrollController final : public QObject, public IEditorContribution, public IStickyScrollController
 {
     Q_OBJECT
 

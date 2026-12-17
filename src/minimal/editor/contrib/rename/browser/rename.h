@@ -31,6 +31,26 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 rename.ts :43 RenameSkeleton：按 model ordered 的 rename provider 集 + 当前 position。
+// 载体差异：基准 ctor 吃 LanguageFeatureRegistry，本仓直接持有 registry.ordered 结果快照
+// （ITextModel 以 OutlineTarget 承载）。resolveRenameLocation 同步返回首个非空（Promise → 值）。
+class RenameSkeleton
+{
+public:
+    RenameSkeleton(const OutlineTarget &model, const core::Position &position,
+                   const QList<RenameProvider *> &providers);
+
+    bool hasProvider() const { return !m_providers.isEmpty(); } // 对位 hasProvider()
+    // 对位 resolveRenameLocation(token)：逐 provider 试 resolveRenameLocation，命中即返回。
+    bool resolveRenameLocation(RenameLocation &out);
+
+private:
+    QList<RenameProvider *> m_providers;
+    core::Position m_position;
+    OutlineTarget m_model;
+    int m_providerRenameIdx = 0; // 对位 _providerRenameIdx
+};
+
 // 对位 rename.ts :150 RenameController。
 class RenameController final : public QObject, public IEditorContribution
 {

@@ -22,6 +22,18 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 peekView.ts :64 PeekContextController。
+PeekContextController::PeekContextController(scintillaeditor::ScintillaEditorWidget *editor, bool embedded)
+    : m_editor(editor), m_inPeekEditor(embedded)
+{
+}
+
+void PeekContextController::dispose()
+{
+    m_inPeekEditor = false;
+    m_editor = nullptr;
+}
+
 namespace {
 
 // 对位 :40 `Map<ICodeEditor, { widget, listener }>`（载体差异 1）：

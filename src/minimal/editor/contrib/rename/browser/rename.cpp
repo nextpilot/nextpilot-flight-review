@@ -9,6 +9,35 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 :43 RenameSkeleton。ctor 持 providers 快照（registry.ordered 由调用方传入）。
+RenameSkeleton::RenameSkeleton(const OutlineTarget &model, const core::Position &position,
+                               const QList<RenameProvider *> &providers)
+    : m_providers(providers), m_position(position), m_model(model)
+{
+}
+
+// 对位 resolveRenameLocation：逐 provider 试 prepareRename（本仓 resolveRenameLocation 由
+// prepareRename 承载），命中即构造 RenameLocation{range, text} 返回。
+bool RenameSkeleton::resolveRenameLocation(RenameLocation &out)
+{
+    for (; m_providerRenameIdx < m_providers.size(); ++m_providerRenameIdx)
+    {
+        RenameProvider *provider = m_providers.at(m_providerRenameIdx);
+        if (!provider)
+        {
+            continue;
+        }
+        Range range;
+        if (provider->prepareRename(m_model, m_position.lineNumber, m_position.column, range))
+        {
+            out.range = range;
+            out.text.clear(); // 基准 resolveRenameLocation 的 placeholder 面本仓不承载
+            return true;
+        }
+    }
+    return false;
+}
+
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 
