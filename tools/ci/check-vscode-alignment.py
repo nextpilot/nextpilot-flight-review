@@ -765,7 +765,7 @@ def check_names(
             continue
 
         for name, kind in local.names.items():
-            declared_by_kind[kind].add(name)
+            declared_by_kind.setdefault(kind, set()).add(name)
 
         own = index.names_of(base)
         declared = set(local.names)

@@ -24,6 +24,7 @@ add_library(ps_language_service STATIC
     ../contrib/codelens/browser/codelens.h
     # 颜色登记（对位基准 editor/common/core/editorColorRegistry.ts）：编辑器特有 ColorId
     # 的注册面，走 ps_theme 的 colorUtils。cpp 载体差异见 editorColorRegistry.cpp 头部。
+    config/editorOptions.cpp
     core/editorColorRegistry.cpp
     core/editorColorRegistry.h
     # 编辑命令（对位基准 editor/common/commands/）：一组 implements ICommand 的替换/缩进/
