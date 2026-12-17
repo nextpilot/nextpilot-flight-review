@@ -16,6 +16,7 @@
 //   * 缓存键按 uri，内容变了才重建（对位基准 getOrCreate 的 model 版本号语义）。
 
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "platform/markers/common/markers.h"
 
 #include <QByteArray>
 #include <QList>
@@ -24,6 +25,81 @@
 #include <memory>
 
 namespace nextpilot::plotscope::editor {
+
+class OutlineModel;
+
+// 对位基准 outlineModel.ts:26 abstract TreeElement：大纲树的元素基类（id + children + parent +
+// findId/getElementById/size/empty）。C++ 承载为抽象基类，children 以按 id 索引的 map 承载；
+// 元素统一存 TreeElement*（对位基准 Map<string, TreeElement>，多态指向 OutlineElement）。
+class TreeElement
+{
+public:
+    virtual ~TreeElement() = default;
+    virtual const QString &id() const = 0;
+    virtual std::map<QString, TreeElement *> &children() = 0;
+    virtual const std::map<QString, TreeElement *> &children() const = 0;
+    virtual TreeElement *parent() const = 0;
+
+    void remove();
+
+    static QString findId(const DocumentSymbol &candidate, const TreeElement &container);
+    static QString findId(const QString &candidate, const TreeElement &container);
+    static TreeElement *getElementById(const QString &id, TreeElement &element);
+    static int size(const TreeElement &element);
+    static bool empty(const TreeElement &element);
+};
+
+// 对位基准 outlineModel.ts:91 IOutlineMarker：大纲项的诊断标记（行列 + 严重度）。
+struct IOutlineMarker
+{
+    int startLineNumber = 0;
+    int startColumn = 0;
+    int endLineNumber = 0;
+    int endColumn = 0;
+    markers::MarkerSeverity severity = markers::MarkerSeverity::Hint;
+};
+
+// 对位基准 outlineModel.ts:99 OutlineElement extends TreeElement：一个符号节点。
+class OutlineElement : public TreeElement
+{
+public:
+    OutlineElement(QString id, TreeElement *parent, DocumentSymbol symbol);
+
+    const QString &id() const override { return m_id; }
+    std::map<QString, TreeElement *> &children() override { return m_children; }
+    const std::map<QString, TreeElement *> &children() const override { return m_children; }
+    TreeElement *parent() const override { return m_parent; }
+
+    // 对位 :101 children = new Map<string, OutlineElement>()。
+    std::map<QString, TreeElement *> m_children;
+    TreeElement *m_parent = nullptr;
+    DocumentSymbol m_symbol; // 对位 :107 readonly symbol
+
+private:
+    QString m_id; // 对位 :104 readonly id
+};
+
+// 对位基准 outlineModel.ts:113 OutlineGroup extends TreeElement：按 kind 分组的一层。
+class OutlineGroup : public TreeElement
+{
+public:
+    OutlineGroup(QString id, TreeElement *parent, QString label, int order);
+
+    const QString &id() const override { return m_id; }
+    std::map<QString, TreeElement *> &children() override { return m_children; }
+    const std::map<QString, TreeElement *> &children() const override { return m_children; }
+    TreeElement *parent() const override { return m_parent; }
+
+    OutlineElement *getItemEnclosingPosition(const core::Position &position) const; // :126
+
+    std::map<QString, TreeElement *> m_children; // :115
+    TreeElement *m_parent = nullptr;
+
+private:
+    QString m_id;    // :117
+    QString m_label; // :119
+    int m_order = 0; // :120
+};
 
 // 对位基准 outlineModel.ts:OutlineModel。
 class OutlineModel
@@ -41,6 +117,16 @@ public:
 private:
     OutlineTarget m_target;
     QList<DocumentSymbol> m_roots;
+};
+
+// 对位基准 outlineModel.ts:403 CacheEntry：OutlineModelService 的按版本缓存条目。
+// promise/token 的异步面在本仓同步承载（Promise<OutlineModel> → 直接的 model 指针）。
+struct CacheEntry
+{
+    int versionId = 0;                        // :404
+    QList<DocumentSymbolProvider *> provider; // :405
+    int promiseCnt = 0;                       // :407
+    std::unique_ptr<OutlineModel> model;      // :410
 };
 
 // 对位基准 outlineModel.ts:IOutlineModelService（editor/contrib/documentSymbols/browser/）。
