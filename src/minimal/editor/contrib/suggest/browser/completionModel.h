@@ -12,10 +12,49 @@
 //      （score 降序 + label 升序 + snippetSortOrder）承载。
 
 #include <QList>
+#include <QString>
+
+#include <utility>
 
 #include "editor/contrib/suggest/browser/suggest.h"
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 completionModel.ts:15 `type StrictCompletionItem = Required<CompletionItem>`：
+// 所有字段必填的 completion 项（C++ 承载为 CompletionItem 同义，字段已全必填）。
+using StrictCompletionItem = CompletionItem;
+
+// 对位 completionModel.ts:17 ICompletionStats：标签长度统计（补全项过滤记账）。
+struct ICompletionStats
+{
+    int pLabelLen = 0;
+};
+
+// 对位 completionModel.ts:28 Refilter（const enum，重新过滤范围）。
+enum class Refilter
+{
+    Nothing = 0,
+    All = 1,
+    Incr = 2,
+};
+
+// 对位 completionModel.ts:21 LineContext：补全模型的行上下文（前导行内容 + 字符数增量）。
+// 与 suggestModel::LineContext 同名但语义不同（那是自动触发词上下文）——按用户铁律
+// 「重名换 namespace」，本类落 completionmodel namespace。
+namespace completionmodel {
+
+class LineContext
+{
+public:
+    LineContext(QString leadingLineContent, int characterCountDelta)
+        : leadingLineContent(std::move(leadingLineContent)), characterCountDelta(characterCountDelta)
+    {
+    }
+    QString leadingLineContent;
+    int characterCountDelta = 0;
+};
+
+} // namespace completionmodel
 
 // 对位 completionModel.ts :50 CompletionModel。
 class CompletionModel
