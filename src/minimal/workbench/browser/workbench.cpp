@@ -89,6 +89,8 @@
 #include "platform/theme/browser/iconsStyleSheet.h" // renderThemeIcon（browser 面）
 #include "workbench/browser/workbench.contribution.h"
 #include "workbench/browser/actions/layoutActions.h"
+#include "workbench/browser/parts/editor/editorCommands.h"       // SPLIT_EDITOR + 注册
+#include "workbench/browser/parts/editor/editorGroupWatermark.h" // NEW_UNTITLED_FILE_COMMAND_ID
 #include "workbench/contrib/themes/browser/themes.contribution.h"
 #include "workbench/browser/parts/panel/panelActions.h"
 #include "workbench/browser/parts/auxiliarybar/auxiliaryBarActions.h"
@@ -770,7 +772,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 壳只画按钮，开新文档的命令由贡献实现，组合根把点击翻译成
     // workbench.action.files.newUntitledFile。
     m_parts.editor->setNewEditorHandler(
-        [this]() { (void)executeCommand(QStringLiteral("workbench.action.files.newUntitledFile")); });
+        [this]() { (void)executeCommand(QString::fromLatin1(NEW_UNTITLED_FILE_COMMAND_ID)); });
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
     m_parts.editor->setSplitEditorHandler(
         [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });

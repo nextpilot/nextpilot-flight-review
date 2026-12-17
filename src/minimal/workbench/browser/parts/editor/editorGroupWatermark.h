@@ -25,6 +25,11 @@ struct WatermarkEntry
     QString keybinding; // 键位文本；空串表示该命令没有绑定，条目不渲染（基准 filterEntries）
 };
 
+// 对位 benchmark 水印条目 `newUntitledFile` 指向的命令 id
+// （editorGroupWatermark.ts:76；基准 fileConstants.ts:48 亦有同名常量）。
+// 字面量只留在本文件，消费点（组合根 ＋ 按钮回调）引用本常量。
+constexpr const char *NEW_UNTITLED_FILE_COMMAND_ID = "workbench.action.files.newUntitledFile";
+
 // 编辑器空组水印（对位 VSCode `EditorGroupWatermark`：editorGroupWatermark.ts +
 // media/editorgroupview.css 的 `.editor-group-watermark`）。
 //
