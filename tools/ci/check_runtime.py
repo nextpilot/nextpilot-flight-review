@@ -235,9 +235,9 @@ def add_common_args(parser) -> None:
         help="当前执行阶段：develop / commit / push / ci",
     )
     parser.add_argument("--action", choices=("check", "write"), default=None, help="当前阶段动作：检查或修正")
-    parser.add_argument("--include", action="append", default=(), help="只处理匹配的文件或目录，支持通配符")
-    parser.add_argument("--ignore", action="append", default=(), help="忽略匹配的文件或目录，支持通配符")
-    parser.add_argument("--env", action="append", default=(), metavar="KEY=VALUE", help="覆盖环境变量")
+    parser.add_argument("--include", action="append", default=[], help="只处理匹配的文件或目录，支持通配符")
+    parser.add_argument("--ignore", action="append", default=[], help="忽略匹配的文件或目录，支持通配符")
+    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="覆盖环境变量")
 
 
 def _patterns(values) -> tuple[str, ...]:

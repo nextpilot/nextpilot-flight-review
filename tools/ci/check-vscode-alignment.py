@@ -142,6 +142,9 @@ REPORT_TOP_DIRS = 10
 
 RE_CXX_TYPE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)")
 RE_CXX_ENUM = re.compile(r"^\s*(?:enum\s+class|enum\s+struct|enum)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)")
+# using 别名对位基准 `type X = ...`；兼容同行 template 头（`template <typename T> using X = ...`）。
+# 锚定行首语句形态，注释里的「using X =」字样不命中。
+RE_CXX_USING = re.compile(r"^\s*(?:template\s*<.*?>\s*)?using\s+([A-Za-z_]\w*)\s*=")
 RE_CXX_FUNC = re.compile(
     r"^\s*(?:(?:static|virtual|inline|constexpr|explicit|friend)\s+)*"
     r"[A-Za-z_:<>,*&\s]*?[A-Za-z_]\w*(?:<[^;{}]*>)?\s*&\s*([A-Za-z_]\w*)\s*\("
@@ -594,6 +597,15 @@ def scan_names(paths: list[Path], stem: str) -> LocalFile:
                 if public:
                     local.surface.add(match.group(1))
                 continue
+            match = RE_CXX_USING.match(line)
+            if match:
+                # using 别名是基准 type 别名（COVER_KINDS 含 type）的 C++ 形态。
+                # 缺席只计 WARN（见 check_names）：别名多为 std::function/variant 等
+                # 载体薄层，与函数名同属实现面；自造具名类/枚举才走 FAIL + 台账。
+                local.names.setdefault(match.group(1), "type")
+                if public:
+                    local.surface.add(match.group(1))
+                continue
             match = RE_CXX_FUNC.match(line)
             if match and match.group(1) not in CXX_KEYWORDS:
                 local.names.setdefault(match.group(1), "function")
@@ -735,7 +747,7 @@ def check_names(
 ) -> NameStats:
     """逐文件名字归属：home / elsewhere / absent 三分类，外加逐文件覆盖率与命令 id 归属。"""
     stats = NameStats()
-    declared_by_kind: dict[str, set[str]] = {"class": set(), "enum": set(), "function": set()}
+    declared_by_kind: dict[str, set[str]] = {"class": set(), "enum": set(), "function": set(), "type": set()}
     seen_elsewhere: set[str] = set()
     gaps: list[tuple[str, int, int, list[str]]] = []
     elsewhere: list[str] = []
@@ -779,6 +791,10 @@ def check_names(
             homes = index.name_homes.get(name)
             if not homes:
                 if not public:
+                    stats.absent_warn += 1
+                    continue
+                if kind == "type":
+                    # using 别名（基准 type 载体）：缺席与函数同档，只计 WARN（见 scan_names 注释）。
                     stats.absent_warn += 1
                     continue
                 if name in ledger.absent[kind]:

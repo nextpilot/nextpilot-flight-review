@@ -121,10 +121,6 @@ class = [
     "ContributedStatus",
     "ContributionDiagnostic",
     "CountEolResult",
-    # editor/contrib/cursorUndo/browser/cursorUndo：基准 1.148.0 cursorUndo.ts 只有
-    # CursorUndoRedoController/CursorUndo/CursorRedo，栈元素是其内部实现未公开；
-    # C++ 侧需要具名栈元素类承载撤销栈，属承载差异。
-    "CursorStackElement",
     "CustomTextEditorProvider",
     "DatatypesRegistry",
     "DefaultEditorAssociationInfo",
@@ -148,10 +144,6 @@ class = [
     "ICommandArgument",
     "IDescriptor",
     "IDialogLabel",
-    # editor/browser/editorExtensions：基准 editorExtensions.ts 的动作选项是
-    # ICommandOptions/IEditorActionContextMenuOptions 等细粒度接口，无 IEditorActionOptions；
-    # 本仓聚合选项接口承载 EditorAction 构造参数，属承载差异。
-    "IEditorActionOptions",
     "ILanguageContribution",
     "ItemContextSpec",
     "KeybindingConflict",
@@ -211,10 +203,7 @@ class = [
     # 应改名为基准原名或收进类的私有嵌套后删掉此行。
     "PendingExtension",
     # ==================== 承载具名（基准是对象字面量或模块级单例，C++ 需具名） ====================
-    # editorExtensions：IEditorActionOptions 承载 EditorAction ctor 面板
-    # （基准 EditorAction ctor 内联对象字面量，C++ 需聚合具名）。
     # comment：CommentTokens 语言注释符表载体（基准 languageCommentTokens 模块级 Map）。
-    # cursorUndo：CursorStackElement 撤销栈条目（基准同类名，本仓先例登记）。
     # editorState：EditorCancellationTokens 服务实现具名（基准匿名单例类，
     # keybindingCancellation.ts :43，对位 PeekViewService 具名先例）。
     "EditorCancellationTokens",
@@ -231,7 +220,6 @@ class = [
     "ReferencesWidget",
     # quickAccess：候选/选项聚合具名（基准 IQuickPickItem 字面量面）。
     "CommandQuickPickItem",
-    "GotoSymbolQuickPickItem",
     # formatting：LanguageFeatureRegistry<T> 实例类具名（基准模块级单例
     # DocumentFormattingEditProviderRegistry = new LanguageFeatureRegistry<...>()，
     # C++ 类承载）。
@@ -251,9 +239,6 @@ enum = [
     # bracketMatching：MatchBrackets —— 基准 EditorOption.matchBrackets 是
     # `'never' | 'near' | 'always'` 字符串联合，C++ 以枚举承载。
     "MatchBrackets",
-    # suggestModel：SuggestState 状态机枚举（基准 State 枚举在 suggestModel.ts 的类内，
-    # 扫描器只收模块级声明）。
-    "SuggestState",
 ]
 
 # ==============================================================================

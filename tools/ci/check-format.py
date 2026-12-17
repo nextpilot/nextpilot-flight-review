@@ -92,16 +92,20 @@ def clang_tool(name: str, env: str) -> str | None:
     if found:
         return found
     root = Path(os.environ.get("PS_DEPS_ROOT") or Path.home() / ".ps-deps")
+    # 受管 venv（pip 装的 clang-format / git-clang-format）与 ruff 同源兜底；
+    # 再退 LLVM 独立工具链与系统安装位。
     return next(
         (
             str(candidate)
             for candidate in (
+                managed(f"{name}.exe"),
+                managed(name),
                 root / "toolchain/llvm/bin" / f"{name}.exe",
                 root / "toolchain/llvm/bin" / name,
                 Path("C:/Program Files/LLVM/bin") / f"{name}.exe",
                 Path("C:/Program Files/LLVM/bin") / name,
             )
-            if candidate.is_file()
+            if candidate
         ),
         None,
     )
