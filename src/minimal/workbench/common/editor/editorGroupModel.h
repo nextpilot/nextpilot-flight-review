@@ -7,13 +7,14 @@
 // ADS 页签）只消费本模型发出的 onDidModelChange 事件来呈现，不自行持有编辑器顺序。
 //
 // 基准类型逐项对位：
-//   GroupIdentifier / EditorsOrder / GroupModelChangeKind / EditorCloseContext /
-//   SideBySideEditor / EditorOpenPositioning（本仓内聚为枚举）
+//   EditorOpenPositioning（本仓内聚为枚举）
 //   IEditorOpenOptions / IEditorOpenResult / IEditorCloseResult
 //   ISerializedEditorInput / ISerializedEditorGroupModel / isSerializedEditorGroupModel
 //   IGroupModelChangeEvent / IGroupEditorChangeEvent / IGroupEditorOpenEvent /
 //   IGroupEditorMoveEvent / IGroupEditorCloseEvent + 对应 isXxxEvent
 //   IReadonlyEditorGroupModel / IEditorGroupModel / EditorGroupModel
+// 归位 editor.ts 的名字（EditorsOrder / GroupModelChangeKind / EditorCloseContext /
+// SideBySideEditor / IMatchEditorOptions / GroupIdentifier）声明在 workbench/common/editor.h。
 //
 // C++ 承载差异（合法例外）：
 //   - EditorInput → std::shared_ptr<EditorInput>（基准用对象引用，本仓共享输入按值持有）。
@@ -25,6 +26,7 @@
 //     回调承担（本仓无独立 registry 模板）。
 
 #include "base/common/lifecycle.h"
+#include "workbench/common/editor.h"
 #include "workbench/common/editor/editorInput.h"
 
 #include <QString>
@@ -39,51 +41,8 @@ namespace nextpilot::plotscope::workbench {
 // 对位基准 editor.ts:1264 type GroupIdentifier = number。
 using GroupIdentifier = int;
 
-// 对位基准 editor.ts:1736 EditorsOrder。
-enum class EditorsOrder
-{
-    MostRecentlyActive, // 最近激活优先（读 mru）
-    Sequential          // 顺序（读 editors）
-};
-
-// 对位基准 editor.ts:1266 const enum GroupModelChangeKind。
-enum class GroupModelChangeKind
-{
-    GroupActive,
-    GroupIndex,
-    GroupLabel,
-    GroupLocked,
-    EditorsSelection,
-    EditorOpen,
-    EditorClose,
-    EditorMove,
-    EditorActive,
-    EditorLabel,
-    EditorCapabilities,
-    EditorPin,
-    EditorTransient,
-    EditorSticky,
-    EditorDirty,
-    EditorWillDispose,
-};
-
-// 对位基准 editor.ts:1185 enum EditorCloseContext。
-enum class EditorCloseContext
-{
-    Unknown,
-    Replace,
-    Move,
-    Unpin,
-};
-
-// 对位基准 editor.ts:1371 enum SideBySideEditor（本仓无 SideBySideEditorInput，签章保留）。
-enum class SideBySideEditor
-{
-    Primary = 1,
-    Secondary = 2,
-    Both = 3,
-    Any = 4,
-};
+// EditorsOrder / GroupModelChangeKind / EditorCloseContext / SideBySideEditor / IMatchEditorOptions
+// 均归位基准 editor.ts，声明在 workbench/common/editor.h（本文件 include 转发）。
 
 // 基准 editorGroupModel.ts:16 EditorOpenPositioning（本仓内聚为枚举）。
 enum class EditorOpenPositioning
@@ -191,12 +150,8 @@ inline bool isGroupEditorCloseEvent(const IGroupModelChangeEvent &event)
            event.closeContext.has_value() && event.sticky.has_value();
 }
 
-// 对位基准 editor.ts IFindEditorOptions / IMatchEditorOptions（editorGroupModel.ts 入参）。
-struct IMatchEditorOptions
-{
-    bool strictEquals = false;
-    std::optional<SideBySideEditor> supportSideBySide;
-};
+// 对位基准 IFindEditorOptions / IMatchEditorOptions 归位 editor.ts（common/editor.h）；
+// editorGroupModel.ts 只把它当入参消费，本文件不再重复定义。
 
 // 序列化回调：对位基准 Registry<IEditorFactoryRegistry>.getEditorSerializer —— 把
 // EditorInput 转成可存字符串；返回 nullopt 表示该输入不可序列化（基准 canSerialize=false）。

@@ -11,6 +11,7 @@
 //       vs/workbench/services/workingCopy/common/workingCopy.ts:85/115。
 
 #include "base/common/lifecycle.h"
+#include "workbench/common/editor.h" // SaveReason / SaveSource 归位基准 editor.ts
 #include "workbench/services/workingCopy/common/workingCopyBackupService.h"
 
 #include <QHash>
@@ -22,18 +23,7 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 SaveReason（workbench/common/editor.ts:713）：保存原因。
-// 逐字对齐基准枚举值 1-4（EXPLICIT 用户显式、AUTO 定时自动、FOCUS_CHANGE 焦点切换、WINDOW_CHANGE 窗口切换）。
-enum class SaveReason
-{
-    Explicit = 1,
-    Auto = 2,
-    FocusChange = 3,
-    WindowChange = 4
-};
-
-// 对位基准 SaveSource（editor.ts:736 SaveSource = string）：保存请求来源。
-using SaveSource = QString;
+// SaveReason / SaveSource 归位基准 editor.ts（workbench/common/editor.h），本文件 include 转发。
 
 // 对位基准 IWorkingCopySaveEvent（workingCopy.ts:103）：onDidSave 事件载荷。
 struct IWorkingCopySaveEvent

@@ -9,6 +9,7 @@
 
 #include "base/common/lifecycle.h"
 #include "platform/editor/common/editor.h"
+#include "workbench/common/editor.h" // EditorInputCapabilities 归位基准 editor.ts，本文件 include 转发
 
 #include <QString>
 #include <functional>
@@ -25,38 +26,6 @@ class EditorInput;
 
 // 共享输入句柄（对位基准 EditorInput 对象引用；本仓按共享所有权持有）。
 using EditorInputPtr = std::shared_ptr<EditorInput>;
-
-// 对位基准 EditorInputCapabilities（vs/workbench/common/editor.ts:822）：位标志，
-// 数值与基准逐位一致（Readonly=1<<1、Untitled=1<<2 …… ProvidesTitle=1<<14）。
-// 只列全量枚举，生产实现目前只用到 Readonly/Untitled；其余位为 1:1 预留，不自创。
-enum class EditorInputCapabilities : int
-{
-    None = 0,
-    Readonly = 1 << 1,
-    Untitled = 1 << 2,
-    Singleton = 1 << 3,
-    RequiresTrust = 1 << 4,
-    CanSplitInGroup = 1 << 5,
-    ForceDescription = 1 << 6,
-    CanDropIntoEditor = 1 << 7,
-    MultipleEditors = 1 << 8,
-    Scratchpad = 1 << 9,
-    ForceReveal = 1 << 10,
-    RequiresModal = 1 << 11,
-    ExcludeFromEditorLimit = 1 << 12,
-    CannotClose = 1 << 13,
-    ProvidesTitle = 1 << 14,
-};
-
-// 以 static_cast 判定位标志，不定义 operator|/&：手写运算符会参与 ADS DockWidgetArea
-// 的重载解析（Q_DECLARE_FLAGS 的 operator| 在全局），导致 int→DockWidgetArea 编译错误。
-// 生产只返回单个标志，无需组合能力位。
-inline bool hasCapability(EditorInputCapabilities caps, EditorInputCapabilities flag)
-{
-    const int c = static_cast<int>(caps);
-    const int f = static_cast<int>(flag);
-    return f == 0 ? c == 0 : (c & f) != 0;
-}
 
 class EditorInput
 {
