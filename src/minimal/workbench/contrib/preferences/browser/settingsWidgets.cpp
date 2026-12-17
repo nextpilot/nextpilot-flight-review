@@ -1005,11 +1005,11 @@ void SettingsEditorWidget::bindRow(const SettingsTreeRow &data, QList<Row> &reus
         const QJsonValue cur = m_svc->getValue(prop.key);
         QWidget *ctlHost = row->findChild<QWidget *>(QStringLiteral("settings.ctlHost"));
         QWidget *ctl = nullptr;
-        const QString ctlKind = prop.type == QLatin1String("boolean")                 ? QStringLiteral("bool")
-                                : !prop.enumValues.isEmpty()                          ? QStringLiteral("enum")
-                                : prop.type == QLatin1String("number")                ? QStringLiteral("number")
-                                : prop.editPresentation == QLatin1String("multiline") ? QStringLiteral("multi")
-                                                                                      : QStringLiteral("string");
+        const QString ctlKind = prop.type == QLatin1String("boolean")                       ? QStringLiteral("bool")
+                                : !prop.enumValues.isEmpty()                                ? QStringLiteral("enum")
+                                : prop.type == QLatin1String("number")                      ? QStringLiteral("number")
+                                : prop.editPresentation == EditPresentationTypes::Multiline ? QStringLiteral("multi")
+                                                                                            : QStringLiteral("string");
         const bool ctlReusable = ctlHost && ctlHost->property("ctlKind").toString() == ctlKind;
         if (!ctlReusable)
         {

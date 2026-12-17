@@ -282,7 +282,7 @@ IConfigurationNode builtinSpec()
     theme.enumValues = {QStringLiteral("light"), QStringLiteral("dark")};
     theme.description = QStringLiteral("界面主题");
     theme.category = QStringLiteral("外观");
-    theme.scope = QStringLiteral("application");
+    theme.scope = configuration::parseScope(QStringLiteral("application"));
     spec.properties.append(theme);
 
     IConfigurationPropertySchema recovery;
@@ -292,7 +292,7 @@ IConfigurationNode builtinSpec()
     recovery.enumValues = {QStringLiteral("off"), QStringLiteral("layout"), QStringLiteral("full")};
     recovery.description = QStringLiteral("启动恢复档位");
     recovery.category = QStringLiteral("启动与恢复");
-    recovery.scope = QStringLiteral("application");
+    recovery.scope = configuration::parseScope(QStringLiteral("application"));
     spec.properties.append(recovery);
 
     return spec;
@@ -442,7 +442,10 @@ QJsonValue ConfigurationService::getValue(const QString &key) const
             if (prop.key == key)
             {
                 declared = true;
-                scope = prop.scope.isEmpty() ? QStringLiteral("application") : prop.scope;
+                // 对位基准 ConfigurationScope 7 值承载：属性 scope 为可选枚举，未声明回落
+                // application（本仓默认层）。
+                scope =
+                    prop.scope ? configuration::configurationScopeToString(*prop.scope) : QStringLiteral("application");
                 defaultValue = prop.defaultValue;
             }
 
@@ -474,7 +477,8 @@ IConfigurationValue<QJsonValue> ConfigurationService::inspect(const QString &key
                 ins.declared = true;
                 ins.declaredOwner = QStringLiteral("core.settings");
                 ins.defaultValue = prop.defaultValue;
-                ins.scope = prop.scope.isEmpty() ? QStringLiteral("application") : prop.scope;
+                ins.scope =
+                    prop.scope ? configuration::configurationScopeToString(*prop.scope) : QStringLiteral("application");
             }
 
     if (m_settings.contains(key))

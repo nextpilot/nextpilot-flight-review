@@ -465,3 +465,51 @@ TEST_CASE("explorerSettings: openEditors 列表高度随条目数收缩（对位
     CHECK(list->minimumHeight() == 22);
     CHECK(list->maximumHeight() == 22);
 }
+
+TEST_CASE("configurationRegistry 基准自由函数：覆盖键识别与配置树工具")
+{
+    namespace cfg = nextpilot::plotscope::workbench;
+
+    // 对位基准 configurationRegistry.ts:1141 overrideIdentifiersFromKey：
+    // 只有整个键由 [id] 段组成（OVERRIDE_PROPERTY_PATTERN）才拆出标识符。
+    CHECK(cfg::overrideIdentifiersFromKey(QStringLiteral("[python][typescript]")) ==
+          QStringList({QStringLiteral("python"), QStringLiteral("typescript")}));
+    // 非覆盖键（含零散方括号）基准返回空数组——防止局部匹配回归。
+    CHECK(cfg::overrideIdentifiersFromKey(QStringLiteral("foo[bar]")).isEmpty());
+    CHECK(cfg::overrideIdentifiersFromKey(QStringLiteral("editor.fontSize")).isEmpty());
+    // 往返：keyFromOverrideIdentifiers 是基准 :1156 的 reduce 拼接。
+    CHECK(cfg::keyFromOverrideIdentifiers({QStringLiteral("python"), QStringLiteral("c")}) ==
+          QStringLiteral("[python][c]"));
+
+    // 对位基准 configuration.ts:240/252/289：点号键写入树、读取、删除空父清理。
+    QJsonObject tree;
+    cfg::addToValueTree(tree, QStringLiteral("a.b.c"), QJsonValue(1.0));
+    cfg::addToValueTree(tree, QStringLiteral("a.b.d"), QJsonValue(2.0));
+    cfg::addToValueTree(tree, QStringLiteral("x"), QJsonValue(QStringLiteral("v")));
+    CHECK(cfg::getConfigurationValue(tree, QStringLiteral("a.b.c")).toDouble() == 1.0);
+    cfg::removeFromValueTree(tree, QStringLiteral("a.b.c"));
+    CHECK(tree.value(QStringLiteral("a")).toObject().contains(QStringLiteral("b"))); // d 未删，a.b 仍在
+    CHECK(cfg::getConfigurationValue(tree, QStringLiteral("a.b.c"), QJsonValue(-1.0)).toDouble() ==
+          -1.0); // 删除后回默认值
+    cfg::removeFromValueTree(tree, QStringLiteral("a.b.d"));
+    CHECK_FALSE(tree.contains(QStringLiteral("a"))); // 空父 a 一并清理
+
+    // 对位基准 configuration.ts:341 merge：跳过 __proto__，overwrite 控制同名覆盖。
+    QJsonObject base;
+    base.insert(QStringLiteral("x"), QJsonValue(1.0));
+    base.insert(QStringLiteral("nested"), QJsonObject{{QStringLiteral("k"), QJsonValue(1.0)}});
+    QJsonObject add;
+    add.insert(QStringLiteral("x"), QJsonValue(9.0));
+    add.insert(QStringLiteral("nested"), QJsonObject{{QStringLiteral("k"), QJsonValue(2.0)}});
+    cfg::merge(base, add, false);
+    CHECK(base.value(QStringLiteral("x")).toDouble() == 1.0); // overwrite=false 不覆盖标量
+    // 基准 merge 递归时同样传 overwrite，故嵌套标量叶子在 overwrite=false 下也不覆盖。
+    CHECK(base.value(QStringLiteral("nested")).toObject().value(QStringLiteral("k")).toDouble() == 1.0);
+    cfg::merge(base, add, true);
+    CHECK(base.value(QStringLiteral("x")).toDouble() == 9.0); // overwrite=true 覆盖标量
+    CHECK(base.value(QStringLiteral("nested")).toObject().value(QStringLiteral("k")).toDouble() == 2.0);
+    QJsonObject evil;
+    evil.insert(QStringLiteral("__proto__"), QJsonValue(QStringLiteral("evil")));
+    cfg::merge(base, evil, true);
+    CHECK_FALSE(base.contains(QStringLiteral("__proto__")));
+}

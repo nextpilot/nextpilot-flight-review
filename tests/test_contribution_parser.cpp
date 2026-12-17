@@ -15,6 +15,7 @@
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::workbench;
+namespace configuration = nextpilot::plotscope::configuration;
 
 namespace {
 
@@ -188,7 +189,7 @@ TEST_CASE("test contribution parser")
                         "enum":["cross","line","none"],"enumDescriptions":["十字","整线","隐藏"],"order":2},
                     "plot.title":{"type":"string","default":"","pattern":"^[^\\n]*$","order":3},
                     "plot.trace.format":{"type":"string","default":"json","order":4},
-                    "plot.trace.raw":{"type":"string","default":"x","editPresentation":"multiline","order":5},
+                    "plot.trace.raw":{"type":"string","default":"x","editPresentation":"multilineText","order":5},
                     "plot.workspace.only":{"type":"boolean","default":false,"scope":"resource","order":6}
                  }}
             ]
@@ -234,14 +235,14 @@ TEST_CASE("test contribution parser")
                     return &p;
             return nullptr;
         }();
-        CHECK(ws != nullptr && ws->scope == QLatin1String("resource"));
+        CHECK(ws != nullptr && ws->scope == std::optional(configuration::ConfigurationScope::Resource));
         const auto *raw = [&spec]() -> const IConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
                 if (p.key == QLatin1String("plot.trace.raw"))
                     return &p;
             return nullptr;
         }();
-        CHECK(raw != nullptr && raw->editPresentation == QLatin1String("multiline"));
+        CHECK(raw != nullptr && raw->editPresentation == EditPresentationTypes::Multiline);
         // scope 缺省 = window（VSCode ConfigurationScope）
         const auto *fmt = [&spec]() -> const IConfigurationPropertySchema * {
             for (const auto &p : spec.properties)
@@ -249,7 +250,7 @@ TEST_CASE("test contribution parser")
                     return &p;
             return nullptr;
         }();
-        CHECK(fmt != nullptr && fmt->scope == QLatin1String("window"));
+        CHECK(fmt != nullptr && fmt->scope == std::optional(configuration::ConfigurationScope::Window));
     }
 
     // ===== scope 六值域：application/machine/window/resource/language-overridable/
@@ -272,7 +273,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.configurations.size() == 1);
         CHECK(r.doc.configurations.at(0).properties.size() == 6);
         for (const auto &p : r.doc.configurations.at(0).properties)
-            CHECK(!p.scope.isEmpty());
+            CHECK(p.scope.has_value());
         ParseResult bad = parseManifestContributes(fromJson(R"({
             "configuration": [
                 {"title":"B","properties":{"s.bad":{"type":"boolean","scope":"user"}}},

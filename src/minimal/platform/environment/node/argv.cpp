@@ -782,12 +782,101 @@ void fillNativeParsedArgs(const ParsedValues &pv, NativeParsedArgs &out)
 
 } // namespace
 
+// 对位 argv.ts:313-326 的子命令递归：把全局选项 + 命中子命令的专属选项合成一张表，
+// 从参数里去掉子命令 token 后递归解析，结果挂到 NativeParsedArgs 的对应子命令字段。
+static void fillSubCliOptions(const ParsedValues &pv, INativeCliOptions &out)
+{
+    auto has = [&](const char *flag) { return pv.values.contains(QString::fromLatin1(flag)); };
+    if (has("cli-data-dir"))
+        out.cli_data_dir = pv.values.value(QStringLiteral("cli-data-dir")).toString();
+    if (has("disable-telemetry"))
+        out.disable_telemetry = pv.values.value(QStringLiteral("disable-telemetry")).toBool();
+    if (has("telemetry-level"))
+        out.telemetry_level = pv.values.value(QStringLiteral("telemetry-level")).toString();
+}
+
+static void fillChatArgs(const ParsedValues &pv, NativeParsedArgs::ChatArgs &out)
+{
+    auto has = [&](const char *flag) { return pv.values.contains(QString::fromLatin1(flag)); };
+    out._ = pv.positionals;
+    if (has("add-file"))
+        out.add_file = pv.values.value(QStringLiteral("add-file")).toStringList();
+    if (has("mode"))
+        out.mode = pv.values.value(QStringLiteral("mode")).toString();
+    if (has("maximize"))
+        out.maximize = pv.values.value(QStringLiteral("maximize")).toBool();
+    if (has("reuse-window"))
+        out.reuse_window = pv.values.value(QStringLiteral("reuse-window")).toBool();
+    if (has("new-window"))
+        out.new_window = pv.values.value(QStringLiteral("new-window")).toBool();
+    if (has("profile"))
+        out.profile = pv.values.value(QStringLiteral("profile")).toString();
+    if (has("help"))
+        out.help = pv.values.value(QStringLiteral("help")).toBool();
+}
+
 NativeParsedArgs parseArgs(const QStringList &args, const OptionDescriptions &descriptions,
                            ErrorReporter &errorReporter)
 {
-    // 阶段1：子命令探测。本轮把子命令参数也纳入同一张表解析，结果落在顶层；
-    // 子命令嵌套语义（chat.*）在 fillNativeParsedArgs 里按 flag 前缀回填。
-    (void)detectSubcommand(args, descriptions);
+    // 对位基准 argv.ts:279-280 / 313-327：探测首个非选项子命令，命中则递归解析其专属选项。
+    const std::optional<QString> sub = detectSubcommand(args, descriptions);
+    if (sub.has_value())
+    {
+        // 构造合并选项表 = global 选项 + 命中子命令的 options（argv.ts:314-320）。
+        OptionDescriptions merged;
+        const Subcommand *cmd = nullptr;
+        for (const auto &[key, entry] : descriptions)
+        {
+            if (key != *sub)
+                continue;
+            cmd = asSubcommand(entry);
+            break;
+        }
+        if (cmd)
+        {
+            for (const auto &[key, entry] : descriptions)
+                if (const Option *o = asOption(entry))
+                    if (o->global)
+                        merged.emplace_back(key, *o);
+            for (const auto &[key, option] : cmd->options)
+                merged.emplace_back(key, option);
+
+            // 过滤子命令 token（argv.ts:321），取子 reporter（argv.ts:322）。
+            QStringList newArgs;
+            for (const QString &a : args)
+                if (a != *sub)
+                    newArgs.append(a);
+            ErrorReporter fallback = ignoringReporter();
+            ErrorReporter &subReporter =
+                errorReporter.getSubcommandReporter ? *errorReporter.getSubcommandReporter(*sub) : fallback;
+
+            // 递归解析（argv.ts:323）：用合并表而非原表，故不会再命中子命令。
+            const ParsedValues childPv = parseWithQt(newArgs, merged, subReporter);
+            NativeParsedArgs result;
+            if (*sub == QStringLiteral("chat"))
+            {
+                NativeParsedArgs::ChatArgs chat;
+                fillChatArgs(childPv, chat);
+                result.chat = chat;
+            }
+            else
+            {
+                INativeCliOptions cli;
+                fillSubCliOptions(childPv, cli);
+                if (*sub == QStringLiteral("serve-web"))
+                    result.serve_web = cli;
+                else if (*sub == QStringLiteral("agent"))
+                    result.agent = cli;
+                else if (*sub == QStringLiteral("tunnel"))
+                    result.tunnel = cli;
+            }
+            // 基准返回 { [subcommand]: subOptions, _: [] }：顶层 _ 恒空。
+            result._.clear();
+            return result;
+        }
+    }
+
+    // 无子命令：原有铺平解析路径。
     const ParsedValues pv = parseWithQt(args, descriptions, errorReporter);
     NativeParsedArgs result;
     fillNativeParsedArgs(pv, result);

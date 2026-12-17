@@ -54,6 +54,9 @@ public:
 };
 
 // 对位基准 telemetry.ts:121 TelemetryConfiguration（const enum）。
+// 基准是字符串 const enum：OFF='off' / CRASH='crash' / ERROR='error' / ON='all'。
+// C++ 以 enum class 承载判别，并提供与基准逐字一致的字符串表达（telemetryConfigurationToString）
+// 及反向解析（telemetryConfigurationFromString），确保与配置值比较时语义不错位。
 enum class TelemetryConfiguration
 {
     OFF,
@@ -61,6 +64,31 @@ enum class TelemetryConfiguration
     ERROR,
     ON
 };
+
+inline QString telemetryConfigurationToString(TelemetryConfiguration value)
+{
+    switch (value)
+    {
+        case TelemetryConfiguration::OFF: return QStringLiteral("off");
+        case TelemetryConfiguration::CRASH: return QStringLiteral("crash");
+        case TelemetryConfiguration::ERROR: return QStringLiteral("error");
+        case TelemetryConfiguration::ON: return QStringLiteral("all");
+    }
+    return QStringLiteral("off");
+}
+
+inline std::optional<TelemetryConfiguration> telemetryConfigurationFromString(const QString &value)
+{
+    if (value == QLatin1String("off"))
+        return TelemetryConfiguration::OFF;
+    if (value == QLatin1String("crash"))
+        return TelemetryConfiguration::CRASH;
+    if (value == QLatin1String("error"))
+        return TelemetryConfiguration::ERROR;
+    if (value == QLatin1String("all"))
+        return TelemetryConfiguration::ON;
+    return std::nullopt;
+}
 
 // 对位基准 telemetry.ts:128 ICommonProperties。
 struct ICommonProperties

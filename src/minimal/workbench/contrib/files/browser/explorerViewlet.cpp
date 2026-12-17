@@ -788,7 +788,13 @@ void ExplorerViewPaneContainer::applyExcludeHiding(const QModelIndex &proxyParen
     {
         const QModelIndex idx = m_iconProxy->index(r, 0, proxyParent);
         const QModelIndex src = m_iconProxy->mapToSource(idx);
-        m_tree->setRowHidden(r, proxyParent, isExcludedByName(m_model->fileName(src), extra, negated));
+        const bool shouldHide = isExcludedByName(m_model->fileName(src), extra, negated);
+        // QTreeView::setRowHidden 即使传入值与当前状态相同，也会 viewport->update()；
+        // 而 paintEvent 的兜底重应用每次绘制都会走到这里。无条件调用会形成
+        // paint -> setRowHidden -> update -> paint 的自激循环，主线程满载、UI 无响应。
+        // 仅在状态真正变化时才设置：稳态零副作用，循环自然终止。
+        if (m_tree->isRowHidden(r, proxyParent) != shouldHide)
+            m_tree->setRowHidden(r, proxyParent, shouldHide);
     }
 }
 

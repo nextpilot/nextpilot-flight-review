@@ -142,6 +142,11 @@ class = [
     "HelpCapabilities",
     "HistoryEntry",
     "ICommandArgument",
+    # configurationRegistry.ts:443-449 的 allSettings/applicationSettings/... 七个常量，基准类型是
+    # **内联匿名对象** `{ properties: IStringDictionary<...>; patternProperties: ... }`；C++ 每个常量
+    # 若各用一份匿名类型就无法跨桶互相赋值，故给该匿名形状一个承载名（同 AgentHostTransform 先例），
+    # 字段名 properties/patternProperties 与基准一致。
+    "IConfigurationSettingsSchema",
     "IDescriptor",
     "IDialogLabel",
     "ILanguageContribution",

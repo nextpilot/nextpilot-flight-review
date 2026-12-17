@@ -3,6 +3,7 @@
 #include "editor/browser/editorExtensions.h"            // editor::SelectAllCommand
 #include "editor/contrib/clipboard/browser/clipboard.h" // 剪切/复制/粘贴命令 id（基准 home）
 #include "platform/commands/common/commands.h"
+#include "platform/configuration/common/configurationRegistry.h" // configuration::parseScope
 
 #include "platform/actions/common/actions.h"
 #include "platform/extensions/common/extensions.h"
@@ -358,7 +359,7 @@ workbench::IExtensionContributions shellContributes()
         workbench::IConfigurationPropertySchema schema;
         schema.key = QStringLiteral("workbench.editorAssociations");
         schema.type = QStringLiteral("object");
-        schema.scope = QStringLiteral("resource");
+        schema.scope = configuration::parseScope(QStringLiteral("resource"));
         schema.description = QStringLiteral("把 glob 模式关联到编辑器（\"default\" 表示内置编辑器）。");
         workbench::IConfigurationNode node;
         node.id = QStringLiteral("workbench.editorAssociations");

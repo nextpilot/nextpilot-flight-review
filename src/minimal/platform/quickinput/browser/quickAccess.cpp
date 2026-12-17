@@ -11,15 +11,15 @@ QuickAccessController::QuickAccessController(IQuickInputService *quickInputServi
 
 QString QuickAccessController::prefixForValue(const QString &value, const IQuickAccessOptions &options) const
 {
-    // 对位基准 getProvider 的前缀判定：显式 providerPrefix 优先；否则首字符命中已注册
-    // 非空前缀就取它，未命中落 default（空前缀）。
+    // 对位基准 quickAccess.ts:241 getProvider：显式 providerPrefix 优先；否则把**完整 value**
+    // 交给 registry，由 getQuickAccessProvider 用 startsWith 匹配最长注册前缀（多字符前缀如
+    // "ext install" 必须命中），未命中落 default。不可只取首字符——那样多字符前缀永不命中。
     if (!options.providerPrefix.isEmpty())
         return options.providerPrefix;
     if (value.isEmpty())
         return QString();
-    const QString first = value.left(1);
     const workbench::IQuickAccessProviderDescriptor *descriptor =
-        workbench::QuickAccessRegistry::instance().getQuickAccessProvider(first);
+        workbench::QuickAccessRegistry::instance().getQuickAccessProvider(value);
     return descriptor && !descriptor->prefix.isEmpty() ? descriptor->prefix : QString();
 }
 

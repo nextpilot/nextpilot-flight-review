@@ -200,3 +200,54 @@ TEST_CASE("argv: --file-write / --file-chmod 字段解析（对位 cli.ts:148-22
     CHECK(a._.size() == 1);
     CHECK(a._.first() == QStringLiteral("/tmp/args.json"));
 }
+
+TEST_CASE("argv: 子命令递归解析（对位 argv.ts:279-327）")
+{
+    // chat 子命令：子选项落到 chat.*，顶层 _ 恒空。
+    NativeParsedArgs chat =
+        parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("chat"), QStringLiteral("hello"),
+                             QStringLiteral("a.txt"), QStringLiteral("--mode"), QStringLiteral("agent"),
+                             QStringLiteral("--maximize"), QStringLiteral("--add-file"), QStringLiteral("b.txt")});
+    REQUIRE(chat.chat.has_value());
+    CHECK(chat.chat->mode == std::optional<QString>(QStringLiteral("agent")));
+    CHECK(chat.chat->maximize == std::optional<bool>(true));
+    CHECK((chat.chat->add_file == QStringList{QStringLiteral("b.txt")}));
+    CHECK((chat.chat->_ == QStringList{QStringLiteral("hello"), QStringLiteral("a.txt")}));
+    CHECK(chat._.isEmpty()); // 基准 { [cmd]: ..., _: [] }
+
+    // tunnel 子命令：cli-data-dir 落到 tunnel 而非顶层。
+    NativeParsedArgs tunnel =
+        parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("tunnel"), QStringLiteral("--cli-data-dir"),
+                             QStringLiteral("/tmp/cli"), QStringLiteral("--disable-telemetry"),
+                             QStringLiteral("--telemetry-level"), QStringLiteral("error")});
+    REQUIRE(tunnel.tunnel.has_value());
+    CHECK(tunnel.tunnel->cli_data_dir == std::optional<QString>(QStringLiteral("/tmp/cli")));
+    CHECK(tunnel.tunnel->disable_telemetry == std::optional<bool>(true));
+    CHECK(tunnel.tunnel->telemetry_level == std::optional<QString>(QStringLiteral("error")));
+    CHECK_FALSE(tunnel.chat.has_value());
+    CHECK(tunnel._.isEmpty());
+
+    // agent / serve-web 子命令各自独立挂载。
+    NativeParsedArgs agent = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("agent"),
+                                                  QStringLiteral("--cli-data-dir"), QStringLiteral("/tmp/agent-cli")});
+    REQUIRE(agent.agent.has_value());
+    CHECK(agent.agent->cli_data_dir == std::optional<QString>(QStringLiteral("/tmp/agent-cli")));
+
+    NativeParsedArgs serve = parseCLIProcessArgv({QStringLiteral("plotscope"), QStringLiteral("serve-web"),
+                                                  QStringLiteral("--cli-data-dir"), QStringLiteral("/tmp/web-cli")});
+    REQUIRE(serve.serve_web.has_value());
+    CHECK(serve.serve_web->cli_data_dir == std::optional<QString>(QStringLiteral("/tmp/web-cli")));
+}
+
+TEST_CASE("argv: 子命令 reporter 转发（对位 getSubcommandReporter）")
+{
+    int subCalls = 0;
+    ErrorReporter r;
+    r.getSubcommandReporter = [&](const QString &command) -> std::shared_ptr<ErrorReporter> {
+        CHECK(command == QStringLiteral("chat"));
+        ++subCalls;
+        return std::make_shared<ErrorReporter>();
+    };
+    parseArgs({QStringLiteral("plotscope"), QStringLiteral("chat"), QStringLiteral("hi")}, options(), r);
+    CHECK(subCalls == 1);
+}

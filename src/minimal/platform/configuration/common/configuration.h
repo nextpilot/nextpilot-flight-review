@@ -8,8 +8,10 @@
 #include "platform/configuration/common/configurationRegistry.h" // ConfigurationScope / IConfigurationNode（归位基准）
 #include "platform/instantiation/common/instantiation.h"
 
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
@@ -255,6 +257,181 @@ struct IConfigurationCompareResult
     QStringList updated;
     QList<std::pair<QString, QStringList>> overrides;
 };
+
+// === 对位基准 configuration.ts 的自由函数（配置树工具，一比一补齐）===
+// 基准 IStringDictionary<unknown> → QJsonObject；冲突报告 (message)=>void → std::function<void(const QString&)>。
+
+// 对位基准 configuration.ts:110 getConfigValueInTarget：按 scope 从 IConfigurationValue 取对应层值。
+template <typename T = QJsonValue>
+std::optional<T> getConfigValueInTarget(const IConfigurationValue<T> &configValue, ConfigurationTarget scope)
+{
+    switch (scope)
+    {
+        case ConfigurationTarget::Application: return configValue.applicationValue;
+        case ConfigurationTarget::User: return configValue.userValue;
+        case ConfigurationTarget::UserLocal: return configValue.userLocalValue;
+        case ConfigurationTarget::UserRemote: return configValue.userRemoteValue;
+        case ConfigurationTarget::Workspace: return configValue.workspaceValue;
+        case ConfigurationTarget::WorkspaceFolder: return configValue.workspaceFolderValue;
+        case ConfigurationTarget::Default: return configValue.defaultValue;
+        case ConfigurationTarget::Memory: return configValue.memoryValue;
+    }
+    return std::nullopt;
+}
+
+// 对位基准 configuration.ts:133 isConfigured：是否已在任一可写层显式配置。
+template <typename T = QJsonValue> bool isConfigured(const IConfigurationValue<T> &configValue)
+{
+    return configValue.applicationValue.has_value() || configValue.userValue.has_value() ||
+           configValue.userLocalValue.has_value() || configValue.userRemoteValue.has_value() ||
+           configValue.workspaceValue.has_value() || configValue.workspaceFolderValue.has_value();
+}
+
+// 对位基准 configuration.ts:357 getLanguageTagSettingPlainKey：去掉语言标签方括号并把 ][ 归一为 ", "。
+inline QString getLanguageTagSettingPlainKey(const QString &settingKey)
+{
+    QString result = settingKey;
+    result.remove(QRegularExpression(QStringLiteral("^\\[")));
+    result.remove(QRegularExpression(QStringLiteral("]$")));
+    result.replace(QRegularExpression(QStringLiteral("]\\[")), QStringLiteral(", "));
+    return result;
+}
+
+// 对位基准 configuration.ts:252 addToValueTree 的内部递归（按 segments 逐级下钻并逐层写回）。
+// QJsonObject 为写时复制值语义，递归返回后必须把 childObj 写回 node，否则嵌套修改丢失。
+// 承载差异登记：基准 `typeof [] === 'object'` 且非 null，会把数组当下钻容器写入；Qt 的
+// QJsonArray::isObject() 为 false，本仓在 !child.isObject() 分支走冲突上报。配置树的值语义
+// 不接受数组作为中间容器（基准此处写入数组也是未定义行为边缘），属 C++/Qt 类型差异，登记在案。
+inline void addToValueTreeImpl(QJsonObject &node, const QString &key, const QStringList &segments, int index,
+                               const QJsonValue &value, const std::function<void(const QString &)> &conflictReporter)
+{
+    const QString &s = segments.at(index);
+    const bool isLast = (index == segments.size() - 1);
+    const QJsonValue child = node.value(s);
+
+    if (isLast)
+    {
+        node.insert(s, value); // curr[last] = value
+        return;
+    }
+
+    if (child.isUndefined())
+    {
+        node.insert(s, QJsonObject{}); // Object.create(null) → 空 QJsonObject
+    }
+    else if (child.isNull())
+    {
+        if (conflictReporter)
+            conflictReporter(QStringLiteral("Ignoring %1 as %2 is null")
+                                 .arg(key, segments.mid(0, index + 1).join(QLatin1Char('.'))));
+        return;
+    }
+    else if (!child.isObject())
+    {
+        if (conflictReporter)
+            conflictReporter(
+                QStringLiteral("Ignoring %1 as %2 is %3")
+                    .arg(key, segments.mid(0, index + 1).join(QLatin1Char('.')),
+                         QString::fromUtf8(
+                             QJsonDocument::fromVariant(child.toVariant()).toJson(QJsonDocument::Compact))));
+        return;
+    }
+
+    QJsonObject childObj = child.toObject();
+    addToValueTreeImpl(childObj, key, segments, index + 1, value, conflictReporter);
+    node.insert(s, childObj);
+}
+
+// 对位基准 configuration.ts:252 addToValueTree：把单个 key（可含点号）写入配置树。
+inline void addToValueTree(QJsonObject &root, const QString &key, const QJsonValue &value,
+                           const std::function<void(const QString &)> &conflictReporter = {})
+{
+    if (key.isEmpty())
+        return;
+    addToValueTreeImpl(root, key, key.split(QLatin1Char('.')), 0, value, conflictReporter);
+}
+
+// 对位基准 configuration.ts:240 toValuesTree：扁平 properties → 按点号拆分的嵌套配置树。
+inline QJsonObject toValuesTree(const QJsonObject &properties,
+                                const std::function<void(const QString &)> &conflictReporter = {})
+{
+    QJsonObject root;
+    for (auto it = properties.constBegin(); it != properties.constEnd(); ++it)
+        addToValueTree(root, it.key(), it.value(), conflictReporter);
+    return root;
+}
+
+// 对位基准 configuration.ts:289 removeFromValueTree：按点号删除键，空父节点一并清理。
+inline void removeFromValueTree(QJsonObject &valueTree, const QString &key)
+{
+    QStringList segments = key.split(QLatin1Char('.'));
+    const QString first = segments.takeFirst();
+    if (segments.isEmpty())
+    {
+        valueTree.remove(first);
+        return;
+    }
+    if (valueTree.contains(first))
+    {
+        QJsonValue child = valueTree.value(first);
+        if (child.isObject() && !child.isNull())
+        {
+            QJsonObject childObj = child.toObject();
+            removeFromValueTree(childObj, segments.join(QLatin1Char('.')));
+            if (childObj.isEmpty())
+                valueTree.remove(first);
+            else
+                valueTree.insert(first, childObj);
+        }
+    }
+}
+
+// 对位基准 configuration.ts:321-339 getConfigurationValue：按点号路径读取，未命中返回 defaultValue。
+inline QJsonValue getConfigurationValue(const QJsonObject &config, const QString &settingPath,
+                                        const QJsonValue &defaultValue = QJsonValue(QJsonValue::Undefined))
+{
+    QJsonValue current(config);
+    for (const QString &component : settingPath.split(QLatin1Char('.')))
+    {
+        if (!current.isObject() || current.isNull())
+            return defaultValue;
+        current = current.toObject().value(component);
+    }
+    return current.isUndefined() ? defaultValue : current;
+}
+
+// 对位基准 configuration.ts:341 merge：递归合并 add 到 base，overwrite 控制同名非对象键覆盖，跳过 __proto__。
+// 承载差异登记：基准 types.isObject([]) 为真（数组当作可递归合并对象），Qt QJsonArray 的
+// isObject() 为 false，本仓对数组键走 overwrite 覆盖而非递归合并。配置 schema 的默认值/属性
+// 树不出现同名数组键需深度合并的场景，属 C++/Qt 类型差异，登记在案。
+inline void merge(QJsonObject &base, const QJsonObject &add, bool overwrite)
+{
+    for (auto it = add.constBegin(); it != add.constEnd(); ++it)
+    {
+        const QString &key = it.key();
+        if (key == QLatin1String("__proto__"))
+            continue;
+        if (base.contains(key))
+        {
+            QJsonValue baseValue = base.value(key);
+            QJsonValue addValue = it.value();
+            if (baseValue.isObject() && addValue.isObject() && !baseValue.isNull() && !addValue.isNull())
+            {
+                QJsonObject merged = baseValue.toObject();
+                merge(merged, addValue.toObject(), overwrite);
+                base.insert(key, merged);
+            }
+            else if (overwrite)
+            {
+                base.insert(key, addValue);
+            }
+        }
+        else
+        {
+            base.insert(key, it.value());
+        }
+    }
+}
 
 // 对位基准 configuration.ts:153-210 IConfigurationService。
 class IConfigurationService

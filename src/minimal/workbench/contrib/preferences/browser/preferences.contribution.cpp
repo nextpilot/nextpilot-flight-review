@@ -80,7 +80,7 @@ IExtensionContributions settingsContributes()
         IConfigurationPropertySchema schema;
         schema.key = QStringLiteral("files.associations");
         schema.type = QStringLiteral("object");
-        schema.scope = QStringLiteral("resource");
+        schema.scope = configuration::parseScope(QStringLiteral("resource"));
         schema.description = QStringLiteral("把文件 glob 模式关联到语言（例如 \"*.py\": \"python\"）。"
                                             "含路径分隔符的模式匹配完整路径，否则只匹配文件名。");
         IConfigurationNode node;
@@ -106,7 +106,7 @@ IExtensionContributions settingsContributes()
         autoSave.defaultValue = QStringLiteral("off");
         autoSave.enumValues = {QStringLiteral("off"), QStringLiteral("afterDelay"), QStringLiteral("onFocusChange"),
                                QStringLiteral("onWindowChange")};
-        autoSave.scope = QStringLiteral("resource");
+        autoSave.scope = configuration::parseScope(QStringLiteral("resource"));
         autoSave.description = QStringLiteral("控制有未保存更改的编辑器如何自动保存。");
         node.properties.append(autoSave);
 
@@ -114,7 +114,7 @@ IExtensionContributions settingsContributes()
         delay.key = QStringLiteral("files.autoSaveDelay");
         delay.type = QStringLiteral("number");
         delay.defaultValue = 1000;
-        delay.scope = QStringLiteral("resource");
+        delay.scope = configuration::parseScope(QStringLiteral("resource"));
         delay.description = QStringLiteral("自动保存前的延迟（毫秒），仅在 files.autoSave 为 afterDelay 时生效。");
         node.properties.append(delay);
 
@@ -134,7 +134,7 @@ IExtensionContributions settingsContributes()
         enabled.key = QStringLiteral("editor.minimap.enabled");
         enabled.type = QStringLiteral("boolean");
         enabled.defaultValue = true;
-        enabled.scope = QStringLiteral("window");
+        enabled.scope = configuration::parseScope(QStringLiteral("window"));
         enabled.description = QStringLiteral("控制是否渲染编辑器右侧的小地图。");
         node.properties.append(enabled);
 
@@ -142,7 +142,7 @@ IExtensionContributions settingsContributes()
         renderChars.key = QStringLiteral("editor.minimap.renderCharacters");
         renderChars.type = QStringLiteral("boolean");
         renderChars.defaultValue = true;
-        renderChars.scope = QStringLiteral("window");
+        renderChars.scope = configuration::parseScope(QStringLiteral("window"));
         renderChars.description = QStringLiteral("在小地图中渲染实际文字，而非纯色块。");
         node.properties.append(renderChars);
 
@@ -150,7 +150,7 @@ IExtensionContributions settingsContributes()
         slider.key = QStringLiteral("editor.minimap.showSlider");
         slider.type = QStringLiteral("string");
         slider.defaultValue = QStringLiteral("mouseover");
-        slider.scope = QStringLiteral("window");
+        slider.scope = configuration::parseScope(QStringLiteral("window"));
         slider.enumValues = {QStringLiteral("always"), QStringLiteral("mouseover")};
         slider.description = QStringLiteral("控制小地图视口框的显示时机。");
         node.properties.append(slider);
@@ -160,7 +160,7 @@ IExtensionContributions settingsContributes()
         size.key = QStringLiteral("editor.minimap.size");
         size.type = QStringLiteral("string");
         size.defaultValue = QStringLiteral("proportional");
-        size.scope = QStringLiteral("window");
+        size.scope = configuration::parseScope(QStringLiteral("window"));
         size.enumValues = {QStringLiteral("proportional"), QStringLiteral("fill"), QStringLiteral("fit")};
         size.description = QStringLiteral("小地图的缩放方式：proportional 固定行高、fill 填满、fit 适配。");
         node.properties.append(size);
@@ -169,7 +169,7 @@ IExtensionContributions settingsContributes()
         maxColumn.key = QStringLiteral("editor.minimap.maxColumn");
         maxColumn.type = QStringLiteral("number");
         maxColumn.defaultValue = 120;
-        maxColumn.scope = QStringLiteral("window");
+        maxColumn.scope = configuration::parseScope(QStringLiteral("window"));
         maxColumn.description = QStringLiteral("限制小地图每行渲染的列数（默认 120）。");
         node.properties.append(maxColumn);
 
@@ -179,7 +179,7 @@ IExtensionContributions settingsContributes()
         lineNumbers.key = QStringLiteral("editor.lineNumbers");
         lineNumbers.type = QStringLiteral("string");
         lineNumbers.defaultValue = QStringLiteral("on");
-        lineNumbers.scope = QStringLiteral("window");
+        lineNumbers.scope = configuration::parseScope(QStringLiteral("window"));
         lineNumbers.enumValues = {QStringLiteral("off"), QStringLiteral("on"), QStringLiteral("relative"),
                                   QStringLiteral("interval")};
         lineNumbers.description =
@@ -191,7 +191,7 @@ IExtensionContributions settingsContributes()
         codeLens.key = QStringLiteral("editor.codeLens");
         codeLens.type = QStringLiteral("boolean");
         codeLens.defaultValue = true;
-        codeLens.scope = QStringLiteral("window");
+        codeLens.scope = configuration::parseScope(QStringLiteral("window"));
         codeLens.description = QStringLiteral("控制是否在编辑器中显示代码透镜（Code Lens）。");
         node.properties.append(codeLens);
 
@@ -202,7 +202,7 @@ IExtensionContributions settingsContributes()
         tipsEnabled.key = QStringLiteral("workbench.tips.enabled");
         tipsEnabled.type = QStringLiteral("boolean");
         tipsEnabled.defaultValue = true;
-        tipsEnabled.scope = QStringLiteral("window");
+        tipsEnabled.scope = configuration::parseScope(QStringLiteral("window"));
         tipsEnabled.description = QStringLiteral("启用时，没有打开编辑器时会在空组上显示水印快捷键提示。");
         node.properties.append(tipsEnabled);
 
@@ -214,7 +214,7 @@ IExtensionContributions settingsContributes()
         dblClickTab.key = QStringLiteral("workbench.editor.doubleClickTabToToggleEditorGroupSizes");
         dblClickTab.type = QStringLiteral("string");
         dblClickTab.defaultValue = QStringLiteral("expand");
-        dblClickTab.scope = QStringLiteral("window");
+        dblClickTab.scope = configuration::parseScope(QStringLiteral("window"));
         dblClickTab.enumValues = {QStringLiteral("maximize"), QStringLiteral("expand"), QStringLiteral("off")};
         dblClickTab.description = QStringLiteral(
             "双击已固定的编辑器页签时：maximize 最大化编辑器组、expand 扩展组、off 不动作；双击未固定页签始终固定它。");
@@ -225,7 +225,7 @@ IExtensionContributions settingsContributes()
         bracketColor.key = QStringLiteral("editor.bracketPairColorization.enabled");
         bracketColor.type = QStringLiteral("boolean");
         bracketColor.defaultValue = true;
-        bracketColor.scope = QStringLiteral("window");
+        bracketColor.scope = configuration::parseScope(QStringLiteral("window"));
         bracketColor.description = QStringLiteral("控制是否按嵌套层级为成对的括号着色。");
         node.properties.append(bracketColor);
 
@@ -233,7 +233,7 @@ IExtensionContributions settingsContributes()
         bracketIndependent.key = QStringLiteral("editor.bracketPairColorization.independentColorPoolPerBracketType");
         bracketIndependent.type = QStringLiteral("boolean");
         bracketIndependent.defaultValue = false;
-        bracketIndependent.scope = QStringLiteral("window");
+        bracketIndependent.scope = configuration::parseScope(QStringLiteral("window"));
         bracketIndependent.description = QStringLiteral("控制是否为每种括号类型使用独立的颜色池。");
         node.properties.append(bracketIndependent);
 
@@ -242,7 +242,7 @@ IExtensionContributions settingsContributes()
         stickyEnabled.key = QStringLiteral("editor.stickyScroll.enabled");
         stickyEnabled.type = QStringLiteral("boolean");
         stickyEnabled.defaultValue = true;
-        stickyEnabled.scope = QStringLiteral("window");
+        stickyEnabled.scope = configuration::parseScope(QStringLiteral("window"));
         stickyEnabled.description = QStringLiteral("控制是否在编辑器顶部固定显示当前折叠作用域。");
         node.properties.append(stickyEnabled);
 
@@ -250,7 +250,7 @@ IExtensionContributions settingsContributes()
         stickyMax.key = QStringLiteral("editor.stickyScroll.maxLineCount");
         stickyMax.type = QStringLiteral("number");
         stickyMax.defaultValue = 5;
-        stickyMax.scope = QStringLiteral("window");
+        stickyMax.scope = configuration::parseScope(QStringLiteral("window"));
         stickyMax.description = QStringLiteral("限制顶部固定的折叠作用域行数（1-20）。");
         node.properties.append(stickyMax);
 
@@ -262,7 +262,7 @@ IExtensionContributions settingsContributes()
         stickyModel.type = QStringLiteral("string");
         stickyModel.defaultValue = QStringLiteral("outlineModel");
         stickyModel.enumValues = {QStringLiteral("outlineModel"), QStringLiteral("foldingProviderModel")};
-        stickyModel.scope = QStringLiteral("window");
+        stickyModel.scope = configuration::parseScope(QStringLiteral("window"));
         stickyModel.description = QStringLiteral(
             "控制 sticky scroll 的作用域来源：outlineModel（文档符号，默认）或 foldingProviderModel（折叠层级）。");
         node.properties.append(stickyModel);
@@ -272,7 +272,7 @@ IExtensionContributions settingsContributes()
         breadcrumbsEnabled.key = QStringLiteral("breadcrumbs.enabled");
         breadcrumbsEnabled.type = QStringLiteral("boolean");
         breadcrumbsEnabled.defaultValue = true;
-        breadcrumbsEnabled.scope = QStringLiteral("window");
+        breadcrumbsEnabled.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbsEnabled.description = QStringLiteral("控制是否在编辑器顶部显示文件/符号面包屑。");
         node.properties.append(breadcrumbsEnabled);
 
@@ -280,7 +280,7 @@ IExtensionContributions settingsContributes()
         breadcrumbSort.key = QStringLiteral("breadcrumbs.symbolSortOrder");
         breadcrumbSort.type = QStringLiteral("string");
         breadcrumbSort.defaultValue = QStringLiteral("position");
-        breadcrumbSort.scope = QStringLiteral("window");
+        breadcrumbSort.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbSort.enumValues = {QStringLiteral("position"), QStringLiteral("name"), QStringLiteral("type")};
         breadcrumbSort.description = QStringLiteral("控制面包屑符号段的排序方式。");
         node.properties.append(breadcrumbSort);
@@ -289,7 +289,7 @@ IExtensionContributions settingsContributes()
         breadcrumbFilePath.key = QStringLiteral("breadcrumbs.filePath");
         breadcrumbFilePath.type = QStringLiteral("string");
         breadcrumbFilePath.defaultValue = QStringLiteral("on");
-        breadcrumbFilePath.scope = QStringLiteral("window");
+        breadcrumbFilePath.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbFilePath.enumValues = {QStringLiteral("on"), QStringLiteral("off"), QStringLiteral("last")};
         breadcrumbFilePath.description = QStringLiteral("控制面包屑是否显示文件路径段。");
         node.properties.append(breadcrumbFilePath);
@@ -298,7 +298,7 @@ IExtensionContributions settingsContributes()
         breadcrumbSymbolPath.key = QStringLiteral("breadcrumbs.symbolPath");
         breadcrumbSymbolPath.type = QStringLiteral("string");
         breadcrumbSymbolPath.defaultValue = QStringLiteral("on");
-        breadcrumbSymbolPath.scope = QStringLiteral("window");
+        breadcrumbSymbolPath.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbSymbolPath.enumValues = {QStringLiteral("on"), QStringLiteral("off"), QStringLiteral("last")};
         breadcrumbSymbolPath.description = QStringLiteral("控制面包屑是否显示符号路径段。");
         node.properties.append(breadcrumbSymbolPath);
@@ -307,7 +307,7 @@ IExtensionContributions settingsContributes()
         breadcrumbIcons.key = QStringLiteral("breadcrumbs.icons");
         breadcrumbIcons.type = QStringLiteral("boolean");
         breadcrumbIcons.defaultValue = true;
-        breadcrumbIcons.scope = QStringLiteral("window");
+        breadcrumbIcons.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbIcons.description = QStringLiteral("控制面包屑各段是否渲染符号图标。");
         node.properties.append(breadcrumbIcons);
 
@@ -315,7 +315,7 @@ IExtensionContributions settingsContributes()
         breadcrumbQuickPick.key = QStringLiteral("breadcrumbs.useQuickPick");
         breadcrumbQuickPick.type = QStringLiteral("boolean");
         breadcrumbQuickPick.defaultValue = false;
-        breadcrumbQuickPick.scope = QStringLiteral("window");
+        breadcrumbQuickPick.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbQuickPick.description = QStringLiteral("点击面包屑段时改用快速选择面板而非树形选择器。");
         node.properties.append(breadcrumbQuickPick);
 
@@ -323,7 +323,7 @@ IExtensionContributions settingsContributes()
         breadcrumbSeparator.key = QStringLiteral("breadcrumbs.symbolPathSeparator");
         breadcrumbSeparator.type = QStringLiteral("string");
         breadcrumbSeparator.defaultValue = QStringLiteral("/");
-        breadcrumbSeparator.scope = QStringLiteral("window");
+        breadcrumbSeparator.scope = configuration::parseScope(QStringLiteral("window"));
         breadcrumbSeparator.description = QStringLiteral("复制面包屑符号路径时使用的分隔符。");
         node.properties.append(breadcrumbSeparator);
 
@@ -344,7 +344,7 @@ IExtensionContributions settingsContributes()
             schema.key = QStringLiteral("breadcrumbs.") + configName;
             schema.type = QStringLiteral("boolean");
             schema.defaultValue = true;
-            schema.scope = QStringLiteral("window");
+            schema.scope = configuration::parseScope(QStringLiteral("window"));
             schema.description = QStringLiteral("控制面包屑与符号选择面板是否显示该类别符号。");
             node.properties.append(schema);
         }
@@ -356,7 +356,7 @@ IExtensionContributions settingsContributes()
         showEditorType.type = QStringLiteral("boolean");
         // 默认值对位基准 breadcrumbs.ts:211（true）；本仓无多编辑器切换，行为仍固定不显示下拉。
         showEditorType.defaultValue = true;
-        showEditorType.scope = QStringLiteral("window");
+        showEditorType.scope = configuration::parseScope(QStringLiteral("window"));
         showEditorType.description = QStringLiteral("控制是否显示切换打开当前文件的编辑器类型的下拉。");
         node.properties.append(showEditorType);
 
@@ -364,7 +364,7 @@ IExtensionContributions settingsContributes()
         showInUntitled.key = QStringLiteral("breadcrumbs.showInUntitledFiles");
         showInUntitled.type = QStringLiteral("boolean");
         showInUntitled.defaultValue = false;
-        showInUntitled.scope = QStringLiteral("window");
+        showInUntitled.scope = configuration::parseScope(QStringLiteral("window"));
         showInUntitled.description = QStringLiteral("控制未保存文件是否显示面包屑。");
         node.properties.append(showInUntitled);
 
@@ -383,7 +383,7 @@ IExtensionContributions settingsContributes()
         tocBehavior.key = QStringLiteral("workbench.settings.settingsSearchTocBehavior");
         tocBehavior.type = QStringLiteral("string");
         tocBehavior.defaultValue = QStringLiteral("hide");
-        tocBehavior.scope = QStringLiteral("window");
+        tocBehavior.scope = configuration::parseScope(QStringLiteral("window"));
         tocBehavior.enumValues = {QStringLiteral("hide"), QStringLiteral("filter")};
         tocBehavior.enumDescriptions = {QStringLiteral("搜索时隐藏目录。"),
                                         QStringLiteral("搜索时只保留含命中设置的目录分类。")};

@@ -23,7 +23,8 @@ add_library(ps_contributions STATIC
 )
 target_include_directories(ps_contributions PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 # isKnownMenuPlace（menus extension point 的 place 白名单）由 ps_actions 提供；显式直链。
-target_link_libraries(ps_contributions PUBLIC ps_foundation ps_instantiation ps_actions Qt6::Core)
+# extensions.cpp 经 parseScope 解析 contributes.configuration.scope，声明在 ps_configuration。
+target_link_libraries(ps_contributions PUBLIC ps_foundation ps_instantiation ps_actions ps_configuration Qt6::Core)
 target_compile_features(ps_contributions PUBLIC cxx_std_17)
 
 # ps_views —— ViewsRegistry / ViewProviderRegistry / EditorResolverService / ViewContainerLocation，

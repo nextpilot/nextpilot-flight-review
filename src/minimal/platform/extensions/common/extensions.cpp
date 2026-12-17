@@ -729,7 +729,23 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                     prop.description = pobj.value(QStringLiteral("description")).toString();
                     prop.markdownDescription = pobj.value(QStringLiteral("markdownDescription")).toString();
                     prop.order = readInt(pobj, QStringLiteral("order"));
-                    prop.editPresentation = pobj.value(QStringLiteral("editPresentation")).toString();
+                    // editPresentation：基准 EditPresentationTypes 值域 multilineText/singlelineText
+                    //（configurationRegistry.ts:282），枚举承载，值域外拒该条。
+                    const QString editPresentation = pobj.value(QStringLiteral("editPresentation")).toString();
+                    if (editPresentation.isEmpty())
+                    {
+                        // 未声明 → 基准 undefined（optional 空）。
+                    }
+                    else if (editPresentation == QLatin1String("multilineText"))
+                        prop.editPresentation = EditPresentationTypes::Multiline;
+                    else if (editPresentation == QLatin1String("singlelineText"))
+                        prop.editPresentation = EditPresentationTypes::Singleline;
+                    else
+                    {
+                        addIssue(result, propPath + QStringLiteral(".editPresentation"),
+                                 QStringLiteral("editPresentation 不在 multilineText/singlelineText 值域内，拒该条"));
+                        continue;
+                    }
                     prop.category = pobj.value(QStringLiteral("category")).toString();
                     // scope：VSCode ConfigurationScope 7 值域（缺省 window），非法值拒该条。
                     // 对位基准 configurationRegistry.ts:193/1235 全 7 值；用 parseScope 统一
@@ -743,7 +759,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                                                                 QStringLiteral("language-overridable"),
                                                                 QStringLiteral("machine-overridable")};
                     if (scope.isEmpty())
-                        prop.scope = QStringLiteral("window");
+                        prop.scope = configuration::ConfigurationScope::Window;
                     else if (!allowedScopes.contains(scope))
                     {
                         addIssue(result, propPath + QStringLiteral(".scope"),
@@ -753,7 +769,7 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                         continue;
                     }
                     else
-                        prop.scope = scope;
+                        prop.scope = configuration::parseScope(scope);
                     // enum / enumDescriptions：给了就必须是数组（类型不符 → 拒该条）。
                     if (pobj.contains(QStringLiteral("enum")))
                     {
