@@ -36,6 +36,9 @@ add_library(ps_workbench_theme OBJECT
     ../common/theme.h
     ../services/themes/common/themeExtensionPoints.cpp
     ../services/themes/common/themeExtensionPoints.h
+    # 主题服务契约（IWorkbenchThemeService + 主题扩展点契约族），对位基准
+    # workbench/services/themes/common/workbenchThemeService.ts。
+    ../services/themes/common/workbenchThemeService.h
     # 文件类型图标资源下沉到 theme 层（P1-5 依赖倒置）：fileIconFor 在本库消费，
     # qrc 必须同库，headless 只链 theme 服务时资源才可用。
     media/filetypeIcons.qrc
@@ -152,6 +155,9 @@ add_library(ps_workbench_browser OBJECT
     # C10 骨架：search / debug 服务契约（后续 lua 编辑器对接，注释标明当前范围）。
     ../services/search/common/searchService.cpp
     ../services/search/common/searchService.h
+    # 查询/结果契约（SearchProviderType / QueryType / IPatternInfo / ISearchQuery / IFileMatch /
+    # ISearchComplete / ISearchResultProvider），对位基准 services/search/common/search.ts。
+    ../services/search/common/search.h
     ../contrib/debug/browser/debugService.cpp
     ../contrib/debug/browser/debugService.h
     ../services/editor/browser/editorService.cpp
@@ -164,6 +170,8 @@ add_library(ps_workbench_browser OBJECT
     # 经 notifyOpened 入栈，goBack/goForward 重开；与 editorService 同库避免跨库符号。
     ../services/history/browser/historyService.cpp
     ../services/history/browser/historyService.h
+    # GoFilter / GoScope 契约，对位基准 services/history/common/history.ts。
+    ../services/history/common/history.h
     # IWorkingCopyService / IWorkingCopyBackupService / Tracker 已下沉为独立服务库
     # ps_working_copy_service（见 services/workingCopy/CMakeLists.txt），本目标改为链接它：
     # ps_editor_scintilla 也需调用同一服务，服务归位后避免倒挂。
@@ -233,6 +241,9 @@ add_library(ps_workbench_browser OBJECT
     # --- 底部页签（dock.bottom，VS Code 语义）：输出 ---
     ../contrib/output/browser/outputView.cpp
     ../contrib/output/browser/outputView.h
+    # OutputService / OutputViewFilters 实现，对位基准 contrib/output/browser/outputServices.ts
+    # （契约 IOutputService 仍在 services/output/common/output.h）。
+    ../contrib/output/browser/outputServices.h
     # --- 问题面板（workbench.panel.markers，对位 markersView.ts / MarkersView）---
     ../contrib/markers/browser/markersView.cpp
     ../contrib/markers/browser/markersView.h

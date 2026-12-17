@@ -197,7 +197,7 @@ ISearchComplete SearchService::localFileSearch(const ISearchQuery &query) const
     const QStringList files = collectFiles(query, limit);
     for (const QString &path : files)
     {
-        ISearchResult result;
+        IFileMatch result;
         result.resource = path;
         result.previewText = path;
         complete.results.append(result);
@@ -256,7 +256,7 @@ ISearchComplete SearchService::localTextSearch(const ISearchQuery &query) const
             ++lineNo;
             if (!regex.match(line).hasMatch())
                 continue;
-            ISearchResult result;
+            IFileMatch result;
             result.resource = path;
             result.previewText = line;
             result.lineNumber = lineNo;

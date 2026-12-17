@@ -190,7 +190,7 @@ TEST_CASE("search: registerSearchResultProvider 登记与 IDisposable 撤销")
         ISearchComplete textSearch(const ISearchQuery &) override
         {
             ISearchComplete c;
-            ISearchResult r;
+            IFileMatch r;
             r.resource = QStringLiteral("custom://hit");
             c.results.append(r);
             return c;

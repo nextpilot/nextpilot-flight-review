@@ -2987,7 +2987,7 @@ quickinput::Picks Workbench::buildWorkspaceSymbolItems(const QString &query)
     searchQuery.folderQueries << root;
     searchQuery.maxResults = 300; // 符号需逐文件读盘+解析，上限比文件搜索更保守。
     const ISearchComplete complete = SearchService::instance().fileSearch(searchQuery);
-    for (const ISearchResult &result : complete.results)
+    for (const IFileMatch &result : complete.results)
     {
         const QString path = result.resource;
         QFile file(path);
@@ -3082,7 +3082,7 @@ quickinput::Picks Workbench::buildFileItems(const QString &query)
     searchQuery.folderQueries << root;
     searchQuery.maxResults = 500;
     const ISearchComplete complete = SearchService::instance().fileSearch(searchQuery);
-    for (const ISearchResult &result : complete.results)
+    for (const IFileMatch &result : complete.results)
     {
         const QString path = result.resource;
         const QString relative = result.previewText;
@@ -3119,7 +3119,7 @@ quickinput::Picks Workbench::buildTextSearchItems(const QString &query)
     searchQuery.contentPattern.isRegExp = false;
     searchQuery.maxResults = 200;
     const ISearchComplete complete = SearchService::instance().textSearch(searchQuery);
-    for (const ISearchResult &result : complete.results)
+    for (const IFileMatch &result : complete.results)
     {
         const QString path = result.resource;
         const QString preview = result.previewText.trimmed();
