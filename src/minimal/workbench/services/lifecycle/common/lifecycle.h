@@ -19,23 +19,9 @@ enum class LifecyclePhase
     Eventually = 4 // 启动收尾，可做低优先级工作
 };
 
-// 对位 VSCode `WorkbenchPhase`（contributions.ts:31-62）：贡献实例化时机。
-// 基准 `BlockStartup = LifecyclePhase.Starting` 等四值与 LifecyclePhase 一一对应，
-// 它是 registerWorkbenchContribution2 第三参的公开类型；本仓工作台按 LifecyclePhase
-// 驱动 instantiate，两者数值一致，注册面用 WorkbenchPhase 表达基准语义。
-enum class WorkbenchPhase
-{
-    BlockStartup = static_cast<int>(LifecyclePhase::Starting),
-    BlockRestore = static_cast<int>(LifecyclePhase::Ready),
-    AfterRestored = static_cast<int>(LifecyclePhase::Restored),
-    Eventually = static_cast<int>(LifecyclePhase::Eventually)
-};
-
-// WorkbenchPhase → LifecyclePhase：注册面按基准命名，实例化按 lifecycle 阶段驱动。
-constexpr LifecyclePhase toLifecyclePhase(WorkbenchPhase phase)
-{
-    return static_cast<LifecyclePhase>(static_cast<int>(phase));
-}
+// WorkbenchPhase / toLifecyclePhase 归位基准 contributions.ts（workbench/common/contributions.h）：
+// 基准把它们声明在 workbench contribution 注册面，lifecycle.ts 只认 LifecyclePhase。
+// 注册侧（contributions.h）include 本文件，故本文件不反向依赖 contributions.h。
 
 // 对位基准 ILifecycleService（lifecycle.ts:232）：关闭生命周期契约。
 // onWillShutdown：关闭前通知（本仓订阅者=workbench 落盘 saveState，对位基准 onWillShutdown

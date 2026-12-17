@@ -3,6 +3,7 @@
 #include "DatasetService.h"
 #include "DatasetTextModelProvider.h"
 #include "editor/common/services/resolverService.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 
 #include <QDebug>
 

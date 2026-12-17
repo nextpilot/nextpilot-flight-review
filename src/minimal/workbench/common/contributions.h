@@ -32,6 +32,24 @@
 
 namespace nextpilot::plotscope::workbench {
 
+// 对位 VSCode `WorkbenchPhase`（contributions.ts:31-62）：贡献实例化时机。
+// 基准 `BlockStartup = LifecyclePhase.Starting` 等四值与 LifecyclePhase 一一对应，
+// 它是 registerWorkbenchContribution2 第三参的公开类型；本仓工作台按 LifecyclePhase
+// 驱动 instantiate，两者数值一致，注册面用 WorkbenchPhase 表达基准语义。
+enum class WorkbenchPhase
+{
+    BlockStartup = static_cast<int>(LifecyclePhase::Starting),
+    BlockRestore = static_cast<int>(LifecyclePhase::Ready),
+    AfterRestored = static_cast<int>(LifecyclePhase::Restored),
+    Eventually = static_cast<int>(LifecyclePhase::Eventually)
+};
+
+// WorkbenchPhase → LifecyclePhase：注册面按基准命名，实例化按 lifecycle 阶段驱动。
+constexpr LifecyclePhase toLifecyclePhase(WorkbenchPhase phase)
+{
+    return static_cast<LifecyclePhase>(static_cast<int>(phase));
+}
+
 class IWorkbenchContribution
 {
 public:

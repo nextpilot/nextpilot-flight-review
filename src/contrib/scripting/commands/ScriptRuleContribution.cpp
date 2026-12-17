@@ -7,6 +7,7 @@
 #include "Transform.h"
 #include "platform/commands/common/commands.h"
 #include "platform/instantiation/common/instantiation.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 
 namespace nextpilot::plotscope::contrib::scripting {
 

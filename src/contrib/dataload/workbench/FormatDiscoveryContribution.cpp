@@ -4,6 +4,7 @@
 
 #include "platform/instantiation/common/instantiationService.h"
 #include "platform/extensions/common/extensions.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 #include "workbench/services/extensions/common/extensions.h"
 
 #include <QDebug>

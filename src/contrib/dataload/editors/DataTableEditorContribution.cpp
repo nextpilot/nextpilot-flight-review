@@ -2,6 +2,7 @@
 
 #include "DataTableEditorProvider.h"
 #include "platform/extensions/common/extensions.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 #include "workbench/services/editor/browser/editorResolverService.h"
 
 #include <QDebug>

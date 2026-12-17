@@ -1,6 +1,7 @@
 #include "workbench/contrib/markers/browser/markers.contribution.h"
 
 #include "platform/markers/common/markerService.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
 
 #include <QObject>

@@ -4,6 +4,7 @@
 #include "workbench/common/notifications.h"
 #include "workbench/services/notification/common/notificationService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 #include "platform/instantiation/common/instantiation.h"
 
 #include <climits>

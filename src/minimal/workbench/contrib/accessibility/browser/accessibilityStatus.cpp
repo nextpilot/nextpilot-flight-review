@@ -3,6 +3,7 @@
 #include "platform/accessibility/common/accessibility.h"
 #include "workbench/browser/parts/statusbar/statusbarPart.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
+#include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 #include "platform/instantiation/common/instantiation.h"
 
 #include <memory>
