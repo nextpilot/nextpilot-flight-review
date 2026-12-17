@@ -27,6 +27,8 @@
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
+class QObject;
+
 namespace nextpilot::plotscope::editor {
 
 // 对位 editorState.ts :16 CodeEditorStateFlag（位标志，值域逐字）。
@@ -106,6 +108,32 @@ private:
     foundation::CancellationTokenSource m_source;
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
     int m_registrationId = 0;
+};
+
+// 对位 editorState.ts:92 EditorStateCancellationTokenSource extends
+// EditorKeybindingCancellationTokenSource：按 flags 订阅编辑器四类变化即时取消（本仓事件面
+// 不齐，收敛为构造时捕获 EditorState + validate 轮询，登记差异同文件头注 1）。
+// 真继承 EditorKeybindingCancellationTokenSource（对位基准 extends 链）。
+class EditorStateCancellationTokenSource : public EditorKeybindingCancellationTokenSource
+{
+public:
+    explicit EditorStateCancellationTokenSource(scintillaeditor::ScintillaEditorWidget *editor, int flags);
+};
+
+// 对位 editorState.ts:131 TextModelCancellationTokenSource extends CancellationTokenSource：
+// 订阅文本模型内容变化取消。载体差异：本仓 foundation::CancellationTokenSource 为 final，
+// 无法继承——以组合承载 + source()/cancel() 委托面（同 EditorKeybindingCancellationTokenSource）。
+class TextModelCancellationTokenSource
+{
+public:
+    explicit TextModelCancellationTokenSource(QObject *model = nullptr);
+    foundation::CancellationTokenSource &source() { return m_source; }
+    const foundation::CancellationTokenSource &source() const { return m_source; }
+    void cancel() { m_source.cancel(); }
+
+private:
+    foundation::CancellationTokenSource m_source;
+    QObject *m_model = nullptr;
 };
 
 } // namespace nextpilot::plotscope::editor

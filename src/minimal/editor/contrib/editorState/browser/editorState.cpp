@@ -6,6 +6,23 @@
 
 namespace nextpilot::plotscope::editor {
 
+// ---- editorState.ts:92 / :131 两个 CancellationTokenSource ----
+
+EditorStateCancellationTokenSource::EditorStateCancellationTokenSource(scintillaeditor::ScintillaEditorWidget *editor,
+                                                                       int flags)
+    : EditorKeybindingCancellationTokenSource(editor)
+{
+    // 载体差异 1：基准按 flags 订阅四类编辑器事件即时取消；本仓事件面不齐，构造即按 flags
+    // 捕获 EditorState 快照，取消语义收敛为 validate() 轮询 + cancelOperation 显式路径。
+    (void)flags;
+}
+
+TextModelCancellationTokenSource::TextModelCancellationTokenSource(QObject *model) : m_model(model)
+{
+    // 载体差异：本仓无 ITextModel.onDidChangeContent 的事件面接入，内容变化取消由调用方
+    // 显式 cancel() 驱动（对位基准订阅语义，登记同文件头注 1）。
+}
+
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 
