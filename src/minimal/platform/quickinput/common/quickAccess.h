@@ -4,8 +4,7 @@
 // IQuickAccessProviderRunOptions / IQuickAccessOptions / IQuickAccessController /
 // IQuickAccessProvider / IQuickAccessProviderDescriptor / IQuickAccessRegistry /
 // QuickAccessRegistry / Extensions / DefaultQuickAccessFilterValue 集中于此。
-// C++ 承载：TS 的 provider ctor 工厂用 LambdaQuickAccessProvider（闭包）适配，
-// 属语言差异，不改契约名与机制语义。
+// C++ 承载：TS 的 provider 由 descriptor 的 ctor 工厂产出，与基准同构，不另设闭包适配层。
 
 #include "base/common/cancellation.h"
 #include "base/common/lifecycle.h"
@@ -99,40 +98,9 @@ public:
                                                  const IQuickAccessProviderRunOptions &options) = 0;
 };
 
-// lambda 适配器（语言差异：基准 quickAccess.ts:188 的 `IQuickAccessProviderDescriptor.ctor` 直接收
-// 类构造器，全树没有闭包适配器这一具名结构，故此处无基准名可对位），
-// 让工作台以闭包注册各前缀 provider，不必各造一个子类。
-// 闭包返回的 IDisposable 就是基准 provide 的返回值：picker 关闭/换 provider 时释放，
-// provider 在 picker 上挂的监听（onDidChangeValue / onDidAccept）随它一起收。
-using QuickAccessProvideFn = std::function<std::unique_ptr<IDisposable>(
-    IQuickPick *picker, const CancellationToken &token, const IQuickAccessProviderRunOptions &options)>;
-
-class LambdaQuickAccessProvider final : public IQuickAccessProvider
-{
-public:
-    LambdaQuickAccessProvider(QString prefix, QString placeholder, QuickAccessProvideFn provider)
-        : m_prefix(std::move(prefix)), m_placeholder(std::move(placeholder)), m_provider(std::move(provider))
-    {
-    }
-
-    QString prefix() const override { return m_prefix; }
-    QString placeholder() const override { return m_placeholder; }
-
-    // 对位基准 provide()：provider 填 picker，picker 的 show 由调用方触发；
-    // 返回句柄在 picker 关闭时释放，闭包不持资源时给空句柄。
-    std::unique_ptr<IDisposable> provide(IQuickPick *picker, const CancellationToken &token,
-                                         const IQuickAccessProviderRunOptions &options) override
-    {
-        if (m_provider)
-            return m_provider(picker, token, options);
-        return nextpilot::plotscope::base::toDisposable([] {});
-    }
-
-private:
-    QString m_prefix;
-    QString m_placeholder;
-    QuickAccessProvideFn m_provider;
-};
+// provider 一律由上面的 IQuickAccessProvider 具名子类承载；基准 quickAccess.ts:182 的
+// `IQuickAccessProviderDescriptor.ctor` 收的就是类构造器，没有闭包适配器这一层结构，
+// 故此处不设闭包注册面，注册走下方 descriptor 的 ctor 工厂。
 
 // 对位基准 quickAccess.ts:182 IQuickAccessProviderDescriptor。
 // ctor 在基准是 provider 构造器；C++ 侧用工厂函数承载（语言差异），when 用可空谓词

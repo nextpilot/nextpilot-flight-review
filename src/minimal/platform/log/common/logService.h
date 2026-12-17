@@ -3,7 +3,7 @@
 #include <QString>
 #include "base/common/uri.h"
 #include "platform/instantiation/common/instantiation.h"
-#include "platform/log/common/fileLog.h"
+#include "platform/log/common/log.h"
 #include "base/common/lifecycle.h"
 #include <QStringList>
 #include <QVector>
@@ -23,40 +23,6 @@
 // 铁律：**纯数据，不含 QWidget**（与 Workbench 同一约束）；实例归 Workbench，
 // 不做全局单例，测试之间互不污染。环形缓冲上限见 kMaxMessages。
 namespace nextpilot::plotscope::log {
-
-// 对位 VSCode `LogLevel`（vs/platform/log/common/log.ts:32）：数值越大越严重；
-// Off 关闭日志。用于日志门面的级别阈值判定（canLog，log.ts:60）。
-enum class LogLevel
-{
-    Off = 0,
-    Trace,
-    Debug,
-    Info,
-    Warning,
-    Error,
-};
-
-// 对位 VSCode `LoggerGroup`（vs/platform/log/common/log.ts:228）：logger 分组描述。
-// 基准为 type 别名，两个只读字段；id / name。
-struct LoggerGroup
-{
-    QString id;
-    QString name;
-};
-
-// 对位 VSCode `ILoggerResource`（vs/platform/log/common/log.ts:285）：已注册 logger
-// 的描述面。字段与基准逐名对位（resource / id 必填，其余可选）。
-struct ILoggerResource
-{
-    foundation::URI resource;
-    QString id;
-    std::optional<QString> name;
-    std::optional<LogLevel> logLevel;
-    std::optional<bool> hidden;
-    std::optional<QString> when;
-    std::optional<QString> extensionId;
-    std::optional<LoggerGroup> group;
-};
 
 // 级别字符串 ↔ 枚举：Message.level 沿用字符串（视图着色），门面方法按枚举记录。
 // 对位基准级别的规范名（trace/debug/info/warning/error）。

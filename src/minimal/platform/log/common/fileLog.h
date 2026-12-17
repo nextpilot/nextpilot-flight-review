@@ -1,18 +1,18 @@
 #pragma once
 
-// 对位 VSCode `vs/platform/log/common/log.ts:28 ILogger` 与 `fileLog.ts:16 FileLogger`。
+// 对位 VSCode `vs/platform/log/common/fileLog.ts:16 FileLogger`。
 //
 // 基准 `LogService`（logService.ts:10）是门面，内部持有一个 `ILogger` 并把 trace/debug/
 // info/warn/error/flush 全部转发给它；真正落盘的是 `FileLogger`（fileLog.ts）：消息先进
 // 内存 buffer，`flush()` 把 buffer 追加写入文件（ThrottledDelayer 只是节流，不改变语义）。
+// `ILogger` / `NullLogger` 的声明面在 log.h（基准同在 log.ts）。
 //
-// 本仓对应实现：ILogger 抽象（门面接缝）+ FileLogger（真实落盘）。C++ 承载差异：
-//   - 基准 ILogger extends IDisposable；本仓用虚析构 + 显式 flush()，不强制 Disposable
-//     （门面与 FileLogger 同生命周期，由 LogService 独占持有）。
+// 本仓对应实现：log.h 的 ILogger 抽象（门面接缝）+ FileLogger（真实落盘）。C++ 承载差异：
 //   - 基准 FileLogger 用 ThrottledDelayer(100ms) 延迟刷；本仓同步 flush（语言差异，结果一致）。
 //   - 基准 format 输出 `${timestamp} [${level}] ${message}\n`；本仓按同一格式落盘。
 
 #include "base/common/lifecycle.h"
+#include "platform/log/common/log.h"
 
 #include <QDateTime>
 #include <QHash>
@@ -21,19 +21,6 @@
 #include <memory>
 
 namespace nextpilot::plotscope::log {
-
-// 对位基准 log.ts:28 ILogger 的落盘接缝。门面只依赖此接口。
-class ILogger
-{
-public:
-    virtual ~ILogger() = default;
-
-    // 对位基准 ILogger.log(level, message)：写一条（级别 + 文本）到缓冲。
-    virtual void log(const QString &level, const QString &message) = 0;
-
-    // 对位基准 ILogger.flush()：把缓冲刷到持久化目标。可同步。
-    virtual void flush() = 0;
-};
 
 // 对位基准 fileLog.ts:13 FileLogger：把消息缓冲后追加写入一个文件，flush 真正落盘。
 class FileLogger final : public ILogger
@@ -53,14 +40,6 @@ public:
 private:
     QString m_filePath;
     QString m_buffer;
-};
-
-// 对位基准 NullLogger（log.ts:880）：空实现，用于不需要落盘的承载（如纯内存测试）。
-class NullLogger final : public ILogger
-{
-public:
-    void log(const QString &, const QString &) override {}
-    void flush() override {}
 };
 
 // 默认日志文件路径（对位 VSCode 把窗口日志写到 userData/logs）。C++ 承载：

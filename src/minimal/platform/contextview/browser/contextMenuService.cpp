@@ -64,7 +64,7 @@ AxisResult layoutAxis(int viewportSize, int viewSize, int anchorOffset, int anch
 
 // 菜单分组分隔线（对位基准 contextMenuService.ts 的 Separator.join 语义：
 // IMenuService 项在 group 边界处插入分隔）。承载为哨兵 id 的空 IAction，由
-// ContextViewWidget::render 画成水平线（ActionBar 不产生视图项）。
+// ContextViewHandler::render 画成水平线（ActionBar 不产生视图项）。
 constexpr const char *kSeparatorActionId = "menu.separator";
 base::IAction separatorAction()
 {
@@ -99,11 +99,11 @@ MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, 
     return result;
 }
 
-// ---- ContextViewWidget：对位基准 ContextView DOM 浮层（contextView.ts）----
+// ---- ContextViewHandler：对位基准 ContextView DOM 浮层（contextView.ts）----
 // 独立 QWidget（Qt::Popup 对位 DOM 浮层），内部用 ActionBar 渲染 delegate.getActions()
 // （对位基准 ActionBar widget 是菜单项的真正 renderer，不是 QMenu）。
 
-ContextViewWidget::ContextViewWidget(QWidget *parent) : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint)
+ContextViewHandler::ContextViewHandler(QWidget *parent) : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint)
 {
     setObjectName(QStringLiteral("contextView.widget"));
     // 对位基准 monaco-menu 菜单容器有实底背景与边框；本 widget 是 Popup|Frameless，
@@ -124,7 +124,7 @@ ContextViewWidget::ContextViewWidget(QWidget *parent) : QWidget(parent, Qt::Popu
     setAttribute(Qt::WA_DeleteOnClose, false); // 生命周期由 handler 持有
 }
 
-void ContextViewWidget::paintEvent(QPaintEvent *event)
+void ContextViewHandler::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
     QPainter painter(this);
@@ -135,9 +135,9 @@ void ContextViewWidget::paintEvent(QPaintEvent *event)
     painter.drawRect(rect().adjusted(0, 0, -1, -1));
 }
 
-ContextViewWidget::~ContextViewWidget() = default;
+ContextViewHandler::~ContextViewHandler() = default;
 
-void ContextViewWidget::render(const std::vector<base::IAction> &actions, AnchorAlignment alignment)
+void ContextViewHandler::render(const std::vector<base::IAction> &actions, AnchorAlignment alignment)
 {
     m_actions->clear();
     while (QLayoutItem *item = m_layout->takeAt(0))
@@ -199,7 +199,7 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
         {
             // 对位基准 MenuEntryActionViewItem：触发后本项选中、关闭整条菜单链。
             connect(qa, &QAction::triggered, this, [this]() {
-                ContextViewWidget *root = m_root ? m_root : this;
+                ContextViewHandler *root = m_root ? m_root : this;
                 root->m_cancelled = false; // 选中项（含子层项）= 非取消；对位 onHide(didCancel=false)
                 root->close();
             });
@@ -212,10 +212,10 @@ void ContextViewWidget::render(const std::vector<base::IAction> &actions, Anchor
 
 // 对位基准 DropdownMenuActionViewItem.show / SubmenuEntryActionViewItem：以按钮为锚点弹出
 // 子层 ContextView，渲染 SubmenuAction.actions；子层递归支持再下一层 submenu。
-void ContextViewWidget::showSubmenu(QToolButton *button, const std::vector<base::IAction> &children)
+void ContextViewHandler::showSubmenu(QToolButton *button, const std::vector<base::IAction> &children)
 {
     closeSubView();
-    auto *sub = new ContextViewWidget(this);
+    auto *sub = new ContextViewHandler(this);
     sub->setRoot(m_root ? m_root : this);
     sub->render(children, AnchorAlignment::LEFT);
     m_subView = sub;
@@ -225,7 +225,7 @@ void ContextViewWidget::showSubmenu(QToolButton *button, const std::vector<base:
     sub->showAt(QRect(topLeft, QSize(1, btnGeom.height())));
 }
 
-void ContextViewWidget::closeSubView()
+void ContextViewHandler::closeSubView()
 {
     if (m_subView)
     {
@@ -234,7 +234,7 @@ void ContextViewWidget::closeSubView()
     }
 }
 
-void ContextViewWidget::showAt(const QRect &anchor)
+void ContextViewHandler::showAt(const QRect &anchor)
 {
     // 对位基准 ContextView._reposition → layout2d：用锚点所在屏幕的可视区（对位基准
     // containerWindow），对 X/Y 双轴收敛；锚点贴屏幕右缘时翻到锚点另一侧，菜单完整落在
@@ -252,9 +252,9 @@ void ContextViewWidget::showAt(const QRect &anchor)
     setFocus();
 }
 
-int ContextViewWidget::actionCount() const { return m_actions ? m_actions->count() : 0; }
+int ContextViewHandler::actionCount() const { return m_actions ? m_actions->count() : 0; }
 
-bool ContextViewWidget::eventFilter(QObject *watched, QEvent *event)
+bool ContextViewHandler::eventFilter(QObject *watched, QEvent *event)
 {
     // blockMouse：菜单外鼠标按下关闭（对位基准 ContextMenuHandler 的全屏 block div）。
     if (event->type() == QEvent::MouseButtonPress)
@@ -266,7 +266,7 @@ bool ContextViewWidget::eventFilter(QObject *watched, QEvent *event)
     return QWidget::eventFilter(watched, event);
 }
 
-void ContextViewWidget::keyPressEvent(QKeyEvent *event)
+void ContextViewHandler::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Escape)
     {
@@ -276,7 +276,7 @@ void ContextViewWidget::keyPressEvent(QKeyEvent *event)
     QWidget::keyPressEvent(event);
 }
 
-void ContextViewWidget::closeEvent(QCloseEvent *event)
+void ContextViewHandler::closeEvent(QCloseEvent *event)
 {
     closeSubView(); // 级联关闭子层（对位基准 dispose 递归销毁子菜单 view item）
     QWidget::closeEvent(event);
@@ -296,7 +296,7 @@ bool ContextMenuHandler::showContextMenu(const IContextMenuDelegate &delegate)
         return false; // 对位基准：无动作直接返回 false
 
     hideContextMenu();
-    m_view = new ContextViewWidget();
+    m_view = new ContextViewHandler();
     m_view->render(actions, delegate.anchorAlignment());
 
     // blockMouse：对位基准把 block div 挂到 document，拦截全局 mousedown。
@@ -310,7 +310,7 @@ bool ContextMenuHandler::showContextMenu(const IContextMenuDelegate &delegate)
     // 事件回路：blockMouse/Esc/QAction 触发 → close → closed() → quit。
     // 对位基准 ContextView 的事件驱动 hide（C++ 承载 Promise→同步）。
     QEventLoop loop;
-    connect(m_view, &ContextViewWidget::closed, &loop, &QEventLoop::quit);
+    connect(m_view, &ContextViewHandler::closed, &loop, &QEventLoop::quit);
     loop.exec();
 
     const bool didCancel = m_view->wasCancelled();

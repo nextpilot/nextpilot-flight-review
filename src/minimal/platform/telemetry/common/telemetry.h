@@ -26,15 +26,6 @@ enum class TelemetryLevel
     All
 };
 
-// 本仓的事件信封：基准 telemetry.ts 只有 ITelemetryData（:11）而没有 name/properties/measurements
-// 这层具名结构，故此处无基准名可对位，属 C++ 侧承载；ITelemetryData 见下，逐字段对位基准。
-struct TelemetryEvent
-{
-    QString name;
-    QMap<QString, QString> properties;
-    QMap<QString, double> measurements;
-};
-
 // 对位基准 telemetry.ts:11 ITelemetryData。
 struct ITelemetryData
 {

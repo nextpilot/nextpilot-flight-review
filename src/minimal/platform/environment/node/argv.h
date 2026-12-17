@@ -1,7 +1,7 @@
 #pragma once
 
 // 对位 VSCode `src/vs/platform/environment/node/argv.ts`：CLI 选项声明表 + 解析 + help/version。
-// 结构体 / 函数 / 常量名逐字对齐基准；类型承载差异（TS 泛型/union → C++ 模板/enum）如实登记。
+// 结构体 / 函数 / 常量名逐字对齐基准；类型承载差异（TS 泛型/union → C++ 模板/variant）如实登记。
 // 解析内核委托 Qt QCommandLineParser（Qt 承载，语义对位基准 minimist），基准特有语义写薄适配层。
 
 #include "platform/environment/common/argv.h"
@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nextpilot::plotscope::environment::argv {
@@ -27,18 +28,12 @@ inline constexpr struct
     const char *m = "Model Context Protocol";
 } helpCategories;
 
-// 承载 argv.ts:42-45 的内联字面量联合 `'boolean' | 'string' | 'string[]'`（基准无独立类型名；
-// argv.ts:21 的 `OptionType` 是泛型形参，不是类型）。
-enum class OptionType
-{
-    Boolean,
-    String,
-    StringArray,
-};
-
+// 对位 argv.ts:21-31 `Option<OptionType>`：type 在基准是 `'boolean' | 'string' | 'string[]'`
+// 字面量联合（argv.ts:42-45），没有独立类型名；C++ 用 QString 直接承载字面量本身，
+// 取值沿用基准拼写。
 struct Option
 {
-    OptionType type = OptionType::Boolean;
+    QString type = QStringLiteral("boolean");
     std::optional<QString> alias;
     std::vector<QString> deprecates;
     std::vector<QString> args; // 帮助文案的 <arg> 占位（args: string | string[]）
@@ -58,14 +53,10 @@ struct Subcommand
     std::vector<std::pair<QString, Option>> options;
 };
 
-// 对位 argv.ts:40-46 OptionDescriptions<T>：C++ 用 flag -> 变体（Option | Subcommand）承载。
-struct OptionEntry
-{
-    bool isSubcommand = false;
-    Option option;
-    Subcommand subcommand;
-};
-using OptionDescriptions = std::vector<std::pair<QString, OptionEntry>>;
+// 对位 argv.ts:40-46 OptionDescriptions<T>：映射值是 `Option<...> | Subcommand<...>` 联合，
+// 基准靠判别字段 `type`（`'boolean' | 'string' | 'string[]' | 'subcommand'`）区分；
+// C++ 用 std::variant 承载，判别即变体下标，与基准判别字段等价。
+using OptionDescriptions = std::vector<std::pair<QString, std::variant<Option, Subcommand>>>;
 
 // 对位 argv.ts:48 NATIVE_CLI_COMMANDS（'tunnel' | 'serve-web' | 'agent'）
 inline constexpr const char *NATIVE_CLI_COMMANDS[] = {"tunnel", "serve-web", "agent"};

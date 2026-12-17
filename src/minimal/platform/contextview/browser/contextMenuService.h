@@ -1,8 +1,9 @@
 #pragma once
 
 // contextMenuService.h —— 对位 VSCode platform/contextview/browser/contextMenuService.ts
-// + contextMenuHandler.ts：服务持一个 ContextMenuHandler；handler 用 ContextView（独立 widget）
-// 承载 ActionBar（对位基准 ActionBar widget 渲染 IAction[]），blockMouse 拦截菜单外点击。
+// + contextMenuHandler.ts：服务持一个 ContextMenuHandler；handler 用 ContextViewHandler
+// （独立 widget，基准 contextViewService.ts:12 同名类）承载 ActionBar（对位基准 ActionBar widget
+// 渲染 IAction[]），blockMouse 拦截菜单外点击。
 // 服务注入 IMenuService + ContextKeyService，对 IContextMenuMenuDelegate 做 menuId→actions 变换
 // （对位基准 contextMenuService.ts:81 ContextMenuMenuDelegate.transform）。
 
@@ -27,15 +28,16 @@ class QToolButton;
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 ContextView（contextView.ts）：一个独立的 widget（Qt::Popup 对位 DOM 浮层），
-// 持 ActionBar 渲染 delegate.getActions()；对位基准 ActionBar 是菜单项的真正 renderer。
-class ContextViewWidget final : public QWidget
+// 对位基准 ContextViewHandler（contextViewService.ts:12）：基准持一个 ContextView 浮层并负责
+// 渲染/定位/显隐；C++ 侧同一个类承载该角色（Qt::Popup 对位 DOM 浮层），持 ActionBar 渲染
+// delegate.getActions()；对位基准 ActionBar 是菜单项的真正 renderer。
+class ContextViewHandler final : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit ContextViewWidget(QWidget *parent = nullptr);
-    ~ContextViewWidget() override;
+    explicit ContextViewHandler(QWidget *parent = nullptr);
+    ~ContextViewHandler() override;
 
     // 对位基准 ContextView.render(container)：用 delegate 的 actions 填 ActionBar。
     void render(const std::vector<base::IAction> &actions, AnchorAlignment alignment);
@@ -46,7 +48,7 @@ public:
 
     // 对位基准 SubmenuEntryActionViewItem（menuEntryActionViewItem.ts:392）：本视图作为
     // submenu 根时供子层回指，点子项后关闭整条链；子层由 render 递归创建。
-    void setRoot(ContextViewWidget *root) { m_root = root; }
+    void setRoot(ContextViewHandler *root) { m_root = root; }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override; // blockMouse：菜单外点击关闭
@@ -66,8 +68,8 @@ private:
     QVBoxLayout *m_layout = nullptr;
     AnchorAlignment m_alignment = AnchorAlignment::LEFT; // render() 传入，showAt() 定位用
     bool m_cancelled = true;
-    ContextViewWidget *m_root = nullptr;   // 根视图（自己为 nullptr 时即根）
-    QPointer<ContextViewWidget> m_subView; // 当前展开的子菜单（层层递归由子视图持有自己的）
+    ContextViewHandler *m_root = nullptr;   // 根视图（自己为 nullptr 时即根）
+    QPointer<ContextViewHandler> m_subView; // 当前展开的子菜单（层层递归由子视图持有自己的）
 };
 
 // 对位基准 ContextMenuHandler（contextMenuHandler.ts:26）：负责宿主/定位/渲染/blockMouse，
@@ -87,7 +89,7 @@ public:
     int actionCount() const { return m_view ? m_view->actionCount() : 0; }
 
 private:
-    ContextViewWidget *m_view = nullptr;
+    ContextViewHandler *m_view = nullptr;
 };
 
 // 对位基准 ContextMenuService（contextMenuService.ts:20）：持 handler，并对 menuId 形态

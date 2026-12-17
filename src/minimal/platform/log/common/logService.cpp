@@ -1,5 +1,7 @@
 #include "log/common/logService.h"
 
+#include "log/common/fileLog.h"
+
 #include <QDateTime>
 
 namespace nextpilot::plotscope::log {

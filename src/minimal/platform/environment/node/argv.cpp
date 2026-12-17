@@ -22,7 +22,7 @@ Option booleanOpt(std::optional<char> cat = std::nullopt, std::optional<QString>
                   bool global = false, std::vector<QString> args = {})
 {
     Option o;
-    o.type = OptionType::Boolean;
+    o.type = QStringLiteral("boolean");
     o.cat = cat;
     o.alias = std::move(alias);
     o.deprecates = std::move(deprecates);
@@ -37,7 +37,7 @@ Option stringOpt(std::optional<char> cat = std::nullopt, std::optional<QString> 
                  bool allowEmptyValue = false, bool global = false)
 {
     Option o;
-    o.type = OptionType::String;
+    o.type = QStringLiteral("string");
     o.cat = cat;
     o.alias = std::move(alias);
     o.args = std::move(args);
@@ -52,25 +52,27 @@ Option stringArrayOpt(std::optional<char> cat = std::nullopt, std::optional<QStr
                       bool allowEmptyValue = false, bool global = false)
 {
     Option o = stringOpt(cat, std::move(alias), std::move(args), std::move(description), allowEmptyValue, global);
-    o.type = OptionType::StringArray;
+    o.type = QStringLiteral("string[]");
     return o;
 }
 
-OptionEntry opt(Option o)
+// 判别字段访问：基准以 `entry.type === 'subcommand'` 区分联合成员，C++ 侧判别由 variant 下标
+// 承载，以下三个读法逐处对位该判别字段。
+bool isSubcommandEntry(const std::variant<Option, Subcommand> &entry)
 {
-    OptionEntry e;
-    e.isSubcommand = false;
-    e.option = std::move(o);
-    return e;
+    return std::holds_alternative<Subcommand>(entry);
 }
 
-OptionEntry sub(Subcommand s)
+const Option *asOption(const std::variant<Option, Subcommand> &entry) { return std::get_if<Option>(&entry); }
+
+const Subcommand *asSubcommand(const std::variant<Option, Subcommand> &entry)
 {
-    OptionEntry e;
-    e.isSubcommand = true;
-    e.subcommand = std::move(s);
-    return e;
+    return std::get_if<Subcommand>(&entry);
 }
+
+std::variant<Option, Subcommand> opt(Option o) { return o; }
+
+std::variant<Option, Subcommand> sub(Subcommand s) { return s; }
 
 } // namespace
 
@@ -400,8 +402,9 @@ bool isBooleanOption(const OptionDescriptions &desc, const QString &name)
 {
     for (const auto &[key, entry] : desc)
     {
-        if (!entry.isSubcommand && key == name)
-            return entry.option.type == OptionType::Boolean;
+        const Option *o = asOption(entry);
+        if (o && key == name)
+            return o->type == QStringLiteral("boolean");
     }
     return false;
 }
@@ -411,12 +414,13 @@ const Option *findOption(const OptionDescriptions &desc, const QString &name)
 {
     for (const auto &[key, entry] : desc)
     {
-        if (entry.isSubcommand)
+        const Option *o = asOption(entry);
+        if (!o)
             continue;
         if (key == name)
-            return &entry.option;
-        if (entry.option.alias && *entry.option.alias == name)
-            return &entry.option;
+            return o;
+        if (o->alias && *o->alias == name)
+            return o;
     }
     return nullptr;
 }
@@ -426,11 +430,12 @@ std::optional<QString> canonicalName(const OptionDescriptions &desc, const QStri
 {
     for (const auto &[key, entry] : desc)
     {
-        if (entry.isSubcommand)
+        const Option *o = asOption(entry);
+        if (!o)
             continue;
         if (key == name)
             return key;
-        if (entry.option.alias && *entry.option.alias == name)
+        if (o->alias && *o->alias == name)
             return key;
     }
     return std::nullopt;
@@ -442,9 +447,10 @@ QHash<QString, QString> buildDeprecates(const OptionDescriptions &desc)
     QHash<QString, QString> m;
     for (const auto &[key, entry] : desc)
     {
-        if (entry.isSubcommand)
+        const Option *o = asOption(entry);
+        if (!o)
             continue;
-        for (const QString &old : entry.option.deprecates)
+        for (const QString &old : o->deprecates)
             m.insert(old, key);
     }
     return m;
@@ -466,13 +472,13 @@ std::optional<QString> detectSubcommand(const QStringList &args, const OptionDes
             {
                 const QString prevName = prev.startsWith(QStringLiteral("--")) ? prev.mid(2) : prev.mid(1);
                 const Option *po = findOption(desc, prevName);
-                if (po && po->type != OptionType::Boolean)
+                if (po && po->type != QStringLiteral("boolean"))
                     continue;
             }
         }
         for (const auto &[key, entry] : desc)
         {
-            if (entry.isSubcommand && key == a)
+            if (isSubcommandEntry(entry) && key == a)
                 return key;
         }
     }
@@ -509,26 +515,27 @@ ParsedValues parseWithQt(const QStringList &args, const OptionDescriptions &desc
     QHash<QString, QString> aliasToCanonical;
     for (const auto &[key, entry] : desc)
     {
-        if (entry.isSubcommand)
+        const Option *o = asOption(entry);
+        if (!o)
             continue;
         QStringList names{key};
         // 基准 argv.ts:235 的 no-sandbox alias 是 sandbox，与独立 sandbox 选项重名；
         // Qt 不接受重复选项名。本仓 no-sandbox 的 --no- 语义由适配层处理，
         // 故这里跳过该 alias 注册（如实登记：alias 元数据仍在 OPTIONS 表里逐字保留）。
         const bool skipAlias = (key == QStringLiteral("no-sandbox"));
-        if (entry.option.alias && !skipAlias)
-            names.append(*entry.option.alias);
-        for (const QString &d : entry.option.deprecates)
+        if (o->alias && !skipAlias)
+            names.append(*o->alias);
+        for (const QString &d : o->deprecates)
         {
             names.append(d);
             aliasToCanonical.insert(d, key);
         }
-        if (entry.option.alias && !skipAlias)
-            aliasToCanonical.insert(*entry.option.alias, key);
+        if (o->alias && !skipAlias)
+            aliasToCanonical.insert(*o->alias, key);
 
         QCommandLineOption qopt(names);
-        if (entry.option.type != OptionType::Boolean)
-            qopt.setValueName(entry.option.args.empty() ? key : entry.option.args.front());
+        if (o->type != QStringLiteral("boolean"))
+            qopt.setValueName(o->args.empty() ? key : o->args.front());
         parser.addOption(qopt);
     }
 
@@ -554,38 +561,38 @@ ParsedValues parseWithQt(const QStringList &args, const OptionDescriptions &desc
     // 回填已声明选项（阶段5：归一/校验）
     for (const auto &[key, entry] : desc)
     {
-        if (entry.isSubcommand)
+        const Option *o = asOption(entry);
+        if (!o)
             continue;
-        const Option &o = entry.option;
         const bool isSet = parser.isSet(key);
         if (!isSet)
         {
             // 检查别名/废弃名是否被设置（QCommandLineParser isSet 对别名任一都返回 true，
             // 但值要用 value(key)；这里统一走 key 即可，废弃名迁移交 reporter 上报）
-            for (const QString &d : o.deprecates)
+            for (const QString &d : o->deprecates)
             {
                 if (parser.isSet(d))
                     reporter.onDeprecatedOption(
-                        d, o.deprecationMessage.value_or(QStringLiteral("Use %1 instead.").arg(key)));
+                        d, o->deprecationMessage.value_or(QStringLiteral("Use %1 instead.").arg(key)));
             }
             continue;
         }
-        if (o.type == OptionType::Boolean)
+        if (o->type == QStringLiteral("boolean"))
         {
             result.values.insert(key, QVariant(true));
         }
-        else if (o.type == OptionType::String)
+        else if (o->type == QStringLiteral("string"))
         {
             const QString v = parser.value(key);
-            if (v.isEmpty() && !o.allowEmptyValue)
+            if (v.isEmpty() && !o->allowEmptyValue)
                 reporter.onEmptyValue(key);
             else
                 result.values.insert(key, QVariant(v));
         }
-        else // StringArray
+        else // string[]
         {
             QStringList vals = parser.values(key);
-            if (!o.allowEmptyValue)
+            if (!o->allowEmptyValue)
             {
                 QStringList sanitized;
                 for (const QString &v : vals)
@@ -941,20 +948,21 @@ QString buildHelpMessage(const QString &productName, const QString &executableNa
     std::vector<std::pair<QString, QString>> subcommands;
     for (const auto &[key, entry] : descriptions)
     {
-        if (entry.isSubcommand)
+        if (const Subcommand *subcommand = asSubcommand(entry))
         {
-            if (entry.subcommand.description)
-                subcommands.emplace_back(key, *entry.subcommand.description);
+            if (subcommand->description)
+                subcommands.emplace_back(key, *subcommand->description);
             continue;
         }
-        if (!entry.option.description || !entry.option.cat.has_value())
+        const Option *option = asOption(entry);
+        if (!option || !option->description || !option->cat.has_value())
             continue;
-        const char catKey = *entry.option.cat;
+        const char catKey = *option->cat;
         for (auto &cat : categories)
         {
             if (cat.key == catKey)
             {
-                cat.entries.emplace_back(key, entry.option);
+                cat.entries.emplace_back(key, *option);
                 break;
             }
         }
