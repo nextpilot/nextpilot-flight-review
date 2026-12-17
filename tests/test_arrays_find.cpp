@@ -130,8 +130,8 @@ TEST_CASE("arraysFind 极值与映射")
     OK(!findFirstMax(empty, byLength).has_value(), "空数组无最大值");
     OK(findMaxIdx(empty, byLength) == -1, "空数组 findMaxIdx 返回 -1");
 
-    OK(*findFirstMax(words, byLength) == "dddd", "findFirstMax 返回首个最长者 dddd");
-    OK(*findLastMax(words, byLength) == "eeee", "findLastMax 返回最后一个最长者 eeee");
+    OK(findFirstMax(words, byLength).value_or("") == "dddd", "findFirstMax 返回首个最长者 dddd");
+    OK(findLastMax(words, byLength).value_or("") == "eeee", "findLastMax 返回最后一个最长者 eeee");
     OK(*findFirstMin(words, byLength) == "a", "findFirstMin 返回首个最短者 a");
     OK(findMaxIdx(words, byLength) == 2, "findMaxIdx 指向首个 dddd");
 

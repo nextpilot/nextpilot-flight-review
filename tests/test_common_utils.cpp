@@ -1983,7 +1983,7 @@ TEST_CASE("extpath：斜杠 / 根 / 合法名 / 行列解析")
     CHECK(isValidBasename(QStringLiteral("con"), false)); // posix 下无保留名约束
 
     CHECK(hasDriveLetter(QStringLiteral("C:\\x"), true));
-    CHECK(getDriveLetter(QStringLiteral("C:\\x"), true).value() == QStringLiteral("C"));
+    CHECK(getDriveLetter(QStringLiteral("C:\\x"), true).value_or(QString()) == QStringLiteral("C"));
     CHECK_FALSE(getDriveLetter(QStringLiteral("/x"), true).has_value());
 
     const auto gotoArg = parseLineAndColumnAware(QStringLiteral("C:\\a.txt:12:3"));
