@@ -136,7 +136,7 @@ TEST_CASE("argv: buildVersionMessage 三行（version/commit/arch）")
 TEST_CASE("argv: formatUsage / wrapText / indent 逐字对位基准算法")
 {
     Option o;
-    o.type = OptionType::String;
+    o.type = QStringLiteral("string");
     o.alias = QStringLiteral("m");
     o.args = {QStringLiteral("mode")};
     o.description = QStringLiteral("the mode");

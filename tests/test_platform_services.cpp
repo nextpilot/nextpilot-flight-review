@@ -18,6 +18,7 @@
 #include "workbench/services/dialogs/common/dialogService.h"
 #include "platform/telemetry/common/telemetry.h"
 #include "platform/telemetry/common/telemetryUtils.h"
+#include "platform/log/common/fileLog.h"
 #include "platform/log/common/logService.h"
 
 #include <QCoreApplication>

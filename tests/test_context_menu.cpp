@@ -111,7 +111,7 @@ TEST_CASE("contextMenu.rendersItems: getActions 两项 → ContextView 两项，
 
     // 对位基准 ContextMenuHandler.render：ActionBar 渲染 delegate.getActions() 为视图项。
     const auto actions = delegate.getActions();
-    ContextViewWidget view;
+    ContextViewHandler view;
     view.render(actions, AnchorAlignment::LEFT);
     CHECK(view.actionCount() == 2);
 
@@ -346,11 +346,11 @@ TEST_CASE("contextMenu.submenuRenders: submenu 渲染为可展开项（对位 me
     REQUIRE(static_cast<bool>(sub.actions));
     CHECK(sub.actions->size() == 1);
 
-    // ContextViewWidget 渲染 submenu 项：actionCount 仍是项数（submenu 自身算 1 项）。
+    // ContextViewHandler 渲染 submenu 项：actionCount 仍是项数（submenu 自身算 1 项）。
     std::vector<base::IAction> actions;
     actions.push_back(sub);
     actions.push_back(leaf);
-    ContextViewWidget view;
+    ContextViewHandler view;
     view.render(actions, AnchorAlignment::LEFT);
     CHECK(view.actionCount() == 2);
 }
@@ -471,7 +471,7 @@ TEST_CASE("contextMenu.showAtIntegrates: showAt 贴右缘锚点→菜单实际 g
     item.label = QStringLiteral("集成项");
     actions.push_back(item);
 
-    ContextViewWidget view;
+    ContextViewHandler view;
     view.render(actions, AnchorAlignment::LEFT);
     // 锚点贴屏幕右缘（即便 offscreen 也有 primaryScreen 几何），菜单必然向右放不下。
     const QRect anchor(avail.right() - 2, avail.top() + 40, 1, 22);

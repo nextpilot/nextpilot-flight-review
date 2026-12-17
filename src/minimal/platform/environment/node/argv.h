@@ -6,6 +6,7 @@
 
 #include "platform/environment/common/argv.h"
 
+#include <QString>
 #include <QTextStream>
 
 #include <functional>
