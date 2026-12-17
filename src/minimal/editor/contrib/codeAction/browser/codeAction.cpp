@@ -1,5 +1,8 @@
 #include "editor/contrib/codeAction/browser/codeAction.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "editor/browser/editorExtensions.h"
 
 #include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
@@ -20,6 +23,69 @@ OutlineTarget targetOf(ScintillaEditorWidget *editor)
 }
 
 } // namespace
+
+// ---- codeAction.ts:42 ManagedCodeActionSet ----
+
+ManagedCodeActionSet::ManagedCodeActionSet(QList<CodeActionItem> actions, QList<languagests::Command> documentation)
+    : m_allActions(std::move(actions)), m_documentation(std::move(documentation))
+{
+    // 基准 :69：validActions = allActions.filter(!action.disabled)。
+    for (const CodeActionItem &item : m_allActions)
+    {
+        if (item.action.disabled.isEmpty())
+            m_validActions.append(item);
+    }
+}
+
+bool ManagedCodeActionSet::hasAutoFix() const
+{
+    // 基准 :72-75：QuickFix.contains(kind) && isPreferred。
+    const CodeActionKind quickFix = CodeActionKind::QuickFix();
+    for (const CodeActionItem &item : m_validActions)
+    {
+        if (item.action.isPreferred && quickFix.contains(item.action.kind))
+            return true;
+    }
+    return false;
+}
+
+bool ManagedCodeActionSet::hasAIFix() const
+{
+    // 基准 :76-78：validActions.some(isAI)。
+    for (const CodeActionItem &item : m_validActions)
+    {
+        if (item.action.isAI)
+            return true;
+    }
+    return false;
+}
+
+bool ManagedCodeActionSet::allAIFixes() const
+{
+    // 基准 :79-81：validActions.every(isAI)（空集 every = true）。
+    for (const CodeActionItem &item : m_validActions)
+    {
+        if (!item.action.isAI)
+            return false;
+    }
+    return true;
+}
+
+void ManagedCodeActionSet::sort()
+{
+    // 基准 :44-52 codeActionsPreferredComparator：preferred 排前，稳定排序。
+    std::stable_sort(m_allActions.begin(), m_allActions.end(), [](const CodeActionItem &a, const CodeActionItem &b) {
+        return a.action.isPreferred && !b.action.isPreferred;
+    });
+    m_validActions.clear();
+    for (const CodeActionItem &item : m_allActions)
+    {
+        if (item.action.disabled.isEmpty())
+            m_validActions.append(item);
+    }
+}
+
+void ManagedCodeActionSet::dispose() {}
 
 bool filtersAction(const CodeActionFilter &filter, const CodeAction &action)
 {

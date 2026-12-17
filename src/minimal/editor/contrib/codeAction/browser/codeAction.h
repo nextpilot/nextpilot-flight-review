@@ -54,6 +54,43 @@ struct CodeActionFilter
     QList<QString> excludes;
 };
 
+// 对位 codeAction.ts:257 ApplyCodeActionReason（应用 code action 的触发原因）。
+// 基准为字符串 enum；C++ 承载为 enum class，值序与基准一致。
+enum class ApplyCodeActionReason
+{
+    OnSave,
+    FromProblemsView,
+    FromCodeActions,
+    FromAILightbulb,
+    FromProblemsHover,
+};
+
+// 对位 codeAction.ts:42 ManagedCodeActionSet extends Disposable implements CodeActionSet：
+// provider 收集结果的排序/过滤容器，validActions（未 disabled）、documentation、三类 fix 判据
+// （hasAutoFix/hasAIFix/allAIFixes）与 dispose。本仓以 CodeActionSet 数据面承载，Command 取
+// languagests::Command（对位 languages.Command）。
+class ManagedCodeActionSet
+{
+public:
+    ManagedCodeActionSet(QList<CodeActionItem> actions, QList<languagests::Command> documentation);
+
+    const QList<CodeActionItem> &validActions() const { return m_validActions; }
+    const QList<CodeActionItem> &allActions() const { return m_allActions; }
+    const QList<languagests::Command> &documentation() const { return m_documentation; }
+
+    bool hasAutoFix() const;
+    bool hasAIFix() const;
+    bool allAIFixes() const;
+
+    void sort();
+    void dispose();
+
+private:
+    QList<CodeActionItem> m_validActions;
+    QList<CodeActionItem> m_allActions;
+    QList<languagests::Command> m_documentation;
+};
+
 // 对位 codeAction.ts :100 getCodeActions：provider 全量收集 → filtersAction 过滤
 // （notebook 类排除 = Auto 触发语义 :128-131）。
 CodeActionSet getCodeActions(scintillaeditor::ScintillaEditorWidget *editor, const Range &range,

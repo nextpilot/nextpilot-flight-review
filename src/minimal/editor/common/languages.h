@@ -1557,6 +1557,8 @@ struct CodeAction
     QList<TextEdit> edit; // 对位 edit?: WorkspaceEdit → 单文档 TextEdit[]
     QList<QString> diagnostics;
     bool isPreferred = false;
+    bool isAI = false;    // 对位 isAI?（:1151）：AI 来源 action，供 hasAIFix/allAIFixes
+    QString disabled;     // 对位 disabled?（:1152）：非空 = 禁用，供 validActions 过滤
     bool hasEdit = false; // 对位 edit 可选（无 edit = 仅命令类 action）
 };
 

@@ -16,7 +16,7 @@
 //      target-replace 组合，见 cpp）。
 //   3. 多选区（基准 selections 循环）→ 单区间（头注同 linesOperations）。
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/browser/editorExtensions.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -24,5 +24,33 @@ namespace nextpilot::plotscope::editor {
 // 返回是否发生了搬移；成功后选区按 computeCursorState（:46-54）整体偏移 ±1 列。
 bool moveCaretLeft(scintillaeditor::ScintillaEditorWidget *editor);
 bool moveCaretRight(scintillaeditor::ScintillaEditorWidget *editor);
+
+// 对位 caretOperations.ts:13 MoveCaretAction extends EditorAction（左右搬移共享基类）。
+// 基准构造 (left: boolean, opts: IActionOptions)：left 决定搬移方向，run 转调
+// moveCaretLeft/Right（载体差异 2：基准 executeCommands→函数承载）。
+class MoveCaretAction : public EditorAction
+{
+public:
+    MoveCaretAction(bool left, const IActionOptions &opts);
+    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+                 const QVariantMap &args) override;
+
+protected:
+    bool m_left;
+};
+
+// 对位 caretOperations.ts:46 MoveCaretLeftAction extends MoveCaretAction（:57 run）。
+class MoveCaretLeftAction final : public MoveCaretAction
+{
+public:
+    MoveCaretLeftAction();
+};
+
+// 对位 caretOperations.ts:55 MoveCaretRightAction extends MoveCaretAction（:66 run）。
+class MoveCaretRightAction final : public MoveCaretAction
+{
+public:
+    MoveCaretRightAction();
+};
 
 } // namespace nextpilot::plotscope::editor

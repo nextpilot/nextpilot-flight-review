@@ -60,6 +60,10 @@ enum class MatchBrackets
     Always,
 };
 
+// 对位 bracketMatching.ts:101 `type Brackets = [Range, Range]`：括号对两端的 Range 元组。
+// C++ 承载为 QPair<core::Range, core::Range>（open/close 顺序同基准）。
+using Brackets = QPair<core::Range, core::Range>;
+
 // 对位 BracketsData（bracketMatching.ts:94）：光标位置 + 匹配结果两端 + options
 // 分档标志。
 struct BracketsData

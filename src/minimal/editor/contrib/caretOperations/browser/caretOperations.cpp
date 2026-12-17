@@ -74,6 +74,32 @@ bool moveCaretLeft(ScintillaEditorWidget *editor) { return moveCaret(editor, tru
 
 bool moveCaretRight(ScintillaEditorWidget *editor) { return moveCaret(editor, false); }
 
+// ---- caretOperations.ts（MoveCaretAction :13 + 左右两子类 :46/:55）----
+
+MoveCaretAction::MoveCaretAction(bool left, const IActionOptions &opts) : EditorAction(opts), m_left(left) {}
+
+QVariant MoveCaretAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+                              const QVariantMap &)
+{
+    if (m_left)
+        moveCaretLeft(editor); // 基准 :57 pushUndoStop/executeCommands → undo 组在函数内承载
+    else
+        moveCaretRight(editor);
+    return QVariant();
+}
+
+MoveCaretLeftAction::MoveCaretLeftAction()
+    : MoveCaretAction(true,
+                      {QStringLiteral("editor.action.moveCarretLeftAction"), QStringLiteral("Move Selected Text Left")})
+{
+}
+
+MoveCaretRightAction::MoveCaretRightAction()
+    : MoveCaretAction(
+          false, {QStringLiteral("editor.action.moveCarretRightAction"), QStringLiteral("Move Selected Text Right")})
+{
+}
+
 namespace {
 
 // ---- transpose.ts 承载（TransposeLettersAction）----
@@ -115,38 +141,6 @@ public:
         // （ReplaceCommand 保 endPosition 语义——换位后光标移过交换对）。
         scintillaEdit::replaceRange(editor, beginPos, endPos, rightChar + leftChar);
         editor->send(SCI_SETSEL, endPos, endPos);
-        return QVariant();
-    }
-};
-
-// ---- caretOperations.ts（MoveCaretAction :15 + 左右两子类 :46/:55）----
-
-class MoveCaretLeftAction final : public EditorAction
-{
-public:
-    MoveCaretLeftAction()
-        : EditorAction(
-              {QStringLiteral("editor.action.moveCarretLeftAction"), QStringLiteral("Move Selected Text Left")})
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
-    {
-        moveCaretLeft(editor); // 基准 :57 pushUndoStop/executeCommands → undo 组在函数内承载
-        return QVariant();
-    }
-};
-
-class MoveCaretRightAction final : public EditorAction
-{
-public:
-    MoveCaretRightAction()
-        : EditorAction(
-              {QStringLiteral("editor.action.moveCarretRightAction"), QStringLiteral("Move Selected Text Right")})
-    {
-    }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
-    {
-        moveCaretRight(editor);
         return QVariant();
     }
 };

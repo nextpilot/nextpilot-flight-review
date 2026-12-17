@@ -15,6 +15,11 @@
 
 #include <QObject>
 #include <QPointer>
+#include <QString>
+
+#include "base/common/themables.h"
+#include "editor/common/languages.h"
+#include "editor/contrib/codeAction/browser/codeAction.h"
 
 class QLabel;
 
@@ -25,6 +30,19 @@ class ScintillaEditorWidget;
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 lightBulbWidget.ts:33 LightBulbInfo（computeLightBulbInfo 的返回载荷）：灯泡呈现所需的
+// action 集、触发类型、图标、autoRun、title 与 gutter 标志。基准 readonly 面以只读字段承载。
+// trigger 以本仓 CodeActionTriggerType 归位（基准 CodeActionTrigger 的 type 语义）。
+struct LightBulbInfo
+{
+    CodeActionSet actions;                                         // :34 actions
+    CodeActionTriggerType trigger = CodeActionTriggerType::Invoke; // :35 trigger
+    base::ThemeIcon icon;                                          // :36 icon
+    bool autoRun = false;                                          // :37 autoRun
+    QString title;                                                 // :38 title
+    bool isGutter = false;                                         // :39 isGutter
+};
 
 // 对位 lightBulbWidget.ts LightBulbWidget。
 class LightBulbWidget : public QObject
