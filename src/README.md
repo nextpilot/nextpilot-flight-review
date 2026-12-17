@@ -11,7 +11,7 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 - `toolbox/`：官方内置 Extension，随宿主编译，不动态扫描。当前是 legacy。
 - `plugin/`：第三方 Extension 的规划目录，运行时扫描加载。当前尚未建立。
 
-`3rdparty/` 是 vendored 第三方库；Rust 数据平面在 `contrib/dataload/common/dataset/kernel/`，只经 C ABI 进入。
+`3rdparty/` 是 vendored 第三方库；Rust 数据平面在 `plotscope/dataset/common/model/kernel/`，只经 C ABI 进入。
 
 ## 三种接入方式
 

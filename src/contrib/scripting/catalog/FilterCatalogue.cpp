@@ -1,4 +1,4 @@
-#include "contrib/common/result.h"
+#include "plotscope/base/common/result.h"
 #include "FilterCatalogue.h"
 
 #include <QJsonArray>
@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ErrorCodes.h"
+#include "plotscope/base/common/ErrorCodes.h"
 using namespace nextpilot::plotscope::foundation;
 
 namespace nextpilot::plotscope::script {

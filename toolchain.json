@@ -81,7 +81,7 @@
       "require": ">=14.0"
     },
     "rust": {
-      "channel_from": "src/contrib/dataload/common/dataset/kernel/rust-toolchain.toml",
+      "channel_from": "src/plotscope/dataset/common/model/kernel/rust-toolchain.toml",
       "artifacts": [
         {
           "os": "windows",

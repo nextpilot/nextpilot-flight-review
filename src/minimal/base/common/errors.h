@@ -20,7 +20,7 @@
 //   - `isSigPipeError` 基准读 `code` / `syscall` 两字段，C++ 由调用方显式给出两值。
 //
 // 基准 errors.ts 无 Result 类型（失败用异常 + undefined/reject）；命令执行契约
-// （platform/commands）按此 1:1 承载。contrib 业务层自用的 Result 在 contrib/common/result.h，
+// （platform/commands）按此 1:1 承载。业务层自用的 Result 在 plotscope/base/common/result.h，
 // 不属于本工作台错误契约，不在此转发。
 
 #include <QString>

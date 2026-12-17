@@ -22,7 +22,7 @@
 - 目录归属、依赖与机制设计：架构设计记录（分层与目录归属一节是唯一权威）
 - 构建：仓库顶层 `CMakeLists.txt`（project PlotScope）
 - 测试：根 `tests/`（`ctest`，fixture 在 `tests/fixture/`）
-- Rust 内核：`src/contrib/dataload/common/dataset/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
+- Rust 内核：`src/plotscope/dataset/common/model/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
 - 第三方锁版本库：`src/3rdparty`（lua / saribbon / ads / nanoarrow / mavlink）
 - 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/setup/setup.py install` 生成）
 

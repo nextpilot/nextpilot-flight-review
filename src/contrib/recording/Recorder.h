@@ -1,7 +1,7 @@
 #pragma once
 
 #include "RecordingFormat.h"
-#include "contrib/common/result.h"
+#include "plotscope/base/common/result.h"
 #include "Sink.h"
 
 #include <QByteArray>

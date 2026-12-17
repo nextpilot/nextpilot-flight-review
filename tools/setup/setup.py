@@ -270,7 +270,7 @@ PLATFORM: Platform = WindowsPlatform() if os.name == "nt" else LinuxPlatform()
 class RepoPathLayout:
     """代码仓库内的路径布局（与 PS_DEPS_ROOT 无关，只随 __file__ 走）。"""
 
-    RUST_TOML = Path("src") / "contrib" / "dataload" / "common" / "dataset" / "kernel" / "rust-toolchain.toml"
+    RUST_TOML = Path("src") / "plotscope" / "dataset" / "common" / "model" / "kernel" / "rust-toolchain.toml"
 
     def __init__(self, root: Path):
         self.root = root

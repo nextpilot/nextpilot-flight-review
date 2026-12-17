@@ -1,6 +1,6 @@
-#include "contrib/common/result.h"
+#include "plotscope/base/common/result.h"
 #include "IngestPipeline.h"
-#include "ErrorCodes.h"
+#include "plotscope/base/common/ErrorCodes.h"
 
 #include "Dataset.h"
 #include "ParserProviders.h"

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "contrib/common/result.h"
+#include "plotscope/base/common/result.h"
 #include "DataSource.h"
 #include "DatasetTable.h"
 #include "base/common/errors.h"

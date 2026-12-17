@@ -79,6 +79,8 @@ contrib   = 'src/contrib/**'
 toolbox   = 'src/toolbox/**'
 plugin    = 'src/plugin/**'
 protocol  = 'src/contrib/protocol/**/common/**'
+plotscope      = 'src/plotscope/**'
+plotscope-base = 'src/plotscope/base/**'
 
 # electron-browser / electron-main / electron-utility 一起管的环境层通配
 electron-any = 'src/**/electron-*/**'
@@ -161,8 +163,8 @@ note = 'electron-main 不能引 electron-browser（对位 VSCode codeLayers）'
 
 [[include]]
 path = '@minimal'
-forbid = ['@contrib', '@plugin', '@toolbox']
-note = '骨架不依赖业务区、插件区与工具箱'
+forbid = ['@plotscope', '@contrib', '@plugin', '@toolbox']
+note = '骨架不依赖 plotscope 树、业务区、插件区与工具箱'
 
 # ---------------------------------------------------------------- 环境分层
 # 对位 VSCode codeLayers：common 是环境无关层，不许依赖 browser / node / electron-* / worker。
@@ -225,13 +227,34 @@ note = '业务区渲染主题图标（对位 platform/theme/browser/iconsStyleSh
 
 [[include]]
 path = 'src/contrib/~/**'
-allow = ['src/contrib/~/**', 'src/contrib/common/**']
-note = '业务区每个子包内部自引，并都能用业务公共库'
+allow = ['src/contrib/~/**', 'src/contrib/common/**', '@plotscope']
+note = '业务区每个子包内部自引，并都能用业务公共库与 plotscope 树的契约（result.h / uischema 参数表 / parser SPI）'
 
 [[include]]
 path = 'src/toolbox/~/**'
 allow = ['src/toolbox/~/**']
 note = '工具箱每个子包内部自引'
+
+# 工具箱里的内置解析器实现（toolbox/common|autopilot|automotive|robotics|gnss 等）
+# 实现的是 plotscope 数据侧的 SPI，故只放行解析器契约目录与 plotscope 底座，不开整棵树。
+[[include]]
+path = 'src/toolbox/**'
+allow = ['src/plotscope/dataset/common/parser/**', 'src/plotscope/base/common/**']
+note = '内置解析器实现吃 plotscope 数据侧解析器契约（SPI / provider 注册 / 解码帧）'
+
+# ---------------------------------------------------------------- plotscope 树
+# 产品侧底座与数据平面（base ← dataset），与 minimal 骨架分开成树：骨架 base 放的是
+# 与 VSCode 对位的通用类型（errors.h 等），plotscope base 放对位不了的产品类型（Result）。
+
+[[include]]
+path = '@plotscope-base'
+allow = ['@plotscope-base', 'src/minimal/base/**/common/**']
+note = 'plotscope 底座只认骨架 base 的 common 层（errors.h），不回头引骨架上层'
+
+[[include]]
+path = '@plotscope'
+allow = ['@plotscope', 'src/minimal/base/**/common/**']
+note = 'plotscope 树（base + dataset）只引自己与骨架 base 公共头，不引 platform / editor / workbench / code / 业务区 / 工具箱 / 插件区'
 
 # ---------------------------------------------------------------- 第三方
 

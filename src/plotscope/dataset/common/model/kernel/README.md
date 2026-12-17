@@ -15,7 +15,7 @@ Kernel 是**同进程、无 Qt、无格式知识**的共享数据平面。它不
 ## 一屏结构
 
 ```text
-src/contrib/dataload/common/dataset/kernel/
+src/plotscope/dataset/common/model/kernel/
   Cargo.toml              workspace：ps-abi / ps-ndf / ps-ops / ps-cache
   include/ps_kernel.h     唯一对外 C ABI；app 只能 include 这一个头
   ps-ndf/                 数据模型：Dataset / Series / 精度 / LOD 算法
@@ -74,8 +74,8 @@ ps-abi ──> ps-ndf
 ## 构建与测试
 
 ```bash
-cargo test --manifest-path src/contrib/dataload/common/dataset/kernel/Cargo.toml
-cargo build --manifest-path src/contrib/dataload/common/dataset/kernel/Cargo.toml -p ps-abi --release
+cargo test --manifest-path src/plotscope/dataset/common/model/kernel/Cargo.toml
+cargo build --manifest-path src/plotscope/dataset/common/model/kernel/Cargo.toml -p ps-abi --release
 ```
 
-CMake 在 `src/CMakeLists.txt` 内联导入：构建 `target/release/libps_abi.a` 并包装为 `ps_kernel` INTERFACE 库，头文件目录为 `src/contrib/dataload/common/dataset/kernel/include`。
+CMake 在 `src/CMakeLists.txt` 内联导入：构建 `target/release/libps_abi.a` 并包装为 `ps_kernel` INTERFACE 库，头文件目录为 `src/plotscope/dataset/common/model/kernel/include`。

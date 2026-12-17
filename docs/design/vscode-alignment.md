@@ -92,7 +92,7 @@
 
 ## 2.1 base/common 形状
 
-`src/minimal/base/common/` 与 `vs/base/common/` 同形：头文件平铺在 `base/common/` 下，不再分子目录。`IDisposable` / `DisposableStore` / `MutableDisposable` 定义在 `base/common/lifecycle.h`（对位 `vs/base/common/lifecycle.ts`）；`Result` 已按铁律迁出 minimal 到 `src/contrib/common/result.h`，base 层不存在。
+`src/minimal/base/common/` 与 `vs/base/common/` 同形：头文件平铺在 `base/common/` 下，不再分子目录。`IDisposable` / `DisposableStore` / `MutableDisposable` 定义在 `base/common/lifecycle.h`（对位 `vs/base/common/lifecycle.ts`）；`Result` 已按铁律迁出 minimal 到 `src/plotscope/base/common/result.h`（plotscope 树的底座，不是 minimal 的 base 层），minimal base 层不存在 Result。
 
 include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传递，`src/minimal` ↔ `vs`）：
 

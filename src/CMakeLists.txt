@@ -35,10 +35,10 @@ find_program(PS_CARGO NAMES cargo HINTS "$ENV{HOME}/.cargo/bin")
 if(NOT PS_CARGO)
   message(FATAL_ERROR "找不到 cargo：Dataset 由 Rust kernel 管理，请先安装 rustup")
 endif()
-set(_ps_kernel_dir "${CMAKE_SOURCE_DIR}/src/contrib/dataload/common/dataset/kernel")
+set(_ps_kernel_dir "${CMAKE_SOURCE_DIR}/src/plotscope/dataset/common/model/kernel")
 
 # --- Rust 工具链预检（纯本地判定，不联网）---
-# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 src/contrib/dataload/common/dataset/kernel/）读到 rust-toolchain.toml
+# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 src/plotscope/dataset/common/model/kernel/）读到 rust-toolchain.toml
 # 的 channel，发现该工具链没装时会静默去 static.rust-lang.org 下载，国内网络下表现为
 # "构建卡住十几分钟且没有任何输出"。这里在 configure 阶段就把这件事挑明，报错里直接给出
 # 可执行的安装命令与镜像脚本，避免下一个人再靠猜。
@@ -58,7 +58,7 @@ if(NOT DEFINED ENV{RUSTUP_TOOLCHAIN})
     file(GLOB _ps_tc_installed "${_ps_rustup_home}/toolchains/${_ps_tc_channel}-*")
     if(NOT _ps_tc_installed)
       message(FATAL_ERROR
-        "缺少 Rust 工具链 ${_ps_tc_channel}（由 src/contrib/dataload/common/dataset/kernel/rust-toolchain.toml 指定），"
+        "缺少 Rust 工具链 ${_ps_tc_channel}（由 src/plotscope/dataset/common/model/kernel/rust-toolchain.toml 指定），"
         "构建时 rustup 会尝试联网下载 https://static.rust-lang.org，国内网络下常见长时间无响应。\n"
         "  先安装：rustup toolchain install ${_ps_tc_channel}\n"
         "  或用工程脚本（自动轮询代码里的国内镜像）：python tools/setup/setup.py install rust\n"
@@ -145,14 +145,6 @@ endif()
 
 # === 注册表最小核（header-only，先于 core 定义）===
 
-# === 数据地基（可独立链接，先于 core 定义；仅全量模式）===
-# 通用容器层（common/registry）已退役：各业务表改用自有 Qt 容器。
-# Dataset 门面与 DatasetTable 保活容器只依赖 Rust kernel + Qt Core + foundation。
-# 数据中枢属外围业务，工作台模式不编；全量模式随 plot / data contribution 一起编。
-if(NOT PS_WORKBENCH_ONLY)
-  add_subdirectory(contrib/dataload/common/dataset)
-endif()
-
 # 意图契约库：Intent/Job/执行器抽象，只依赖 foundation + Qt Core。
 
 # 命令/键位/when 求值：纯数据契约库，headless 与 GUI 共用（契约 D7/D15）。
@@ -182,8 +174,15 @@ add_subdirectory(minimal/base/parts/sandbox)
 # 消息解析契约与 C ABI / 摄取逻辑库 / 内置解析器：均属外围业务，仅全量模式编。
 # 工作台模式不消费这些库（数据摄取/协议页贡献都不在 minimal 闭包内）。
 if(NOT PS_WORKBENCH_ONLY)
-  # 消息解析契约与 C ABI（IMessageParser / parserProviders / ps_*_spi）。
-  add_subdirectory(contrib/protocol/common/parser)
+  # plotscope 树（产品底座 + 数据平面）：base/common/result.h 与错误码表、
+  # dataset/common 的 uischema 参数表契约、parser 契约与 provider 注册底座、
+  # transform 适配，以及数据地基 ps_dataset（Dataset 门面 + DatasetTable + Rust kernel）。
+  # 只有全量模式编：minimal（qcodelite）要能独立复用，骨架闭包不引 plotscope 任何一件。
+  # 必须先于消费者（dataload 摄取链、protocol 页贡献）定义。
+  # 二进制目录显式落到 build/plotscope：产品可执行文件就叫 plotscope，产物写在
+  # build/src/plotscope，默认 add_subdirectory 会在同名位置建目录，链接期直接
+  # "cannot open output file src/plotscope: Is a directory"（Linux/macOS 实测）。
+  add_subdirectory(plotscope "${CMAKE_BINARY_DIR}/plotscope")
   # 完整版 ps_parser（含 IMessageParser→uischema）内部已按同开关守卫。
 
   # 摄取逻辑库（IngestOrchestrator/Pipeline/ParserCatalog/StorageService 等）：

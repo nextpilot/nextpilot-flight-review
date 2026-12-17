@@ -40,9 +40,8 @@ target_include_directories(ps_contrib_scripting PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/commands
     ${CMAKE_CURRENT_SOURCE_DIR}/engines
     ${CMAKE_CURRENT_SOURCE_DIR}/catalog
-    ${CMAKE_SOURCE_DIR}/src/contrib/common/include
 )
-target_link_libraries(ps_contrib_scripting PUBLIC ps_minimal lua::lua Qt6::Widgets Qt6::Core)
+target_link_libraries(ps_contrib_scripting PUBLIC ps_minimal ps_plotscope_base lua::lua Qt6::Widgets Qt6::Core)
 
 # 以下机制只在全量模式编：LuaScriptLibrary.h 依赖 Transform.h（ps_uischema），而工作台
 # 模式不编 contrib/common（无 uischema）。工作台模式保持 LuaEngine + 调试贡献的最小闭包。
