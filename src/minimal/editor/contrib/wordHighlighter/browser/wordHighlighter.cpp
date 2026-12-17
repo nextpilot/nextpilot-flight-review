@@ -105,7 +105,16 @@ WordHighlighter::WordHighlighter(ScintillaEditorWidget *editor, QObject *parent)
     if (!m_editor)
         return;
     // 对位 _registerListeners（:271-292）：内容变化 → 停高亮；光标/选区/焦点变化 → 防抖重算。
-    connect(m_editor, &ScintillaEditBase::modified, this, [this] { stop(); });        // onDidChangeModelContent
+    // 载体差异：SCN_MODIFIED 也会因 indicator/样式等非内容改动发出（Scintilla 行为），而对位口径
+    // 是 onDidChangeModelContent——只认 InsertText/DeleteText；否则自己写 indicator 会触发
+    // 「停高亮」，把刚算出的结果清掉（实测：装饰写入后 lastHighlights 归零）。
+    connect(m_editor, &ScintillaEditBase::modified, this, [this](Scintilla::ModificationFlags type) {
+        const int flags = static_cast<int>(type);
+        const bool contentChanged = (flags & static_cast<int>(Scintilla::ModificationFlags::InsertText)) != 0 ||
+                                    (flags & static_cast<int>(Scintilla::ModificationFlags::DeleteText)) != 0;
+        if (contentChanged)
+            stop();
+    });
     connect(m_editor, &ScintillaEditBase::updateUi, this, [this] { scheduleRun(); }); // 光标/选区变化
     connect(m_editor, &ScintillaEditBase::focusChanged, this, [this](bool) { scheduleRun(); });
 
@@ -164,8 +173,6 @@ void WordHighlighter::scheduleRun()
 
 void WordHighlighter::run()
 {
-    qWarning("WH-DIAG run: editor=%d hasModel=%d mode=%s", m_editor != nullptr, m_editor && m_editor->hasModel(),
-             qPrintable(m_occurrencesHighlight));
     // 对位 _run（:675）：off / 无模型 / 大文件 → 停高亮。
     if (!m_editor || !m_editor->hasModel() || m_occurrencesHighlight == QStringLiteral("off"))
     {
@@ -173,9 +180,6 @@ void WordHighlighter::run()
         return;
     }
     const core::Selection selection = m_editor->getSelection();
-    qWarning("WH-DIAG selection empty=%d start=%d,%d pos=%d,%d", selection.isEmpty(),
-             selection.selectionStartLineNumber(), selection.selectionStartColumn(), selection.positionLineNumber(),
-             selection.positionColumn());
     if (!selection.isEmpty())
     {
         // 差异（头注 9）：基准对单行内含词选区仍高亮该词；此处按折叠光标载体口径停高亮。
@@ -206,11 +210,8 @@ void WordHighlighter::run()
         return;
     }
     const QByteArray word = source.mid(wordStart, wordEnd - wordStart);
-    qWarning("WH-DIAG source.size=%d offset=%d wordStart=%d wordEnd=%d word=[%s]", int(source.size()), offset,
-             wordStart, wordEnd, word.constData());
 
     const QList<core::Range> highlights = findWordMatches(source, index, word);
-    qWarning("WH-DIAG highlights=%d", int(highlights.size()));
     if (highlights.isEmpty())
     {
         stop();

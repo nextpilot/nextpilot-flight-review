@@ -41,14 +41,18 @@
 //      :615）→ 不承载：跨编辑器列表服务（ICodeEditorService.listCodeEditors）本仓无
 //      对应部分，setOccurrencesHighlight(MultiFile) 按 SingleFile 处理并登记。
 //   6. EditorOption.occurrencesHighlight（'off'|'singleFile'|'multiFile'，默认
-//      'singleFile'）→ OccurrencesHighlight 枚举 + setOccurrencesHighlight 承载，
-//      配置服务装配随配置单元（登记 gap，与 bracketMatching 差异 3 同源）。
+//      'singleFile'）→ QString 常量承载（'off'/'singleFile'/'multiFile' 字符串联合，
+//      不新造枚举名）+ setOccurrencesHighlight 承载，配置服务装配随配置单元
+//      （登记 gap，与 bracketMatching 差异 3 同源）。
 //   7. 上下文键 hasWordHighlights（:44/:260）→ 无 contextkey 面承载；动作的
 //      precondition 判定改为控制器内 hasDecorations() 早退（登记）。
 //   8. aria alert（:440/:459 导航读屏播报）→ 不承载（本仓无读屏播报面，登记）。
 //   9. RunOnceScheduler / setTimeout 渲染延迟（:799-813）→ QTimer 单发承载（差异 5 同源）。
 //  10. isTooLargeForTokenization / accessibleView scheme 前置（:888）→ 文档长度上限
 //      常量前置承载（大量文本不高亮，登记）。
+//  11. onDidChangeModelContent（:271）→ Scintilla SCN_MODIFIED 承载：该通知也会因
+//      indicator/样式等非内容改动发出，故按 InsertText/DeleteText 位过滤，避免自身
+//      写 indicator 触发"停高亮"把结果清掉（载体行为差异，登记）。
 
 #include <QByteArray>
 #include <QList>
