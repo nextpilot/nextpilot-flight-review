@@ -150,7 +150,6 @@ class = [
     "FilesContribution",
     "HeadlessServices",
     "HelpCapabilities",
-    "HelpCategories",
     "HistoryEntry",
     "ICommandArgument",
     "IDescriptor",

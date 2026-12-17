@@ -155,8 +155,8 @@ template <typename T = QJsonValue> struct IConfigurationValue
     IInspectValue<T> documentLayer;  // 物理层：WorkspaceFolder
 };
 
-// QJsonValue 具化便利名（对位 std::string = basic_string<char>：模板具化简写，非等效承载者）。
-using ConfigInspect = IConfigurationValue<QJsonValue>;
+// 基准 inspect 的返回类型是 IConfigurationValue<T> 的具化（configuration.ts:84）；本仓 T 固定为
+// QJsonValue，接口与实现一律写全具化名，不另立别名。
 
 // === 对位基准 configuration.ts 的数据契约（一比一补齐，部分当前无使用者，供后续消费）===
 

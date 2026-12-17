@@ -233,7 +233,8 @@ private:
     NoOpProgress m_progress;
 };
 
-// 对位基准 NoOpNotification 在 status 场景的空实现：close 无副作用。
+// IStatusHandle（notification.ts:290）的空实现：基准只给了 NoOpNotification（:473）/
+// NoOpProgress（:487）两个 no-op 类，没有 status 句柄的空实现，故本类无基准名可对位。
 class NoOpStatusHandle final : public IStatusHandle
 {
 public:

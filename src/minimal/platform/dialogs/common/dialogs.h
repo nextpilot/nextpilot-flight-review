@@ -386,7 +386,8 @@ struct IPickAndOpenOptions
     std::optional<QString> remoteAuthority;
 };
 
-// 打开文件/保存按钮标签。
+// 打开文件/保存按钮标签。基准没有这个具名结构：dialogs.ts:236 / :260 的 saveLabel / openLabel
+// 是内联匿名对象 `{ withMnemonic, withoutMnemonic }`；C++ 无法内联匿名类型，只能具名承载。
 struct IDialogLabel
 {
     QString withMnemonic;

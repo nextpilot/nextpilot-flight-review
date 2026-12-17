@@ -99,7 +99,8 @@ public:
                                                  const IQuickAccessProviderRunOptions &options) = 0;
 };
 
-// lambda 适配器（语言差异：TS 直接注册 ctor，C++ 用闭包具名化），
+// lambda 适配器（语言差异：基准 quickAccess.ts:188 的 `IQuickAccessProviderDescriptor.ctor` 直接收
+// 类构造器，全树没有闭包适配器这一具名结构，故此处无基准名可对位），
 // 让工作台以闭包注册各前缀 provider，不必各造一个子类。
 // 闭包返回的 IDisposable 就是基准 provide 的返回值：picker 关闭/换 provider 时释放，
 // provider 在 picker 上挂的监听（onDidChangeValue / onDidAccept）随它一起收。

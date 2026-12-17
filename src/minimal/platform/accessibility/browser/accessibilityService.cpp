@@ -15,10 +15,11 @@ const QLatin1String kReduceTransparency("workbench.reduceTransparency");
 const QLatin1String kUnderlineLinks("accessibility.underlineLinks");
 } // namespace
 
-AccessibilityService::AccessibilityService(ConfigService *config) : m_config(config)
+AccessibilityService::AccessibilityService(IConfigurationService *config) : m_config(config)
 {
     if (m_config)
-        m_configSub = m_config->onDidChangeConfiguration([this](const ConfigChangeEvent &e) { onConfigChanged(e); });
+        m_configSub =
+            m_config->onDidChangeConfiguration([this](const IConfigurationChangeEvent &e) { onConfigChanged(e); });
 }
 
 AccessibilityService::~AccessibilityService() { dispose(); }
@@ -82,7 +83,7 @@ void AccessibilityService::alert(const QString &message)
 
 void AccessibilityService::status(const QString &message) { qInfo().noquote() << "[a11y:status]" << message; }
 
-void AccessibilityService::onConfigChanged(const ConfigChangeEvent &event)
+void AccessibilityService::onConfigChanged(const IConfigurationChangeEvent &event)
 {
     if (event.affectsConfiguration(kAccessibilitySupport))
         m_screenReader.fire();

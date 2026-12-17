@@ -24,7 +24,7 @@ public:
     QJsonValue getValue(const QString &) const override { return {}; }
     void updateValue(const QString &, const QJsonValue &) override {}
     void updateValue(const QString &, const QJsonValue &, ConfigurationTarget) override {}
-    ConfigInspect inspect(const QString &) const override { return {}; }
+    IConfigurationValue<QJsonValue> inspect(const QString &) const override { return {}; }
     void reloadConfiguration(ConfigurationTarget) override {}
     QStringList keys() const override { return {}; }
     QJsonObject getConfigurationData() const override { return {}; }

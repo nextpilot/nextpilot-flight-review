@@ -107,7 +107,7 @@ public:
     QJsonValue getValue(const QString &section) const override;
     void updateValue(const QString &key, const QJsonValue &value) override;
     void updateValue(const QString &key, const QJsonValue &value, ConfigurationTarget target) override;
-    ConfigInspect inspect(const QString &key) const override;
+    IConfigurationValue<QJsonValue> inspect(const QString &key) const override;
     void reloadConfiguration(ConfigurationTarget target = ConfigurationTarget::User) override;
     QStringList keys() const override;
     QJsonObject getConfigurationData() const override;

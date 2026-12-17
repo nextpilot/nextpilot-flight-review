@@ -63,6 +63,9 @@ struct ILoggerResource
 QString levelName(LogLevel level);
 LogLevel levelFromName(const QString &name);
 
+// 面板消息条目。基准 log.ts 没有这层结构（它只有 LogLevel/ILogger/ILoggerResource，
+// 消息文本由 ILogger.log(level, message) 直写），这条纯数据消息流是本仓承载；
+// 基准 base/common/worker/webWorker.ts:87 另有同名 `Message`，是 web worker 消息，与本结构无关。
 struct Message
 {
     QString level;   // info / warn / error / debug（视图按级别过滤与着色）

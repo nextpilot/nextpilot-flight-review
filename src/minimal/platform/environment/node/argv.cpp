@@ -933,10 +933,10 @@ QString buildHelpMessage(const QString &productName, const QString &executableNa
         std::vector<std::pair<QString, Option>> entries;
     };
     std::vector<Category> categories = {
-        {'o', HelpCategories::O, {}},
-        {'e', HelpCategories::E, {}},
-        {'t', HelpCategories::T, {}},
-        {'m', HelpCategories::M, {}},
+        {'o', helpCategories.o, {}},
+        {'e', helpCategories.e, {}},
+        {'t', helpCategories.t, {}},
+        {'m', helpCategories.m, {}},
     };
     std::vector<std::pair<QString, QString>> subcommands;
     for (const auto &[key, entry] : descriptions)

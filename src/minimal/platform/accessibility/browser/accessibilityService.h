@@ -22,14 +22,15 @@
 
 namespace nextpilot::plotscope::accessibility {
 
-// 本仓 IConfigurationService / IConfigurationChangeEvent 归属 workbench 命名空间。
-using ConfigService = ::nextpilot::plotscope::workbench::IConfigurationService;
-using ConfigChangeEvent = ::nextpilot::plotscope::workbench::IConfigurationChangeEvent;
+// 基准 accessibilityService.ts:12 直接 import IConfigurationService / IConfigurationChangeEvent
+// （configuration.ts:153 / :69）。本仓这两个契约落在 workbench 命名空间，按基准名引入使用。
+using ::nextpilot::plotscope::workbench::IConfigurationChangeEvent;
+using ::nextpilot::plotscope::workbench::IConfigurationService;
 
 class AccessibilityService final : public IAccessibilityService, public base::IDisposable
 {
 public:
-    explicit AccessibilityService(ConfigService *config);
+    explicit AccessibilityService(IConfigurationService *config);
     ~AccessibilityService() override;
 
     // IAccessibilityService
@@ -55,10 +56,10 @@ public:
     void dispose() override;
 
 private:
-    void onConfigChanged(const ConfigChangeEvent &event);
+    void onConfigChanged(const IConfigurationChangeEvent &event);
     QString configValue(const QString &key, const QString &fallback) const;
 
-    ConfigService *m_config = nullptr;
+    IConfigurationService *m_config = nullptr;
     std::unique_ptr<base::IDisposable> m_configSub;
 
     AccessibilitySupport m_support = AccessibilitySupport::Unknown;

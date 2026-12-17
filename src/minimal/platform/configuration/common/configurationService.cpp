@@ -462,9 +462,9 @@ QJsonValue ConfigurationService::getValue(const QString &key) const
     return defaultValue;
 }
 
-ConfigInspect ConfigurationService::inspect(const QString &key) const
+IConfigurationValue<QJsonValue> ConfigurationService::inspect(const QString &key) const
 {
-    ConfigInspect ins;
+    IConfigurationValue<QJsonValue> ins;
     ins.key = key;
     ins.scope = QStringLiteral("application");
     for (const auto &cfg : configurations())

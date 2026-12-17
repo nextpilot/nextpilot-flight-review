@@ -17,16 +17,18 @@
 
 namespace nextpilot::plotscope::environment::argv {
 
-// 对位 argv.ts:14-19 helpCategories（o/e/t/m 四类）
-struct HelpCategories
+// 对位 argv.ts:14-19 `const helpCategories = { o, e, t, m }`：基准是非显式导出的 const 对象字面量，
+// 没有类型名。C++ 用同形的无名类 + 具名常量承载，键名沿用基准小写。
+inline constexpr struct
 {
-    static constexpr const char *O = "Options";
-    static constexpr const char *E = "Extensions Management";
-    static constexpr const char *T = "Troubleshooting";
-    static constexpr const char *M = "Model Context Protocol";
-};
+    const char *o = "Options";
+    const char *e = "Extensions Management";
+    const char *t = "Troubleshooting";
+    const char *m = "Model Context Protocol";
+} helpCategories;
 
-// 对位 argv.ts:21-31 Option<OptionType>
+// 承载 argv.ts:42-45 的内联字面量联合 `'boolean' | 'string' | 'string[]'`（基准无独立类型名；
+// argv.ts:21 的 `OptionType` 是泛型形参，不是类型）。
 enum class OptionType
 {
     Boolean,
