@@ -11,14 +11,13 @@
 #include <QIcon>
 #include "base/common/themables.h"
 #include "platform/instantiation/common/instantiation.h"
+#include "platform/theme/common/theme.h"
 #include <QMetaObject>
 #include <QString>
 
-#include <QRect>
-#include <QVariant>
-#include <QVariantMap>
 #include <functional>
 #include <optional>
+#include <tuple>
 
 namespace nextpilot::plotscope::workbench {
 
@@ -132,20 +131,50 @@ protected:
 // themeService.ts:277 IPartsSplashPartBounds。
 struct IPartsSplashPartBounds
 {
-    int x = 0;
-    int y = 0;
+    // top / left / width / height 为基准顺序（原实现的 x / y 用词不在基准里）。
+    int top = 0;
+    int left = 0;
     int width = 0;
     int height = 0;
+    std::optional<int> cornerRadius;
+    // outerEdges?: { left; right; top; bottom }：基准内联对象字面量，按仓内约定用 std::tuple 承载。
+    std::optional<std::tuple<bool, bool, bool, bool>> outerEdges;
 };
 
 // themeService.ts:221 IPartsSplash（窗口启动主题快照）。
+// colorInfo / layoutInfo 是基准的内联对象字面量（无具名类型），按声明顺序用 std::tuple 承载；
+// 字段顺序与可选性逐项对位，注释给出下标与字段名。
 struct IPartsSplash
 {
     std::optional<double> zoomLevel;
-    QString baseTheme;
-    QVariantMap colorInfo;
-    std::optional<QRect> windowSplash;
-    QVariantMap baseThemeParts;
+    theme::ThemeTypeSelector baseTheme;
+    // 0 background(string) / 1 foreground / 2 editorBackground / 3 titleBarBackground /
+    // 4 titleBarInactiveBackground / 5 titleBarBorder / 6 activityBarBackground / 7 activityBarBorder /
+    // 8 modernActivityBarBackground / 9 modernActivityBarInactiveBackground / 10 modernActivityBarBorder /
+    // 11 modernPanelBorder / 12 modernUIShellBackground / 13 modernUIInactiveShellBackground /
+    // 14 sideBarBackground / 15 sideBarBorder / 16 panelBackground / 17 editorGroupBorder /
+    // 18 editorBorder / 19 surfaceBackground / 20 surfaceBorder / 21 agentsPanelBackground /
+    // 22 agentsPanelBorder / 23 statusBarBackground / 24 statusBarInactiveBackground /
+    // 25 statusBarBorder / 26 statusBarNoFolderBackground / 27 windowBorder
+    std::tuple<QString, std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>, std::optional<QString>,
+               std::optional<QString>, std::optional<QString>, std::optional<QString>>
+        colorInfo;
+    // 0 sideBarSide(string) / 1 editorPartMinWidth / 2 titleBarHeight / 3 activityBarWidth /
+    // 4 sideBarWidth / 5 auxiliaryBarWidth / 6 statusBarHeight / 7 windowBorder(bool) /
+    // 8 windowBorderRadius(string|undefined) / 9 modernUI(bool) / 10 modernUICompact(bool) /
+    // 11 panelSpacing(optional) / 12 partBounds：{ activityBar?; sideBar|undefined; auxiliaryBar|undefined;
+    // panel|undefined; editor|undefined }（可选性差异在 C++ 统一落为 optional）
+    std::optional<std::tuple<
+        double, double, double, double, double, double, bool, std::optional<QString>, bool, bool, std::optional<double>,
+        std::optional<std::tuple<std::optional<IPartsSplashPartBounds>, std::optional<IPartsSplashPartBounds>,
+                                 std::optional<IPartsSplashPartBounds>, std::optional<IPartsSplashPartBounds>,
+                                 std::optional<IPartsSplashPartBounds>>>>>
+        layoutInfo;
 };
 
 class IThemeService

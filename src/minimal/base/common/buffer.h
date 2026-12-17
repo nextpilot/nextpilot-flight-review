@@ -370,7 +370,10 @@ inline VSBuffer decodeBase64(const QString &encoded)
     int remainder = 0;
     int bufi = 0;
 
-    QByteArray buffer(static_cast<int>(static_cast<qint64>(encoded.length()) / 4 * 3), '\0');
+    // 基准 buffer.ts:424 `VSBuffer.alloc(encoded.length / 4 * 3)`：TS 是浮点乘除后取整，
+    // 而 C++ 整数除法先除后乘在 len 非 4 倍数时会少算容量，故容量按 len*3/4 申请；
+    // 末尾 `while (remainder > 0) append(0)` 的补位字节由下方 slice(0, unpadded) 裁掉，容量多留 3 字节。
+    QByteArray buffer(static_cast<int>(static_cast<qint64>(encoded.length()) * 3 / 4) + 3, '\0');
     const auto append = [&buffer, &building, &remainder, &bufi](int value) {
         switch (remainder)
         {
@@ -534,9 +537,15 @@ inline VSBuffer decodeHex(const QString &hex)
         throw std::runtime_error("Hex string must have an even length");
     }
     QByteArray out(hex.length() >> 1, '\0');
+    // 基准 buffer.ts:566 写作 `out[i >> 1] = (decodeHexChar(hex, i++) << 4) | decodeHexChar(hex, i++)`；
+    // TS 的求值顺序由规范保证（从左到右），而 C++ 同一表达式里两次 i++ 是未定义行为，
+    // 极容易把高低半字节写反（实测 "616263" 解不回 "abc"），故按基准的顺序语义拆成两步。
     for (int i = 0; i < hex.length();)
     {
-        out[i >> 1] = static_cast<char>((decodeHexChar(hex, i++) << 4) | decodeHexChar(hex, i++));
+        const int outIndex = i >> 1;
+        const int high = decodeHexChar(hex, i++);
+        const int low = decodeHexChar(hex, i++);
+        out[outIndex] = static_cast<char>((high << 4) | low);
     }
     return VSBuffer::wrap(out);
 }

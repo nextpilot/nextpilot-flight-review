@@ -60,7 +60,7 @@ inline QString toPosixPath(QString osPath)
     {
         osPath = toSlashes(osPath);
     }
-    static const QRegularExpression driveLetterRe(QStringLiteral("^[a-zA-Z](\\/|$)"));
+    static const QRegularExpression driveLetterRe(QStringLiteral("^[a-zA-Z]:(\\/|$)"));
     if (driveLetterRe.match(osPath).hasMatch())
     {
         osPath = QLatin1Char('/') + osPath;

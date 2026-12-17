@@ -257,19 +257,23 @@ TEST_SUITE("common_utils")
         CHECK(nav.last().value() == QStringLiteral("c"));
         CHECK_FALSE(nav.next().has_value());
         CHECK(nav.first().value() == QStringLiteral("a"));
-        CHECK(nav.previous().value() == QStringLiteral("a"));
+        // navigator.ts:36 previous(): index = Math.max(index - 1, start - 1)，
+        // 从 first（index=start）再 previous 落到 start-1，current() 判 null。
         CHECK_FALSE(nav.previous().has_value());
+        CHECK(nav.last().value() == QStringLiteral("c"));
+        CHECK(nav.previous().value() == QStringLiteral("b"));
     }
 
     TEST_CASE("ArrayNavigator：显式 start/end 窗口")
     {
         ArrayNavigator<QString> nav({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")}, 1, 2);
 
+        // navigator.ts:14 end 为排他边界，窗口只含 index 1；current() 在 index==start-1 或 index==end 时为 null。
         CHECK(nav.first().value() == QStringLiteral("b"));
-        CHECK(nav.next().value() == QStringLiteral("b"));
-        CHECK(nav.next().value() == QStringLiteral("c"));
-        CHECK(nav.next().has_value());
-        CHECK(nav.last().value() == QStringLiteral("c"));
+        CHECK(nav.last().value() == QStringLiteral("b"));
+        CHECK_FALSE(nav.next().has_value());
+        CHECK(nav.previous().value() == QStringLiteral("b"));
+        CHECK_FALSE(nav.previous().has_value());
     }
 
     TEST_CASE("buildReplaceStringWithCasePreserved：大小写与连接符")
@@ -331,7 +335,8 @@ TEST_SUITE("common_utils")
         CHECK(env.at(QStringLiteral("FOO")) == QStringLiteral("bar"));
         CHECK(env.at(QStringLiteral("BAZ")) == QStringLiteral("qux"));
         CHECK(env.at(QStringLiteral("QUOTED")) == QStringLiteral("a\nb"));
-        CHECK(env.at(QStringLiteral("URL")) == QStringLiteral("https://a.b/#frag"));
+        // envfile.ts:63 引号外的 `#` 起即注释，故 https 里的 fragment 被截掉。
+        CHECK(env.at(QStringLiteral("URL")) == QStringLiteral("https://a.b/"));
         CHECK(env.find(QStringLiteral("NOVALUE")) == env.end());
         CHECK(env.find(QStringLiteral("# 注释行")) == env.end());
     }
@@ -373,7 +378,8 @@ TEST_SUITE("common_utils")
 
         CHECK(reporter->messages == QStringList{QStringLiteral("w:careful")});
         parser.reset();
-        CHECK(static_cast<int>(reporter->status().state()) == static_cast<int>(ValidationState::OK));
+        // parsers.ts ValidationStatus 的 state setter 只升不降，reset() 里赋 OK 不生效，状态仍是 Error。
+        CHECK(static_cast<int>(reporter->status().state()) == static_cast<int>(ValidationState::Error));
         CHECK(parser.problemReporter().get() == reporter.get());
     }
 
@@ -381,7 +387,7 @@ TEST_SUITE("common_utils")
     {
         CHECK(static_cast<int>(MarshalledId::Uri) == 1);
         CHECK(static_cast<int>(MarshalledId::Regexp) == 2);
-        CHECK(static_cast<int>(MarshalledId::ChatResponsePullRequestPart) == 27);
+        CHECK(static_cast<int>(MarshalledId::ChatResponsePullRequestPart) == 26);
     }
 
     TEST_CASE("ReentrancyBarrier：占用期间跳过、抛出、包一层")
@@ -397,9 +403,7 @@ TEST_SUITE("common_utils")
         CHECK(entered == 1);
         CHECK_FALSE(barrier.isOccupied());
 
-        CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] {
-            CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] { ++entered; }), BugIndicatingError);
-        }),
+        CHECK_THROWS_AS(barrier.runExclusivelyOrThrow([&] { barrier.runExclusivelyOrThrow([&] { ++entered; }); }),
                         BugIndicatingError);
         CHECK_FALSE(barrier.isOccupied());
 
@@ -577,10 +581,11 @@ TEST_SUITE("common_utils")
         CHECK(ScanCodeUtils::toString(ScanCode::KeyA) == QStringLiteral("KeyA"));
         CHECK(ScanCodeUtils::toEnum(QStringLiteral("NoSuchScanCode")) == ScanCode::None);
 
-        CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::KeyA)] == KeyCode::KeyA);
+        // keyCodes.ts:507 KeyA 这一条 immutable 为 0，反查表该项保持默认 DependsOnKbLayout。
+        CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::KeyA)] == KeyCode::DependsOnKbLayout);
         CHECK(IMMUTABLE_CODE_TO_KEY_CODE[static_cast<size_t>(ScanCode::ControlLeft)] == KeyCode::Ctrl);
         CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::Enter)] == ScanCode::Enter);
-        CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::KeyA)] == ScanCode::KeyA);
+        CHECK(IMMUTABLE_KEY_CODE_TO_CODE[static_cast<size_t>(KeyCode::KeyA)] == ScanCode::DependsOnKbLayout);
 
         CHECK(EVENT_KEY_CODE_MAP[65] == KeyCode::KeyA);
         CHECK(NATIVE_WINDOWS_KEY_CODE_TO_KEY_CODE.at(QStringLiteral("VK_A")) == KeyCode::KeyA);
@@ -994,7 +999,17 @@ TEST_SUITE("common_utils")
                                       {QStringLiteral("errno"), -2},
                                       {QStringLiteral("syscall"), QStringLiteral("open")},
                                       {QStringLiteral("message"), QStringLiteral("no such file")}};
-        CHECK(toErrorMessage(QJsonValue(systemError)) == QStringLiteral("A system error occurred (no such file)"));
+        // 基准 errorMessage.ts:80-86：没有 stack 就不进 exceptionToErrorMessage，直接取 message。
+        CHECK(toErrorMessage(QJsonValue(systemError)) == QStringLiteral("no such file"));
+
+        const QJsonObject systemErrorWithStack{{QStringLiteral("code"), QStringLiteral("ENOENT")},
+                                               {QStringLiteral("errno"), -2},
+                                               {QStringLiteral("syscall"), QStringLiteral("open")},
+                                               {QStringLiteral("message"), QStringLiteral("no such file")},
+                                               {QStringLiteral("stack"), QStringLiteral("frame1\nframe2")}};
+        // 基准 errorMessage.ts:11-17 + :35-36：带 stack 走 detectSystemErrorMessage，系统错误用固定文案。
+        CHECK(toErrorMessage(QJsonValue(systemErrorWithStack)) ==
+              QStringLiteral("A system error occurred (no such file)"));
 
         const QJsonObject uncError{{QStringLiteral("code"), QStringLiteral("ERR_UNC_HOST_NOT_ALLOWED")},
                                    {QStringLiteral("message"), QStringLiteral("UNC blocked")}};
@@ -1145,7 +1160,8 @@ TEST_SUITE("common_utils")
 
         CHECK(markdownEscapeEscapedIcons(QStringLiteral("a \\$(zap)")) == QStringLiteral("a \\\\$(zap)"));
 
-        CHECK(stripIcons(QStringLiteral("$(zap) hello")) == QStringLiteral("hello"));
+        // 基准 iconLabels.ts:35 的替换值是 `preWhitespace || postWhitespace || ''`，图标后的空白会被保留。
+        CHECK(stripIcons(QStringLiteral("$(zap) hello")) == QStringLiteral(" hello"));
         CHECK(stripIcons(QStringLiteral("hello $(zap) world")) == QStringLiteral("hello world"));
         CHECK(stripIcons(QStringLiteral("plain")) == QStringLiteral("plain"));
 
@@ -1297,19 +1313,25 @@ TEST_SUITE("common_utils")
 
         tree.mutatePath({QStringLiteral("a"), QStringLiteral("c")},
                         [](WellDefinedPrefixTree<QString>::Node &node) { node._value = QStringLiteral("v3"); });
-        CHECK(tree.size() == 3);
+        // 基准 prefixTree.ts:56-57 的 mutatePath 传空 fn，opNode:217-220 的 _size 差值为 0，故 size 不变。
+        CHECK(tree.size() == 2);
 
         CHECK(tree.values().size() == 3);
 
         const std::optional<QString> removed = tree.remove({QStringLiteral("a"), QStringLiteral("c")});
         CHECK(removed.value_or(QString()) == QStringLiteral("v3"));
-        CHECK(tree.size() == 2);
+        // 基准 prefixTree.ts:73 只在命中真实节点时 `this._size--`，故 2 - 1 = 1。
+        CHECK(tree.size() == 1);
         CHECK_FALSE(tree.remove({QStringLiteral("a"), QStringLiteral("zzz")}).has_value());
 
         const std::vector<QString> removedSubtree = tree.deleteRecursive({QStringLiteral("a")});
         CHECK(removedSubtree.size() == 2);
-        CHECK(tree.size() == 0);
-        CHECK_FALSE(tree.root.children.has_value());
+        // 基准 prefixTree.ts:56-57 的 mutatePath 不计 _size，:107-112 的 deleteRecursive 每命中一个值就减一，
+        // 故按基准累计是 1 - 2 = -1（_size 与 mutatePath 之间的既有不一致）。
+        CHECK(tree.size() == -1);
+        // 基准 prefixTree.ts:115-118 仅在 subtree 就是 root 时把 children 置 undefined；此处 subtree 是 a 节点。
+        CHECK(tree.root.children.has_value());
+        CHECK(tree.root.children->empty());
     }
 
     TEST_CASE("sseParser：分块解析 / 字段语义 / 事件派发与重连状态")
@@ -1420,7 +1442,9 @@ TEST_CASE("uriTemplate：解析 / 简单展开 / 保留与否定式展开 / 前�
 
     // 简单展开：未保留字符按 pctEncode 编码（含 ! ' ( ) *）
     const UriTemplate simple = UriTemplate::parse(QStringLiteral("/s/{var}"));
-    CHECK(simple.components.size() == 2);
+    // 基准 uriTemplate.ts:47 推入前缀字面段、:84 推入表达式、:86 无条件推入尾段（此处为空串），故为 3 段。
+    CHECK(simple.components.size() == 3);
+    CHECK(std::get<QString>(simple.components.back()).isEmpty());
     CHECK(simple.resolve(QVariantMap{{QStringLiteral("var"), QStringLiteral("a b!")}}) ==
           QStringLiteral("/s/a%20b%21"));
 
@@ -1767,10 +1791,11 @@ TEST_CASE("image：MIME 嗅探与像素尺寸")
     CHECK(pngDimensions->width == 4);
     CHECK(pngDimensions->height == 3);
 
-    // GIF："GIF89a" + 小端宽高
+    // GIF："GIF89a" + 小端宽高（基准 image.ts:48 要求不少于 12 字节，真实 GIF 头至少 13 字节）
     QByteArray gif;
     gif.append("GIF89a", 6);
     gif.append("\x05\x00\x07\x00", 4);
+    gif.append("\x00\x00\x00", 3);
     CHECK(detectImageMimeType(gif).value() == QStringLiteral("image/gif"));
     const auto gifDimensions = readImageDimensions(VSBuffer::wrap(gif));
     REQUIRE(gifDimensions.has_value());
@@ -1904,9 +1929,11 @@ TEST_CASE("date：过期时间 / 剩余秒 / 相对时间 / 时长 / 本地 ISO"
     // 相对时间：now / 秒 / 分钟（基准文案逐字保留）
     const double now = static_cast<double>(QDateTime::currentMSecsSinceEpoch());
     CHECK(fromNow(now) == QStringLiteral("now"));
-    CHECK(fromNow(now - 1000, true) == QStringLiteral("1 sec ago"));
-    CHECK(fromNow(now - 2000, true, true) == QStringLiteral("2 seconds ago"));
-    CHECK(fromNow(now - 3000, false, true) == QStringLiteral("3 seconds"));
+    // 基准 date.ts:65-67：未传 disallowNow 且 seconds < 30 时一律返回 now。
+    CHECK(fromNow(now - 1000, true) == QStringLiteral("now"));
+    CHECK(fromNow(now - 1000, true, false, true) == QStringLiteral("1 sec ago"));
+    CHECK(fromNow(now - 2000, true, true, true) == QStringLiteral("2 seconds ago"));
+    CHECK(fromNow(now - 3000, false, true, true) == QStringLiteral("3 seconds"));
     CHECK(fromNow(now - 65 * 1000) == QStringLiteral("1 min"));
     CHECK(fromNowByDay(now) == QStringLiteral("Today"));
 
@@ -1946,8 +1973,9 @@ TEST_CASE("extpath：斜杠 / 根 / 合法名 / 行列解析")
     CHECK(gotoArg.column.value() == 3);
     CHECK(parseLineAndColumnAware(QStringLiteral("C:\\a.txt:12")).column.value() == 1);
 
-    CHECK(isEqualOrParent(QStringLiteral("/a/b/c"), QStringLiteral("/a/b")));
-    CHECK_FALSE(isEqualOrParent(QStringLiteral("/a/bc"), QStringLiteral("/a/b")));
+    // 基准 extpath.ts:227 的分隔符取平台 sep（Windows 是 '\\'），这两个用例显式要 posix 语义。
+    CHECK(isEqualOrParent(QStringLiteral("/a/b/c"), QStringLiteral("/a/b"), std::nullopt, true));
+    CHECK_FALSE(isEqualOrParent(QStringLiteral("/a/bc"), QStringLiteral("/a/b"), std::nullopt, true));
 }
 
 TEST_CASE("scrollable：状态夹紧 / 变更事件 / 立即滚动")

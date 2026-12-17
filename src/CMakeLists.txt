@@ -175,6 +175,10 @@ add_subdirectory(minimal/base/browser)
 # 不含服务语义；platform/storage 的 AbstractStorageService 在其上落盘。
 add_subdirectory(minimal/base/parts/storage)
 
+# 沙箱公共契约：对位 VSCode base/parts/sandbox（ISandboxConfiguration），
+# 供 platform/window 的 INativeWindowConfiguration 真继承；纯声明头，不含服务语义。
+add_subdirectory(minimal/base/parts/sandbox)
+
 # 消息解析契约与 C ABI / 摄取逻辑库 / 内置解析器：均属外围业务，仅全量模式编。
 # 工作台模式不消费这些库（数据摄取/协议页贡献都不在 minimal 闭包内）。
 if(NOT PS_WORKBENCH_ONLY)
@@ -224,6 +228,8 @@ add_subdirectory(minimal/platform/notification)
 add_subdirectory(minimal/platform/accessibility)
 add_subdirectory(minimal/platform/dialogs)
 add_subdirectory(minimal/platform/telemetry)
+# platform/policy：PolicyDefinition / PolicyValue 与 IPolicyService 契约（纯头）。
+add_subdirectory(minimal/platform/policy)
 add_subdirectory(minimal/workbench/services/configuration)
 add_subdirectory(minimal/workbench/services/notification)
 add_subdirectory(minimal/workbench/services/dialogs)
@@ -297,6 +303,7 @@ target_link_libraries(ps_minimal INTERFACE
     ps_configuration ps_log ps_statusbar ps_commands ps_contextkey ps_keybinding ps_product ps_actions ps_debug ps_contributions ps_views ps_workbench_common ps_contextview ps_language_service
     ps_instantiation ps_foundation ps_editor_group_model
     ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry
+    ps_policy ps_sandbox_base
     ads::ads SARibbonBar::SARibbonBar
     Qt6::Widgets Qt6::Gui Qt6::Core)
 target_compile_features(ps_minimal INTERFACE cxx_std_17)

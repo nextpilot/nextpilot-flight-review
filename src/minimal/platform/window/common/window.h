@@ -11,9 +11,9 @@
 //   - TS `URI` -> foundation::URI；`UriComponents` -> foundation::UriComponents
 //   - 本仓已有真类型的字段一律用真类型：VSBuffer、IPartsSplash、PerformanceMark、
 //     ILoggerResource、LogLevel、IWorkspaceIdentifier / ISingleFolderWorkspaceIdentifier，
-//     NativeParsedArgs 按基准以继承承载；
-//   - 仅基准的内联对象字面量类型（profiles、policiesData）与跨子树未搬类型
-//     （ISandboxConfiguration，vs/base/parts/sandbox）用 QVariant / void* 占位，并逐处注明。
+//     NativeParsedArgs、ISandboxConfiguration 按基准以继承承载，policiesData 用
+//     policy::PolicyDefinition / PolicyValue；
+//   - 仅基准的内联对象字面量类型（profiles、policiesData 的条目）用 std::tuple 承载，并逐处注明。
 //
 // 依赖方向：editor.h include 本文件（取 IPoint/IRectangle），故本文件不反向
 // include editor.h；IPath<T> 的默认参数 IEditorOptions 用 editor:: 前置声明承载。
@@ -21,9 +21,12 @@
 #include "base/common/buffer.h"
 #include "base/common/performance.h"
 #include "base/common/uri.h"
+#include "base/parts/sandbox/common/sandboxTypes.h"
 #include "platform/environment/common/argv.h"
 #include "platform/files/common/files.h"
 #include "platform/log/common/logService.h"
+#include "platform/policy/common/policy.h"
+#include "platform/theme/common/themeService.h"
 #include "platform/userDataProfile/common/userDataProfile.h"
 #include "platform/workspace/common/workspace.h"
 
@@ -33,6 +36,7 @@
 #include <QVariant>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -309,7 +313,10 @@ struct IPathData
 // clang-format on
 {
     std::optional<foundation::UriComponents> fileUri;
-    std::optional<T> options;
+    // 基准 `options?: T`。本头只前置声明 editor::IEditorOptions（editor.h 反向 include 本头），
+    // 而 IPathsToWaitFor 等处按默认模板参数实例化 IPathData<IEditorOptions>，成员不能是未完整
+    // 类型的值；以 optional<shared_ptr<T>> 承载：空 optional 仍是基准的 undefined。
+    std::optional<std::shared_ptr<T>> options;
     std::optional<bool> exists;
     std::optional<files::FileType> type;
     std::optional<bool> openOnlyIfExists;
@@ -399,14 +406,10 @@ struct IWindowFolderLocation
 };
 
 // ---- window.ts:613 INativeWindowConfiguration -----------------------------
-// extends IWindowConfiguration, NativeParsedArgs, ISandboxConfiguration：
-// IWindowConfiguration 与 NativeParsedArgs 按基准以真继承承载；ISandboxConfiguration 属
-// vs/base/parts/sandbox（跨子树未搬），按承载差异保留字段位并注明。
-struct INativeWindowConfiguration : IWindowConfiguration, environment::NativeParsedArgs
+// extends IWindowConfiguration, NativeParsedArgs, ISandboxConfiguration：三者均按基准以真继承承载
+// （ISandboxConfiguration 的契约在 base/parts/sandbox/common/sandboxTypes.h）。
+struct INativeWindowConfiguration : IWindowConfiguration, environment::NativeParsedArgs, sandbox::ISandboxConfiguration
 {
-    // 基准 window.ts:613 以 extends ISandboxConfiguration 承载，该契约在
-    // base/parts/sandbox/common/sandboxTypes.ts:21（未搬入本仓），故保留字段位。
-    void *sandboxConfiguration = nullptr;
     int mainPid = 0;
     std::optional<base::VSBuffer> handle;
     QString machineId;
@@ -423,8 +426,7 @@ struct INativeWindowConfiguration : IWindowConfiguration, environment::NativePar
     QString homeDir;
     QString tmpDir;
     QString userDataDir;
-    // IPartsSplash 位于 platform/theme/common，该头拉入 Qt Gui（QColor/QIcon）；window.h 被只链 Qt Core 的目标包含，故按承载差异用 QVariant 占位。
-    std::optional<QVariant> partsSplash;
+    std::optional<workbench::IPartsSplash> partsSplash;
     std::optional<std::variant<::nextpilot::plotscope::workspace::ISingleFolderWorkspaceIdentifier,
                                ::nextpilot::plotscope::workspace::IWorkspaceIdentifier>>
         workspace;
@@ -443,9 +445,9 @@ struct INativeWindowConfiguration : IWindowConfiguration, environment::NativePar
     std::vector<base::PerformanceMark> perfMarks;
     std::optional<IPathsToWaitFor> filesToWait;
     IOSConfiguration os;
-    // 基准 window.ts:664 IStringDictionary<{ definition: PolicyDefinition; value: PolicyValue }>；
-    // PolicyDefinition 位于 platform/policy/common/policy.ts:24（未搬入本仓）。
-    QVariant policiesData;
+    // 基准 window.ts:664 IStringDictionary<{ definition: PolicyDefinition; value: PolicyValue }>：
+    // 内联对象字面量按仓内约定用 std::tuple 承载，first=definition / second=value。
+    base::IStringDictionary<std::tuple<policy::PolicyDefinition, policy::PolicyValue>> policiesData;
     std::optional<bool> isSessionsWindow;
 };
 
