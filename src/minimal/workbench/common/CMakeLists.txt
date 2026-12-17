@@ -12,7 +12,7 @@ add_library(ps_contributions STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/contributions.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/contributions.h
     # CLI 命令贡献点（本产品本地扩展，对位 commandsRegistry 的进程级注册）：
-    # 放这里而非 code/node，是为让 src/contrib 能合法 include workbench/common/cliCommands.h。
+    # 放这里而非 code/node，是为让 src/plotscope/workbench/contrib 能合法 include workbench/common/cliCommands.h。
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cliCommands.h
     # contributes 声明层：已 1:1 归位到 platform/extensions/common/extensions.{h,cpp}

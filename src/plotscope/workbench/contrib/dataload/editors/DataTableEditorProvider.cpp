@@ -6,7 +6,7 @@
 #include "DatasetTable.h"
 #include "platform/commands/common/commands.h"
 #include "platform/contextview/browser/contextView.h" // IContextMenuDelegate / Extensions::ContextMenuService
-#include "base/common/actions.h"                     // base::IAction
+#include "base/common/actions.h"                      // base::IAction
 
 #include <QHeaderView>
 #include <QLabel>

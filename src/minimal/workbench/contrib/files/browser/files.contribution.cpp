@@ -39,7 +39,7 @@ FilesContribution::FilesContribution(const nextpilot::plotscope::instantiation::
     m_registry = accessor.get(workbench::Extensions::EditorResolverService);
     auto *theme = accessor.get(workbench::Extensions::ThemeService);
     // 只取 statusbar 公开接口（对位 VSCode IStatusbarService），不碰外壳实现类型 StatusbarService，
-    // 遵守 src/contrib/AGENTS.md:24「contrib 只链 ps_minimal 公开面、不链外壳实现」。
+    // 遵守 src/plotscope/workbench/contrib/AGENTS.md:24「contrib 只链 ps_minimal 公开面、不链外壳实现」。
     // 接口读回面已在 Workbench::startup 早期（Starting contribution 之前）就位。
     m_statusbar = accessor.get(workbench::Extensions::StatusbarService);
     if (!m_registry)

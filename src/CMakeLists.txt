@@ -21,8 +21,14 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Svg Sql Network)
 
 # 编译模式开关 PS_WORKBENCH_ONLY 已在顶层 CMakeLists.txt 定义（两种模式共享）。
-# 两种模式下 src/minimal 全部必编；工作台模式只把外围 contrib/toolbox 关掉，
-# 全量模式（默认 OFF）编外围 + minimal。具体分流见下方各 add_subdirectory 守卫。
+# 两种模式下 src/minimal 全部必编；工作台模式只把 plotscope 树里的业务包
+# （plotscope/workbench/contrib、plotscope/toolbox）关掉，全量模式（默认 OFF）编整棵 plotscope + minimal。
+# 具体分流见下方各 add_subdirectory 守卫。
+#
+# 装配线为什么留在这里：业务包与 minimal 的 target 交替依赖（arrow 要早于工具箱、
+# 解析器 TU 要早于 dataload 摄取链、贡献包要晚于工作台契约），整段搬进
+# plotscope/CMakeLists.txt 会打乱顺序。plotscope/CMakeLists.txt 只管自包含的底座与
+# 数据平面，业务包的装配仍由本文件按顺序接线。
 
 # === Rust kernel（数据地基，仅全量模式）===
 # Dataset 的数据本体、typed 表、ring、LOD、缓存、滤波全部由 Rust 实现；
@@ -140,7 +146,7 @@ add_subdirectory(minimal/platform/instantiation)
 
 # Arrow 导入导出通道（nanoarrow，纯转换库；不依赖 Qt/kernel/上层）。
 if(NOT PS_WORKBENCH_ONLY)
-  add_subdirectory(contrib/plotting/common/chart/arrow)
+  add_subdirectory(plotscope/workbench/contrib/plotting/common/chart/arrow)
 endif()
 
 # === 注册表最小核（header-only，先于 core 定义）===
@@ -187,20 +193,20 @@ if(NOT PS_WORKBENCH_ONLY)
 
   # 摄取逻辑库（IngestOrchestrator/Pipeline/ParserCatalog/StorageService 等）：
   # 只编不依赖已删 SettingsStore/Intent 的可编类；ScriptFacade 等死符号类物理删除。
-  add_subdirectory(contrib/dataload/common/context)
+  add_subdirectory(plotscope/dataset/ingest)
 
   # 内置解析器实现（OBJECT 库，静态自注册进 parserProviders）：
   # 只编纯 SPI 实现（字节→批），不编依赖 Intent 的 CsvFormatParser/CustomProtocolFormatParser
   # 声明层（那是 AppContext 工具箱的 IMessageParser 门面，data.load 不需要）。
   add_library(ps_parsers_builtin OBJECT
-      toolbox/common/CsvParser.cpp
-      toolbox/common/CsvParser.h
-      toolbox/common/CustomProtocolParser.cpp
-      toolbox/common/CustomProtocolParser.h
-      toolbox/common/PspxParser.cpp
-      toolbox/common/PspxParser.h
+      plotscope/toolbox/common/CsvParser.cpp
+      plotscope/toolbox/common/CsvParser.h
+      plotscope/toolbox/common/CustomProtocolParser.cpp
+      plotscope/toolbox/common/CustomProtocolParser.h
+      plotscope/toolbox/common/PspxParser.cpp
+      plotscope/toolbox/common/PspxParser.h
   )
-  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/toolbox/common)
+  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plotscope/toolbox/common)
   # CustomProtocolParser 用 ps_protocol 的 SequentialCodec；PspxParser 同理。
   target_link_libraries(ps_parsers_builtin PUBLIC ps_parser_core ps_protocol)
   set_target_properties(ps_parsers_builtin PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -249,24 +255,24 @@ add_subdirectory(minimal/editor/common)
 # 业务扩展整包不进构建——目录与代码原位保留，只是不编译、不测试。
 # 接回一个扩展就把它从下面的跳过段里挪出来；一次只接一个，接一个绿一个。
 if(PS_WORKBENCH_ONLY)
-    message(STATUS "[装配] 工作台模式：跳过 contrib 子目录")
+    message(STATUS "[装配] 工作台模式：跳过 plotscope 的业务包（contrib / toolbox）")
 else()
 # === 协议逻辑库（顺序段协议解码内核）===
 # 纯逻辑（只 Qt Core），协议页与 SPI 解析器共用；两者都是外围业务，工作台模式不编。
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/contrib/protocol/common/protocol" "${CMAKE_CURRENT_BINARY_DIR}/contrib/protocol/common/protocol")
-add_subdirectory(contrib/common)
-add_subdirectory(contrib/report)
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/plotscope/workbench/contrib/protocol/common/protocol" "${CMAKE_CURRENT_BINARY_DIR}/plotscope/workbench/contrib/protocol/common/protocol")
+add_subdirectory(plotscope/workbench/common)
+add_subdirectory(plotscope/workbench/contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。
 # 每个领域一个包，保留格式声明层与 SPI 解析器；旧 Pack 机制（PS_REGISTER_PACK）已删除。
-add_subdirectory(toolbox/common)
-add_subdirectory(toolbox/autopilot)
-add_subdirectory(toolbox/autopilot/apbin)
-add_subdirectory(toolbox/automotive)
-add_subdirectory(toolbox/automotive/mdf)
-add_subdirectory(toolbox/automotive/blf)
-add_subdirectory(toolbox/robotics)
-add_subdirectory(toolbox/robotics/rosbag2)
-add_subdirectory(toolbox/gnss)
+add_subdirectory(plotscope/toolbox/common)
+add_subdirectory(plotscope/toolbox/autopilot)
+add_subdirectory(plotscope/toolbox/autopilot/apbin)
+add_subdirectory(plotscope/toolbox/automotive)
+add_subdirectory(plotscope/toolbox/automotive/mdf)
+add_subdirectory(plotscope/toolbox/automotive/blf)
+add_subdirectory(plotscope/toolbox/robotics)
+add_subdirectory(plotscope/toolbox/robotics/rosbag2)
+add_subdirectory(plotscope/toolbox/gnss)
 endif()
 # 工具箱装配层（Toolbox/PluginScanner）已并入 host：装配是组合根能力，
 # 不属领域包。见 workbench/services/host/CMakeLists.txt。
@@ -310,7 +316,7 @@ target_compile_features(ps_minimal INTERFACE cxx_std_17)
 # 工作台测试夹具：两种模式都编，但都不进 plotscope-minimal 链接闭包。
 # - hello：只依赖 ps_minimal 公开面，验证 minimal 的内置扩展闭环（教学示例，不随产品链接）。
 # - Scintilla：内置编辑器 ps_editor_scintilla（已归位 minimal），只链 minimal 骨架库 + vendored scintilla/lexilla，验证编辑器贡献注册。
-add_subdirectory(contrib/examples/hello)
+add_subdirectory(plotscope/workbench/contrib/examples/hello)
 
 # Scintilla 文本编辑器：已从 contrib 归位 minimal 内置编辑器（ps_editor_scintilla）。
 # 控件核心在 editor/browser/widget/scintilla，贡献注册直接放 editor/contrib/
@@ -322,17 +328,17 @@ add_subdirectory(minimal/editor/browser/widget/scintilla)
 # 这些 contrib 在工作台模式下也没有消费者，统一跳过。
 if(NOT PS_WORKBENCH_ONLY)
   # scripting：Lua 脚本后端贡献，不进 minimal 闭包。
-  add_subdirectory(contrib/scripting)
+  add_subdirectory(plotscope/workbench/contrib/scripting)
   # protocol：协议页贡献。
-  add_subdirectory(contrib/protocol)
+  add_subdirectory(plotscope/workbench/contrib/protocol)
   # plot：绘图页贡献。
-  add_subdirectory(contrib/plotting)
+  add_subdirectory(plotscope/workbench/contrib/plotting)
   # recording：录制（sink）独立模块，格式 × 后端正交组合。
-  add_subdirectory(contrib/recording)
+  add_subdirectory(plotscope/dataset/recording)
   # dataset：数据工作台贡献（地基库 ps_dataset / ps_context / ps_parser 已在上方全量段编入）。
-  add_subdirectory(contrib/dataload)
+  add_subdirectory(plotscope/workbench/contrib/dataload)
   # MCP stdio 桥 + AI 工具门面贡献，只在 plotscope 入口的 --mcp 路径启用。
-  add_subdirectory(contrib/mcp)
+  add_subdirectory(plotscope/workbench/contrib/mcp)
 endif()
 
 

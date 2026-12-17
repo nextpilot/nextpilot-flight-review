@@ -650,7 +650,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
         test_dataset_contribution.cpp
         test_migration_guards.cpp)
     target_include_directories(ps_test_dataset_contribution PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/contrib/dataload)
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload)
     target_compile_definitions(ps_test_dataset_contribution PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
     target_link_libraries(ps_test_dataset_contribution PRIVATE
         ps_contrib_dataload ps_data_tablemodel ps_dataset ps_parsers_builtin ps_minimal
@@ -662,7 +662,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     # 数据文件只读查看器：后缀裁决、真实 CSV 表格、同路径共用解析结果、只读与释放。
     add_executable(ps_test_data_file_viewer test_data_file_viewer.cpp)
     target_include_directories(ps_test_data_file_viewer PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/contrib/dataload)
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload)
     target_compile_definitions(ps_test_data_file_viewer PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
     # ulog/ulg 用例需要 ULog 解析器在表里：仅测试目标链入工具箱解析器，
     # 产品目标的解析器链接面不在本单元范围内。
@@ -675,7 +675,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
 
     # 协议页作为 1:1 customEditor：声明 / 防冒名 / 资源匹配 / 四语义 / 撤销。
     add_executable(ps_test_protocol_editor test_protocol_editor.cpp)
-    target_include_directories(ps_test_protocol_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/contrib/protocol)
+    target_include_directories(ps_test_protocol_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/protocol)
     target_link_libraries(ps_test_protocol_editor PRIVATE ps_test_main
         ps_contrib_protocol ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_minimal Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -683,7 +683,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     ps_doctest_discover_tests(ps_test_protocol_editor TEST_PREFIX "protocol_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
     add_executable(ps_test_plot_editor test_plot_editor.cpp)
-    target_include_directories(ps_test_plot_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/contrib/plotting)
+    target_include_directories(ps_test_plot_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/plotting)
     target_link_libraries(ps_test_plot_editor PRIVATE ps_test_main
         ps_contrib_plot ps_contrib_dataload fastplot ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_minimal Qt6::Widgets Qt6::Gui Qt6::Core)
@@ -699,10 +699,10 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     # notification 静默/错误响应构造/白名单拒绝/dispose 对称；验证 read_series 工具在目录里。
     add_executable(ps_test_mcp_bridge
         test_mcp_bridge.cpp
-        ${CMAKE_SOURCE_DIR}/src/contrib/mcp/mcp_bridge.cpp
-        ${CMAKE_SOURCE_DIR}/src/contrib/mcp/AiToolsCommands.cpp)
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/mcp/mcp_bridge.cpp
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/mcp/AiToolsCommands.cpp)
     target_include_directories(ps_test_mcp_bridge PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/contrib/mcp
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/mcp
         ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(ps_test_mcp_bridge PRIVATE ps_minimal ps_test_main Qt6::Core)
     set_target_properties(ps_test_mcp_bridge PROPERTIES AUTOMOC ON)
@@ -720,7 +720,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     # 共享引用、file:/ 挂起借条（等用户打开 ulg）、IFileService 能力探测。
     add_executable(ps_test_dataset_text_model test_dataset_text_model.cpp)
     target_include_directories(ps_test_dataset_text_model PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/contrib/dataload
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload
         ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(ps_test_dataset_text_model PRIVATE
         ps_contrib_dataload ps_minimal ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_test_main Qt6::Core)
@@ -846,7 +846,7 @@ ps_doctest_discover_tests(ps_test_marker_engine TEST_PREFIX "ps_marker_engine.")
 # Lua 变换求值经命令总线端到端；全量模式闭包（依赖 MarkerEngine/LuaScriptLibrary）。
 add_executable(ps_test_script_rule_commands test_script_rule_commands.cpp)
     target_include_directories(ps_test_script_rule_commands PRIVATE
-        ${CMAKE_SOURCE_DIR}/src/contrib/dataload)
+        ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload)
     target_compile_definitions(ps_test_script_rule_commands PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 target_link_libraries(ps_test_script_rule_commands PRIVATE ps_test_main
     ps_contrib_scripting ps_contrib_dataload ps_parsers_builtin ps_headless_services ps_context ps_uischema ps_foundation ps_minimal Qt6::Core)

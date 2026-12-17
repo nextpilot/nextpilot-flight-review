@@ -4,7 +4,7 @@
 //
 // 归属说明：VSCode 基准用异常 + `undefined`/reject 表达失败，没有 Result 类型；
 // minimal 工作台契约（platform/commands、workbench/services/commands）按基准用异常承载，
-// 不依赖本类型。本文件只服务 src/contrib 业务层（脚本/数据集/绘图/协议等），属 contrib
+// 不依赖本类型。本文件只服务 src/plotscope/workbench/contrib 业务层（脚本/数据集/绘图/协议等），属 contrib
 // 内部 C++ 承载。
 //
 // 命名空间：`Error` 是「错误码 + 消息」的值语义，与基准 errors.ts 的 `Error`（异常语义）

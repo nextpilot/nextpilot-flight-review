@@ -75,12 +75,14 @@ code-main = 'src/minimal/code/electron-main/**'
 code-eb   = 'src/minimal/code/electron-browser/**'
 minimal   = 'src/minimal/**'
 third     = 'src/3rdparty/**'
-contrib   = 'src/contrib/**'
-toolbox   = 'src/toolbox/**'
 plugin    = 'src/plugin/**'
-protocol  = 'src/contrib/protocol/**/common/**'
-plotscope      = 'src/plotscope/**'
-plotscope-base = 'src/plotscope/base/**'
+protocol  = 'src/plotscope/workbench/contrib/protocol/**/common/**'
+toolbox   = 'src/plotscope/toolbox/**'
+plotscope           = 'src/plotscope/**'
+plotscope-base      = 'src/plotscope/base/**'
+plotscope-dataset   = 'src/plotscope/dataset/**'
+plotscope-workbench = 'src/plotscope/workbench/**'
+plotscope-contrib   = 'src/plotscope/workbench/contrib/**'
 
 # electron-browser / electron-main / electron-utility 一起管的环境层通配
 electron-any = 'src/**/electron-*/**'
@@ -163,8 +165,8 @@ note = 'electron-main 不能引 electron-browser（对位 VSCode codeLayers）'
 
 [[include]]
 path = '@minimal'
-forbid = ['@plotscope', '@contrib', '@plugin', '@toolbox']
-note = '骨架不依赖 plotscope 树、业务区、插件区与工具箱'
+forbid = ['@plotscope', '@plugin']
+note = '骨架不依赖 plotscope 树（含 workbench 业务包与 toolbox 内置扩展）与插件区'
 
 # ---------------------------------------------------------------- 环境分层
 # 对位 VSCode codeLayers：common 是环境无关层，不许依赖 browser / node / electron-* / worker。
@@ -201,7 +203,7 @@ note = 'electron-main 只引 common / node / electron-utility'
 # 能引骨架的公共头（四个包的 common）、少数几个契约面、解析契约库、第三方。
 
 [[include]]
-path = ['@contrib', '@toolbox']
+path = ['@plotscope-contrib', '@toolbox']
 allow = [
     '@minimal-common-api',
     'src/minimal/workbench/services/statusbar/**',
@@ -215,46 +217,65 @@ allow = [
 ]
 note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下文菜单、公共入口头）与解析契约'
 
+# 工作台公共渲染件（不在 contrib 包内）：参数表渲染器与图标表，吃 uischema 契约与主题服务契约。
+[[include]]
+path = 'src/plotscope/workbench/common/**'
+allow = [
+    'src/plotscope/workbench/common/**',
+    'src/plotscope/dataset/common/uischema/**',
+    '@plotscope-base',
+    'src/minimal/platform/theme/common/**',
+]
+note = '工作台公共渲染件引 uischema 参数表契约（FormSchema / SchemaEngine）与主题服务契约'
+
 # `~` 捕获路径里的这一段，allow / forbid / except 里再用 `~` 复用它：
 # 这条等于给 contrib 下每个子包各写一条「自己引自己 + 都能用业务公共库」。
 
 # 业务区按当前主题渲染图标：渲染件是 browser 面（QIcon），不在 common 白名单里，
 # 单点放行这一个头，不把 platform 的 browser 面整块开给业务区。
 [[include]]
-path = 'src/contrib/**'
+path = 'src/plotscope/workbench/contrib/**'
 allow = ['src/minimal/platform/theme/browser/iconsStyleSheet.h']
 note = '业务区渲染主题图标（对位 platform/theme/browser/iconsStyleSheet.ts）'
 
 [[include]]
-path = 'src/contrib/~/**'
-allow = ['src/contrib/~/**', 'src/contrib/common/**', '@plotscope']
+path = 'src/plotscope/workbench/contrib/~/**'
+allow = ['src/plotscope/workbench/~/**', '@plotscope']
 note = '业务区每个子包内部自引，并都能用业务公共库与 plotscope 树的契约（result.h / uischema 参数表 / parser SPI）'
 
 [[include]]
-path = 'src/toolbox/~/**'
-allow = ['src/toolbox/~/**']
+path = 'src/plotscope/toolbox/~/**'
+allow = ['src/plotscope/toolbox/~/**']
 note = '工具箱每个子包内部自引'
 
 # 工具箱里的内置解析器实现（toolbox/common|autopilot|automotive|robotics|gnss 等）
 # 实现的是 plotscope 数据侧的 SPI，故只放行解析器契约目录与 plotscope 底座，不开整棵树。
 [[include]]
-path = 'src/toolbox/**'
+path = 'src/plotscope/toolbox/**'
 allow = ['src/plotscope/dataset/common/parser/**', 'src/plotscope/base/common/**']
 note = '内置解析器实现吃 plotscope 数据侧解析器契约（SPI / provider 注册 / 解码帧）'
 
 # ---------------------------------------------------------------- plotscope 树
-# 产品侧底座与数据平面（base ← dataset），与 minimal 骨架分开成树：骨架 base 放的是
+# 产品树（底座 + 数据平面 + 业务包 + 工具箱），与 minimal 骨架分开成树：骨架 base 放的是
 # 与 VSCode 对位的通用类型（errors.h 等），plotscope base 放对位不了的产品类型（Result）。
+# 树序：base ← dataset ←（contrib / toolbox 业务包）；方向单向，骨架一件都不许回头引。
 
 [[include]]
 path = '@plotscope-base'
 allow = ['@plotscope-base', 'src/minimal/base/**/common/**']
-note = 'plotscope 底座只认骨架 base 的 common 层（errors.h），不回头引骨架上层'
+forbid = ['@plotscope-dataset', '@plotscope-workbench', '@toolbox']
+note = 'plotscope 底座只认骨架 base 的 common 层（errors.h），不引数据平面与业务包'
 
 [[include]]
-path = '@plotscope'
-allow = ['@plotscope', 'src/minimal/base/**/common/**']
-note = 'plotscope 树（base + dataset）只引自己与骨架 base 公共头，不引 platform / editor / workbench / code / 业务区 / 工具箱 / 插件区'
+path = '@plotscope-dataset'
+allow = [
+    '@plotscope-dataset',
+    '@plotscope-base',
+    'src/minimal/base/**/common/**',
+    'src/minimal/platform/**/common/**',
+    '@third',
+]
+note = '数据平面（dataset，对位 editor）只引自己、底座与骨架 base/platform 的 common 层（服务契约），不引编辑器与工作台'
 
 # ---------------------------------------------------------------- 第三方
 
@@ -268,12 +289,11 @@ note = '第三方内部互引，不引 src 任何代码'
 # path 里的 `~` 捕获子包名，require 按子包判：新加一个业务包自动纳入，不用改契约。
 
 [[token]]
-path = 'src/contrib/~/**'
+path = 'src/plotscope/workbench/contrib/~/**'
 except = [
-    'src/contrib/common/**',    # 业务公共库，不是包
-    'src/contrib/examples/**',  # 教学示例：故意走 IExtensionDescription 那条老路
-    'src/contrib/report/**',    # 报表页仍按 Extension 描述面登记，未转 Workbench Contribution
-    'src/contrib/recording/**', # 录制 sink 独立模块，不是贡献包
+    'src/plotscope/workbench/contrib/examples/**',  # 教学示例：故意走 IExtensionDescription 那条老路
+    'src/plotscope/workbench/contrib/report/**',    # 报表页仍按 Extension 描述面登记，未转 Workbench Contribution
+    'src/plotscope/dataset/recording/**',   # 录制 sink 属数据平面，不是贡献包
 ]
 require = ['registerWorkbenchContribution2']
 forbid = [

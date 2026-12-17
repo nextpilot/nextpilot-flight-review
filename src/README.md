@@ -6,12 +6,19 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 
 ## 目录
 
-- `minimal/`：通用工作台壳，只做工作台本身。
-- `contrib/`：普通 Workbench Contribution，随产品目标编译。
-- `toolbox/`：官方内置 Extension，随宿主编译，不动态扫描。当前是 legacy。
-- `plugin/`：第三方 Extension 的规划目录，运行时扫描加载。当前尚未建立。
+`src/` 顶层只有两棵树加 vendored：
 
-`3rdparty/` 是 vendored 第三方库；Rust 数据平面在 `plotscope/dataset/common/model/kernel/`，只经 C ABI 进入。
+- `minimal/`：通用工作台壳（骨架），只做工作台本身。
+- `plotscope/`：产品树（业务面），内部分四层：
+  - `plotscope/base/`：产品底座（`Result`、错误码表），最底层。
+  - `plotscope/platform/`：数据侧基础服务契约（运行时桥 / 落盘与缓存 / 字节获取与目录监听）。**当前是空层**，只有说明，见 `src/plotscope/platform/README.md`。
+  - `plotscope/dataset/`：数据平面（uischema 参数表 / 解析器契约 / transform / 数据集模型 + Rust kernel），相当于 VSCode `vs/editor/` 的位置。
+  - `plotscope/workbench/contrib/`：普通 Workbench Contribution，随产品目标编译。
+  - `plotscope/toolbox/`：官方内置 Extension，随宿主编译，不动态扫描。当前是 legacy。
+- `plugin/`：第三方 Extension 的规划目录，运行时扫描加载。当前尚未建立。
+- `3rdparty/`：vendored 第三方库。
+
+Rust 数据平面在 `plotscope/dataset/common/model/kernel/`，只经 C ABI 进入。方向单向：plotscope 可以引 minimal 的公共头，minimal 不许引 plotscope 任何一件。
 
 ## 三种接入方式
 
@@ -30,8 +37,8 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 ## 边界
 
 - `src/minimal` 不出现业务 id、不 include 业务头、不链接业务包。
-- `src/contrib` 是普通贡献，没有 `ExtensionDescription`、`activationEvents`、`contributes` 集中清单。
-- `src/toolbox` 是官方内置 Extension，必须有扩展描述和贡献清单，随宿主编译。
+- `src/plotscope/workbench/contrib` 是普通贡献，没有 `ExtensionDescription`、`activationEvents`、`contributes` 集中清单。
+- `src/plotscope/toolbox` 是官方内置 Extension，必须有扩展描述和贡献清单，随宿主编译。
 - `src/plugin` 是第三方扩展，只走运行时扫描、C ABI 和 uischema。
 
 ### 设置（preferences）贡献文件

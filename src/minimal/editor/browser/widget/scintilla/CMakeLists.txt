@@ -1,7 +1,7 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 
 # ps_editor_scintilla —— 内置 Scintilla 文本编辑器（对位 VSCode editor/browser/widget + editor/contrib）。
-# 从 src/contrib/scintillaeditor 归位 minimal：只承载 editor 层（editor/browser/widget/scintilla +
+# 从 src/plotscope/workbench/contrib/scintillaeditor 归位 minimal：只承载 editor 层（editor/browser/widget/scintilla +
 # editor/contrib/<feature>/browser）。workbench 层的装配 TU（files/codeEditor/debug）归
 # ps_workbench_contrib，反向不成立——editor 层不依赖 workbench 层。
 # 只链骨架契约库，不链 ps_minimal 门面——避免编辑器反向依赖装配层；

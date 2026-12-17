@@ -27,7 +27,7 @@
 //
 // 装配途径有两种，产物统一是本接口（都是工作台贡献）：`registerWorkbenchContribution2`
 // 用带 ServicesAccessor 的工厂在构造时注入；`registerExtension` 用工厂创建后由
-// ExtensionService 在激活阶段注入。src/contrib 的业务底座是 plotscope 工作台贡献的
+// ExtensionService 在激活阶段注入。src/plotscope/workbench/contrib 的业务底座是 plotscope 工作台贡献的
 // 基底，随产品编译装配，与 minimal 的 Settings/FileExplorer 同为 contribution。
 
 namespace nextpilot::plotscope::workbench {

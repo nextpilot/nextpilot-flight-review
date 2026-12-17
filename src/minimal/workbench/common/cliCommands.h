@@ -1,7 +1,7 @@
 #pragma once
 
 // CLI 命令贡献点（本产品本地扩展，VSCode 的 argv.ts OPTIONS 是静态表、无此机制）。
-// 让 src/contrib 用静态初始化注册自己的 --flag + handler，plotscope-cli 链上该 contrib
+// 让 src/plotscope/workbench/contrib 用静态初始化注册自己的 --flag + handler，plotscope-cli 链上该 contrib
 // 后命令自动进表；未链 contrib 的 minimal 产物看不到这些命令（命令集随链接面增长）。
 //
 // 对位 commands.h 的 CommandsRegistry 范式：进程级单例 + registerCommand 返回 IDisposable。

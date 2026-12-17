@@ -162,7 +162,7 @@ Qt 6.2 + offscreen 软件栅格、1280×720 视口、10 条曲线 × 10 万/100 
 
 > 本节是优化前后的同口径对比，与上文选型基准的口径**不可互换**：
 > 选型基准测的是原型管线直绘 QImage；本节用随仓基准工具
-> `fastplot-bench`（`src/contrib/plotting/common/chart/fastplot/bench/`，Release 单独构建）测现行 widget 的
+> `fastplot-bench`（`src/plotscope/workbench/contrib/plotting/common/chart/fastplot/bench/`，Release 单独构建）测现行 widget 的
 > 真实 `paintEvent` 路径（`repaint()` 同步计时，走脏区域与图层缓存）。
 > 基线为优化前的 main，当前为优化后的 main。
 

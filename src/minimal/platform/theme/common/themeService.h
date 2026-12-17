@@ -197,7 +197,7 @@ public:
 
 // 进程级当前主题服务指针：装配层（workbench）在构造/析构时登记，业务侧只读回。
 // 这是 Qt 侧的服务定位器——VSCode 靠环境注入的服务容器，无全局访问点；本仓业务模块
-// （src/contrib）不链接外壳主题库，必须有这条只读通道，才能在未装配时优雅降级
+// （src/plotscope/workbench/contrib）不链接外壳主题库，必须有这条只读通道，才能在未装配时优雅降级
 // （plotscope-cli 不建 UI，取到 nullptr，调用方回退到无着色图标）。
 IThemeService *currentThemeService();
 void setCurrentThemeService(IThemeService *service);

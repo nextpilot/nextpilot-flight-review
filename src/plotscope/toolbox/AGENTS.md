@@ -1,6 +1,6 @@
-# AGENTS.md · src/toolbox
+# AGENTS.md · src/plotscope/toolbox
 
-`src/toolbox` 是 **官方内置 Extension** 层。目标是按领域组织随宿主一起编译、链接的内置扩展。
+`src/plotscope/toolbox` 是 **官方内置 Extension** 层。目标是按领域组织随宿主一起编译、链接的内置扩展。
 
 ## 契约
 

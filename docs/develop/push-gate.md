@@ -34,7 +34,7 @@ Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
 --scope tracked              # 索引里的全部文件
 --scope worktree             # 上三者并集（develop 默认）
 --scope all                  # 仓库全部文件（含未跟踪，排除 .gitignore）
---scope src/toolbox,docs     # 指定目录 / 文件，支持通配，逗号分隔多值
+--scope src/plotscope/toolbox,docs     # 指定目录 / 文件，支持通配，逗号分隔多值
 --scope origin/main...HEAD   # git diff 那一套：HEAD~1、HEAD^ HEAD 也认
 ```
 

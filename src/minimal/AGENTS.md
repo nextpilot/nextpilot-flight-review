@@ -69,7 +69,7 @@
 
 ## 硬线
 
-- 壳不知道 PlotScope：不出现业务 id 字面量、不 include 任何业务头文件（含 `src/contrib`）、不链任何 `ps_contrib_*`、不写业务 op 分派表。
+- 壳不知道 PlotScope：不出现业务 id 字面量、不 include 任何业务头文件（含 `src/plotscope/workbench/contrib`）、不链任何 `ps_contrib_*`、不写业务 op 分派表。
 - `plotscope-minimal` 闭包只含 `ps_minimal` + 外壳库；业务包一个都不许进。
 - `plotscope` 复用同一份工作台装配入口 `code/electron-main/main.cpp`，产品差异只在链接面；不定义 `PS_PRODUCT_PLOTSCOPE`、不新增产品分支。
 - 中央区只认 editor：新入口统一 `IEditorService::openEditor`，输入是 `IResourceEditorInput`；`viewsContainers.area` 不接受 `central`。

@@ -26,9 +26,9 @@
 - 第三方锁版本库：`src/3rdparty`（lua / saribbon / ads / nanoarrow / mavlink）
 - 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/setup/setup.py install` 生成）
 
-两种编译模式下 `src/minimal` 都必编；`PS_WORKBENCH_ONLY` 只控制外围 contrib/toolbox 是否参与构建，不是用来保护工作台不编译。
+两种编译模式下 `src/minimal` 都必编；`PS_WORKBENCH_ONLY` 只控制plotscope 树里的业务包（`workbench/contrib` 与 `toolbox`） 是否参与构建，不是用来保护工作台不编译。
 
-- 默认全量编译 `PS_WORKBENCH_ONLY=OFF`：外围 + minimal 一起编——`src/minimal` 工作台壳 + `src/contrib` Workbench Contribution + `src/toolbox` 内置解析器/格式声明，以及它们的测试全部编入。
+- 默认全量编译 `PS_WORKBENCH_ONLY=OFF`：外围 + minimal 一起编——`src/minimal` 工作台壳 + `src/plotscope/workbench/contrib` Workbench Contribution + `src/plotscope/toolbox` 内置解析器/格式声明，以及它们的测试全部编入。
 - 工作台模式 `PS_WORKBENCH_ONLY=ON`：只编 `src/minimal` 相关代码与测试（含 hello / scintillaeditor 两个扩展闭环夹具），外围 contrib、数据地基、toolbox 与产品目标 `plotscope`/`plotscope-cli` 跳过，仍产出 `plotscope-minimal`。
 
 `src/plugin` 尚未建立。依赖已删旧架构（Intent/ExtensionRegistry/Pack/App）的 legacy 死代码已删除，活跃实现按 VSCode 贡献模型接回。
@@ -39,8 +39,8 @@
 
 - `AGENTS.md`：仓库级纪律（本文件）
 - `src/minimal/AGENTS.md`：工作台壳契约
-- `src/contrib/AGENTS.md`：Workbench Contribution 契约
-- `src/toolbox/AGENTS.md`：官方内置 Extension 契约与当前构建/注册现状（默认全量编译，解析走 SPI 自注册）
+- `src/plotscope/workbench/contrib/AGENTS.md`：Workbench Contribution 契约
+- `src/plotscope/toolbox/AGENTS.md`：官方内置 Extension 契约与当前构建/注册现状（默认全量编译，解析走 SPI 自注册）
 
 不再保留其他目录级副本，也不在 `src/` 根或 `src/minimal/base/` 放同名文件。新增目录级 `AGENTS.md` 前先改本节，不复制粘贴。
 
