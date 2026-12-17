@@ -1,5 +1,7 @@
 #include "findController.h"
 
+#include "findModel.h" // FIND_IDS（findModel.ts:60，命令 id 基准 home）
+
 #include "base/common/lifecycle.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "platform/commands/common/commands.h"
@@ -69,7 +71,7 @@ void FindController::start(const IFindStartOptions &opts) { CommonFindController
 // ---- findController.ts:618 / :667 启动 Action ----
 
 StartFindWithArgsAction::StartFindWithArgsAction()
-    : EditorAction({QStringLiteral("actions.find"), QStringLiteral("Find")})
+    : EditorAction({QString::fromLatin1(findModel::StartFindAction), QStringLiteral("Find")})
 {
 }
 
@@ -154,7 +156,7 @@ std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerFindActions()
     // 对位 VSCode `actions.find`（findController.ts:61 / Ctrl+F）：显示查找浮层。
     store->add(nextpilot::plotscope::commands::commandsRegistry()
                    .registerCommand(
-                       QStringLiteral("actions.find"),
+                       QString::fromLatin1(findModel::StartFindAction),
                        [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &args) {
                            ScintillaEditorWidget *editor =
                                ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
@@ -173,7 +175,7 @@ std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerFindActions()
     // 键位在 workbench 默认表声明；这里只注册命令 handler，与 Ctrl+F 的两条命令并列。
     store->add(
         nextpilot::plotscope::commands::commandsRegistry()
-            .registerCommand(QStringLiteral("editor.action.startFindReplaceAction"),
+            .registerCommand(QString::fromLatin1(findModel::StartFindReplaceAction),
                              [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &) {
                                  ScintillaEditorWidget *editor =
                                      ScintillaEditorWidget::fromFocus(QApplication::focusWidget());

@@ -6,6 +6,7 @@
 #include "workbench/services/workingCopy/common/workingCopyBackupService.h"
 #include "workbench/services/workingCopy/common/workingCopyService.h"
 #include "workbench/services/workingCopy/common/workingCopyBackupTracker.h"
+#include "editor/contrib/find/browser/findModel.h" // FIND_IDS（Ctrl+F / Ctrl+H 键位引用的命令 id）
 #include "workbench/contrib/debug/browser/debugService.h"
 #include "workbench/contrib/codeEditor/browser/quickaccess/gotoLineQuickAccess.h"
 #include "workbench/contrib/codeEditor/browser/quickaccess/gotoSymbolQuickAccess.h"
@@ -1688,8 +1689,8 @@ void Workbench::buildCommandLayer()
         // 对位 VSCode findController.ts StartFindAction（Ctrl+F）/ StartFindReplaceAction（Ctrl+H）：
         // 两条独立命令（findModel.ts FIND_IDS），由内置编辑器 ps_editor_scintilla 注册，键位在此统一声明。
         // when 对位两条 action 的 precondition：focus || editorIsOpen（findController.ts:569/1007）。
-        {"actions.find", "Ctrl+F", "editorTextFocus || editorIsOpen"},
-        {"editor.action.startFindReplaceAction", "Ctrl+H", "editorTextFocus || editorIsOpen"},
+        {editor::findModel::StartFindAction, "Ctrl+F", "editorTextFocus || editorIsOpen"},
+        {editor::findModel::StartFindReplaceAction, "Ctrl+H", "editorTextFocus || editorIsOpen"},
         // 对位基准 fileCommands.ts / gotoLineQuickAccess.ts / gotoSymbolQuickAccess.ts / editorStatus.ts
         // 的默认键位进 KeybindingsRegistry，使键盘派发生效。
         // when 取空：基准 save/saveAll 不挂 editorTextFocus（焦点在侧栏/画布时照样保存活动编辑器），
@@ -1708,7 +1709,7 @@ void Workbench::buildCommandLayer()
     m_keybindings->registerSecondary(QStringLiteral("workbench.action.showCommands"), QStringLiteral("F1"));
     // 对位 StartFindReplaceAction 的 mac variable：Cmd+Alt+F（findController.ts:1011）。
     // 本仓 registerKeybindingRule 无平台条件字段（已登记例外），以 secondary 承载 mac 变体。
-    m_keybindings->registerSecondary(QStringLiteral("editor.action.startFindReplaceAction"),
+    m_keybindings->registerSecondary(QString::fromLatin1(editor::findModel::StartFindReplaceAction),
                                      QStringLiteral("Ctrl+Alt+F"));
 
     const QStringList activities = m_parts.activitybar->activityIds();
