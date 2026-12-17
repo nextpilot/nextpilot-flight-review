@@ -18,10 +18,79 @@
 #include <QList>
 #include <QString>
 
+#include <functional>
+
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+
+// suggest.ts 的域内类型与 languages 同名类型（CompletionItem/SuggestController）语义不同，
+// 按用户铁律「重名换 namespace」落入 suggest namespace。
+namespace suggest {
+
+// 对位 suggest.ts:47 CompletionItem：suggest 域的补全项包装（位置 + completion + 排序打分面）。
+// 与 languages::CompletionItem（纯 completion 数据）同名不同语义。
+class CompletionItem
+{
+public:
+    core::Position position; // :79 edit position
+    QString textLabel;       // :52 文本标签
+    QString labelLow;        // :55 小写标签（perf）
+    QString sortTextLow;     // :56
+    QString filterTextLow;   // :57
+    bool isInvalid = false;  // :60
+    int score = 0;           // :63 FuzzyScore.Default
+    int distance = 0;        // :64
+    int idx = -1;            // :65
+    QString word;            // :66
+};
+
+// 对位 suggest.ts:430 interface SuggestController extends IEditorContribution：suggest widget
+// 对控制器的最小依赖面（triggerSuggest）。与 suggestController.h 的 class 同名不同语义。
+class SuggestController
+{
+public:
+    virtual ~SuggestController() = default;
+    virtual void triggerSuggest(bool auto_ = false) = 0;
+};
+
+} // namespace suggest
+
+// 对位 suggest.ts:194 CompletionDurationEntry：单个 provider 的补全耗时记账。
+struct CompletionDurationEntry
+{
+    QString providerName;
+    int elapsedProvider = 0;
+    int elapsedOverall = 0;
+};
+
+// 对位 suggest.ts:200 CompletionDurations：整体耗时 + 逐 provider 条目。
+struct CompletionDurations
+{
+    QList<CompletionDurationEntry> entries;
+    int elapsed = 0;
+};
+
+// 对位 suggest.ts:380 Comparator<T>：(a, b) => number 比较器签名（type alias，对位守卫不计数）。
+template <typename T> using Comparator = std::function<int(const T &, const T &)>;
+
+// 对位 suggest.ts:440 ISuggestItemPreselector：补全项预选器（priority + select）。
+struct ISuggestItemPreselector
+{
+    int priority = 0; // 高优先级先被询问
+    // 对位 :select(model, pos, items) => number | -1；C++ 以回调承载，-1 表示放弃。
+    std::function<int(const QString &, const core::Position &, const QList<suggest::CompletionItem> &)> select;
+};
+
+// 对位 suggest.ts:454 QuickSuggestionsOptions（abstract，静态判据）：quick suggestions 配置面。
+class QuickSuggestionsOptions
+{
+public:
+    // 对位 :isAllOff：other/comments/strings 全 off。config 以三值字符串承载。
+    static bool isAllOff(const QString &other, const QString &comments, const QString &strings);
+    static bool isAllOn(const QString &other, const QString &comments, const QString &strings);
+};
 
 // 对位 suggest.ts :165 SnippetSortOrder。
 enum class SnippetSortOrder

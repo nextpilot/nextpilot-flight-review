@@ -18,6 +18,18 @@ OutlineTarget targetOf(ScintillaEditorWidget *editor)
 
 } // namespace
 
+// ---- suggest.ts:454 QuickSuggestionsOptions ----
+
+bool QuickSuggestionsOptions::isAllOff(const QString &other, const QString &comments, const QString &strings)
+{
+    return other == QStringLiteral("off") && comments == QStringLiteral("off") && strings == QStringLiteral("off");
+}
+
+bool QuickSuggestionsOptions::isAllOn(const QString &other, const QString &comments, const QString &strings)
+{
+    return other == QStringLiteral("on") && comments == QStringLiteral("on") && strings == QStringLiteral("on");
+}
+
 bool provideSuggestionItems(ScintillaEditorWidget *editor, int line1, int column1, const CompletionOptions &options,
                             CompletionItemModel &out)
 {
