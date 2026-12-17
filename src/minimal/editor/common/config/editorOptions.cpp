@@ -1,3 +1,26 @@
 // 对位 VSCode 1.148.0 editor/common/config/editorOptions.ts —— 编译单元入口。
 // 契约全部在 editorOptions.h（机械对位生成），此处纳入构建做真实编译校验。
 #include "editor/common/config/editorOptions.h"
+
+// editor/common root 组对位头纳入编译校验（机械搬运批次）。
+#include "editor/common/coordinatesConverter.h"
+#include "editor/common/editorAction.h"
+#include "editor/common/editorContextKeys.h"
+#include "editor/common/editorFeatures.h"
+#include "editor/common/editorTheme.h"
+#include "editor/common/encodedTokenAttributes.h"
+#include "editor/common/inputMode.h"
+#include "editor/common/languageFeatureRegistry.h"
+#include "editor/common/languageSelector.h"
+#include "editor/common/modelLineProjectionData.h"
+#include "editor/common/multiDiffEditor.h"
+#include "editor/common/standaloneStrings.h"
+#include "editor/common/textModelBracketPairs.h"
+#include "editor/common/textModelEditSource.h"
+#include "editor/common/textModelEvents.h"
+#include "editor/common/textModelGuides.h"
+#include "editor/common/tokenizationRegistry.h"
+#include "editor/common/tokenizationTextModelPart.h"
+#include "editor/common/viewEventHandler.h"
+#include "editor/common/viewEvents.h"
+#include "editor/common/viewModelEventDispatcher.h"
