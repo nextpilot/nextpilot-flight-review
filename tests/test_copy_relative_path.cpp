@@ -7,6 +7,8 @@
 
 #include "doctest_compat.h"
 
+#include <QFileInfo>
+
 using nextpilot::plotscope::workbench::files::relativePathForCopy;
 
 TEST_CASE("copyRelativePath: 根行返回根名")
@@ -21,12 +23,17 @@ TEST_CASE("copyRelativePath: 根下文件返回相对路径")
           QStringLiteral("sub/dir/b.txt"));
 }
 
+// 回退值断言口径：实现走 QFileInfo::absoluteFilePath()，返回值是**平台解析后的**绝对路径
+// （Windows 上 "/etc/passwd" 会补盘符），故期望值同样取 absoluteFilePath()，只断言语义
+// “界外/无根 → 不产相对路径、原样给绝对路径”，不绑死 POSIX 字面量。
 TEST_CASE("copyRelativePath: 界外回退绝对路径")
 {
-    CHECK(relativePathForCopy(QStringLiteral("/etc/passwd"), QStringLiteral("/work")) == QStringLiteral("/etc/passwd"));
+    const QString expected = QFileInfo(QStringLiteral("/etc/passwd")).absoluteFilePath();
+    CHECK(relativePathForCopy(QStringLiteral("/etc/passwd"), QStringLiteral("/work")) == expected);
 }
 
 TEST_CASE("copyRelativePath: 根缺失回退绝对路径")
 {
-    CHECK(relativePathForCopy(QStringLiteral("/work/a.csv"), QString()) == QStringLiteral("/work/a.csv"));
+    const QString expected = QFileInfo(QStringLiteral("/work/a.csv")).absoluteFilePath();
+    CHECK(relativePathForCopy(QStringLiteral("/work/a.csv"), QString()) == expected);
 }
