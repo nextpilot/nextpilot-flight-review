@@ -48,4 +48,34 @@ bool SymbolNavigationService::revealNext(ScintillaEditorWidget *source)
     return true;
 }
 
+namespace symbolnavigation {
+
+EditorState::EditorState() = default;
+
+EditorState::~EditorState() { dispose(); }
+
+void EditorState::dispose()
+{
+    // 对位 :197-202：释放订阅（本仓监听由调用方持有，清空记账即释放面）。
+    m_editors.clear();
+}
+
+void EditorState::onDidAddEditor(ScintillaEditorWidget *editor)
+{
+    // 对位 :205-211 _onDidAddEditor：登记编辑器并以编辑器变更事件为监听源。
+    if (!editor || m_editors.contains(editor))
+        return;
+    m_editors.append(editor);
+    // 光标/内容变更 → onDidChange（订阅由调用方在编辑器侧转发至此）。
+    m_onDidChange.fire(editor);
+}
+
+void EditorState::onDidRemoveEditor(ScintillaEditorWidget *editor)
+{
+    // 对位 :213-217 _onDidRemoveEditor：移除记账。
+    m_editors.removeAll(editor);
+}
+
+} // namespace symbolnavigation
+
 } // namespace nextpilot::plotscope::editor

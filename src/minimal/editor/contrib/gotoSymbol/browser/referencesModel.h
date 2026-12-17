@@ -15,9 +15,38 @@
 #include <QList>
 #include <QString>
 
+#include "base/common/lifecycle.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+
+class ITextModel;
+
+// 对位 referencesModel.ts :66 FilePreview implements IDisposable：单条引用的
+// 上下文预览。基准 ctor 吃 IReference<ITextEditorModel>，本仓以 ITextModel* 承载
+// （生命周期由 ReferencesModel 持有，dispose() 为显式契约面）。
+class FilePreview : public base::IDisposable
+{
+public:
+    // 对位 :77 preview 返回的匿名对象 { value; highlight }（类内承载，非对外具名类型）。
+    struct Result
+    {
+        QString value;          // 对位 { value }
+        int highlightStart = 0; // 对位 highlight.start
+        int highlightEnd = 0;   // 对位 highlight.end
+    };
+
+    explicit FilePreview(ITextModel *model) : m_model(model) {}
+
+    // 对位 :71 dispose：释放 model reference（本仓指针不持有，置空即契约面）。
+    void dispose() override { m_model = nullptr; }
+
+    // 对位 :77 preview(range, n=8)：before + inside + after 拼接 + 高亮区间。
+    Result preview(const Range &range, int n = 8) const;
+
+private:
+    ITextModel *m_model = nullptr;
+};
 
 // 对位 referencesModel.ts :20 OneReference。
 struct OneReference

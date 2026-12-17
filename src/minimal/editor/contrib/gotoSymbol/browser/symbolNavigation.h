@@ -19,23 +19,36 @@
 
 #include <QList>
 
+#include "base/common/event.h"
+#include "base/common/lifecycle.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/gotoSymbol/browser/referencesModel.h"
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 :26 ISymbolNavigationService。
-class SymbolNavigationService
+// 对位 symbolNavigation.ts :28 ISymbolNavigationService：服务契约面。
+// revealNext 的 Promise<any> 以同步 bool 承载（对位是否成功推进），put 以 ReferencesModel
+// 平铺承载（载体差异见文件头，同 put 实现）。
+class ISymbolNavigationService
+{
+public:
+    virtual ~ISymbolNavigationService() = default;
+    virtual void reset() = 0;
+    virtual void put(const ReferencesModel &model) = 0;
+    virtual bool revealNext(scintillaeditor::ScintillaEditorWidget *source) = 0;
+};
+
+// 对位 :28 ISymbolNavigationService 的真实实现。
+class SymbolNavigationService : public ISymbolNavigationService
 {
 public:
     static SymbolNavigationService &instance();
 
-    // 对位 :40 reset。
-    void reset();
-    // 对位 :50 put(anchor)：引用表登记（>1 条才启用导航；单条 reset，基准 :55-60）。
-    void put(const ReferencesModel &model);
-    // 对位 :80 revealNext(source)：游标 +1（wrap）→ reveal。
-    bool revealNext(scintillaeditor::ScintillaEditorWidget *source);
+    // 对位 :40 reset / :50 put（>1 条才启用导航）/ :80 revealNext（游标 +1 wrap → reveal）。
+    void reset() override;
+    void put(const ReferencesModel &model) override;
+    bool revealNext(scintillaeditor::ScintillaEditorWidget *source) override;
+
     // 载体差异 2：ctxHasSymbols 记账读取面。
     bool hasSymbols() const { return m_hasSymbols; }
 
@@ -45,5 +58,35 @@ private:
     int m_currentIdx = -1;
     bool m_hasSymbols = false;
 };
+
+// symbolNavigation.ts :184 EditorState（同名异义：editorState.ts :29 的 EditorState 是
+// 状态快照，本类是编辑器集合变更跟踪器）——按一比一铁律换 namespace 承载，避免符号冲突。
+// 对位：编辑器增删/光标/内容变更订阅 → onDidChange 事件；dispose 释放全部监听。
+namespace symbolnavigation {
+
+using EditorChangeEvent = foundation::Event<scintillaeditor::ScintillaEditorWidget *>;
+
+class EditorState : public base::IDisposable
+{
+public:
+    EditorState();
+    ~EditorState() override;
+
+    // 对位 :186 onDidChange: Event<{ editor }>：编辑器集合/内容变更通知。
+    EditorChangeEvent onDidChange() const { return m_onDidChange.event(); }
+
+    // 对位 :197 dispose：释放订阅与Emitter。
+    void dispose() override;
+
+    // 对位 :205-213 _onDidAddEditor/_onDidRemoveEditor：登记/移除单编辑器监听。
+    void onDidAddEditor(scintillaeditor::ScintillaEditorWidget *editor);
+    void onDidRemoveEditor(scintillaeditor::ScintillaEditorWidget *editor);
+
+private:
+    foundation::Emitter<scintillaeditor::ScintillaEditorWidget *> m_onDidChange;
+    QList<scintillaeditor::ScintillaEditorWidget *> m_editors;
+};
+
+} // namespace symbolnavigation
 
 } // namespace nextpilot::plotscope::editor

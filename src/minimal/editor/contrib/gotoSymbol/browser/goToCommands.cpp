@@ -11,6 +11,17 @@
 
 namespace nextpilot::plotscope::editor {
 
+bool SymbolNavigationAnchor::is(const QVariant &thing)
+{
+    // 对位 :58-71：QVariant 需为 map，含合法 position{lineNumber,column} 与 model 形态。
+    if (!thing.canConvert<QVariantMap>())
+        return false;
+    const QVariantMap map = thing.toMap();
+    const QVariantMap pos = map.value(QStringLiteral("position")).toMap();
+    return !pos.isEmpty() && pos.contains(QStringLiteral("lineNumber")) && pos.contains(QStringLiteral("column")) &&
+           map.contains(QStringLiteral("model"));
+}
+
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 

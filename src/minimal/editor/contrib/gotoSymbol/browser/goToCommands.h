@@ -46,10 +46,28 @@
 
 #include "editor/browser/editorExtensions.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/common/core/position.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+
+class ITextModel;
+
+// 对位 goToCommands.ts :57 SymbolNavigationAnchor：goToLocations 命令参数的
+// 位置锚点形态（model + position）。C++ 以具名字段承载 readonly model/position，
+// 静态 is() 对位基准类型守卫（QVariant 参数形态判定）。
+class SymbolNavigationAnchor
+{
+public:
+    SymbolNavigationAnchor(ITextModel *model, const core::Position &position) : model(model), position(position) {}
+
+    // 对位 :58-71 static is(thing)：判定 QVariant 是否为合法锚点形态。
+    static bool is(const QVariant &thing);
+
+    ITextModel *model;       // 对位 readonly model
+    core::Position position; // 对位 readonly position
+};
 
 // 对位 goToCommands.ts :64-73 SymbolNavigationActionConfig。
 struct SymbolNavigationActionConfig

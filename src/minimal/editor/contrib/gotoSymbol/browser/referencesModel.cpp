@@ -1,6 +1,34 @@
 #include "editor/contrib/gotoSymbol/browser/referencesModel.h"
 
+#include <QRegularExpression>
+
+#include "editor/common/model.h"
+
 namespace nextpilot::plotscope::editor {
+
+FilePreview::Result FilePreview::preview(const Range &range, int n) const
+{
+    Result result;
+    if (!m_model)
+        return result;
+    // 对位 :82-105：before（startColumn-n 词首 → startColumn，去前导空白）、
+    // inside（range 原文）、after（endColumn → 行尾，去尾随空白）。
+    const int beforeStart = qMax(1, range.startColumn - n);
+    core::Range beforeRange(range.startLineNumber, beforeStart, range.startLineNumber, range.startColumn);
+    QString before = m_model->getValueInRange(beforeRange);
+    before.remove(QRegularExpression(QStringLiteral("^\\s+")));
+    const core::Range coreRange(range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn);
+    const QString inside = m_model->getValueInRange(coreRange);
+    const int endColumn = m_model->getLineMaxColumn(range.endLineNumber);
+    core::Range afterRange(range.endLineNumber, range.endColumn, range.endLineNumber, endColumn);
+    QString after = m_model->getValueInRange(afterRange);
+    after.remove(QRegularExpression(QStringLiteral("\\s+$")));
+
+    result.highlightStart = before.size();
+    result.highlightEnd = before.size() + inside.size();
+    result.value = before + inside + after;
+    return result;
+}
 
 ReferencesModel::ReferencesModel(const QList<LocationLink> &links, const QString &title) : m_title(title)
 {
