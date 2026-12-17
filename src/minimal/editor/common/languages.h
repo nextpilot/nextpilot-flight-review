@@ -36,6 +36,7 @@
 #include <optional>
 #include <variant>
 
+#include "base/common/cancellation.h"
 #include "base/common/event.h"
 #include "base/common/htmlContent.h"
 #include "base/common/themables.h"
@@ -1501,35 +1502,8 @@ public:
                                       const SignatureHelpContext &context, SignatureHelp &out) = 0;
 };
 
-// 对位 languages.ts CodeActionKind（:780）：值承载（value 字符串层级，'quickfix'/'refactor'/…）。
-class CodeActionKind
-{
-public:
-    static CodeActionKind QuickFix() { return CodeActionKind(QStringLiteral("quickfix")); }
-    static CodeActionKind Refactor() { return CodeActionKind(QStringLiteral("refactor")); }
-    static CodeActionKind RefactorExtract() { return CodeActionKind(QStringLiteral("refactor.extract")); }
-    static CodeActionKind RefactorInline() { return CodeActionKind(QStringLiteral("refactor.inline")); }
-    static CodeActionKind RefactorMove() { return CodeActionKind(QStringLiteral("refactor.move")); }
-    static CodeActionKind RefactorRewrite() { return CodeActionKind(QStringLiteral("refactor.rewrite")); }
-    static CodeActionKind Source() { return CodeActionKind(QStringLiteral("source")); }
-    static CodeActionKind SourceOrganizeImports() { return CodeActionKind(QStringLiteral("source.organizeImports")); }
-    static CodeActionKind SourceFixAll() { return CodeActionKind(QStringLiteral("source.fixAll")); }
-    static CodeActionKind Notebook() { return CodeActionKind(QStringLiteral("notebook")); }
-
-    explicit CodeActionKind(QString value) : m_value(std::move(value)) {}
-    const QString &value() const { return m_value; }
-
-    // 对位 contains（:800）：kind 前缀层级包含（'refactor' contains 'refactor.extract'）。
-    bool contains(const CodeActionKind &other) const
-    {
-        return m_value == other.m_value || other.m_value.startsWith(m_value + QLatin1Char('.'));
-    }
-    // 对位 intersects（:810）。
-    bool intersects(const CodeActionKind &other) const { return contains(other) || other.contains(*this); }
-
-private:
-    QString m_value;
-};
+// CodeActionKind 载体已归位基准 contrib/codeAction/common/types.ts（1.148.0 的
+// languages.ts 无此类），见 editor/contrib/codeAction/common/types.h。
 
 // 对位 languages.ts CodeActionTriggerType（:840）。
 enum class CodeActionTriggerType
@@ -1550,7 +1524,7 @@ struct CodeActionContext
 struct CodeAction
 {
     QString title;
-    CodeActionKind kind = CodeActionKind::QuickFix();
+    QString kind;         // 对位 languages.ts:900 kind?: string → 值串（空 = 未设置）
     QList<TextEdit> edit; // 对位 edit?: WorkspaceEdit → 单文档 TextEdit[]
     QList<QString> diagnostics;
     bool isPreferred = false;
@@ -1565,10 +1539,13 @@ class CodeActionProvider
 public:
     virtual ~CodeActionProvider() = default;
     virtual QStringList languageIds() const = 0;
-    // 对位 providedCodeActionKinds?: 可选（空 = 不声明）。
-    virtual QList<CodeActionKind> providedCodeActionKinds() const { return {}; }
+    // 对位 languages.ts:952 providedCodeActionKinds?: ReadonlyArray<string>（可选，空 = 不声明）。
+    virtual QStringList providedCodeActionKinds() const { return {}; }
     virtual QList<CodeAction> provideCodeActions(const OutlineTarget &target, const core::Range &range,
                                                  const CodeActionContext &context) = 0;
+    // 对位 languages.ts:941 resolveCodeAction?：可选（默认不支持，返回 false）。
+    // 给定 code action 补全 edit，仅缺失时调用。
+    virtual bool resolveCodeAction(CodeAction &action, const foundation::CancellationToken &token) { return false; }
 };
 
 // 对位 languages.ts Hover（:2780）：contents 承载为字符串列表（IMarkdownString → 文本）。

@@ -22,6 +22,7 @@
 #include <memory>
 
 #include <QString>
+#include "editor/browser/services/codeEditorService.h"
 
 // 状态栏类型在 nextpilot::plotscope::statusbar（顶层，非 workbench 子命名空间）。
 namespace nextpilot::plotscope::statusbar {

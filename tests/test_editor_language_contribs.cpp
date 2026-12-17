@@ -224,15 +224,15 @@ public:
     {
         editor::CodeAction fix;
         fix.title = QStringLiteral("Fix it");
-        fix.kind = editor::CodeActionKind::QuickFix();
+        fix.kind = QStringLiteral("quickfix");
         fix.hasEdit = true;
         fix.edit = {editor::TextEdit{{1, 1, 1, 1}, QStringLiteral("// fixed\n")}};
         editor::CodeAction refactor;
         refactor.title = QStringLiteral("Extract");
-        refactor.kind = editor::CodeActionKind::RefactorExtract();
+        refactor.kind = QStringLiteral("refactor.extract");
         editor::CodeAction organize;
         organize.title = QStringLiteral("Organize");
-        organize.kind = editor::CodeActionKind::SourceOrganizeImports();
+        organize.kind = QStringLiteral("source.organizeImports");
         return {fix, refactor, organize};
     }
 };
@@ -615,17 +615,20 @@ TEST_CASE("editor e1-c2: codeAction（对位 getCodeActions/filtersAction/quickF
     TestCodeActionProvider provider;
     editor::codeActionProviderRegistry().registerProvider(&provider);
 
-    // getCodeActions 全量收集（codeAction.ts :100）。
+    // getCodeActions 全量收集（codeAction.ts :100）：source 类动作须显式请求
+    //（types.ts:58 mayIncludeActionsOfKind 语义）。
+    editor::CodeActionFilter allFilter;
+    allFilter.includeSourceActions = true;
     const editor::CodeActionSet all = editor::getCodeActions(
-        editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, editor::CodeActionFilter{});
-    CHECK((all.actions.size()) == (3));
+        editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, allFilter);
+    CHECK((all.validActions.size()) == (3));
 
     // include 过滤（refactor）。
     editor::CodeActionFilter refactorFilter;
-    refactorFilter.include = QStringLiteral("refactor");
+    refactorFilter.include = editor::HierarchicalKind(QStringLiteral("refactor"));
     const editor::CodeActionSet refactors = editor::getCodeActions(
         editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, refactorFilter);
-    CHECK((refactors.actions.size()) == (1));
+    CHECK((refactors.validActions.size()) == (1));
 
     // 7 命令注册面（codeActionCommands.ts :460-540）。
     CHECK(editor::EditorExtensionsRegistry::getEditorCommand(QStringLiteral("editor.action.quickFix")) != nullptr);

@@ -42,10 +42,11 @@
 #include "workbench/services/views/browser/viewsService.h"
 #include "workbench/contrib/quickaccess/browser/commandsQuickAccess.h"
 #include "platform/quickinput/common/quickAccess.h"
-#include "platform/quickinput/common/quickInput.h"  // Extensions::QuickInputService
-#include "base/common/fuzzyScorer.h"                // scoreFuzzy（quickAccess provider 过滤）
-#include "editor/browser/editorBrowser.h"           // ICodeEditorService / ICodeEditor（状态栏项数据源）
-#include "editor/common/services/languageService.h" // ILanguageService（语言模式 picker）
+#include "platform/quickinput/common/quickInput.h" // Extensions::QuickInputService
+#include "base/common/fuzzyScorer.h"               // scoreFuzzy（quickAccess provider 过滤）
+#include "editor/browser/editorBrowser.h"          // ICodeEditorService / ICodeEditor（状态栏项数据源）
+#include "editor/browser/services/codeEditorService.h"
+#include "editor/common/services/languageService.h"                 // ILanguageService（语言模式 picker）
 #include "workbench/services/editor/browser/openWithEditorPicker.h" // OpenWithEditorPicker
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
 #include "workbench/browser/parts/editor/editorAutoSave.h"

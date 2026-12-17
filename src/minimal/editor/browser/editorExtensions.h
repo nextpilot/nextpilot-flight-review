@@ -25,6 +25,7 @@
 #include <memory>
 
 #include "editor/common/editorCommon.h"
+#include "editor/browser/services/codeEditorService.h"
 #include "platform/actions/common/actions.h"
 #include "platform/instantiation/common/instantiation.h"
 

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "editor/browser/editorBrowser.h"
+#include "editor/browser/services/codeEditorService.h"
 #include "editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.h"
 
 namespace nextpilot::plotscope::workbench {

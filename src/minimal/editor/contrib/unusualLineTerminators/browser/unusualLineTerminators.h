@@ -25,6 +25,7 @@
 #include <QObject>
 
 #include "editor/browser/editorExtensions.h"
+#include "editor/browser/services/codeEditorService.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {

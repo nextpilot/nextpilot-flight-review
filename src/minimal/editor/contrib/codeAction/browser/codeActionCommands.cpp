@@ -16,11 +16,6 @@ namespace nextpilot::plotscope::editor {
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 
-// 对位 CodeActionAutoApply（codeAction.ts :40 系）：First/IfSingle/Never。
-constexpr int kApplyNever = 0;
-constexpr int kApplyFirst = 1;
-constexpr int kApplyIfSingle = 2;
-
 // 选区 Range（1 基四元，对位 triggerCodeActionsForEditorSelection 的 editor.getSelection）。
 core::IRange selectionRangeOf(ScintillaEditorWidget *editor)
 {
@@ -35,24 +30,22 @@ core::IRange selectionRangeOf(ScintillaEditorWidget *editor)
 
 } // namespace
 
-void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply, bool &preferred)
+void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, CodeActionAutoApply &autoApply,
+                                bool &preferred)
 {
-    // 对位 CodeActionCommandArgs.fromUser（codeAction.ts :200-260）：缺省
-    // {kind: 空, apply: IfSingle, preferred: false}（基准 :40-46 默认值同构）。
-    const QString kind = userArgs.value(QStringLiteral("kind")).toString();
-    if (!kind.isEmpty())
-        filter.include = kind;
-    const QString apply = userArgs.value(QStringLiteral("apply")).toString();
-    if (apply == QStringLiteral("first"))
-        autoApply = kApplyFirst;
-    else if (apply == QStringLiteral("never"))
-        autoApply = kApplyNever;
-    else
-        autoApply = kApplyIfSingle;
-    preferred = userArgs.value(QStringLiteral("preferred"), false).toBool();
+    // 对位 CodeActionCommandArgs.fromUser（common/types.ts:132）：缺省
+    // {kind: 空, apply: IfSingle, preferred: false}。kind 写入 filter.include，
+    // preferred 走 CodeActionFilter.onlyIncludePreferredActions（types.ts:54）。
+    const CodeActionCommandArgs parsed =
+        CodeActionCommandArgs::fromUser(userArgs, HierarchicalKind(QString()), CodeActionAutoApply::IfSingle);
+    if (!parsed.kind().value.isEmpty())
+        filter.include = parsed.kind();
+    autoApply = parsed.apply();
+    preferred = parsed.preferred();
 }
 
-int manualTriggerAtCurrentPosition(ScintillaEditorWidget *editor, const CodeActionFilter &filter, int autoApply)
+int manualTriggerAtCurrentPosition(ScintillaEditorWidget *editor, const CodeActionFilter &filter,
+                                   CodeActionAutoApply autoApply)
 {
     // 对位 codeActionController.ts :47-80 manualTriggerAtCurrentPosition：收集 →
     // autoApply 语义应用 → 无动作时状态栏提示（noneMessage 面，载体：notifyStatusChanged）。
@@ -60,15 +53,15 @@ int manualTriggerAtCurrentPosition(ScintillaEditorWidget *editor, const CodeActi
         return 0;
     const CodeActionSet actions =
         getCodeActions(editor, selectionRangeOf(editor), CodeActionTriggerType::Invoke, filter);
-    if (autoApply == kApplyNever || actions.actions.isEmpty())
+    if (autoApply == CodeActionAutoApply::Never || actions.validActions.isEmpty())
     {
         editor->notifyStatusChanged(); // 载体差异 1：呈现面收敛为状态栏（noneMessage gap）
         return 0;
     }
-    if (autoApply == kApplyIfSingle && actions.actions.size() != 1)
+    if (autoApply == CodeActionAutoApply::IfSingle && actions.validActions.size() != 1)
         return 0;
     // First / IfSingle：应用首个（唯一）命中。
-    const CodeActionItem &item = actions.actions.first();
+    const CodeActionItem &item = actions.validActions.first();
     return applyCodeAction(editor, item.action) ? 1 : 0;
 }
 
@@ -84,17 +77,17 @@ public:
                  const QVariantMap &args) override
     {
         CodeActionFilter filter;
-        int autoApply = kApplyIfSingle;
+        CodeActionAutoApply autoApply = CodeActionAutoApply::IfSingle;
         bool preferred = false;
         parseCodeActionCommandArgs(args, filter, autoApply, preferred);
-        if (preferred)
-            filter.include = QString(); // preferred 过滤载体：include 复位（基准
-                                        // onlyIncludePreferredActions 呈现面 gap）
+        // 基准 :126/220：preferred → onlyIncludePreferredActions（types.ts:54）。
+        filter.onlyIncludePreferredActions = preferred;
         return manualTriggerAtCurrentPosition(editor, filter, autoApply);
     }
 };
 
 // QuickFixAction（:69，'editor.action.quickFix'，"Quick Fix..."）。
+// 基准 :93 filter = undefined（无 include 面）。
 class QuickFixAction final : public CodeActionTriggerActionBase
 {
 public:
@@ -104,7 +97,8 @@ public:
     }
 };
 
-// RefactorAction（:133，'editor.action.refactor'，"Refactor..."，include=refactor）。
+// RefactorAction（:133，'editor.action.refactor'，"Refactor..."）。
+// 基准 :176：include = Refactor.contains(args.kind) ? args.kind : HierarchicalKind.None。
 class RefactorAction final : public CodeActionTriggerActionBase
 {
 public:
@@ -117,11 +111,9 @@ public:
     {
         QVariantMap scoped = args;
         const QString kind = scoped.value(QStringLiteral("kind")).toString();
+        const HierarchicalKind effective = kind.isEmpty() ? CodeActionKind::Refactor() : HierarchicalKind(kind);
         scoped.insert(QStringLiteral("kind"),
-                      CodeActionKind::Refactor().contains(
-                          CodeActionKind(kind.isEmpty() ? CodeActionKind::Refactor().value() : kind))
-                          ? kind
-                          : CodeActionKind::Refactor().value()); // 基准 :44-46 contains 判定
+                      CodeActionKind::Refactor().contains(effective) ? kind : HierarchicalKind::None.value);
         return CodeActionTriggerActionBase::run(a, editor, scoped);
     }
 };
@@ -140,15 +132,15 @@ public:
     {
         QVariantMap scoped = args;
         const QString kind = scoped.value(QStringLiteral("kind")).toString();
-        scoped.insert(QStringLiteral("kind"), CodeActionKind::Source().contains(CodeActionKind(
-                                                  kind.isEmpty() ? CodeActionKind::Source().value() : kind))
-                                                  ? kind
-                                                  : CodeActionKind::Source().value());
+        const HierarchicalKind effective = kind.isEmpty() ? CodeActionKind::Source() : HierarchicalKind(kind);
+        scoped.insert(QStringLiteral("kind"),
+                      CodeActionKind::Source().contains(effective) ? kind : HierarchicalKind::None.value);
         return CodeActionTriggerActionBase::run(a, editor, scoped);
     }
 };
 
 // OrganizeImportsAction（:226，'editor.action.organizeImports'）。
+// 基准 :245：{include: SourceOrganizeImports, includeSourceActions: true}，apply=IfSingle。
 class OrganizeImportsAction final : public CodeActionTriggerActionBase
 {
 public:
@@ -160,12 +152,14 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
-        filter.include = CodeActionKind::SourceOrganizeImports().value();
-        return manualTriggerAtCurrentPosition(editor, filter, kApplyFirst); // 基准 apply=First（:252）
+        filter.include = CodeActionKind::SourceOrganizeImports();
+        filter.includeSourceActions = true;
+        return manualTriggerAtCurrentPosition(editor, filter, CodeActionAutoApply::IfSingle); // 基准 :246
     }
 };
 
 // FixAllAction（:254，'editor.action.fixAll'）。
+// 基准 :272：{include: SourceFixAll, includeSourceActions: true}，apply=IfSingle。
 class FixAllAction final : public CodeActionTriggerActionBase
 {
 public:
@@ -173,12 +167,14 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
-        filter.include = CodeActionKind::SourceFixAll().value();
-        return manualTriggerAtCurrentPosition(editor, filter, kApplyFirst); // 基准 apply=First（:268-270）
+        filter.include = CodeActionKind::SourceFixAll();
+        filter.includeSourceActions = true;
+        return manualTriggerAtCurrentPosition(editor, filter, CodeActionAutoApply::IfSingle); // 基准 :273
     }
 };
 
 // AutoFixAction（:274，'editor.action.autoFix'）。
+// 基准 :296-300：{include: QuickFix, onlyIncludePreferredActions: true}，apply=IfSingle。
 class AutoFixAction final : public CodeActionTriggerActionBase
 {
 public:
@@ -189,8 +185,9 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
-        filter.include = CodeActionKind::QuickFix().value();
-        return manualTriggerAtCurrentPosition(editor, filter, kApplyFirst); // 基准 apply=First（:296）
+        filter.include = CodeActionKind::QuickFix();
+        filter.onlyIncludePreferredActions = true;
+        return manualTriggerAtCurrentPosition(editor, filter, CodeActionAutoApply::IfSingle); // 基准 :301
     }
 };
 
@@ -206,10 +203,14 @@ public:
     QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
                               const QVariantMap &args) override
     {
+        // 基准 :115-128：{include: args.kind, includeSourceActions: true,
+        // onlyIncludePreferredActions: args.preferred}。
         CodeActionFilter filter;
-        int autoApply = kApplyIfSingle;
+        CodeActionAutoApply autoApply = CodeActionAutoApply::IfSingle;
         bool preferred = false;
         parseCodeActionCommandArgs(args, filter, autoApply, preferred);
+        filter.includeSourceActions = true;
+        filter.onlyIncludePreferredActions = preferred;
         return manualTriggerAtCurrentPosition(editor, filter, autoApply);
     }
 };
@@ -254,11 +255,11 @@ private:
         range.endColumn = column1;
         // 对位基准 :60 行更新面：当行 quickfix 探测（Auto 触发 + quickfix kind 门）。
         CodeActionFilter filter;
-        filter.include = QStringLiteral("quickfix");
+        filter.include = CodeActionKind::QuickFix();
         const CodeActionSet actions = getCodeActions(m_editor, range, CodeActionTriggerType::Auto, filter);
         m_currentLine = line1;
-        m_cachedActions = actions.actions;
-        m_bulb->updateAtLine(line1, !actions.actions.isEmpty());
+        m_cachedActions = actions.validActions;
+        m_bulb->updateAtLine(line1, !actions.validActions.isEmpty());
     }
 
     void showQuickFixMenu()

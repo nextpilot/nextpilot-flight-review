@@ -18,6 +18,7 @@
 #include "platform/files/common/fileService.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/contrib/clipboard/browser/clipboard.h" // 剪切/复制/粘贴命令 id（基准 home）
+#include "editor/browser/services/codeEditorService.h"
 #include "platform/clipboard/common/clipboardService.h"
 #include "platform/quickinput/common/quickInput.h"                   // Extensions::QuickInputService
 #include "workbench/common/editor.h"                                 // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）

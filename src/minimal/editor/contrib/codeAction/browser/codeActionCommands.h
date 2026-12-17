@@ -26,10 +26,11 @@ namespace nextpilot::plotscope::editor {
 // codeActionController.ts :47 manualTriggerAtCurrentPosition：收集选区动作并按 autoApply
 // 语义应用（First / IfSingle / Never——载体差异 1）。返回应用的 action 数。
 int manualTriggerAtCurrentPosition(scintillaeditor::ScintillaEditorWidget *editor, const CodeActionFilter &filter,
-                                   int autoApply /* 0=Never, 1=First, 2=IfSingle */
-);
+                                   CodeActionAutoApply autoApply);
 
-// 对位 argsSchema（:22-57）的 QVariantMap 解析（CodeActionCommandArgs.fromUser 同构）。
-void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, int &autoApply, bool &preferred);
+// 对位 argsSchema（:22-57）的 QVariantMap 解析 → CodeActionCommandArgs::fromUser
+//（common/types.h:132）承载：kind 写入 filter.include、apply/preferred 直传。
+void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &filter, CodeActionAutoApply &autoApply,
+                                bool &preferred);
 
 } // namespace nextpilot::plotscope::editor

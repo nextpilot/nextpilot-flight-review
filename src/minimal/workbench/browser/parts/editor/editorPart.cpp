@@ -32,6 +32,7 @@
 
 #include <QColor>
 #include <QVBoxLayout>
+#include "editor/browser/services/codeEditorService.h"
 
 namespace {
 // ADS tabBar 没有双击信号；装一个事件过滤器捕获 MouseButtonDblClick，

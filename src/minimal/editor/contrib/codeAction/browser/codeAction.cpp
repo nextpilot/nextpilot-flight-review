@@ -40,10 +40,11 @@ ManagedCodeActionSet::ManagedCodeActionSet(QList<CodeActionItem> actions, QList<
 bool ManagedCodeActionSet::hasAutoFix() const
 {
     // 基准 :72-75：QuickFix.contains(kind) && isPreferred。
-    const CodeActionKind quickFix = CodeActionKind::QuickFix();
+    const HierarchicalKind quickFix = CodeActionKind::QuickFix();
     for (const CodeActionItem &item : m_validActions)
     {
-        if (item.action.isPreferred && quickFix.contains(item.action.kind))
+        if (item.action.isPreferred && !item.action.kind.isEmpty() &&
+            quickFix.contains(HierarchicalKind(item.action.kind)))
             return true;
     }
     return false;
@@ -87,19 +88,7 @@ void ManagedCodeActionSet::sort()
 
 void ManagedCodeActionSet::dispose() {}
 
-bool filtersAction(const CodeActionFilter &filter, const CodeAction &action)
-{
-    // 对位 codeAction.ts filtersAction（common/types.js :40-90）：include 包含 + excludes
-    // 不包含（CodeActionKind.contains 前缀层级语义）。
-    if (!filter.include.isEmpty() && !CodeActionKind(filter.include).contains(action.kind))
-        return false;
-    for (const QString &ex : filter.excludes)
-    {
-        if (CodeActionKind(ex).contains(action.kind))
-            return false;
-    }
-    return true;
-}
+// filtersAction 载体已归位基准 contrib/codeAction/common/types.ts（common/types.cpp 承载）。
 
 CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &range, CodeActionTriggerType trigger,
                              const CodeActionFilter &filter)
@@ -111,10 +100,10 @@ CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &
         return out;
     CodeActionFilter effective = filter;
     if (trigger == CodeActionTriggerType::Auto)
-        effective.excludes.append(CodeActionKind::Notebook().value());
+        effective.excludes.append(CodeActionKind::Notebook());
     CodeActionContext context;
     context.trigger = trigger;
-    context.only = effective.include;
+    context.only = effective.include ? effective.include->value : QString();
     const QList<CodeActionProvider *> providers = codeActionProviderRegistry().orderedFor(editor->languageId());
     // 基准 :128 把 rangeOrSelection 原样交给 provider（其签名是类 Range，如 languages.ts:1187）；
     // 本仓入参按基准 :100 声明为 IRange，故此处按字段逐项拷贝成 core::Range（不经 4 参构造
@@ -130,7 +119,12 @@ CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &
         for (const CodeAction &action : actions)
         {
             if (filtersAction(effective, action))
-                out.actions.append(CodeActionItem{action});
+            {
+                // validActions（未 disabled）与 allActions 同构 ManagedCodeActionSet 构造面。
+                out.allActions.append(CodeActionItem{action});
+                if (action.disabled.isEmpty())
+                    out.validActions.append(CodeActionItem{action});
+            }
         }
     }
     return out;

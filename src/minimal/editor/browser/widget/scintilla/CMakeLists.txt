@@ -24,6 +24,9 @@ add_library(ps_editor_scintilla OBJECT
     ${_editor_codeeditor_dir}/codeEditorContributions.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/editorExtensions.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/editorExtensions.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/services/codeEditorService.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/services/abstractCodeEditorService.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/browser/services/abstractCodeEditorService.h
     # 面包屑（BreadcrumbsWidget + Picker + Model）归位到 base/browser/ui/breadcrumbs（ps_base_browser）；
     # 基准 base/browser/ui/breadcrumbs/breadcrumbsWidget.ts，此处仅保留 editor 侧装配与取色适配。
     ${_editor_find_dir}/findWidget.cpp
@@ -79,6 +82,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToCommands.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController.cpp
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/common/types.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.cpp
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/hover/browser/contentHoverComputer.cpp
@@ -124,6 +128,7 @@ add_library(ps_editor_scintilla OBJECT
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/symbolNavigation.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/goToCommands.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/gotoSymbol/browser/peek/referencesController.h
+    ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/common/types.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeAction.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/clipboard/browser/clipboard.h
     ${CMAKE_SOURCE_DIR}/src/minimal/editor/contrib/codeAction/browser/codeActionCommands.h

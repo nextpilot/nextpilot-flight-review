@@ -130,25 +130,8 @@ public:
     }
 };
 
-// 对位 ICodeEditorService：取聚焦/激活的代码编辑器（视图层，区别于文件级 IEditorService）。
-class ICodeEditorService
-{
-public:
-    virtual ~ICodeEditorService() = default;
-
-    // 对位 getFocusedCodeEditor()：当前键盘聚焦的代码编辑器。
-    virtual ICodeEditor *getFocusedCodeEditor() const = 0;
-    // 对位 getActiveCodeEditor()：当前激活组的代码编辑器（无聚焦时回退）。
-    virtual ICodeEditor *getActiveCodeEditor() const = 0;
-
-    // 对位 onDidActiveCodeEditorChange: Event<ICodeEditor | null>（codeEditorService.ts:44）。
-    // 激活编辑器（含激活组切换、页签切换、组内清空）变化即通知；回调参数为新的活动编辑器。
-    virtual std::unique_ptr<base::IDisposable> onDidActiveCodeEditorChange(std::function<void(ICodeEditor *)> listener)
-    {
-        (void)listener;
-        return nullptr;
-    }
-};
+// ICodeEditorService 载体已归位基准 browser/services/codeEditorService.ts，
+// 见同批 services/codeEditorService.h（含 createDecorator 服务标识）。
 
 // ==================== editorBrowser.ts 视图契约（editor 层） ====================
 // 对位 editorBrowser.ts:126 ContentWidgetPositionPreference。
@@ -495,11 +478,3 @@ public:
 
 #include <QObject>
 Q_DECLARE_INTERFACE(nextpilot::plotscope::editor::ICodeEditor, "nextpilot.ps.ICodeEditor/1.0")
-
-namespace nextpilot::plotscope::editor {
-namespace Extensions {
-// 对位 VSCode codeEditorService.ts 中 ICodeEditorService 的服务标识。
-constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<ICodeEditorService> CodeEditorService{
-    "codeEditorService"};
-} // namespace Extensions
-} // namespace nextpilot::plotscope::editor

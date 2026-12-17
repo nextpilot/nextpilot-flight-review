@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <utility>
+#include "editor/browser/services/codeEditorService.h"
 
 namespace nextpilot::plotscope::workbench {
 

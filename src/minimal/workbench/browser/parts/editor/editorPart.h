@@ -4,6 +4,7 @@
 #include "workbench/browser/parts/editor/editorGroupWatermark.h"
 #include "workbench/common/editor/editorGroupModel.h"
 #include "editor/browser/editorBrowser.h"
+#include "editor/browser/services/codeEditorService.h"
 
 #include <QHash>
 #include <QIcon>

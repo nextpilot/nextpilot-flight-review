@@ -20,6 +20,7 @@
 
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/languageProviders.h"
+#include "editor/contrib/codeAction/common/types.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -35,24 +36,8 @@ inline const char *const organizeImportsCommandId = "editor.action.organizeImpor
 inline const char *const fixAllCommandId = "editor.action.fixAll";
 } // namespace codeAction
 
-// 对位 codeAction.ts CodeActionItem（action + provider 对）。
-struct CodeActionItem
-{
-    CodeAction action;
-};
-
-// 对位 codeAction.ts CodeActionSet（收集结果 + valid 记账）。
-struct CodeActionSet
-{
-    QList<CodeActionItem> actions;
-};
-
-// 对位 codeAction.ts CodeActionFilter（include/excludes/excludeKeyboardShortcuts）。
-struct CodeActionFilter
-{
-    QString include; // CodeActionKind 值串（空 = 不限）
-    QList<QString> excludes;
-};
+// CodeActionItem/CodeActionSet/CodeActionFilter 载体已归位基准
+// contrib/codeAction/common/types.ts，见同批 common/types.h。
 
 // 对位 codeAction.ts:257 ApplyCodeActionReason（应用 code action 的触发原因）。
 // 基准为字符串 enum；C++ 承载为 enum class，值序与基准一致。
@@ -66,9 +51,9 @@ enum class ApplyCodeActionReason
 };
 
 // 对位 codeAction.ts:42 ManagedCodeActionSet extends Disposable implements CodeActionSet：
-// provider 收集结果的排序/过滤容器，validActions（未 disabled）、documentation、三类 fix 判据
-// （hasAutoFix/hasAIFix/allAIFixes）与 dispose。本仓以 CodeActionSet 数据面承载，Command 取
-// languagests::Command（对位 languages.Command）。
+// provider 收集结果的排序/过滤容器，validActions（未 disabled）、documentation、三类 fix
+// 判据（hasAutoFix/hasAIFix/allAIFixes）与 dispose（CodeActionSet 接口在 common/types.h，
+// 判据为计算面；Command 取 languagests::Command，对位 languages.Command）。
 class ManagedCodeActionSet
 {
 public:
@@ -99,8 +84,5 @@ CodeActionSet getCodeActions(scintillaeditor::ScintillaEditorWidget *editor, con
 // 对位 codeAction.ts :265 applyCodeAction：edit 应用（单文档 TextEdit[]，undo 单组——
 // formattingEdit 同款算法，登记载体差异同 format）。
 bool applyCodeAction(scintillaeditor::ScintillaEditorWidget *editor, const CodeAction &action);
-
-// 对位 codeAction.ts :860-900 filtersAction（kind 包含/排除语义）。
-bool filtersAction(const CodeActionFilter &filter, const CodeAction &action);
 
 } // namespace nextpilot::plotscope::editor

@@ -1,4 +1,5 @@
 #include "editor/browser/editorExtensions.h"
+#include "editor/browser/services/codeEditorService.h"
 
 #include <QApplication>
 #include <QMutex>
