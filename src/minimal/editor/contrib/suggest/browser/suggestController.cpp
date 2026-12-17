@@ -8,6 +8,19 @@
 
 namespace nextpilot::plotscope::editor {
 
+// ---- suggestController.ts:54 LineSuffix ----
+
+LineSuffix::LineSuffix(scintillaeditor::ScintillaEditorWidget *model, const core::Position &position)
+    : m_model(model), m_position(position)
+{
+    // 对位 :67-77：mid-of-line 时记录 marker（本仓以字节位置承载，Scintilla 装饰面由
+    // suggest widget 装配；此处只记位置，登记载体差异同文件头注 1）。
+    if (m_model && m_model->hasModel())
+        m_marker = static_cast<int>(m_model->send(SCI_POSITIONFROMLINE, m_position.lineNumber)) + m_position.column - 1;
+}
+
+void LineSuffix::dispose() { m_marker = -1; }
+
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
 

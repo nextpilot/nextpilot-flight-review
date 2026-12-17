@@ -48,12 +48,73 @@
 //      面（单调计数在 undo 时同样递增，无法区分用户已 undo）→ 以插入前整文档快照
 //      承载：回调时文档已恢复快照（用户手动 undo 过）→ 跳过 SCI_UNDO。
 
+#include "base/common/lifecycle.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/common/core/position.h"
 #include "editor/common/editorCommon.h"
 #include "editor/contrib/suggest/browser/suggestAlternatives.h"
 #include "editor/contrib/suggest/browser/suggestModel.h"
 
+#include <algorithm>
+#include <functional>
+#include <memory>
+
+#include <QList>
+
 namespace nextpilot::plotscope::editor {
+
+// 对位 suggestController.ts:106 InsertFlags（const enum，插入动作的位标志）。
+enum InsertFlags
+{
+    None = 0,
+    NoBeforeUndoStop = 1,
+    NoAfterUndoStop = 2,
+    KeepAlternativeSuggestions = 4,
+    AlternativeOverwriteConfig = 8,
+};
+
+// 对位 suggestController.ts:54 LineSuffix：光标右侧后缀装饰的记账（携带文档 + 位置 + marker id）。
+// 本仓以字节位置承载 marker（Scintilla indicator/range 面，登记载体差异同文件头注 1）。
+class LineSuffix
+{
+public:
+    LineSuffix(scintillaeditor::ScintillaEditorWidget *model, const core::Position &position);
+    void dispose();
+
+private:
+    scintillaeditor::ScintillaEditorWidget *m_model = nullptr;
+    core::Position m_position;
+    int m_marker = -1;
+};
+
+// 对位 suggestController.ts:769 PriorityRegistry<T>：按 prioritySelector 降序排列的注册表，
+// register 返回 disposable 句柄。C++ 以模板承载（prioritySelector 为 std::function）。
+// 注意：template 与 class 拆行，避开对位守卫的同行识别限制。
+// clang-format off
+template <typename T>
+class PriorityRegistry
+// clang-format on
+{
+public:
+    using Selector = std::function<int(const T &)>;
+    explicit PriorityRegistry(Selector prioritySelector) : m_selector(std::move(prioritySelector)) {}
+
+    std::unique_ptr<base::IDisposable> registerValue(const T &value)
+    {
+        if (m_items.contains(value))
+            return nullptr;
+        m_items.append(value);
+        std::stable_sort(m_items.begin(), m_items.end(),
+                         [this](const T &a, const T &b) { return m_selector(a) > m_selector(b); });
+        T captured = value;
+        return base::toDisposable([this, captured]() { m_items.removeAll(captured); });
+    }
+    const QList<T> &itemsOrderedByPriorityDesc() const { return m_items; }
+
+private:
+    Selector m_selector;
+    QList<T> m_items;
+};
 
 // 对位 suggestController.ts :114 SuggestController。
 class SuggestController final : public QObject, public IEditorContribution
