@@ -45,3 +45,16 @@
 #include "editor/common/languages/supports/languageBracketsConfiguration.h"
 #include "editor/common/languages/supports/onEnter.h"
 #include "editor/common/languages/supports/richEditBrackets.h"
+
+// editor/common/cursor 组对位头纳入编译校验。
+#include "editor/common/cursor/cursor.h"
+#include "editor/common/cursor/cursorAtomicMoveOperations.h"
+#include "editor/common/cursor/cursorCollection.h"
+#include "editor/common/cursor/cursorColumnSelection.h"
+#include "editor/common/cursor/cursorContext.h"
+#include "editor/common/cursor/cursorDeleteOperations.h"
+#include "editor/common/cursor/cursorMoveOperations.h"
+#include "editor/common/cursor/cursorTypeEditOperations.h"
+#include "editor/common/cursor/cursorTypeOperations.h"
+#include "editor/common/cursor/cursorWordOperations.h"
+#include "editor/common/cursor/oneCursor.h"
