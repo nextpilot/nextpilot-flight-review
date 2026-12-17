@@ -193,8 +193,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
                  QStringLiteral("视图"), QString(), QString());
     declareShell(QStringLiteral("workbench.action.closeEditorsInGroup"), QStringLiteral("关闭组内所有编辑器"),
                  QStringLiteral("视图"), QString(), QString());
-    declareShell(QStringLiteral("workbench.action.splitEditor"), QStringLiteral("拆分编辑器组"), QStringLiteral("视图"),
-                 QStringLiteral("Ctrl+\\"), QString());
+    // workbench.action.splitEditor 的声明与 handler 归位 parts/editor/editorCommands.cpp
+    // （对位基准 editorCommands.ts:79 的 SPLIT_EDITOR），此处不再重复声明。
     // 对位 VSCode layoutActions.ts CustomizeLayoutAction（标题栏布局图标点击）。
     // 对位基准 workbenchActions.ts toggleFullScreen（hostService 层，F11）。
     declareShell(QStringLiteral("workbench.action.toggleFullScreen"), QStringLiteral("切换全屏"),

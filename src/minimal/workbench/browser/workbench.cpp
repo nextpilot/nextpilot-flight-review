@@ -587,6 +587,17 @@ void Workbench::startup()
     registerAuxiliaryBarActions(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
     // 主题命令（对位 contrib/themes/browser/themes.contribution.ts 末尾的 registerAction2）。
     themes::registerThemesContribution(commands::commandsRegistry(), *m_menuRegistry, *m_keybindings);
+    // 编辑器组命令（对位 browser/parts/editor/editorCommands.ts 的 registerSplitEditorCommands）。
+    // 拆分动作由组合根注入：Part 无 DI 访问器，失败提示也在这里给。
+    (void)registerEditorCommands(commands::commandsRegistry(), *m_menuRegistry, [this]() {
+        if (!m_parts.editor || !m_parts.editor->splitGroup())
+        {
+            if (m_parts.statusbar)
+                m_parts.statusbar->showMessage(QStringLiteral("当前无法拆分编辑器组"));
+            return false;
+        }
+        return true;
+    });
 
     // 5) build（renderWorkbench）：骨架 + 部件 + 命令层。
     build(m_rootServices.get(), *m_commandService, m_extensionService, *m_menuRegistry);
@@ -774,8 +785,7 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.editor->setNewEditorHandler(
         [this]() { (void)executeCommand(QString::fromLatin1(NEW_UNTITLED_FILE_COMMAND_ID)); });
     // 编辑器标签栏右侧"拆分编辑器"按钮（对位 VSCode Split Editor）：走同一条命令路径。
-    m_parts.editor->setSplitEditorHandler(
-        [this]() { (void)executeCommand(QStringLiteral("workbench.action.splitEditor")); });
+    m_parts.editor->setSplitEditorHandler([this]() { (void)executeCommand(QString::fromLatin1(SPLIT_EDITOR)); });
     // 面包屑控制条的服务注入：对位基准由 DI 给 BreadcrumbsControlFactory 提供配置与主题，
     // 控制条自己取数、自己呈现；编辑器不参与这条链路。
     m_parts.editor->setBreadcrumbServices(
@@ -1674,7 +1684,7 @@ void Workbench::buildCommandLayer()
         // 对位基准 editorActions.ts NavigateBackAction/NavigateForwardAction 键位 Alt+Left/Right。
         {"workbench.action.navigateBack", "Alt+Left", "editorIsOpen"},
         {"workbench.action.navigateForward", "Alt+Right", "editorIsOpen"},
-        {"workbench.action.splitEditor", "Ctrl+\\", ""},
+        {SPLIT_EDITOR, "Ctrl+\\", ""},
         // 对位 VSCode findController.ts StartFindAction（Ctrl+F）/ StartFindReplaceAction（Ctrl+H）：
         // 两条独立命令（findModel.ts FIND_IDS），由内置编辑器 ps_editor_scintilla 注册，键位在此统一声明。
         // when 对位两条 action 的 precondition：focus || editorIsOpen（findController.ts:569/1007）。
@@ -2222,12 +2232,6 @@ bool Workbench::runShellAction(const QString &op, QString *error)
     {
         if (!HistoryService::instance().reopenLastClosedEditor())
             m_parts.statusbar->showMessage(QStringLiteral("没有可重新打开的编辑器"));
-        return true;
-    }
-    if (op == QStringLiteral("workbench.action.splitEditor"))
-    {
-        if (!m_parts.editor->splitGroup())
-            m_parts.statusbar->showMessage(QStringLiteral("当前无法拆分编辑器组"));
         return true;
     }
     if (op == QStringLiteral("workbench.action.openGlobalKeybindings"))
@@ -3213,7 +3217,7 @@ void Workbench::applyKeybindingConfig()
         {QStringLiteral("quick.switch"), QStringLiteral("workbench.action.quickOpen")},
         {QStringLiteral("editor.next"), QStringLiteral("workbench.action.nextEditor")},
         {QStringLiteral("editor.close"), QStringLiteral("workbench.action.closeActiveEditor")},
-        {QStringLiteral("editor.split"), QStringLiteral("workbench.action.splitEditor")},
+        {QStringLiteral("editor.split"), QString::fromLatin1(SPLIT_EDITOR)},
         {QStringLiteral("preferences.keybindings"), QStringLiteral("workbench.action.openGlobalKeybindings")},
         {QStringLiteral("help.about"), QStringLiteral("workbench.action.showAboutDialog")},
         {QStringLiteral("preferences.open"), QStringLiteral("workbench.action.openSettings")},
