@@ -855,7 +855,9 @@ class Utils:
     def capture_output(cmd: list[str]) -> str | None:
         """跑命令取 stdout；报错或超时返回 None（探测用，不抛异常打断体检）。"""
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=PROBE_TIMEOUT)
+            r = subprocess.run(
+                cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT
+            )
             return r.stdout.strip() or None
         except (OSError, subprocess.TimeoutExpired):
             return None
@@ -881,6 +883,12 @@ class Utils:
 
     @staticmethod
     def run(cmd: list[object], **kw) -> subprocess.CompletedProcess:
+        # Windows 中文控制台的子进程（reg.exe、本地化 git 等）按 ANSI 码页（GBK）输出，
+        # 而 UTF-8 模式下 text=True 默认 utf-8 解码，非 ASCII 字节直接 UnicodeDecodeError。
+        # 统一 utf-8 + replace：解码永不崩，非 ASCII 尾巴变替换符（探测/拼路径只吃 ASCII）。
+        if kw.get("text"):
+            kw.setdefault("encoding", "utf-8")
+            kw.setdefault("errors", "replace")
         return subprocess.run([str(c) for c in cmd], **kw)
 
     @staticmethod
@@ -1249,11 +1257,20 @@ class PrettierTool(ToolBase):
         )
         if r.returncode != 0:
             raise RuntimeError(f"npm install prettier@{ver} 失败（rc={r.returncode}）：检查 npm 源与网络")
-        shim = p.prettier_modules / ".bin" / ("prettier.cmd" if PLATFORM.is_windows else "prettier")
-        if not shim.exists():
-            raise RuntimeError(f"npm 装完找不到 prettier 入口：{shim}")
+        entry = p.prettier_modules / "prettier" / "bin" / "prettier.cjs"
+        if not entry.is_file():
+            raise RuntimeError(f"npm 装完找不到 prettier 入口：{entry}")
         dst = p.bin / ("prettier.cmd" if PLATFORM.is_windows else "prettier")
-        PLATFORM.make_executable_link(shim, dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        # npm 的 .bin 存根按自身原位置（node_modules/.bin）解析 `..`；直接复制进 bin/ 会指向
+        # 不存在的 <root>/prettier（实际装在 toolchain/prettier）。自写存根用相对自身位置的
+        # 正确相对路径，内容纯 ASCII，不引入安装路径的码页问题。
+        rel = os.path.relpath(entry, p.bin)
+        if PLATFORM.is_windows:
+            dst.write_text(f'@ECHO off\nnode "%~dp0{rel}" %*\n', encoding="ascii")
+        else:
+            dst.write_text(f'#!/bin/sh\nexec node "$(dirname "$0")/{Path(rel).as_posix()}" "$@"\n', encoding="ascii")
+            dst.chmod(0o755)
         Utils.log(f"prettier {self.detect_version() or ver} 已就位：{dst}")
 
     def uninstall(self) -> None:
@@ -1724,7 +1741,10 @@ class CcacheTool(ToolBase):
                 for f_ in inner.iterdir():
                     shutil.move(str(f_), p.ccache / f_.name)
                 inner.rmdir()
-            Utils.log(f"ccache {ver} 已就位：{p.ccache}")
+            # 接线目录：ccache/bin 在 PATH 最前，exe 必须落到这里探测才命中
+            p.ccache_bin_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p.ccache / "ccache.exe", p.ccache_bin_dir / "ccache.exe")
+            Utils.log(f"ccache {ver} 已就位：{p.ccache_bin_dir / 'ccache.exe'}")
             return
         # Linux：系统有 ccache 就固化（连依赖库一起拷，环境重置不丢）；没有则提示
         sys_cc = shutil.which("ccache")
@@ -2219,6 +2239,8 @@ class MsvcTool(ToolBase):
                     [os.environ.get("ComSpec", "cmd.exe"), "/d", "/c", bat],
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=60,
                 )
             finally:
@@ -2693,7 +2715,11 @@ class GitTool(ToolBase):
         try:
             inside = (
                 subprocess.run(
-                    ["git", "-C", str(REPO.root), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True
+                    ["git", "-C", str(REPO.root), "rev-parse", "--is-inside-work-tree"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
                 ).stdout.strip()
                 == "true"
             )
@@ -2704,7 +2730,11 @@ class GitTool(ToolBase):
         cur = ""
         try:
             cur = subprocess.run(
-                ["git", "-C", str(REPO.root), "config", "--get", "core.hooksPath"], capture_output=True, text=True
+                ["git", "-C", str(REPO.root), "config", "--get", "core.hooksPath"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
             ).stdout.strip()
         except OSError:
             pass
