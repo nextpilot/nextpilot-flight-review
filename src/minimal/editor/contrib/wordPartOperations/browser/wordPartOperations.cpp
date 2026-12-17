@@ -2,129 +2,108 @@
 
 #include "editor/browser/editorExtensions.h"
 #include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
+#include "platform/commands/common/commands.h"
 #include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
 using scintillaeditor::ScintillaEditorWidget;
+} // namespace
 
-// 对位 WordPartLeftCommand（wordPartOperations.ts:70 extends MoveWordCommand）：
-// 光标向左子词段移动，inSelectionMode 决定是否 EXTEND。
-class WordPartLeftCommand : public EditorCommand
+// ---- DeleteWordPartLeft / DeleteWordPartRight ----
+
+DeleteWordPartLeft::DeleteWordPartLeft()
+    : DeleteWordCommand(DeleteWordOptions{QStringLiteral("deleteWordPartLeft"), true, WordNavigationType::WordStart})
 {
-public:
-    explicit WordPartLeftCommand(const QString &id, bool extend = false)
-        : EditorCommand(ICommandOptions{id, nullptr, QVariantMap(), {}}), m_extend(extend)
-    {
-    }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &) override
-    {
-        editor->send(m_extend ? SCI_WORDPARTLEFTEXTEND : SCI_WORDPARTLEFT); // 载体差异 1：SCI_WORDPART* 承载
-        return QVariant();
-    }
+}
 
-private:
-    bool m_extend;
-};
-
-// 对位 WordPartRightCommand（wordPartOperations.ts:113 extends MoveWordCommand）。
-class WordPartRightCommand : public EditorCommand
+void DeleteWordPartLeft::_delete(ScintillaEditorWidget *editor) const
 {
-public:
-    explicit WordPartRightCommand(const QString &id, bool extend = false)
-        : EditorCommand(ICommandOptions{id, nullptr, QVariantMap(), {}}), m_extend(extend)
-    {
-    }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &) override
-    {
-        editor->send(m_extend ? SCI_WORDPARTRIGHTEXTEND : SCI_WORDPARTRIGHT); // 载体差异 1：SCI_WORDPART* 承载
-        return QVariant();
-    }
+    // 对位 :34-40 WordPartOperations.deleteWordPartLeft：Scintilla 词原语下"移动-读取-
+    // 回设"两步承载（删无可删时落文首，基准 :39 Range(1,1,1,1) 在无操作下等价）。
+    const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    editor->send(SCI_WORDPARTLEFT);
+    const int from = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    if (from >= caret)
+        return;
+    scintillaEdit::replaceRange(editor, from, caret, QByteArray());
+    editor->send(SCI_SETSEL, from, from);
+}
 
-private:
-    bool m_extend;
-};
-
-// 对位 DeleteWordPartLeft（wordPartOperations.ts:18 extends DeleteWordCommand）。
-class DeleteWordPartLeft final : public EditorCommand
+DeleteWordPartRight::DeleteWordPartRight()
+    : DeleteWordCommand(DeleteWordOptions{QStringLiteral("deleteWordPartRight"), true, WordNavigationType::WordEnd})
 {
-public:
-    DeleteWordPartLeft()
-        : EditorCommand(ICommandOptions{QStringLiteral("deleteWordPartLeft"), nullptr, QVariantMap(), {}})
-    {
-    }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &) override
-    {
-        // 载体差异 2：_delete 回退路径（基准 :28-31 删无可删时落文首/文尾）在 Scintilla
-        // 词原语下天然为无操作，不另行承载。SCI_WORDPART* 为光标移动命令（非查询），
-        // 词位经"移动-读取-回设"两步承载。
-        const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-        editor->send(SCI_WORDPARTLEFT);
-        const int from = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-        if (from >= caret)
-            return QVariant();
-        scintillaEdit::replaceRange(editor, from, caret, QByteArray());
-        editor->send(SCI_SETSEL, from, from);
-        return QVariant();
-    }
-};
+}
 
-// 对位 DeleteWordPartRight（wordPartOperations.ts:43 extends DeleteWordCommand）。
-class DeleteWordPartRight final : public EditorCommand
+void DeleteWordPartRight::_delete(ScintillaEditorWidget *editor) const
 {
-public:
-    DeleteWordPartRight()
-        : EditorCommand(ICommandOptions{QStringLiteral("deleteWordPartRight"), nullptr, QVariantMap(), {}})
-    {
-    }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &) override
-    {
-        // 载体差异 2：_delete 回退路径（基准 :58-61 删无可删时落文尾）在 Scintilla 词原语下
-        // 天然为无操作，不另行承载；词位经"移动-读取-回设"两步承载。
-        const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-        editor->send(SCI_WORDPARTRIGHT);
-        const int to = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-        if (to <= caret)
-            return QVariant();
-        scintillaEdit::replaceRange(editor, caret, to, QByteArray());
-        editor->send(SCI_SETSEL, caret, caret);
-        return QVariant();
-    }
-};
+    const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    editor->send(SCI_WORDPARTRIGHT);
+    const int to = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    if (to <= caret)
+        return;
+    scintillaEdit::replaceRange(editor, caret, to, QByteArray());
+    editor->send(SCI_SETSEL, caret, caret);
+}
 
-class WordPartOperationsRegistrar
+// ---- WordPartLeftCommand / WordPartRightCommand ----
+
+int WordPartLeftCommand::_move() const { return m_inSelectionMode ? SCI_WORDPARTLEFTEXTEND : SCI_WORDPARTLEFT; }
+
+int WordPartRightCommand::_move() const { return m_inSelectionMode ? SCI_WORDPARTRIGHTEXTEND : SCI_WORDPARTRIGHT; }
+
+// ---- CursorWordPart* 命令（构造参数对位基准 super({...})）----
+
+CursorWordPartLeft::CursorWordPartLeft()
+    : WordPartLeftCommand(MoveWordOptions{QStringLiteral("cursorWordPartLeft"), false, WordNavigationType::WordStart})
 {
-public:
+}
+CursorWordPartLeftSelect::CursorWordPartLeftSelect()
+    : WordPartLeftCommand(
+          MoveWordOptions{QStringLiteral("cursorWordPartLeftSelect"), true, WordNavigationType::WordStart})
+{
+}
+CursorWordPartRight::CursorWordPartRight()
+    : WordPartRightCommand(MoveWordOptions{QStringLiteral("cursorWordPartRight"), false, WordNavigationType::WordEnd})
+{
+}
+CursorWordPartRightSelect::CursorWordPartRightSelect()
+    : WordPartRightCommand(
+          MoveWordOptions{QStringLiteral("cursorWordPartRightSelect"), true, WordNavigationType::WordEnd})
+{
+}
+
+// ---- 注册器（对位 wordPartOperations.ts:123-145）----
+
+namespace {
+struct WordPartOperationsRegistrar
+{
     WordPartOperationsRegistrar()
     {
-        static WordPartLeftCommand partLeft(QStringLiteral("cursorWordPartLeft"));                      // :75
-        static WordPartLeftCommand partLeftSelect(QStringLiteral("cursorWordPartLeftSelect"), true);    // :94
-        static WordPartRightCommand partRight(QStringLiteral("cursorWordPartRight"));                   // :118
-        static WordPartRightCommand partRightSelect(QStringLiteral("cursorWordPartRightSelect"), true); // :134
-        // 载体差异 3：别名 'cursorWordPartStartLeft*'（基准 :92/:111 registerCommandAlias）→
-        // 同一基准类双 id 注册，不另造类名。
-        static WordPartLeftCommand partStartLeftAlias(QStringLiteral("cursorWordPartStartLeft"));
-        static WordPartLeftCommand partStartLeftSelectAlias(QStringLiteral("cursorWordPartStartLeftSelect"), true);
-        static DeleteWordPartLeft deleteLeft;
-        static DeleteWordPartRight deleteRight;
-        registerEditorCommand(&partLeft);
-        registerEditorCommand(&partLeftSelect);
-        registerEditorCommand(&partRight);
-        registerEditorCommand(&partRightSelect);
-        registerEditorCommand(&partStartLeftAlias);
-        registerEditorCommand(&partStartLeftSelectAlias);
-        registerEditorCommand(&deleteLeft);
-        registerEditorCommand(&deleteRight);
+        static CursorWordPartLeft cursorWordPartLeft;
+        static CursorWordPartLeftSelect cursorWordPartLeftSelect;
+        static CursorWordPartRight cursorWordPartRight;
+        static CursorWordPartRightSelect cursorWordPartRightSelect;
+        static DeleteWordPartLeft deleteWordPartLeft;
+        static DeleteWordPartRight deleteWordPartRight;
+        registerEditorCommand(&cursorWordPartLeft);
+        registerEditorCommand(&cursorWordPartLeftSelect);
+        registerEditorCommand(&cursorWordPartRight);
+        registerEditorCommand(&cursorWordPartRightSelect);
+        registerEditorCommand(&deleteWordPartLeft);
+        registerEditorCommand(&deleteWordPartRight);
+
+        // 对位 :92/:111 registerCommandAlias（载体差异 3）：
+        // cursorWordPartStartLeft → cursorWordPartLeft，StartLeftSelect → LeftSelect。
+        auto &commands = commands::commandsRegistry();
+        commands.registerCommandAlias(QStringLiteral("cursorWordPartStartLeft"), QStringLiteral("cursorWordPartLeft"));
+        commands.registerCommandAlias(QStringLiteral("cursorWordPartStartLeftSelect"),
+                                      QStringLiteral("cursorWordPartLeftSelect"));
     }
 };
 
 const WordPartOperationsRegistrar s_wordPartOperationsRegistrar; // NOLINT(bugprone-throwing-static-initialization)
-
 } // namespace
 
 } // namespace nextpilot::plotscope::editor
