@@ -9,6 +9,7 @@
 
 #include "base/browser/ui/actionbar/actionbar.h" // base::IAction（对位基准 getActions(): IAction[]）
 #include "base/common/event.h"
+#include "base/common/layout.h"    // base::AnchorAlignment（基准 home layout.ts:16）
 #include "base/common/lifecycle.h" // base::IDisposable（对位基准 render(): IDisposable）
 #include "platform/instantiation/common/instantiation.h"
 
@@ -23,13 +24,6 @@ class QWidget; // 对位基准 HTMLElement：Qt 侧以 QWidget 承载（前向�
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 AnchorAlignment（contextview.ts）：菜单相对锚点的水平对齐。
-enum class AnchorAlignment
-{
-    LEFT,
-    RIGHT,
-};
-
 // ---- 菜单位置收敛（对位 VSCode src/vs/base/common/layout.ts:108 layout2d）----
 // 纯几何、无 QWidget/屏幕依赖，便于单测：给定锚点（全局坐标矩形）、菜单尺寸、屏幕可视区
 // 与期望对齐，算出菜单左上角，保证菜单完整落在可视区。基准 layout2d 对 X/Y 两轴都做
@@ -43,7 +37,7 @@ struct MenuLayoutResult
 };
 
 MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, const QRect &screenAvailable,
-                                    AnchorAlignment alignment);
+                                    base::AnchorAlignment alignment);
 
 // 对位基准 IContextMenuDelegate（base/browser/contextmenu.ts:28）——只取 C++ 能承载的核心面：
 //   getAnchor / getActions(IAction[]) / onHide(didCancel) / anchorAlignment / blockMouse / autoSelectItem。
@@ -54,7 +48,7 @@ struct IContextMenuDelegate
     virtual QRect getAnchor() const = 0;                           // 锚点（全局坐标）
     virtual std::vector<base::IAction> getActions() const = 0;     // 对位基准 getActions(): IAction[]
     virtual void onHide(bool didCancel) const { (void)didCancel; } // 对位基准 onHide(didCancel)
-    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+    virtual base::AnchorAlignment anchorAlignment() const { return base::AnchorAlignment::LEFT; }
     virtual bool blockMouse() const { return true; } // 对位 ContextMenuHandler.options.blockMouse
 };
 
@@ -68,7 +62,7 @@ struct IContextMenuMenuDelegate
     virtual ~IContextMenuMenuDelegate() = default;
     virtual QRect getAnchor() const = 0;
     virtual void onHide(bool didCancel) const { (void)didCancel; }
-    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+    virtual base::AnchorAlignment anchorAlignment() const { return base::AnchorAlignment::LEFT; }
     virtual bool blockMouse() const { return true; }
 
     // 对位基准 menuId?: MenuId（不透明 id 值，取 MenuId 静态成员）。
@@ -112,7 +106,7 @@ struct IContextViewDelegate
     virtual void focus() {}
     virtual void layout() {}
     virtual bool canRelayout() const { return true; }
-    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+    virtual base::AnchorAlignment anchorAlignment() const { return base::AnchorAlignment::LEFT; }
     virtual int layer() const { return 0; }
     virtual bool hostAsPopover() const { return false; }
 };
@@ -128,7 +122,7 @@ public:
     virtual void hideContextView(const QVariant &data = {}) = 0;
     virtual QWidget *getContextViewElement() = 0;
     virtual void layout() = 0;
-    virtual AnchorAlignment anchorAlignment() const { return AnchorAlignment::LEFT; }
+    virtual base::AnchorAlignment anchorAlignment() const { return base::AnchorAlignment::LEFT; }
 };
 
 namespace Extensions {

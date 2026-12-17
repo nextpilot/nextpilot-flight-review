@@ -77,7 +77,7 @@ bool isSeparatorAction(const base::IAction &action) { return action.id == QLatin
 } // namespace
 
 MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, const QRect &screenAvailable,
-                                    AnchorAlignment alignment)
+                                    base::AnchorAlignment alignment)
 {
     MenuLayoutResult result{anchor.topLeft(), false, false};
     if (menuSize.isEmpty() || screenAvailable.isEmpty())
@@ -87,9 +87,9 @@ MenuLayoutResult layoutMenuInScreen(const QRect &anchor, const QSize &menuSize, 
     //   LEFT → position:Before（左缘贴锚点左缘向右展开）；RIGHT → After（右缘贴锚点右缘向左展开）。
     // 垂直：对位 verticalAnchor = {anchor.top, anchor.height, position:Before(BELOW)}，
     //   菜单固定向下展开，下方不够则翻到锚点上方。
-    const AxisResult h =
-        layoutAxis(screenAvailable.width(), menuSize.width(), anchor.left() - screenAvailable.left(), anchor.width(),
-                   alignment == AnchorAlignment::LEFT ? AxisPosition::Before : AxisPosition::After, AxisMode::Align);
+    const AxisResult h = layoutAxis(
+        screenAvailable.width(), menuSize.width(), anchor.left() - screenAvailable.left(), anchor.width(),
+        alignment == base::AnchorAlignment::LEFT ? AxisPosition::Before : AxisPosition::After, AxisMode::Align);
     const AxisResult v = layoutAxis(screenAvailable.height(), menuSize.height(), anchor.top() - screenAvailable.top(),
                                     anchor.height(), AxisPosition::Before, AxisMode::Avoid);
 
@@ -137,7 +137,7 @@ void ContextViewHandler::paintEvent(QPaintEvent *event)
 
 ContextViewHandler::~ContextViewHandler() = default;
 
-void ContextViewHandler::render(const std::vector<base::IAction> &actions, AnchorAlignment alignment)
+void ContextViewHandler::render(const std::vector<base::IAction> &actions, base::AnchorAlignment alignment)
 {
     m_actions->clear();
     while (QLayoutItem *item = m_layout->takeAt(0))
@@ -206,7 +206,7 @@ void ContextViewHandler::render(const std::vector<base::IAction> &actions, Ancho
         }
     }
     m_alignment = alignment;
-    if (alignment == AnchorAlignment::RIGHT)
+    if (alignment == base::AnchorAlignment::RIGHT)
         setLayoutDirection(Qt::RightToLeft);
 }
 
@@ -217,7 +217,7 @@ void ContextViewHandler::showSubmenu(QToolButton *button, const std::vector<base
     closeSubView();
     auto *sub = new ContextViewHandler(this);
     sub->setRoot(m_root ? m_root : this);
-    sub->render(children, AnchorAlignment::LEFT);
+    sub->render(children, base::AnchorAlignment::LEFT);
     m_subView = sub;
     // 锚点 = 按钮右缘（对位基准菜单项 hover/click 在右侧展开子菜单）。
     const QRect btnGeom = button->rect();
@@ -419,7 +419,7 @@ void ContextMenuService::showContextMenu(const IContextMenuMenuDelegate &menuDel
         QRect getAnchor() const override { return source.getAnchor(); }
         std::vector<base::IAction> getActions() const override { return actions; }
         void onHide(bool didCancel) const override { source.onHide(didCancel); }
-        AnchorAlignment anchorAlignment() const override { return source.anchorAlignment(); }
+        base::AnchorAlignment anchorAlignment() const override { return source.anchorAlignment(); }
         bool blockMouse() const override { return source.blockMouse(); }
     } delegate(menuDelegate, transformActions(menuDelegate));
     showContextMenu(static_cast<const IContextMenuDelegate &>(delegate));

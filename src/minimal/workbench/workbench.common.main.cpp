@@ -52,6 +52,7 @@
 #include "platform/workspace/common/workspace.h"
 #include "workbench/services/configuration/browser/configurationService.h"
 #include "platform/actions/common/actions.h"
+#include "platform/actions/common/menuService.h" // actions::MenuService（基准 home）
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/common/contributions.h"

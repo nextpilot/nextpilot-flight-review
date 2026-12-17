@@ -34,7 +34,9 @@
 #include "base/common/platform.h"
 #include "base/common/policy.h"
 
+#include <QList>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 
 #include <map>
@@ -520,3 +522,49 @@ struct IProductConfiguration
 };
 
 } // namespace nextpilot::plotscope::base
+
+// ==================== PlotScope 产品 spec（同名不同物，命名空间区分） ====================
+//
+// 基准 product.ts:99 的 `IProductConfiguration` 是 product.json 的产品配置契约（见上，
+// base 命名空间）。PlotScope 不起 product.json，产品身份由组合根构造后注入工作台：
+// 「产品叫什么、默认摆哪些视图、装哪些模块」是同名概念的另一个物，故与基准契约并列在
+// 基准 home 本文件、用 `product` 命名空间区分（对位守卫的「名字归位」单点）。
+namespace nextpilot::plotscope::product {
+
+// 默认布局里的一条视图占位：装配时打开哪个 view。
+//   · viewId 为空：该区只放空态占位，不打开任何视图；
+//   · 视图未声明/未注册时打开返回 nullptr，工作台安全跳过，不算错误；
+//   · raiseAfter：装配后把该视图置前（如完整产品默认停在终端页签）。
+// 面板类型字段为 viewId；落区字段退场——落区只来自
+// contributes.viewsContainers[].area（工作台 openView 按声明解析），占位不带落区。
+struct ProductPanelPlacement
+{
+    QString viewId;
+    QString title; // 可选标题覆盖；空 = 取视图自注册标题
+    bool raiseAfter = false;
+};
+
+// 一份产品的完整身份：工作台只从这里取身份文案、默认布局与模块清单。
+struct IProductConfiguration
+{
+    // 产品稳定标识（小写 id，如 "plotscope" / "plotscope-minimal"）；默认文件名等派生值用它。
+    QString id;
+    // 显示名：窗口标题 / 关于页主名。
+    QString displayName;
+    // 版本号（空 = 不显示版本）。
+    QString version;
+    // 工作区文件夹（VSCode `--folder-uri` / 位置参数对位）；空 = 无工作区，由使用方回退。
+    // 只由组合根填值，不经过 JSON 反序列化，缺省即空字符串。
+    QString workspaceFolder;
+    // 报告默认标题（空 = 回落 displayName）。
+    QString reportTitle;
+    // 关于页的用途说明（19b：身份文案归产品，工作台零硬编码业务描述）。
+    // 空 = 关于页只显示名称与版本，不显示用途段。
+    QString aboutText;
+    // 默认视图布局：工作台按此清单依次请求视图；空清单 = 全空态占位。
+    QList<ProductPanelPlacement> defaultPanels;
+    // 模块清单（mod.* id）：装配层据此装载模块；工作台不遍历、不解析。
+    QStringList moduleIds;
+};
+
+} // namespace nextpilot::plotscope::product

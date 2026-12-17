@@ -1,3 +1,5 @@
+#include "platform/actions/common/menuService.h"
+
 #include "platform/actions/common/actions.h"
 #include "platform/contextkey/common/contextkey.h"
 

@@ -135,6 +135,9 @@ public:
     virtual void setViewState(const QVariantMap &) {}
 };
 
+// 对位基准 editor.ts:1264 `type GroupIdentifier = number`：编辑器组的数字身份。
+using GroupIdentifier = int;
+
 // 对位基准 editor.ts:1736 const enum EditorsOrder（读取顺序）。
 enum class EditorsOrder
 {

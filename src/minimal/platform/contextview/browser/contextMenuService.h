@@ -40,7 +40,7 @@ public:
     ~ContextViewHandler() override;
 
     // 对位基准 ContextView.render(container)：用 delegate 的 actions 填 ActionBar。
-    void render(const std::vector<base::IAction> &actions, AnchorAlignment alignment);
+    void render(const std::vector<base::IAction> &actions, base::AnchorAlignment alignment);
     // 对位基准 ContextView.show(anchor)：定位到锚点并显示。
     void showAt(const QRect &anchor);
     int actionCount() const;
@@ -66,7 +66,7 @@ private:
 
     base::ActionBar *m_actions = nullptr;
     QVBoxLayout *m_layout = nullptr;
-    AnchorAlignment m_alignment = AnchorAlignment::LEFT; // render() 传入，showAt() 定位用
+    base::AnchorAlignment m_alignment = base::AnchorAlignment::LEFT; // render() 传入，showAt() 定位用
     bool m_cancelled = true;
     ContextViewHandler *m_root = nullptr;   // 根视图（自己为 nullptr 时即根）
     QPointer<ContextViewHandler> m_subView; // 当前展开的子菜单（层层递归由子视图持有自己的）

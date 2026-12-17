@@ -70,15 +70,10 @@ struct IQuickPickDidAcceptEvent
 };
 
 // 对位基准 TriggerAction（browser/pickerQuickAccess.ts:26）：项内按钮触发后的落位动作。
-// 基准声明在 browser 侧、经 IQuickPick<T> 泛型被项的子类型引用；本仓 IQuickPickItem 非泛型
-// （见下 accept/trigger 注释），枚举前移到 common 供基础项引用（语言差异，成员与取值照基准）。
-enum class TriggerAction
-{
-    NO_ACTION,      // Do nothing after the button was clicked.
-    CLOSE_PICKER,   // Close the picker.
-    REFRESH_PICKER, // Update the results of the picker.
-    REMOVE_ITEM     // Remove the item from the picker.
-};
+// 基准声明在 browser 侧、经 IQuickPick<T> 泛型被项的子类型引用；本仓 IQuickPickItem 非泛型，
+// 故此处只保留**前置声明**给 IQuickPickItem.trigger 的返回类型用，枚举本体归基准 home
+// platform/quickinput/browser/pickerQuickAccess.h（取值与成员只在那里一处）。
+enum class TriggerAction;
 
 // 对位基准 IQuickItem（quickInput.ts:35）+ IQuickPickItem（quickInput.ts:72）。
 struct IQuickPickItem

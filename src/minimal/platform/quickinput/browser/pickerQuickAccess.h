@@ -26,8 +26,17 @@
 
 namespace nextpilot::plotscope::quickinput {
 
-// TriggerAction 基准具名由 common/quickInput.h 承载（成员 NO_ACTION/CLOSE_PICKER/
-// REFRESH_PICKER/REMOVE_ITEM，消费端依赖），本文件经 include 可见，不重复定义。
+// 对位基准 pickerQuickAccess.ts:26 `export enum TriggerAction`：项内按钮触发后的落位动作。
+// 基准声明在本文件（browser 侧），故枚举本体落此处；common/quickInput.h 只留前置声明
+// 给 IQuickPickItem.trigger 的返回类型。
+enum class TriggerAction
+{
+    NO_ACTION,      // Do nothing after the button was clicked.
+    CLOSE_PICKER,   // Close the picker.
+    REFRESH_PICKER, // Update the results of the picker.
+    REMOVE_ITEM     // Remove the item from the picker.
+};
+
 // 对位基准 pickerQuickAccess.ts:36 IPickerQuickAccessItem extends IQuickPickItem。
 struct IPickerQuickAccessItem : IQuickPickItem
 {

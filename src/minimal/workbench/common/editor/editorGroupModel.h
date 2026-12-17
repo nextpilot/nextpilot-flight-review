@@ -38,11 +38,8 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 editor.ts:1264 type GroupIdentifier = number。
-using GroupIdentifier = int;
-
-// EditorsOrder / GroupModelChangeKind / EditorCloseContext / SideBySideEditor / IMatchEditorOptions
-// 均归位基准 editor.ts，声明在 workbench/common/editor.h（本文件 include 转发）。
+// EditorsOrder / GroupModelChangeKind / EditorCloseContext / SideBySideEditor / IMatchEditorOptions /
+// GroupIdentifier 均归位基准 editor.ts，声明在 workbench/common/editor.h（本文件 include 转发）。
 
 // 基准 editorGroupModel.ts:16 EditorOpenPositioning（本仓内聚为枚举）。
 enum class EditorOpenPositioning

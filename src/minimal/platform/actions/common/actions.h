@@ -182,7 +182,8 @@ inline QString menuItemActionId(const RibbonMenuItem &item)
 // extensions.ts:95 的 manifest IMenu（workbench 域）分开——基准里二者分属两个模块、
 // 同名不冲突，C++ 用命名空间还原这层模块隔离，两个 IMenu 都保留基准原名。
 // 基准 menuService.ts 只 `class MenuService implements IMenuService`、不定义接口；
-// 故接口归 actions.h（与 MenuId / IMenuItem / MenuRegistry 同文件），实现归 menuService.cpp。
+// 故接口归 actions.h（与 MenuId / IMenuItem / MenuRegistry 同文件），类声明归 menuService.h、
+// 实现归 menuService.cpp。
 namespace actions {
 
 // 对位基准 actions.ts:472 `type ICommandsMap = Map<string, ICommandAction>`：
@@ -231,15 +232,6 @@ public:
     virtual ~IMenuService() = default;
     virtual std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) = 0;
     virtual QList<MenuItemAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) = 0;
-};
-
-// 对位基准 menuService.ts:20 `class MenuService extends Disposable implements IMenuService`。
-// 服务实现随契约同处（本仓惯例：descriptor 需可见 ctor），注册在 workbench.common.main.cpp。
-class MenuService final : public IMenuService
-{
-public:
-    std::unique_ptr<IMenu> createMenu(const QString &menuId, commands::IContextKeyService *context) override;
-    QList<MenuItemAction> getMenuActions(const QString &menuId, commands::IContextKeyService *context) override;
 };
 
 } // namespace actions
