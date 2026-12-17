@@ -34,6 +34,11 @@ class ScintillaEditorWidget;
 
 namespace nextpilot::plotscope::editor {
 
+// 对位 editorExtensions.ts:702 `export const SelectAllCommand = registerCommand(new MultiCommand({...}))`
+// 的命令 id（enabled/menu 元数据面随该 MultiCommand 一并归位）。字面量只留在本文件，
+// 消费点（workbench 侧注册与菜单）引用本常量。
+constexpr const char *SelectAllCommand = "editor.action.selectAll";
+
 // 对位 EditorContributionInstantiation（editorExtensions.ts:34）：贡献的实例化时机。
 // 语义逐字对位基准注释——
 //   Eager                  编辑器构造即创建（可参与 saveViewState/restoreViewState）；

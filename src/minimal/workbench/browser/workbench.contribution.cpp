@@ -1,5 +1,6 @@
 #include "workbench/browser/workbench.contribution.h"
 
+#include "editor/browser/editorExtensions.h" // editor::SelectAllCommand
 #include "platform/commands/common/commands.h"
 
 #include "platform/actions/common/actions.h"
@@ -289,7 +290,8 @@ void registerWorkbenchActions(workbench::MenuRegistry &menus, commands::Commands
         QStringLiteral("editor.action.clipboardPasteAction"), QStringLiteral("paste"), QStringLiteral("Ctrl+V"), 2,
         owner);
     add(QStringLiteral("edit.selectAll"), QStringLiteral("全选"), QStringLiteral("ribbon.group.edit.clipboard"),
-        QStringLiteral("editor.action.selectAll"), QStringLiteral("select-all"), QStringLiteral("Ctrl+A"), 3, owner);
+        QString::fromLatin1(editor::SelectAllCommand), QStringLiteral("select-all"), QStringLiteral("Ctrl+A"), 3,
+        owner);
 
     // 视图页 · 面板组：左栏/辅助栏/底部面板显隐的菜单项由各 Action2 descriptor
     // （layoutActions/panelActions/auxiliaryBarActions）经 registerAction2 挂入，此处不再重复登记。
