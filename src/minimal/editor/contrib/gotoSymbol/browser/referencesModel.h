@@ -42,7 +42,7 @@ public:
     void dispose() override { m_model = nullptr; }
 
     // 对位 :77 preview(range, n=8)：before + inside + after 拼接 + 高亮区间。
-    Result preview(const Range &range, int n = 8) const;
+    Result preview(const core::IRange &range, int n = 8) const;
 
 private:
     ITextModel *m_model = nullptr;
@@ -52,7 +52,7 @@ private:
 struct OneReference
 {
     QString uri;
-    Range range;
+    core::IRange range;
     int index = 0; // 全表序（对位 _parentModel 引用序）
 };
 

@@ -67,11 +67,11 @@ CompletionItemModel collectSuggestions(const OutlineTarget &target, int line1, i
         int sl = 0;
         int sc = 0;
         lineColumnOfOffset(target.source, wordStart, sl, sc);
-        out.defaultRange = Range{sl, sc + 1, line1, column1};
+        out.defaultRange = core::IRange{sl, sc + 1, line1, column1};
     }
     else
     {
-        out.defaultRange = Range{line1, column1, line1, column1};
+        out.defaultRange = core::IRange{line1, column1, line1, column1};
     }
     const QList<CompletionItemProvider *> providers = completionItemProviderRegistry().orderedFor(target.languageId);
     for (CompletionItemProvider *provider : providers)

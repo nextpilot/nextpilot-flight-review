@@ -35,13 +35,13 @@ namespace nextpilot::plotscope::editor {
 class SuggestInlineCompletion
 {
 public:
-    SuggestInlineCompletion(const Range &range, const QString &insertText, const QString &filterText)
+    SuggestInlineCompletion(const core::IRange &range, const QString &insertText, const QString &filterText)
         : m_range(range), m_insertText(insertText), m_filterText(filterText)
     {
     }
 
     bool doNotLog() const { return true; } // 对位 readonly doNotLog = true
-    const Range &range() const { return m_range; }
+    const core::IRange &range() const { return m_range; }
     const QString &insertText() const { return m_insertText; }
     const QString &filterText() const { return m_filterText; }
     const QList<core::ISingleEditOperation> &additionalTextEdits() const { return m_additionalTextEdits; }
@@ -55,7 +55,7 @@ public:
     void setCompletion(const CompletionItem *item) { m_completion = item; }
 
 private:
-    Range m_range;                                           // 对位 range: IRange
+    core::IRange m_range;                                    // 对位 range: IRange
     QString m_insertText;                                    // 对位 insertText: string | { snippet }
     QString m_filterText;                                    // 对位 filterText
     QList<core::ISingleEditOperation> m_additionalTextEdits; // 对位 additionalTextEdits?（空 = undefined）

@@ -75,12 +75,12 @@ public:
     // 载体差异 2：CONTEXT_RENAME_INPUT_VISIBLE 记账读取面。
     bool isRenaming() const { return m_renaming; }
     // prepareRename 命中的范围（对位 :200 _prepareRenameHooks 返回的 range）。
-    const Range &prepareRange() const { return m_prepareRange; }
+    const core::IRange &prepareRange() const { return m_prepareRange; }
 
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
     bool m_renaming = false;
-    Range m_prepareRange;
+    core::IRange m_prepareRange;
     int m_positionLine1 = 0;
     int m_positionColumn1 = 0;
     RenameWidget *m_widget = nullptr; // 输入框呈现面

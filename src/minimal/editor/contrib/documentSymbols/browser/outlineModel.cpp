@@ -21,7 +21,7 @@ void appendFlat(const QList<DocumentSymbol> &symbols, QList<DocumentSymbol> *out
 }
 
 // 对位基准 Range.containsPosition（range.ts:83）：editor::Range 为纯四元结构，就地判据。
-bool rangeContains(const Range &r, const core::Position &p)
+bool rangeContains(const core::IRange &r, const core::Position &p)
 {
     if (p.lineNumber < r.startLineNumber || p.lineNumber > r.endLineNumber)
         return false;

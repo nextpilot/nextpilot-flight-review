@@ -37,7 +37,7 @@ public:
 
     // 对位 getter 面。
     const ILink &raw() const { return m_link; }
-    const Range &range() const { return m_link.range; }
+    const core::IRange &range() const { return m_link.range; }
     const QString &url() const { return m_link.url; }
     const QString &tooltip() const { return m_link.tooltip; }
 

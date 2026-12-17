@@ -59,7 +59,7 @@ bool LinkedEditingContribution::updateRanges(bool)
         {
             m_ranges.clear();
             m_wordPattern = result.wordPattern;
-            for (const Range &r : result.ranges)
+            for (const core::IRange &r : result.ranges)
             {
                 const int start = static_cast<int>(m_editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
                 const int end = static_cast<int>(m_editor->positionFromLineColumn(r.endLineNumber, r.endColumn));

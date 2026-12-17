@@ -138,9 +138,9 @@ void GotoDefinitionAtPositionEditorContribution::gotoDefinition(int position, bo
         return;
     // 对位基准 openDefinitionAtPosition 面：单编辑器跳目标 range 起（同 goToCommands 口径）。
     const LocationLink &link = links.first();
-    const Range &target = link.hasTargetSelectionRange && link.targetSelectionRange.startLineNumber != 0
-                              ? link.targetSelectionRange
-                              : link.range;
+    const core::IRange &target = link.hasTargetSelectionRange && link.targetSelectionRange.startLineNumber != 0
+                                     ? link.targetSelectionRange
+                                     : link.range;
     const long targetPos = m_editor->positionFromLineColumn(target.startLineNumber - 1, target.startColumn - 1);
     m_editor->send(SCI_GOTOPOS, targetPos);
     m_editor->setFocus();

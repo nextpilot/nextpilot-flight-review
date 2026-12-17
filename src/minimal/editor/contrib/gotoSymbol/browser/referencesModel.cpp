@@ -6,7 +6,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-FilePreview::Result FilePreview::preview(const Range &range, int n) const
+FilePreview::Result FilePreview::preview(const core::IRange &range, int n) const
 {
     Result result;
     if (!m_model)

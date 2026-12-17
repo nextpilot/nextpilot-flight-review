@@ -38,7 +38,7 @@ namespace nextpilot::plotscope::editor {
 struct ContentHoverResult
 {
     QStringList contents; // 载体差异：MarkdownString[] → 文本串列表
-    Range range;
+    core::IRange range;
     bool hasRange = false;
 };
 
@@ -48,7 +48,7 @@ struct ContentHoverResult
 struct ContentHoverComputerOptions
 {
     bool shouldFocus = false;                 // 对位 shouldFocus
-    Range anchor;                             // 对位 anchor（HoverAnchor → Range）
+    core::IRange anchor;                      // 对位 anchor（HoverAnchor → core::IRange）
     int source = 0;                           // 对位 source（HoverStartSource → int）
     bool insistOnKeepingHoverVisible = false; // 对位 insistOnKeepingHoverVisible
 };
@@ -61,7 +61,7 @@ public:
 
     // 对位 :60 computeAsync(range, token)：registry 序逐 provider 收集，首个非空返回
     // （基准 participant 收集语义同构——载体差异 4）。
-    bool compute(const Range &range, ContentHoverResult &out);
+    bool compute(const core::IRange &range, ContentHoverResult &out);
 
 private:
     scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
@@ -81,7 +81,7 @@ public:
     static ContentHoverController *get(scintillaeditor::ScintillaEditorWidget *editor);
 
     // 对位 :150 showContentHover(range, mode, source, focus)：立即计算 + 记账。
-    bool showContentHover(const Range &range);
+    bool showContentHover(const core::IRange &range);
     // 对位 :220 hideContentHover。
     void hideContentHover();
     // 对位 isHoverVisible 记账面（载体差异 1：无 widget，记账 = 计算结果缓存）。

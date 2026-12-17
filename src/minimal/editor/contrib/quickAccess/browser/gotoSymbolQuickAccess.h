@@ -27,8 +27,8 @@ struct IGotoSymbolQuickPickItem
     QString containerLabel;
     SymbolKind kind = SymbolKind::Variable; // 对位 kind
     int index = 0;                          // 对位 index
-    Range range;                            // 对位 range.decoration
-    Range selectionRange;                   // 对位 range.selection
+    core::IRange range;                     // 对位 range.decoration
+    core::IRange selectionRange;            // 对位 range.selection
     int score = 0;                          // 对位 score? / fuzzyScorer 打分（基准 itemMatches 命中面）
     std::function<void()> attach;           // 对位 attach?(keyMods, event)：本仓无 keyMods/event 面，
                                             // 收敛为无参回调

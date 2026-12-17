@@ -31,7 +31,7 @@ void moveToLocation(ScintillaEditorWidget *editor, const QList<LocationLink> &li
     if (links.isEmpty())
         return;
     const LocationLink &link = links.first();
-    const Range &sel = link.hasTargetSelectionRange ? link.targetSelectionRange : link.range;
+    const core::IRange &sel = link.hasTargetSelectionRange ? link.targetSelectionRange : link.range;
     editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(sel.startLineNumber, sel.startColumn));
     editor->revealPosition(sel.startLineNumber, sel.startColumn);
 }
@@ -483,18 +483,19 @@ struct GoToCommandsRegistrar
                     const QVariantMap range = loc.contains(QStringLiteral("targetRange"))
                                                   ? loc.value(QStringLiteral("targetRange")).toMap()
                                                   : loc.value(QStringLiteral("range")).toMap();
-                    link.range = Range{range.value(QStringLiteral("startLineNumber"), 1).toInt(),
-                                       range.value(QStringLiteral("startColumn"), 1).toInt(),
-                                       range.value(QStringLiteral("endLineNumber"), 1).toInt(),
-                                       range.value(QStringLiteral("endColumn"), 1).toInt()};
+                    link.range = core::IRange{range.value(QStringLiteral("startLineNumber"), 1).toInt(),
+                                              range.value(QStringLiteral("startColumn"), 1).toInt(),
+                                              range.value(QStringLiteral("endLineNumber"), 1).toInt(),
+                                              range.value(QStringLiteral("endColumn"), 1).toInt()};
                     const QVariantMap sel = loc.value(QStringLiteral("targetSelectionRange")).toMap();
                     link.hasTargetSelectionRange = !sel.isEmpty();
-                    link.targetSelectionRange = link.hasTargetSelectionRange
-                                                    ? Range{sel.value(QStringLiteral("startLineNumber"), 1).toInt(),
-                                                            sel.value(QStringLiteral("startColumn"), 1).toInt(),
-                                                            sel.value(QStringLiteral("endLineNumber"), 1).toInt(),
-                                                            sel.value(QStringLiteral("endColumn"), 1).toInt()}
-                                                    : link.range;
+                    link.targetSelectionRange =
+                        link.hasTargetSelectionRange
+                            ? core::IRange{sel.value(QStringLiteral("startLineNumber"), 1).toInt(),
+                                           sel.value(QStringLiteral("startColumn"), 1).toInt(),
+                                           sel.value(QStringLiteral("endLineNumber"), 1).toInt(),
+                                           sel.value(QStringLiteral("endColumn"), 1).toInt()}
+                            : link.range;
                     links.append(link);
                 }
                 // 对位 :797-805 匿名子类 { _getNoResultFoundMessage →

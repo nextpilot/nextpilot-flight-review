@@ -20,7 +20,7 @@ OutlineTarget targetOf(ScintillaEditorWidget *editor)
 
 } // namespace
 
-bool ContentHoverComputer::compute(const Range &range, ContentHoverResult &out)
+bool ContentHoverComputer::compute(const core::IRange &range, ContentHoverResult &out)
 {
     // 对位 contentHoverComputer.ts :60-110 computeAsync：registry ordered 全 provider 收集，
     // 命中即缓存（错误静默 = onUnexpectedExternalError 同构；载体差异 4：participant →
@@ -66,7 +66,7 @@ ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
                            m_editor->send(SCI_POSITIONFROMLINE, m_editor->send(SCI_LINEFROMPOSITION, position)));
         const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
         const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
-        Range range;
+        core::IRange range;
         range.startLineNumber = line1;
         range.startColumn = column1;
         range.endLineNumber = line1;
@@ -95,7 +95,7 @@ ContentHoverController *ContentHoverController::get(ScintillaEditorWidget *edito
     return static_cast<ContentHoverController *>(editor->getContribution(QString::fromUtf8(ID)));
 }
 
-bool ContentHoverController::showContentHover(const Range &range)
+bool ContentHoverController::showContentHover(const core::IRange &range)
 {
     // 对位 :150-210 showContentHover：立即计算（HoverStartMode.Immediate），命中 →
     // 记账可见（呈现面 gap，差异 1）。

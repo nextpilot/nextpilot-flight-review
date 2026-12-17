@@ -113,7 +113,7 @@ struct CompletionOptions
 struct CompletionItemModel
 {
     QList<CompletionItem> items;
-    Range defaultRange; // 对位 :227 defaultReplaceRange（word 区间或光标单点）
+    core::IRange defaultRange; // 对位 :227 defaultReplaceRange（word 区间或光标单点）
 };
 
 // 对位 suggest.ts :210 provideSuggestionItems：provider 全量收集（word 默认 replaceRange、

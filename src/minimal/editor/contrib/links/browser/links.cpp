@@ -135,7 +135,7 @@ void LinkDetector::updateDecorations(int position, bool hasTriggerModifier)
         removeDecorations();
         return;
     }
-    const Range &r = link.range();
+    const core::IRange &r = link.range();
     const int start = posOf(m_editor, r.startLineNumber, r.startColumn);
     const int end = posOf(m_editor, r.endLineNumber, r.endColumn);
     if (start == m_decoratedStart && end == m_decoratedEnd && m_hasDecorations)
@@ -181,7 +181,7 @@ bool LinkDetector::getLinkOccurrence(int line1, int column1, Link &out)
     }
     for (const Link &link : m_lastList.links)
     {
-        const Range &r = link.range();
+        const core::IRange &r = link.range();
         const int start = posOf(m_editor, r.startLineNumber, r.startColumn);
         const int end = posOf(m_editor, r.endLineNumber, r.endColumn);
         const int pos = posOf(m_editor, line1, column1);

@@ -22,10 +22,10 @@ constexpr int kApplyFirst = 1;
 constexpr int kApplyIfSingle = 2;
 
 // 选区 Range（1 基四元，对位 triggerCodeActionsForEditorSelection 的 editor.getSelection）。
-Range selectionRangeOf(ScintillaEditorWidget *editor)
+core::IRange selectionRangeOf(ScintillaEditorWidget *editor)
 {
     const core::Selection sel = editor->getSelection();
-    Range r;
+    core::IRange r;
     r.startLineNumber = sel.startLineNumber;
     r.startColumn = sel.startColumn;
     r.endLineNumber = sel.endLineNumber;
@@ -247,7 +247,7 @@ private:
             return;
         const int line1 = m_editor->currentLine() + 1;
         const int column1 = m_editor->currentColumn() + 1;
-        Range range;
+        core::IRange range;
         range.startLineNumber = line1;
         range.startColumn = column1;
         range.endLineNumber = line1;

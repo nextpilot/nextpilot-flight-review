@@ -101,7 +101,7 @@ bool filtersAction(const CodeActionFilter &filter, const CodeAction &action)
     return true;
 }
 
-CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const Range &range, CodeActionTriggerType trigger,
+CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &range, CodeActionTriggerType trigger,
                              const CodeActionFilter &filter)
 {
     // 对位 codeAction.ts :100-160 getCodeActions：Auto 触发排除 notebook 类（:128-131）
@@ -116,9 +116,17 @@ CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const Range &range, 
     context.trigger = trigger;
     context.only = effective.include;
     const QList<CodeActionProvider *> providers = codeActionProviderRegistry().orderedFor(editor->languageId());
+    // 基准 :128 把 rangeOrSelection 原样交给 provider（其签名是类 Range，如 languages.ts:1187）；
+    // 本仓入参按基准 :100 声明为 IRange，故此处按字段逐项拷贝成 core::Range（不经 4 参构造
+    // 的起止归一，保持调用方给的区间原样）。
+    core::Range providerRange;
+    providerRange.startLineNumber = range.startLineNumber;
+    providerRange.startColumn = range.startColumn;
+    providerRange.endLineNumber = range.endLineNumber;
+    providerRange.endColumn = range.endColumn;
     for (CodeActionProvider *provider : providers)
     {
-        const QList<CodeAction> actions = provider->provideCodeActions(targetOf(editor), range, context);
+        const QList<CodeAction> actions = provider->provideCodeActions(targetOf(editor), providerRange, context);
         for (const CodeAction &action : actions)
         {
             if (filtersAction(effective, action))

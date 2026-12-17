@@ -104,8 +104,7 @@ bool executeFormatRangeProvider(ScintillaEditorWidget *editor, const core::Range
         DocumentRangeFormattingEditProviderRegistry::instance().allFor(editor->languageId());
     if (providers.isEmpty())
         return false;
-    Range langRange{range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn};
-    return applyEdits(editor, providers.first()->provideDocumentRangeFormattingEdits(targetOf(editor), langRange));
+    return applyEdits(editor, providers.first()->provideDocumentRangeFormattingEdits(targetOf(editor), range));
 }
 
 namespace {

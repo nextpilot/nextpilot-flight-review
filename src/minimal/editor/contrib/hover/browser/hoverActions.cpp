@@ -11,10 +11,10 @@ namespace {
 using scintillaeditor::ScintillaEditorWidget;
 using namespace hoverActionIds;
 
-Range cursorRange(ScintillaEditorWidget *editor)
+core::IRange cursorRange(ScintillaEditorWidget *editor)
 {
     // 对位 hoverActions.ts showContentHover 的单点 range（getPosition → Range 单点）。
-    Range r;
+    core::IRange r;
     r.startLineNumber = editor->currentLine();
     r.startColumn = editor->currentColumn();
     r.endLineNumber = r.startLineNumber;

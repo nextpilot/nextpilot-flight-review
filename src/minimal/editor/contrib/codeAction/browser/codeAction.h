@@ -93,7 +93,7 @@ private:
 
 // 对位 codeAction.ts :100 getCodeActions：provider 全量收集 → filtersAction 过滤
 // （notebook 类排除 = Auto 触发语义 :128-131）。
-CodeActionSet getCodeActions(scintillaeditor::ScintillaEditorWidget *editor, const Range &range,
+CodeActionSet getCodeActions(scintillaeditor::ScintillaEditorWidget *editor, const core::IRange &range,
                              CodeActionTriggerType trigger, const CodeActionFilter &filter);
 
 // 对位 codeAction.ts :265 applyCodeAction：edit 应用（单文档 TextEdit[]，undo 单组——

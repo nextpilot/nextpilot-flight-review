@@ -27,7 +27,7 @@ bool RenameSkeleton::resolveRenameLocation(RenameLocation &out)
         {
             continue;
         }
-        Range range;
+        core::IRange range;
         if (provider->prepareRename(m_model, m_position.lineNumber, m_position.column, range))
         {
             out.range = range;
@@ -106,7 +106,7 @@ bool RenameController::run()
     const QList<RenameProvider *> providers = renameProviderRegistry().orderedFor(m_editor->languageId());
     for (RenameProvider *provider : providers)
     {
-        Range range;
+        core::IRange range;
         if (provider->prepareRename(targetOf(m_editor), m_positionLine1, m_positionColumn1, range))
         {
             m_prepareRange = range;
@@ -118,7 +118,7 @@ bool RenameController::run()
     const long pos = static_cast<int>(m_editor->positionFromLineColumn(m_positionLine1, m_positionColumn1));
     const long wordStart = m_editor->send(SCI_WORDSTARTPOSITION, pos, 1);
     const long wordEnd = m_editor->send(SCI_WORDENDPOSITION, pos, 1);
-    Range wordRange;
+    core::IRange wordRange;
     wordRange.startLineNumber = m_positionLine1 + 1;
     wordRange.startColumn = static_cast<int>(m_editor->send(SCI_GETCOLUMN, wordStart)) + 1;
     wordRange.endLineNumber = m_positionLine1 + 1;

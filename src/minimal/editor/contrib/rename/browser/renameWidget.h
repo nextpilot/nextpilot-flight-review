@@ -22,17 +22,12 @@
 #include <QStringList>
 #include <QWidget>
 
+#include "editor/common/core/range.h"
 #include <functional>
 #include <optional>
 
 class QLineEdit;
 class QLabel;
-
-namespace nextpilot::plotscope {
-namespace editor {
-struct Range;
-} // namespace editor
-} // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope {
 namespace scintillaeditor {
@@ -134,7 +129,7 @@ public:
 
     // 对位 :154 show(range, currentName,支持 preview)：
     // 覆层显示在 rename range 起点，预填 currentName（全选态）。
-    void showAt(const Range &renameRange, const QString &currentName, const QString &label = QString());
+    void showAt(const core::IRange &renameRange, const QString &currentName, const QString &label = QString());
 
     // 对位 :360 acceptInput(wantsPreview)：返回当前输入名（Promise<string> 同步承载）；
     // 无输入态返回空串。wantsPreview 记账由控制器承载（文件头注 3）。

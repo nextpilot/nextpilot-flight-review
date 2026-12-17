@@ -28,7 +28,8 @@ struct WordRange
 class LocalWordDistance final : public WordDistance
 {
 public:
-    LocalWordDistance(QHash<QString, QList<WordRange>> wordRanges, QList<Range> bracketRanges, core::Position position)
+    LocalWordDistance(QHash<QString, QList<WordRange>> wordRanges, QList<core::IRange> bracketRanges,
+                      core::Position position)
         : m_wordRanges(std::move(wordRanges)), m_bracketRanges(std::move(bracketRanges)),
           m_position(std::move(position))
     {
@@ -61,7 +62,7 @@ public:
         Q_UNUSED(best);
         // 对位 :90-96：括号嵌套逐层递减块距（外层包含 bestWordRange 即 -1）。
         int blockDistance = m_bracketRanges.size();
-        for (const Range &range : m_bracketRanges)
+        for (const core::IRange &range : m_bracketRanges)
         {
             if (!rangeContains(range, best.lineNumber + 1, best.column))
                 break;
@@ -71,7 +72,7 @@ public:
     }
 
 private:
-    static bool rangeContains(const Range &range, int lineNumber, int column)
+    static bool rangeContains(const core::IRange &range, int lineNumber, int column)
     {
         // 对位 Range.containsRange：range 包含 (line, col) 点。
         const bool startOk =
@@ -82,7 +83,7 @@ private:
     }
 
     QHash<QString, QList<WordRange>> m_wordRanges;
-    QList<Range> m_bracketRanges; // 内层 → 外层
+    QList<core::IRange> m_bracketRanges; // 内层 → 外层
     core::Position m_position;
 };
 
@@ -104,7 +105,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, 
     // 对位 :36-40 BracketSelectionRangeProvider：光标处向前扫配对开括号链（内层 → 外层），
     // 承载括号嵌套域（'{' 优先，'(' 次之——C 族语义）。
     const int pos1 = static_cast<int>(editor->positionFromLineColumn(position.lineNumber - 1, position.column - 1));
-    QList<Range> bracketRanges;
+    QList<core::IRange> bracketRanges;
     int depthStart = pos1;
     int depth = 0;
     for (int i = qMin(pos1, text.size() - 1); i >= 0 && bracketRanges.size() < 32; --i)
@@ -159,7 +160,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, 
                     };
                     const QPair<int, int> s = toLineCol(i);
                     const QPair<int, int> e = toLineCol(closeIdx + 1);
-                    Range r;
+                    core::IRange r;
                     r.startLineNumber = s.first;
                     r.startColumn = s.second;
                     r.endLineNumber = e.first;
@@ -175,7 +176,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, 
     Q_UNUSED(depthStart);
 
     // 对位 :40-52 computeWordRanges：最外层域内 word → 行列表 + 当前词剔除。
-    const Range &outer = bracketRanges.last();
+    const core::IRange &outer = bracketRanges.last();
     const auto lineColToOffset = [&text](int line, int col) {
         int idx = 0;
         int curLine = 1;

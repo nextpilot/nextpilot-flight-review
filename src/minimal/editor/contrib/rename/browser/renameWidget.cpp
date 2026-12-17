@@ -86,7 +86,7 @@ bool RenameWidget::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
-void RenameWidget::showAt(const Range &renameRange, const QString &currentName, const QString &label)
+void RenameWidget::showAt(const core::IRange &renameRange, const QString &currentName, const QString &label)
 {
     if (m_editor.isNull())
         return;

@@ -39,7 +39,7 @@ QByteArray rangeText(ScintillaEditorWidget *editor, int start, int end)
 // 备选插入（对位 _insertSuggestion 的 insertText 应用面：range 区间替换）。
 void insertSuggestionText(ScintillaEditorWidget *editor, const CompletionItem &item)
 {
-    const Range &r = item.range;
+    const core::IRange &r = item.range;
     const int s = static_cast<int>(editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
     const int e = static_cast<int>(editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
     scintillaEdit::replaceRange(editor, s, e,
@@ -172,7 +172,7 @@ bool SuggestController::triggerSuggestAndAcceptBest(const QVariantMap &arg)
     const CompletionItem &item = items.at(index);
     // 对位 :620-641 makesTextEdit 判定：同步契约无 snippet/additionalTextEdits
     // 面（载体差异 2）→ 比较区间文本与 insertText（不等长或不等内容 → makes edit）。
-    const Range &r = item.range;
+    const core::IRange &r = item.range;
     const int start = static_cast<int>(m_editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
     const int end = static_cast<int>(m_editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
     const QByteArray insertBytes = item.insertText.isEmpty() ? item.label.toUtf8() : item.insertText.toUtf8();
