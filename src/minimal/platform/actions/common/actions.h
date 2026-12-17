@@ -486,8 +486,8 @@ struct IMenuItemHide
 using ICommandsMap = QMap<QString, IMenuItem>;
 
 // 对位基准 actions.ts:642 SubmenuItemAction extends SubmenuAction（子菜单项动作）。
-// 子项面 actions 由基类 MenuItemAction 承载，与基准 readonly IAction[] 同义。
-struct SubmenuItemAction : public MenuItemAction
+// 子项面 actions 由基类 actions::MenuItemAction 承载，与基准 readonly IAction[] 同义。
+struct SubmenuItemAction : public actions::MenuItemAction
 {
     ISubmenuItem item;
 };
