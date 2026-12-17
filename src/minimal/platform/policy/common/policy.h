@@ -17,6 +17,14 @@
 //     C++ 派生类的数据成员会隐藏基类虚函数名，故数据成员加 `Data` 后缀并注明。
 //   - `Map<PolicyName, PolicyValue>` → `std::map<QString, PolicyValue>`；`Emitter` 取 `foundation::Emitter`
 //     （事件机制在 base/common/event.h，C++ 侧归 foundation 命名空间）。
+//
+// 未实现（如实标注）：基准 policy 模块另有 8 个文件本仓不承载。
+//   - IPC 与主进程四件：common/policyIpc.ts、common/fileManagedSettingsIpc.ts、
+//     common/nativeManagedSettingsIpc.ts、node/nativePolicyService.ts —— 要 IChannel/IServerChannel
+//     通道层与主进程宿主，本仓没有这一层。
+//   - Copilot 托管设置族四件：common/copilotManagedSettings.ts、common/fileManagedSettingsService.ts、
+//     common/managedSettingsFreshness.ts、node/nativeManagedSettingsService.ts —— 依赖 Copilot 账号
+//     与托管设置下发，Qt 桌面端没有对应宿主。
 
 #include "base/common/collections.h"
 #include "base/common/defaultAccount.h"
@@ -250,11 +258,13 @@ protected:
 
     virtual void _updatePolicyDefinitions(const base::IStringDictionary<PolicyDefinition> &policyDefinitions) = 0;
 
-private:
+    // 基准 policy.ts:68-80 的 `protected policies` / `protected _onDidChange`：
+    // 派生服务直接整表替换并自行发变化（FilePolicyService 就是这么写的），故同处 protected。
     std::map<base::PolicyName, PolicyValue> m_policies;
     std::map<base::PolicyName, PolicyValueSource> m_policyValueSources;
     foundation::Emitter<std::vector<base::PolicyName>> _onDidChange;
 
+private:
     std::optional<PolicyValueSource> getStoredPolicyValueSource(const base::PolicyName &name)
     {
         if (m_policies.find(name) == m_policies.end())

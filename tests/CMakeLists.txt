@@ -94,6 +94,12 @@ target_link_libraries(ps_test_file_actions_semantics PRIVATE ps_test_main
 set_target_properties(ps_test_file_actions_semantics PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_file_actions_semantics TEST_PREFIX "file_actions_semantics." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# platform/policy 行为验收：文件策略源的差异广播与多源聚合（fileService 用替身，不碰真磁盘）。
+add_executable(ps_test_policy_services test_policy_services.cpp)
+target_link_libraries(ps_test_policy_services PRIVATE ps_test_main ps_policy Qt6::Core)
+set_target_properties(ps_test_policy_services PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_policy_services TEST_PREFIX "policy." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration
