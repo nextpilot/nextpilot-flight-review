@@ -1,8 +1,36 @@
 #pragma once
 
+#include <QString>
+
 #include "bracketPairsImpl.h"
 
 namespace nextpilot::plotscope::editor {
+
+// 对位 colorizedBracketPairsDecorationProvider.ts :89 ColorProvider：括号嵌套层级 →
+// inline className 映射（主题色池 registerThemingParticipant 注入；本仓 className 承载）。
+class ColorProvider
+{
+public:
+    // 对位 :90 unexpectedClosingBracketClassName。
+    static constexpr const char *unexpectedClosingBracketClassName = "unexpected-closing-bracket";
+
+    // 对位 getInlineClassName(bracket, independentColorPoolPerBracketType)。
+    // 载体差异：BracketInfo → (invalid, level, levelOfEqualType) 三元入参。
+    static QString getInlineClassName(bool invalid, int nestingLevel, int nestingLevelOfEqualBracketType,
+                                      bool independentColorPoolPerBracketType)
+    {
+        if (invalid)
+            return QString::fromLatin1(unexpectedClosingBracketClassName);
+        return getInlineClassNameOfLevel(independentColorPoolPerBracketType ? nestingLevelOfEqualBracketType
+                                                                            : nestingLevel);
+    }
+
+    // 对位 getInlineClassNameOfLevel(level)：'bracket-highlighting-' + level % 30。
+    static QString getInlineClassNameOfLevel(int level)
+    {
+        return QStringLiteral("bracket-highlighting-%1").arg(((level % 30) + 30) % 30);
+    }
+};
 
 // 括号对彩色化装饰提供者：对位 VSCode
 // `editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.ts`

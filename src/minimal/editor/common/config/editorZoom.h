@@ -17,29 +17,48 @@
 
 namespace nextpilot::plotscope::editor::config {
 
-// 对位 EditorZoom 单例（editorZoom.ts:14）。
-class EditorZoom
+// 对位 editorZoom.ts :8 IEditorZoom 接口（getZoomLevel/setZoomLevel + 变更事件）。
+// 载体差异 1：onDidChangeZoomLevel Event → 回调表（addZoomListener）。
+class IEditorZoom
 {
 public:
-    static int getZoomLevel() { return s_zoomLevel; }
+    virtual ~IEditorZoom() = default;
+    virtual int getZoomLevel() const = 0;
+    virtual void setZoomLevel(int zoomLevel) = 0;
+};
+
+// 对位 editorZoom.ts :14 `EditorZoom: IEditorZoom = new class implements IEditorZoom`。
+// 基准实现类为匿名 class；C++ 需具名，直接用导出名 EditorZoom 承载实现类，
+// 单例访问与实例语义合一（静态 get/set 委托给 instance()）。
+class EditorZoom : public IEditorZoom
+{
+public:
+    int getZoomLevel() const override { return m_zoomLevel; }
 
     // 对位 setZoomLevel（:31）：夹紧 [-5, 20]，同值早退（:33），变更后广播（:35）。
-    static void setZoomLevel(int zoomLevel)
+    void setZoomLevel(int zoomLevel) override
     {
         zoomLevel = qBound(-5, zoomLevel, 20);
-        if (s_zoomLevel == zoomLevel)
+        if (m_zoomLevel == zoomLevel)
             return;
-        s_zoomLevel = zoomLevel;
-        for (const auto &listener : s_listeners)
-            listener(s_zoomLevel);
+        m_zoomLevel = zoomLevel;
+        for (const auto &listener : m_listeners)
+            listener(m_zoomLevel);
     }
 
     // 载体差异 1：onDidChangeZoomLevel 事件 → 回调表。
-    static void addZoomListener(std::function<void(int)> listener) { s_listeners.append(std::move(listener)); }
+    void addZoomListener(std::function<void(int)> listener) { m_listeners.append(std::move(listener)); }
+
+    // 对位 `export const EditorZoom` 单例访问点（基准用 const 导出实例）。
+    static EditorZoom &instance()
+    {
+        static EditorZoom inst;
+        return inst;
+    }
 
 private:
-    inline static int s_zoomLevel = 0;
-    inline static QVector<std::function<void(int)>> s_listeners;
+    int m_zoomLevel = 0;
+    QVector<std::function<void(int)>> m_listeners;
 };
 
 } // namespace nextpilot::plotscope::editor::config

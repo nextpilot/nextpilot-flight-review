@@ -20,7 +20,7 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
     {
         // 对位 :23：EditorZoom.setZoomLevel(getZoomLevel() + 1)。
-        config::EditorZoom::setZoomLevel(config::EditorZoom::getZoomLevel() + 1);
+        config::EditorZoom::instance().setZoomLevel(config::EditorZoom::instance().getZoomLevel() + 1);
         return QVariant();
     }
 };
@@ -36,7 +36,7 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
     {
         // 对位 :35：EditorZoom.setZoomLevel(getZoomLevel() - 1)。
-        config::EditorZoom::setZoomLevel(config::EditorZoom::getZoomLevel() - 1);
+        config::EditorZoom::instance().setZoomLevel(config::EditorZoom::instance().getZoomLevel() - 1);
         return QVariant();
     }
 };
@@ -52,7 +52,7 @@ public:
     QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
     {
         // 对位 :47：EditorZoom.setZoomLevel(0)。
-        config::EditorZoom::setZoomLevel(0);
+        config::EditorZoom::instance().setZoomLevel(0);
         return QVariant();
     }
 };

@@ -15,8 +15,18 @@
 
 namespace nextpilot::plotscope::editor::core {
 
-// 对位 Range：区间四元（start 含、end 含）。
-class Range
+// 对位 range.ts :11 IRange：区间四元数据接口。
+// Range implements IRange —— 字段上提到接口，实现继承（一比一 implements 关系）。
+struct IRange
+{
+    int startLineNumber = 1;
+    int startColumn = 1;
+    int endLineNumber = 1;
+    int endColumn = 1;
+};
+
+// 对位 Range implements IRange：区间四元（start 含、end 含）。
+class Range : public IRange
 {
 public:
     Range() = default;
@@ -180,11 +190,6 @@ public:
         }
         return aStartLineNumber - bStartLineNumber;
     }
-
-    int startLineNumber = 1;
-    int startColumn = 1;
-    int endLineNumber = 1;
-    int endColumn = 1;
 };
 
 } // namespace nextpilot::plotscope::editor::core

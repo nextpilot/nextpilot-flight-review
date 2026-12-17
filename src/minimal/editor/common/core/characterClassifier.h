@@ -76,9 +76,15 @@ private:
 };
 
 // 对位 const enum Boolean（characterClassifier.ts:61-64）。
+// 基准 const enum → enum class 一比一承载；boolean_enum::* 保留为兼容别名。
+enum class Boolean
+{
+    False = 0,
+    True = 1,
+};
 namespace boolean_enum {
-constexpr unsigned int False = 0;
-constexpr unsigned int True = 1;
+constexpr Boolean False = Boolean::False;
+constexpr Boolean True = Boolean::True;
 } // namespace boolean_enum
 
 // 对位 CharacterSet（characterClassifier.ts:68）。
@@ -91,7 +97,7 @@ public:
     void add(int charCode) { m_actual.set(charCode, static_cast<int>(boolean_enum::True)); }
 
     // 对位 has(charCode)（characterClassifier.ts:81）。
-    bool has(int charCode) const { return (m_actual.get(charCode) == boolean_enum::True); }
+    bool has(int charCode) const { return (m_actual.get(charCode) == static_cast<int>(boolean_enum::True)); }
 
     // 对位 clear()（characterClassifier.ts:85）。
     void clear() { m_actual.clear(); }

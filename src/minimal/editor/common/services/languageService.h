@@ -28,6 +28,31 @@ namespace nextpilot::plotscope::workbench {
 
 class IConfigurationService;
 
+// 对位 languageService.ts :155 LanguageSelection implements ILanguageSelection：
+// 语言 id 的选择结果 + 变更事件。基准 ctor 吃 IObservable<void> + selector，本仓以
+// selector 回调 + 显式通知承载（载体差异：observable → 回调）。
+class LanguageSelection
+{
+public:
+    explicit LanguageSelection(std::function<QString()> selector) : m_selector(std::move(selector)) {}
+
+    // 对位 get languageId()。
+    QString languageId() const { return m_selector ? m_selector() : QStringLiteral("plaintext"); }
+    // 对位 onDidChange: Event<string>（observable → 回调表载体差异）。
+    void onDidChange(std::function<void(const QString &)> listener) { m_listeners.append(std::move(listener)); }
+    // 选择源变化时由宿主通知（基准 observable.map 的驱动面）。
+    void notifyChanged()
+    {
+        const QString id = languageId();
+        for (const auto &listener : m_listeners)
+            listener(id);
+    }
+
+private:
+    std::function<QString()> m_selector;
+    QList<std::function<void(const QString &)>> m_listeners;
+};
+
 // 对位基准 `PLAINTEXT_LANGUAGE_ID`（`editor/common/languages/modesRegistry.ts:11`）。
 inline constexpr const char *kPlaintextLanguageId = "plaintext";
 // 对位基准 `languagesAssociations.ts` 的 unknown 兜底 id（全不中时的返回值取自它）。

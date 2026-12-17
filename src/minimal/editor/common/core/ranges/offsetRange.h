@@ -23,8 +23,16 @@
 
 namespace nextpilot::plotscope::editor::core {
 
-// 对位 OffsetRange：0 基偏移区间 [start, endExclusive)。
-class OffsetRange
+// 对位 offsetRange.ts :8 IOffsetRange：偏移区间只读数据接口。
+// OffsetRange implements IOffsetRange —— 字段上提到接口，实现继承（一比一 implements）。
+struct IOffsetRange
+{
+    int start = 0;
+    int endExclusive = 0;
+};
+
+// 对位 OffsetRange implements IOffsetRange：0 基偏移区间 [start, endExclusive)。
+class OffsetRange : public IOffsetRange
 {
 public:
     // 对位 fromTo(start, endExclusive)（offsetRange.ts:17）。
@@ -78,7 +86,7 @@ public:
     static OffsetRange emptyAt(int offset) { return OffsetRange(offset, offset); }
 
     // 对位 constructor（offsetRange.ts:62）。
-    OffsetRange(int start, int endExclusive) : start(start), endExclusive(endExclusive)
+    OffsetRange(int start, int endExclusive) : IOffsetRange{start, endExclusive}
     {
         if (start > endExclusive)
         {
@@ -236,9 +244,6 @@ public:
     {
         return OffsetRange(start - marginStart, endExclusive + marginEnd);
     }
-
-    int start = 0;
-    int endExclusive = 0;
 };
 
 // 对位 OffsetRangeSet（offsetRange.ts:230）：内部保持按 start 排序、两两不相交不相触。

@@ -8,11 +8,20 @@
 
 namespace nextpilot::plotscope::editor::core {
 
-// 对位 IPosition：位置只读四元里的两元。
-struct Position
+// 对位 position.ts :9 IPosition：位置数据接口（lineNumber/column）。
+// Position implements IPosition —— 字段上提到接口，实现继承（一比一 implements 关系）。
+struct IPosition
 {
     int lineNumber = 1;
     int column = 1;
+};
+
+// 对位 Position implements IPosition。
+struct Position : public IPosition
+{
+    Position() = default;
+    // 保持 Position{lineNumber, column} 调用形态（对位基准构造）。
+    Position(int lineNumber, int column) : IPosition{lineNumber, column} {}
 
     // 对位 Position.equals(other)。
     bool equals(const Position &other) const { return lineNumber == other.lineNumber && column == other.column; }

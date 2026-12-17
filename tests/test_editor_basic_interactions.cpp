@@ -80,34 +80,34 @@ struct TestEditor : Fixture
 
 TEST_CASE("fontZoom：EditorZoom 状态面夹紧 + 监听广播 + 三动作")
 {
-    editorconfig::EditorZoom::setZoomLevel(0);
+    editorconfig::EditorZoom::instance().setZoomLevel(0);
     int fired = -1;
-    editorconfig::EditorZoom::addZoomListener([&fired](int level) { fired = level; });
+    editorconfig::EditorZoom::instance().addZoomListener([&fired](int level) { fired = level; });
 
     // 对位 editorZoom.ts:32 夹紧 [-5, 20]。
-    editorconfig::EditorZoom::setZoomLevel(100);
-    CHECK(editorconfig::EditorZoom::getZoomLevel() == 20);
-    editorconfig::EditorZoom::setZoomLevel(-100);
-    CHECK(editorconfig::EditorZoom::getZoomLevel() == -5);
-    editorconfig::EditorZoom::setZoomLevel(0);
+    editorconfig::EditorZoom::instance().setZoomLevel(100);
+    CHECK(editorconfig::EditorZoom::instance().getZoomLevel() == 20);
+    editorconfig::EditorZoom::instance().setZoomLevel(-100);
+    CHECK(editorconfig::EditorZoom::instance().getZoomLevel() == -5);
+    editorconfig::EditorZoom::instance().setZoomLevel(0);
 
     // 对位 :33 同值早退、:35 变更广播。
     fired = -1;
-    editorconfig::EditorZoom::setZoomLevel(0); // 同值：不广播
+    editorconfig::EditorZoom::instance().setZoomLevel(0); // 同值：不广播
     CHECK(fired == -1);
-    editorconfig::EditorZoom::setZoomLevel(2);
+    editorconfig::EditorZoom::instance().setZoomLevel(2);
     CHECK(fired == 2);
 
     // 三动作经命令面驱动（对位 :23/:35/:47）。
     TestEditor t("x = 1\n");
     runCommand(QStringLiteral("editor.action.fontZoomIn"));
-    CHECK(editorconfig::EditorZoom::getZoomLevel() == 3);
+    CHECK(editorconfig::EditorZoom::instance().getZoomLevel() == 3);
     CHECK(static_cast<int>(t.editor.send(SCI_GETZOOM)) == 3); // widget SCI_SETZOOM 应用
     runCommand(QStringLiteral("editor.action.fontZoomReset"));
-    CHECK(editorconfig::EditorZoom::getZoomLevel() == 0);
+    CHECK(editorconfig::EditorZoom::instance().getZoomLevel() == 0);
     runCommand(QStringLiteral("editor.action.fontZoomOut"));
-    CHECK(editorconfig::EditorZoom::getZoomLevel() == -1);
-    editorconfig::EditorZoom::setZoomLevel(0);
+    CHECK(editorconfig::EditorZoom::instance().getZoomLevel() == -1);
+    editorconfig::EditorZoom::instance().setZoomLevel(0);
 }
 
 TEST_CASE("fontZoom：贡献注册面（对位 fontZoom.ts:53-55 三 registerEditorAction）")

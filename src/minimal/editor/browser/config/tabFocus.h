@@ -16,26 +16,44 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 TabFocus 单例（tabFocus.ts:25）。
+// 对位 tabFocus.ts :11 TabFocusImpl（extends Disposable）：tab 焦点全局状态宿主。
+// 载体差异 1：onDidChangeTabFocus Emitter → 观察者回调表。
+class TabFocusImpl
+{
+public:
+    bool getTabFocusMode() const { return m_tabFocus; }
+
+    // 对位 setTabFocusMode（:21）：赋值后广播（:23）。
+    void setTabFocusMode(bool tabFocusMode)
+    {
+        m_tabFocus = tabFocusMode;
+        for (const auto &listener : m_listeners)
+            listener(m_tabFocus);
+    }
+
+    // 对位 onDidChangeTabFocus 事件 → 回调表（载体差异 1）。
+    void addTabFocusListener(std::function<void(bool)> listener) { m_listeners.append(std::move(listener)); }
+
+private:
+    bool m_tabFocus = false;
+    QVector<std::function<void(bool)>> m_listeners;
+};
+
+// 对位 tabFocus.ts :25 `export const TabFocus = new TabFocusImpl()`：单例实例。
+// 保留静态访问面（消费端不变），委托给唯一 TabFocusImpl 实例。
 class TabFocus
 {
 public:
-    static bool getTabFocusMode() { return s_tabFocus; }
-
-    // 对位 setTabFocusMode（:21）：赋值后广播（:23）。
-    static void setTabFocusMode(bool tabFocusMode)
-    {
-        s_tabFocus = tabFocusMode;
-        for (const auto &listener : s_listeners)
-            listener(s_tabFocus);
-    }
-
-    // 载体差异 1：onDidChangeTabFocus 事件 → 回调表。
-    static void addTabFocusListener(std::function<void(bool)> listener) { s_listeners.append(std::move(listener)); }
+    static bool getTabFocusMode() { return instance().getTabFocusMode(); }
+    static void setTabFocusMode(bool v) { instance().setTabFocusMode(v); }
+    static void addTabFocusListener(std::function<void(bool)> l) { instance().addTabFocusListener(std::move(l)); }
 
 private:
-    inline static bool s_tabFocus = false;
-    inline static QVector<std::function<void(bool)>> s_listeners;
+    static TabFocusImpl &instance()
+    {
+        static TabFocusImpl inst;
+        return inst;
+    }
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -15,12 +15,40 @@
 
 namespace nextpilot::plotscope::editor::core {
 
-// 对位 WordCharacterClass（wordCharacterClassifier.ts:12）。
+// 对位 wordCharacterClassifier.ts :98 IntlWordSegmentData extends Intl.SegmentData：
+// ICU 断词段数据（segment/index/input + isWordLike）。本仓无 Intl.Segmenter 承载场景
+// （头注载体差异），此处仅补具名数据结构契约。
+struct IntlWordSegmentData
+{
+    QString segment;
+    int index = 0;
+    QString input;
+    bool isWordLike = true;
+};
+
+// 对位 WordCharacterClass（wordCharacterClassifier.ts:12 const enum）。
+// 基准 IntlWordSegmentData/WordSeparators/Whitespace/Regular 四态；本仓 const enum →
+// enum class 一比一承载。消费端 word_character_class::* 保留为兼容别名。
+enum class WordCharacterClass
+{
+    Regular = 0,
+    Whitespace = 1,
+    WordSeparator = 2,
+    WordSeparators = 2, // 对位基准 WordSeparators 同值
+};
+
 namespace word_character_class {
-constexpr unsigned int Regular = 0;
-constexpr unsigned int Whitespace = 1;
-constexpr unsigned int WordSeparator = 2;
+constexpr WordCharacterClass Regular = WordCharacterClass::Regular;
+constexpr WordCharacterClass Whitespace = WordCharacterClass::Whitespace;
+constexpr WordCharacterClass WordSeparator = WordCharacterClass::WordSeparator;
 } // namespace word_character_class
+
+// 兼容重载：CharacterClassifier::get() 返回 unsigned int（分类值），与 enum class 比较时
+// 按底层值比较（const enum → enum class 承载的兼容面）。
+inline bool operator==(unsigned int lhs, WordCharacterClass rhs) { return lhs == static_cast<unsigned int>(rhs); }
+inline bool operator==(WordCharacterClass lhs, unsigned int rhs) { return static_cast<unsigned int>(lhs) == rhs; }
+inline bool operator!=(unsigned int lhs, WordCharacterClass rhs) { return !(lhs == rhs); }
+inline bool operator!=(WordCharacterClass lhs, unsigned int rhs) { return !(lhs == rhs); }
 
 // 对位 WordCharacterClassifier extends CharacterClassifier<WordCharacterClass>（wordCharacterClassifier.ts:18）。
 //
@@ -35,7 +63,8 @@ class WordCharacterClassifier : public CharacterClassifier
 public:
     // 对位 constructor(wordSeparators, intlSegmenterLocales)（wordCharacterClassifier.ts:25，
     // locales 形参因上文载体差异不承载）。
-    explicit WordCharacterClassifier(const QString &wordSeparators) : CharacterClassifier(word_character_class::Regular)
+    explicit WordCharacterClassifier(const QString &wordSeparators)
+        : CharacterClassifier(static_cast<int>(word_character_class::Regular))
     {
         const std::u16string u16 = wordSeparators.toStdU16String();
         for (size_t i = 0; i < u16.size(); i++)

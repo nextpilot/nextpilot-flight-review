@@ -538,11 +538,11 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     // SCI_SETZOOM（1 级 ≈ ±1pt，载体差异见 editorZoom.h 差异 2）；构造即应用当前档位。
     // 载体差异：基准订阅随 editor dispose 释放；本仓回调表无法反注册，QPointer 防悬挂。
     QPointer<ScintillaEditorWidget> zoomGuard(this);
-    nextpilot::plotscope::editor::config::EditorZoom::addZoomListener([zoomGuard, this](int level) {
+    nextpilot::plotscope::editor::config::EditorZoom::instance().addZoomListener([zoomGuard, this](int level) {
         if (zoomGuard)
             send(SCI_SETZOOM, static_cast<uptr_t>(level));
     });
-    send(SCI_SETZOOM, static_cast<uptr_t>(nextpilot::plotscope::editor::config::EditorZoom::getZoomLevel()));
+    send(SCI_SETZOOM, static_cast<uptr_t>(nextpilot::plotscope::editor::config::EditorZoom::instance().getZoomLevel()));
 
     // 行号（margin 0）+ 折叠（margin 1）+ 断点（margin 2，对位 VSCode glyph margin）。
     send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);

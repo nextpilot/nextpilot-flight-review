@@ -14,6 +14,19 @@
 
 namespace nextpilot::plotscope::editor::core {
 
+// 对位 selection.ts :13 ISelection extends IRange：选区只读接口（anchor/active）。
+// 本仓以独立接口承载 getter 契约（不继承 IRange，避免与 Range 形成菱形继承）；
+// selectionStart/position 四元由实现类 Selection 提供（一比一 implements 关系）。
+class ISelection
+{
+public:
+    virtual ~ISelection() = default;
+    virtual int selectionStartLineNumber() const = 0;
+    virtual int selectionStartColumn() const = 0;
+    virtual int positionLineNumber() const = 0;
+    virtual int positionColumn() const = 0;
+};
+
 // 对位 SelectionDirection（selection.ts:12）。
 enum class SelectionDirection
 {
@@ -21,8 +34,8 @@ enum class SelectionDirection
     RTL
 };
 
-// 对位 Selection：anchor（selectionStart）+ active（position）。
-class Selection : public Range
+// 对位 Selection implements ISelection：anchor（selectionStart）+ active（position）。
+class Selection : public Range, public ISelection
 {
 public:
     Selection() = default;
@@ -54,13 +67,13 @@ public:
     }
 
     // 对位 selectionStartLineNumber。
-    int selectionStartLineNumber() const { return m_selectionStartLineNumber; }
+    int selectionStartLineNumber() const override { return m_selectionStartLineNumber; }
     // 对位 selectionStartColumn。
-    int selectionStartColumn() const { return m_selectionStartColumn; }
+    int selectionStartColumn() const override { return m_selectionStartColumn; }
     // 对位 positionLineNumber。
-    int positionLineNumber() const { return m_positionLineNumber; }
+    int positionLineNumber() const override { return m_positionLineNumber; }
     // 对位 positionColumn。
-    int positionColumn() const { return m_positionColumn; }
+    int positionColumn() const override { return m_positionColumn; }
 
     // 对位 getSelectionStart(): Position（anchor）。
     Position getSelectionStart() const { return Position{selectionStartLineNumber(), selectionStartColumn()}; }
