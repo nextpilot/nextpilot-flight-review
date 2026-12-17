@@ -13,6 +13,7 @@
 //     （focusStackFrame/watch 等）无本地场景，不注册空实现（避免死代码）；
 //   - 基准 Promise → 同步承载，Event → Qt 信号（语言差异）。
 
+#include "workbench/contrib/debug/common/debug.h" // State / IDebugSession / IDebugService 归位 debug.ts
 #include "workbench/contrib/debug/common/debugModel.h"
 
 #include <QObject>
@@ -21,7 +22,7 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// State / getStateLabel / IDebugSession / IDebugService 接口已下沉到 common/debugModel.h
+// State / getStateLabel / IDebugSession / IDebugService 接口归位 common/debug.h
 // （基准它们本就在 debug.ts common）；本头只承载 DebugService 实现（对位 browser/debugService.ts）。
 
 // 对位基准 IDebugService（debug.ts:1154）。C++ 承载：进程级单例 instance()

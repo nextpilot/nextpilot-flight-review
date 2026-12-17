@@ -2,7 +2,7 @@
 
 #include "ScintillaEditorWidget.h"
 
-#include "workbench/contrib/debug/common/debugModel.h"
+#include "workbench/contrib/debug/common/debug.h"
 
 #include "Scintilla.h"
 

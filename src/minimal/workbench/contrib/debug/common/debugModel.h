@@ -77,64 +77,8 @@ private:
     int m_nextId = 1;
 };
 
-// 对位 debug.ts:217 State（四值，顺序一致）/ 224 getStateLabel / IDebugSession。
-// 基准它们本就在 debug.ts（common），C++ 一并下沉到本 common 头供接口引用。
-enum class State
-{
-    Inactive = 0,
-    Initializing = 1,
-    Stopped = 2,
-    Running = 3
-};
+// 对位 debug.ts:217 State / :224 getStateLabel / IDebugSession / :1154 IDebugService 与
+// 服务标识 Extensions.DebugService 均归位 debug.ts（common/debug.h）；本文件只承载
+// debugModel.ts 的 Breakpoint / IDebugModel / DebugModel，不反向 include debug.h（避免环形）。
 
-inline QString getStateLabel(State state)
-{
-    switch (state)
-    {
-        case State::Initializing: return QStringLiteral("initializing");
-        case State::Stopped: return QStringLiteral("stopped");
-        case State::Running: return QStringLiteral("running");
-        default: return QStringLiteral("inactive");
-    }
-}
-
-// 对位基准 IDebugSession（不透明会话句柄，C++ 侧只承载 id + 名称）。
-struct IDebugSession
-{
-    QString id;
-    QString name;
-};
-
-// 对位 debug.ts:1154 IDebugService（本仓只暴露 state + 断点入口子集）。
-// 纯接口：内置编辑器 ps_editor_scintilla 与 contrib（scripting）只依赖本接口，不链外壳实现 DebugService。
-class IDebugService
-{
-public:
-    virtual ~IDebugService() = default;
-
-    virtual State state() const = 0;
-    virtual DebugModel &getModel() = 0;
-    virtual const DebugModel &getModel() const = 0;
-    virtual QVector<Breakpoint> addBreakpoints(const QString &uri, const QVector<int> &lineNumbers) = 0;
-    virtual void removeBreakpoints(const QString &id) = 0;
-    virtual bool canSetBreakpointsIn(bool hasModel) const = 0;
-
-    // 对位 debug.ts:1337 IDebugService.startDebugging / :194 stopSession。
-    // C++ 无 launch/config/DAP，name 承载 configOrName；返回是否成功启动。
-    // 命令层（workbench.action.debug.start）经此进入真实调试会话，state 机反映其生命周期。
-    virtual bool startDebugging(const QString &name) = 0;
-    virtual void stopSession() = 0;
-    // 对位基准会话暂停/恢复（debug.ts:217 State.Stopped/Running 迁移）：命中断点/单步暂停
-    // 时 Running→Stopped，继续/结束 Stopped→Running。让 State::Stopped 有真实迁移路径，
-    // 而非只在 getStateLabel 的 switch 里出现的死枚举。
-    virtual void setPaused(bool paused) = 0;
-};
-
-} // namespace nextpilot::plotscope::workbench
-
-namespace nextpilot::plotscope::workbench {
-namespace Extensions {
-// 对位 VSCode debug.ts 中 IDebugService 的服务标识。
-constexpr ::nextpilot::plotscope::instantiation::ServiceIdentifier<IDebugService> DebugService{"debugService"};
-} // namespace Extensions
 } // namespace nextpilot::plotscope::workbench

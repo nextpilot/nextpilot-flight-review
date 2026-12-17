@@ -15,7 +15,7 @@
 #include "platform/theme/common/themeService.h"
 #include "workbench/common/contributions.h"
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（对位基准 workbench/common/editor.ts:39）
-#include "workbench/contrib/debug/common/debugModel.h"
+#include "workbench/contrib/debug/common/debug.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
 #include "workbench/services/statusbar/browser/statusbar.h"
 

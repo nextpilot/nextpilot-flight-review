@@ -16,6 +16,7 @@
 //   Promise/expression children→不引入（无 IExpression）。
 
 #include "base/common/severity.h"
+#include "workbench/contrib/debug/common/debug.h" // IReplElementSource / IReplElement 归位 debug.ts
 
 #include <QObject>
 #include <QString>
@@ -25,22 +26,8 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位 replModel.ts 元素类型（IReplElement 的多态承载）。
-enum class ReplElementKind
-{
-    Output,           // ReplOutputElement：appendToRepl 的输出文本
-    EvaluationInput,  // ReplEvaluationInput：用户输入的表达式
-    EvaluationResult, // ReplEvaluationResult：表达式结果（本仓记录占位）
-    Variable,         // ReplVariableElement：无 output 字符串的变量
-};
-
-// 对位 replModel.ts IReplElementSource（source 位置，C++ 承载为字符串 uri + 行）。
-struct IReplElementSource
-{
-    QString uri;
-    int lineNumber = 0;
-    int column = 0;
-};
+// ReplElementKind / IReplElementSource / IReplElement 归位基准 debug.ts（common/debug.h），
+// 本文件只承载 replModel.ts 的 INewReplElementData 与 ReplModel 元素状态机。
 
 // 对位 replModel.ts INewReplElementData（appendToRepl 入参）。
 struct INewReplElementData
@@ -49,18 +36,6 @@ struct INewReplElementData
     std::optional<QString> expression;
     foundation::Severity sev = foundation::Severity::Info;
     std::optional<IReplElementSource> source;
-};
-
-// 对位 replModel.ts IReplElement 的 C++ 结构承载（一结构 + kind 区分多态）。
-struct IReplElement
-{
-    ReplElementKind kind = ReplElementKind::Output;
-    QString id;    // 对位 getId()
-    QString value; // 对位 toString() 的主文本
-    foundation::Severity sev = foundation::Severity::Info;
-    std::optional<IReplElementSource> source;
-    std::optional<QString> expression;
-    int count = 1; // 对位 ReplOutputElement.count（相同行折叠计数）
 };
 
 // 对位 replModel.ts:270 ReplModel：调试控制台元素状态的唯一源。
