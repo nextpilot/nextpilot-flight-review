@@ -6,6 +6,9 @@ namespace nextpilot::plotscope::editor {
 
 // abstractCodeEditorService.ts:479-532 `export const _CSS_MAP`：装饰选项键 → CSS 属性
 // 模板（{0} 为值占位）。CSS 数据面，Qt 样式表生成可用。
+// 载体差异——TS 模块顶层 const ↔ C++ 静态 QMap，元素均为 QStringLiteral 字面量（构造不抛），
+// 静态初始化期建表是本层既有模式。
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization)
 const QMap<QString, QString> CSS_MAP = {
     {QStringLiteral("color"), QStringLiteral("color:{0} !important;")},
     {QStringLiteral("opacity"), QStringLiteral("opacity:{0};")},
@@ -60,14 +63,14 @@ QString CSSNameHelper::getSelector(const QString &key, const QString &parentKey,
 // —— GlobalStyleSheet（:449-466）：规则文本内存登记，渲染应用未实现（差异 1）。 ——
 void GlobalStyleSheet::insertRule(const QString &selector, const QString &rule)
 {
-    m_rules.append(selector + QStringLiteral(" { ") + rule + QStringLiteral(" }"));
+    rules.append(selector + QStringLiteral(" { ") + rule + QStringLiteral(" }"));
 }
 
 void GlobalStyleSheet::removeRulesContainingSelector(const QString &ruleName)
 {
-    m_rules.erase(
-        std::remove_if(m_rules.begin(), m_rules.end(), [&ruleName](const QString &r) { return r.contains(ruleName); }),
-        m_rules.end());
+    rules.erase(
+        std::remove_if(rules.begin(), rules.end(), [&ruleName](const QString &r) { return r.contains(ruleName); }),
+        rules.end());
 }
 
 // —— RefCountedStyleSheet（:280-342）。 ——
@@ -119,13 +122,14 @@ DecorationTypeOptionsProvider::DecorationTypeOptionsProvider(const QString &desc
     m_isWholeLine = m_args.options.isWholeLine;
 }
 
-IModelDecorationOptions DecorationTypeOptionsProvider::getOptions(const AbstractCodeEditorService &, bool)
+IModelDecorationOptions DecorationTypeOptionsProvider::getOptions(AbstractCodeEditorService &, bool writable)
 {
     // 对位 :416-434：writable 时聚合派生面。本仓 CSS 类名面未接入渲染（差异 1），
     // 选项子集承载（基准字段 className/glyphMarginClassName/isWholeLine/stickiness）。
     IModelDecorationOptions out;
     out.description = m_description;
-    out.rangeBehavior = m_args.options.rangeBehavior;
+    // 对位基准 :533 this.stickiness = options.rangeBehavior、:568 stickiness: this.stickiness。
+    out.stickiness = m_args.options.rangeBehavior;
     if (writable && m_classNameRules && m_classNameRules->hasContent())
         out.className = m_classNameRules->className();
     out.isWholeLine = m_isWholeLine;
@@ -155,8 +159,7 @@ DecorationSubTypeOptionsProvider::DecorationSubTypeOptionsProvider(ProviderArgum
     }
 }
 
-IModelDecorationOptions DecorationSubTypeOptionsProvider::getOptions(const AbstractCodeEditorService &service,
-                                                                     bool) const
+IModelDecorationOptions DecorationSubTypeOptionsProvider::getOptions(AbstractCodeEditorService &service, bool)
 {
     // 对位 :380-393：先解析父类型可写选项，再叠加 before/afterContent 类名。
     IModelDecorationOptions out = service.resolveDecorationOptions(m_parentTypeKey, true);

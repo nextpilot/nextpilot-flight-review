@@ -5,7 +5,12 @@
 // 本文件全部搬完：`HierarchicalKind`（hierarchicalKind.ts:6-31）。
 //
 // 承载差异（如实标注）：基准 `constructor(public readonly value: string)` 把 `value` 作为
-// 公开只读字段；C++ 用 `const QString value` 成员承载，读写语义一致（构造后不可变）。
+// 公开只读字段。C++ 以「公开字段 + 无 setter + 业务只读」承载该 readonly 语义；value 不
+// 加 const，因 TS 的 readonly 仅是编译期约束，运行时对象可被整体替换，且基准
+// `readonly HierarchicalKind[]` / `HierarchicalKind` 可选字段在 C++ 侧由
+// QList<std::optional> 值语义容器承载，元素类型必须可拷贝/移动赋值——const 成员会删除
+// 赋值运算符使容器（detach/relocate）编译失败。去掉 const 只放宽物理可赋值性，不改变
+// 「业务只读」的对外契约。
 
 #include <QString>
 #include <QStringList>
@@ -27,7 +32,7 @@ public:
     // hierarchicalKind.ts:10 `public static readonly Empty = new HierarchicalKind('')`
     static const HierarchicalKind Empty;
 
-    const QString value;
+    QString value; // 对位 readonly value：公开字段 + 无 setter + 业务只读（详见文件头承载差异）
 
     explicit HierarchicalKind(QString value) : value(std::move(value)) {}
 

@@ -35,6 +35,11 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 前置声明（C++ 承载差异）：基准 abstractCodeEditorService.ts 先定义
+// AbstractCodeEditorService，再由各 provider / stylesheet / watcher 引用；本文件按
+// C++ 依赖顺序将主类定义置于其后，故先声明该类型，语义与基准一致。
+class AbstractCodeEditorService;
+
 // abstractCodeEditorService.ts:861 `const enum ModelDecorationCSSRuleType`
 //（基准值序原样保留）。
 enum class ModelDecorationCSSRuleType
@@ -57,7 +62,8 @@ public:
     int refCount = 0; // 对位 refCount（注册引用计数，removeDecorationType 递减回收）
 
     // 对位 :539 getOptions(codeEditorService, writable)：返回装饰选项。
-    virtual IModelDecorationOptions getOptions(const AbstractCodeEditorService &service, bool writable) = 0;
+    // 基准 codeEditorService 为可变引用（内部可 resolveDecorationOptions），C++ 承载用非 const 引用。
+    virtual IModelDecorationOptions getOptions(AbstractCodeEditorService &service, bool writable) = 0;
     // 对位 :541 dispose()。
     virtual void dispose() {}
     // 对位 :543 resolveDecorationCSSRules()：CSS 规则面本仓无 DOM 载体，恒 nullptr。
@@ -104,9 +110,9 @@ public:
     // 对位 :293 unref()：归零回收。
     void unref();
     // 对位 :300 insertRule(selector, rule)：委托内嵌全局表。
-    void insertRule(const QString &selector, const QString &rule) { m_sheet.insertRule(selector, rule); }
+    void insertRule(const QString &selector, const QString &rule) { sheet.insertRule(selector, rule); }
     // 对位 :303 removeRulesContainingSelector(ruleName)。
-    void removeRulesContainingSelector(const QString &ruleName) { m_sheet.removeRulesContainingSelector(ruleName); }
+    void removeRulesContainingSelector(const QString &ruleName) { sheet.removeRulesContainingSelector(ruleName); }
 
     GlobalStyleSheet sheet; // 对位 get sheet()：内嵌样式表面
 
@@ -150,7 +156,7 @@ class DecorationTypeOptionsProvider : public IModelDecorationOptionsProvider
 public:
     DecorationTypeOptionsProvider(const QString &description, ProviderArguments args);
 
-    IModelDecorationOptions getOptions(const AbstractCodeEditorService &service, bool writable) override;
+    IModelDecorationOptions getOptions(AbstractCodeEditorService &service, bool writable) override;
     void dispose() override;
 
 private:
@@ -171,7 +177,7 @@ class DecorationSubTypeOptionsProvider : public IModelDecorationOptionsProvider
 public:
     DecorationSubTypeOptionsProvider(ProviderArguments args);
 
-    IModelDecorationOptions getOptions(const AbstractCodeEditorService &service, bool writable) override;
+    IModelDecorationOptions getOptions(AbstractCodeEditorService &service, bool writable) override;
     void dispose() override;
 
 private:

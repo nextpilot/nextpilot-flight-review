@@ -10,6 +10,7 @@
 #include "workbench/common/contributions.h"
 #include "workbench/contrib/debug/common/debug.h"
 #include "editor/browser/editorBrowser.h"
+#include "editor/browser/services/codeEditorService.h" // ICodeEditorService 服务标识（基准 codeEditorService.ts）
 
 #include <QList>
 #include <memory>

@@ -95,6 +95,11 @@ public:
     }
 
     // ---- 编辑区标准命令的契约面（对位 editorCommon.ts IEditor / editorBrowser.ts ICodeEditor）----
+    // IEditor.getId(): string（editorCommon.ts:239）：编辑器实例标识。本仓 ICodeEditor 按既有
+    // 承载惯例内联 IEditor 方法面（不继承 IEditor，与下方 focus/getModel 等一致），对位基准
+    // ICodeEditor extends editorCommon.IEditor 所继承的 getId；供 ICodeEditorService 注册表
+    // 以 id 为键（基准 addCodeEditor/removeCodeEditor 的 editor.getId()）。
+    virtual QString getId() const { return {}; }
     // ICodeEditor.getModel(): ITextModel | null（editorBrowser.ts:890）。
     virtual editor::ITextModel *getModel() const { return nullptr; }
     // IEditor.hasTextFocus(): boolean（editorCommon.ts:283）：文本区是否持键盘焦点
@@ -468,6 +473,10 @@ class IDiffEditor
 {
 public:
     virtual ~IDiffEditor() = default;
+    // 对位基准 IDiffEditor extends editorCommon.IEditor 所继承的 IEditor.getId()
+    //（editorCommon.ts:239）：同 ICodeEditor，按本仓内联承载惯例补 id 面，供
+    // AbstractCodeEditorService 的 diff 编辑器注册表以 id 为键。
+    virtual QString getId() const { return {}; }
     virtual bool ignoreTrimWhitespace() const { return false; }
     virtual bool renderSideBySide() const { return true; }
     virtual QVariant getOriginalEditor() const = 0;

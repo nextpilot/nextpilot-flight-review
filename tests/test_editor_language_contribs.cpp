@@ -619,8 +619,8 @@ TEST_CASE("editor e1-c2: codeAction（对位 getCodeActions/filtersAction/quickF
     //（types.ts:58 mayIncludeActionsOfKind 语义）。
     editor::CodeActionFilter allFilter;
     allFilter.includeSourceActions = true;
-    const editor::CodeActionSet all = editor::getCodeActions(
-        editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, allFilter);
+    const editor::CodeActionSet all = editor::getCodeActions(editor, editor::core::IRange{1, 1, 1, 5},
+                                                             editor::CodeActionTriggerType::Invoke, allFilter);
     CHECK((all.validActions.size()) == (3));
 
     // include 过滤（refactor）。
