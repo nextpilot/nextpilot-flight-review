@@ -23,3 +23,10 @@ QString symbolKindLabel(SymbolKind kind)
 }
 
 } // namespace nextpilot::plotscope::editor
+
+// 编辑命令头（对位基准 editor/common/commands/）纳入编译单元做真实校验。
+#include "editor/common/commands/columnSelectionPasteCommand.h"
+#include "editor/common/commands/replaceCommand.h"
+#include "editor/common/commands/shiftCommand.h"
+#include "editor/common/commands/surroundSelectionCommand.h"
+#include "editor/common/commands/trimTrailingWhitespaceCommand.h"

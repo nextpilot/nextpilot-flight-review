@@ -26,6 +26,13 @@ add_library(ps_language_service STATIC
     # 的注册面，走 ps_theme 的 colorUtils。cpp 载体差异见 editorColorRegistry.cpp 头部。
     core/editorColorRegistry.cpp
     core/editorColorRegistry.h
+    # 编辑命令（对位基准 editor/common/commands/）：一组 implements ICommand 的替换/缩进/
+    # 列粘贴/包围/去尾随空白命令，契约逐字对齐基准，载体差异见各头文件。
+    commands/columnSelectionPasteCommand.h
+    commands/replaceCommand.h
+    commands/shiftCommand.h
+    commands/surroundSelectionCommand.h
+    commands/trimTrailingWhitespaceCommand.h
     # provider / 扫描器归位 contrib 对位目录（其他 AI 的 A6b 归位）。
 )
 target_include_directories(ps_language_service PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
