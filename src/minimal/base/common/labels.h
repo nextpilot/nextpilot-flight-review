@@ -83,8 +83,8 @@ struct IUserHomeProvider
     foundation::URI userHome;
 };
 
-// 基准里 `normalizeDriveLetter` / `tildify` 定义在 `getPathLabel` 之后（TS 有提升，C++ 没有），
-// 故此前置声明；默认实参只写在声明处，定义处不再重复。
+// 基准 labels.ts 中 `normalizeDriveLetter` / `tildify` 位于 `getPathLabel` 之下，TS 的函数提升
+// 让调用合法；C++ 没有提升，故在此声明。默认实参只写在声明处。
 inline QString normalizeDriveLetter(const QString &path, bool isWindowsOS = foundation::platform::isWindows);
 inline QString tildify(const QString &path, const QString &userHome,
                        foundation::platform::OperatingSystem os = foundation::platform::OS);
