@@ -343,7 +343,7 @@ TEST_CASE("editor e1: format 格式化命令（对位 formatActions.ts）")
         QList<nextpilot::plotscope::editor::TextEdit>
         provideDocumentFormattingEdits(const nextpilot::plotscope::editor::OutlineTarget &) override
         {
-            return {{nextpilot::plotscope::editor::Range{1, 6, 1, 7}, QStringLiteral(" = ")}};
+            return {{nextpilot::plotscope::editor::core::IRange{1, 6, 1, 7}, QStringLiteral(" = ")}};
         }
     } provider;
     nextpilot::plotscope::editor::DocumentFormattingEditProviderRegistry::instance().registerProvider(&provider);
@@ -356,9 +356,9 @@ TEST_CASE("editor e1: format 格式化命令（对位 formatActions.ts）")
         QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
         QList<nextpilot::plotscope::editor::TextEdit>
         provideDocumentRangeFormattingEdits(const nextpilot::plotscope::editor::OutlineTarget &,
-                                            const nextpilot::plotscope::editor::Range &) override
+                                            const nextpilot::plotscope::editor::core::Range &) override
         {
-            return {{nextpilot::plotscope::editor::Range{2, 6, 2, 7}, QStringLiteral(" = ")}};
+            return {{nextpilot::plotscope::editor::core::Range{2, 6, 2, 7}, QStringLiteral(" = ")}};
         }
     } rangeProvider;
     nextpilot::plotscope::editor::DocumentRangeFormattingEditProviderRegistry::instance().registerProvider(

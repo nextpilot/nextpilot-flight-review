@@ -179,7 +179,7 @@ class TestRenameProvider final : public editor::RenameProvider
 {
 public:
     QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
-    bool prepareRename(const editor::OutlineTarget &, int, int, editor::Range &range) override
+    bool prepareRename(const editor::OutlineTarget &, int, int, editor::core::IRange &range) override
     {
         range = {1, 1, 1, 4};
         return true;
@@ -219,7 +219,7 @@ class TestCodeActionProvider final : public editor::CodeActionProvider
 {
 public:
     QStringList languageIds() const override { return {QStringLiteral("cpp")}; }
-    QList<editor::CodeAction> provideCodeActions(const editor::OutlineTarget &, const editor::Range &,
+    QList<editor::CodeAction> provideCodeActions(const editor::OutlineTarget &, const editor::core::Range &,
                                                  const editor::CodeActionContext &) override
     {
         editor::CodeAction fix;
@@ -280,7 +280,7 @@ public:
     editor::LinkedEditingRanges provideLinkedEditingRanges(const editor::OutlineTarget &, int, int) override
     {
         editor::LinkedEditingRanges out;
-        out.ranges = {editor::Range{1, 1, 1, 4}, editor::Range{2, 1, 2, 4}};
+        out.ranges = {editor::core::IRange{1, 1, 1, 4}, editor::core::IRange{2, 1, 2, 4}};
         out.wordPattern = QStringLiteral("[_a-zA-Z]\\w*");
         out.hasWordPattern = true;
         return out;
@@ -617,14 +617,14 @@ TEST_CASE("editor e1-c2: codeAction（对位 getCodeActions/filtersAction/quickF
 
     // getCodeActions 全量收集（codeAction.ts :100）。
     const editor::CodeActionSet all = editor::getCodeActions(
-        editor, editor::Range{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, editor::CodeActionFilter{});
+        editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, editor::CodeActionFilter{});
     CHECK((all.actions.size()) == (3));
 
     // include 过滤（refactor）。
     editor::CodeActionFilter refactorFilter;
     refactorFilter.include = QStringLiteral("refactor");
     const editor::CodeActionSet refactors = editor::getCodeActions(
-        editor, editor::Range{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, refactorFilter);
+        editor, editor::core::IRange{1, 1, 1, 5}, editor::CodeActionTriggerType::Invoke, refactorFilter);
     CHECK((refactors.actions.size()) == (1));
 
     // 7 命令注册面（codeActionCommands.ts :460-540）。
@@ -662,7 +662,7 @@ TEST_CASE("editor e1-c2: hover（对位 contentHoverComputer + 13 动作注册�
     REQUIRE(controller != nullptr);
 
     // showContentHover：计算命中 + 记账。
-    editor::Range range{1, 1, 1, 4};
+    editor::core::IRange range{1, 1, 1, 4};
     CHECK(controller->showContentHover(range));
     CHECK(controller->isHoverVisible());
     CHECK((controller->lastResult().contents.size()) == (1));
@@ -926,7 +926,7 @@ TEST_CASE("editor e1-c2 gaps: triggerOnTypeFormatting/autoIndent（'\\n' 缩进�
             Q_UNUSED(column1);
             Q_UNUSED(ch);
             editor::TextEdit edit;
-            edit.range = editor::Range{1, 1, 1, 1};
+            edit.range = editor::core::IRange{1, 1, 1, 1};
             edit.newText = QStringLiteral("// typed");
             return {edit};
         }

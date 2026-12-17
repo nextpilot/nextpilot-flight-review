@@ -1288,18 +1288,18 @@ TEST_CASE("scintilla editor: sticky scroll fold chain")
     // 偏差补正：outlineModel 分支（基准默认），复用符号树取覆盖首可见行的作用域链。
     {
         using ::nextpilot::plotscope::editor::DocumentSymbol;
-        using ::nextpilot::plotscope::editor::Range;
         using ::nextpilot::plotscope::editor::SymbolKind;
+        using ::nextpilot::plotscope::editor::core::IRange;
         DocumentSymbol inner;
         inner.name = QStringLiteral("inner");
         inner.kind = SymbolKind::Function;
-        inner.range = Range{5, 1, 9, 1};
-        inner.selectionRange = Range{5, 1, 5, 6};
+        inner.range = IRange{5, 1, 9, 1};
+        inner.selectionRange = IRange{5, 1, 5, 6};
         DocumentSymbol outer;
         outer.name = QStringLiteral("outer");
         outer.kind = SymbolKind::Function;
-        outer.range = Range{1, 1, 12, 1};
-        outer.selectionRange = Range{1, 1, 1, 6};
+        outer.range = IRange{1, 1, 12, 1};
+        outer.selectionRange = IRange{1, 1, 1, 6};
         outer.children.append(inner);
         const QList<DocumentSymbol> roots{outer};
         // 首可见行 6（1基）→ 覆盖链 outer(行1) › inner(行5)，从外到内，1 基。
@@ -1354,25 +1354,25 @@ TEST_CASE("scintilla editor: breadcrumb symbol path")
 {
     using namespace nextpilot::plotscope::scintillaeditor;
     using ::nextpilot::plotscope::editor::DocumentSymbol;
-    using ::nextpilot::plotscope::editor::Range;
     using ::nextpilot::plotscope::editor::SymbolKind;
+    using ::nextpilot::plotscope::editor::core::IRange;
     // 构造符号树：function foo (range 1-10) 内含 if (range 3-8) 内含 local x (range 4-6)。
     DocumentSymbol x;
     x.name = QStringLiteral("x");
     x.kind = SymbolKind::Variable;
-    x.range = Range{4, 1, 6, 1};
-    x.selectionRange = Range{4, 1, 4, 2};
+    x.range = IRange{4, 1, 6, 1};
+    x.selectionRange = IRange{4, 1, 4, 2};
     DocumentSymbol ifs;
     ifs.name = QStringLiteral("if");
     ifs.kind = SymbolKind::Class;
-    ifs.range = Range{3, 1, 8, 1};
-    ifs.selectionRange = Range{3, 1, 3, 3};
+    ifs.range = IRange{3, 1, 8, 1};
+    ifs.selectionRange = IRange{3, 1, 3, 3};
     ifs.children.append(x);
     DocumentSymbol foo;
     foo.name = QStringLiteral("foo");
     foo.kind = SymbolKind::Function;
-    foo.range = Range{1, 1, 10, 1};
-    foo.selectionRange = Range{1, 1, 1, 4};
+    foo.range = IRange{1, 1, 10, 1};
+    foo.selectionRange = IRange{1, 1, 1, 4};
     foo.children.append(ifs);
     const QList<DocumentSymbol> roots{foo};
 
@@ -1484,7 +1484,7 @@ TEST_CASE("scintilla editor: code lens model ordering/registry")
     using ::nextpilot::plotscope::editor::CodeLensProviderRegistry;
     using ::nextpilot::plotscope::editor::getCodeLensModel;
     using ::nextpilot::plotscope::editor::OutlineTarget;
-    using ::nextpilot::plotscope::editor::Range;
+    using ::nextpilot::plotscope::editor::core::IRange;
 
     // 默认值对位 editorOptions.ts:6319。
     CHECK(::nextpilot::plotscope::editor::defaultCodeLensEnabled());
@@ -1499,7 +1499,7 @@ TEST_CASE("scintilla editor: code lens model ordering/registry")
             CodeLensList out;
             auto add = [&](int line, int col, const QString &title) {
                 CodeLens lens;
-                lens.range = Range{line, col, line, col};
+                lens.range = IRange{line, col, line, col};
                 lens.command.title = title;
                 lens.hasCommand = true;
                 out.lenses.append(lens);
@@ -1517,7 +1517,7 @@ TEST_CASE("scintilla editor: code lens model ordering/registry")
             CodeLensList out;
             auto add = [&](int line, int col, const QString &title) {
                 CodeLens lens;
-                lens.range = Range{line, col, line, col};
+                lens.range = IRange{line, col, line, col};
                 lens.command.title = title;
                 lens.hasCommand = true;
                 out.lenses.append(lens);
