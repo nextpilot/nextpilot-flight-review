@@ -972,16 +972,25 @@ std::optional<editor::ICodeEditorViewState> ScintillaEditorWidget::saveViewState
 {
     // 对位 saveViewState()：选区 + 纵向首可见行（横向滚动本仓未承载）。
     editor::ICodeEditorViewState state;
-    state.selection = getSelection();
-    state.firstVisibleLine = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    editor::ICursorState cursor;
+    cursor.selectionStart =
+        editor::core::Position{getSelection().selectionStartLineNumber(), getSelection().selectionStartColumn()};
+    cursor.position = editor::core::Position{getSelection().positionLineNumber(), getSelection().positionColumn()};
+    state.cursorState.append(cursor);
+    state.viewState.scrollTop = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
     return state;
 }
 
 void ScintillaEditorWidget::restoreViewState(const editor::ICodeEditorViewState &state)
 {
     // 对位 restoreViewState(state)：先恢复选区，再把首可见行放回原位。
-    setSelection(state.selection);
-    send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(state.firstVisibleLine));
+    if (!state.cursorState.isEmpty())
+    {
+        const editor::ICursorState &cursor = state.cursorState.first();
+        setSelection(editor::core::Selection{cursor.selectionStart.lineNumber, cursor.selectionStart.column,
+                                             cursor.position.lineNumber, cursor.position.column});
+    }
+    send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(state.viewState.scrollTop));
 }
 
 void ScintillaEditorWidget::trigger(const QString &source, const QString &handlerId, const QVariant &payload)
