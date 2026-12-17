@@ -100,6 +100,12 @@ target_link_libraries(ps_test_policy_services PRIVATE ps_test_main ps_policy Qt6
 set_target_properties(ps_test_policy_services PROPERTIES AUTOMOC OFF)
 ps_doctest_discover_tests(ps_test_policy_services TEST_PREFIX "policy." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# platform/keybinding 解析层验收：键位项、US 布局解析、chord 解析三态、移除声明与别名继承。
+add_executable(ps_test_keybinding_resolver test_keybinding_resolver.cpp)
+target_link_libraries(ps_test_keybinding_resolver PRIVATE ps_test_main ps_keybinding Qt6::Core)
+set_target_properties(ps_test_keybinding_resolver PROPERTIES AUTOMOC OFF)
+ps_doctest_discover_tests(ps_test_keybinding_resolver TEST_PREFIX "keybinding." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(ps_test_quick_input test_quick_input.cpp)
 target_link_libraries(ps_test_quick_input PRIVATE ps_test_main
     ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views ps_configuration

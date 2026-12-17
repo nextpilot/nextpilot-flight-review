@@ -752,6 +752,13 @@ public:
     }
 };
 
+// 对位基准 contextkey.ts:2160 implies(p, q)：可证明 p 蕴含 q 时返回 true。
+// 键位解析用它判断一条键位的 when 是否被另一条完全覆盖（覆盖才允许后者替换前者）。
+bool implies(const ContextKeyExpression &p, const ContextKeyExpression &q);
+
+// 对位基准 contextkey.ts:2175 allElementsIncluded(p, q)：有序表达式集合 p 的每个元素都能在 q 里找到。
+bool allElementsIncluded(const QList<ContextKeyExpression> &p, const QList<ContextKeyExpression> &q);
+
 // 对位基准 contextkey.ts:2002 RawContextKey<T>（基准版，值语义基于 IContext）。
 // 与 commands::RawContextKey 并存：此版严格对位基准，消费 IContext。
 template <typename T = ContextKeyValue> class RawContextKey

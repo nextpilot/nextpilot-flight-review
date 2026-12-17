@@ -6,6 +6,7 @@
 // 基准静态注册表，本仓为实例对象（语言差异）。
 
 #include "base/common/lifecycle.h" // IDisposable（registerKeybindingRule 撤销句柄）
+#include "platform/contextkey/common/contextkey.h" // IKeybindingAlias.when（ContextKeyExpression）
 
 #include <QHash>
 #include <QVariant>
@@ -149,7 +150,7 @@ struct IKeybindingAlias
 {
     QString command;
     QString source;
-    QString when;
+    contextkey::ContextKeyExpression when;
 };
 
 // 对位基准 :100 IKeybindingsRegistry。

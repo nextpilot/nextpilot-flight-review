@@ -1586,4 +1586,90 @@ ContextKeyExpression ContextKeyOrExpr::negate() const
     return ContextKeyAndExpr::create(result, true);
 }
 
+// 对位基准 contextkey.ts:2175 allElementsIncluded。
+// 基准用 cmp 游标推进：p 的元素在 q 里缺席即返回 false；相等则两个游标同进，否则 q 游标进。
+bool allElementsIncluded(const QList<ContextKeyExpression> &p, const QList<ContextKeyExpression> &q)
+{
+    int pIndex = 0;
+    int qIndex = 0;
+    while (pIndex < p.size() && qIndex < q.size())
+    {
+        const int cmp = p.at(pIndex)->cmp(q.at(qIndex).get());
+
+        if (cmp < 0)
+        {
+            // p 的元素在 q 里缺席
+            return false;
+        }
+        if (cmp == 0)
+        {
+            ++pIndex;
+            ++qIndex;
+        }
+        else
+        {
+            ++qIndex;
+        }
+    }
+    return pIndex == p.size();
+}
+
+// 对位基准 contextkey.ts:2130 implies。
+bool implies(const ContextKeyExpression &p, const ContextKeyExpression &q)
+{
+    if (!p || !q)
+    {
+        return false;
+    }
+
+    if (p->type() == ContextKeyExprType::False || q->type() == ContextKeyExprType::True)
+    {
+        // false 蕴含任何表达式；任何表达式蕴含 true
+        return true;
+    }
+
+    if (p->type() == ContextKeyExprType::Or)
+    {
+        if (q->type() == ContextKeyExprType::Or)
+        {
+            // `a || b || c` 只能蕴含形如 `a || b || c || d`
+            return allElementsIncluded(static_cast<const ContextKeyOrExpr *>(p.get())->exprs(),
+                                       static_cast<const ContextKeyOrExpr *>(q.get())->exprs());
+        }
+        return false;
+    }
+
+    if (q->type() == ContextKeyExprType::Or)
+    {
+        for (const ContextKeyExpression &element : static_cast<const ContextKeyOrExpr *>(q.get())->exprs())
+        {
+            if (implies(p, element))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (p->type() == ContextKeyExprType::And)
+    {
+        if (q->type() == ContextKeyExprType::And)
+        {
+            // `a && b && c` 蕴含 `a && c`
+            return allElementsIncluded(static_cast<const ContextKeyAndExpr *>(q.get())->exprs(),
+                                       static_cast<const ContextKeyAndExpr *>(p.get())->exprs());
+        }
+        for (const ContextKeyExpression &element : static_cast<const ContextKeyAndExpr *>(p.get())->exprs())
+        {
+            if (implies(element, q))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    return p->equals(q.get());
+}
+
 } // namespace nextpilot::plotscope::contextkey
