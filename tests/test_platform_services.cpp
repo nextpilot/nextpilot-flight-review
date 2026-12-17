@@ -90,9 +90,9 @@ static void testWorkspace()
 
     // 变更事件：will 先于 did、added/removed diff 正确、state 变化才 fire。
     int willCount = 0, didCount = 0, stateCount = 0, nameCount = 0;
-    WorkspaceFoldersChangeEvent lastDiff;
+    IWorkspaceFoldersChangeEvent lastDiff;
     multi.onWillChangeWorkspaceFolders()([&](const IWorkspaceFoldersWillChangeEvent &) { ++willCount; });
-    multi.onDidChangeWorkspaceFolders()([&](const WorkspaceFoldersChangeEvent &e) {
+    multi.onDidChangeWorkspaceFolders()([&](const IWorkspaceFoldersChangeEvent &e) {
         ++didCount;
         lastDiff = e;
     });

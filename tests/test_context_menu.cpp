@@ -82,8 +82,8 @@ TEST_CASE("menuService.filtersAndOrders: when 过滤 + compareMenuItems 排序")
 
     // when=false 的 C 不出现；group 'a' < 'z'，故 B 在 A 前。
     REQUIRE(actions.size() == 2);
-    CHECK(actions[0].command == QStringLiteral("cmd.b"));
-    CHECK(actions[1].command == QStringLiteral("cmd.a"));
+    CHECK(actions[0].id == QStringLiteral("cmd.b"));
+    CHECK(actions[1].id == QStringLiteral("cmd.a"));
 }
 
 TEST_CASE("contextMenu.rendersItems: getActions 两项 → ContextView 两项，点击首项 run 1 次")
@@ -137,7 +137,7 @@ TEST_CASE("contextMenu.explorerPlace: explorer/context 声明在 when 满足时�
     ctx.set(ci::ContextKeyScope::View, QStringLiteral("available"), true);
     auto visible = svc.getMenuActions(mid, &ctx);
     REQUIRE(visible.size() == 1);
-    CHECK(visible.first().command == QStringLiteral("explorer.openWith"));
+    CHECK(visible.first().id == QStringLiteral("explorer.openWith"));
     CHECK(visible.first().label == QStringLiteral("Open With..."));
 
     ctx.set(ci::ContextKeyScope::View, QStringLiteral("available"), false);
@@ -156,7 +156,7 @@ TEST_CASE("contextMenu.explorerPlace: explorer/context 声明在 when 满足时�
     editorCtx.set(ci::ContextKeyScope::View, QStringLiteral("activeEditor"), true);
     auto editorVisible = svc.getMenuActions(editorMid, &editorCtx);
     REQUIRE(editorVisible.size() == 1);
-    CHECK(editorVisible.first().command == QStringLiteral("workbench.action.reopenWithEditor"));
+    CHECK(editorVisible.first().id == QStringLiteral("workbench.action.reopenWithEditor"));
     editorCtx.set(ci::ContextKeyScope::View, QStringLiteral("activeEditor"), false);
     CHECK(svc.getMenuActions(editorMid, &editorCtx).isEmpty());
 }
@@ -191,7 +191,7 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     // 逐项核对基准命令 id 都在（顺序按 group localeCompare + order）。
     QStringList ids;
     for (const auto &a : items)
-        ids << a.command;
+        ids << a.id;
     CHECK(ids.contains(QStringLiteral("explorer.openToSide")));  // fileConstants.ts:11
     CHECK(ids.contains(QStringLiteral("explorer.openWith")));    // fileConstants.ts:12
     CHECK(!ids.contains(QStringLiteral("compareFiles")));        // fileConstants.ts:16
@@ -217,20 +217,20 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     REQUIRE(editorItems.size() >= 8);
     QStringList editorIds;
     for (const auto &a : editorItems)
-        editorIds << a.command;
+        editorIds << a.id;
     CHECK(editorIds.contains(QStringLiteral("workbench.action.closeActiveEditor")));      // Close
     CHECK(editorIds.contains(QStringLiteral("workbench.action.closeOtherEditors")));      // Close Others
     CHECK(editorIds.contains(QStringLiteral("workbench.action.closeEditorsToTheRight"))); // Close to the Right
     CHECK(editorIds.contains(QStringLiteral("workbench.action.closeUnmodifiedEditors"))); // Close Saved
     CHECK(editorIds.contains(QStringLiteral("workbench.action.closeEditorsInGroup")));    // Close All
     // 组序：1_close < 1_open < 2_save，Close 排在最前。
-    CHECK(editorItems.first().command == QStringLiteral("workbench.action.closeActiveEditor"));
+    CHECK(editorItems.first().id == QStringLiteral("workbench.action.closeActiveEditor"));
 
     // menuPlaces：editor/title/context 的 Reopen Editor With...（对位 editor.contribution.ts:426）
     // group 1_open / order 10 / when activeEditorAvailableEditorIds。
-    const actions::MenuAction *reopen = nullptr;
+    const actions::MenuItemAction *reopen = nullptr;
     for (const auto &a : editorItems)
-        if (a.command == QStringLiteral("workbench.action.reopenWithEditor"))
+        if (a.id == QStringLiteral("workbench.action.reopenWithEditor"))
             reopen = &a;
     REQUIRE(reopen != nullptr);
     CHECK(reopen->group == QStringLiteral("1_open"));
@@ -241,7 +241,7 @@ TEST_CASE("contextMenu.explorerFullMenu: explorer/context 完整菜单项（对�
     noCandidatesCtx.set(ci::ContextKeyScope::View, QStringLiteral("activeEditorAvailableEditorIds"), false);
     const auto noReopen = svc.getMenuActions(MenuId::editorTitleContext(), &noCandidatesCtx);
     for (const auto &a : noReopen)
-        CHECK(a.command != QStringLiteral("workbench.action.reopenWithEditor"));
+        CHECK(a.id != QStringLiteral("workbench.action.reopenWithEditor"));
 }
 
 TEST_CASE("contextMenu.editorContextFullMenu: 编辑区右键完整菜单（对位 clipboard.ts / editorExtensions.ts）")
@@ -261,7 +261,7 @@ TEST_CASE("contextMenu.editorContextFullMenu: 编辑区右键完整菜单（对�
     REQUIRE(items.size() == 6);
     QStringList ids;
     for (const auto &a : items)
-        ids << a.command;
+        ids << a.id;
     CHECK(ids.contains(QStringLiteral("undo")));
     CHECK(ids.contains(QStringLiteral("redo")));
     CHECK(ids.contains(QStringLiteral("editor.action.clipboardCutAction")));
@@ -312,23 +312,23 @@ TEST_CASE(
 
     // 2 个顶层项：普通项 + submenu 项。
     REQUIRE(items.size() == 2);
-    const MenuAction *subItem = nullptr;
+    const MenuItemAction *subItem = nullptr;
     for (const auto &a : items)
-        if (!a.submenu.isEmpty())
+        if (!a.actions.isEmpty())
             subItem = &a;
     REQUIRE(subItem != nullptr);
     CHECK(subItem->label == QStringLiteral("子菜单"));
 
     // 递归第一层：child 有普通项 + submenu(grand) 项。
-    REQUIRE(subItem->submenu.size() == 2);
-    const MenuAction *grandItem = nullptr;
-    for (const auto &a : subItem->submenu)
-        if (!a.submenu.isEmpty())
+    REQUIRE(subItem->actions.size() == 2);
+    const MenuItemAction *grandItem = nullptr;
+    for (const auto &a : subItem->actions)
+        if (!a.actions.isEmpty())
             grandItem = &a;
     REQUIRE(grandItem != nullptr);
     // 递归第二层：grand 有 1 个普通项（三层嵌套成立）。
-    REQUIRE(grandItem->submenu.size() == 1);
-    CHECK(grandItem->submenu.first().command == QStringLiteral("cmd.grand"));
+    REQUIRE(grandItem->actions.size() == 1);
+    CHECK(grandItem->actions.first().id == QStringLiteral("cmd.grand"));
 }
 
 TEST_CASE("contextMenu.submenuRenders: submenu 渲染为可展开项（对位 menuEntryActionViewItem.ts:392/669）")

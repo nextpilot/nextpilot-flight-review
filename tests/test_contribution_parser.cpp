@@ -27,6 +27,17 @@ bool hasIssueContaining(const ParseResult &r, const QString &needle)
             return true;
     return false;
 }
+
+// menus 在基准是 `{[context]: IMenu[]}`，commandPalette 只是 place 之一；本仓不再另立
+// contributes.commandPalette 字段，故按 place 过滤 menuItems 取同一批项。
+QList<IMenu> commandPaletteItems(const IExtensionContributions &contributions)
+{
+    QList<IMenu> out;
+    for (const auto &menu : contributions.menuItems)
+        if (menu.place == QStringLiteral("commandPalette"))
+            out.append(menu);
+    return out;
+}
 } // namespace
 
 TEST_CASE("test contribution parser")
@@ -54,8 +65,8 @@ TEST_CASE("test contribution parser")
         CHECK(r.ok);
         CHECK(r.issues.isEmpty());
         CHECK(r.doc.commands.size() == 2);
-        CHECK(r.doc.commandPalette.size() == 2);
-        CHECK(r.doc.commandPalette.at(0).group == QLatin1String("z@1"));
+        CHECK(commandPaletteItems(r.doc).size() == 2);
+        CHECK(commandPaletteItems(r.doc).at(0).group == QLatin1String("z@1"));
     }
 
     // ===== viewsContainers / views 正常解析 =====
@@ -422,7 +433,7 @@ TEST_CASE("test contribution parser")
         CHECK(hasIssueContaining(r, QStringLiteral("未支持的菜单 place")));
         CHECK(hasIssueContaining(r, QStringLiteral("菜单条目未知字段")));
         CHECK(r.doc.commands.size() == 1);
-        CHECK(r.doc.commandPalette.size() == 1);
+        CHECK(commandPaletteItems(r.doc).size() == 1);
     }
 
     // ===== 缺 id → 跳过该条 + issue =====
