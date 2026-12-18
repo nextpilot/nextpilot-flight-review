@@ -27,8 +27,6 @@ enum class WordNavigationType
     WordStartFast = 1,
     WordEnd = 2,
     WordAccessibility = 3,
-    prevWordOnLine = 4,
-    nextWordOnLine = 5,
 };
 
 struct IFindWordResult;

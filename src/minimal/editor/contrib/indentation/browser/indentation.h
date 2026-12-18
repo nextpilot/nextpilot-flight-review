@@ -25,8 +25,8 @@ namespace nextpilot::plotscope::scintillaeditor {
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 guessIndentation（base/common/guessIndentation.ts:14）：返回值对位
-// IGuessedIndentation { insertSpaces, tabSize }。
+// 对位 IGuessedIndentation（editor/common/model/indentationGuesser.ts:94）：
+// 基准字段 { tabSize, insertSpaces }；guessIndentation 由本文件按 QByteArray 实现。
 struct IGuessedIndentation
 {
     bool insertSpaces = true;
