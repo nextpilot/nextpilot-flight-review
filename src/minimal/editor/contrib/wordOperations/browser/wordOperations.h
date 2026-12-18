@@ -15,16 +15,12 @@
 //      → SCI_WORDLEFT/WORDLEFTEND/WORDRIGHT/WORDRIGHTEND（+ EXTEND 变体）。wordSeparators
 //      自定义词界不承载（Scintilla 词表为固定语义）。
 //   2. 基准 DeleteWordCommand 的"_delete(ctx, wordNavigationType) → Range"由本仓同名
-//      protected _delete(editor) 承载：whitespaceHeuristics → SCI_DELWORD*，否则词位计算
-//      + scintillaEdit::replaceRange（空白吞并边界按 Scintilla 词表）。
+//      protected _delete(editor) 承载：whitespaceHeuristics 走契约 deleteWordLeft/Right，
+//      否则词位计算 + 契约 replaceRange（空白吞并边界由承载词表决定，不对外暴露）。
 //   3. 多选区（基准全部命令）→ 单区间（头注同 linesOperations）。
 //   4. kbOpts/键位数据面不承载（同各 contrib 单元）。
 
 #include "editor/browser/editorExtensions.h"
-
-namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
-}
 
 namespace nextpilot::plotscope::editor {
 
@@ -52,34 +48,35 @@ class MoveWordCommand : public EditorCommand
 {
 public:
     explicit MoveWordCommand(const MoveWordOptions &opts);
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override;
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
+                              const QVariantMap &args) override;
 
 protected:
-    // 对位 :86 protected abstract _move：返回待发送的 Scintilla 词移动消息。
-    virtual int _move() const = 0;
+    // 对位 :86 protected abstract _move：走 ICodeEditor.moveWord 语义契约执行移动，
+    // 不对外暴露承载消息号（wordEnd/extend/left 三元组由子类给出，承载映射在内核侧）。
+    virtual void _move(editor::ICodeEditor *editor) const = 0;
     bool m_inSelectionMode;                  // :35 _inSelectionMode
     WordNavigationType m_wordNavigationType; // :36 _wordNavigationType
 };
 
-// 对位 WordLeftCommand（:89 extends MoveWordCommand）：_move → 左向词消息。
+// 对位 WordLeftCommand（:89 extends MoveWordCommand）：_move → 左向词移动。
 class WordLeftCommand : public MoveWordCommand
 {
 public:
     using MoveWordCommand::MoveWordCommand;
 
 protected:
-    int _move() const override;
+    void _move(editor::ICodeEditor *editor) const override;
 };
 
-// 对位 WordRightCommand（:95 extends MoveWordCommand）：_move → 右向词消息。
+// 对位 WordRightCommand（:95 extends MoveWordCommand）：_move → 右向词移动。
 class WordRightCommand : public MoveWordCommand
 {
 public:
     using MoveWordCommand::MoveWordCommand;
 
 protected:
-    int _move() const override;
+    void _move(editor::ICodeEditor *editor) const override;
 };
 
 // ---- 左向 cursor 命令（基准 :101-208）----
@@ -179,12 +176,12 @@ class DeleteWordCommand : public EditorCommand
 {
 public:
     explicit DeleteWordCommand(const DeleteWordOptions &opts);
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override;
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
+                              const QVariantMap &args) override;
 
 protected:
     // 对位 :367 protected abstract _delete：本仓直接执行删除（载体差异 2）。
-    virtual void _delete(scintillaeditor::ScintillaEditorWidget *editor) const = 0;
+    virtual void _delete(editor::ICodeEditor *editor) const = 0;
     bool m_whitespaceHeuristics;             // :324 _whitespaceHeuristics
     WordNavigationType m_wordNavigationType; // :325 _wordNavigationType
 };
@@ -196,7 +193,7 @@ public:
     using DeleteWordCommand::DeleteWordCommand;
 
 protected:
-    void _delete(scintillaeditor::ScintillaEditorWidget *editor) const override;
+    void _delete(editor::ICodeEditor *editor) const override;
 };
 
 // 对位 DeleteWordRightCommand（:379 extends DeleteWordCommand）。
@@ -206,7 +203,7 @@ public:
     using DeleteWordCommand::DeleteWordCommand;
 
 protected:
-    void _delete(scintillaeditor::ScintillaEditorWidget *editor) const override;
+    void _delete(editor::ICodeEditor *editor) const override;
 };
 
 // ---- delete 命令（基准 :392-464）----
@@ -246,7 +243,7 @@ class DeleteInsideWord : public EditorAction
 {
 public:
     DeleteInsideWord();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 

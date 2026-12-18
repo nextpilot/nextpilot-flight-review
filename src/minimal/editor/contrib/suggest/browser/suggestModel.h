@@ -20,7 +20,6 @@
 
 #include <QString>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/suggest/browser/completionModel.h"
 #include "editor/contrib/suggest/browser/suggest.h"
 #include "editor/contrib/suggest/browser/suggestOvertypingCapturer.h"
@@ -28,6 +27,7 @@
 #include "editor/contrib/suggest/browser/wordDistance.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 suggestModel.ts:38 ICancelEvent：取消事件（retrigger 触发源）。
 struct ICancelEvent
@@ -75,8 +75,8 @@ enum class State
 class LineContext
 {
 public:
-    static bool shouldAutoTrigger(scintillaeditor::ScintillaEditorWidget *editor);
-    LineContext(scintillaeditor::ScintillaEditorWidget *editor, const core::Position &position,
+    static bool shouldAutoTrigger(editor::ICodeEditor *editor);
+    LineContext(editor::ICodeEditor *editor, const core::Position &position,
                 const SuggestTriggerOptions &triggerOptions);
 
     int lineNumber() const { return m_lineNumber; }
@@ -97,7 +97,7 @@ private:
 class SuggestModel
 {
 public:
-    explicit SuggestModel(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit SuggestModel(editor::ICodeEditor *editor);
 
     // 对位 :120 trigger(auto)：provider 收集 → completionModel.set → state 记账。
     bool trigger(bool auto_ = false, const CompletionOptions &options = CompletionOptions());
@@ -132,7 +132,7 @@ public:
     bool onDidType(const QString &ch);
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     State m_state = State::Idle;
     bool m_visible = false;
     int m_selectedIndex = -1;

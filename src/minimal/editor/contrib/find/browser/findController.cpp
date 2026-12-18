@@ -3,10 +3,9 @@
 #include "findModel.h" // FIND_IDS（findModel.ts:60，命令 id 基准 home）
 
 #include "base/common/lifecycle.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/browser/editorExtensions.h"
 #include "platform/commands/common/commands.h"
 
-#include <QApplication>
 #include <QHash>
 #include <QWidget>
 
@@ -14,14 +13,14 @@
 
 namespace nextpilot::plotscope::editor {
 
-using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
+using nextpilot::plotscope::editor::ICodeEditor;
 
 // ---- findController.ts:95 / :462 查找控制器 ----
 
-CommonFindController *CommonFindController::get(ScintillaEditorWidget *editor)
+CommonFindController *CommonFindController::get(editor::ICodeEditor *editor)
 {
     // 对位 :get(editor)：按编辑器取控制器实例（本仓函数级静态映射，单进程语义）。
-    static QHash<ScintillaEditorWidget *, CommonFindController *> registry;
+    static QHash<editor::ICodeEditor *, CommonFindController *> registry;
     if (!editor)
         return nullptr;
     auto it = registry.find(editor);
@@ -32,7 +31,7 @@ CommonFindController *CommonFindController::get(ScintillaEditorWidget *editor)
     return controller;
 }
 
-CommonFindController::CommonFindController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+CommonFindController::CommonFindController(editor::ICodeEditor *editor) : m_editor(editor) {}
 CommonFindController::~CommonFindController() = default;
 
 void CommonFindController::start(const IFindStartOptions &opts)
@@ -44,7 +43,7 @@ void CommonFindController::start(const IFindStartOptions &opts)
     m_findWidgetVisible = true;
 }
 
-FindController::FindController(ScintillaEditorWidget *editor) : CommonFindController(editor) {}
+FindController::FindController(editor::ICodeEditor *editor) : CommonFindController(editor) {}
 
 void FindController::replace()
 {
@@ -75,7 +74,7 @@ StartFindWithArgsAction::StartFindWithArgsAction()
 {
 }
 
-QVariant StartFindWithArgsAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant StartFindWithArgsAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                       const QVariantMap &args)
 {
     IFindStartOptions opts;
@@ -89,7 +88,7 @@ StartFindWithSelectionAction::StartFindWithSelectionAction()
 {
 }
 
-QVariant StartFindWithSelectionAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant StartFindWithSelectionAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                            const QVariantMap &)
 {
     IFindStartOptions opts;
@@ -102,8 +101,7 @@ QVariant StartFindWithSelectionAction::run(const instantiation::ServicesAccessor
 
 MatchFindAction::MatchFindAction(const IActionOptions &opts) : EditorAction(opts) {}
 
-QVariant MatchFindAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &)
+QVariant MatchFindAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &)
 {
     _run(CommonFindController::get(editor));
     return QVariant();
@@ -114,8 +112,7 @@ MoveToMatchFindAction::MoveToMatchFindAction()
 {
 }
 
-QVariant MoveToMatchFindAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *,
-                                    const QVariantMap &)
+QVariant MoveToMatchFindAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &)
 {
     // 对位 :run：移动到匹配（本仓光标移动面由 Scintilla 命令承担，契约层登记）。
     return QVariant();
@@ -123,7 +120,7 @@ QVariant MoveToMatchFindAction::run(const instantiation::ServicesAccessor &, Sci
 
 SelectionMatchFindAction::SelectionMatchFindAction(const IActionOptions &opts) : EditorAction(opts) {}
 
-QVariant SelectionMatchFindAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant SelectionMatchFindAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                        const QVariantMap &)
 {
     _run(CommonFindController::get(editor));
@@ -148,7 +145,7 @@ bool PreviousSelectionMatchFindAction::_run(CommonFindController *) { return tru
 
 std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerFindActions()
 {
-    using nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
+    using nextpilot::plotscope::editor::ICodeEditor;
 
     // 两条命令的登记句柄收进 DisposableStore（对位基准 base/common/lifecycle.ts 的 DisposableStore）。
     auto store = std::make_unique<nextpilot::plotscope::base::DisposableStore>();
@@ -158,8 +155,7 @@ std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerFindActions()
                    .registerCommand(
                        QString::fromLatin1(findModel::StartFindAction),
                        [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &args) {
-                           ScintillaEditorWidget *editor =
-                               ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
+                           editor::ICodeEditor *editor = EditorCommand::resolveFocusedEditor();
                            // 对位基准 findController.ts:573/1022 的 `!editor.hasModel()` 早退：
                            // 无模型（空编辑器）不显示查找浮层。基准的 readOnly 早退无 C++ 对位
                            // （ScintillaEditorWidget 无 readOnly 选项，属 C++/Qt 差异豁免）。
@@ -177,8 +173,7 @@ std::unique_ptr<nextpilot::plotscope::base::IDisposable> registerFindActions()
         nextpilot::plotscope::commands::commandsRegistry()
             .registerCommand(QString::fromLatin1(findModel::StartFindReplaceAction),
                              [](const nextpilot::plotscope::instantiation::ServicesAccessor &, const QVariantMap &) {
-                                 ScintillaEditorWidget *editor =
-                                     ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
+                                 editor::ICodeEditor *editor = EditorCommand::resolveFocusedEditor();
                                  // 对位基准 findController.ts:1022 的 `!editor.hasModel()` 早退（readOnly 无 C++ 对位）。
                                  if (!editor || !editor->hasModel())
                                      return QVariant(false);

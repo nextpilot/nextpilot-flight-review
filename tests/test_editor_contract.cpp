@@ -16,6 +16,7 @@
 #include "doctest_compat.h"
 #include "editor/browser/editorBrowser.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/browser/widget/scintilla/ScintillaTextModel.h"
 #include "editor/common/core/editOperation.h"
 
 namespace {
@@ -143,7 +144,17 @@ TEST_CASE("ICodeEditor 契约：可见区与滚动")
     TestEditor t(text);
     editor::ICodeEditor *codeEditor = &t.editorWidget;
 
+    // getScrollTop/getScrollLeft 对位 editorBrowser.ts:979/965：都是像素量（未滚动时为 0）。
     CHECK(codeEditor->getScrollTop() == 0);
+    CHECK(codeEditor->getScrollLeft() == 0);
+    // getScrollWidth/getScrollHeight 对位 :961/:975：内容宽高（像素）。
+    CHECK(codeEditor->getScrollWidth() > 0);
+    const int lineHeight0 = static_cast<int>(t.editorWidget.send(SCI_TEXTHEIGHT, 0));
+    REQUIRE(lineHeight0 > 0);
+    // 内容高度按 Scintilla 文档行数口径：末尾 '\n' 产生一个空行，故实际行数为文档
+    // SCI_GETLINECOUNT（此处 401），而非源文件循环次数 400；getScrollHeight 按同一口径推导。
+    const int docLineCount = static_cast<int>(t.editorWidget.send(SCI_GETLINECOUNT));
+    CHECK(codeEditor->getScrollHeight() == docLineCount * lineHeight0);
     const QList<editor::core::Range> ranges = codeEditor->getVisibleRanges();
     REQUIRE(ranges.size() == 1);
     CHECK(ranges.first().startLineNumber == 1);
@@ -161,9 +172,11 @@ TEST_CASE("ICodeEditor 契约：可见区与滚动")
     REQUIRE(subscription != nullptr);
     t.editorWidget.send(SCI_SETFIRSTVISIBLELINE, 120);
     pump();
-    CHECK(codeEditor->getScrollTop() == 120);
+    // 像素口径：首可见行 120 × 行高（Scintilla 垂直滚动以行为单位，像素与行严格成比例）。
+    const int expectedTop = 120 * lineHeight0;
+    CHECK(codeEditor->getScrollTop() == expectedTop);
     CHECK(scrollEvents >= 1);
-    CHECK(scrollTopSnapshot == 120); // payload 携带事件时刻首可见行快照
+    CHECK(scrollTopSnapshot == expectedTop); // payload 与 getScrollTop 同源
     // 滚动后可见区起点跟随首可见行（0 基 120 → 行 121）。
     const QList<editor::core::Range> scrolled = codeEditor->getVisibleRanges();
     REQUIRE(scrolled.size() == 1);
@@ -280,6 +293,53 @@ TEST_CASE("IActiveCodeEditor 契约：changeDecorations 经 accessor 批量增�
     CHECK(events == 2);
 }
 
+TEST_CASE("EditorDecorationsCollection 契约：set/append/clear 记账与 glyph margin 同步")
+{
+    TestEditor t("alpha\nbeta\ngamma\n");
+    // createDecorationsCollection 对位 codeEditorWidget.ts:1330（具体类成员），
+    // 集合类 EditorDecorationsCollection 对位 :2431-2520。
+    auto collection = t.editorWidget.createDecorationsCollection();
+    REQUIRE(collection != nullptr);
+    CHECK(collection->length() == 0);
+
+    editor::IModelDeltaDecoration first;
+    first.range = editor::core::Range(1, 1, 1, 6);
+    first.options.glyphMarginClassName = QStringLiteral("codicon codicon-debug-breakpoint");
+    editor::IModelDeltaDecoration second;
+    second.range = editor::core::Range(3, 1, 3, 6);
+    second.options.glyphMarginClassName = QStringLiteral("codicon codicon-debug-stackframe");
+    second.options.isWholeLine = true;
+    second.options.className = QStringLiteral("debug-top-stack-frame-line");
+
+    const QStringList ids = collection->set({first, second});
+    REQUIRE(ids.size() == 2);
+    CHECK(collection->length() == 2);
+    CHECK(collection->getRanges().size() == 2);
+    // getRange 越界与负索引返回空（对位基准 this._decorationIds[index] 未命中）。
+    CHECK_FALSE(collection->getRange(5).has_value());
+    CHECK(collection->getRange(0).has_value());
+
+    // glyph margin 图元随集合增删：内核 marker 掩码非 0，清空后归 0。
+    CHECK((t.editorWidget.send(SCI_MARKERGET, 0) & (1u << 0)) != 0);
+    CHECK((t.editorWidget.send(SCI_MARKERGET, 2) & (1u << 1)) != 0);
+    // 整行背景类名（对位 .debug-top-stack-frame-line）另占一个 SC_MARK_BACKGROUND marker。
+    CHECK((t.editorWidget.send(SCI_MARKERGET, 2) & (1u << 2)) != 0);
+
+    // 整行装饰在范围内每行都画（本例单行 range）。
+    collection->clear();
+    CHECK(collection->length() == 0);
+    CHECK(collection->getRanges().isEmpty());
+    CHECK(t.editorWidget.getLineDecorations(1).isEmpty());
+    CHECK((t.editorWidget.send(SCI_MARKERGET, 0) & (1u << 0)) == 0);
+    CHECK((t.editorWidget.send(SCI_MARKERGET, 2) & (1u << 2)) == 0);
+
+    // append 累加、目标 id 追加在后（对位基准 append = deltaDecorations([], new) 后 concat）。
+    const QStringList appended = collection->append({first});
+    REQUIRE(appended.size() == 1);
+    CHECK(collection->length() == 1);
+    CHECK(collection->has(t.editorWidget.getLineDecorations(1).first()));
+}
+
 // ---- 选项组（对位 ICodeEditor 选项面 :647/:905/:910/:915，updateOptions 承 editorCommon.ts:250）----
 
 TEST_CASE("ICodeEditor 契约：选项读默认、改值经基类指针可达并发事件")
@@ -356,15 +416,21 @@ TEST_CASE("ICodeEditor 契约：setScrollPosition/getLayoutInfo/onDidLayoutChang
     CHECK(info.height > 0.0);
     CHECK(info.viewportColumn >= 1.0);
 
-    // setScrollPosition 的 scrollTop 是像素偏移（对位 INewScrollPosition）：本仓按行承载，
-    // 折算取整到行（载体差异）。用 lineHeight*N 像素推动，首可见行应为 N。
+    // setScrollPosition 的 scrollTop 是像素偏移（对位 INewScrollPosition）：像素 → 首可见行。
+    // Scintilla 垂直滚动只到行边界，故像素取整到行（内核能力边界，与 getScrollTop 互为逆映射）。
     const int lineHeight = static_cast<int>(t.editorWidget.send(SCI_TEXTHEIGHT, 0));
     REQUIRE(lineHeight > 0);
     editor::INewScrollPosition pos;
     pos.scrollLeft = 0;
     pos.scrollTop = lineHeight * 5;
     codeEditor->setScrollPosition(pos, editor::ScrollType::Immediate);
-    CHECK(codeEditor->getScrollTop() == 5);
+    CHECK(codeEditor->getScrollTop() == lineHeight * 5);
+    // setScrollTop 直接可用（对位 editorBrowser.ts:988）。
+    codeEditor->setScrollTop(lineHeight * 7, editor::ScrollType::Immediate);
+    CHECK(codeEditor->getScrollTop() == lineHeight * 7);
+    // setScrollLeft 直接可用（对位 editorBrowser.ts:984），水平本即像素。
+    codeEditor->setScrollLeft(37, editor::ScrollType::Immediate);
+    CHECK(codeEditor->getScrollLeft() == 37);
 
     // onDidLayoutChange 事件可达：resize 触发一次，且负载是事件时刻快照。
     // 对位基准 fire(layoutInfo)：连续两次 resize，前一次回调持有的 info 副本不得被后一次改写。
@@ -372,7 +438,7 @@ TEST_CASE("ICodeEditor 契约：setScrollPosition/getLayoutInfo/onDidLayoutChang
     auto sub = codeEditor->onDidLayoutChange(
         [&snapshots](const editor::config::EditorLayoutInfo &event) { snapshots.append(event); });
     REQUIRE(sub != nullptr);
-    t.editorWidget.resize(640, 480);
+    t.editorWidget.resize(641, 481);
     CHECK(snapshots.size() >= 1); // 一次 resize 只发一次
     const double firstWidth = snapshots.isEmpty() ? -1.0 : snapshots.first().width;
     CHECK(firstWidth > 0.0);
@@ -464,4 +530,93 @@ TEST_CASE("ICodeEditor 契约：widget 同时可 qobject_cast 到 ICodeEditor �
     CHECK(editor::isCodeEditor(asCode));
     CHECK_FALSE(editor::isDiffEditor(static_cast<editor::IDiffEditor *>(nullptr)));
     CHECK(editor::getCodeEditor(asCode) == asCode);
+}
+
+// ---- 装饰事件影响面（对位 textModel.ts:2662-2665 checkAffectedAndFire 的四类判据）----
+
+TEST_CASE("ICodeEditor 契约：装饰事件影响面按基准字段判定（glyphMarginClassName/lineNumberClassName）")
+{
+    TestEditor t("alpha\nbeta\n");
+    editor::ICodeEditor *codeEditor = &t.editorWidget;
+
+    editor::IModelDecorationsChangedEvent last{false, false, false, false};
+    auto sub = codeEditor->onDidChangeModelDecorations(
+        [&last](const editor::IModelDecorationsChangedEvent &event) { last = event; });
+    REQUIRE(sub != nullptr);
+
+    // className 只管文字装饰：不得置 affectsLineNumber / affectsGlyphMargin（基准判据只认
+    // glyphMarginClassName / lineNumberClassName，不认 className 与 glyphMargin 选项对象）。
+    editor::IModelDeltaDecoration textOnly;
+    textOnly.range = editor::core::Range(1, 1, 1, 3);
+    textOnly.options.className = QStringLiteral("txt");
+    REQUIRE(codeEditor->deltaDecorations({}, {textOnly}).size() == 1);
+    CHECK_FALSE(last.affectsLineNumber);
+    CHECK_FALSE(last.affectsGlyphMargin);
+
+    // lineNumberClassName（model.ts:261）命中 affectsLineNumber。
+    editor::IModelDeltaDecoration lineNumberDeco;
+    lineNumberDeco.range = editor::core::Range(2, 1, 2, 2);
+    lineNumberDeco.options.lineNumberClassName = QStringLiteral("ln");
+    REQUIRE(codeEditor->deltaDecorations({}, {lineNumberDeco}).size() == 1);
+    CHECK(last.affectsLineNumber);
+    CHECK_FALSE(last.affectsGlyphMargin);
+
+    // glyphMarginClassName（model.ts:224）命中 affectsGlyphMargin。
+    editor::IModelDeltaDecoration glyphDeco;
+    glyphDeco.range = editor::core::Range(1, 1, 1, 2);
+    glyphDeco.options.glyphMarginClassName = QStringLiteral("gm");
+    REQUIRE(codeEditor->deltaDecorations({}, {glyphDeco}).size() == 1);
+    CHECK(last.affectsGlyphMargin);
+
+    // 基准 doFire 只复位 minimap/overviewRuler/glyphMargin 三项，affectsLineNumber 不复位
+    // （textModel.ts:2694-2697）：置真后后续事件持续报真，此处钉住该口径。
+    editor::IModelDeltaDecoration plain;
+    plain.range = editor::core::Range(2, 1, 2, 3);
+    REQUIRE(codeEditor->deltaDecorations({}, {plain}).size() == 1);
+    CHECK(last.affectsLineNumber);
+    CHECK_FALSE(last.affectsGlyphMargin);
+}
+
+// ---- 异常行终止符（对位 textModel.ts:742 mightContain / :750 removeUnusualLineTerminators）----
+
+TEST_CASE("ITextModel 契约：mightContainUnusualLineTerminators 与 removeUnusualLineTerminators 保选区")
+{
+    // 判据算法（对位 textModel.ts:742 buffer.mightContainUnusualLineTerminators）：直接在字节层
+    // 验证 U+2028/U+2029 命中与复位。载体差异登记：Scintilla 文档在 UTF-8 codepage 下不保留
+    // U+2028 字节（实测 SCI_SETTEXT 吞掉、REPLACETARGET 转 U+FFFD），故正向判据不能在 widget
+    // 文档层构造，改由纯字节判据函数验证算法本体；widget 层只验证无异常终止符时的契约行为。
+    const QByteArray withLS("ab\xE2\x80\xA8"
+                            "cd\n");
+    const QByteArray withPS("ab\xE2\x80\xA9"
+                            "cd\n");
+    CHECK(scintillaeditor::ScintillaTextModel::containsUnusualLineTerminatorBytes(withLS));
+    CHECK(scintillaeditor::ScintillaTextModel::containsUnusualLineTerminatorBytes(withPS));
+    CHECK_FALSE(scintillaeditor::ScintillaTextModel::containsUnusualLineTerminatorBytes(QByteArray("abcd\n")));
+    // 非 E2 80 [A8|A9] 序列不得误判（边界：前缀命中但尾字节不符）。
+    CHECK_FALSE(scintillaeditor::ScintillaTextModel::containsUnusualLineTerminatorBytes(QByteArray("ab\xE2\x80\xA7"
+                                                                                                   "cd\n")));
+
+    TestEditor t(QByteArray("abcd\n"));
+    editor::ICodeEditor *codeEditor = &t.editorWidget;
+    editor::ITextModel *model = codeEditor->getModel();
+    REQUIRE(model != nullptr);
+
+    // 无异常终止符时判据为假。
+    CHECK_FALSE(model->mightContainUnusualLineTerminators());
+
+    // 主选区落在行 1 末（a b c d 共 4 个字符 → 光标在列 5）。
+    codeEditor->setSelections({editor::core::Selection::collapsed(1, 5)});
+    pump();
+    model->removeUnusualLineTerminators(codeEditor->getSelections());
+
+    // 无异常终止符时 remove 幂等：文本与选区不变（对位基准 findMatches 空命中不产生编辑）。
+    CHECK(model->getValue() == QStringLiteral("abcd\n"));
+    const editor::core::Position caret = codeEditor->getPosition();
+    CHECK(caret.lineNumber == 1);
+    CHECK(caret.column == 5);
+
+    // 再次调用仍幂等，判据持续为假。
+    model->removeUnusualLineTerminators({});
+    CHECK(model->getValue() == QStringLiteral("abcd\n"));
+    CHECK_FALSE(model->mightContainUnusualLineTerminators());
 }

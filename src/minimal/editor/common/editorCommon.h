@@ -20,8 +20,10 @@
 #include "base/common/lifecycle.h"
 #include "editor/common/core/selection.h"
 #include "editor/common/model.h"
+#include "editor/common/textModelEvents.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 Handler（editorCommon.ts:750）：ICodeEditor.trigger 的 handlerId 取值集合。
 namespace Handler {
@@ -360,21 +362,34 @@ public:
     virtual IEditor *getEditor() const { return nullptr; }
 };
 
-// 对位 editorCommon.ts :544 IEditorDecorationsCollection。
-class IEditorDecorationsCollection
-{
-public:
-    virtual ~IEditorDecorationsCollection() = default;
-    virtual QStringList getRange() const { return {}; }
-    virtual void clear() {}
-};
-
 // 对位 editorCommon.ts :602 IDiffEditorContribution。
 class IDiffEditorContribution
 {
 public:
     virtual ~IDiffEditorContribution() = default;
     virtual void dispose() {}
+};
+
+// 对位 editorCommon.ts :544 IEditorDecorationsCollection：一批装饰的句柄。
+// set/append 返回新装饰 id 列表（基准 readonly IModelDeltaDecoration[]）；clear 清空本集合。
+// 语言差异（逐条登记）：
+//   - `readonly onDidChange: Event<IModelDecorationsChangedEvent>` → 与全仓事件一致，承载为
+//     返回 disposable 的订阅函数；
+//   - `length` 取属性语法 → `length()`（C++ 无属性访问器语义）。
+class IEditorDecorationsCollection
+{
+public:
+    virtual ~IEditorDecorationsCollection() = default;
+    // 非本集合的 set/clear 引起的装饰变化也在此发（基准注释语义）。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChange(std::function<void(const textModelEvents::IModelDecorationsChangedEvent &)> listener) = 0;
+    virtual int length() const = 0;
+    virtual std::optional<core::Range> getRange(int index) const = 0;
+    virtual QList<core::Range> getRanges() const = 0;
+    virtual bool has(const IModelDecoration &decoration) const = 0;
+    virtual QStringList set(const QList<IModelDeltaDecoration> &newDecorations) = 0;
+    virtual QStringList append(const QList<IModelDeltaDecoration> &newDecorations) = 0;
+    virtual void clear() = 0;
 };
 
 // 对位 IEditorContribution（editorCommon.ts:583）：编辑器贡献生命周期契约——

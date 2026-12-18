@@ -1,21 +1,22 @@
 #include "editor/contrib/bracketMatching/browser/bracketMatching.h"
 
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
+
+#include "editor/common/core/editOperation.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 RunOnceScheduler 防抖时长（bracketMatching.ts:125 new RunOnceScheduler(..., 50)）。
 constexpr int kUpdateDelayMs = 50;
 // 对位 :306 selections.length > 100 停用上限（单区间承载后不可达，保留对位）。
 constexpr int kMaxSelectionCount = 100;
-// indicator 槽位（头注差异 1：8 = 定义悬停、9 = 链接悬停、10 = 括号匹配）。
-constexpr int kBracketMatchIndicator = 10;
-// 对位 registerColor('editorBracketMatchForeground', '#A0A0A0', ...)（差异 8）。
-constexpr unsigned int kBracketMatchForeground = 0xA0A0A0;
+// 对位 bracketMatching.ts:207 MODEL_DECORATION_OPTIONS className 'bracket-match'：
+// 装饰经 ICodeEditor.deltaDecorations 投放，className 承载语义，样式映射归承载层。
+constexpr char kBracketMatchClassName[] = "bracket-match";
 
 // 1 基行列 → 字节偏移（suggestInlineCompletions 同构助手，OutlineTarget.source 承载约定）。
 int offsetOfLineColumn(const QByteArray &source, int line1, int column1)
@@ -75,7 +76,7 @@ core::Range bracketRange(const QByteArray &source, int offset)
 
 } // namespace
 
-BracketMatchingController::BracketMatchingController(ScintillaEditorWidget *editor, QObject *parent)
+BracketMatchingController::BracketMatchingController(editor::ICodeEditor *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
     // 对位 :125 _updateBracketsSoon(new RunOnceScheduler(..., 50))（差异 5）。
@@ -84,17 +85,18 @@ BracketMatchingController::BracketMatchingController(ScintillaEditorWidget *edit
     connect(&m_updateTimer, &QTimer::timeout, this, &BracketMatchingController::updateBrackets);
 
     // 对位 :126 onDidChangeCursorPosition → scheduleUpdate。
-    connect(editor, &ScintillaEditBase::updateUi, this, [this]() { scheduleUpdate(); });
-    // 对位 :132 onDidChangeModelContent → scheduleUpdate（ScintillaEditBase::modified）。
-    connect(editor, &ScintillaEditBase::modified, this, [this]() { scheduleUpdate(); });
+    m_disposables.add(editor->onDidChangeCursorPosition([this](const auto &) { scheduleUpdate(); }));
+    // 对位 :132 onDidChangeModelContent → scheduleUpdate。
+    m_disposables.add(editor->onDidChangeModelContent([this](const auto &) { scheduleUpdate(); }));
     // 对位 :158/:161 onDidBlurEditorWidget / onDidFocusEditorWidget → scheduleUpdate。
-    connect(editor, &ScintillaEditBase::focusChanged, this, [this](bool) { scheduleUpdate(); });
+    m_disposables.add(editor->onDidFocusEditorText([this] { scheduleUpdate(); }));
+    m_disposables.add(editor->onDidBlurEditorText([this] { scheduleUpdate(); }));
 
     // 对位 :142 构造即调度一轮（首帧光标括号面）。
     scheduleUpdate();
 }
 
-BracketMatchingController *BracketMatchingController::get(ScintillaEditorWidget *editor)
+BracketMatchingController *BracketMatchingController::get(editor::ICodeEditor *editor)
 {
     // 对位 :110 editor.getContribution<ID> 的类型化包装。
     return static_cast<BracketMatchingController *>(editor->getContribution(ID));
@@ -105,10 +107,11 @@ void BracketMatchingController::dispose()
     // 对位 dispose：装饰清空 + 数据清空（贡献生命周期由编辑器父子树兜底）。
     if (!m_editor)
         return;
-    m_editor->send(SCI_SETINDICATORCURRENT, kBracketMatchIndicator);
-    m_editor->send(SCI_INDICATORCLEARRANGE, 0, m_editor->send(SCI_GETLENGTH));
+    if (!m_decorationIds.isEmpty())
+        m_editor->deltaDecorations(m_decorationIds, {});
+    m_decorationIds.clear();
     m_lastBracketsData.clear();
-    m_decoratedRanges.clear();
+    m_disposables.dispose();
     m_editor = nullptr;
 }
 
@@ -133,7 +136,7 @@ void BracketMatchingController::updateBrackets()
 void BracketMatchingController::recomputeBrackets()
 {
     // 对位 :295 _recomputeBrackets：无模型或无焦点 → 无括号（:299-304）。
-    if (!m_editor || !m_editor->hasModel() || !m_editor->hasFocus())
+    if (!m_editor || !m_editor->hasModel() || !m_editor->hasWidgetFocus())
     {
         m_lastBracketsData.clear();
         return;
@@ -179,31 +182,27 @@ void BracketMatchingController::recomputeBrackets()
 
 void BracketMatchingController::setDecorations()
 {
-    // 装饰承载（差异 1：indicator 槽 10，INDIC_ROUNDBOX 对位 bracket-match 框面色）。
+    // 对位 bracketMatching.ts:194-210 _setDecorations：经 ICodeEditor 契约投放 className 装饰，
+    // 承载层翻译成 SCI 高亮（对位 links.cpp / wordHighlighter 的装饰路径）。
     if (!m_editor)
         return;
-    m_editor->send(SCI_SETINDICATORCURRENT, kBracketMatchIndicator);
-    for (const auto &range : m_decoratedRanges)
-        m_editor->send(SCI_INDICATORCLEARRANGE, static_cast<uptr_t>(range.first),
-                       static_cast<uptr_t>(range.second - range.first));
-    m_decoratedRanges.clear();
-    m_editor->send(SCI_INDICSETSTYLE, kBracketMatchIndicator, INDIC_ROUNDBOX);
-    m_editor->send(SCI_INDICSETFORE, kBracketMatchIndicator, kBracketMatchForeground);
-    if (m_matchBrackets == MatchBrackets::Never)
-        return;
-    const QByteArray source = m_editor->hasModel() ? m_editor->modelValue() : QByteArray();
-    for (const BracketsData &data : m_lastBracketsData)
+    QList<editor::IModelDeltaDecoration> decorations;
+    if (m_matchBrackets != MatchBrackets::Never)
     {
-        if (!data.hasBrackets)
-            continue;
-        for (const core::Range &range : {data.open, data.close})
+        for (const BracketsData &data : m_lastBracketsData)
         {
-            const int start = offsetOfLineColumn(source, range.startLineNumber, range.startColumn);
-            const int end = offsetOfLineColumn(source, range.endLineNumber, range.endColumn);
-            m_editor->send(SCI_INDICATORFILLRANGE, static_cast<uptr_t>(start), static_cast<uptr_t>(end - start));
-            m_decoratedRanges.append({start, end});
+            if (!data.hasBrackets)
+                continue;
+            for (const core::Range &range : {data.open, data.close})
+            {
+                editor::IModelDeltaDecoration deco;
+                deco.range = range;
+                deco.options.className = QString::fromLatin1(kBracketMatchClassName);
+                decorations.append(deco);
+            }
         }
     }
+    m_decorationIds = m_editor->deltaDecorations(m_decorationIds, decorations);
 }
 
 void BracketMatchingController::jumpToBracket()
@@ -248,7 +247,8 @@ void BracketMatchingController::jumpToBracket()
     lineColumnOfOffset(source, *target, line1, column1);
     const core::Selection newSelection = core::Selection::collapsed(line1, column1);
     m_editor->setSelection(newSelection);
-    m_editor->send(SCI_GOTOPOS, static_cast<uptr_t>(*target)); // 对位 :198 revealRange
+    // 对位 :198 revealRange：走契约 revealRangeInCenter（清零 SCI_GOTOPOS，不触碰选区）。
+    m_editor->revealRangeInCenter(newSelection, ScrollType::Smooth);
 }
 
 void BracketMatchingController::selectToBracket(bool selectBrackets)
@@ -288,7 +288,8 @@ void BracketMatchingController::selectToBracket(bool selectBrackets)
     const core::Selection newSelection =
         core::Selection(selectFrom.lineNumber, selectFrom.column, selectTo.lineNumber, selectTo.column);
     m_editor->setSelection(newSelection);
-    m_editor->send(SCI_SCROLLCARET); // 对位 :250 revealRange（GOTOPOS 会清选区，不用）
+    // 对位 :250 revealRange：走契约 revealRangeInCenter（清零 SCI_SCROLLCARET，不触碰选区）。
+    m_editor->revealRangeInCenter(newSelection, ScrollType::Smooth);
 }
 
 void BracketMatchingController::removeBrackets()
@@ -307,16 +308,15 @@ void BracketMatchingController::removeBrackets()
         brackets = findEnclosingBrackets(source, offset); // 对位 :262-265
     if (!brackets)
         return;
-    m_editor->send(SCI_BEGINUNDOACTION); // 对位 :267 pushUndoStop
-    const auto closePos = static_cast<uptr_t>(brackets->closePos);
-    const auto openPos = static_cast<uptr_t>(brackets->openPos);
-    m_editor->send(SCI_SETTARGETSTART, closePos);
-    m_editor->send(SCI_SETTARGETEND, closePos + 1);
-    m_editor->send(SCI_REPLACETARGET, 0, reinterpret_cast<sptr_t>(""));
-    m_editor->send(SCI_SETTARGETSTART, openPos);
-    m_editor->send(SCI_SETTARGETEND, openPos + 1);
-    m_editor->send(SCI_REPLACETARGET, 0, reinterpret_cast<sptr_t>(""));
-    m_editor->send(SCI_ENDUNDOACTION); // 对位 :271 pushUndoStop
+    const core::Range open = bracketRange(source, brackets->openPos);
+    const core::Range close = bracketRange(source, brackets->closePos);
+    // 对位基准 :266-272 pushUndoStop + executeEdits(删两括号) + pushUndoStop。
+    // 基准两编辑同批归一（TextModel 按降序应用）；本仓 executeEdits 逐项落地，按 close 在前
+    // 降序排列避免先删 open 后 close 列偏移（等价结果：删两括号）。
+    m_editor->pushUndoStop(); // 对位 :267 pushUndoStop
+    m_editor->executeEdits(QStringLiteral("removeBrackets"),
+                           {core::EditOperation::delete_(close), core::EditOperation::delete_(open)});
+    m_editor->pushUndoStop(); // 对位 :271 pushUndoStop
 }
 
 namespace {
@@ -329,7 +329,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.jumpToBracket"), QStringLiteral("Go to Bracket")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (auto *controller = BracketMatchingController::get(editor))
             controller->jumpToBracket();
@@ -346,8 +346,7 @@ public:
                         nullptr, QVariantMap{{QStringLiteral("selectBrackets"), true}}})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &args) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &args) override
     {
         // 对位 :58-61 args.selectBrackets === false → 否定（默认 true）。
         bool selectBrackets = true;
@@ -367,7 +366,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.removeBrackets"), QStringLiteral("Remove Brackets")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (auto *controller = BracketMatchingController::get(editor))
             controller->removeBrackets();
@@ -388,8 +387,8 @@ struct BracketMatchingRegistrar
         registerEditorAction(&removeBrackets);
         registerEditorContribution(
             QString::fromUtf8(BracketMatchingController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new BracketMatchingController(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new BracketMatchingController(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::AfterFirstRender);
     }

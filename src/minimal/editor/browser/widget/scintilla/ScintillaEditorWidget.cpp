@@ -1,6 +1,8 @@
 #include "ScintillaEditorWidget.h"
 
 #include "editor/contrib/find/browser/findWidget.h"
+#include "editor/browser/services/codeEditorService.h"
+#include "platform/editor/common/editor.h"
 #include "ScintillaLexerFactory.h"
 #include "ScintillaMinimap.h"
 #include "ScintillaTextModel.h"
@@ -15,6 +17,8 @@
 #include "editor/common/model/bracketPairsTextModelPart/colorizedBracketPairsDecorationProvider.h"
 #include "editor/common/services/languageService.h"
 #include "editor/contrib/codelens/browser/codelens.h"
+#include "editor/browser/editorExtensions.h"
+#include "platform/contextkey/browser/contextKeyService.h"
 #include "platform/theme/common/themeService.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/files/common/files.h"
@@ -22,6 +26,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QContextMenuEvent>
+#include <QCoreApplication>
 #include <QFile>
 #include <QGuiApplication>
 #include <QFileSystemWatcher>
@@ -30,11 +35,53 @@
 #include <QPaintEvent>
 
 #include <algorithm>
+#include <limits>
 
 #include "SciLexer.h"
 #include "Scintilla.h"
+#include "ScintillaEditBase.h"
+#include "ScintillaEditUtil.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
+
+// 内部承载控件：把 ScintillaEditBase 完全封装在实现文件内，公开头不再暴露基类。
+// 真实键盘/右键/焦点事件落在本子控件上，这里回指宿主执行宿主钩子，再交内核默认处理。
+class ScintillaEditorWidget::ScintillaEditFace final : public ScintillaEditBase
+{
+public:
+    ScintillaEditFace(ScintillaEditorWidget *owner, QWidget *parent) : ScintillaEditBase(parent), m_owner(owner) {}
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (m_owner && m_owner->handleEditorKeyPress(event))
+            return;
+        ScintillaEditBase::keyPressEvent(event);
+    }
+    void contextMenuEvent(QContextMenuEvent *event) override
+    {
+        if (m_owner && m_owner->handleEditorContextMenu(event))
+            return;
+        ScintillaEditBase::contextMenuEvent(event);
+    }
+    void focusInEvent(QFocusEvent *event) override
+    {
+        ScintillaEditBase::focusInEvent(event);
+        if (m_owner)
+            m_owner->syncEditorReadonlyKey();
+    }
+
+private:
+    ScintillaEditorWidget *m_owner;
+};
+
+namespace {
+// glyph margin 的两个预留图元编号（承载层私有）：断点 / 暂停行。
+// 基准由 CSS 类 + codicon 字体渲染（`codicon-debug-breakpoint` / `codicon-debug-stackframe`），
+// 本仓无图标字体，按类名映射到这两个内核 marker（载体差异，映射表见 glyphMarginMarkerForClass）。
+constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
+constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW
+} // namespace
 
 namespace {
 
@@ -508,8 +555,15 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                                              QWidget *parent,
                                              nextpilot::plotscope::workbench::ILanguageService *languages,
                                              nextpilot::plotscope::workbench::IConfigurationService *configuration)
-    : ScintillaEditBase(parent), m_ref(ref), m_theme(theme), m_languages(languages), m_configuration(configuration)
+    : QWidget(parent), m_ref(ref), m_theme(theme), m_languages(languages), m_configuration(configuration)
 {
+    // Scintilla 内核承载子控件先就位：后续模型/贡献/主题装配的 send 都转发到这里。
+    m_scintilla = new ScintillaEditFace(this, this);
+    m_scintilla->setGeometry(rect());
+    // 焦点归编辑器本身（对位 VSCode 焦点在 editor domNode）：不设 focus proxy，
+    // 否则 setFocus() 后 focusWidget 变成内部承载子控件，命令层的 active editor
+    // 取不到、find 控件装配落空。按键经 keyPressEvent→sendEvent(m_scintilla) 转发。
+    setFocusPolicy(Qt::StrongFocus);
     // 契约对象先就位：后续装载内容触发的脏回调/版本递增都要用到 model。
     m_textModel = std::make_unique<ScintillaTextModel>(this);
     m_viewModel = std::make_unique<ScintillaViewModel>(this, m_textModel.get());
@@ -544,15 +598,15 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     });
     send(SCI_SETZOOM, static_cast<uptr_t>(nextpilot::plotscope::editor::config::EditorZoom::instance().getZoomLevel()));
 
-    // 行号（margin 0）+ 折叠（margin 1）+ 断点（margin 2，对位 VSCode glyph margin）。
+    // 行号（margin 0）+ 折叠（margin 1）+ glyph margin（margin 2，对位 VSCode GlyphMarginLane）。
     send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
     send(SCI_SETMARGINWIDTHN, 0, 42);
     send(SCI_SETMARGINTYPEN, 1, SC_MARGIN_SYMBOL);
     send(SCI_SETMARGINWIDTHN, 1, 16);
     send(SCI_SETMARGINSENSITIVEN, 1, 1);
-    send(SCI_SETMARGINTYPEN, kBreakpointMargin, SC_MARGIN_SYMBOL);
-    send(SCI_SETMARGINWIDTHN, kBreakpointMargin, 16);
-    send(SCI_SETMARGINSENSITIVEN, kBreakpointMargin, 1);
+    send(SCI_SETMARGINTYPEN, kGlyphMargin, SC_MARGIN_SYMBOL);
+    send(SCI_SETMARGINWIDTHN, kGlyphMargin, 16);
+    send(SCI_SETMARGINSENSITIVEN, kGlyphMargin, 1);
     send(SCI_MARKERDEFINE, kBreakpointMarker, SC_MARK_CIRCLE);
     send(SCI_MARKERDEFINE, kDebugLineMarker, SC_MARK_ARROW);
 
@@ -580,14 +634,33 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
     if (m_theme)
         m_themeConnection = m_theme->onDidChangeTheme([this](const QString &) { applyTheme(); });
 
-    connect(this, &ScintillaEditBase::savePointChanged, this, [this](bool dirty) { markDirty(dirty); });
-    connect(this, &ScintillaEditBase::marginClicked, this, &ScintillaEditorWidget::onMarginClicked);
+    connect(m_scintilla, &ScintillaEditBase::savePointChanged, this, [this](bool dirty) { markDirty(dirty); });
+    // 宿主通知面转发：外部贡献只依赖宿主信号，不感知内部 ScintillaEditBase。
+    connect(m_scintilla, &ScintillaEditBase::charAdded, this, &ScintillaEditorWidget::charAdded);
+    connect(m_scintilla, &ScintillaEditBase::updateUi, this, [this](Scintilla::Update) { Q_EMIT updateUi(); });
+    connect(m_scintilla, &ScintillaEditBase::focusChanged, this, [this](bool focused) {
+        if (focused)
+            syncEditorReadonlyKey();
+        Q_EMIT focusChanged(focused);
+    });
+    connect(m_scintilla, &ScintillaEditBase::dwellStart, this, &ScintillaEditorWidget::dwellStart);
+    connect(m_scintilla, &ScintillaEditBase::dwellEnd, this, &ScintillaEditorWidget::dwellEnd);
+    // 对位 CodeEditorContributions.onAfterFirstRender（codeEditorContributions.ts:58-61）：
+    // 首次绘制后实例化 AfterFirstRender 档贡献（重复触发由 pending 判空兜底）。
+    connect(m_scintilla, &ScintillaEditBase::painted, this, [this]() {
+        if (m_contributions)
+            m_contributions->onAfterFirstRender();
+    });
+    connect(m_scintilla, &ScintillaEditBase::marginClicked, this,
+            [this](Scintilla::Position position, Scintilla::KeyMod modifiers, int margin) {
+                onMarginClicked(static_cast<int>(position), static_cast<int>(modifiers), margin);
+            });
     // Code Lens 点击（对位基准 CodeLensController 的 lens 点击 → command）：Scintilla 用
     // textAreaClicked，把点击行映射到该行附着的 lens 并执行 reveal command。
-    connect(this, &ScintillaEditBase::textAreaClicked, this,
+    connect(m_scintilla, &ScintillaEditBase::textAreaClicked, this,
             [this](Scintilla::Position line, int) { m_codeLensContribution->onTextAreaClick(static_cast<int>(line)); });
-    connect(this, &ScintillaEditBase::charAdded, this, &ScintillaEditorWidget::onCharAdded);
-    connect(this, &ScintillaEditBase::updateUi, this, [this]() {
+    connect(m_scintilla, &ScintillaEditBase::charAdded, this, &ScintillaEditorWidget::onCharAdded);
+    connect(m_scintilla, &ScintillaEditBase::updateUi, this, [this]() {
         onUpdateUi();
         updateCursorStatus();
         // 选择/光标变化通知（对位 ICodeEditor.onDidChangeCursorSelection 的宿主挂点）。
@@ -601,7 +674,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
 
     // minimap（对位 VSCode editor/minimap）：文档编辑/滚动时刷新缩略图与视口框。
     // QPointer 保护析构期信号；走 scheduleRefresh() 合并到每帧一次，逐键输入不卡。
-    connect(this, &ScintillaEditBase::modified, this,
+    connect(m_scintilla, &ScintillaEditBase::modified, this,
             [this](Scintilla::ModificationFlags type, Scintilla::Position, Scintilla::Position, Scintilla::Position,
                    const QByteArray &, Scintilla::Line, Scintilla::FoldLevel, Scintilla::FoldLevel) {
                 // SCN_MODIFIED 也带样式/折叠级别/变更历史等非内容改动；基准 onDidChangeContent 只认内容改动。
@@ -642,7 +715,7 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 // Code Lens 数据源（文档符号）随编辑变化 → lens annotation 重算。
                 refreshCodeLens();
             });
-    connect(this, &ScintillaEditBase::verticalScrolled, this, [this]() {
+    connect(m_scintilla, &ScintillaEditBase::verticalScrolled, this, [this]() {
         if (m_minimap)
             m_minimap->scheduleRefresh();
         // sticky scroll 随视口滚动重算作用域链（对位基准 onDidScrollChange）。
@@ -684,6 +757,9 @@ ScintillaEditorWidget::ScintillaEditorWidget(nextpilot::plotscope::workbench::IT
                 if (event.affectsConfiguration(QStringLiteral("editor.codeLens")))
                     m_codeLensContribution->applyConfiguration(m_configuration);
             });
+    // 对位 codeEditorWidget.ts:2237 `EditorContextKeys.readOnly.bindTo(contextKeyService)`：
+    // 构造即把本编辑器的 readOnly 写进 editorReadonly 键（默认 false）。
+    syncEditorReadonlyKey();
 }
 
 void ScintillaEditorWidget::applyMinimapConfig()
@@ -783,6 +859,451 @@ ScintillaEditorWidget::~ScintillaEditorWidget()
     // 交给 unique_ptr 析构只 delete；被捕获对象死后这些 listener 也不会再被 fire。
 }
 
+std::intptr_t ScintillaEditorWidget::send(unsigned int message, std::uintptr_t wParam, std::intptr_t lParam) const
+{
+    return m_scintilla ? m_scintilla->send(message, wParam, lParam) : 0;
+}
+
+QWidget *ScintillaEditorWidget::viewport() const { return m_scintilla ? m_scintilla->viewport() : nullptr; }
+QWidget *ScintillaEditorWidget::getDomNode() { return this; }
+QWidget *ScintillaEditorWidget::getContainerDomNode() { return parentWidget(); }
+
+// ---- 输入/焦点/hover 契约事件：把承载 signal 转成 ICodeEditor 语义事件 ----
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidType(std::function<void(const QString &)> listener)
+{
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::charAdded, this,
+                [callback = std::move(listener)](int ch) { callback(QString(QChar(ch))); });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidFocusEditorText(std::function<void()> listener)
+{
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::focusChanged, this, [callback = std::move(listener)](bool focused) {
+            if (focused)
+                callback();
+        });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidBlurEditorText(std::function<void()> listener)
+{
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::focusChanged, this, [callback = std::move(listener)](bool focused) {
+            if (!focused)
+                callback();
+        });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidHover(std::function<void(int x, int y)> listener)
+{
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::dwellStart, this,
+                [callback = std::move(listener)](int x, int y) { callback(x, y); });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidHoverEnd(std::function<void()> listener)
+{
+    const QMetaObject::Connection connection =
+        connect(this, &ScintillaEditorWidget::dwellEnd, this, [callback = std::move(listener)]() { callback(); });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+std::unique_ptr<base::IDisposable>
+ScintillaEditorWidget::onMouseDown(std::function<void(const editor::IEditorMouseEvent &)> listener)
+{
+    // 把承载 glyph margin 点击翻译成 VSCode IEditorMouseEvent：target 为 IMouseTargetMargin，
+    // type=GUTTER_GLYPH_MARGIN，position 为 1 基行号；外部只见契约事件，不知 Scintilla margin 编号。
+    const QMetaObject::Connection connection = connect(this, &ScintillaEditorWidget::marginClickedAt, this,
+                                                       [callback = std::move(listener)](int margin, int line0) {
+                                                           Q_UNUSED(margin);
+                                                           editor::IMouseTargetMargin target;
+                                                           target.type = editor::MouseTargetType::GUTTER_GLYPH_MARGIN;
+                                                           target.position = editor::core::Position(line0 + 1, 1);
+                                                           editor::IEditorMouseEvent event;
+                                                           event.target = target;
+                                                           callback(event);
+                                                       });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+// ---------------------------------------------------------------------------
+// ICodeEditor 语义操作面实现：每条能力映射到承载层工具函数（SCI 消息封在此处）。
+// 契约调用方只见中性语义，不感知 Scintilla。
+namespace {
+using editor::scintillaEdit::FoldAction;
+} // namespace
+
+int ScintillaEditorWidget::positionBefore(int pos) const { return editor::scintillaEdit::positionBefore(this, pos); }
+int ScintillaEditorWidget::positionAfter(int pos) const { return editor::scintillaEdit::positionAfter(this, pos); }
+QByteArray ScintillaEditorWidget::wholeText() const { return editor::scintillaEdit::wholeText(this); }
+bool ScintillaEditorWidget::canUndo() const { return editor::scintillaEdit::canUndo(this); }
+void ScintillaEditorWidget::undoText() { editor::scintillaEdit::undoText(this); }
+int ScintillaEditorWidget::wordStartPos(int pos, bool whitespace) const
+{
+    return editor::scintillaEdit::wordStartPos(this, pos, whitespace);
+}
+int ScintillaEditorWidget::wordEndPos(int pos, bool whitespace) const
+{
+    return editor::scintillaEdit::wordEndPos(this, pos, whitespace);
+}
+void ScintillaEditorWidget::deleteWordLeft() { editor::scintillaEdit::deleteWordLeft(this); }
+void ScintillaEditorWidget::deleteWordRight() { editor::scintillaEdit::deleteWordRight(this); }
+void ScintillaEditorWidget::moveWord(bool wordEnd, bool extend, bool left)
+{
+    editor::scintillaEdit::moveWordByMessage(this, editor::scintillaEdit::wordNavMessage(wordEnd, extend, left));
+}
+int ScintillaEditorWidget::moveWordPart(bool extend, bool left)
+{
+    return editor::scintillaEdit::moveWordPart(this, editor::scintillaEdit::wordPartMoveMessage(extend, left));
+}
+void ScintillaEditorWidget::paraUp() { editor::scintillaEdit::paraUp(this); }
+void ScintillaEditorWidget::paraDown() { editor::scintillaEdit::paraDown(this); }
+void ScintillaEditorWidget::wordRight() { editor::scintillaEdit::wordRight(this); }
+void ScintillaEditorWidget::wordLeft() { editor::scintillaEdit::wordLeft(this); }
+int ScintillaEditorWidget::firstVisibleLine() const { return editor::scintillaEdit::firstVisibleLine(this); }
+void ScintillaEditorWidget::setFirstVisibleLine(int line1) { editor::scintillaEdit::setFirstVisibleLine(this, line1); }
+QPoint ScintillaEditorWidget::positionPoint(int pos) const { return editor::scintillaEdit::positionPoint(this, pos); }
+QPoint ScintillaEditorWidget::viewportOrigin() const { return viewport()->mapTo(this, QPoint(0, 0)); }
+int ScintillaEditorWidget::positionFromPointClose(int x, int y) const
+{
+    return editor::scintillaEdit::positionFromPointClose(this, x, y);
+}
+int ScintillaEditorWidget::lineHeightPx() const { return editor::scintillaEdit::lineHeightPx(this); }
+bool ScintillaEditorWidget::isLineVisible(int line0) const { return editor::scintillaEdit::isLineVisible(this, line0); }
+
+// ===== 折叠模型承载（对位 foldingModel.ts FoldingModel / foldingRanges.ts FoldingRegions）=====
+// 把 Scintilla 逐行 fold-level 翻译成中性的 FoldingRegion 区间树。区间按 startLineNumber 升序，
+// parentIndex 由 level 栈算，level 自根 1 起；isCollapsed 读 SCI_GETFOLDEXPANDED。
+namespace {
+class ScintillaFoldingModel final : public editor::FoldingModel
+{
+public:
+    explicit ScintillaFoldingModel(ScintillaEditorWidget *editor) : m_editor(editor) {}
+
+    void rebuild() override
+    {
+        m_regions.clear();
+        // 对位 folding.ts:_onModelChanged：强制全文着色让 lexer 重算 fold level，再读快照。
+        m_editor->send(SCI_COLOURISE, 0, -1);
+        const int lineCount = static_cast<int>(m_editor->send(SCI_GETLINECOUNT, 0, 0));
+        // 逐行原始 fold level（0 基行）。
+        QVector<int> raw(lineCount);
+        for (int i = 0; i < lineCount; ++i)
+            raw[i] = static_cast<int>(m_editor->send(SCI_GETFOLDLEVEL, static_cast<uptr_t>(i)));
+
+        // header 行开区间：end = 第一个 level<=自身 的后续行之前；parent = 最近 level<自身 的 header。
+        QVector<int> headerLines; // 0 基，升序
+        for (int i = 0; i < lineCount; ++i)
+        {
+            if ((raw[i] & SC_FOLDLEVELHEADERFLAG) != 0)
+                headerLines.append(i);
+        }
+        for (int h = 0; h < headerLines.size(); ++h)
+        {
+            const int line0 = headerLines[h];
+            const int num = (raw[line0] & SC_FOLDLEVELNUMBERMASK) - static_cast<int>(SC_FOLDLEVELBASE);
+            int end0 = lineCount - 1;
+            for (int j = line0 + 1; j < lineCount; ++j)
+            {
+                const int jnum = (raw[j] & SC_FOLDLEVELNUMBERMASK) - static_cast<int>(SC_FOLDLEVELBASE);
+                if (jnum <= num)
+                {
+                    end0 = j - 1;
+                    break;
+                }
+            }
+            editor::FoldingRegion region;
+            region.startLineNumber = line0 + 1; // 1 基
+            region.endLineNumber = end0 + 1;
+            region.regionIndex = h;
+            region.parentIndex = -1;
+            // 最近一个 level 更小且真正包含本区间的 header 作为父。
+            for (int p = h - 1; p >= 0; --p)
+            {
+                const int pline = headerLines[p];
+                const int pnum = (raw[pline] & SC_FOLDLEVELNUMBERMASK) - static_cast<int>(SC_FOLDLEVELBASE);
+                if (pnum < num)
+                {
+                    region.parentIndex = p;
+                    break;
+                }
+            }
+            region.isCollapsed = (m_editor->send(SCI_GETFOLDEXPANDED, static_cast<uptr_t>(line0)) == 0);
+            m_regions.append(region);
+        }
+        // level 自根 1 起：parent 链的长度 + 1。
+        for (int h = 0; h < m_regions.size(); ++h)
+        {
+            int level = 1;
+            int p = m_regions[h].parentIndex;
+            while (p >= 0)
+            {
+                ++level;
+                p = m_regions[p].parentIndex;
+            }
+            m_regions[h].level = level;
+        }
+    }
+
+    QList<editor::FoldingRegion> getAllRegions() const override { return m_regions; }
+
+    std::optional<editor::FoldingRegion> getRegionAtLine(int lineNumber) const override
+    {
+        const auto list = getAllRegionsAtLine(lineNumber, {});
+        return list.isEmpty() ? std::nullopt : std::optional<editor::FoldingRegion>(list.first());
+    }
+
+    QList<editor::FoldingRegion> getAllRegionsAtLine(int lineNumber,
+                                                     const editor::FoldingRegionFilter &filter) const override
+    {
+        QList<editor::FoldingRegion> result;
+        // 最内层：包含该行且 startLineNumber 最大者。
+        int index = -1;
+        for (int i = 0; i < m_regions.size(); ++i)
+        {
+            if (m_regions[i].containsLine(lineNumber) &&
+                (index < 0 || m_regions[i].startLineNumber >= m_regions[index].startLineNumber))
+                index = i;
+        }
+        int level = 1;
+        while (index >= 0)
+        {
+            const editor::FoldingRegion current = m_regions[index];
+            if (!filter || filter(current, level))
+                result.append(current);
+            ++level;
+            index = current.parentIndex;
+        }
+        return result;
+    }
+
+    QList<editor::FoldingRegion> getRegionsInside(const editor::FoldingRegion *region,
+                                                  const editor::FoldingRegionFilter &filter) const override
+    {
+        QList<editor::FoldingRegion> result;
+        const int begin = region ? region->regionIndex + 1 : 0;
+        const int endLine = region ? region->endLineNumber : std::numeric_limits<int>::max();
+        // level 栈：按 containment 计算层级（对位 foldingModel.ts:283 levelStack）。
+        QList<editor::FoldingRegion> stack;
+        for (int i = begin; i < m_regions.size(); ++i)
+        {
+            const editor::FoldingRegion current = m_regions[i];
+            if (current.startLineNumber >= endLine)
+                break;
+            while (!stack.isEmpty() && !current.containedBy(stack.last()))
+                stack.removeLast();
+            stack.append(current);
+            if (!filter || filter(current, stack.size()))
+                result.append(current);
+        }
+        return result;
+    }
+
+    void toggleCollapseState(const QList<editor::FoldingRegion> &regions) override
+    {
+        // 承载翻译：逐区间下发 SCI_FOLDLINE Toggle，并刷新本地 isCollapsed 快照。
+        for (const editor::FoldingRegion &region : regions)
+        {
+            if (region.regionIndex < 0 || region.regionIndex >= m_regions.size())
+                continue;
+            const int line0 = region.startLineNumber - 1;
+            m_editor->send(SCI_FOLDLINE, static_cast<uptr_t>(line0), static_cast<uptr_t>(SC_FOLDACTION_TOGGLE));
+            m_regions[region.regionIndex].isCollapsed = !m_regions[region.regionIndex].isCollapsed;
+        }
+        changed.fire();
+    }
+
+    std::unique_ptr<base::IDisposable> onDidChange(std::function<void()> listener) override
+    {
+        return changed.subscribe(std::move(listener));
+    }
+
+private:
+    friend class ::nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
+    ScintillaEditorWidget *m_editor = nullptr;
+    QList<editor::FoldingRegion> m_regions;
+    // 轻量事件（对位 Emitter<FoldingModelChangeEvent>，本仓只发折叠态变化通知）。
+    struct Event
+    {
+        QList<std::function<void()>> listeners;
+        std::unique_ptr<base::IDisposable> subscribe(std::function<void()> cb)
+        {
+            listeners.append(std::move(cb));
+            const int id = listeners.size() - 1;
+            return base::toDisposable([this, id]() { /* 保序：置空占位，回调遍历时跳过 */
+                                                     if (id < listeners.size())
+                                                         listeners[id] = {};
+            });
+        }
+        void fire()
+        {
+            for (const auto &cb : listeners)
+                if (cb)
+                    cb();
+        }
+    } changed;
+};
+} // namespace
+
+void ScintillaEditorWidget::ensureVisible(int line0) { editor::scintillaEdit::ensureVisible(this, line0); }
+void ScintillaEditorWidget::ensureVisibleEnforcePolicy(int line0)
+{
+    editor::scintillaEdit::ensureVisibleEnforcePolicy(this, line0);
+}
+editor::FoldingModel *ScintillaEditorWidget::getFoldingModel()
+{
+    if (!m_foldingModel)
+    {
+        defineFoldMarkersAndFlags(); // marker 定义只需一次（原 configureFoldMarkers 语义）
+        m_foldingModel = std::make_unique<ScintillaFoldingModel>(this);
+        m_foldingModel->rebuild();
+    }
+    return m_foldingModel.get();
+}
+
+void ScintillaEditorWidget::defineFoldMarkersAndFlags()
+{
+    const int *markers = editor::scintillaEdit::foldMarkerIds();
+    const int *symbols = editor::scintillaEdit::foldMarkerSymbols();
+    for (int i = 0; i < editor::scintillaEdit::foldMarkerCount(); ++i)
+        editor::scintillaEdit::defineFoldMarker(this, markers[i], symbols[i]);
+    editor::scintillaEdit::setFoldLineFlags(this);
+}
+void ScintillaEditorWidget::setAnnotationText(int line0, const QByteArray &text, int style)
+{
+    editor::scintillaEdit::setAnnotationText(this, line0, text);
+    editor::scintillaEdit::setAnnotationStyleOffset(this, line0, style);
+}
+void ScintillaEditorWidget::clearAnnotationText(int line0) { editor::scintillaEdit::clearAnnotationText(this, line0); }
+void ScintillaEditorWidget::clearAllAnnotations() { editor::scintillaEdit::clearAllAnnotations(this); }
+void ScintillaEditorWidget::setAnnotationsVisible(bool visible)
+{
+    editor::scintillaEdit::setAnnotationsVisible(this, visible);
+}
+
+// ===== 让位视图承载（对位 IViewZoneChangeAccessor / changeViewZones）=====
+// 把中性的 IViewZone 翻译成 SCI annotation 行：afterLineNumber(1 基) → 0 基行，
+// domNode(QVariant<QByteArray/QString>) 或 heightInLines(换行填充) → ANNOTATIONSETTEXT。
+namespace {
+int viewZoneStyleOf(const editor::IViewZone &zone)
+{
+    // 承载差异：IViewZone 无 style 字段；沿用原 codelens(style 0)/zoneWidget(style 255) 的
+    // 口径——domNode 带文本视为 lens（0），纯 heightInLines 填充视为 widget 让位（255）。
+    return zone.domNode.userType() == QMetaType::QByteArray ? 0 : 255;
+}
+
+QByteArray viewZoneTextOf(const editor::IViewZone &zone)
+{
+    if (zone.domNode.userType() == QMetaType::QByteArray)
+        return zone.domNode.toByteArray();
+    if (zone.domNode.userType() == QMetaType::QString)
+        return zone.domNode.toString().toUtf8();
+    // 无 domNode 文本：以 heightInLines-1 个换行撑出让位高度（对位原 zoneWidget filler）。
+    const int lines = zone.heightInLines.value_or(1);
+    return QByteArray(qMax(0, lines - 1), '\n');
+}
+} // namespace
+
+class ScintillaEditorWidget::ViewZoneAccessor final : public editor::IViewZoneChangeAccessor
+{
+public:
+    explicit ViewZoneAccessor(ScintillaEditorWidget *editor) : m_editor(editor) {}
+
+    QString addZone(const editor::IViewZone &zone) override
+    {
+        const QString id = QStringLiteral("zone-%1").arg(m_editor->m_nextViewZoneId++);
+        const int line0 = qMax(0, zone.afterLineNumber - 1);
+        ViewZoneRecord record{zone.afterLineNumber, viewZoneTextOf(zone), viewZoneStyleOf(zone)};
+        m_editor->m_viewZones.insert(id, record);
+        // 立即落 annotation（幂等口径：同一行重复 add 覆盖，与原 per-line 单值一致）。
+        editor::scintillaEdit::setAnnotationText(m_editor, line0, record.text);
+        editor::scintillaEdit::setAnnotationStyleOffset(m_editor, line0, record.style);
+        if (!m_editor->m_viewZonesVisible)
+        {
+            editor::scintillaEdit::setAnnotationsVisible(m_editor, true);
+            m_editor->m_viewZonesVisible = true;
+        }
+        return id;
+    }
+
+    void removeZone(const QString &id) override { m_editor->removeViewZone(id); }
+    void layoutZone(const QString &id) override { m_editor->layoutViewZone(id); }
+
+private:
+    ScintillaEditorWidget *m_editor;
+};
+
+QString ScintillaEditorWidget::addViewZone(const editor::IViewZone &zone)
+{
+    ViewZoneAccessor accessor(this);
+    const QString id = accessor.addZone(zone);
+    fireViewZonesChanged();
+    return id;
+}
+
+void ScintillaEditorWidget::removeViewZone(const QString &id)
+{
+    const auto it = m_viewZones.constFind(id);
+    if (it == m_viewZones.constEnd())
+        return;
+    const int line0 = qMax(0, it->afterLineNumber - 1);
+    m_viewZones.erase(it);
+    // 同行若还有其他 zone，重建为该行剩余最后一条；否则清空该行。
+    bool rebuilt = false;
+    for (auto jt = m_viewZones.constBegin(); jt != m_viewZones.constEnd(); ++jt)
+    {
+        if (qMax(0, jt->afterLineNumber - 1) == line0)
+        {
+            editor::scintillaEdit::setAnnotationText(this, line0, jt->text);
+            editor::scintillaEdit::setAnnotationStyleOffset(this, line0, jt->style);
+            rebuilt = true;
+        }
+    }
+    if (!rebuilt)
+        editor::scintillaEdit::clearAnnotationText(this, line0);
+    if (m_viewZones.isEmpty() && m_viewZonesVisible)
+    {
+        editor::scintillaEdit::setAnnotationsVisible(this, false);
+        m_viewZonesVisible = false;
+    }
+    fireViewZonesChanged();
+}
+
+void ScintillaEditorWidget::layoutViewZone(const QString &id)
+{
+    // 对位 accessor.layoutZone：baseline 布局器把 zone 重排；本仓 annotation 无需几何重排，
+    // 以「先 remove 再 add」由 contrib 表达行变更，这里仅保证该行文本与记录一致。
+    const auto it = m_viewZones.constFind(id);
+    if (it == m_viewZones.constEnd())
+        return;
+    const int line0 = qMax(0, it->afterLineNumber - 1);
+    editor::scintillaEdit::setAnnotationText(this, line0, it->text);
+    editor::scintillaEdit::setAnnotationStyleOffset(this, line0, it->style);
+}
+
+void ScintillaEditorWidget::fireViewZonesChanged() { Q_EMIT viewZonesChanged(); }
+
+void ScintillaEditorWidget::changeViewZones(const std::function<void(editor::IViewZoneChangeAccessor &)> &callback)
+{
+    // 对位 changeViewZones(callback)：整批增删在 accessor 上完成，本仓 annotation 逐条即时落库；
+    // 事件按批合并为一次（accessor 内 add/remove 不逐个发）。
+    ViewZoneAccessor accessor(this);
+    if (callback)
+        callback(accessor);
+    fireViewZonesChanged();
+}
+
+std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeViewZones(std::function<void()> listener)
+{
+    const QMetaObject::Connection connection = connect(this, &ScintillaEditorWidget::viewZonesChanged, this,
+                                                       [callback = std::move(listener)]() { callback(); });
+    return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
 void ScintillaEditorWidget::configureLexer(const QString &firstLine)
 {
     // languageId 由 ILanguageService 判（contributes.languages → files.associations 覆盖 →
@@ -810,12 +1331,12 @@ void ScintillaEditorWidget::configureLexer(const QString &firstLine)
         send(SCI_SETKEYWORDS, 3, reinterpret_cast<sptr_t>(keys.doc.constData()));
 }
 
-void ScintillaEditorWidget::onMarginClicked(Scintilla::Position position, Scintilla::KeyMod, int margin)
+void ScintillaEditorWidget::onMarginClicked(int position, int, int margin)
 {
     const int line = static_cast<int>(send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(position)));
-    // 断点栏（kBreakpointMargin）点击只广播信号，增删断点由 BreakpointEditorContribution 订阅后处理
+    // 断点栏（kGlyphMargin）点击只广播信号，增删断点由 BreakpointEditorContribution 订阅后处理
     // （对位 breakpointEditorContribution 的 onMouseDown）；折叠栏（margin 1）→ FoldingController 开合。
-    if (margin == kBreakpointMargin)
+    if (margin == kGlyphMargin)
     {
         emit marginClickedAt(margin, line);
         return;
@@ -937,8 +1458,8 @@ void ScintillaEditorWidget::revealLine(int lineNumber, editor::ScrollType scroll
     send(SCI_GOTOLINE, static_cast<uptr_t>(line));
     // 载体差异：本仓 Scintilla 行跳转为同步置位，ScrollType 的 Smooth/Immediate 两档以是否
     // 立即 update 区分（基准由 view 层按 scrollType 选平滑动画，C++ 载体无对应动画管线）。
-    if (scrollType == editor::ScrollType::Immediate)
-        update();
+    if (scrollType == editor::ScrollType::Immediate && m_scintilla)
+        m_scintilla->update();
     setFocus();
     updateCursorStatus();
     notifyStatusChanged();
@@ -1114,9 +1635,9 @@ void ScintillaEditorWidget::emitCursorSelectionEvent()
     Q_EMIT cursorSelectionEvent(event);
 }
 
-editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(Scintilla::Position position) const
+editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(int position) const
 {
-    const Scintilla::Position clamped = qBound<Scintilla::Position>(0, position, send(SCI_GETLENGTH));
+    const int clamped = qBound(0, position, static_cast<int>(send(SCI_GETLENGTH)));
     const sptr_t line = send(SCI_LINEFROMPOSITION, static_cast<uptr_t>(clamped));
     const sptr_t lineStart = send(SCI_POSITIONFROMLINE, static_cast<uptr_t>(line));
     // 列按字符计（基准列号单位），UTF-8 多字节字符占一列。
@@ -1126,7 +1647,7 @@ editor::core::Position ScintillaEditorWidget::lineColumnFromPosition(Scintilla::
     return editor::core::Position{static_cast<int>(line) + 1, static_cast<int>(column) + 1};
 }
 
-Scintilla::Position ScintillaEditorWidget::positionFromLineColumn(int lineNumber, int column) const
+int ScintillaEditorWidget::positionFromLineColumn(int lineNumber, int column) const
 {
     const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
     const int line = qBound(1, lineNumber, qMax(1, lineCount)) - 1;
@@ -1135,7 +1656,7 @@ Scintilla::Position ScintillaEditorWidget::positionFromLineColumn(int lineNumber
     const int chars = qMax(0, column - 1);
     const sptr_t position =
         chars > 0 ? send(SCI_POSITIONRELATIVE, static_cast<uptr_t>(lineStart), static_cast<sptr_t>(chars)) : lineStart;
-    return qBound<Scintilla::Position>(lineStart, position, lineEnd);
+    return static_cast<int>(qBound<Scintilla::Position>(lineStart, position, lineEnd));
 }
 
 std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeCursorPosition(
@@ -1157,8 +1678,10 @@ QString ScintillaEditorWidget::getValue() const
 
 void ScintillaEditorWidget::setValue(const QString &value)
 {
-    // 对位 setValue(value)：整篇替换；基准经 model.setValue 落栈，故撤销栈随替换重置。
+    // 对位 setValue(value)（editorBrowser.ts:951）：整篇替换。基准走 model.setValue
+    // （textModel.ts:484 → _setValueFromTextBuffer），撤销栈随整篇替换重置，故替换后清空撤销栈。
     applyModelText(value.toUtf8());
+    send(SCI_EMPTYUNDOBUFFER);
 }
 
 std::unique_ptr<base::IDisposable>
@@ -1227,10 +1750,34 @@ std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeCursorSelec
     return base::toDisposable([connection]() { QObject::disconnect(connection); });
 }
 
+int ScintillaEditorWidget::getScrollWidth() const
+{
+    // 对位 editorBrowser.ts:961 getScrollWidth：内容宽度（像素）。SCI_GETSCROLLWIDTH 即该值
+    // （未显式设置时 Scintilla 用默认滚动宽度，与基准由内容/视口推导的语义同向）。
+    return static_cast<int>(send(SCI_GETSCROLLWIDTH));
+}
+
+int ScintillaEditorWidget::getScrollLeft() const
+{
+    // 对位 editorBrowser.ts:965 getScrollLeft：水平滚动像素量，Scintilla 的 X offset 即该值。
+    return static_cast<int>(send(SCI_GETXOFFSET));
+}
+
+int ScintillaEditorWidget::getScrollHeight() const
+{
+    // 对位 editorBrowser.ts:975 getScrollHeight：内容高度（像素）= 行数 × 行高。
+    // Scintilla 不直接暴露该像素值，按行高推导（与 getScrollTop 同一折算口径）。
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    return qMax(0, lineCount) * static_cast<int>(send(SCI_TEXTHEIGHT, 0));
+}
+
 int ScintillaEditorWidget::getScrollTop() const
 {
-    // 本仓按行承载（首可见行 0 基）；像素级滚动量在 Scintilla 承载下不单独暴露，见契约注释。
-    return static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    // 对位 editorBrowser.ts:979 getScrollTop：垂直滚动像素量（不是行号）。
+    // Scintilla 的垂直滚动以行为单位（首可见行 = SCI_GETFIRSTVISIBLELINE，无亚行像素滚动），
+    // 故像素量与行严格成比例：scrollTop = 首可见行 × 行高。行高按默认样式（行 0）取。
+    const int firstVisibleLine = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
+    return qMax(0, firstVisibleLine) * static_cast<int>(send(SCI_TEXTHEIGHT, 0));
 }
 
 QList<editor::core::Range> ScintillaEditorWidget::getVisibleRanges() const
@@ -1239,7 +1786,8 @@ QList<editor::core::Range> ScintillaEditorWidget::getVisibleRanges() const
     const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
     if (lineCount <= 0)
         return {};
-    const int firstVisible = getScrollTop();
+    // 首可见行直接取内核行号（getScrollTop 现在是像素量，不能当行用）。
+    const int firstVisible = static_cast<int>(send(SCI_GETFIRSTVISIBLELINE));
     const int linesOnScreen = qMax(1, static_cast<int>(send(SCI_LINESONSCREEN)));
     const int startLine = qBound(0, firstVisible, lineCount - 1);
     const int endLine = qBound(startLine, firstVisible + linesOnScreen - 1, lineCount - 1);
@@ -1307,6 +1855,102 @@ void ScintillaEditorWidget::applyDecorationHighlight(const QString & /*id*/, con
         send(SCI_INDICATORFILLRANGE, static_cast<uptr_t>(start), static_cast<uptr_t>(end - start));
     else
         send(SCI_INDICATORCLEARRANGE, static_cast<uptr_t>(start), static_cast<uptr_t>(end - start));
+}
+
+QString ScintillaEditorWidget::wholeLineColorToken(const QString &className)
+{
+    // 映射表 1:1 取自基准 CSS 变量：workbench/contrib/debug/browser/media/callStackEditorContribution.css
+    //   .debug-top-stack-frame-line      → var(--vscode-editor-stackFrameHighlightBackground)
+    //   .debug-focused-stack-frame-line  → var(--vscode-editor-focusedStackFrameHighlightBackground)
+    if (className == QLatin1String("debug-top-stack-frame-line"))
+        return QStringLiteral("editor.stackFrameHighlightBackground");
+    if (className == QLatin1String("debug-focused-stack-frame-line"))
+        return QStringLiteral("editor.focusedStackFrameHighlightBackground");
+    return {};
+}
+
+void ScintillaEditorWidget::applyWholeLineDecoration(const editor::IModelDecorationOptions &options,
+                                                     const editor::core::Range &range, bool add)
+{
+    if (!options.isWholeLine || options.className.isEmpty())
+        return;
+    const QString token = wholeLineColorToken(options.className);
+    if (token.isEmpty())
+        return; // 未登记的类名：本仓无 CSS 层，不画（载体差异见头注）
+
+    auto it = m_wholeLineMarkers.find(options.className);
+    int marker = 0;
+    if (it != m_wholeLineMarkers.end())
+        marker = it.value();
+    else if (add)
+    {
+        marker = m_nextGlyphMarginMarker++;
+        m_wholeLineMarkers.insert(options.className, marker);
+        send(SCI_MARKERDEFINE, static_cast<uptr_t>(marker), SC_MARK_BACKGROUND);
+        const QColor color = m_theme ? m_theme->color(token) : QColor();
+        if (color.isValid())
+            send(SCI_MARKERSETBACK, static_cast<uptr_t>(marker), colorToScintilla(color));
+    }
+    else
+        return;
+
+    const int firstLine = qMax(0, range.startLineNumber - 1);
+    const int lastLine = qMax(firstLine, range.endLineNumber - 1);
+    const int lines = static_cast<int>(send(SCI_GETLINECOUNT));
+    for (int line = firstLine; line <= lastLine && line < lines; ++line)
+    {
+        if (add)
+            send(SCI_MARKERADD, static_cast<uptr_t>(line), static_cast<sptr_t>(marker));
+        else
+            send(SCI_MARKERDELETE, static_cast<uptr_t>(line), static_cast<sptr_t>(marker));
+    }
+}
+
+void ScintillaEditorWidget::applyGlyphMarginDecoration(const editor::IModelDecorationOptions &options,
+                                                       const editor::core::Range &range, bool add)
+{
+    // 对位 viewParts/glyphMargin：装饰的 glyphMarginClassName 决定 glyph margin 图元，
+    // 整行装饰在范围内每一行都画（基准按 lanes 渲染，本仓单 lane）。
+    // 载体差异：基准类名指向 CSS 图标（codicon 字体），本仓无图标字体，按类名映射到内核 marker 图元。
+    if (options.glyphMarginClassName.isEmpty())
+        return;
+    auto it = m_glyphMarginMarkers.find(options.glyphMarginClassName);
+    int marker = 0;
+    if (it != m_glyphMarginMarkers.end())
+        marker = it.value();
+    else if (add)
+    {
+        // 两个预留图元：断点圆点 / 暂停行箭头；其余类名各分配一个新编号，画圆点。
+        const QString className = options.glyphMarginClassName;
+        if (className.contains(QLatin1String("debug-breakpoint")))
+            marker = kBreakpointMarker;
+        else if (className.contains(QLatin1String("debug-stackframe")))
+            marker = kDebugLineMarker;
+        else
+            marker = m_nextGlyphMarginMarker++;
+        m_glyphMarginMarkers.insert(className, marker);
+        if (marker >= kFirstDecorationMarker)
+        {
+            send(SCI_MARKERDEFINE, static_cast<uptr_t>(marker), SC_MARK_CIRCLE);
+            // 通用图元取 info 色；主题未登记该 token 时用兜底色（getColor 返回 optional）。
+            const QColor info = m_theme ? m_theme->color(QStringLiteral("editorInfo.foreground")) : QColor();
+            send(SCI_MARKERSETFORE, static_cast<uptr_t>(marker),
+                 colorToScintilla(info.isValid() ? info : QColor(0x75, 0xBE, 0xFF)));
+        }
+    }
+    else
+        return; // 未登记过的类名没有图元可撤
+
+    const int firstLine = qMax(0, range.startLineNumber - 1);
+    const int lastLine = qMax(firstLine, range.endLineNumber - 1);
+    const int lines = static_cast<int>(send(SCI_GETLINECOUNT));
+    for (int line = firstLine; line <= lastLine && line < lines; ++line)
+    {
+        if (add)
+            send(SCI_MARKERADD, static_cast<uptr_t>(line), static_cast<sptr_t>(marker));
+        else
+            send(SCI_MARKERDELETE, static_cast<uptr_t>(line), static_cast<sptr_t>(marker));
+    }
 }
 
 std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeModelDecorations(
@@ -1377,6 +2021,28 @@ QList<editor::IModelDecoration> ScintillaEditorWidget::getAllDecorationsForModel
     return result;
 }
 
+namespace {
+
+// 对位 textModel.ts:2662-2665 ModelDecorationsChangedEvent.checkAffectedAndFire 的四类判据：
+//   affectsMinimap     ||= !!options.minimap?.position
+//   affectsOverviewRuler ||= !!options.overviewRuler?.color
+//   affectsGlyphMargin ||= !!options.glyphMarginClassName
+//   affectsLineNumber  ||= !!options.lineNumberClassName
+// 注意：只认 className 系列字段，不认 glyphMargin 选项对象本身（基准口径）。
+void accumulateDecorationEffect(editor::IModelDecorationsChangedEvent &affected,
+                                const editor::IModelDecorationOptions &options)
+{
+    // 基准 `!!options.minimap?.position`：present 且 position 非 0。MinimapPosition 只有
+    // Inline=1 / Gutter=2（model.ts:78-83），故 present 即真。
+    affected.affectsMinimap = affected.affectsMinimap || options.minimap.has_value();
+    affected.affectsOverviewRuler =
+        affected.affectsOverviewRuler || (options.overviewRuler.has_value() && !options.overviewRuler->color.isEmpty());
+    affected.affectsGlyphMargin = affected.affectsGlyphMargin || !options.glyphMarginClassName.isEmpty();
+    affected.affectsLineNumber = affected.affectsLineNumber || !options.lineNumberClassName.isEmpty();
+}
+
+} // namespace
+
 QStringList ScintillaEditorWidget::applyDelta(const QStringList &oldDecorations,
                                               const QList<editor::IModelDeltaDecoration> &newDecorations,
                                               bool emitSignal)
@@ -1390,10 +2056,9 @@ QStringList ScintillaEditorWidget::applyDelta(const QStringList &oldDecorations,
         if (it == m_decorations.end())
             continue;
         applyDecorationHighlight(id, it.value().range, false);
-        affected.affectsMinimap = affected.affectsMinimap || it.value().options.minimap.has_value();
-        affected.affectsOverviewRuler = affected.affectsOverviewRuler || it.value().options.overviewRuler.has_value();
-        affected.affectsGlyphMargin = affected.affectsGlyphMargin || it.value().options.glyphMargin.has_value();
-        affected.affectsLineNumber = affected.affectsLineNumber || !it.value().options.className.isEmpty();
+        applyGlyphMarginDecoration(it.value().options, it.value().range, false);
+        applyWholeLineDecoration(it.value().options, it.value().range, false);
+        accumulateDecorationEffect(affected, it.value().options);
         m_decorations.erase(it);
         changed = true;
     }
@@ -1407,21 +2072,34 @@ QStringList ScintillaEditorWidget::applyDelta(const QStringList &oldDecorations,
         held.options = delta.options;
         held.ownerId = QStringLiteral("editor");
         affected.affectsMinimap = affected.affectsMinimap || held.options.minimap.has_value();
-        affected.affectsOverviewRuler = affected.affectsOverviewRuler || held.options.overviewRuler.has_value();
-        affected.affectsGlyphMargin = affected.affectsGlyphMargin || held.options.glyphMargin.has_value();
-        affected.affectsLineNumber = affected.affectsLineNumber || !held.options.className.isEmpty();
+        affected.affectsOverviewRuler = affected.affectsOverviewRuler || (held.options.overviewRuler.has_value() &&
+                                                                          !held.options.overviewRuler->color.isEmpty());
+        affected.affectsGlyphMargin = affected.affectsGlyphMargin || !held.options.glyphMarginClassName.isEmpty();
+        affected.affectsLineNumber = affected.affectsLineNumber || !held.options.lineNumberClassName.isEmpty();
         m_decorations.insert(id, held);
         applyDecorationHighlight(id, held.range, true);
+        applyGlyphMarginDecoration(held.options, held.range, true);
+        applyWholeLineDecoration(held.options, held.range, true);
         ids.append(id);
         changed = true;
     }
+    // 累积器落库（对位 textModel.ts 的 _decorationEventAccum 成员）：本批影响面并进成员，
+    // 未发事件时继续累积到下一批（changeDecorations 批次末尾统一 doFire）。
+    m_decorationEventAccum = affected;
     // 幂等：无实际增删（如重复删除不存在的 id）不发事件。
     if (emitSignal && changed)
     {
         Q_EMIT decorationsChanged();
         // 负载口径：本次增删影响的四类面，随事件一次带出（不在订阅回调里回读表）。
         Q_EMIT decorationsEvent(affected);
-        m_decorationEventAccum = editor::IModelDecorationsChangedEvent{false, false, false, false};
+        // 对位 textModel.ts:2694-2697 doFire 的复位口径：只复位 minimap/overviewRuler/glyphMargin
+        // 三项，affectsLineNumber 基准不复位（一旦置真，后续事件持续报真）——照抄以保持 1:1。
+        // 本函数按局部 affected 计算负载（不直接改累加器），须把本次 affectsLineNumber 终值
+        // 写回累加器，基准 doFire 的"一旦置真后续持续报真"口径方能成立。
+        m_decorationEventAccum.affectsLineNumber = affected.affectsLineNumber;
+        m_decorationEventAccum.affectsMinimap = false;
+        m_decorationEventAccum.affectsOverviewRuler = false;
+        m_decorationEventAccum.affectsGlyphMargin = false;
     }
     return ids;
 }
@@ -1430,6 +2108,108 @@ QStringList ScintillaEditorWidget::deltaDecorations(const QStringList &oldDecora
                                                     const QList<editor::IModelDeltaDecoration> &newDecorations)
 {
     return applyDelta(oldDecorations, newDecorations, true);
+}
+
+namespace {
+// 对位 codeEditorWidget.ts:2431 class EditorDecorationsCollection implements IEditorDecorationsCollection。
+// 只持自己那批 id；set/append 期间置 _isChangingDecorations，自身引起的变更不回调订阅者（基准 :2495-2518）。
+class EditorDecorationsCollection final : public editor::IEditorDecorationsCollection
+{
+public:
+    EditorDecorationsCollection(ScintillaEditorWidget *editor, const QList<editor::IModelDeltaDecoration> &decorations)
+        : m_editor(editor)
+    {
+        if (!decorations.isEmpty())
+            set(decorations);
+    }
+
+    std::unique_ptr<base::IDisposable>
+    onDidChange(std::function<void(const editor::IModelDecorationsChangedEvent &)> listener) override
+    {
+        return m_editor->onDidChangeModelDecorations(
+            [this, callback = std::move(listener)](const editor::IModelDecorationsChangedEvent &event) {
+                if (m_isChangingDecorations)
+                    return;
+                callback(event);
+            });
+    }
+
+    int length() const override { return m_decorationIds.size(); }
+
+    std::optional<editor::core::Range> getRange(int index) const override
+    {
+        if (!m_editor->hasModel() || index < 0 || index >= m_decorationIds.size())
+            return std::nullopt;
+        for (const editor::IModelDecoration &decoration : m_editor->getAllDecorationsForModel())
+            if (decoration.id == m_decorationIds.at(index))
+                return decoration.range;
+        return std::nullopt;
+    }
+
+    QList<editor::core::Range> getRanges() const override
+    {
+        QList<editor::core::Range> result;
+        if (!m_editor->hasModel())
+            return result;
+        const QList<editor::IModelDecoration> all = m_editor->getAllDecorationsForModel();
+        for (const QString &id : m_decorationIds)
+            for (const editor::IModelDecoration &decoration : all)
+                if (decoration.id == id)
+                {
+                    result.append(decoration.range);
+                    break;
+                }
+        return result;
+    }
+
+    bool has(const editor::IModelDecoration &decoration) const override
+    {
+        return m_decorationIds.contains(decoration.id);
+    }
+
+    void clear() override
+    {
+        if (m_decorationIds.isEmpty())
+            return;
+        set({});
+    }
+
+    QStringList set(const QList<editor::IModelDeltaDecoration> &newDecorations) override
+    {
+        m_isChangingDecorations = true;
+        const QStringList previous = m_decorationIds;
+        m_editor->changeDecorations(
+            [this, &newDecorations, &previous](editor::IModelDecorationsChangeAccessor &accessor) {
+                m_decorationIds = accessor.deltaDecorations(previous, newDecorations);
+            });
+        m_isChangingDecorations = false;
+        return m_decorationIds;
+    }
+
+    QStringList append(const QList<editor::IModelDeltaDecoration> &newDecorations) override
+    {
+        m_isChangingDecorations = true;
+        QStringList added;
+        m_editor->changeDecorations([this, &newDecorations, &added](editor::IModelDecorationsChangeAccessor &accessor) {
+            added = accessor.deltaDecorations({}, newDecorations);
+            m_decorationIds.append(added);
+        });
+        m_isChangingDecorations = false;
+        return added;
+    }
+
+private:
+    ScintillaEditorWidget *m_editor;
+    QStringList m_decorationIds;
+    bool m_isChangingDecorations = false;
+};
+} // namespace
+
+std::unique_ptr<editor::IEditorDecorationsCollection>
+ScintillaEditorWidget::createDecorationsCollection(const QList<editor::IModelDeltaDecoration> &decorations)
+{
+    // 对位 codeEditorWidget.ts:1330：new EditorDecorationsCollection(this, decorations)。
+    return std::make_unique<EditorDecorationsCollection>(this, decorations);
 }
 
 void ScintillaEditorWidget::changeDecorations(
@@ -1449,20 +2229,24 @@ void ScintillaEditorWidget::changeDecorations(
         {
             m_owner->applyDelta({id}, {decoration}, false);
         }
-        void deltaDecorations(const QStringList &remove, const QList<editor::IModelDeltaDecoration> &add) override
+        QStringList deltaDecorations(const QStringList &remove,
+                                     const QList<editor::IModelDeltaDecoration> &add) override
         {
-            m_owner->applyDelta(remove, add, false);
+            return m_owner->applyDelta(remove, add, false);
         }
 
     private:
         ScintillaEditorWidget *m_owner;
     } accessor(this);
-    m_decorationEventAccum = editor::IModelDecorationsChangedEvent{false, false, false, false};
+    // 对位 changeDecorations 的 beginDeferredEmit/endDeferredEmit：累加器沿用当前态（不预清），
+    // 批次结束按 doFire 口径发一次并复位三项（affectsLineNumber 不复位，见 applyDelta 注记）。
     if (callback)
         callback(accessor);
     Q_EMIT decorationsChanged();
     Q_EMIT decorationsEvent(m_decorationEventAccum);
-    m_decorationEventAccum = editor::IModelDecorationsChangedEvent{false, false, false, false};
+    m_decorationEventAccum.affectsMinimap = false;
+    m_decorationEventAccum.affectsOverviewRuler = false;
+    m_decorationEventAccum.affectsGlyphMargin = false;
 }
 
 // ---- 选项面（对位 ICodeEditor 委托 IEditorConfiguration.options；载体差异见头注）----
@@ -1474,6 +2258,18 @@ std::unique_ptr<base::IDisposable> ScintillaEditorWidget::onDidChangeConfigurati
         this, &ScintillaEditorWidget::configurationEvent, this,
         [callback = std::move(listener)](const editor::config::ConfigurationChangedEvent &event) { callback(event); });
     return base::toDisposable([connection]() { QObject::disconnect(connection); });
+}
+
+void ScintillaEditorWidget::syncEditorReadonlyKey()
+{
+    // 对位 codeEditorWidget.ts:2266 `this._editorReadonly.set(options.get(EditorOption.readOnly))`：
+    // 键值取 computed options 的 readOnly（不取 ITextModel::isReadonly，基准两者是不同概念）。
+    // 本仓键表只有工作台全局 IContextKeyService（per-editor scoped service 未承载），故写全局层。
+    const std::any readOnly = getOption(editor::config::EditorOption::readOnly);
+    const bool isReadonly = readOnly.has_value() && std::any_cast<bool>(readOnly);
+    // 键本身只存 readOnly；取反（writable）在消费侧做，与基准 editorContextKeys.ts:48 一致。
+    nextpilot::plotscope::editor::editorReadonlyKey().setValue(nextpilot::plotscope::commands::contextKeyService(),
+                                                               isReadonly);
 }
 
 const editor::config::IComputedEditorOptions &ScintillaEditorWidget::getOptions() const { return m_computedOptions; }
@@ -1503,6 +2299,8 @@ void ScintillaEditorWidget::updateOptions(const editor::config::IEditorOptions &
         m_computedOptions.set(editor::config::EditorOption::readOnly, *newOptions.readOnly);
         changed[static_cast<std::size_t>(editor::config::EditorOption::readOnly)] = true;
         send(SCI_SETREADONLY, *newOptions.readOnly ? 1 : 0);
+        // 对位 codeEditorWidget.ts:2266：readOnly 变更后刷新 editorReadonly 上下文键。
+        syncEditorReadonlyKey();
     }
     if (newOptions.ariaLabel.has_value())
     {
@@ -1541,24 +2339,35 @@ ScintillaEditorWidget::onDidLayoutChange(std::function<void(const editor::config
 
 void ScintillaEditorWidget::setScrollPosition(const editor::INewScrollPosition &position, editor::ScrollType scrollType)
 {
-    // 对位 setScrollPosition(position, scrollType)（editorBrowser.ts:992）：
-    // scrollLeft 像素 → SCI_SETXOFFSET；scrollTop 像素 → 首可见行。
-    // 载体差异：本仓可见区按行承载，scrollTop 像素精度取整到行（见契约注释，逐字段登记）；
-    // 基准 ScrollType 仅 Smooth/Immediate 两档，此处按是否立即刷新区分（Scintilla 同步置位）。
+    // 对位 setScrollPosition(position, scrollType)（editorBrowser.ts:992）：按字段委派给
+    // setScrollLeft / setScrollTop（基准同样逐字段调用）。
     if (position.scrollLeft.has_value())
-        send(SCI_SETXOFFSET, static_cast<uptr_t>(qMax(0, *position.scrollLeft)));
+        setScrollLeft(*position.scrollLeft, scrollType);
     if (position.scrollTop.has_value())
-    {
-        const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
-        const int lineHeight = static_cast<int>(send(SCI_TEXTHEIGHT, 0));
-        const int pixelTop = qMax(0, *position.scrollTop);
-        // 像素 → 行折算（载体差异：取整到行）。
-        const int target = lineHeight > 0 ? qBound(0, pixelTop / lineHeight, qMax(0, lineCount - 1))
-                                          : qBound(0, pixelTop, qMax(0, lineCount - 1));
-        send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(target));
-    }
-    if (scrollType == editor::ScrollType::Immediate)
-        update();
+        setScrollTop(*position.scrollTop, scrollType);
+}
+
+void ScintillaEditorWidget::setScrollLeft(int newScrollLeft, editor::ScrollType scrollType)
+{
+    // 对位 editorBrowser.ts:984 setScrollLeft：像素 → SCI_SETXOFFSET（水平本即像素滚动）。
+    send(SCI_SETXOFFSET, static_cast<uptr_t>(qMax(0, newScrollLeft)));
+    if (scrollType == editor::ScrollType::Immediate && m_scintilla)
+        m_scintilla->update();
+}
+
+void ScintillaEditorWidget::setScrollTop(int newScrollTop, editor::ScrollType scrollType)
+{
+    // 对位 editorBrowser.ts:988 setScrollTop：像素 → 首可见行。
+    // Scintilla 垂直滚动只到行边界，故像素必须取整到行（与 getScrollTop 的 ×行高 互为逆映射）；
+    // 这正是 Scintilla 内核的能力边界，不引入自造滚动实现。
+    const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
+    const int lineHeight = static_cast<int>(send(SCI_TEXTHEIGHT, 0));
+    const int pixelTop = qMax(0, newScrollTop);
+    const int target = lineHeight > 0 ? qBound(0, pixelTop / lineHeight, qMax(0, lineCount - 1))
+                                      : qBound(0, pixelTop, qMax(0, lineCount - 1));
+    send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(target));
+    if (scrollType == editor::ScrollType::Immediate && m_scintilla)
+        m_scintilla->update();
 }
 
 editor::config::EditorLayoutInfo ScintillaEditorWidget::getLayoutInfo() const
@@ -1572,9 +2381,12 @@ editor::config::EditorLayoutInfo ScintillaEditorWidget::getLayoutInfo() const
     //     verticalScrollbarWidth/horizontalScrollbarHeight —— 本仓未计算，留默认（std::any 空 / 0 / false）。
     editor::config::EditorLayoutInfo info{};
     info.width = static_cast<double>(width());
-    const double lineHeight = static_cast<double>(send(SCI_TEXTHEIGHT, 0));
+    // height 对位基准 EditorLayoutInfo.height = 内容区真实像素高（editorBrowser.ts:1102）：
+    // 直接取 viewport 的像素高（与 viewportOrigin() 同假定：承载构造后 viewport 恒非空）。
+    // 不用 lineHeight × SCI_LINESONSCREEN 的整行折算值——后者丢掉末行不足一行的高度，
+    // 令依赖真实可用高度的消费者（zoneWidget _getMaximumHeightInLines）少算 sash 上限。
     const int lines = qMax(1, static_cast<int>(send(SCI_LINESONSCREEN)));
-    info.height = lineHeight * lines;
+    info.height = static_cast<double>(viewport()->height());
     info.viewportColumn = static_cast<double>(lines);
     return info;
 }
@@ -1659,7 +2471,7 @@ void ScintillaEditorWidget::onCharAdded(int ch)
     send(SCI_SETLINEINDENTATION, static_cast<uptr_t>(line), static_cast<sptr_t>(indent));
 }
 
-void ScintillaEditorWidget::keyPressEvent(QKeyEvent *event)
+bool ScintillaEditorWidget::handleEditorKeyPress(QKeyEvent *event)
 {
     // 对位 TabFocus 语义（tabFocus.ts:29-33）：tabFocusMode 为真时 Tab/Shift+Tab 不插入
     // 缩进、交还焦点导航链（editor.action.toggleTabFocusMode 切换；载体差异见 tabFocus.h 2）。
@@ -1667,11 +2479,37 @@ void ScintillaEditorWidget::keyPressEvent(QKeyEvent *event)
         (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab))
     {
         event->ignore();
-        return;
+        return true;
     }
-    if (handleSurroundKeystroke(event))
+    return handleSurroundKeystroke(event);
+}
+
+bool ScintillaEditorWidget::event(QEvent *event)
+{
+    // 对位 VSCode：Tab/Backtab 是编辑器的普通按键，由按键处理链消费，而不是被
+    // Qt 默认的焦点导航截走。组合式承载下 offscreen/合成键不走焦点导航，故在此
+    // 把 Tab/Backtab 交回本类 keyPressEvent，与真实键盘路径同构（1:1）。
+    if (event->type() == QEvent::KeyPress)
+    {
+        auto *keyEvent = static_cast<QKeyEvent *>(event);
+        if (keyEvent->key() == Qt::Key_Tab || keyEvent->key() == Qt::Key_Backtab)
+        {
+            keyPressEvent(keyEvent);
+            return true;
+        }
+    }
+    return QWidget::event(event);
+}
+
+void ScintillaEditorWidget::keyPressEvent(QKeyEvent *event)
+{
+    // tabFocus 开启时 Tab/Backtab 交还焦点导航链（对位 toggleTabFocusMode）。
+    if (handleEditorKeyPress(event))
         return;
-    ScintillaEditBase::keyPressEvent(event);
+    // 焦点归编辑器本身（不设 focus proxy）：按键经标准事件链转交内部承载 face，
+    // 由 Scintilla 的 KeyDown(SCK_TAB/SCK_BACKTAB) 原生处理缩进，与真实键盘同路径。
+    if (m_scintilla)
+        QCoreApplication::sendEvent(m_scintilla, event);
 }
 
 bool ScintillaEditorWidget::handleSurroundKeystroke(QKeyEvent *event)
@@ -1720,10 +2558,12 @@ void ScintillaEditorWidget::onUpdateUi()
     {
         m_lastFirstVisibleLine = firstVisibleLine;
         Q_EMIT scrolled();
-        // 契约事件负载：滚动量在事件时刻的快照（scrollTop 本仓按行承载，见 getScrollTop 头注）。
+        // 契约事件负载：滚动量在事件时刻的快照（全部为像素，与 getScrollTop/getScrollLeft 同源）。
         editor::IScrollEvent event;
-        event.scrollTop = firstVisibleLine;
-        event.scrollLeft = static_cast<int>(send(SCI_GETXOFFSET));
+        event.scrollTop = getScrollTop();
+        event.scrollLeft = getScrollLeft();
+        event.scrollWidth = getScrollWidth();
+        event.scrollHeight = getScrollHeight();
         event.scrollTopChanged = true;
         Q_EMIT scrollEvent(event);
     }
@@ -1743,7 +2583,7 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_STYLECLEARALL);
     send(SCI_SETMARGINBACKN, 0, colorToScintilla(bg));
     send(SCI_SETMARGINBACKN, 1, colorToScintilla(bg));
-    send(SCI_SETMARGINBACKN, kBreakpointMargin, colorToScintilla(bg));
+    send(SCI_SETMARGINBACKN, kGlyphMargin, colorToScintilla(bg));
     // 行号区背景：Scintilla 的 SC_MARGIN_NUMBER 走 STYLE_LINENUMBER.back 绘制，
     // 不读 SCI_SETMARGINBACKN（见 MarginView::PaintMargin）。必须显式设成 editor.background
     // 才能与编辑区同底色（对齐 VSCode gutter），否则是 Scintilla 默认浅灰 #F3F3F3。
@@ -1754,12 +2594,22 @@ void ScintillaEditorWidget::applyTheme()
     send(SCI_MARKERSETBACK, kBreakpointMarker, colorToScintilla(bg));
     send(SCI_MARKERSETFORE, kDebugLineMarker, colorToScintilla(colorOr("editor.selectionBackground", "#264F78")));
     send(SCI_MARKERSETBACK, kDebugLineMarker, colorToScintilla(bg));
+    // 整行背景装饰（对位 view-overlays 的类名底色）随主题重取色。
+    for (auto it = m_wholeLineMarkers.cbegin(); it != m_wholeLineMarkers.cend(); ++it)
+    {
+        const QString token = wholeLineColorToken(it.key());
+        if (token.isEmpty())
+            continue;
+        const QColor color = m_theme ? m_theme->color(token) : QColor();
+        if (color.isValid())
+            send(SCI_MARKERSETBACK, static_cast<uptr_t>(it.value()), colorToScintilla(color));
+    }
     // 折叠 marker 与括号高亮随主题。只用本仓 registry 已登记的 token——
     // 未登记 token 会返回洋红哨兵 #FF00FF（isValid 为真会被误用），故不写未登记名。
     const QColor foldFg = colorOr("tree.indentGuidesStroke", "#585858");
-    for (int i = 0; i < editor::FoldingController::foldMarkerCount(); ++i)
+    for (int i = 0; i < editor::scintillaEdit::foldMarkerCount(); ++i)
     {
-        const int marker = editor::FoldingController::foldMarkers()[i];
+        const int marker = editor::scintillaEdit::foldMarkerIds()[i];
         send(SCI_MARKERSETFORE, static_cast<uptr_t>(marker), static_cast<sptr_t>(colorToScintilla(foldFg)));
         send(SCI_MARKERSETBACK, static_cast<uptr_t>(marker), static_cast<sptr_t>(colorToScintilla(bg)));
     }
@@ -1931,19 +2781,19 @@ void ScintillaEditorWidget::applyModelText(const QByteArray &text)
     markDirty(false);
 }
 
-ScintillaEditorWidget::ByteSelection ScintillaEditorWidget::byteSelection() const
+QPair<int, int> ScintillaEditorWidget::byteSelection() const
 {
     // 对位 QTextCursor 的选区两端（start/end）：保留两处位置，保持一致。
-    const Scintilla::Position start = send(SCI_GETSELECTIONSTART);
-    const Scintilla::Position end = send(SCI_GETSELECTIONEND);
+    const int start = static_cast<int>(send(SCI_GETSELECTIONSTART));
+    const int end = static_cast<int>(send(SCI_GETSELECTIONEND));
     return {start, end};
 }
 
-void ScintillaEditorWidget::setByteSelection(ByteSelection sel)
+void ScintillaEditorWidget::setByteSelection(QPair<int, int> sel)
 {
     const sptr_t length = send(SCI_GETLENGTH);
-    const Scintilla::Position start = qMin(sel.anchor, length);
-    const Scintilla::Position end = qMin(sel.position, length);
+    const int start = static_cast<int>(qMin(static_cast<sptr_t>(sel.first), length));
+    const int end = static_cast<int>(qMin(static_cast<sptr_t>(sel.second), length));
     send(SCI_SETSELECTIONSTART, static_cast<uptr_t>(start));
     send(SCI_SETSELECTIONEND, static_cast<uptr_t>(end));
 }
@@ -1956,7 +2806,7 @@ void ScintillaEditorWidget::replaceContentPreservingUndo(const QByteArray &text)
     // 同步写入同理：这是模型 → 视图的镜像，不回灌模型。
     m_internalUpdate = true;
     send(SCI_SETTARGETRANGE, 0, static_cast<sptr_t>(length));
-    sends(SCI_REPLACETARGET, static_cast<uptr_t>(text.size()), text.constData());
+    send(SCI_REPLACETARGET, static_cast<uptr_t>(text.size()), reinterpret_cast<sptr_t>(text.constData()));
     m_internalUpdate = false;
 }
 
@@ -2033,28 +2883,35 @@ bool ScintillaEditorWidget::isMinimapEnabled() const { return m_minimapEnabled; 
 
 void ScintillaEditorWidget::applyLineNumbersConfig()
 {
-    LineNumberMode mode = LineNumberMode::On;
+    // 对位 EditorRenderLineNumbersOption（editorOptions.ts:4027）：读取值 → validate（枚举外回落默认）
+    // → compute（'off'/'on'/'relative'/'interval' 各归其档）。本仓配置是用户可编辑 JSON，
+    // 未经基准的 options schema 校验，故显式走 validate 再 compute。
+    // 生效值口径：配置值先过 schema 的 enum 白名单（对位 editorOptions.ts:4034，枚举外按未设置处理），
+    // 再进 validate（:4046，四档字符串/函数各归其档）。
+    editor::config::LineNumbersType raw;
     if (m_configuration)
     {
-        const QString value =
-            m_configuration->getValue(QStringLiteral("editor.lineNumbers")).toString(QStringLiteral("on"));
-        mode = lineNumberModeFromString(value);
+        const QVariant value = m_configuration->getValue(QStringLiteral("editor.lineNumbers"));
+        if (value.isValid() && editor::config::EditorRenderLineNumbersOption::enumValues().contains(value.toString()))
+            raw = value.toString();
     }
-    setLineNumberMode(mode);
+    setRenderLineNumbers(editor::config::EditorRenderLineNumbersOption::validate(raw));
 }
 
-void ScintillaEditorWidget::setLineNumberMode(LineNumberMode mode)
+void ScintillaEditorWidget::setRenderLineNumbers(
+    editor::config::InternalEditorRenderLineNumbersOptions renderLineNumbers)
 {
-    m_lineNumberMode = mode;
-    // 对位基准 lineNumbers.ts：off 整列不显示；on 走 Scintilla 原生绝对行号；
-    // relative/interval 需逐行定制文本，切到 SC_MARGIN_TEXT 由 refreshLineNumbers 写入。
-    if (mode == LineNumberMode::Off)
+    m_renderLineNumbers = std::move(renderLineNumbers);
+    // 对位基准 lineNumbers.ts：off 整列不显示（prepareRender 直接置 null，:145-148）；
+    // on 走 Scintilla 原生绝对行号；relative/interval 需逐行定制文本，切到 SC_MARGIN_TEXT 由
+    // refreshLineNumbers 写入（基准逐 view 行渲染文本，承载差异见 lineNumbers.h 文件注）。
+    if (m_renderLineNumbers.renderType == editor::config::RenderLineNumbersType::Off)
     {
         send(SCI_SETMARGINWIDTHN, 0, 0);
         return;
     }
     send(SCI_SETMARGINWIDTHN, 0, 42);
-    if (mode == LineNumberMode::On)
+    if (m_renderLineNumbers.renderType == editor::config::RenderLineNumbersType::On)
         send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
     else
         send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_TEXT);
@@ -2063,13 +2920,15 @@ void ScintillaEditorWidget::setLineNumberMode(LineNumberMode mode)
 
 void ScintillaEditorWidget::refreshLineNumbers()
 {
-    if (m_lineNumberMode != LineNumberMode::Relative && m_lineNumberMode != LineNumberMode::Interval)
+    if (m_renderLineNumbers.renderType != editor::config::RenderLineNumbersType::Relative &&
+        m_renderLineNumbers.renderType != editor::config::RenderLineNumbersType::Interval &&
+        m_renderLineNumbers.renderType != editor::config::RenderLineNumbersType::Custom)
         return;
     const int current = currentLine();
     const int lineCount = static_cast<int>(send(SCI_GETLINECOUNT));
     for (int i = 0; i < lineCount; ++i)
     {
-        const QString text = formatLineNumber(m_lineNumberMode, i + 1, current, lineCount);
+        const QString text = editor::getLineRenderLineNumber(m_renderLineNumbers, i + 1, current, lineCount);
         const QByteArray utf8 = text.toUtf8();
         send(SCI_MARGINSETTEXT, static_cast<uptr_t>(i), reinterpret_cast<sptr_t>(utf8.constData()));
     }
@@ -2203,17 +3062,19 @@ editor::IEditorContribution *ScintillaEditorWidget::getContribution(const QStrin
     return m_contributions->get(id);
 }
 
-void ScintillaEditorWidget::paintEvent(QPaintEvent *event)
+void ScintillaEditorWidget::focusInEvent(QFocusEvent *event)
 {
-    // 对位 CodeEditorContributions.onAfterFirstRender（codeEditorContributions.ts:58-61）：
-    // 首次渲染后实例化 AfterFirstRender 档贡献（pending 清空后为空转，重复渲染无开销）。
-    m_contributions->onAfterFirstRender();
-    ScintillaEditBase::paintEvent(event);
+    // 对位基准每编辑器一份 scoped 键服务（codeEditorWidget.ts:2237 bindTo 自身服务），
+    // 键值天然只反映当前编辑器；本仓键表是全局一份，故在焦点进入时按本编辑器刷新。
+    syncEditorReadonlyKey();
+    QWidget::focusInEvent(event);
 }
 
 void ScintillaEditorWidget::resizeEvent(QResizeEvent *event)
 {
-    ScintillaEditBase::resizeEvent(event);
+    QWidget::resizeEvent(event);
+    if (m_scintilla)
+        m_scintilla->setGeometry(rect());
     syncMinimap();
     // 对位 VSCode .find-widget 固定在编辑器右上角：窗口缩放时同步重定位，避免浮层错位。
     if (m_findWidget && m_findWidget->isVisible())
@@ -2246,7 +3107,7 @@ void ScintillaEditorWidget::showEditorContextMenu(const QPoint &screenPos)
     }
 }
 
-void ScintillaEditorWidget::contextMenuEvent(QContextMenuEvent *event)
+bool ScintillaEditorWidget::handleEditorContextMenu(QContextMenuEvent *event)
 {
     // 有 handler 时走工作台菜单（对位基准 ContextMenuController.showContextMenu），
     // 并接受事件避免再弹 Scintilla 原生菜单；无 handler 回退原生右键（兜底）。
@@ -2254,9 +3115,17 @@ void ScintillaEditorWidget::contextMenuEvent(QContextMenuEvent *event)
     {
         showEditorContextMenu(event->globalPos());
         event->accept();
-        return;
+        return true;
     }
-    ScintillaEditBase::contextMenuEvent(event);
+    return false;
+}
+
+void ScintillaEditorWidget::contextMenuEvent(QContextMenuEvent *event)
+{
+    if (handleEditorContextMenu(event))
+        return;
+    if (m_scintilla)
+        QCoreApplication::sendEvent(m_scintilla, event);
 }
 
 QString ScintillaEditorWidget::selectedText() const
@@ -2315,7 +3184,7 @@ bool ScintillaEditorWidget::replaceSelection(const QString &replacement)
     if (start == end)
         return false;
     send(SCI_SETTARGETRANGE, static_cast<uptr_t>(start), static_cast<sptr_t>(end));
-    sends(SCI_REPLACETARGET, static_cast<uptr_t>(bytes.size()), bytes.constData());
+    send(SCI_REPLACETARGET, static_cast<uptr_t>(bytes.size()), reinterpret_cast<sptr_t>(bytes.constData()));
     return true;
 }
 
@@ -2348,7 +3217,7 @@ int ScintillaEditorWidget::replaceAll(const QString &query, const QString &repla
         if (send(SCI_FINDTEXT, static_cast<uptr_t>(flags), reinterpret_cast<sptr_t>(&ttf)) < 0)
             break;
         send(SCI_SETTARGETRANGE, static_cast<uptr_t>(ttf.chrgText.cpMin), static_cast<sptr_t>(ttf.chrgText.cpMax));
-        sends(SCI_REPLACETARGET, static_cast<uptr_t>(repl.size()), repl.constData());
+        send(SCI_REPLACETARGET, static_cast<uptr_t>(repl.size()), reinterpret_cast<sptr_t>(repl.constData()));
         ++count;
         const Sci_PositionCR delta =
             static_cast<Sci_PositionCR>(repl.size()) - (ttf.chrgText.cpMax - ttf.chrgText.cpMin);
@@ -2401,4 +3270,42 @@ int ScintillaEditorWidget::matchesCount(const QString &query, int flags, int sco
     return count;
 }
 
+// ---- ICodeEditor 查找契约面：基准 matchCase/wholeWord/isRegex → 承载 SCFIND_* 位 ----
+namespace {
+int toFindFlags(bool matchCase, bool wholeWord, bool isRegex)
+{
+    return editor::scintillaEdit::findFlags(matchCase, wholeWord, isRegex);
+}
+} // namespace
+
+bool ScintillaEditorWidget::findText(const QString &query, bool previous, bool matchCase, bool wholeWord, bool isRegex,
+                                     int scopeStart, int scopeEnd)
+{
+    return find(query, previous, toFindFlags(matchCase, wholeWord, isRegex), scopeStart, scopeEnd);
+}
+
+bool ScintillaEditorWidget::replaceSelectionText(const QString &replacement) { return replaceSelection(replacement); }
+
+int ScintillaEditorWidget::replaceAllText(const QString &query, const QString &replacement, bool matchCase,
+                                          bool wholeWord, bool isRegex, int scopeStart, int scopeEnd)
+{
+    return replaceAll(query, replacement, toFindFlags(matchCase, wholeWord, isRegex), scopeStart, scopeEnd);
+}
+
+int ScintillaEditorWidget::matchesCountText(const QString &query, bool matchCase, bool wholeWord, bool isRegex,
+                                            int scopeStart, int scopeEnd) const
+{
+    return matchesCount(query, toFindFlags(matchCase, wholeWord, isRegex), scopeStart, scopeEnd);
+}
+
 } // namespace nextpilot::plotscope::scintillaeditor
+
+// 工厂实现（声明见 codeEditorService.h）：唯一 new 具体承载编辑器处。
+namespace nextpilot::plotscope::editor {
+ICodeEditor *createTextCodeEditor(const workbench::IResourceEditorInput &ref, QWidget *parent,
+                                  workbench::IThemeService *theme, workbench::ILanguageService *languages,
+                                  workbench::IConfigurationService *configuration)
+{
+    return new scintillaeditor::ScintillaEditorWidget(theme, ref, parent, languages, configuration);
+}
+} // namespace nextpilot::plotscope::editor

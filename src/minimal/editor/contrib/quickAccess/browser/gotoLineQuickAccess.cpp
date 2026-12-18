@@ -1,5 +1,7 @@
 #include "editor/contrib/quickAccess/browser/gotoLineQuickAccess.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <QRegularExpression>
 
 #include <algorithm>

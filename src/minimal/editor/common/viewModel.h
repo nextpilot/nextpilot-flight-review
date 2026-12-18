@@ -19,6 +19,7 @@
 #include <vector>
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 IViewModel：视图模型（命令侧唯一入口，区别于 ICodeEditor 的呈现面）。
 class IViewModel

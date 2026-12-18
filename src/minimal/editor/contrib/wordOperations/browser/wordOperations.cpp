@@ -1,28 +1,28 @@
 #include "editor/contrib/wordOperations/browser/wordOperations.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
-
-// 对位基准 wordNavigationType + inSelectionMode → Scintilla 词移动消息（载体差异 1）。
-// WordEnd → WORD*END（+ EXTEND），其余（WordStart/StartFast/Accessibility）→ WORD*（+ EXTEND）。
-int moveMessage(WordNavigationType nav, bool extend, bool left)
+using editor::ICodeEditor;
+// 对位 editor.executeEdits：字节区间 [start,end) 替换为 text（单撤销单元）。
+// byte↔Position 换算经契约 ITextModel，contrib 只见中性 Range；返回插入点字节位，
+// 与原 replaceRange 语义一致（start + 文本字节数）。
+int replaceBytes(editor::ICodeEditor *editor, int start, int end, const QByteArray &text)
 {
-    if (nav == WordNavigationType::WordEnd)
-    {
-        if (left)
-            return extend ? SCI_WORDLEFTENDEXTEND : SCI_WORDLEFTEND;
-        return extend ? SCI_WORDRIGHTENDEXTEND : SCI_WORDRIGHTEND;
-    }
-    if (left)
-        return extend ? SCI_WORDLEFTEXTEND : SCI_WORDLEFT;
-    return extend ? SCI_WORDRIGHTEXTEND : SCI_WORDRIGHT;
+    const auto model = editor->getModel();
+    const core::Position from = model->getPositionAt(start);
+    const core::Position to = model->getPositionAt(end);
+    const core::Range range(from.lineNumber, from.column, to.lineNumber, to.column);
+    editor->executeEdits(QStringLiteral("wordOperations"),
+                         {core::EditOperation::replace(range, QString::fromUtf8(text))});
+    return start + static_cast<int>(text.size());
 }
+
+// 对位基准 wordNavigationType → 词端语义：WordEnd → 词尾，其余（WordStart/StartFast/
+// Accessibility）→ 词首。方向/扩选由调用方给出；承载消息映射归 ICodeEditor 内核侧。
+bool isWordEnd(WordNavigationType nav) { return nav == WordNavigationType::WordEnd; }
 } // namespace
 
 // ---- MoveWordCommand / WordLeftCommand / WordRightCommand ----
@@ -33,16 +33,24 @@ MoveWordCommand::MoveWordCommand(const MoveWordOptions &opts)
 {
 }
 
-QVariant MoveWordCommand::runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant MoveWordCommand::runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                            const QVariantMap &)
 {
-    editor->send(_move());
+    // 对位基准 :46-58 outPosition 经 _moveTo 置位（inSelectionMode 保留 anchor）：
+    // 词导航光标移动走 ICodeEditor.moveWord 语义契约（承载消息映射归内核侧，外面不感知）。
+    _move(editor);
     return QVariant();
 }
 
-int WordLeftCommand::_move() const { return moveMessage(m_wordNavigationType, m_inSelectionMode, true); }
+void WordLeftCommand::_move(editor::ICodeEditor *editor) const
+{
+    editor->moveWord(isWordEnd(m_wordNavigationType), m_inSelectionMode, true);
+}
 
-int WordRightCommand::_move() const { return moveMessage(m_wordNavigationType, m_inSelectionMode, false); }
+void WordRightCommand::_move(editor::ICodeEditor *editor) const
+{
+    editor->moveWord(isWordEnd(m_wordNavigationType), m_inSelectionMode, false);
+}
 
 // ---- 左向 cursor 命令（构造参数对位基准 super({...})）----
 CursorWordStartLeft::CursorWordStartLeft()
@@ -125,59 +133,63 @@ DeleteWordCommand::DeleteWordCommand(const DeleteWordOptions &opts)
 {
 }
 
-QVariant DeleteWordCommand::runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant DeleteWordCommand::runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                              const QVariantMap &)
 {
     _delete(editor);
     return QVariant();
 }
 
-void DeleteWordLeftCommand::_delete(ScintillaEditorWidget *editor) const
+void DeleteWordLeftCommand::_delete(editor::ICodeEditor *editor) const
 {
     // 对位 WordOperations.deleteWordLeft：whitespaceHeuristics → 整词删除原语；
     // 否则按 wordNavigationType 取词首/词尾（载体差异 2）。
     if (m_whitespaceHeuristics)
     {
-        editor->send(SCI_DELWORDLEFT);
+        editor->deleteWordLeft(); // 启发式整词删除收敛进载体助手（清零裸删除消息）
         return;
     }
-    const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    // 光标字节位经契约 getOffsetAt 取得（清零 SCI_GETCURRENTPOS）。
+    const int caret = editor->getModel()->getOffsetAt(editor->getSelection().getPosition());
     int from = caret;
+    // 词边界经载体助手（清零 SCI_WORDENDPOSITION / SCI_WORDSTARTPOSITION）。
     if (m_wordNavigationType == WordNavigationType::WordEnd)
     {
-        from = static_cast<int>(editor->send(SCI_WORDENDPOSITION, caret, false));
+        from = editor->wordEndPos(caret, false);
         if (from > caret)
-            from = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, caret, false));
+            from = editor->wordStartPos(caret, false);
     }
     else
     {
-        from = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, caret, false));
+        from = editor->wordStartPos(caret, false);
     }
     if (from < caret)
-        scintillaEdit::replaceRange(editor, from, caret, QByteArray());
+        replaceBytes(editor, from, caret, QByteArray());
 }
 
-void DeleteWordRightCommand::_delete(ScintillaEditorWidget *editor) const
+void DeleteWordRightCommand::_delete(editor::ICodeEditor *editor) const
 {
     if (m_whitespaceHeuristics)
     {
-        editor->send(SCI_DELWORDRIGHT);
+        editor->deleteWordRight(); // 启发式整词删除收敛进载体助手（清零裸删除消息）
         return;
     }
-    const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+    // 光标字节位经契约 getOffsetAt 取得（清零 SCI_GETCURRENTPOS）。
+    const int caret = editor->getModel()->getOffsetAt(editor->getSelection().getPosition());
     int to = caret;
+    // 词边界经载体助手（清零 SCI_WORDSTARTPOSITION / SCI_WORDENDPOSITION）。
     if (m_wordNavigationType == WordNavigationType::WordEnd)
     {
-        to = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, caret, false));
+        to = editor->wordStartPos(caret, false);
         if (to < caret)
-            to = static_cast<int>(editor->send(SCI_WORDENDPOSITION, caret, false));
+            to = editor->wordEndPos(caret, false);
     }
     else
     {
-        to = static_cast<int>(editor->send(SCI_WORDENDPOSITION, caret, false));
+        to = editor->wordEndPos(caret, false);
     }
     if (to > caret)
-        scintillaEdit::replaceRange(editor, caret, to, QByteArray());
+        replaceBytes(editor, caret, to, QByteArray());
 }
 
 // ---- delete 命令（构造参数对位基准 super({...})）----
@@ -215,17 +227,19 @@ DeleteInsideWord::DeleteInsideWord() : EditorAction({QStringLiteral("deleteInsid
 {
 }
 
-QVariant DeleteInsideWord::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant DeleteInsideWord::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                const QVariantMap &)
 {
     // 对位 :485-537：词内区间 = 左词首（忽略光标贴词首的边界分类）至右词尾。
-    const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-    int s = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, caret, false));
-    int e = static_cast<int>(editor->send(SCI_WORDENDPOSITION, caret, false));
+    // 光标字节位经契约取得（清零 SCI_GETCURRENTPOS），词边界经载体助手
+    // （清零 SCI_WORDSTARTPOSITION / SCI_WORDENDPOSITION），置位走契约（清零 SCI_SETSEL）。
+    const int caret = editor->getModel()->getOffsetAt(editor->getSelection().getPosition());
+    int s = editor->wordStartPos(caret, false);
+    int e = editor->wordEndPos(caret, false);
     if (s == e)
         return QVariant(); // 基准 :510：不在词中无操作
-    const int caret2 = scintillaEdit::replaceRange(editor, s, e, QByteArray());
-    editor->send(SCI_SETSEL, caret2, caret2);
+    const int caret2 = replaceBytes(editor, s, e, QByteArray());
+    editor->setPosition(editor->getModel()->getPositionAt(caret2));
     return QVariant();
 }
 

@@ -1,20 +1,18 @@
 #include "editor/contrib/hover/browser/contentHoverWidget.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QLabel>
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-ContentHoverWidget::ContentHoverWidget(ScintillaEditorWidget *editor, QObject *parent)
-    : QObject(parent), m_editor(editor)
+ContentHoverWidget::ContentHoverWidget(editor::ICodeEditor *editor, QObject *parent)
+    : QObject(parent), m_editor(editor), m_editorGuard(editor ? editor->getDomNode() : nullptr)
 {
     // 对位 contentHoverWidget IContentWidget → editor 子控件覆层（载体差异 1）。
-    m_label = new QLabel(editor);
+    m_label = new QLabel(editor->getDomNode());
     m_label->setWindowFlags(Qt::Widget);
     m_label->setTextFormat(Qt::RichText);
     m_label->setWordWrap(true);
@@ -26,7 +24,7 @@ ContentHoverWidget::~ContentHoverWidget() = default;
 
 void ContentHoverWidget::showAt(const QStringList &contents, int line1, int column1)
 {
-    if (m_editor.isNull() || contents.isEmpty())
+    if (m_editorGuard.isNull() || contents.isEmpty())
     {
         hide();
         return;
@@ -36,10 +34,10 @@ void ContentHoverWidget::showAt(const QStringList &contents, int line1, int colu
         html += QStringLiteral("<div>%1</div>").arg(content.toHtmlEscaped());
     m_label->setText(html);
     const int pos = static_cast<int>(m_editor->positionFromLineColumn(line1, column1));
-    const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, pos);
-    const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, pos);
+    // 文档位置→屏幕像素收敛进载体助手（清零 POINTX/POINTYFROMPOSITION）。
+    const QPoint pt = m_editor->positionPoint(pos);
     m_label->adjustSize();
-    m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) + 18, m_label->width(), m_label->height());
+    m_label->setGeometry(pt.x(), pt.y() + 18, m_label->width(), m_label->height());
     m_label->show();
     m_label->raise();
 }
@@ -47,7 +45,7 @@ void ContentHoverWidget::showAt(const QStringList &contents, int line1, int colu
 void ContentHoverWidget::showAtGlyph(const QStringList &contents, int x, int y)
 {
     // 对位 glyphHoverWidget：margin 呈现（视口坐标直挂，载体差异 3）。
-    if (m_editor.isNull() || contents.isEmpty())
+    if (m_editorGuard.isNull() || contents.isEmpty())
     {
         hide();
         return;

@@ -189,3 +189,51 @@
 #include "editor/common/tokens/sparseTokensStore.h"
 #include "editor/common/tokens/tokenWithTextArray.h"
 #include "editor/common/standalone/standaloneEnums.h"
+
+// ---- EditorRenderLineNumbersOption（对位 editorOptions.ts:4027）----
+
+namespace nextpilot::plotscope::editor::config {
+
+const QStringList &EditorRenderLineNumbersOption::enumValues()
+{
+    // 对位 ctor 第四参 schema `enum: ['off', 'on', 'relative', 'interval']`（:4034）。
+    static const QStringList values{QStringLiteral("off"), QStringLiteral("on"), QStringLiteral("relative"),
+                                    QStringLiteral("interval")};
+    return values;
+}
+
+std::any EditorRenderLineNumbersOption::defaultValue() const
+{
+    // 对位 :4031 `super(..., { renderType: RenderLineNumbersType.On, renderFn: null }, ...)`。
+    return std::any(InternalEditorRenderLineNumbersOptions{});
+}
+
+InternalEditorRenderLineNumbersOptions EditorRenderLineNumbersOption::validate(const LineNumbersType &lineNumbers)
+{
+    // 基准此处读 this.defaultValue（字段）；C++ 由虚函数覆盖承载，取默认实例的装箱结果。
+    const InternalEditorRenderLineNumbersOptions fallback =
+        std::any_cast<InternalEditorRenderLineNumbersOptions>(EditorRenderLineNumbersOption().defaultValue());
+    if (!lineNumbers.has_value())
+        return fallback;
+
+    InternalEditorRenderLineNumbersOptions result = fallback;
+    if (lineNumbers.type() == typeid(std::function<QString(int)>))
+    {
+        // :4052-4054 typeof lineNumbers === 'function' → Custom + renderFn。
+        result.renderType = RenderLineNumbersType::Custom;
+        result.renderFn = std::any_cast<std::function<QString(int)>>(lineNumbers);
+        return result;
+    }
+    const QString value = std::any_cast<QString>(lineNumbers);
+    if (value == QLatin1String("interval"))
+        result.renderType = RenderLineNumbersType::Interval;
+    else if (value == QLatin1String("relative"))
+        result.renderType = RenderLineNumbersType::Relative;
+    else if (value == QLatin1String("on"))
+        result.renderType = RenderLineNumbersType::On;
+    else
+        result.renderType = RenderLineNumbersType::Off;
+    return result;
+}
+
+} // namespace nextpilot::plotscope::editor::config

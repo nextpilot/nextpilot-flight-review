@@ -1,8 +1,6 @@
 #include "editor/contrib/indentation/browser/indentation.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -80,20 +78,35 @@ IGuessedIndentation guessIndentation(const QByteArray &content, int defaultTabSi
 }
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
+// 对位 editor.executeEdits：字节区间 [start,end) 替换为 text（单撤销单元）。
+// byte↔Position 换算经契约 ITextModel，contrib 只见中性 Range；返回插入点字节位，
+// 与原 replaceRange 语义一致（start + 文本字节数）。
+int replaceBytes(editor::ICodeEditor *editor, int start, int end, const QByteArray &text)
+{
+    const auto model = editor->getModel();
+    const core::Position from = model->getPositionAt(start);
+    const core::Position to = model->getPositionAt(end);
+    const core::Range range(from.lineNumber, from.column, to.lineNumber, to.column);
+    editor->executeEdits(QStringLiteral("indentation"), {core::EditOperation::replace(range, QString::fromUtf8(text))});
+    return start + static_cast<int>(text.size());
+}
 
 // 行前导空白转换（IndentationToSpaces/ToTabs 共用，对位 :31-102 的 findMatches
 // 全模型替换语义：只转换行首缩进段）。
-void convertLeadingIndent(ScintillaEditorWidget *editor, bool toSpaces, int tabSize)
+void convertLeadingIndent(editor::ICodeEditor *editor, bool toSpaces, int tabSize)
 {
-    const sptr_t total = editor->send(SCI_GETLINECOUNT);
-    editor->send(SCI_BEGINUNDOACTION);
-    for (sptr_t line = 0; line < total; ++line)
+    // 对位基准 :31-102 行数取契约 getModel().getLineCount()；撤销单元用
+    // pushUndoStop()（内部即 SCI_BEGINUNDOACTION），清零两处裸消息。
+    const int total = editor->getModel()->getLineCount();
+    editor->pushUndoStop();
+    for (int line = 0; line < total; ++line)
     {
-        const int line1 = static_cast<int>(line) + 1;
-        const int s = scintillaEdit::lineStartPos(editor, line1);
-        const int e = scintillaEdit::lineEndPos(editor, line1);
-        const QByteArray text = scintillaEdit::rangeText(editor, s, e);
+        const int line1 = line + 1;
+        const int s = editor->getModel()->getOffsetAt(core::Position(line1, 1));
+        const int e =
+            editor->getModel()->getOffsetAt(core::Position(line1, editor->getModel()->getLineMaxColumn(line1)));
+        const QByteArray text = editor->getModel()->getValue().toUtf8().mid(s, (e) - (s));
         int i = 0;
         while (i < text.size() && (text.at(i) == ' ' || text.at(i) == '\t'))
             ++i;
@@ -125,9 +138,9 @@ void convertLeadingIndent(ScintillaEditorWidget *editor, bool toSpaces, int tabS
             }
         }
         if (converted != indent)
-            scintillaEdit::replaceRange(editor, s, s + i, converted);
+            replaceBytes(editor, s, s + i, converted);
     }
-    editor->send(SCI_ENDUNDOACTION);
+    editor->popUndoStop(); // 对位基准 pushUndoStop 闭合撤销单元（内部即 SCI_ENDUNDOACTION）。
 }
 } // namespace
 
@@ -138,7 +151,7 @@ IndentationToSpacesAction::IndentationToSpacesAction()
           {QStringLiteral("editor.action.indentationToSpaces"), QStringLiteral("Convert Indentation to Spaces")})
 {
 }
-QVariant IndentationToSpacesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant IndentationToSpacesAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                         const QVariantMap &)
 {
     convertLeadingIndent(editor, true, editor->tabSize());
@@ -149,7 +162,7 @@ IndentationToTabsAction::IndentationToTabsAction()
     : EditorAction({QStringLiteral("editor.action.indentationToTabs"), QStringLiteral("Convert Indentation to Tabs")})
 {
 }
-QVariant IndentationToTabsAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant IndentationToTabsAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                       const QVariantMap &)
 {
     convertLeadingIndent(editor, false, editor->tabSize());
@@ -163,7 +176,7 @@ ChangeIndentationSizeAction::ChangeIndentationSizeAction(bool insertSpaces, bool
     : EditorAction(opts), m_insertSpaces(insertSpaces), m_displaySizeOnly(displaySizeOnly)
 {
 }
-QVariant ChangeIndentationSizeAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant ChangeIndentationSizeAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                           const QVariantMap &args)
 {
     if (!args.contains(QStringLiteral("tabSize")))
@@ -204,10 +217,10 @@ DetectIndentation::DetectIndentation()
           {QStringLiteral("editor.action.detectIndentation"), QStringLiteral("Detect Indentation from Content")})
 {
 }
-QVariant DetectIndentation::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant DetectIndentation::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                 const QVariantMap &)
 {
-    const IGuessedIndentation guessed = guessIndentation(editor->content(), 4, true);
+    const IGuessedIndentation guessed = guessIndentation(editor->wholeText(), 4, true);
     editor->setIndentation(guessed.tabSize, guessed.insertSpaces);
     return QVariant();
 }
@@ -218,7 +231,7 @@ ReindentLinesAction::ReindentLinesAction()
     : EditorAction({QStringLiteral("editor.action.reindentlines"), QStringLiteral("Reindent Lines")})
 {
 }
-QVariant ReindentLinesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant ReindentLinesAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                   const QVariantMap &)
 {
     // 载体差异 4：无 AutoIndent 引擎，按当前缩进制式规范化行首空白（format on-type 基本承载）。
@@ -230,7 +243,7 @@ ReindentSelectedLinesAction::ReindentSelectedLinesAction()
     : EditorAction({QStringLiteral("editor.action.reindentselectedlines"), QStringLiteral("Reindent Selected Lines")})
 {
 }
-QVariant ReindentSelectedLinesAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant ReindentSelectedLinesAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                           const QVariantMap &)
 {
     convertLeadingIndent(editor, editor->insertSpaces(), editor->tabSize());
@@ -253,7 +266,7 @@ core::Selection AutoIndentOnPasteCommand::computeCursorState() const { return m_
 
 // ---- AutoIndentOnPaste ----
 
-AutoIndentOnPaste::AutoIndentOnPaste(ScintillaEditorWidget *editor) : m_editor(editor) {}
+AutoIndentOnPaste::AutoIndentOnPaste(editor::ICodeEditor *editor) : m_editor(editor) {}
 void AutoIndentOnPaste::paste() { m_selectionBeforePaste = m_editor->getSelection(); }
 void AutoIndentOnPaste::onDidPaste()
 {

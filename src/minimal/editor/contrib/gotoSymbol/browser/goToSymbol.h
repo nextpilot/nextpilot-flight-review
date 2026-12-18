@@ -18,28 +18,28 @@
 
 #include <QVariantMap>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 getDefinitionsAtPosition（:63）：recursive 参数按基准 _execute*_recursive
 // 变体（goToSymbol.ts :106-160）透传 true；本仓 registry 无递归提供者面 →
 // 参数承载但递归链空转（语义如实登记）。
-QList<LocationLink> getDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+QList<LocationLink> getDefinitionsAtPosition(editor::ICodeEditor *editor, int line1, int column1,
                                              bool recursive = false);
 // 对位 getDeclarationsAtPosition（:70）。
-QList<LocationLink> getDeclarationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+QList<LocationLink> getDeclarationsAtPosition(editor::ICodeEditor *editor, int line1, int column1,
                                               bool recursive = false);
 // 对位 getImplementationsAtPosition（:77）。
-QList<LocationLink> getImplementationsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+QList<LocationLink> getImplementationsAtPosition(editor::ICodeEditor *editor, int line1, int column1,
                                                  bool recursive = false);
 // 对位 getTypeDefinitionsAtPosition（:84）。
-QList<LocationLink> getTypeDefinitionsAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+QList<LocationLink> getTypeDefinitionsAtPosition(editor::ICodeEditor *editor, int line1, int column1,
                                                  bool recursive = false);
 // 对位 getReferencesAtPosition（:91）：compact = 结果恰两条且不含声明版只剩一条时取后者。
-QList<LocationLink> getReferencesAtPosition(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
-                                            bool compact = false, bool recursive = false);
+QList<LocationLink> getReferencesAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool compact = false,
+                                            bool recursive = false);
 // 对位 :110 _sortedAndDeduped：经 ReferencesModel 排序去重返回 links。
 QList<LocationLink> sortedAndDeduped(const QList<LocationLink> &links);
 

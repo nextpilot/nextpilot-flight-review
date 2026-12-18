@@ -18,10 +18,11 @@
 #
 # [[token]] 每条交代一个源路径的登记面：
 #   path    源路径 glob；带 `~` 时按捕获值分组成「一个包」，require 按包判。
-#   require 这个包里必须出现的 token（同一包的源码合起来看，剥掉注释后匹配）。
-#   forbid  这个包里任何文件都不许出现的 token（逐文件判）。
-#   except  这些路径不参与本规则（例如教学示例、非业务目录）。
-#   note    一句话说明用途。
+#   require  这个包里必须出现的 token（同一包的源码合起来看，剥掉注释后匹配）。
+#   forbid   这个包里任何文件都不许出现的 token（逐文件判）。
+#   forbid_regex 同 forbid，但按正则匹配（逐文件判，匹配前剥注释）。
+#   except   这些路径不参与本规则（例如教学示例、非业务目录）。
+#   note     一句话说明用途。
 #
 # 判定顺序（对所有 [[include]] 命中的规则合并后执行，与规则的书写顺序无关）：
 #   except 命中 → 放行
@@ -54,7 +55,7 @@
 # 写清 note。不要为了让检查通过把整包或整面塞进 allow。
 # ============================================================================
 
-schema = 9
+schema = 10
 
 # 例外单独成册：路径相对本文件所在目录，只放 except，不放结构性规则。
 exceptions = 'architecture-visibility-exceptions.toml'
@@ -137,15 +138,11 @@ forbid = ['@workbench', '@code']
 note = 'editor 只引 base / platform'
 
 # 编辑器实现可替换（IL425T）：contrib 不得直接引 scintilla 实现面，一律经 ICodeEditor。
-# 存量直连点作为债登记（只许减不许增），新增直连会被 forbid 拦下；每迁移一个模块收窄 except。
+# 存量直连已全部迁移完毕，无遗留 except；新增直连会被 forbid 拦下。
 [[include]]
 path = 'src/minimal/editor/contrib/**'
 forbid = ['@scintilla-impl']
-except = [
-    'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.h',
-    'src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil.h',
-]
-note = 'IL425T 存量直连债：contrib 暂放行 2 个 scintilla 实现头（widget/util），其余实现头（model/base 等）新增即拒绝；每迁移一模块删一条 except'
+note = 'IL425T：contrib 一律经 ICodeEditor 契约，禁止直连 scintilla 实现面（含 widget/util/model/base）；直连债已清零'
 
 [[include]]
 path = '@workbench'
@@ -287,6 +284,25 @@ note = '第三方内部互引，不引 src 任何代码'
 # ---------------------------------------------------------------- token 面
 # 业务包的登记面：业务贡献一律经 Workbench Contribution 登记，不用 Extension 那套。
 # path 里的 `~` 捕获子包名，require 按子包判：新加一个业务包自动纳入，不用改契约。
+
+# Scintilla 实现面只许留在承载层目录：src/minimal 其余源文件不得出现 SCI_ 消息、
+# 第三方 Scintilla/Lexilla 头、ScintillaEditBase 类型或 Scintilla:: 命名空间。
+# 白名单仅承载层目录；扫描前剥注释（注释里提 SCI_ 不误报），不留其他豁免。
+# tests/ 为白盒测试域整体豁免：source_root 仅 src，测试源码不纳入本扫描；
+# 测试直接驱动 Scintilla 内核（lexer/style/marker 等契约面未覆盖的能力），不在此约束内。
+[[token]]
+path = '@minimal'
+except = ['@scintilla-impl']
+forbid_regex = [
+    '\bSCI_[A-Z0-9_]+\b',
+    '#\s*include\s*[<"]Scintilla[^>"]*\.h[>"]',
+    '#\s*include\s*[<"](?:SciLexer|Sci_Position|ILexer|ILoader|Lexilla)\.h[>"]',
+    '#\s*include\s*[<"]editor/browser/widget/scintilla/[^>"]+\.h[>"]',
+    '\bScintillaEditBase\b',
+    '\bScintilla::',
+    '\bscintillaEdit\s*::',
+]
+note = 'Scintilla 实现面只许在 editor/browser/widget/scintilla 承载层：SCI_* 消息、Scintilla/Lexilla 头、承载层头 include 与 scintillaEdit:: 工具调用不得外泄；tests/ 白盒测试域整体豁免'
 
 [[token]]
 path = 'src/plotscope/workbench/contrib/~/**'

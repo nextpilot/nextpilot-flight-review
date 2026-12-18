@@ -1,10 +1,10 @@
 #include "editor/contrib/gotoSymbol/browser/symbolNavigation.h"
 
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 SymbolNavigationService &SymbolNavigationService::instance()
 {
@@ -33,15 +33,16 @@ void SymbolNavigationService::put(const ReferencesModel &model)
     m_hasSymbols = true;
 }
 
-bool SymbolNavigationService::revealNext(ScintillaEditorWidget *source)
+bool SymbolNavigationService::revealNext(editor::ICodeEditor *source)
 {
     // 对位 :80-115 revealNext：游标 +1（wrap）→ reveal（载体差异 3：单编辑器 reveal）。
     if (m_references.isEmpty())
         return false;
     m_currentIdx = (m_currentIdx + 1) % m_references.size();
     const OneReference &ref = m_references.at(m_currentIdx);
-    const int pos = source->positionFromLineColumn(ref.range.startLineNumber, ref.range.startColumn);
-    source->send(SCI_SETCURRENTPOS, pos);
+    // 置位走契约 ICodeEditor.setPosition（清零 SCI_SETCURRENTPOS）；
+    // revealPosition 对位基准 :115 reveal（setPosition 内含 reveal，保留显式调用不改变语义）。
+    source->setPosition(core::Position(ref.range.startLineNumber, ref.range.startColumn));
     source->revealPosition(ref.range.startLineNumber, ref.range.startColumn);
     // 载体差异 2：状态提示（"Symbol i of N"）→ 状态栏消息面。
     source->notifyStatusChanged();
@@ -60,7 +61,7 @@ void EditorState::dispose()
     m_editors.clear();
 }
 
-void EditorState::onDidAddEditor(ScintillaEditorWidget *editor)
+void EditorState::onDidAddEditor(editor::ICodeEditor *editor)
 {
     // 对位 :205-211 _onDidAddEditor：登记编辑器并以编辑器变更事件为监听源。
     if (!editor || m_editors.contains(editor))
@@ -70,7 +71,7 @@ void EditorState::onDidAddEditor(ScintillaEditorWidget *editor)
     m_onDidChange.fire(editor);
 }
 
-void EditorState::onDidRemoveEditor(ScintillaEditorWidget *editor)
+void EditorState::onDidRemoveEditor(editor::ICodeEditor *editor)
 {
     // 对位 :213-217 _onDidRemoveEditor：移除记账。
     m_editors.removeAll(editor);

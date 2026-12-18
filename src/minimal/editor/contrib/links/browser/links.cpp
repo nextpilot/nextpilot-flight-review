@@ -7,8 +7,6 @@
 #include <QRegularExpression>
 #include <QUrl>
 
-#include "Scintilla.h"
-
 namespace nextpilot::plotscope::editor {
 
 // 对位 links.ts :332 LinkOccurrence.decoration：{range, options} 装饰描述。
@@ -23,21 +21,21 @@ QVariantMap LinkOccurrence::decoration(const Link &link, bool useMetaKey)
 }
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
     target.languageId = editor->languageId();
-    target.source = editor->content();
+    target.source = editor->getModel()->getValue().toUtf8();
     return target;
 }
 
-// 1 基行列 → 文档字节偏移（对位基准 model.getPositionAt → SCI_POSITIONFROMLINE + 列偏移）。
-int posOf(ScintillaEditorWidget *editor, int line1, int column1)
+// 1 基行列 → 文档字节偏移（对位基准 model.getOffsetAt）。
+int posOf(editor::ICodeEditor *editor, int line1, int column1)
 {
-    return static_cast<int>(editor->positionFromLineColumn(line1, column1));
+    return editor->getModel()->getOffsetAt(core::Position(line1, column1));
 }
 
 } // namespace
@@ -84,14 +82,7 @@ bool getLinks(const OutlineTarget &target, LinksList &out)
     return false;
 }
 
-namespace {
-
-// 链接悬停装饰 indicator 槽位（本仓 indicator 分配：9 = 链接悬停专用槽，登记）。
-constexpr int kLinkIndicator = 9;
-
-} // namespace
-
-LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
+LinkDetector::LinkDetector(editor::ICodeEditor *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 links.ts :81-90 构造：ClickLinkGesture 装配——悬停装饰 + Ctrl+click 打开
     // （载体差异 1）。
@@ -99,12 +90,13 @@ LinkDetector::LinkDetector(ScintillaEditorWidget *editor, QObject *parent) : QOb
     connect(gesture, &ClickLinkGesture::onMouseMoveOrRelevantKeyDown, this,
             [this](const ClickLinkMouseEvent &e) { updateDecorations(e.position, e.hasTriggerModifier); });
     connect(gesture, &ClickLinkGesture::onExecute, this, [this](const ClickLinkMouseEvent &e) {
-        if (e.position < 0)
+        if (e.position < 0 || !m_editor->hasModel())
             return;
-        const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, e.position)) + 1;
-        const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, e.position)) + 1;
+        // 对位基准 onEditorMouseUp → getLinkOccurrence(mouseEvent.target.position)：
+        // 字节位经契约 getPositionAt 换 1 基行列（清零 SCI_LINEFROMPOSITION / SCI_GETCOLUMN）。
+        const core::Position hit = m_editor->getModel()->getPositionAt(e.position);
         Link link;
-        if (!getLinkOccurrence(line1, column1, link))
+        if (!getLinkOccurrence(hit.lineNumber, hit.column, link))
             return;
         QString error;
         openLinkOccurrence(link, error);
@@ -122,15 +114,16 @@ void LinkDetector::dispose()
 void LinkDetector::updateDecorations(int position, bool hasTriggerModifier)
 {
     // 对位 links.ts :503-525 updateDecorations：Ctrl 悬停 → 命中链接 → 下划线装饰。
-    if (!m_editor || position < 0 || !hasTriggerModifier)
+    if (!m_editor || !m_editor->hasModel() || position < 0 || !hasTriggerModifier)
     {
         removeDecorations();
         return;
     }
-    const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
-    const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
+    // 对位基准 _onEditorMouseMove → getLinkOccurrence(target.position)：字节位经契约
+    // getPositionAt 换 1 基行列（清零 SCI_LINEFROMPOSITION / SCI_GETCOLUMN）。
+    const core::Position hit = m_editor->getModel()->getPositionAt(position);
     Link link;
-    if (!getLinkOccurrence(line1, column1, link))
+    if (!getLinkOccurrence(hit.lineNumber, hit.column, link))
     {
         removeDecorations();
         return;
@@ -141,10 +134,11 @@ void LinkDetector::updateDecorations(int position, bool hasTriggerModifier)
     if (start == m_decoratedStart && end == m_decoratedEnd && m_hasDecorations)
         return; // 同链接已装饰（基准装饰漂移记账面）
     removeDecorations();
-    m_editor->send(SCI_SETINDICATORCURRENT, kLinkIndicator);
-    m_editor->send(SCI_INDICSETSTYLE, kLinkIndicator, INDIC_PLAIN); // 下划线面
-    m_editor->send(SCI_INDICSETFORE, kLinkIndicator, 0x4444AA);
-    m_editor->send(SCI_INDICATORFILLRANGE, start, end - start);
+    // 对位 links.ts 下划线装饰：经 ICodeEditor 契约投放 className 装饰（不暴露 indicator 槽号）。
+    editor::IModelDeltaDecoration deco;
+    deco.range = core::Range(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn);
+    deco.options.className = QStringLiteral("detected-link");
+    m_linkDecorationIds = m_editor->deltaDecorations(m_linkDecorationIds, {deco});
     m_decoratedStart = start;
     m_decoratedEnd = end;
     m_hasDecorations = true;
@@ -155,17 +149,14 @@ void LinkDetector::removeDecorations()
     // 对位基准 removeDecorations（装饰收集清理）。dispose 幂等（宿主已置空即静默返回）。
     if (!m_editor)
         return;
-    if (m_hasDecorations && m_decoratedStart >= 0 && m_decoratedEnd > m_decoratedStart)
-    {
-        m_editor->send(SCI_SETINDICATORCURRENT, kLinkIndicator);
-        m_editor->send(SCI_INDICATORCLEARRANGE, m_decoratedStart, m_decoratedEnd - m_decoratedStart);
-    }
+    if (!m_linkDecorationIds.isEmpty())
+        m_linkDecorationIds = m_editor->deltaDecorations(m_linkDecorationIds, {});
     m_hasDecorations = false;
     m_decoratedStart = -1;
     m_decoratedEnd = -1;
 }
 
-LinkDetector *LinkDetector::get(ScintillaEditorWidget *editor)
+LinkDetector *LinkDetector::get(editor::ICodeEditor *editor)
 {
     // 对位 links.ts :69 static get：编辑器贡献 id 查找。
     return static_cast<LinkDetector *>(editor->getContribution(QString::fromUtf8(ID)));
@@ -217,7 +208,7 @@ class OpenLinkAction final : public EditorAction
 {
 public:
     OpenLinkAction() : EditorAction({QStringLiteral("editor.action.openLink"), QStringLiteral("Open Link")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         // 对位 :539-553 run：贡献实例 getLinkOccurrence（选区末端）→ 打开。
         LinkDetector *detector = LinkDetector::get(editor);
@@ -241,7 +232,7 @@ struct LinksRegistrar
         // 对位 :576 registerEditorContribution(LinkDetector.ID, LinkDetector, AfterFirstRender)。
         registerEditorContribution(
             QString::fromUtf8(LinkDetector::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new LinkDetector(editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new LinkDetector(editor); },
             EditorContributionInstantiation::AfterFirstRender);
     }
 };

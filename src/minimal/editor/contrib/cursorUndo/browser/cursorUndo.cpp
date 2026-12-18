@@ -1,23 +1,22 @@
 #include "editor/contrib/cursorUndo/browser/cursorUndo.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位基准 :77-96：selection 变化记账（基准 :92 "keep the cursor undo stack bounded"
 // 的栈上限常量）。
 constexpr int kMaxStackSize = 50;
 
 // 从编辑器取当前状态（对位 :38-44 CursorState/StackElement 构造）。
-StackElement currentState(ScintillaEditorWidget *editor)
+StackElement currentState(editor::ICodeEditor *editor)
 {
     StackElement el;
     el.selection = editor->getSelection();
-    el.firstLineVisible = static_cast<int>(editor->send(SCI_GETFIRSTVISIBLELINE)) + 1;
+    el.firstLineVisible = editor->firstVisibleLine(); // 滚动行号收敛进载体助手
     return el;
 }
 
@@ -30,7 +29,7 @@ bool statesEqual(const StackElement &lhs, const StackElement &rhs)
 
 } // namespace
 
-CursorUndoRedoController::CursorUndoRedoController(ScintillaEditorWidget *editor, QObject *parent)
+CursorUndoRedoController::CursorUndoRedoController(editor::ICodeEditor *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
     // 对位基准 :77 onDidChangeCursorSelection 记账入口：接编辑器选择变化通知。
@@ -39,10 +38,10 @@ CursorUndoRedoController::CursorUndoRedoController(ScintillaEditorWidget *editor
     if (m_editor)
         m_prevState = currentState(m_editor);
     m_hasPrevState = m_editor != nullptr;
-    connect(editor, &ScintillaEditorWidget::selectionChanged, this, [this]() { onDidChangeCursorSelection(); });
+    m_disposables.add(editor->onDidChangeCursorSelection([this](const auto &) { onDidChangeCursorSelection(); }));
 }
 
-CursorUndoRedoController *CursorUndoRedoController::get(ScintillaEditorWidget *editor)
+CursorUndoRedoController *CursorUndoRedoController::get(editor::ICodeEditor *editor)
 {
     // 对位 :50：editor.getContribution<ID> 的类型化包装。
     return static_cast<CursorUndoRedoController *>(editor->getContribution(ID));
@@ -53,6 +52,7 @@ void CursorUndoRedoController::dispose()
     // 对位 :71 dispose：栈清空（贡献生命周期由编辑器父子树兜底）。
     m_undoStack.clear();
     m_redoStack.clear();
+    m_disposables.dispose();
 }
 
 void CursorUndoRedoController::onDidChangeCursorSelection()
@@ -88,7 +88,7 @@ void CursorUndoRedoController::applyState(const StackElement &state)
     // 对位 :117-125：置 _isCursorUndoRedo 防回环，恢复选区与滚动。
     m_isCursorUndoRedo = true;
     m_editor->setSelection(state.selection);
-    m_editor->send(SCI_SETFIRSTVISIBLELINE, state.firstLineVisible - 1);
+    m_editor->setFirstVisibleLine(state.firstLineVisible); // 滚动行号收敛进载体助手
     m_isCursorUndoRedo = false;
     // 防回环期间吞掉了这轮通知，记账基准跟到落地态，避免下次变化把旧态重复入栈。
     m_prevState = currentState(m_editor);
@@ -122,7 +122,7 @@ class CursorUndoAction final : public EditorAction
 {
 public:
     CursorUndoAction() : EditorAction({QStringLiteral("cursorUndo"), QStringLiteral("Cursor Undo")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (CursorUndoRedoController *c = CursorUndoRedoController::get(editor))
             c->cursorUndo();
@@ -134,7 +134,7 @@ class CursorRedoAction final : public EditorAction
 {
 public:
     CursorRedoAction() : EditorAction({QStringLiteral("cursorRedo"), QStringLiteral("Cursor Redo")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (CursorUndoRedoController *c = CursorUndoRedoController::get(editor))
             c->cursorRedo();
@@ -153,8 +153,8 @@ struct CursorUndoRegistrar
         // 对位 :166 registerEditorContribution(..., Eager)。
         registerEditorContribution(
             QString::fromUtf8(CursorUndoRedoController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new CursorUndoRedoController(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new CursorUndoRedoController(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::Eager);
     }
@@ -171,7 +171,7 @@ CursorUndo::CursorUndo()
 {
 }
 
-QVariant CursorUndo::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &)
+QVariant CursorUndo::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &)
 {
     if (auto *controller = CursorUndoRedoController::get(editor))
         controller->cursorUndo();
@@ -183,7 +183,7 @@ CursorRedo::CursorRedo()
 {
 }
 
-QVariant CursorRedo::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &)
+QVariant CursorRedo::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &)
 {
     if (auto *controller = CursorUndoRedoController::get(editor))
         controller->cursorRedo();

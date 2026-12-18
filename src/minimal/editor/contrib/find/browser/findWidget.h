@@ -4,6 +4,8 @@
 #include <QVariant>
 #include <QWidget>
 
+#include "editor/browser/editorBrowser.h"
+
 #include <functional>
 #include <optional>
 #include <utility>
@@ -16,16 +18,13 @@ class QToolButton;
 
 namespace nextpilot::plotscope::scintillaeditor {
 
-class ScintillaEditorWidget;
-
 // 查找/替换浮层。对位 VSCode `FindWidget`（`vs/editor/contrib/find/browser/findWidget.ts`）：
-// 浮在编辑器底部，不占正文布局；输入与选项留在这里，匹配/替换走 ScintillaEditorWidget
-// 的 FindController 对位面（find / replaceSelection / replaceAll / matchesCount）。
-// 关闭时把焦点还给编辑器。
+// 浮在编辑器底部，不占正文布局；输入与选项留在这里，匹配/替换经 ICodeEditor 契约面
+// （find / replaceSelection / replaceAll / matchesCount）。关闭时把焦点还给编辑器。
 class FindWidget final : public QWidget
 {
 public:
-    explicit FindWidget(ScintillaEditorWidget *editor, QWidget *parent = nullptr);
+    explicit FindWidget(editor::ICodeEditor *editor, QWidget *parent = nullptr);
 
     // 展示浮层，初始查询取编辑器当前选中文本，替换行按 withReplace 展开。
     void reveal(bool withReplace);
@@ -36,12 +35,14 @@ protected:
 private:
     void find(bool backwards);
     void setStatus(const QString &text, bool warn);
-    int searchFlags() const;
+    bool matchCase() const;
+    bool wholeWord() const;
+    bool isRegex() const;
     // 对位基准 FindState.searchScope：勾选"在选中内容中查找"时读取当前选区区间，
     // 未勾选返回 {-1,-1}（全文）。与 find/replaceAll/matchesCount 的 scope 参数同构。
     QPair<int, int> searchScope() const;
 
-    ScintillaEditorWidget *m_editor;
+    editor::ICodeEditor *m_editor;
     QLineEdit *m_find = nullptr;
     QLineEdit *m_replace = nullptr;
     QLabel *m_status = nullptr;

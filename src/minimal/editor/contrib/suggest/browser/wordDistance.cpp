@@ -1,15 +1,14 @@
 #include "editor/contrib/suggest/browser/wordDistance.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "editor/common/languages/languageProviders.h"
+#include "editor/browser/editorBrowser.h"
 
-#include "Scintilla.h"
+#include "editor/common/languages/languageProviders.h"
 
 #include <algorithm>
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 namespace {
 
@@ -89,7 +88,7 @@ private:
 
 } // namespace
 
-std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, const core::Position &position,
+std::unique_ptr<WordDistance> createWordDistance(editor::ICodeEditor *editor, const core::Position &position,
                                                  bool localityBonus)
 {
     // 对位 :24-28：localityBonus 关 → None。
@@ -98,7 +97,7 @@ std::unique_ptr<WordDistance> createWordDistance(ScintillaEditorWidget *editor, 
     if (!editor)
         return std::make_unique<NoneWordDistance>();
 
-    const QString text = QString::fromUtf8(editor->content());
+    const QString text = editor->getModel()->getValue();
     if (text.isEmpty())
         return std::make_unique<NoneWordDistance>();
 

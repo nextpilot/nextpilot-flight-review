@@ -27,12 +27,12 @@
 #include <functional>
 #include <memory>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/suggest/browser/completionModel.h"
 #include "editor/contrib/suggest/browser/suggest.h"
 #include "platform/contextkey/common/contextkey.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 suggestWidget.ts :66 ISelectedSuggestion（{item, index, model}）。
 struct ISelectedSuggestion
@@ -54,7 +54,7 @@ public:
     using AcceptNext = std::function<void(const ISelectedSuggestion &selected)>;
 
     // 对位 :54-59 构造（_editor 持有 + context key 绑定面）。
-    explicit SuggestAlternatives(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit SuggestAlternatives(editor::ICodeEditor *editor);
 
     // 对位 :36 set：items 空 → 复位早退（:38-41）；无备选 → 复位早退（:43-48）；
     // 否则记账 model/index/回调、置位 context key 并挂光标复位监听（:50-56）。
@@ -75,7 +75,7 @@ private:
 
     void move(bool fwd); // 对位 :81 _move。
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr; // 对位 :22 _editor
+    editor::ICodeEditor *m_editor = nullptr;                    // 对位 :22 _editor
     CompletionModel m_model;                                    // 对位 :19 _model: CompletionModel
     int m_index = 0;                                            // 对位 :23 _index
     bool m_ignore = false;                                      // 对位 :27 _ignore

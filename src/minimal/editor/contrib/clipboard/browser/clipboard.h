@@ -23,6 +23,7 @@
 //      （:47 execCommand 兼容路）随第 1 条差异退化：Qt 侧直接注册 handler。
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 namespace clipboard {
 

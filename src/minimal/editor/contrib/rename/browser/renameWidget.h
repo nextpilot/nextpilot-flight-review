@@ -31,11 +31,11 @@ class QLabel;
 
 namespace nextpilot::plotscope {
 namespace scintillaeditor {
-class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 renameWidget.ts:65 NewNameSource（union of tagged variants）：新名字来源。
 enum class NewNameSource
@@ -124,7 +124,7 @@ public:
     static constexpr const char *ID =
         "editor.widget.renameWidget"; // 对位 IRenameWidget _serviceBrand 面（ID 收敛登记）
 
-    explicit RenameWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit RenameWidget(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~RenameWidget() override;
 
     // 对位 :154 show(range, currentName,支持 preview)：
@@ -157,7 +157,8 @@ protected:
 private:
     void reposition();
 
-    QPointer<scintillaeditor::ScintillaEditorWidget> m_editor;
+    editor::ICodeEditor *m_editor = nullptr;
+    QPointer<QObject> m_editorGuard;
     QLineEdit *m_input = nullptr; // 对位 _input（rename-box 输入行）
     QLabel *m_label = nullptr;    // 对位 :232 _label
     std::function<void(const QString &)> m_accept;

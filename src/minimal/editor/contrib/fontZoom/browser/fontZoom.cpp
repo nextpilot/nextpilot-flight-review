@@ -1,13 +1,12 @@
 #include "editor/contrib/fontZoom/browser/fontZoom.h"
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/config/editorZoom.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // EditorFontZoomIn（fontZoom.ts:14）：'editor.action.fontZoomIn'。
 class EditorFontZoomIn final : public EditorAction
@@ -17,7 +16,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.fontZoomIn"), QStringLiteral("Increase Editor Font Size")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         // 对位 :23：EditorZoom.setZoomLevel(getZoomLevel() + 1)。
         config::EditorZoom::instance().setZoomLevel(config::EditorZoom::instance().getZoomLevel() + 1);
@@ -33,7 +32,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.fontZoomOut"), QStringLiteral("Decrease Editor Font Size")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         // 对位 :35：EditorZoom.setZoomLevel(getZoomLevel() - 1)。
         config::EditorZoom::instance().setZoomLevel(config::EditorZoom::instance().getZoomLevel() - 1);
@@ -49,7 +48,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.fontZoomReset"), QStringLiteral("Reset Editor Font Size")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         // 对位 :47：EditorZoom.setZoomLevel(0)。
         config::EditorZoom::instance().setZoomLevel(0);

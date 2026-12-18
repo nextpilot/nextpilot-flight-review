@@ -24,7 +24,6 @@
 
 namespace nextpilot::plotscope {
 namespace scintillaeditor {
-class ScintillaEditorWidget;
 } // namespace scintillaeditor
 namespace editor {
 struct CompletionItem;
@@ -32,6 +31,7 @@ struct CompletionItem;
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 wordDistance.ts :18 WordDistance。
 class WordDistance
@@ -52,7 +52,7 @@ public:
 
 // 对位 :22 create：localityBonus 关 → None；开 → 括号域词表扫描承载。
 // 返回堆指针（调用方持有，基准异步返回面收敛为同步）。
-std::unique_ptr<WordDistance> createWordDistance(scintillaeditor::ScintillaEditorWidget *editor,
-                                                 const core::Position &position, bool localityBonus);
+std::unique_ptr<WordDistance> createWordDistance(editor::ICodeEditor *editor, const core::Position &position,
+                                                 bool localityBonus);
 
 } // namespace nextpilot::plotscope::editor

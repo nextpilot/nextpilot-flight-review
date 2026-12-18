@@ -1,27 +1,25 @@
 #include "editor/contrib/wordHighlighter/browser/wordHighlighter.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <algorithm>
 #include <cctype>
 #include <optional>
 
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 runDelayer = new Delayer<void>(50)（wordHighlighter.ts:265）。
 constexpr int kRunDelayMs = 50;
 // 对位 restoreViewState → restore(250)（:929）。
 constexpr int kRestoreDelayMs = 250;
-// indicator 槽位（头注差异 1：8 = 定义悬停、9 = 链接悬停、10 = 括号匹配、11 = 出现处高亮）。
-constexpr int kWordHighlightIndicator = 11;
-// 对位 registerColor('editor.wordHighlightTextBackground',
-// { dark: '#575757B8', light: '#57575740' })（highlightDecorations.ts:16，差异 2）。
-constexpr unsigned int kWordHighlightForeground = 0x575757;
-constexpr int kWordHighlightAlpha = 0x50;
+// 对位 highlightDecorations.ts:76 的 MODEL_DECORATION_OPTIONS className 'wordHighlightText'：
+// 装饰经 ICodeEditor.deltaDecorations 投放，className 承载语义，样式映射归承载层（对位 links.cpp 的 detected-link）。
+constexpr char kWordHighlightClassName[] = "wordHighlightText";
 // 差异 10：对位 isTooLargeForTokenization 前置（:888）的文档长度上限。
 constexpr int kMaxHighlightTextLength = 20 * 1024 * 1024;
 
@@ -93,7 +91,7 @@ QList<core::Range> findWordMatches(const QByteArray &source, const LineIndex &in
 
 } // namespace
 
-WordHighlighter::WordHighlighter(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
+WordHighlighter::WordHighlighter(editor::ICodeEditor *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 _registerListeners（:271-292）：内容变化 → 停高亮；光标/选区变化 → 防抖重算。
     m_runTimer.setSingleShot(true);
@@ -108,15 +106,10 @@ WordHighlighter::WordHighlighter(ScintillaEditorWidget *editor, QObject *parent)
     // 载体差异：SCN_MODIFIED 也会因 indicator/样式等非内容改动发出（Scintilla 行为），而对位口径
     // 是 onDidChangeModelContent——只认 InsertText/DeleteText；否则自己写 indicator 会触发
     // 「停高亮」，把刚算出的结果清掉（实测：装饰写入后 lastHighlights 归零）。
-    connect(m_editor, &ScintillaEditBase::modified, this, [this](Scintilla::ModificationFlags type) {
-        const int flags = static_cast<int>(type);
-        const bool contentChanged = (flags & static_cast<int>(Scintilla::ModificationFlags::InsertText)) != 0 ||
-                                    (flags & static_cast<int>(Scintilla::ModificationFlags::DeleteText)) != 0;
-        if (contentChanged)
-            stop();
-    });
-    connect(m_editor, &ScintillaEditBase::updateUi, this, [this] { scheduleRun(); }); // 光标/选区变化
-    connect(m_editor, &ScintillaEditBase::focusChanged, this, [this](bool) { scheduleRun(); });
+    m_disposables.add(m_editor->onDidChangeModelContent([this](const auto &) { stop(); }));
+    m_disposables.add(m_editor->onDidChangeCursorSelection([this](const auto &) { scheduleRun(); }));
+    m_disposables.add(m_editor->onDidFocusEditorText([this] { scheduleRun(); }));
+    m_disposables.add(m_editor->onDidBlurEditorText([this] { scheduleRun(); }));
 
     // 与 bracketMatching 同例：构造即调度一轮（首帧光标处词面）。
     scheduleRun();
@@ -157,8 +150,7 @@ void WordHighlighter::dispose()
     clearDecorations();
     m_highlights.clear();
     m_word.clear();
-    if (m_editor)
-        disconnect(m_editor, nullptr, this, nullptr);
+    m_disposables.dispose();
     m_editor = nullptr;
 }
 
@@ -224,38 +216,29 @@ void WordHighlighter::run()
 
 void WordHighlighter::renderDecorations()
 {
-    // 对位 renderDecorations（:815）+ _beginRenderDecorations（:799）。差异 1/2：indicator 槽 11 承载。
+    // 对位 renderDecorations（:815）+ _beginRenderDecorations（:799）：经 ICodeEditor 契约投放装饰，
+    // className 承载语义，承载层翻译成 SCI indicator（对位 links.cpp 的 detected-link 路径）。
     if (!m_editor)
         return;
     clearDecorations();
-    const QByteArray source = m_editor->modelValue();
-    const LineIndex index(source);
-    m_editor->send(SCI_SETINDICATORCURRENT, kWordHighlightIndicator);
-    m_editor->send(SCI_INDICSETSTYLE, kWordHighlightIndicator, INDIC_ROUNDBOX);
-    m_editor->send(SCI_INDICSETFORE, kWordHighlightIndicator, kWordHighlightForeground);
-    m_editor->send(SCI_INDICSETALPHA, kWordHighlightIndicator, kWordHighlightAlpha);
+    QList<editor::IModelDeltaDecoration> decorations;
+    decorations.reserve(m_highlights.size());
     for (const core::Range &range : m_highlights)
     {
-        const int start = index.offsetOf(range.startLineNumber, range.startColumn);
-        const int end = index.offsetOf(range.endLineNumber, range.endColumn);
-        if (end <= start)
-            continue;
-        m_editor->send(SCI_INDICATORFILLRANGE, static_cast<uptr_t>(start), static_cast<uptr_t>(end - start));
-        m_decoratedRanges.append({start, end});
+        editor::IModelDeltaDecoration deco;
+        deco.range = range;
+        deco.options.className = QString::fromLatin1(kWordHighlightClassName);
+        decorations.append(deco);
     }
+    m_decorationIds = m_editor->deltaDecorations(m_decorationIds, decorations);
 }
 
 void WordHighlighter::clearDecorations()
 {
-    // 对位 _removeAllDecorations / dispose 的装饰清理段（:786-797 / :865-867）。
-    if (m_editor)
-    {
-        m_editor->send(SCI_SETINDICATORCURRENT, kWordHighlightIndicator);
-        for (const auto &range : m_decoratedRanges)
-            m_editor->send(SCI_INDICATORCLEARRANGE, static_cast<uptr_t>(range.first),
-                           static_cast<uptr_t>(range.second - range.first));
-    }
-    m_decoratedRanges.clear();
+    // 对位 _removeAllDecorations / dispose 的装饰清理段（:786-797 / :865-867）：回收本集合持有的装饰 id。
+    if (m_editor && !m_decorationIds.isEmpty())
+        m_decorationIds = m_editor->deltaDecorations(m_decorationIds, {});
+    m_decorationIds.clear();
 }
 
 void WordHighlighter::moveNext()
@@ -279,8 +262,9 @@ void WordHighlighter::moveNext()
         target = m_highlights.first(); // 对位 % decorations.length 回绕（:435）
     const core::Selection newSelection = core::Selection::collapsed(target->startLineNumber, target->startColumn);
     m_editor->setSelection(newSelection);
-    const LineIndex index(m_editor->modelValue());
-    m_editor->send(SCI_GOTOPOS, static_cast<uptr_t>(index.offsetOf(target->startLineNumber, target->startColumn)));
+    // 对位 :430 setPosition + revealRangeInCenterIfOutsideViewport：揭示走契约
+    // revealRangeInCenter（清零 SCI_GOTOPOS）。
+    m_editor->revealRangeInCenter(*target, ScrollType::Smooth);
 }
 
 void WordHighlighter::moveBack()
@@ -302,16 +286,17 @@ void WordHighlighter::moveBack()
         target = m_highlights.last();
     const core::Selection newSelection = core::Selection::collapsed(target->startLineNumber, target->startColumn);
     m_editor->setSelection(newSelection);
-    const LineIndex index(m_editor->modelValue());
-    m_editor->send(SCI_GOTOPOS, static_cast<uptr_t>(index.offsetOf(target->startLineNumber, target->startColumn)));
+    // 对位 :449 setPosition + revealRangeInCenterIfOutsideViewport：揭示走契约
+    // revealRangeInCenter（清零 SCI_GOTOPOS）。
+    m_editor->revealRangeInCenter(*target, ScrollType::Smooth);
 }
 
-WordHighlighterContribution::WordHighlighterContribution(ScintillaEditorWidget *editor, QObject *parent)
+WordHighlighterContribution::WordHighlighterContribution(editor::ICodeEditor *editor, QObject *parent)
     : QObject(parent), m_highlighter(editor, this)
 {
 }
 
-WordHighlighterContribution *WordHighlighterContribution::get(ScintillaEditorWidget *editor)
+WordHighlighterContribution *WordHighlighterContribution::get(editor::ICodeEditor *editor)
 {
     // 对位 static get(editor)（:871）。
     if (!editor)
@@ -355,7 +340,7 @@ public:
               {QStringLiteral("editor.action.wordHighlight.next"), QStringLiteral("Go to Next Symbol Highlight")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (auto *contribution = WordHighlighterContribution::get(editor))
             contribution->moveNext();
@@ -372,7 +357,7 @@ public:
               {QStringLiteral("editor.action.wordHighlight.prev"), QStringLiteral("Go to Previous Symbol Highlight")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (auto *contribution = WordHighlighterContribution::get(editor))
             contribution->moveBack();
@@ -389,7 +374,7 @@ public:
               {QStringLiteral("editor.action.wordHighlight.trigger"), QStringLiteral("Trigger Symbol Highlight")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (auto *contribution = WordHighlighterContribution::get(editor))
             contribution->wordHighlighter()->trigger();
@@ -411,8 +396,8 @@ struct WordHighlighterRegistrar
         registerEditorAction(&triggerWord);
         registerEditorContribution(
             QString::fromUtf8(WordHighlighterContribution::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new WordHighlighterContribution(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new WordHighlighterContribution(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::Eager);
     }

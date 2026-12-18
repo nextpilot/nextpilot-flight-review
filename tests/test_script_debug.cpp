@@ -11,6 +11,7 @@
 
 #include "ScriptDebugContribution.h"
 #include "ScintillaEditorWidget.h"
+#include "Scintilla.h" // tests 豁免域：白盒断言直接用 SCI_*（承载头 pimpl 后不再传递）
 #include "platform/actions/common/actions.h"
 #include "platform/commands/common/commands.h"
 #include "platform/instantiation/common/instantiation.h"

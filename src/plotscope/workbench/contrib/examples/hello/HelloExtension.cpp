@@ -1,4 +1,3 @@
-#include "base/common/result.h"
 #include "HelloExtension.h"
 
 #include "base/common/errors.h"
@@ -11,7 +10,6 @@
 namespace nextpilot::plotscope::contrib::examples {
 
 using nextpilot::plotscope::commands::ICommandService;
-using nextpilot::plotscope::contrib::Result;
 using nextpilot::plotscope::workbench::IStatusbarService;
 
 nextpilot::plotscope::workbench::IExtensionDescription HelloExtension::description()

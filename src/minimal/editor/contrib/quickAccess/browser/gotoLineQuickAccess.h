@@ -13,6 +13,7 @@
 #include "editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 gotoLineQuickAccess.ts :21 IGotoLineQuickPickItem extends IQuickPickItem, Partial<IPosition>。
 // 基准的 Partial<IPosition>（lineNumber/column）本仓上提到基础项 quickinput::IQuickPickItem

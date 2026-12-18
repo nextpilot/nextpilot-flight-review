@@ -12,12 +12,14 @@ set(SCINTILLA_QT_SOURCES
 add_library(scintilla STATIC ${SCINTILLA_CORE} ${SCINTILLA_QT_SOURCES})
 add_library(scintilla::scintilla ALIAS scintilla)
 
-target_include_directories(scintilla PUBLIC
+# 头路径只对 Scintilla 自身编译生效：不向使用方 PUBLIC 泄漏 include 目录，
+# 编辑器承载层在 ps_editor_scintilla 内以 PRIVATE 显式取用；其他目标想 include 也拿不到。
+target_include_directories(scintilla PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qt/ScintillaEditBase")
 # compat 只对内部编译生效，不泄漏给使用方（使用方不需要 QTextCodec）。
 target_include_directories(scintilla PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/compat")
-target_include_directories(scintilla PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/qt/ScintillaEditBase")
 
 # NDEBUG 交给构建类型决定（Release 自带，Debug 保留 Scintilla 内部断言便于排查）。
 target_compile_definitions(scintilla PRIVATE SCINTILLA_QT=1 MAKING_LIBRARY=1)

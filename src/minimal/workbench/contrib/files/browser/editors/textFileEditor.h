@@ -9,6 +9,8 @@
 
 #include <functional>
 
+class QWidget;
+
 namespace nextpilot::plotscope::workbench {
 class ILanguageService;
 class IThemeService;
@@ -22,9 +24,9 @@ class IFileService;
 namespace nextpilot::plotscope::quickinput {
 class IQuickInputService;
 } // namespace nextpilot::plotscope::quickinput
-namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
-} // namespace nextpilot::plotscope::scintillaeditor
+namespace nextpilot::plotscope::editor {
+class ICodeEditor;
+} // namespace nextpilot::plotscope::editor
 
 namespace nextpilot::plotscope::workbench::files {
 
@@ -34,8 +36,6 @@ namespace nextpilot::plotscope::workbench::files {
 // 契约形状对齐基准：provider 只负责创建（canOpen/createInput/createView），
 // 保存与脏态下沉到 ScintillaEditorInput（对位 VSCode EditorInput.save/isDirty/onDidChangeDirty）。
 // 语言归属由 ILanguageService 判定：本类只问"该资源是什么 languageId"。
-using ::nextpilot::plotscope::scintillaeditor::ScintillaEditorWidget;
-
 class TextFileEditor final : public ::nextpilot::plotscope::workbench::CustomTextEditorProvider
 {
 public:
@@ -66,10 +66,10 @@ public:
 private:
     class ScintillaEditorInput;
     ScintillaEditorInput *inputFor(const ::nextpilot::plotscope::workbench::IResourceEditorInput &ref);
-    void wireDirtyCallback(ScintillaEditorWidget *editor);
+    void wireDirtyCallback(editor::ICodeEditor *editor, const QString &key);
     // 跨视图同步（对位基准 TextFileWorkingCopy，同文档多视图写死 150ms 防抖）：
     // 模型随编辑即时更新，视图间对齐防抖到点执行，保留其它视图选区与 undo 栈。
-    void syncViews(ScintillaEditorWidget *source);
+    void syncViews(editor::ICodeEditor *source, const QString &key);
     void flushSync();
     void emitDirty();
     // 崩溃恢复回填：把备份内容单向写到该资源的全部视图并呈现未保存态（不回灌模型）。
@@ -90,12 +90,12 @@ private:
     ::nextpilot::plotscope::quickinput::IQuickInputService *m_quickInput = nullptr;
     // 资源键（resource + mime）→ 共享输入 + 视图（同资源多组视图共用一份模型）。
     QHash<QString, std::shared_ptr<::nextpilot::plotscope::workbench::EditorInput>> m_inputs;
-    QHash<QString, QList<QPointer<ScintillaEditorWidget>>> m_widgets;
+    QHash<QString, QList<QPointer<QWidget>>> m_widgets;
     std::function<void(bool)> m_dirtyCallback;
     bool m_syncing = false;
     QTimer m_syncTimer;
     QString m_pendingKey;
-    QPointer<ScintillaEditorWidget> m_pendingSource;
+    QPointer<QWidget> m_pendingSource;
 };
 
 } // namespace nextpilot::plotscope::workbench::files

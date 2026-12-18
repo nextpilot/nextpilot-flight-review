@@ -21,10 +21,10 @@
 
 #include "base/common/event.h"
 #include "base/common/lifecycle.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/gotoSymbol/browser/referencesModel.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 symbolNavigation.ts :28 ISymbolNavigationService：服务契约面。
 // revealNext 的 Promise<any> 以同步 bool 承载（对位是否成功推进），put 以 ReferencesModel
@@ -35,7 +35,7 @@ public:
     virtual ~ISymbolNavigationService() = default;
     virtual void reset() = 0;
     virtual void put(const ReferencesModel &model) = 0;
-    virtual bool revealNext(scintillaeditor::ScintillaEditorWidget *source) = 0;
+    virtual bool revealNext(editor::ICodeEditor *source) = 0;
 };
 
 // 对位 :28 ISymbolNavigationService 的真实实现。
@@ -47,7 +47,7 @@ public:
     // 对位 :40 reset / :50 put（>1 条才启用导航）/ :80 revealNext（游标 +1 wrap → reveal）。
     void reset() override;
     void put(const ReferencesModel &model) override;
-    bool revealNext(scintillaeditor::ScintillaEditorWidget *source) override;
+    bool revealNext(editor::ICodeEditor *source) override;
 
     // 载体差异 2：ctxHasSymbols 记账读取面。
     bool hasSymbols() const { return m_hasSymbols; }
@@ -64,7 +64,7 @@ private:
 // 对位：编辑器增删/光标/内容变更订阅 → onDidChange 事件；dispose 释放全部监听。
 namespace symbolnavigation {
 
-using EditorChangeEvent = foundation::Event<scintillaeditor::ScintillaEditorWidget *>;
+using EditorChangeEvent = foundation::Event<editor::ICodeEditor *>;
 
 class EditorState : public base::IDisposable
 {
@@ -79,12 +79,12 @@ public:
     void dispose() override;
 
     // 对位 :205-213 _onDidAddEditor/_onDidRemoveEditor：登记/移除单编辑器监听。
-    void onDidAddEditor(scintillaeditor::ScintillaEditorWidget *editor);
-    void onDidRemoveEditor(scintillaeditor::ScintillaEditorWidget *editor);
+    void onDidAddEditor(editor::ICodeEditor *editor);
+    void onDidRemoveEditor(editor::ICodeEditor *editor);
 
 private:
-    foundation::Emitter<scintillaeditor::ScintillaEditorWidget *> m_onDidChange;
-    QList<scintillaeditor::ScintillaEditorWidget *> m_editors;
+    foundation::Emitter<editor::ICodeEditor *> m_onDidChange;
+    QList<editor::ICodeEditor *> m_editors;
 };
 
 } // namespace symbolnavigation

@@ -14,10 +14,11 @@ namespace nextpilot::plotscope::workbench {
 class IConfigurationService;
 }
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
+
 class OutlineModelService;
 }
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 class StickyScrollWidget;
 }
 namespace nextpilot::plotscope::editor {
@@ -68,8 +69,7 @@ public:
     static constexpr const char *ID = "store.contrib.stickyScrollController";
     // outlineService 为 @ 与面包屑共用的符号模型缓存（对位 IOutlineModelService），
     // 由 widget 持有、控制器借用。
-    StickyScrollController(scintillaeditor::ScintillaEditorWidget *editor,
-                           scintillaeditor::StickyScrollWidget *stickyScroll,
+    StickyScrollController(editor::ICodeEditor *editor, scintillaeditor::StickyScrollWidget *stickyScroll,
                            editor::OutlineModelService *outlineService, QObject *parent = nullptr);
     ~StickyScrollController() override;
     // 对位 dispose（stickyScrollController.ts:45）。
@@ -98,7 +98,7 @@ public:
     scintillaeditor::StickyScrollWidget *stickyScroll() const { return m_stickyScroll.data(); }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor;
+    editor::ICodeEditor *m_editor;
     QPointer<scintillaeditor::StickyScrollWidget> m_stickyScroll;
     editor::OutlineModelService *m_outlineService = nullptr;
     bool m_enabled = true;

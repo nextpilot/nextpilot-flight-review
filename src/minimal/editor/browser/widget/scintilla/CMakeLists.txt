@@ -161,10 +161,19 @@ target_include_directories(ps_editor_scintilla PUBLIC
     ${_scintilla_widget_dir}
     ${CMAKE_SOURCE_DIR}/src/minimal
 )
+# Scintilla/Lexilla 头只在承载层目标内可见（PRIVATE）：下游目标不再经 PUBLIC include 透传拿到。
+target_include_directories(ps_editor_scintilla PRIVATE
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/include
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/src
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/qt/ScintillaEditBase
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/lexilla/include
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/lexilla/lexlib
+)
 target_link_libraries(ps_editor_scintilla PUBLIC
     ps_views ps_language_service ps_debug ps_statusbar ps_contributions
     ps_workbench_common ps_commands ps_instantiation ps_foundation ps_configuration
     ps_theme ps_base_browser ps_clipboard ps_working_copy_service
-    scintilla::scintilla lexilla::lexilla Qt6::Widgets Qt6::Core)
+    Qt6::Widgets Qt6::Core)
+target_link_libraries(ps_editor_scintilla PRIVATE scintilla::scintilla lexilla::lexilla)
 set_target_properties(ps_editor_scintilla PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)
 target_compile_features(ps_editor_scintilla PUBLIC cxx_std_17)

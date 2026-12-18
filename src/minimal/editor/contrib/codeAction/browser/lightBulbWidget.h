@@ -25,11 +25,11 @@ class QLabel;
 
 namespace nextpilot::plotscope {
 namespace scintillaeditor {
-class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 lightBulbWidget.ts:33 LightBulbInfo（computeLightBulbInfo 的返回载荷）：灯泡呈现所需的
 // action 集、触发类型、图标、autoRun、title 与 gutter 标志。基准 readonly 面以只读字段承载。
@@ -51,7 +51,7 @@ class LightBulbWidget : public QObject
 public:
     static constexpr const char *ID = "editor.contrib.lightBulbWidget"; // 对位基准 ID
 
-    explicit LightBulbWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit LightBulbWidget(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~LightBulbWidget() override;
 
     // 对位 :60 行更新面：行有 quickfixes → 灯泡显示在行首；无 → 隐藏。
@@ -70,7 +70,8 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    QPointer<scintillaeditor::ScintillaEditorWidget> m_editor;
+    editor::ICodeEditor *m_editor = nullptr;
+    QPointer<QObject> m_editorGuard;
     QLabel *m_label = nullptr;
 };
 

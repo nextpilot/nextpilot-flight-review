@@ -4,13 +4,13 @@
 #include "editor/browser/editorBrowser.h"
 #include "base/common/lifecycle.h"
 
-#include "ScintillaEditBase.h"
 #include "editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "editor/contrib/codelens/browser/codelens.h"
-#include "lineNumberFormat.h"
+#include "editor/browser/viewParts/lineNumbers/lineNumbers.h"
 
 #include <QColor>
+#include <QWidget>
 #include <QElapsedTimer>
 #include <QHash>
 #include <QList>
@@ -20,6 +20,7 @@
 #include <QPointer>
 #include <QSet>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -50,13 +51,13 @@ class ScintillaTextModel;
 class StickyScrollWidget;
 class ScintillaViewModel;
 
-// 基于 ScintillaEditBase（本身即 QAbstractScrollArea）的文本编辑器控件：行号、折叠、
-// 缩进、Lua/Python 语法高亮，颜色随工作台主题切换。契约形状对齐其它 customEditor
+// 基于 Scintilla 内核（承载子控件 pimpl 封装在实现文件，公开头不暴露实现头/类型）的文本编辑器控件：
+// 行号、折叠、缩进、Lua/Python 语法高亮，颜色随工作台主题切换。契约形状对齐其它 customEditor
 // （save / dirty / 脏回调 / resource，见 ProtocolEditorProvider / PlotEditorProvider）。
-// 直接继承 ScintillaEditBase，不多包一层 QWidget。
+// 公开头不暴露 Scintilla 实现头/类型；消息经 send() 转入内部承载控件。
 // 对位基准 IActiveCodeEditor extends ICodeEditor：只直接继承 IActiveCodeEditor（它已含 ICodeEditor 面），
 // 避免菱形继承导致 ICodeEditor 成为歧义基类。Q_INTERFACES 同声明两个接口，供 qobject_cast 取用。
-class ScintillaEditorWidget final : public ScintillaEditBase, public editor::IActiveCodeEditor
+class ScintillaEditorWidget final : public QWidget, public editor::IActiveCodeEditor
 {
     Q_OBJECT
     Q_INTERFACES(nextpilot::plotscope::editor::ICodeEditor)
@@ -70,12 +71,12 @@ public:
 
     // 注入 platform IFileService：外部变更监听改走契约 IFileService.watch/onDidFilesChange
     // （对位 VSCode TextFileEditor）。无 service 时回退自管 QFileSystemWatcher（独立测试构造）。
-    void setFileService(nextpilot::plotscope::files::IFileService *service);
+    void setFileService(nextpilot::plotscope::files::IFileService *service) override;
 
     // 编辑区右键（对位 VSCode codeEditorWidget.onContextMenu / contextMenuId=EditorContext）：
     // 组合根注入 handler，把正文右键交给工作台 IContextMenuService 按 EditorContext 弹菜单。
     // 未注入时回退 Scintilla 原生右键（兜底，等同旧 AbstractTextEditor 的行为）。
-    void setContextMenuHandler(std::function<void(const QPoint &screenPos)> handler)
+    void setContextMenuHandler(std::function<void(const QPoint &screenPos)> handler) override
     {
         m_contextMenuHandler = std::move(handler);
     }
@@ -86,10 +87,13 @@ public:
     bool save();
     bool saveAs(const nextpilot::plotscope::workbench::IResourceEditorInput &ref);
     bool dirty() const;
-    void setDirtyCallback(std::function<void(bool)> callback) { m_dirtyCallback = std::move(callback); }
+    void setDirtyCallback(std::function<void(bool)> callback) override { m_dirtyCallback = std::move(callback); }
     // 内容变更回调（对位 ITextModel.onDidChangeContent）：每次文档修改都通知，
     // 与「脏状态只有翻转才通知」区分开——多视图同步靠它按次更新模型并重启防抖。
-    void setContentChangedCallback(std::function<void()> callback) { m_contentChangedCallback = std::move(callback); }
+    void setContentChangedCallback(std::function<void()> callback) override
+    {
+        m_contentChangedCallback = std::move(callback);
+    }
     // 选择/光标变化回调（对位 ICodeEditor.onDidChangeCursorSelection）：updateUi 时通知。
     void setSelectionChangedCallback(std::function<void()> callback)
     {
@@ -97,32 +101,92 @@ public:
     }
     const nextpilot::plotscope::workbench::IResourceEditorInput &resource() const { return m_ref; }
 
+    // 转发 Scintilla 消息到内部承载控件（公开头不暴露 Scintilla 头/类型）。
+    std::intptr_t send(unsigned int message, std::uintptr_t wParam = 0, std::intptr_t lParam = 0) const;
+    // 文本视口控件（zoneWidget 等浮层按视口坐标定位）。
+    QWidget *viewport() const;
+
+    // ---- ICodeEditor 语义操作面（对位 editorBrowser.h 同名契约，实现见 .cpp）----
+    // 每条能力把中性语义映射到承载内核消息（SCI_* 封在 .cpp，公开面不感知承载）。
+    // DOM 节点对位（editorBrowser.ts:1325/容器节点）：本控件自身即编辑器 DOM 节点，
+    // 容器节点为外层父 widget（装配层挂载点）。
+    QWidget *getDomNode() override;
+    QWidget *getContainerDomNode() override;
+    // 文本读写。rangeText/textLength/replaceRange/lineStartPos/lineEndPos/
+    // selectionRange/lineTexts/replaceLines 已收敛到 ITextModel，契约面不再暴露字节原语。
+    int positionBefore(int pos) const override;
+    int positionAfter(int pos) const override;
+    QByteArray wholeText() const override;
+    bool canUndo() const override;
+    void undoText() override;
+    // 整块编辑命令（行编辑命令已收敛到 executeEdits）。
+    int wordStartPos(int pos, bool whitespace) const override;
+    int wordEndPos(int pos, bool whitespace) const override;
+    void deleteWordLeft() override;
+    void deleteWordRight() override;
+    void moveWord(bool wordEnd, bool extend, bool left) override;
+    int moveWordPart(bool extend, bool left) override;
+    void paraUp() override;
+    void paraDown() override;
+    void wordRight() override;
+    void wordLeft() override;
+    // 查找收敛到 ITextModel.findMatchesLineByLine（承载层 ScintillaTextModel 翻译 SCI 搜索）。
+    // 滚动/像素定位。
+    int firstVisibleLine() const override;
+    void setFirstVisibleLine(int line1) override;
+    QPoint positionPoint(int pos) const override;
+    QPoint viewportOrigin() const override;
+    int positionFromPointClose(int x, int y) const override;
+    int lineHeightPx() const override;
+    bool isLineVisible(int line0) const override;
+    void ensureVisible(int line0) override;
+    void ensureVisibleEnforcePolicy(int line0) override;
+    // 折叠模型（对位 FoldingController.getFoldingModel）：承载层把 Scintilla fold-level
+    // 序列翻译成 FoldingRegion 区间树，contrib 只认中性契约。
+    editor::FoldingModel *getFoldingModel() override;
+    // 折叠承载内部面（非契约）：marker 定义（首次取模型时一次），SCI 封在承载层。
+    void defineFoldMarkersAndFlags();
+    // ---- 让位视图（对位 ICodeEditor.changeViewZones / onDidChangeViewZones）----
+    // 承载层把中性的 IViewZone 翻译成 SCI annotation：afterLineNumber→0 基行、
+    // domNode(文本)/heightInLines(换行填充)→ANNOTATIONSETTEXT。对 contrib 只暴露契约，SCI 不外泄。
+    void changeViewZones(const std::function<void(editor::IViewZoneChangeAccessor &)> &callback) override;
+    std::unique_ptr<base::IDisposable> onDidChangeViewZones(std::function<void()> listener) override;
+
+    // 承载内部 helper（非契约面）：由 changeViewZones 的 accessor 调用，把 zone 落成 annotation。
+    // contrib 不得直接调用；契约上的 annotation 换皮方法已删除。
+    void setAnnotationText(int line0, const QByteArray &text, int style);
+    void clearAnnotationText(int line0);
+    void clearAllAnnotations();
+    void setAnnotationsVisible(bool visible);
+
+    // ---- 输入/焦点/hover 契约事件（承载 signal 转发，供 contrib 订阅）----
+    std::unique_ptr<base::IDisposable> onDidType(std::function<void(const QString &)> listener) override;
+    std::unique_ptr<base::IDisposable> onDidFocusEditorText(std::function<void()> listener) override;
+    std::unique_ptr<base::IDisposable> onDidBlurEditorText(std::function<void()> listener) override;
+    std::unique_ptr<base::IDisposable> onDidHover(std::function<void(int x, int y)> listener) override;
+    std::unique_ptr<base::IDisposable> onDidHoverEnd(std::function<void()> listener) override;
+    std::unique_ptr<base::IDisposable>
+    onMouseDown(std::function<void(const editor::IEditorMouseEvent &)> listener) override;
+
     // 模型/视图分离（对位 TextFileEditor 的 applyModelText / markSaved）：
     // 共享 EditorInput 承载文本，视图从模型载入、编辑回写模型。
-    QByteArray content();                        // SCI_GETTEXT，含内嵌 \0
-    void applyModelText(const QByteArray &text); // SCI_SETTEXT + 置保存点
+    QByteArray content() override;                        // SCI_GETTEXT，含内嵌 \0
+    void applyModelText(const QByteArray &text) override; // SCI_SETTEXT + 置保存点
     // 跨视图同步：以局部替换写文本，保留 undo 栈（对位 QTextCursor 局部替换）；
     // 返回替换前的 (anchor, position) 供调用方恢复选区。
-    // 命名 ByteSelection：本结构是 Scintilla 的字节位置对，不是基准 core/selection.ts 的
-    // Selection（行列四元）。基准名 getSelection()/setSelection() 专供 ICodeEditor 契约，
-    // 两者不共用名字，避免把字节偏移误当行列。
-    struct ByteSelection
-    {
-        Scintilla::Position anchor = 0;
-        Scintilla::Position position = 0;
-    };
-    ByteSelection byteSelection() const;
-    void setByteSelection(ByteSelection sel);
+    // 字节选区走中性 QPair<int,int>（anchor/position），对位多视图字节偏移同步。
+    QPair<int, int> byteSelection() const override;
+    void setByteSelection(QPair<int, int> sel) override;
     // Scintilla 字节位置 → 行列（1 基），对位基准 Position 换算。
-    editor::core::Position lineColumnFromPosition(Scintilla::Position position) const;
+    editor::core::Position lineColumnFromPosition(int position) const;
     // 行列（1 基）→ Scintilla 字节位置；列越界夹到该行行尾。
-    Scintilla::Position positionFromLineColumn(int lineNumber, int column) const;
-    void replaceContentPreservingUndo(const QByteArray &text);
-    void markSaved();   // SCI_SETSAVEPOINT + 清脏
-    void markUnsaved(); // 崩溃恢复回填后呈现未保存态（对位基准 workingCopy.resolve 标脏）
+    int positionFromLineColumn(int lineNumber, int column) const override;
+    void replaceContentPreservingUndo(const QByteArray &text) override;
+    void markSaved() override;   // SCI_SETSAVEPOINT + 清脏
+    void markUnsaved() override; // 崩溃恢复回填后呈现未保存态（对位基准 workingCopy.resolve 标脏）
 
     // 折行（对位 VSCode editor.action.toggleWordWrap）：切换自动折行并返回新状态。
-    bool toggleWordWrap();
+    bool toggleWordWrap() override;
     bool isWordWrap() const;
     // 从焦点控件向上找所属的 Scintilla 编辑器（命令层用；focus 可能在内部控件）。
     static ScintillaEditorWidget *fromFocus(QWidget *focus);
@@ -133,8 +197,13 @@ public:
 
     // 行号显示模式（对位 VSCode editor.lineNumbers：off/on/relative/interval）。
     // 配置服务缺失时保持 On；配置驱动与测试都经此入口，切模式后同步 margin 类型与文本。
-    void setLineNumberMode(LineNumberMode mode);
-    LineNumberMode lineNumberMode() const { return m_lineNumberMode; }
+    // 承载层内部接口（基准由 LineNumbersOverlay 的 _renderLineNumbers 直接持有，无公开 setter）：
+    // 生效档位用 InternalEditorRenderLineNumbersOptions 承载（RenderLineNumbersType + renderFn）。
+    void setRenderLineNumbers(editor::config::InternalEditorRenderLineNumbersOptions renderLineNumbers);
+    const editor::config::InternalEditorRenderLineNumbersOptions &renderLineNumbers() const
+    {
+        return m_renderLineNumbers;
+    }
     // 光标/行数变化后重绘行号文本（relative/interval 模式需要逐行刷新）。
     void refreshLineNumbers();
 
@@ -210,7 +279,7 @@ public:
     // （'cut' / 'paste' / 'type' …），payload 承载 Paste 的 {text}。
     void trigger(const QString &source, const QString &handlerId, const QVariant &payload = QVariant()) override;
     // 状态变化通知：刷新 cursor/状态栏（对位 editorStatus 监听 model 状态变更）。
-    void notifyStatusChanged();
+    void notifyStatusChanged() override;
     // 对位 ICodeEditor.onDidChangeCursorPosition：光标位置变化的事件面，负载为事件时刻快照。
     std::unique_ptr<base::IDisposable>
     onDidChangeCursorPosition(std::function<void(const editor::ICursorPositionChangedEvent &)> listener) override;
@@ -230,7 +299,10 @@ public:
     std::unique_ptr<base::IDisposable>
     onDidChangeCursorSelection(std::function<void(const editor::ICursorSelectionChangedEvent &)> listener) override;
 
-    // ---- 可见区与滚动（对位 editorBrowser.ts:979 getScrollTop / :1108 getVisibleRanges / :829 onDidScrollChange）----
+    // ---- 可见区与滚动（对位 editorBrowser.ts:961/965/975/979 四个像素读数、:1108 getVisibleRanges、:829 onDidScrollChange）----
+    int getScrollWidth() const override;
+    int getScrollLeft() const override;
+    int getScrollHeight() const override;
     int getScrollTop() const override;
     QList<editor::core::Range> getVisibleRanges() const override;
     std::unique_ptr<base::IDisposable>
@@ -253,6 +325,11 @@ public:
     QStringList deltaDecorations(const QStringList &oldDecorations,
                                  const QList<editor::IModelDeltaDecoration> &newDecorations) override;
     void changeDecorations(const std::function<void(editor::IModelDecorationsChangeAccessor &)> &callback) override;
+    // 对位 codeEditorWidget.ts:1330 createDecorationsCollection(decorations?)：返回一批装饰的句柄。
+    // 返回类型对位基准具体类 EditorDecorationsCollection（声明在本头，实现见 .cpp）。
+    // 基准该方法只声明在具体类 CodeEditorWidget 上（ICodeEditor 无此成员），故此处不加 override。
+    std::unique_ptr<editor::IEditorDecorationsCollection>
+    createDecorationsCollection(const QList<editor::IModelDeltaDecoration> &decorations = {});
 
     // ---- 选项面（对位 editorBrowser.ts:647/905/910/915，updateOptions 承 editorCommon.ts:250）----
     std::unique_ptr<base::IDisposable>
@@ -265,15 +342,17 @@ public:
     // ---- 滚动/布局面（对位 editorBrowser.ts:819/992/1102）----
     std::unique_ptr<base::IDisposable>
     onDidLayoutChange(std::function<void(const editor::config::EditorLayoutInfo &)> listener) override;
+    void setScrollLeft(int newScrollLeft, editor::ScrollType scrollType) override;
+    void setScrollTop(int newScrollTop, editor::ScrollType scrollType) override;
     void setScrollPosition(const editor::INewScrollPosition &position, editor::ScrollType scrollType) override;
     editor::config::EditorLayoutInfo getLayoutInfo() const override;
 
     // ---- 调试视图（对位 VSCode BreakpointEditorContribution / current-line decoration）----
-    // 断点状态归 DebugModel，装饰的绘制/增删归 workbench 侧 BreakpointEditorContribution：
-    // 编辑器只声明断点栏与 marker 编号、对外发 margin 点击信号（marginClickedAt）。
-    static constexpr int kBreakpointMargin = 2; // 行号(0) / 折叠(1) 之后
-    static constexpr int kBreakpointMarker = 0; // SC_MARK_CIRCLE
-    static constexpr int kDebugLineMarker = 1;  // SC_MARK_ARROW
+    // 断点状态归 DebugModel，装饰的增删归 workbench 侧 BreakpointEditorContribution（经
+    // createDecorationsCollection 投放 glyphMarginClassName / className 装饰）。
+    // 编辑器只声明 glyph margin 栏位编号、对外发 margin 点击信号（marginClickedAt）；
+    // class → 内核 marker 编号的映射是承载层细节，不对外暴露。
+    static constexpr int kGlyphMargin = 2; // 对位 GlyphMarginLane：行号(0) / 折叠(1) 之后
 
     // 查找/替换（对位 VSCode FindController）：flags 为 SCFIND_* 组合（大小写/全词/正则）。
     // find 命中后选中并返回 true；循环查找（到底从头续查）。
@@ -284,17 +363,26 @@ public:
     bool replaceSelection(const QString &replacement);
     int replaceAll(const QString &query, const QString &replacement, int flags, int scopeStart = -1, int scopeEnd = -1);
     int matchesCount(const QString &query, int flags, int scopeStart = -1, int scopeEnd = -1) const;
+    // ICodeEditor 查找契约面（对位 FindController 的 model.findMatches / replace）：
+    // 收中性 FindOptions，内部换算承载 flags 后复用上面的承载实现。
+    bool findText(const QString &query, bool previous, bool matchCase, bool wholeWord, bool isRegex,
+                  int scopeStart = -1, int scopeEnd = -1) override;
+    bool replaceSelectionText(const QString &replacement) override;
+    int replaceAllText(const QString &query, const QString &replacement, bool matchCase, bool wholeWord, bool isRegex,
+                       int scopeStart = -1, int scopeEnd = -1) override;
+    int matchesCountText(const QString &query, bool matchCase, bool wholeWord, bool isRegex, int scopeStart = -1,
+                         int scopeEnd = -1) const override;
     QString selectedText() const;
-    // 显示查找浮层（初始查询取当前选区），withReplace 展开替换行。
-    void revealFind(bool withReplace);
+    // 显示查找浮层（初始查询取当前选区），withReplace 展开替换行（对位 ICodeEditor.revealFind）。
+    void revealFind(bool withReplace) override;
 
     // 对位 ICodeEditor.getContribution（codeEditorWidget.ts:1086）：按 id 取编辑器贡献。
     // 延迟实例化策略的贡献在此强制创建（对位基准 _instantiateById 语义）。
-    editor::IEditorContribution *getContribution(const QString &id);
+    editor::IEditorContribution *getContribution(const QString &id) override;
 
     // outline 符号模型服务（对位 IOutlineModelService 注入）：stickyScroll 贡献的工厂
     // 经此取用（语言差异：基准服务经 DI 装饰器注入，本仓由编辑器暴露访问器承载）。
-    editor::OutlineModelService *outlineModelService() { return &m_outlineService; }
+    editor::OutlineModelService *outlineModelService() override { return &m_outlineService; }
 
 signals:
     // 断点栏（kBreakpointMargin）点击：line0 为 0 基行号。对位基准 glyph margin 的 onMouseDown，
@@ -304,6 +392,13 @@ signals:
     void statusChanged();
     // 编辑器消息面（对位 IStatusbarService.flash 的数据来源）：文件外部变更一类提示。
     void statusMessage(const QString &text);
+    // ---- 输入/焦点/悬停宿主通知面（由内部承载转发，公开面不暴露实现基类）----
+    void charAdded(int ch);
+    void updateUi();
+    void focusChanged(bool focused);
+    void dwellStart(int x, int y);
+    void dwellEnd(int x, int y);
+
     // 光标/选区变化（对位 ICodeEditor.onDidChangeCursorSelection 的宿主通知面）。
     // 载体差异：Scintilla 的 SCN_UPDATEUI 由 idle 定时器派发，且可编程改选区（SCI_SETSEL）
     // 并不 arm idler——只靠 updateUi 通知会漏发/迟发；故 setSelection 与 updateUi 两路
@@ -316,6 +411,9 @@ signals:
     // 可视区首行变化（对位 ICodeEditor.onDidScrollChange 的宿主通知面）：
     // 只在首可见行真的变化时发，避免 SCN_UPDATEUI 的高频重复。
     void scrolled();
+    // 让位区变化（对位 ICodeEditor.onDidChangeViewZones 的宿主通知面）：
+    // changeViewZones 增删落地后发一次。
+    void viewZonesChanged();
     // 装饰集合变化（对位 ICodeEditor.onDidChangeModelDecorations 的宿主通知面）：
     // deltaDecorations / changeDecorations 落地后发一次。
     void decorationsChanged();
@@ -340,18 +438,29 @@ signals:
     void configurationEvent(const editor::config::ConfigurationChangedEvent &event);
 
 protected:
+    // 焦点进入时把本编辑器的 readOnly 刷进 editorReadonly 上下文键（对位基准每编辑器一份 scoped 键服务）。
+    void focusInEvent(QFocusEvent *event) override;
     // 跟随控件尺寸重排 minimap 几何与 Scintilla 右侧留白。
     void resizeEvent(QResizeEvent *event) override;
-    // 对位 CodeEditorContributions.onAfterFirstRender（codeEditorContributions.ts:58-61）：
-    // 首次渲染后实例化 AfterFirstRender 档贡献。
-    void paintEvent(QPaintEvent *event) override;
     // 对位 VSCode editor.onContextMenu：正文右键交给注入的 handler 弹 EditorContext 菜单。
     void contextMenuEvent(QContextMenuEvent *event) override;
     // 对位 VSCode editor.autoClosingBrackets 的 surround 分支：选区非空时输入开括号，
     // 用括号把选区包起来（内核先收到的按键会吃掉选区，故在按键层拦截）。
+    bool event(QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    // 内部承载控件（pimpl 子控件，事件钩子回指宿主）；定义见实现文件。
+    class ScintillaEditFace;
+    ScintillaEditFace *m_scintilla = nullptr;
+
+    // 把本编辑器的 readOnly 写进 editorReadonly 上下文键（对位 codeEditorWidget.ts:2266
+    // `this._editorReadonly.set(options.get(EditorOption.readOnly))`）。
+    void syncEditorReadonlyKey();
+    // 输入事件先走宿主钩子（TabFocus / surround 括号 / 工作台右键菜单），未消费再交内部承载。
+    bool handleEditorKeyPress(QKeyEvent *event);
+    bool handleEditorContextMenu(QContextMenuEvent *event);
+
     // 首可见行（0 基）：onDidScrollChange 的自上次记录，用于只在真正滚动时发 scrolled。
     int m_lastFirstVisibleLine = -1;
 
@@ -423,7 +532,7 @@ private:
     // firstLine 参与语言判定的第四级（content sniffing）：由调用方从已装载内容取首行，
     // 语言服务按 files.associations → 路径关联 → firstLine → plaintext 裁决。
     void configureLexer(const QString &firstLine);
-    void onMarginClicked(Scintilla::Position position, Scintilla::KeyMod modifiers, int margin);
+    void onMarginClicked(int position, int modifiers, int margin);
     void onCharAdded(int ch);
     // 对位 VSCode autoClosingBrackets：返回 true 表示已消费该按键（包裹选区）。
     bool handleSurroundKeystroke(QKeyEvent *event);
@@ -463,6 +572,28 @@ private:
     // 装载/同步写入期间置位：抑制内容变更回调（模型 → 视图单向镜像）。
     bool m_internalUpdate = false;
     QPointer<FindWidget> m_findWidget;
+
+    // ---- 让位视图承载（对位 IViewZoneChangeAccessor）----
+    // zone id → 记录：afterLineNumber(1 基) 与注入的 annotation 文本/样式，供 removeZone/layoutZone 复现。
+    // 承载差异：VSCode view zone 为独立 DOM 区；Scintilla 以 annotation 行承载，单行单值口径与原
+    // codelens/zoneWidget 完全一致，行为不回退。
+    struct ViewZoneRecord
+    {
+        int afterLineNumber = 0;
+        QByteArray text;
+        int style = 0;
+    };
+    QHash<QString, ViewZoneRecord> m_viewZones;
+    int m_nextViewZoneId = 1;
+    bool m_viewZonesVisible = false;
+    class ViewZoneAccessor; // 定义见实现文件：转发 add/remove/layout 到宿主 helper
+
+    // 折叠模型（对位 FoldingController 内部 FoldingModel；实现定义在 .cpp）。
+    std::unique_ptr<editor::FoldingModel> m_foldingModel;
+    QString addViewZone(const editor::IViewZone &zone);
+    void removeViewZone(const QString &id);
+    void layoutViewZone(const QString &id);
+    void fireViewZonesChanged();
     // minimap（右侧缩略图）：默认启用，懒创建。QPointer 随父子析构自动失效。
     QPointer<ScintillaMinimap> m_minimap;
     bool m_minimapEnabled = true;
@@ -471,7 +602,24 @@ private:
     bool m_minimapSliderMouseOver = true;
     int m_minimapMaxColumn = 120;
     // 行号显示模式（对位 VSCode editor.lineNumbers，默认 on）。relative/interval 用 margin text 自绘。
-    LineNumberMode m_lineNumberMode = LineNumberMode::On;
+    editor::config::InternalEditorRenderLineNumbersOptions m_renderLineNumbers;
+    // glyph margin 渲染（对位 viewParts/glyphMargin）：装饰的 glyphMarginClassName → 内核 marker 编号。
+    // 基准用 CSS 类 + codicon 字体画图元；本仓无字体，承载层按类名分配 marker 并定图元（载体差异）。
+    // 首个可用 marker 编号；0/1 保留给承载层自身（断点圆点 / 暂停行箭头）。
+    static constexpr int kFirstDecorationMarker = 2;
+    QHash<QString, int> m_glyphMarginMarkers;
+    int m_nextGlyphMarginMarker = kFirstDecorationMarker;
+    // 整行背景渲染：装饰 className → SC_MARK_BACKGROUND marker 编号（同 marker 用 sets back 定底色）。
+    QHash<QString, int> m_wholeLineMarkers;
+    // 按 glyphMarginClassName 增删 glyph margin 图元（class 为空则什么都不做）。
+    void applyGlyphMarginDecoration(const editor::IModelDecorationOptions &options, const editor::core::Range &range,
+                                    bool add);
+    // 按 className 增删整行背景（对位 view-overlays 里 `.debug-top-stack-frame-line` 之类类名底色）。
+    // 载体差异：基准类名→CSS 变量→主题色，本仓无样式层，按「类名→主题 token」映射表取色。
+    void applyWholeLineDecoration(const editor::IModelDecorationOptions &options, const editor::core::Range &range,
+                                  bool add);
+    // className 对应的整行背景主题 token；未登记类名回空（不画底色）。
+    static QString wholeLineColorToken(const QString &className);
     // 括号对彩色化配置（对位 VSCode editor.bracketPairColorization.*）：状态归
     // ColorizedBracketPairsDecorationProvider（模型层），此处只留主题取到的有效色池
     // （对位基准 colorizedBracketPairsDecorationProvider.ts:118-125）：从主题的

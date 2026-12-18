@@ -3,18 +3,15 @@
 #include "stickyScrollProvider.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollWidget.h"
 
-#include "ScintillaEditorWidget.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
 #include "platform/configuration/common/configurationService.h"
 #include "editor/browser/editorBrowser.h"
-
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 using scintillaeditor::StickyScrollWidget;
 
-StickyScrollController::StickyScrollController(scintillaeditor::ScintillaEditorWidget *editor,
+StickyScrollController::StickyScrollController(editor::ICodeEditor *editor,
                                                scintillaeditor::StickyScrollWidget *stickyScroll,
                                                editor::OutlineModelService *outlineService, QObject *parent)
     : QObject(parent), m_editor(editor), m_stickyScroll(stickyScroll), m_outlineService(outlineService)
@@ -87,22 +84,25 @@ void StickyScrollController::onDidResize(int topOffset)
 {
     if (!m_enabled)
         return;
-    const int lineCount = static_cast<int>(m_editor->send(SCI_GETLINECOUNT, 0, 0));
+    // 行数走契约 getLineCount（清零 SCI_GETLINECOUNT）；首可见行走载体助手（清零
+    // SCI_GETFIRSTVISIBLELINE，助手 1 基 → 此处换 0 基供折叠模型使用）。
+    const int lineCount = m_editor->hasModel() ? m_editor->getModel()->getLineCount() : 0;
     if (lineCount <= 0)
         return;
-    const int firstVisible = static_cast<int>(m_editor->send(SCI_GETFIRSTVISIBLELINE, 0, 0));
+    const int firstVisible = m_editor->firstVisibleLine() - 1;
     QList<int> lines; // 统一为 1 基展示行号
 
     if (m_model == QLatin1String("foldingProviderModel"))
     {
-        // 降级模型：读逐行折叠层级（对位基准 foldingProviderModel）。
-        QVector<int> foldLevels;
-        foldLevels.reserve(lineCount);
-        for (int i = 0; i < lineCount; ++i)
-            foldLevels.append(static_cast<int>(m_editor->send(SCI_GETFOLDLEVEL, static_cast<unsigned int>(i), 0)));
-        const QVector<int> sticky = computeStickyFoldLines(foldLevels, firstVisible, m_maxLines);
-        for (int line : sticky)
-            lines.append(line + 1); // 0 基 → 1 基
+        // 对位基准 foldingProviderModel：取首可见行所在折叠区间链（getAllRegionsAtLine 自内向外），
+        // 头行反转成从最外层祖先到最内层，限 maxLines。contrib 只认 FoldingModel 契约。
+        editor::FoldingModel *model = m_editor->getFoldingModel();
+        if (model)
+        {
+            const QList<editor::FoldingRegion> chain = model->getAllRegionsAtLine(firstVisible + 1);
+            for (auto it = chain.crbegin(); it != chain.crend() && lines.size() < m_maxLines; ++it)
+                lines.append(it->startLineNumber); // region 起始行已是 1 基
+        }
     }
     else
     {
@@ -127,18 +127,14 @@ void StickyScrollController::onDidResize(int topOffset)
         return;
     }
     if (!m_stickyScroll)
-        m_stickyScroll = new StickyScrollWidget(m_editor);
+        m_stickyScroll = new StickyScrollWidget(m_editor->getDomNode());
     // 面包屑在顶部固定占位，sticky 作用域条置于其下，两者不重叠。
-    m_stickyScroll->setGeometry(0, topOffset, m_editor->width(), 20);
+    m_stickyScroll->setGeometry(0, topOffset, static_cast<int>(m_editor->getLayoutInfo().width), 20);
     QStringList texts;
     for (int oneBased : lines)
     {
-        const int line = oneBased - 1; // 1 基 → 0 基
-        const sptr_t len = m_editor->send(SCI_GETLINE, static_cast<unsigned int>(line), 0);
-        QByteArray buf(static_cast<int>(len), Qt::Uninitialized);
-        if (len > 0)
-            m_editor->send(SCI_GETLINE, static_cast<unsigned int>(line), reinterpret_cast<sptr_t>(buf.data()));
-        texts.append(QString::fromUtf8(buf.trimmed()));
+        // 行文本走契约 getLineContent（清零 SCI_GETLINE）。
+        texts.append(m_editor->hasModel() ? m_editor->getModel()->getLineContent(oneBased).trimmed() : QString());
     }
     m_stickyScroll->setLines(lines, texts, [this](int oneBasedLine) { m_editor->revealLine(oneBasedLine); });
 }

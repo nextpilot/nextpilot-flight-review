@@ -19,11 +19,12 @@
 //   3. ITextModelService 解析面 → 载体（同目标 uri 不跳转，登记）。
 
 #include <QObject>
+#include <QStringList>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 :35 GotoDefinitionAtPositionEditorContribution。
 class GotoDefinitionAtPositionEditorContribution : public QObject, public IEditorContribution
@@ -33,11 +34,10 @@ public:
     static constexpr const char *ID = "editor.contrib.gotodefinitionatposition"; // 对位 :36 逐字
     static constexpr int MAX_SOURCE_PREVIEW_LINES = 8;                           // 对位 :37 逐字
 
-    explicit GotoDefinitionAtPositionEditorContribution(scintillaeditor::ScintillaEditorWidget *editor,
-                                                        QObject *parent = nullptr);
+    explicit GotoDefinitionAtPositionEditorContribution(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~GotoDefinitionAtPositionEditorContribution() override;
 
-    static GotoDefinitionAtPositionEditorContribution *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static GotoDefinitionAtPositionEditorContribution *get(editor::ICodeEditor *editor);
 
     // 对位 :82 startFindDefinitionFromCursor：光标位置装饰刷新（键盘路径 :82-88）。
     void startFindDefinitionFromCursor(int line1, int column1);
@@ -53,12 +53,14 @@ private:
     // 对位 :66-74 onExecute → gotoDefinition（sideBySide 面 → 载体差异 2 同跳转）。
     void gotoDefinition(int position, bool openToSide);
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_hasDecorations = false;
-    int m_decoratedStart = -1; // 装饰区间（Scintilla indicator 承载）
+    int m_decoratedStart = -1; // 定义命中装饰区间（字节偏移，供去重）
     int m_decoratedEnd = -1;
     int m_currentWordAtPositionStart = -1; // 对位 currentWordAtPosition 记账
     int m_currentWordAtPositionEnd = -1;
+    // deltaDecorations 句柄（对位基准 _decorations collection）：className 语义装饰。
+    QStringList m_decorationIds;
 };
 
 } // namespace nextpilot::plotscope::editor

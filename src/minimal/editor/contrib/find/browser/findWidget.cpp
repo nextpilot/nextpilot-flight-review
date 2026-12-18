@@ -1,9 +1,6 @@
 #include "editor/contrib/find/browser/findWidget.h"
 
-#include "ScintillaEditorWidget.h"
-
-#include "SciLexer.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -28,7 +25,7 @@ QToolButton *makeButton(QWidget *parent, const QString &text, const QString &too
 }
 } // namespace
 
-FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget(parent), m_editor(editor)
+FindWidget::FindWidget(editor::ICodeEditor *editor, QWidget *parent) : QWidget(parent), m_editor(editor)
 {
     setObjectName(QStringLiteral("editor.scintilla.findWidget"));
     setAttribute(Qt::WA_StyledBackground, true);
@@ -100,8 +97,13 @@ FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget
             find(false);
             return;
         }
-        const int start = static_cast<int>(m_editor->send(SCI_GETSELECTIONSTART));
-        const int end = static_cast<int>(m_editor->send(SCI_GETSELECTIONEND));
+        // 对位基准 findWidget.ts:518 _codeEditor.getSelection()：选区行列经契约
+        // ITextModel.getOffsetAt 换成字节区间（m_lockedScope/replaceAll 用字节位），
+        // 清零 SCI_GETSELECTIONSTART/END 两处裸消息。
+        const auto sel = m_editor->getSelection();
+        auto *model = m_editor->getModel();
+        const int start = model->getOffsetAt(editor::core::Position(sel.startLineNumber, sel.startColumn));
+        const int end = model->getOffsetAt(editor::core::Position(sel.endLineNumber, sel.endColumn));
         if (end <= start)
         {
             // 无选区则不允许勾选；setChecked(false) 递归回本分支的 !checked 路径收尾。
@@ -115,7 +117,7 @@ FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget
     connect(m_next, &QToolButton::clicked, this, [this]() { find(false); });
     connect(m_close, &QToolButton::clicked, this, [this]() {
         hide();
-        m_editor->setFocus();
+        m_editor->focus();
     });
     connect(m_toggleReplace, &QToolButton::clicked, this, [this]() {
         m_replace->setVisible(!m_replace->isVisible());
@@ -123,13 +125,13 @@ FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget
             m_replace->setFocus();
     });
     connect(m_replaceOne, &QToolButton::clicked, this, [this]() {
-        if (m_editor->replaceSelection(m_replace->text()))
+        if (m_editor->replaceSelectionText(m_replace->text()))
             find(false);
     });
     connect(m_replaceAll, &QToolButton::clicked, this, [this]() {
         const auto scope = searchScope();
-        const int replaced =
-            m_editor->replaceAll(m_find->text(), m_replace->text(), searchFlags(), scope.first, scope.second);
+        const int replaced = m_editor->replaceAllText(m_find->text(), m_replace->text(), matchCase(), wholeWord(),
+                                                      isRegex(), scope.first, scope.second);
         setStatus(replaced > 0 ? QStringLiteral("已替换 %1 处").arg(replaced) : QStringLiteral("无匹配"),
                   replaced == 0);
     });
@@ -139,7 +141,12 @@ FindWidget::FindWidget(ScintillaEditorWidget *editor, QWidget *parent) : QWidget
 
 void FindWidget::reveal(bool withReplace)
 {
-    const QString seed = m_editor->selectedText();
+    int selStart = 0;
+    int selEnd = 0;
+    selStart = m_editor->getModel()->getOffsetAt(m_editor->getSelection().getStartPosition());
+    selEnd = m_editor->getModel()->getOffsetAt(m_editor->getSelection().getEndPosition());
+    const QString seed =
+        QString::fromUtf8(m_editor->getModel()->getValue().toUtf8().mid(selStart, (selEnd) - (selStart)));
     if (!seed.isEmpty())
         m_find->setText(seed);
     m_replace->setVisible(withReplace);
@@ -155,7 +162,7 @@ void FindWidget::keyPressEvent(QKeyEvent *event)
     if (event->key() == Qt::Key_Escape)
     {
         hide();
-        m_editor->setFocus();
+        m_editor->focus();
         return;
     }
     if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
@@ -166,17 +173,9 @@ void FindWidget::keyPressEvent(QKeyEvent *event)
     QWidget::keyPressEvent(event);
 }
 
-int FindWidget::searchFlags() const
-{
-    int flags = 0;
-    if (m_caseSensitive->isChecked())
-        flags |= SCFIND_MATCHCASE;
-    if (m_wholeWord->isChecked())
-        flags |= SCFIND_WHOLEWORD;
-    if (m_regex->isChecked())
-        flags |= SCFIND_REGEXP;
-    return flags;
-}
+bool FindWidget::matchCase() const { return m_caseSensitive->isChecked(); }
+bool FindWidget::wholeWord() const { return m_wholeWord->isChecked(); }
+bool FindWidget::isRegex() const { return m_regex->isChecked(); }
 
 QPair<int, int> FindWidget::searchScope() const
 {
@@ -192,12 +191,12 @@ void FindWidget::find(bool backwards)
         return;
     }
     const auto scope = searchScope();
-    if (!m_editor->find(query, backwards, searchFlags(), scope.first, scope.second))
+    if (!m_editor->findText(query, backwards, matchCase(), wholeWord(), isRegex(), scope.first, scope.second))
     {
         setStatus(QStringLiteral("无匹配"), true);
         return;
     }
-    const int total = m_editor->matchesCount(query, searchFlags(), scope.first, scope.second);
+    const int total = m_editor->matchesCountText(query, matchCase(), wholeWord(), isRegex(), scope.first, scope.second);
     setStatus(total > 0 ? QStringLiteral("共 %1 处").arg(total) : QString(), false);
 }
 

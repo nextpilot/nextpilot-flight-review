@@ -19,6 +19,8 @@
 #include <QPointer>
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
+
 class OutlineModelService;
 } // namespace nextpilot::plotscope::editor
 

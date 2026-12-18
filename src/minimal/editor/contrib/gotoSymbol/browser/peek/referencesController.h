@@ -18,12 +18,12 @@
 
 #include <QLabel>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/contrib/gotoSymbol/browser/referencesModel.h"
 #include "editor/contrib/peekView/browser/peekView.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 class ReferencesController;
 
@@ -31,8 +31,7 @@ class ReferencesController;
 class ReferencesWidget final : public PeekViewWidget
 {
 public:
-    ReferencesWidget(scintillaeditor::ScintillaEditorWidget *editor,
-                     const IPeekViewOptions &options = IPeekViewOptions())
+    ReferencesWidget(editor::ICodeEditor *editor, const IPeekViewOptions &options = IPeekViewOptions())
         : PeekViewWidget(editor, options)
     {
     }
@@ -55,10 +54,10 @@ class ReferencesController final : public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.referencesController"; // 对位 :61
 
-    explicit ReferencesController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit ReferencesController(editor::ICodeEditor *editor);
 
     void dispose() override;
-    static ReferencesController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static ReferencesController *get(editor::ICodeEditor *editor);
 
     // 对位 :95 toggleWidget(range, model, 'peek')：互斥 peek 窗展示引用。
     void toggleWidget(const ReferencesModel &model);
@@ -74,7 +73,7 @@ public:
     static void setPeekViewService(IPeekViewService *service) { s_peekViewService = service; }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_widgetOpen = false;
     ReferencesWidget *m_widget = nullptr; // 生命周期挂编辑器父子树（zoneWidget 先例）
     static IPeekViewService *s_peekViewService;

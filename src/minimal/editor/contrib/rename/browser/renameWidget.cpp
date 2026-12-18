@@ -1,9 +1,8 @@
 #include "editor/contrib/rename/browser/renameWidget.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "editor/common/languages.h"
+#include "editor/browser/editorBrowser.h"
 
-#include "Scintilla.h"
+#include "editor/common/languages.h"
 
 #include <QEvent>
 #include <QKeyEvent>
@@ -12,7 +11,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // ---- renameWidget.ts:666 / :895 / :1009 三个视图类（DOM → QWidget 承载）----
 
@@ -42,13 +41,14 @@ RenameCandidateView::RenameCandidateView(const QString &label, QWidget *parent) 
     m_labelWidget = new QLabel(label, this);
 }
 
-RenameWidget::RenameWidget(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
+RenameWidget::RenameWidget(editor::ICodeEditor *editor, QObject *parent)
+    : QObject(parent), m_editor(editor), m_editorGuard(editor ? editor->getDomNode() : nullptr)
 {
     // 对位 :200 domNode 'monaco-editor rename-box' + :232 _label。
-    m_input = new QLineEdit(editor); // editor 子控件覆层（载体差异 1）
+    m_input = new QLineEdit(editor->getDomNode()); // editor 子控件覆层（载体差异 1）
     m_input->setWindowFlags(Qt::Widget);
     m_input->setFrame(true);
-    m_label = new QLabel(editor);
+    m_label = new QLabel(editor->getDomNode());
     m_label->hide();
 
     // 对位 :213 mouse click acceptInput(false)：回车即 accept。
@@ -88,19 +88,19 @@ bool RenameWidget::eventFilter(QObject *watched, QEvent *event)
 
 void RenameWidget::showAt(const core::IRange &renameRange, const QString &currentName, const QString &label)
 {
-    if (m_editor.isNull())
+    if (m_editorGuard.isNull())
         return;
     // 对位 :154 show(range, currentName)：定位在 rename range 起点。
     const int start =
-        static_cast<int>(m_editor->positionFromLineColumn(renameRange.startLineNumber, renameRange.startColumn));
-    const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, start);
-    const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, start);
-    m_input->setGeometry(static_cast<int>(x), static_cast<int>(y), 200, m_input->sizeHint().height());
+        m_editor->getModel()->getOffsetAt(core::Position(renameRange.startLineNumber, renameRange.startColumn));
+    // 像素定位收敛进载体助手 positionPoint（清零 SCI_POINTXFROMPOSITION / SCI_POINTYFROMPOSITION）。
+    const QPoint pt = m_editor->positionPoint(start);
+    m_input->setGeometry(pt.x(), pt.y(), 200, m_input->sizeHint().height());
     if (!label.isEmpty())
     {
         m_label->setText(label);
-        m_label->setGeometry(static_cast<int>(x), static_cast<int>(y) - m_label->sizeHint().height(),
-                             qMax(120, m_label->sizeHint().width()), m_label->sizeHint().height());
+        m_label->setGeometry(pt.x(), pt.y() - m_label->sizeHint().height(), qMax(120, m_label->sizeHint().width()),
+                             m_label->sizeHint().height());
         m_label->show();
     }
     m_input->setText(currentName);

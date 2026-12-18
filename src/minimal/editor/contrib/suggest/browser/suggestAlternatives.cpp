@@ -1,10 +1,12 @@
 #include "editor/contrib/suggest/browser/suggestAlternatives.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include "platform/contextkey/browser/contextKeyService.h"
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 suggestAlternatives.ts :14 static OtherSuggestions =
 // new RawContextKey<boolean>('hasOtherSuggestions', false)。C++ 承载：function-local
@@ -16,7 +18,7 @@ const commands::RawContextKey<bool> &SuggestAlternatives::OtherSuggestions()
     return kOtherSuggestions;
 }
 
-SuggestAlternatives::SuggestAlternatives(ScintillaEditorWidget *editor) : m_editor(editor)
+SuggestAlternatives::SuggestAlternatives(editor::ICodeEditor *editor) : m_editor(editor)
 {
     // 对位 :54-59：_editor 持有 + _ckOtherSuggestions.bindTo(contextKeyService)
     // （载体差异 1：全局服务直取，bindTo 面不承载）。

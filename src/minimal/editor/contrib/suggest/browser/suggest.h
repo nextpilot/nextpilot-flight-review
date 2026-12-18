@@ -20,10 +20,10 @@
 
 #include <functional>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // suggest.ts 的域内类型与 languages 同名类型（CompletionItem/SuggestController）语义不同，
 // 按用户铁律「重名换 namespace」落入 suggest namespace。
@@ -118,7 +118,7 @@ struct CompletionItemModel
 
 // 对位 suggest.ts :210 provideSuggestionItems：provider 全量收集（word 默认 replaceRange、
 // contextFilter 过滤、snippetSortOrder 排序面由 completionModel 承载）。
-bool provideSuggestionItems(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
-                            const CompletionOptions &options, CompletionItemModel &out);
+bool provideSuggestionItems(editor::ICodeEditor *editor, int line1, int column1, const CompletionOptions &options,
+                            CompletionItemModel &out);
 
 } // namespace nextpilot::plotscope::editor

@@ -40,12 +40,12 @@
 //   9. MenubarGoMenu 菜单注册 → workbench 层不承载（E1-C1 头注同源）；kbOpts 键位
 //      只登记数据面，呈现走 SARibbon workbench 聚合。
 
+#include "base/common/lifecycle.h"
 #include <QList>
 #include <QObject>
 #include <QTimer>
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/core/range.h"
 #include "editor/common/core/selection.h"
 #include "editor/common/model/bracketPairsTextModelPart/bracketPairsImpl.h"
@@ -81,9 +81,9 @@ class BracketMatchingController final : public QObject, public IEditorContributi
 {
 public:
     static constexpr const char *ID = "editor.contrib.bracketMatchingController";          // 对位 :108
-    static BracketMatchingController *get(scintillaeditor::ScintillaEditorWidget *editor); // 对位 :110
+    static BracketMatchingController *get(editor::ICodeEditor *editor);                    // 对位 :110
 
-    explicit BracketMatchingController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit BracketMatchingController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     void dispose() override;
 
@@ -104,11 +104,12 @@ private:
     void scheduleUpdate();    // 差异 5：RunOnceScheduler(50ms) → QTimer 单发
     void setDecorations();    // 装饰承载（差异 1：indicator 槽 10）
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables;    // 订阅契约事件的生命周期
     QList<BracketsData> m_lastBracketsData; // 对位 :121
     MatchBrackets m_matchBrackets = MatchBrackets::Near;
-    QTimer m_updateTimer;                     // 对位 :125 _updateBracketsSoon
-    QList<QPair<int, int>> m_decoratedRanges; // indicator 已填充区间（清空用，字节偏移半开区间）
+    QTimer m_updateTimer;        // 对位 :125 _updateBracketsSoon
+    QStringList m_decorationIds; // 对位 IEditorDecorationsCollection 持有的装饰 id（契约投放）
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -21,6 +21,7 @@
 #include "editor/contrib/wordOperations/browser/wordOperations.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 DeleteWordPartLeft（:18 extends DeleteWordCommand，'deleteWordPartLeft'）。
 class DeleteWordPartLeft : public DeleteWordCommand
@@ -29,7 +30,7 @@ public:
     DeleteWordPartLeft();
 
 protected:
-    void _delete(scintillaeditor::ScintillaEditorWidget *editor) const override;
+    void _delete(editor::ICodeEditor *editor) const override;
 };
 
 // 对位 DeleteWordPartRight（:43 extends DeleteWordCommand，'deleteWordPartRight'）。
@@ -39,7 +40,7 @@ public:
     DeleteWordPartRight();
 
 protected:
-    void _delete(scintillaeditor::ScintillaEditorWidget *editor) const override;
+    void _delete(editor::ICodeEditor *editor) const override;
 };
 
 // 对位 WordPartLeftCommand（:70 extends MoveWordCommand）：_move → 左子词消息。
@@ -49,7 +50,7 @@ public:
     using MoveWordCommand::MoveWordCommand;
 
 protected:
-    int _move() const override;
+    void _move(editor::ICodeEditor *editor) const override;
 };
 
 // 对位 CursorWordPartLeft（:75 extends WordPartLeftCommand，'cursorWordPartLeft'）。
@@ -73,7 +74,7 @@ public:
     using MoveWordCommand::MoveWordCommand;
 
 protected:
-    int _move() const override;
+    void _move(editor::ICodeEditor *editor) const override;
 };
 
 // 对位 CursorWordPartRight（:118 extends WordPartRightCommand，'cursorWordPartRight'）。

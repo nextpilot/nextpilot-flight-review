@@ -21,11 +21,12 @@
 #include "editor/contrib/codeAction/browser/codeAction.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 codeActionCommands.ts :58 triggerCodeActionsForEditorSelection +
 // codeActionController.ts :47 manualTriggerAtCurrentPosition：收集选区动作并按 autoApply
 // 语义应用（First / IfSingle / Never——载体差异 1）。返回应用的 action 数。
-int manualTriggerAtCurrentPosition(scintillaeditor::ScintillaEditorWidget *editor, const CodeActionFilter &filter,
+int manualTriggerAtCurrentPosition(editor::ICodeEditor *editor, const CodeActionFilter &filter,
                                    CodeActionAutoApply autoApply);
 
 // 对位 argsSchema（:22-57）的 QVariantMap 解析 → CodeActionCommandArgs::fromUser

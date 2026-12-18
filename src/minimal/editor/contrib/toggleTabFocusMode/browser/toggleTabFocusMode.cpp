@@ -2,12 +2,11 @@
 
 #include "editor/browser/config/tabFocus.h"
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 ToggleTabFocusModeAction（toggleTabFocusMode.ts:13）。
 class ToggleTabFocusModeAction final : public EditorAction
@@ -18,7 +17,7 @@ public:
               {QStringLiteral("editor.action.toggleTabFocusMode"), QStringLiteral("Toggle Tab Key Moves Focus")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         // 对位 :35-36：TabFocus.setTabFocusMode(!getTabFocusMode())（载体差异 3：播报不承载）。
         TabFocus::setTabFocusMode(!TabFocus::getTabFocusMode());

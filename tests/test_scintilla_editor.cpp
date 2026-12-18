@@ -7,6 +7,7 @@
 #include "ScintillaLexerFactory.h"
 #include "editor/common/cursor/cursorMoveCommands.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
+#include "editor/browser/editorExtensions.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/services/languageService.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h"
@@ -1090,23 +1091,41 @@ TEST_CASE("scintilla working copy: 生产链路登记/读回/回填/撤销")
 TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
 {
     using namespace nextpilot::plotscope::scintillaeditor;
-    // 纯逻辑层：四模式行号文本。
-    CHECK(formatLineNumber(LineNumberMode::Off, 3, 1, 5) == QString());
-    CHECK(formatLineNumber(LineNumberMode::On, 3, 1, 5) == QStringLiteral("3"));
+    // 纯逻辑层：四档行号文本（对位 lineNumbers.ts:111 _getLineRenderLineNumber）。
+    using nextpilot::plotscope::editor::getLineRenderLineNumber;
+    using nextpilot::plotscope::editor::config::EditorRenderLineNumbersOption;
+    using nextpilot::plotscope::editor::config::RenderLineNumbersType;
+    const auto options = [](RenderLineNumbersType type) {
+        auto value = std::any_cast<editor::config::InternalEditorRenderLineNumbersOptions>(
+            EditorRenderLineNumbersOption{}.defaultValue());
+        value.renderType = type;
+        return value;
+    };
+    const auto validated = [](const QString &text) {
+        return EditorRenderLineNumbersOption::validate(editor::config::LineNumbersType(text));
+    };
+    // Off 档不进 _getLineRenderLineNumber（基准 prepareRender 直接 _renderResult = null，
+    // lineNumbers.ts:144-148），该函数无 Off 分支；Off 的承载效果由下方 margin 宽度用例覆盖。
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::On), 3, 1, 5) == QStringLiteral("3"));
     // relative：当前行显示绝对行号，其余显示与光标的距离。
-    CHECK(formatLineNumber(LineNumberMode::Relative, 3, 3, 5) == QStringLiteral("3"));
-    CHECK(formatLineNumber(LineNumberMode::Relative, 1, 3, 5) == QStringLiteral("2"));
-    CHECK(formatLineNumber(LineNumberMode::Relative, 5, 3, 5) == QStringLiteral("2"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Relative), 3, 3, 5) == QStringLiteral("3"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Relative), 1, 3, 5) == QStringLiteral("2"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Relative), 5, 3, 5) == QStringLiteral("2"));
     // interval：当前行、10 倍数行、末行显示；其余空。
-    CHECK(formatLineNumber(LineNumberMode::Interval, 10, 3, 12) == QStringLiteral("10"));
-    CHECK(formatLineNumber(LineNumberMode::Interval, 12, 3, 12) == QStringLiteral("12"));
-    CHECK(formatLineNumber(LineNumberMode::Interval, 3, 3, 12) == QStringLiteral("3"));
-    CHECK(formatLineNumber(LineNumberMode::Interval, 4, 3, 12) == QString());
-    // 字符串解析：未知回落 on。
-    CHECK(lineNumberModeFromString(QStringLiteral("off")) == LineNumberMode::Off);
-    CHECK(lineNumberModeFromString(QStringLiteral("relative")) == LineNumberMode::Relative);
-    CHECK(lineNumberModeFromString(QStringLiteral("interval")) == LineNumberMode::Interval);
-    CHECK(lineNumberModeFromString(QStringLiteral("bogus")) == LineNumberMode::On);
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Interval), 10, 3, 12) == QStringLiteral("10"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Interval), 12, 3, 12) == QStringLiteral("12"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Interval), 3, 3, 12) == QStringLiteral("3"));
+    CHECK(getLineRenderLineNumber(options(RenderLineNumbersType::Interval), 4, 3, 12) == QString());
+    // 取值解析（对位 editorOptions.ts:4046 validate + :4034 enum 白名单）：
+    // 四档字符串各归其档；白名单外按未设置处理 → 默认 On（基准 options schema 丢弃该值）。
+    CHECK(validated(QStringLiteral("off")).renderType == RenderLineNumbersType::Off);
+    CHECK(validated(QStringLiteral("relative")).renderType == RenderLineNumbersType::Relative);
+    CHECK(validated(QStringLiteral("interval")).renderType == RenderLineNumbersType::Interval);
+    CHECK(validated(QStringLiteral("on")).renderType == RenderLineNumbersType::On);
+    CHECK(!EditorRenderLineNumbersOption::enumValues().contains(QStringLiteral("bogus")));
+    CHECK(std::any_cast<editor::config::InternalEditorRenderLineNumbersOptions>(
+              EditorRenderLineNumbersOption{}.defaultValue())
+              .renderType == RenderLineNumbersType::On);
 
     static char _arg0[] = "test";
     static char *_argv[] = {_arg0};
@@ -1123,16 +1142,22 @@ TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
     }
     workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("lines.lua")};
     scintillaeditor::ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
+    // 承载层内部接口入参：对位 LineNumbersOverlay 持有的 InternalEditorRenderLineNumbersOptions。
+    const auto renderOptions = [](editor::config::RenderLineNumbersType type) {
+        editor::config::InternalEditorRenderLineNumbersOptions value;
+        value.renderType = type;
+        return value;
+    };
     CHECK(editor.send(SCI_GETLINECOUNT) == 6);
     // 默认 on：原生绝对行号 margin。
     CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
-    CHECK(editor.lineNumberMode() == LineNumberMode::On);
+    CHECK(editor.renderLineNumbers().renderType == RenderLineNumbersType::On);
     // off：margin 宽度归零。
-    editor.setLineNumberMode(LineNumberMode::Off);
+    editor.setRenderLineNumbers(renderOptions(RenderLineNumbersType::Off));
     CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 0);
-    CHECK(editor.lineNumberMode() == LineNumberMode::Off);
+    CHECK(editor.renderLineNumbers().renderType == RenderLineNumbersType::Off);
     // relative：切 SC_MARGIN_TEXT 并写入逐行文本（当前行 1 → 绝对号 "1"，第 2 行 → "1"）。
-    editor.setLineNumberMode(LineNumberMode::Relative);
+    editor.setRenderLineNumbers(renderOptions(RenderLineNumbersType::Relative));
     CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_TEXT);
     CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 42);
     char buf[32] = {0};
@@ -1141,12 +1166,45 @@ TEST_CASE("scintilla editor: line numbers off/on/relative/interval")
     editor.send(SCI_MARGINGETTEXT, 1, reinterpret_cast<sptr_t>(buf));
     CHECK(QString::fromUtf8(buf) == QStringLiteral("1"));
     // interval：切回文本 margin，10 倍数与末行显示。
-    editor.setLineNumberMode(LineNumberMode::Interval);
+    editor.setRenderLineNumbers(renderOptions(RenderLineNumbersType::Interval));
     CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_TEXT);
     // on：恢复原生绝对行号。
-    editor.setLineNumberMode(LineNumberMode::On);
+    editor.setRenderLineNumbers(renderOptions(RenderLineNumbersType::On));
     CHECK(editor.send(SCI_GETMARGINTYPEN, 0) == SC_MARGIN_NUMBER);
     CHECK(editor.send(SCI_GETMARGINWIDTHN, 0) == 42);
+}
+
+// editorReadonly 上下文键（对位 codeEditorWidget.ts:2237/2266 写、editorContextKeys.ts:27 定义、
+// insertFinalNewLine.ts:21 以 EditorContextKeys.writable 读）。
+TEST_CASE("scintilla editor: editorReadonly context key follows readOnly option")
+{
+    using namespace nextpilot::plotscope::scintillaeditor;
+    static char _arg0[] = "test";
+    static char *_argv[] = {_arg0};
+    int _argc = 1;
+    QApplication app(_argc, _argv);
+
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("readonly.txt"));
+    {
+        QFile f(path);
+        REQUIRE(f.open(QIODevice::WriteOnly));
+        f.write("a\nb\n");
+    }
+    workbench::IResourceEditorInput ref{path, QStringLiteral("text/plain"), QStringLiteral("readonly.txt")};
+    ScintillaEditorWidget editor(nullptr, ref, nullptr, scintillaLanguages());
+    // 默认非只读：键值 false，writable 谓词为真。
+    CHECK(!editor::editorReadonlyKey().getValue(nextpilot::plotscope::commands::contextKeyService()));
+    // updateOptions(readOnly=true) → 键值随 computed options 置 true（对位 :2266）。
+    editor::config::IEditorOptions opts;
+    opts.readOnly = true;
+    editor.updateOptions(opts);
+    CHECK(editor::editorReadonlyKey().getValue(nextpilot::plotscope::commands::contextKeyService()));
+    // 回退 false 后键值复位。
+    opts.readOnly = false;
+    editor.updateOptions(opts);
+    CHECK(!editor::editorReadonlyKey().getValue(nextpilot::plotscope::commands::contextKeyService()));
 }
 
 // 括号对彩色化（对位 VSCode colorizedBracketPairsDecorationProvider）。

@@ -11,6 +11,8 @@
 #include "base/common/uri.h"
 #include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
+#include "editor/common/core/selection.h"
+#include "editor/common/core/wordHelper.h"
 
 #include <QList>
 #include <QString>
@@ -21,8 +23,11 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 前置声明：ITextModel 装饰查询的返回元素（定义在本文件下方 447 行）。
+// 前置声明：ITextModel 装饰查询的返回元素（定义在本文件下方）。
 struct IModelDecoration;
+// 前置声明：ITextModel 查找 API 的返回/参数类型（定义在本文件下方；对位 VSCode 查找走 model 面）。
+class FindMatch;
+class SearchData;
 
 // ===== model.ts 文本/装饰枚举契约（const enum → enum class 一比一）=====
 
@@ -185,6 +190,12 @@ public:
     virtual void pushStackElement() {}
     virtual void undo() {}
     virtual void redo() {}
+    // 对位 textModel.ts:742 ITextModel.mightContainUnusualLineTerminators(): boolean。
+    virtual bool mightContainUnusualLineTerminators() const { return false; }
+    // 对位 textModel.ts:750 ITextModel.removeUnusualLineTerminators(selections)。
+    // 删除全文的 Line Separator (U+2028) / Paragraph Separator (U+2029)；selections
+    // 用于编辑后的选区保持（基准经 pushEditOperations 的 selections 参数承载）。
+    virtual void removeUnusualLineTerminators(const QList<core::Selection> &selections) { Q_UNUSED(selections); }
     virtual core::Range getFullModelRange() const
     {
         const int lineCount = getLineCount();
@@ -245,6 +256,17 @@ public:
         return core::Position{lineCount, getLineMaxColumn(lineCount)};
     }
 
+    // ---- 词查询（对位 model.ts:2108 ITextModel.getWordAtPosition）----
+    // 逐字对位基准签名：返回 IWordAtPosition | null（本仓 std::optional）。基准由
+    // tokenization 段实现（getWordAtText + getLineContent）；本仓默认实现以
+    // core::getWordAtText(DEFAULT_WORD_REGEXP) + getLineContent 承载，词Definition 取
+    // 基准默认（本仓 ITextModel 暂无独立 wordDefinition option 面，载体差异登记）。
+    virtual std::optional<core::IWordAtPosition> getWordAtPosition(const core::Position &position) const
+    {
+        const QString lineContent = getLineContent(position.lineNumber);
+        return core::getWordAtText(position.column, core::DEFAULT_WORD_REGEXP(), lineContent, 0);
+    }
+
     // ---- 装饰查询（对位 model.ts ITextModel 装饰查询面，IL43YG）----
     // 三个成员逐字对位基准签名（model.ts:1153 / :1174 / :1188），参数顺序/可选性不变。
     // 载体差异：基准 ownerId?: number，本仓 IModelDecoration.ownerId 为 QString（装饰归属者标签），
@@ -279,6 +301,11 @@ public:
         Q_UNUSED(filterFontDecorations);
         return {};
     }
+
+    // 查找（对位 model.ts ITextModel.findMatches / findMatchesLineByLine）：contrib 走 model 面，
+    // 承载层翻译成 SCI 搜索。默认实现在 FindMatch/SearchData 定义之后给出（空结果）。
+    virtual QList<FindMatch> findMatchesLineByLine(const core::Range &searchRange, const SearchData &searchData,
+                                                   bool captureMatches, int limitResultCount) const;
 };
 
 // ===== model.ts 数据契约 class（值语义承载）=====
@@ -332,7 +359,9 @@ private:
 };
 
 // 前置声明：SearchData/ApplyEditsResult 的依赖契约（详见 I* 接口补齐）。
-class WordCharacterClassifier;
+namespace core {
+class WordCharacterClassifier; // 对位 wordCharacterClassifier.ts，定义于 core/wordCharacterClassifier.h。
+}
 class IValidEditOperation;
 class IInternalModelContentChange;
 
@@ -341,14 +370,29 @@ class IInternalModelContentChange;
 class SearchData
 {
 public:
-    SearchData(const QString &regex, WordCharacterClassifier *wordSeparators, const QString &simpleSearch)
-        : regex(regex), wordSeparators(wordSeparators), simpleSearch(simpleSearch)
+    SearchData(const QString &regex, core::WordCharacterClassifier *wordSeparators, const QString &simpleSearch,
+               bool matchCase = false)
+        : regex(regex), wordSeparators(wordSeparators), simpleSearch(simpleSearch), matchCase(matchCase)
     {
     }
-    QString regex;                                     // 对位 regex: RegExp → 源串
-    WordCharacterClassifier *wordSeparators = nullptr; // 对位 wordSeparators
-    QString simpleSearch;                              // 对位 simpleSearch（空 = null）
+    QString regex;                                           // 对位 regex: RegExp → 源串
+    core::WordCharacterClassifier *wordSeparators = nullptr; // 对位 wordSeparators（非空 = wholeWord）
+    QString simpleSearch;                                    // 对位 simpleSearch（空 = null）
+    // 载体差异：基准 matchCase 编码在 RegExp 的 ignoreCase flag；本仓 regex 为源串无 flags 位，
+    // 显式 bool 承载（承载层映射到 SCFIND_MATCHCASE）。
+    bool matchCase = false;
 };
+
+// ITextModel::findMatchesLineByLine 默认实现（空结果），定义在 FindMatch/SearchData 之后。
+inline QList<FindMatch> ITextModel::findMatchesLineByLine(const core::Range &searchRange, const SearchData &searchData,
+                                                          bool captureMatches, int limitResultCount) const
+{
+    Q_UNUSED(searchRange);
+    Q_UNUSED(searchData);
+    Q_UNUSED(captureMatches);
+    Q_UNUSED(limitResultCount);
+    return {};
+}
 
 // 对位 model.ts :1608 ApplyEditsResult。
 // 载体差异：IValidEditOperation[]/IInternalModelContentChange[] → 指针列表（具名契约见 model.ts 接口补齐）。
@@ -472,6 +516,12 @@ struct IModelDecorationOptions
     std::optional<IModelDecorationOverviewRulerOptions> overviewRuler;
     std::optional<IModelDecorationMinimapOptions> minimap;
     std::optional<IModelDecorationGlyphMarginOptions> glyphMargin;
+    // 对位 model.ts:224 glyphMarginClassName?: string | null（空 = 未设置）。
+    // 装饰事件 affectsGlyphMargin 的判据只认这一项（textModel.ts:2663 `!!options.glyphMarginClassName`）。
+    QString glyphMarginClassName;
+    // 对位 model.ts:261 lineNumberClassName?: string | null（空 = 未设置）。
+    // 装饰事件 affectsLineNumber 的判据只认这一项（textModel.ts:2664 `!!options.lineNumberClassName`）。
+    QString lineNumberClassName;
     std::optional<InjectedTextOptions> injectedText;
     bool isWholeLine = false;
 };
@@ -514,10 +564,13 @@ public:
         Q_UNUSED(id);
         Q_UNUSED(decoration);
     }
-    virtual void deltaDecorations(const QStringList &remove, const QList<IModelDeltaDecoration> &add)
+    // 对位 model.ts IModelDecorationsChangeAccessor.deltaDecorations(remove, add): string[]
+    // —— 返回新装饰 id 列表，供 EditorDecorationsCollection.set/append 记账。
+    virtual QStringList deltaDecorations(const QStringList &remove, const QList<IModelDeltaDecoration> &add)
     {
         Q_UNUSED(remove);
         Q_UNUSED(add);
+        return {};
     }
 };
 

@@ -7,7 +7,6 @@
 
 #include "editor/browser/editorExtensions.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "workbench/contrib/debug/browser/breakpointEditorContribution.h"
 #include "workbench/contrib/debug/common/debugModel.h"
 
@@ -18,7 +17,7 @@ namespace {
 const bool kBreakpointContributionRegistered = [] { // NOLINT(bugprone-throwing-static-initialization)
     editor::registerEditorContribution(
         QString::fromUtf8(BREAKPOINT_EDITOR_CONTRIBUTION_ID),
-        [](scintillaeditor::ScintillaEditorWidget *editor) { return new BreakpointEditorContribution(editor, editor); },
+        [](editor::ICodeEditor *editor) { return new BreakpointEditorContribution(editor, editor->getDomNode()); },
         editor::EditorContributionInstantiation::AfterFirstRender);
     return true;
 }();

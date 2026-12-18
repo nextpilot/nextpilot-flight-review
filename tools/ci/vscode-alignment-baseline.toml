@@ -51,7 +51,6 @@ file = [
     "src/minimal/editor/browser/widget/scintilla/ScintillaMinimap",
     "src/minimal/editor/browser/widget/scintilla/ScintillaTextModel",
     "src/minimal/editor/browser/widget/scintilla/ScintillaViewModel",
-    "src/minimal/editor/browser/widget/scintilla/lineNumberFormat",
     # SCI 目标范围读写/undo 组原语助手：基准文本编辑走 ITextModel.executeEdits，
     # 本仓编辑命令单元（linesOperations/comment/…）共用。
     "src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil",
@@ -230,7 +229,6 @@ enum = [
     "ContextKeyScope",
     "DoubleClickTabAction",
     "RegisteredEditorPriority",
-    "LineNumberMode",
     "ReplElementKind",
     "ResizeEdge",
     "SettingsTreeRowKind",

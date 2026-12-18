@@ -1,18 +1,18 @@
 #include "editor/contrib/suggest/browser/suggest.h"
 
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
     target.languageId = editor->languageId();
-    target.source = editor->content();
+    target.source = editor->getModel()->getValue().toUtf8();
     return target;
 }
 
@@ -30,29 +30,28 @@ bool QuickSuggestionsOptions::isAllOn(const QString &other, const QString &comme
     return other == QStringLiteral("on") && comments == QStringLiteral("on") && strings == QStringLiteral("on");
 }
 
-bool provideSuggestionItems(ScintillaEditorWidget *editor, int line1, int column1, const CompletionOptions &options,
+bool provideSuggestionItems(editor::ICodeEditor *editor, int line1, int column1, const CompletionOptions &options,
                             CompletionItemModel &out)
 {
     // 对位 suggest.ts :210-280 provideSuggestionItems：word 默认 replaceRange（:226-228）
     // → registry ordered 逐 provider 收集 → contextFilter 过滤（:250-260 item.kind 过滤面）。
     if (!editor || !editor->hasModel())
         return false;
-    // word 区间（SCI word 起点）——基准 model.getWordAtPosition 语义（:226）。
-    const long pos = editor->positionFromLineColumn(line1, column1);
-    const long wordStart = editor->send(SCI_WORDSTARTPOSITION, pos, true);
-    if (wordStart < pos)
+    // 对位基准 suggest.ts:226 model.getWordAtPosition(position) 的 word 起点列：
+    // 契约 ITextModel.getWordAtPosition 走 wordHelper，清零 SCI_WORDSTARTPOSITION/
+    // LINEFROMPOSITION/GETCOLUMN 三处裸消息。载体差异：基准 defaultReplaceRange 另算，
+    // 本仓以词的 startColumn 作 replaceRange 起点（单光标同行，语义对位）。
+    out.defaultRange.startLineNumber = line1;
+    out.defaultRange.endLineNumber = line1;
+    out.defaultRange.endColumn = column1;
+    const auto word = editor->getModel()->getWordAtPosition(core::Position(line1, column1));
+    if (word.has_value() && word->startColumn < column1)
     {
-        out.defaultRange.startLineNumber = static_cast<int>(editor->send(SCI_LINEFROMPOSITION, wordStart)) + 1;
-        out.defaultRange.startColumn = static_cast<int>(editor->send(SCI_GETCOLUMN, wordStart)) + 1;
-        out.defaultRange.endLineNumber = line1;
-        out.defaultRange.endColumn = column1;
+        out.defaultRange.startColumn = word->startColumn;
     }
     else
     {
-        out.defaultRange.startLineNumber = line1;
         out.defaultRange.startColumn = column1;
-        out.defaultRange.endLineNumber = line1;
-        out.defaultRange.endColumn = column1;
     }
     const QList<CompletionItemProvider *> providers = completionItemProviderRegistry().orderedFor(editor->languageId());
     CompletionContext context;

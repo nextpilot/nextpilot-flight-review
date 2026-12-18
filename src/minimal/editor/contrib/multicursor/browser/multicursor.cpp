@@ -1,68 +1,89 @@
 #include "editor/contrib/multicursor/browser/multicursor.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
+#include "editor/common/core/wordCharacterClassifier.h"
+#include "editor/common/core/wordHelper.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
+
+// 光标所在词的字节边界（对位 ITextModel.getWordAtPosition；承载层用 SCI 分词语义）。
+QPair<int, int> wordBytesAt(editor::ITextModel *model, int offset)
+{
+    const core::Position caret = model->getPositionAt(offset);
+    const auto word = model->getWordAtPosition(caret);
+    if (!word.has_value())
+        return {offset, offset};
+    return {model->getOffsetAt(core::Position(caret.lineNumber, word->startColumn)),
+            model->getOffsetAt(core::Position(caret.lineNumber, word->endColumn))};
+}
+
+// 对位 VSCode model.findMatches：经 ITextModel.findMatchesLineByLine 在字节区间查首个命中。
+// wholeWord → SearchData.wordSeparators 非空（承载层映射 SCFIND_WHOLEWORD）；
+// 命中 1 基 Range 换算回字节区间，保持调用方既有字节口径。
+QPair<int, int> findMatchInRange(ICodeEditor *editor, const QByteArray &word, int from, int to, bool wholeWord,
+                                 bool matchCase)
+{
+    if (word.isEmpty() || from > to || !editor->hasModel())
+        return {-1, -1};
+    const auto model = editor->getModel();
+    const core::Position start = model->getPositionAt(from);
+    const core::Position end = model->getPositionAt(to);
+    const core::Range searchRange(start.lineNumber, start.column, end.lineNumber, end.column);
+    const QString needle = QString::fromUtf8(word);
+    core::WordCharacterClassifier *separators =
+        wholeWord ? &core::WordClassifierCache::getMapForWordSeparators(core::USUAL_WORD_SEPARATORS) : nullptr;
+    const editor::SearchData searchData(QString(), separators, needle, matchCase);
+    const QList<editor::FindMatch> matches = model->findMatchesLineByLine(searchRange, searchData, false, 1);
+    if (matches.isEmpty())
+        return {-1, -1};
+    const core::Range &hit = matches.first().range;
+    return {model->getOffsetAt(hit.getStartPosition()), model->getOffsetAt(hit.getEndPosition())};
+}
 
 // 当前选区/光标所在词（对位 :740 getSearchText）：无选区取光标所在词。
-QByteArray searchWord(ScintillaEditorWidget *editor)
+QByteArray searchWord(editor::ICodeEditor *editor)
 {
     int s = 0;
     int e = 0;
-    scintillaEdit::selectionRange(editor, s, e);
+    s = editor->getModel()->getOffsetAt(editor->getSelection().getStartPosition());
+    e = editor->getModel()->getOffsetAt(editor->getSelection().getEndPosition());
     if (s == e)
     {
-        s = static_cast<int>(editor->send(SCI_WORDSTARTPOSITION, s, true));
-        e = static_cast<int>(editor->send(SCI_WORDENDPOSITION, s, true));
+        // 词边界经契约 getWordAtPosition（承载层 SCI 分词），字节换算走 getOffsetAt。
+        const QPair<int, int> wordBytes = wordBytesAt(editor->getModel(), s);
+        s = wordBytes.first;
+        e = wordBytes.second;
     }
     if (s == e)
         return QByteArray();
-    return scintillaEdit::rangeText(editor, s, e);
+    return editor->getModel()->getValue().toUtf8().mid(s, (e) - (s));
 }
 
-// SCI_SEARCHINTARGET：从 [from,to) 找下一处 word，命中回设选区。
-bool findAndSelect(ScintillaEditorWidget *editor, const QByteArray &word, bool next, bool wholeWord, bool matchCase)
+// 从锚点找下一处 word，命中回设选区（对位 MultiCursorSession._getNextMatch 的 findNextMatch）。
+bool findAndSelect(editor::ICodeEditor *editor, const QByteArray &word, bool next, bool wholeWord, bool matchCase)
 {
-    if (word.isEmpty())
+    if (word.isEmpty() || !editor->hasModel())
         return false;
-    int flags = matchCase ? SCFIND_MATCHCASE : 0;
-    if (wholeWord)
-        flags |= SCFIND_WHOLEWORD;
-    editor->send(SCI_SETSEARCHFLAGS, flags);
-    const int anchor = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-    if (next)
-    {
-        editor->send(SCI_SETTARGETSTART, anchor);
-        editor->send(SCI_SETTARGETEND, editor->send(SCI_GETTEXTLENGTH));
-    }
-    else
-    {
-        editor->send(SCI_SETTARGETSTART, 0);
-        editor->send(SCI_SETTARGETEND, anchor);
-    }
-    const sptr_t found = editor->send(SCI_SEARCHINTARGET, word.size(), reinterpret_cast<sptr_t>(word.constData()));
-    if (found < 0)
+    // 光标字节位经契约 getOffsetAt(getSelection().getPosition()) 取得（清零 SCI_GETCURRENTPOS / GETTEXTLENGTH）。
+    const int anchor = editor->getModel()->getOffsetAt(editor->getSelection().getPosition());
+    const int textLength = editor->getModel()->getValue().toUtf8().size();
+    QPair<int, int> hit =
+        findMatchInRange(editor, word, next ? anchor : 0, next ? textLength : anchor, wholeWord, matchCase);
+    if (hit.first < 0)
     {
         // 回环：从文档另一半继续（对位 wrap 语义）。
-        if (next)
-        {
-            editor->send(SCI_SETTARGETSTART, 0);
-            editor->send(SCI_SETTARGETEND, anchor);
-        }
-        else
-        {
-            editor->send(SCI_SETTARGETSTART, anchor);
-            editor->send(SCI_SETTARGETEND, editor->send(SCI_GETTEXTLENGTH));
-        }
-        if (editor->send(SCI_SEARCHINTARGET, word.size(), reinterpret_cast<sptr_t>(word.constData())) < 0)
+        hit = findMatchInRange(editor, word, next ? 0 : anchor, next ? anchor : textLength, wholeWord, matchCase);
+        if (hit.first < 0)
             return false;
     }
-    editor->send(SCI_SETSEL, editor->send(SCI_GETTARGETSTART), editor->send(SCI_GETTARGETEND));
+    // 置位走契约：命中字节区间换 1 基 Range 再设选区（清零 SCI_SETSEL / GETTARGETSTART / GETTARGETEND）。
+    const core::Position begin = editor->getModel()->getPositionAt(hit.first);
+    const core::Position finish = editor->getModel()->getPositionAt(hit.second);
+    editor->setSelection(core::Selection::liftSelection(
+        core::Selection(begin.lineNumber, begin.column, finish.lineNumber, finish.column)));
     return true;
 }
 } // namespace
@@ -73,10 +94,11 @@ InsertCursorAbove::InsertCursorAbove()
     : EditorAction({QStringLiteral("editor.action.insertCursorAbove"), QStringLiteral("Add Cursor Above")})
 {
 }
-QVariant InsertCursorAbove::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant InsertCursorAbove::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                 const QVariantMap &)
 {
-    editor->send(SCI_PARAUP);
+    // 段落上移光标收敛进载体助手（清零 SCI_PARAUP）。
+    editor->paraUp();
     return QVariant();
 }
 
@@ -84,10 +106,11 @@ InsertCursorBelow::InsertCursorBelow()
     : EditorAction({QStringLiteral("editor.action.insertCursorBelow"), QStringLiteral("Add Cursor Below")})
 {
 }
-QVariant InsertCursorBelow::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant InsertCursorBelow::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                 const QVariantMap &)
 {
-    editor->send(SCI_PARADOWN);
+    // 段落下移光标收敛进载体助手（清零 SCI_PARADOWN）。
+    editor->paraDown();
     return QVariant();
 }
 
@@ -96,12 +119,16 @@ InsertCursorAtEndOfEachLineSelected::InsertCursorAtEndOfEachLineSelected()
                     QStringLiteral("Add Cursors to Line Ends")})
 {
 }
-QVariant InsertCursorAtEndOfEachLineSelected::run(const instantiation::ServicesAccessor &,
-                                                  ScintillaEditorWidget *editor, const QVariantMap &)
+QVariant InsertCursorAtEndOfEachLineSelected::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
+                                                  const QVariantMap &)
 {
+    if (!editor->hasModel())
+        return QVariant();
+    // 行末字节位经契约 getOffsetAt(Position(line, maxCol))，置位走 setPosition
+    // （清零 SCI_GETLINEENDPOSITION / SCI_SETSEL）。
     const int line = editor->getSelection().endLineNumber;
-    const int pos = static_cast<int>(editor->send(SCI_GETLINEENDPOSITION, line - 1));
-    editor->send(SCI_SETSEL, pos, pos);
+    const int pos = editor->getModel()->getOffsetAt(core::Position(line, editor->getModel()->getLineMaxColumn(line)));
+    editor->setPosition(editor->getModel()->getPositionAt(pos));
     return QVariant();
 }
 
@@ -109,12 +136,16 @@ InsertCursorAtEndOfLineSelected::InsertCursorAtEndOfLineSelected()
     : EditorAction({QStringLiteral("editor.action.addCursorsToBottom"), QStringLiteral("Add Cursors To Bottom")})
 {
 }
-QVariant InsertCursorAtEndOfLineSelected::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant InsertCursorAtEndOfLineSelected::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                               const QVariantMap &)
 {
-    const int line = static_cast<int>(editor->send(SCI_GETLINECOUNT));
-    const int pos = static_cast<int>(editor->send(SCI_GETLINEENDPOSITION, line - 1));
-    editor->send(SCI_SETSEL, pos, pos);
+    if (!editor->hasModel())
+        return QVariant();
+    // 文末行行末经契约 getLineCount + getOffsetAt，置位走 setPosition
+    // （清零 SCI_GETLINECOUNT / SCI_GETLINEENDPOSITION / SCI_SETSEL）。
+    const int line = editor->getModel()->getLineCount();
+    const int pos = editor->getModel()->getOffsetAt(core::Position(line, editor->getModel()->getLineMaxColumn(line)));
+    editor->setPosition(editor->getModel()->getPositionAt(pos));
     return QVariant();
 }
 
@@ -122,11 +153,15 @@ InsertCursorAtTopOfLineSelected::InsertCursorAtTopOfLineSelected()
     : EditorAction({QStringLiteral("editor.action.addCursorsToTop"), QStringLiteral("Add Cursors To Top")})
 {
 }
-QVariant InsertCursorAtTopOfLineSelected::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant InsertCursorAtTopOfLineSelected::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                               const QVariantMap &)
 {
-    const int pos = static_cast<int>(editor->send(SCI_POSITIONFROMLINE, 0));
-    editor->send(SCI_SETSEL, pos, pos);
+    if (!editor->hasModel())
+        return QVariant();
+    // 文首字节位经契约 getOffsetAt(Position(1,1))，置位走 setPosition
+    // （清零 SCI_POSITIONFROMLINE / SCI_SETSEL）。
+    const core::Position top(1, 1);
+    editor->setPosition(top);
     return QVariant();
 }
 
@@ -144,7 +179,7 @@ MultiCursorSession::MultiCursorSession(QByteArray searchText, bool wholeWord, bo
 {
 }
 
-MultiCursorSessionResult MultiCursorSession::addSelectionToNext(ScintillaEditorWidget *editor) const
+MultiCursorSessionResult MultiCursorSession::addSelectionToNext(editor::ICodeEditor *editor) const
 {
     const QByteArray word = searchText.isEmpty() ? searchWord(editor) : searchText;
     findAndSelect(editor, word, true, wholeWord, matchCase);
@@ -153,7 +188,7 @@ MultiCursorSessionResult MultiCursorSession::addSelectionToNext(ScintillaEditorW
         {sel}, core::Range(sel.startLineNumber, sel.startColumn, sel.endLineNumber, sel.endColumn), ScrollType::Smooth);
 }
 
-MultiCursorSessionResult MultiCursorSession::addSelectionToPrevious(ScintillaEditorWidget *editor) const
+MultiCursorSessionResult MultiCursorSession::addSelectionToPrevious(editor::ICodeEditor *editor) const
 {
     const QByteArray word = searchText.isEmpty() ? searchWord(editor) : searchText;
     findAndSelect(editor, word, false, wholeWord, matchCase);
@@ -164,34 +199,28 @@ MultiCursorSessionResult MultiCursorSession::addSelectionToPrevious(ScintillaEdi
 
 // ---- MultiCursorSelectionController ----
 
-MultiCursorSelectionController::MultiCursorSelectionController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+MultiCursorSelectionController::MultiCursorSelectionController(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 QList<core::Range> MultiCursorSelectionController::selectAll(const QByteArray &searchText, bool wholeWord,
                                                              bool matchCase)
 {
     QList<core::Range> ranges;
-    if (searchText.isEmpty() || !m_editor)
+    if (searchText.isEmpty() || !m_editor || !m_editor->hasModel())
         return ranges;
-    int flags = matchCase ? SCFIND_MATCHCASE : 0;
-    if (wholeWord)
-        flags |= SCFIND_WHOLEWORD;
-    m_editor->send(SCI_SETSEARCHFLAGS, flags);
-    sptr_t pos = 0;
-    const sptr_t textLength = m_editor->send(SCI_GETTEXTLENGTH);
+    // 对位基准 model.findMatches：逐处搜索经载体助手，命中字节区间换 1 基 Range 走契约 getPositionAt
+    // （清零 SETSEARCHFLAGS/SETTARGETSTART/SETTARGETEND/SEARCHINTARGET/GETTARGETSTART/GETTARGETEND/
+    // LINEFROMPOSITION/POSITIONFROMLINE/GETTEXTLENGTH）。
+    const int textLength = m_editor->getModel()->getValue().toUtf8().size();
+    int pos = 0;
     while (pos <= textLength)
     {
-        m_editor->send(SCI_SETTARGETSTART, pos);
-        m_editor->send(SCI_SETTARGETEND, textLength);
-        if (m_editor->send(SCI_SEARCHINTARGET, searchText.size(), reinterpret_cast<sptr_t>(searchText.constData())) < 0)
+        const QPair<int, int> hit = findMatchInRange(m_editor, searchText, pos, textLength, wholeWord, matchCase);
+        if (hit.first < 0)
             break;
-        const int s = static_cast<int>(m_editor->send(SCI_GETTARGETSTART));
-        const int e = static_cast<int>(m_editor->send(SCI_GETTARGETEND));
-        ranges.append(core::Range(
-            static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, s)) + 1,
-            s - static_cast<int>(m_editor->send(SCI_POSITIONFROMLINE, m_editor->send(SCI_LINEFROMPOSITION, s))) + 1,
-            static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, e)) + 1,
-            e - static_cast<int>(m_editor->send(SCI_POSITIONFROMLINE, m_editor->send(SCI_LINEFROMPOSITION, e))) + 1));
-        pos = e > pos ? e : pos + 1;
+        const core::Position start = m_editor->getModel()->getPositionAt(hit.first);
+        const core::Position end = m_editor->getModel()->getPositionAt(hit.second);
+        ranges.append(core::Range(start.lineNumber, start.column, end.lineNumber, end.column));
+        pos = hit.second > pos ? hit.second : pos + 1;
     }
     return ranges;
 }
@@ -202,8 +231,8 @@ MultiCursorSelectionControllerAction::MultiCursorSelectionControllerAction(const
     : EditorAction(opts)
 {
 }
-QVariant MultiCursorSelectionControllerAction::run(const instantiation::ServicesAccessor &,
-                                                   ScintillaEditorWidget *editor, const QVariantMap &)
+QVariant MultiCursorSelectionControllerAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
+                                                   const QVariantMap &)
 {
     return _run(editor);
 }
@@ -213,7 +242,7 @@ AddSelectionToNextFindMatchAction::AddSelectionToNextFindMatchAction()
                                             QStringLiteral("Add Selection To Next Find Match")})
 {
 }
-QVariant AddSelectionToNextFindMatchAction::_run(ScintillaEditorWidget *editor)
+QVariant AddSelectionToNextFindMatchAction::_run(editor::ICodeEditor *editor)
 {
     findAndSelect(editor, searchWord(editor), true, false, false);
     return QVariant();
@@ -224,7 +253,7 @@ AddSelectionToPreviousFindMatchAction::AddSelectionToPreviousFindMatchAction()
                                             QStringLiteral("Add Selection To Previous Find Match")})
 {
 }
-QVariant AddSelectionToPreviousFindMatchAction::_run(ScintillaEditorWidget *editor)
+QVariant AddSelectionToPreviousFindMatchAction::_run(editor::ICodeEditor *editor)
 {
     findAndSelect(editor, searchWord(editor), false, false, false);
     return QVariant();
@@ -235,7 +264,7 @@ MoveSelectionToNextFindMatchAction::MoveSelectionToNextFindMatchAction()
                                             QStringLiteral("Move Selection To Next Find Match")})
 {
 }
-QVariant MoveSelectionToNextFindMatchAction::_run(ScintillaEditorWidget *editor)
+QVariant MoveSelectionToNextFindMatchAction::_run(editor::ICodeEditor *editor)
 {
     findAndSelect(editor, searchWord(editor), true, false, false);
     return QVariant();
@@ -246,7 +275,7 @@ MoveSelectionToPreviousFindMatchAction::MoveSelectionToPreviousFindMatchAction()
                                             QStringLiteral("Move Selection To Previous Find Match")})
 {
 }
-QVariant MoveSelectionToPreviousFindMatchAction::_run(ScintillaEditorWidget *editor)
+QVariant MoveSelectionToPreviousFindMatchAction::_run(editor::ICodeEditor *editor)
 {
     findAndSelect(editor, searchWord(editor), false, false, false);
     return QVariant();
@@ -257,16 +286,21 @@ SelectHighlightsAction::SelectHighlightsAction()
           {QStringLiteral("editor.action.selectHighlights"), QStringLiteral("Select All Occurrences of Find Match")})
 {
 }
-QVariant SelectHighlightsAction::_run(ScintillaEditorWidget *editor)
+QVariant SelectHighlightsAction::_run(editor::ICodeEditor *editor)
 {
     const QByteArray word = searchWord(editor);
-    if (word.isEmpty())
+    if (word.isEmpty() || !editor->hasModel())
         return QVariant();
-    editor->send(SCI_SETSEARCHFLAGS, SCFIND_WHOLEWORD);
-    editor->send(SCI_SETTARGETSTART, 0);
-    editor->send(SCI_SETTARGETEND, editor->send(SCI_GETTEXTLENGTH));
-    if (editor->send(SCI_SEARCHINTARGET, word.size(), reinterpret_cast<sptr_t>(word.constData())) >= 0)
-        editor->send(SCI_SETSEL, editor->send(SCI_GETTARGETSTART), editor->send(SCI_GETTARGETEND));
+    // 全词首处匹配经载体助手，命中置位走契约（清零 SETSEARCHFLAGS/SETTARGET*/SEARCHINTARGET/SETSEL）。
+    const int textLength = editor->getModel()->getValue().toUtf8().size();
+    const QPair<int, int> hit = findMatchInRange(editor, word, 0, textLength, true, false);
+    if (hit.first >= 0)
+    {
+        const core::Position start = editor->getModel()->getPositionAt(hit.first);
+        const core::Position end = editor->getModel()->getPositionAt(hit.second);
+        editor->setSelection(core::Selection::liftSelection(
+            core::Selection(start.lineNumber, start.column, end.lineNumber, end.column)));
+    }
     return QVariant();
 }
 
@@ -275,16 +309,21 @@ CompatChangeAll::CompatChangeAll()
           {QStringLiteral("editor.action.changeAll"), QStringLiteral("Change All Occurrences")})
 {
 }
-QVariant CompatChangeAll::_run(ScintillaEditorWidget *editor)
+QVariant CompatChangeAll::_run(editor::ICodeEditor *editor)
 {
     const QByteArray word = searchWord(editor);
-    if (word.isEmpty())
+    if (word.isEmpty() || !editor->hasModel())
         return QVariant();
-    editor->send(SCI_SETSEARCHFLAGS, SCFIND_WHOLEWORD);
-    editor->send(SCI_SETTARGETSTART, 0);
-    editor->send(SCI_SETTARGETEND, editor->send(SCI_GETTEXTLENGTH));
-    if (editor->send(SCI_SEARCHINTARGET, word.size(), reinterpret_cast<sptr_t>(word.constData())) >= 0)
-        editor->send(SCI_SETSEL, editor->send(SCI_GETTARGETSTART), editor->send(SCI_GETTARGETEND));
+    // 全词首处匹配经载体助手，命中置位走契约（清零 SETSEARCHFLAGS/SETTARGET*/SEARCHINTARGET/SETSEL）。
+    const int textLength = editor->getModel()->getValue().toUtf8().size();
+    const QPair<int, int> hit = findMatchInRange(editor, word, 0, textLength, true, false);
+    if (hit.first >= 0)
+    {
+        const core::Position start = editor->getModel()->getPositionAt(hit.first);
+        const core::Position end = editor->getModel()->getPositionAt(hit.second);
+        editor->setSelection(core::Selection::liftSelection(
+            core::Selection(start.lineNumber, start.column, end.lineNumber, end.column)));
+    }
     return QVariant();
 }
 
@@ -298,7 +337,7 @@ SelectionHighlighterState::SelectionHighlighterState(int modelVersionId, QByteAr
 }
 QList<core::Range> SelectionHighlighterState::findMatches() const { return m_cachedFindMatches; }
 
-SelectionHighlighter::SelectionHighlighter(ScintillaEditorWidget *editor) : m_editor(editor) {}
+SelectionHighlighter::SelectionHighlighter(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 void SelectionHighlighter::highlight(const QByteArray &searchText, bool wholeWord, bool matchCase)
 {
@@ -309,7 +348,8 @@ void SelectionHighlighter::highlight(const QByteArray &searchText, bool wholeWor
         MultiCursorSelectionController controller(m_editor);
         matches = controller.selectAll(searchText, wholeWord, matchCase);
     }
-    const int version = static_cast<int>(m_editor ? m_editor->send(SCI_GETTEXTLENGTH) : 0);
+    // 数据代际版本号走契约 getVersionId（清零 SCI_GETTEXTLENGTH）。
+    const int version = m_editor && m_editor->hasModel() ? m_editor->getModel()->getVersionId() : 0;
     m_state = SelectionHighlighterState(version, searchText, matchCase, matches);
 }
 
@@ -321,11 +361,10 @@ FocusNextCursor::FocusNextCursor()
     : EditorAction({QStringLiteral("editor.action.focusNextCursor"), QStringLiteral("Focus Next Cursor")})
 {
 }
-QVariant FocusNextCursor::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &)
+QVariant FocusNextCursor::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &)
 {
-    // 单区间降级：光标前进一个词位（对应多光标序列的下一个）。
-    editor->send(SCI_WORDRIGHT);
+    // 单区间降级：光标前进一个词位（对应多光标序列的下一个），收敛进载体助手（清零 SCI_WORDRIGHT）。
+    editor->wordRight();
     return QVariant();
 }
 
@@ -333,10 +372,11 @@ FocusPreviousCursor::FocusPreviousCursor()
     : EditorAction({QStringLiteral("editor.action.focusPreviousCursor"), QStringLiteral("Focus Previous Cursor")})
 {
 }
-QVariant FocusPreviousCursor::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant FocusPreviousCursor::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                   const QVariantMap &)
 {
-    editor->send(SCI_WORDLEFT);
+    // 单区间降级收敛进载体助手（清零 SCI_WORDLEFT）。
+    editor->wordLeft();
     return QVariant();
 }
 

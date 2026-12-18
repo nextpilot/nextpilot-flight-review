@@ -7,7 +7,6 @@
 #include "editor/contrib/gotoSymbol/browser/peek/referencesController.h"
 #include "editor/contrib/gotoSymbol/browser/referencesModel.h"
 #include "editor/contrib/gotoSymbol/browser/symbolNavigation.h"
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -23,21 +22,22 @@ bool SymbolNavigationAnchor::is(const QVariant &thing)
 }
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 :196 _openReference（goto 分支首目标）：selectionRange 落位 + reveal。
-void moveToLocation(ScintillaEditorWidget *editor, const QList<LocationLink> &links)
+void moveToLocation(editor::ICodeEditor *editor, const QList<LocationLink> &links)
 {
     if (links.isEmpty())
         return;
     const LocationLink &link = links.first();
     const core::IRange &sel = link.hasTargetSelectionRange ? link.targetSelectionRange : link.range;
-    editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(sel.startLineNumber, sel.startColumn));
-    editor->revealPosition(sel.startLineNumber, sel.startColumn);
+    // 对位基准 _openReference goto 分支的 selection 落位 + reveal：契约 setPosition
+    // （editorCommon.ts:321）内部已含 revealPosition，清零 SCI_SETCURRENTPOS + 冗余揭示。
+    editor->setPosition(core::Position(sel.startLineNumber, sel.startColumn));
 }
 
 // 对位 :230 _openInPeek → ReferencesController.toggleWidget（peek 分支）。
-void openReferenceWidget(ScintillaEditorWidget *editor, const QList<LocationLink> &links,
+void openReferenceWidget(editor::ICodeEditor *editor, const QList<LocationLink> &links,
                          const QString &title = QString())
 {
     ReferencesController *controller = ReferencesController::get(editor);
@@ -65,7 +65,7 @@ SymbolNavigationAction::SymbolNavigationAction(const SymbolNavigationActionConfi
 {
 }
 
-QVariant SymbolNavigationAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant SymbolNavigationAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                      const QVariantMap &)
 {
     if (!editor->hasModel())
@@ -88,7 +88,7 @@ QVariant SymbolNavigationAction::run(const instantiation::ServicesAccessor &, Sc
     return QVariant();
 }
 
-void SymbolNavigationAction::_onResult(ScintillaEditorWidget *editor, const QList<LocationLink> &links)
+void SymbolNavigationAction::_onResult(editor::ICodeEditor *editor, const QList<LocationLink> &links)
 {
     // 对位 :174-201 _onResult：gotoLocation = _getGoToPreference（载体差异 4：
     // editor.getOption(gotoLocation).multipleXxx 配置键未实现 → 缺省回落基准
@@ -115,7 +115,7 @@ void SymbolNavigationAction::_onResult(ScintillaEditorWidget *editor, const QLis
     _openInPeek(editor, links);
 }
 
-void SymbolNavigationAction::_openInPeek(ScintillaEditorWidget *editor, const QList<LocationLink> &links) const
+void SymbolNavigationAction::_openInPeek(editor::ICodeEditor *editor, const QList<LocationLink> &links) const
 {
     openReferenceWidget(editor, links);
 }
@@ -131,7 +131,7 @@ public:
     using SymbolNavigationAction::SymbolNavigationAction;
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         return getDefinitionsAtPosition(editor, line1, column1);
     }
@@ -141,12 +141,12 @@ protected:
         return word.isEmpty() ? QStringLiteral("No definition found")
                               : QStringLiteral("No definition found for '%1'").arg(word);
     }
-    QString _getAlternativeCommand(ScintillaEditorWidget *) const override
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override
     {
         // 对位 :265-267 alternativeDefinitionCommand（载体差异 4：配置键未实现）。
         return QString();
     }
-    QString _getGoToPreference(ScintillaEditorWidget *) const override
+    QString _getGoToPreference(editor::ICodeEditor *) const override
     {
         // 对位 :269-271 multipleDefinitions（载体差异 4：缺省回落 'peek'）。
         return QStringLiteral("peek");
@@ -160,7 +160,7 @@ public:
     using SymbolNavigationAction::SymbolNavigationAction;
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         return getDeclarationsAtPosition(editor, line1, column1);
     }
@@ -170,11 +170,11 @@ protected:
         return word.isEmpty() ? QStringLiteral("No declaration found")
                               : QStringLiteral("No declaration found for '%1'").arg(word);
     }
-    QString _getAlternativeCommand(ScintillaEditorWidget *) const override
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override
     {
         return QString(); // 对位 :392 alternativeDeclarationCommand（载体差异 4）。
     }
-    QString _getGoToPreference(ScintillaEditorWidget *) const override
+    QString _getGoToPreference(editor::ICodeEditor *) const override
     {
         return QStringLiteral("peek"); // 对位 :396-398 multipleDefinitions 载体差异 4。
     }
@@ -187,7 +187,7 @@ public:
     using SymbolNavigationAction::SymbolNavigationAction;
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         return getTypeDefinitionsAtPosition(editor, line1, column1);
     }
@@ -197,11 +197,11 @@ protected:
         return word.isEmpty() ? QStringLiteral("No type definition found")
                               : QStringLiteral("No type definition found for '%1'").arg(word);
     }
-    QString _getAlternativeCommand(ScintillaEditorWidget *) const override
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override
     {
         return QString(); // 对位 :479（载体差异 4）。
     }
-    QString _getGoToPreference(ScintillaEditorWidget *) const override
+    QString _getGoToPreference(editor::ICodeEditor *) const override
     {
         return QStringLiteral("peek"); // 对位 :483-485（载体差异 4）。
     }
@@ -214,7 +214,7 @@ public:
     using SymbolNavigationAction::SymbolNavigationAction;
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         return getImplementationsAtPosition(editor, line1, column1);
     }
@@ -224,11 +224,11 @@ protected:
         return word.isEmpty() ? QStringLiteral("No implementation found")
                               : QStringLiteral("No implementation found for '%1'").arg(word);
     }
-    QString _getAlternativeCommand(ScintillaEditorWidget *) const override
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override
     {
         return QString(); // 对位 :565（载体差异 4）。
     }
-    QString _getGoToPreference(ScintillaEditorWidget *) const override
+    QString _getGoToPreference(editor::ICodeEditor *) const override
     {
         return QStringLiteral("peek"); // 对位 :569-571（载体差异 4）。
     }
@@ -247,11 +247,11 @@ protected:
         return word.isEmpty() ? QStringLiteral("No references found")
                               : QStringLiteral("No references found for '%1'").arg(word);
     }
-    QString _getAlternativeCommand(ScintillaEditorWidget *) const override
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override
     {
         return QString(); // 对位 :652-654 alternativeReferenceCommand（载体差异 4）。
     }
-    QString _getGoToPreference(ScintillaEditorWidget *) const override
+    QString _getGoToPreference(editor::ICodeEditor *) const override
     {
         return QStringLiteral("peek"); // 对位 :656-658 multipleReferences（载体差异 4）。
     }
@@ -355,7 +355,7 @@ public:
     }
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         // 对位 :710-712 _getLocationModel → getReferencesAtPosition。
         return getReferencesAtPosition(editor, line1, column1);
@@ -371,7 +371,7 @@ public:
     }
 
 protected:
-    QList<LocationLink> _getLocationModel(ScintillaEditorWidget *editor, int line1, int column1) override
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) override
     {
         // 对位 :748-750 _getLocationModel → getReferencesAtPosition。
         return getReferencesAtPosition(editor, line1, column1);
@@ -387,7 +387,7 @@ public:
                                         QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         if (!SymbolNavigationService::instance().hasSymbols())
@@ -404,7 +404,7 @@ public:
                                         std::function<bool()>(), QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *,
                               const QVariantMap &) override
     {
         SymbolNavigationService::instance().reset();
@@ -443,7 +443,7 @@ struct GoToCommandsRegistrar
         // 对位 :415（referencesController.ts :330）registerEditorContribution(..., Lazy)。
         registerEditorContribution(
             QString::fromUtf8(ReferencesController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new ReferencesController(editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new ReferencesController(editor); },
             EditorContributionInstantiation::Lazy);
         auto &commands = nextpilot::plotscope::commands::commandsRegistry();
         // 'editor.action.goToLocations'（:770-806）：resource + position + locations
@@ -467,9 +467,9 @@ struct GoToCommandsRegistrar
                     return QVariant();
                 const int line1 = position.value(QStringLiteral("lineNumber"), 1).toInt();
                 const int column1 = position.value(QStringLiteral("column"), 1).toInt();
-                // 对位 :792-793 setPosition + revealPositionInCenterIfOutsideViewport。
-                editor->send(SCI_SETCURRENTPOS, editor->positionFromLineColumn(line1, column1));
-                editor->revealPosition(line1, column1);
+                // 对位 :792-793 setPosition + revealPositionInCenterIfOutsideViewport：
+                // 契约 setPosition（editorCommon.ts:321）内部已含 reveal，清零裸 SCI。
+                editor->setPosition(core::Position(line1, column1));
                 // 对位 :796-805 locations → GenericGoToLocationAction.run：
                 // Location {uri, range} / LocationLink {targetUri, targetRange}。
                 QList<LocationLink> links;
@@ -574,10 +574,10 @@ struct GoToCommandsRegistrar
         // 对位 goToSymbol.ts :92-99 _sortedAndDeduped：ReferencesModel 去重面 →
         // model.references.map(ref => ref.link)——返回 LocationLink 序列化数组
         // （Location JSON 形状 {uri, range{startLineNumber,...}}）。
-        using Collector = std::function<QList<LocationLink>(ScintillaEditorWidget *, int, int)>;
+        using Collector = std::function<QList<LocationLink>(editor::ICodeEditor *, int, int)>;
         struct ExecuteProvider
         {
-            static QVariant run(ScintillaEditorWidget *editor, const QVariantMap &args, const Collector &collect)
+            static QVariant run(editor::ICodeEditor *editor, const QVariantMap &args, const Collector &collect)
             {
                 if (!editor || !editor->hasModel())
                     return QVariant();
@@ -608,34 +608,34 @@ struct GoToCommandsRegistrar
             }
         };
         // 基准 :101-160：各 _execute 命令的 provider 标志面（recursive 第二参差异）。
-        const Collector definitions = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector definitions = [](editor::ICodeEditor *e, int l, int c) {
             return getDefinitionsAtPosition(e, l, c, false);
         };
-        const Collector definitionsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector definitionsRecursive = [](editor::ICodeEditor *e, int l, int c) {
             return getDefinitionsAtPosition(e, l, c, true);
         };
-        const Collector typeDefinitions = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector typeDefinitions = [](editor::ICodeEditor *e, int l, int c) {
             return getTypeDefinitionsAtPosition(e, l, c, false);
         };
-        const Collector typeDefinitionsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector typeDefinitionsRecursive = [](editor::ICodeEditor *e, int l, int c) {
             return getTypeDefinitionsAtPosition(e, l, c, true);
         };
-        const Collector declarations = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector declarations = [](editor::ICodeEditor *e, int l, int c) {
             return getDeclarationsAtPosition(e, l, c, false);
         };
-        const Collector declarationsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector declarationsRecursive = [](editor::ICodeEditor *e, int l, int c) {
             return getDeclarationsAtPosition(e, l, c, true);
         };
-        const Collector implementations = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector implementations = [](editor::ICodeEditor *e, int l, int c) {
             return getImplementationsAtPosition(e, l, c, false);
         };
-        const Collector implementationsRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector implementationsRecursive = [](editor::ICodeEditor *e, int l, int c) {
             return getImplementationsAtPosition(e, l, c, true);
         };
-        const Collector references = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector references = [](editor::ICodeEditor *e, int l, int c) {
             return getReferencesAtPosition(e, l, c, false, false);
         };
-        const Collector referencesRecursive = [](ScintillaEditorWidget *e, int l, int c) {
+        const Collector referencesRecursive = [](editor::ICodeEditor *e, int l, int c) {
             return getReferencesAtPosition(e, l, c, false, true);
         };
         commands.registerCommand(
@@ -706,7 +706,7 @@ GenericGoToLocationAction::GenericGoToLocationAction(const SymbolNavigationActio
 {
 }
 
-QList<LocationLink> GenericGoToLocationAction::_getLocationModel(ScintillaEditorWidget *, int, int)
+QList<LocationLink> GenericGoToLocationAction::_getLocationModel(editor::ICodeEditor *, int, int)
 {
     return m_references; // 对位 :752-755：ReferencesModel(this._references)。
 }
@@ -717,12 +717,12 @@ QString GenericGoToLocationAction::_getNoResultFoundMessage(const QString &word)
     return word.isEmpty() ? QStringLiteral("No results") : QStringLiteral("No results for '%1'").arg(word);
 }
 
-QString GenericGoToLocationAction::_getAlternativeCommand(ScintillaEditorWidget *) const
+QString GenericGoToLocationAction::_getAlternativeCommand(editor::ICodeEditor *) const
 {
     return QString(); // 对位 :762-764 _getAlternativeCommand(): undefined。
 }
 
-QString GenericGoToLocationAction::_getGoToPreference(ScintillaEditorWidget *) const
+QString GenericGoToLocationAction::_getGoToPreference(editor::ICodeEditor *) const
 {
     // 对位 :760-762：_gotoMultipleBehaviour ?? option.multipleReferences（载体差异 4：
     // 配置键未实现 → 缺省回落基准默认 'peek'）。

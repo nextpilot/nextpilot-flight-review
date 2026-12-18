@@ -9,10 +9,8 @@
 //
 // 语言差异（逐条登记）：
 //   - 基准 ctor 为 `{ new(editor: ICodeEditor, ...services) }`，服务经 DI 装饰器注入；
-//     C++ 承载为工厂函数 `IEditorContribution *(ScintillaEditorWidget *)`，
-//     服务由各贡献构造函数自行取用（编辑器可提供）。
-//     工厂形参取具体编辑器类型 `ScintillaEditorWidget *` 而非 `ICodeEditor`：贡献实现
-//     直接吃编辑器控件，注册与实例化都只发生在 Scintilla 编辑器上。
+//     C++ 承载为工厂函数 `IEditorContribution *(ICodeEditor *)`，服务由各贡献构造函数
+//     自行取用。工厂/命令形参一律取契约 ICodeEditor*：贡献只认统一契约，不感知承载实现。
 //   - 基准按模块顶层调用注册；C++ 以各贡献 .cpp 的静态初始化器承载（等价时点：
 //     main 之前完成注册，编辑器构造时注册表已就绪）。
 
@@ -27,11 +25,8 @@
 #include "editor/common/editorCommon.h"
 #include "editor/browser/services/codeEditorService.h"
 #include "platform/actions/common/actions.h"
+#include "platform/contextkey/common/contextkey.h"
 #include "platform/instantiation/common/instantiation.h"
-
-namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
-}
 
 namespace nextpilot::plotscope::editor {
 
@@ -61,7 +56,7 @@ using ServicesAccessor = instantiation::ServicesAccessor;
 
 // 对位 registerEditorContribution 的 ctor 形参（editorExtensions.ts:552）。
 // 返回裸指针：贡献以编辑器为 Qt 父对象（父子树兜底生命周期），dispose() 为显式契约。
-using EditorContributionCtor = std::function<IEditorContribution *(scintillaeditor::ScintillaEditorWidget *editor)>;
+using EditorContributionCtor = std::function<IEditorContribution *(editor::ICodeEditor *editor)>;
 
 // 对位 DiffEditorContributionCtor（editorExtensions.ts:32）= IConstructorSignature<IDiffEditorContribution, [IDiffEditor]>。
 // 本仓无 IDiffEditorContribution/IDiffEditor 具体实现承载，以空指针工厂签名承载契约位置。
@@ -134,7 +129,7 @@ inline std::vector<IEditorContributionDescription> getSomeEditorContributions(co
 //     .registerCommand 分支）；键位/菜单呈现由 workbench 各 contribute 文件登记。
 //   - 基准 EditorCommand::runEditorCommand 经 ICodeEditorService 取聚焦编辑器并
 //     invokeWithinContext 求值 precondition；本仓以静态注入点 EditorProvider 承载
-//     （workbench 装配时 setEditorProvider，默认走 ScintillaEditorWidget::fromFocus），
+//     （workbench/测试装配时 setEditorProvider 注入聚焦编辑器），
 //     precondition 以谓词函数承载（基准 ContextKeyExpression → std::function<bool()>，
 //     求值点一致：执行前）。
 //   - 基准 runEditorCommand 返回 void | Promise<void>；C++ 同步返回 QVariant
@@ -143,6 +138,16 @@ inline std::vector<IEditorContributionDescription> getSomeEditorContributions(co
 //     （unique_ptr 所有权），取用走 EditorExtensionsRegistry::getEditorActions()。
 //   - reportTelemetry：本仓无 ITelemetryService，空承载（登记 gap）。
 // ============================================================================
+
+// 对位 EditorContextKeys.readOnly（editorContextKeys.ts:27
+// `export const readOnly = new RawContextKey<boolean>('editorReadonly', false, ...)`）；
+// 基准的 EditorContextKeys.writable（:48）就是它的取反 `readOnly.toNegated()`。
+// 基准由 codeEditorWidget.ts:2237 `readOnly.bindTo(contextKeyService)` 写进编辑器自身的作用域键服务、
+// :2266 随 `options.get(EditorOption.readOnly)` 刷新；本仓键表只有工作台全局 IContextKeyService
+// （per-editor scoped service 未承载），故键实例的唯一落点放在 precondition 求值面（基准
+// editorExtensions.ts:319 `kbService.contextMatchesRules(precondition)` 读的就是这个键），
+// 写入点见 ScintillaEditorWidget 构造 / updateOptions / 焦点进入。
+const commands::RawContextKey<bool> &editorReadonlyKey();
 
 // 对位 ICommandMenuOptions（editorExtensions.ts:81）。
 struct ICommandMenuOptions
@@ -267,8 +272,8 @@ public:
     using Command::Command;
 
     // 对位 runEditorCommand（:337 abstract）。
-    virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
+    virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                                      const QVariantMap &args) = 0;
 
     // 对位 runCommand（:345）：resolveFocusedEditor() → 无编辑器静默（基准 "well, at least
     // we tried..." :339）→ runEditorCommand。
@@ -276,10 +281,10 @@ public:
 
     // 对位 static runEditorCommand 的取焦点逻辑（:307-311 getFocusedCodeEditor() ||
     // getActiveCodeEditor()）：以注入点承载。workbench 装配时 setEditorProvider；
-    // 未注入时默认 ScintillaEditorWidget::fromFocus（等价基准 getFocusedCodeEditor）。
-    using EditorProvider = std::function<scintillaeditor::ScintillaEditorWidget *()>;
+    // 未注入时返回空（等价基准 getFocusedCodeEditor 取不到）。
+    using EditorProvider = std::function<ICodeEditor *()>;
     static void setEditorProvider(EditorProvider provider);
-    static scintillaeditor::ScintillaEditorWidget *resolveFocusedEditor();
+    static ICodeEditor *resolveFocusedEditor();
 };
 
 // 对位 IEditorActionContextMenuOptions（editorExtensions.ts:352）。
@@ -312,17 +317,16 @@ public:
     const QString &alias() const { return m_alias; }
 
     // 对位 :403 runEditorCommand：reportTelemetry → run。
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override;
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                              const QVariantMap &args) override;
 
     // 对位 :427 abstract run(accessor, editor, args)。
-    virtual QVariant run(const instantiation::ServicesAccessor &accessor,
-                         scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
+    virtual QVariant run(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                         const QVariantMap &args) = 0;
 
 protected:
     // 对位 :410 reportTelemetry：本仓无遥测服务，空承载（登记 gap）。
-    virtual void reportTelemetry(const instantiation::ServicesAccessor &accessor,
-                                 scintillaeditor::ScintillaEditorWidget *editor);
+    virtual void reportTelemetry(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor);
 
 private:
     QString m_label;
@@ -330,20 +334,20 @@ private:
 };
 
 // 对位 EditorActionImplementation（editorExtensions.ts:425）：(accessor, editor, args) => boolean | Promise<void>。
-using EditorActionImplementation = std::function<bool(const instantiation::ServicesAccessor &,
-                                                      scintillaeditor::ScintillaEditorWidget *, const QVariantMap &)>;
+using EditorActionImplementation =
+    std::function<bool(const instantiation::ServicesAccessor &, ICodeEditor *, const QVariantMap &)>;
 
 // 对位 MultiEditorAction（editorExtensions.ts:436）：高优先实现先命中。
 class MultiEditorAction : public EditorAction
 {
 public:
     using EditorAction::EditorAction;
-    using Implementation = std::function<bool(const instantiation::ServicesAccessor &,
-                                              scintillaeditor::ScintillaEditorWidget *, const QVariantMap &)>;
+    using Implementation =
+        std::function<bool(const instantiation::ServicesAccessor &, ICodeEditor *, const QVariantMap &)>;
     // 对位 addImplementation（:447）：按优先级降序插入；返回值 dispose 由调用方管理，
     // 本仓登记为生命周期与动作同寿（登记差异）。
     void addImplementation(int priority, Implementation implementation);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 private:
@@ -363,8 +367,8 @@ public:
     QVariant run(const instantiation::ServicesAccessor &accessor, const QVariantMap &args) override;
 
     // 对位 abstract runEditorCommand（:490）。
-    virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                                      scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) = 0;
+    virtual QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                                      const QVariantMap &args) = 0;
 };
 
 // 对位 registerEditorCommand（editorExtensions.ts:528）/ registerEditorAction（:533）：

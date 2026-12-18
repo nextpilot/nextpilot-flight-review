@@ -6,7 +6,6 @@
 
 #include "editor/browser/editorExtensions.h"
 #include "editor/contrib/stickyScroll/browser/stickyScrollController.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 namespace {
@@ -15,8 +14,8 @@ namespace {
 const bool kStickyScrollRegistered = [] { // NOLINT(bugprone-throwing-static-initialization)
     registerEditorContribution(
         StickyScrollController::ID,
-        [](scintillaeditor::ScintillaEditorWidget *editor) {
-            return new StickyScrollController(editor, nullptr, editor->outlineModelService(), editor);
+        [](editor::ICodeEditor *editor) {
+            return new StickyScrollController(editor, nullptr, editor->outlineModelService(), editor->getDomNode());
         },
         EditorContributionInstantiation::AfterFirstRender);
     return true;

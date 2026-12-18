@@ -8,14 +8,14 @@
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
     target.languageId = editor->languageId();
-    target.source = editor->content();
+    target.source = editor->getModel()->getValue().toUtf8();
     return target;
 }
 
@@ -38,7 +38,7 @@ bool provideSignatureHelp(const QString &languageId, const OutlineTarget &target
     return false;
 }
 
-ParameterHintsModel::ParameterHintsModel(ScintillaEditorWidget *editor) : m_editor(editor) {}
+ParameterHintsModel::ParameterHintsModel(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 void ParameterHintsModel::cancel(bool silent)
 {
@@ -84,15 +84,14 @@ bool ParameterHintsModel::next()
     return true;
 }
 
-ParameterHintsController::ParameterHintsController(ScintillaEditorWidget *editor)
+ParameterHintsController::ParameterHintsController(editor::ICodeEditor *editor)
     : m_model(editor), m_widget(new ParameterHintsWidget(editor, this))
 {
     // 对位 parameterHintsModel onDidType 面：打字字符命中
     // SignatureHelpProvider 触发字符 → trigger（含 retrigger 字符面）。
-    connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) {
+    m_disposables.add(editor->onDidType([this](const QString &s) {
         if (!m_model.editor() || !m_model.editor()->hasModel())
             return;
-        const QString s = QString(QChar(ch));
         bool matched = false;
         for (SignatureHelpProvider *provider : signatureHelpProviderRegistry().allFor(m_model.editor()->languageId()))
         {
@@ -110,7 +109,7 @@ ParameterHintsController::ParameterHintsController(ScintillaEditorWidget *editor
             if (m_model.trigger(ctx))
                 renderHints();
         }
-    });
+    }));
 }
 
 void ParameterHintsController::renderHints()
@@ -127,9 +126,10 @@ void ParameterHintsController::dispose()
     // 对位 :82 dispose：模型清结果 + widget 隐藏。
     m_model.cancel(true);
     m_widget->hide();
+    m_disposables.dispose();
 }
 
-ParameterHintsController *ParameterHintsController::get(ScintillaEditorWidget *editor)
+ParameterHintsController *ParameterHintsController::get(editor::ICodeEditor *editor)
 {
     return static_cast<ParameterHintsController *>(editor->getContribution(QString::fromUtf8(ID)));
 }
@@ -154,7 +154,7 @@ public:
               {QStringLiteral("editor.action.triggerParameterHints"), QStringLiteral("Trigger Parameter Hints")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ParameterHintsController *controller = ParameterHintsController::get(editor);
         if (!controller)
@@ -171,8 +171,8 @@ class ParameterHintsCommandBase : public EditorCommand
 {
 public:
     using EditorCommand::EditorCommand;
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override = 0;
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
+                              const QVariantMap &args) override = 0;
 
 protected:
     // 基准 precondition Context.Visible（parameterHintsVisible）。
@@ -187,7 +187,7 @@ public:
                                                     QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         ParameterHintsController *controller = ParameterHintsController::get(editor);
@@ -206,7 +206,7 @@ public:
                                                     QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         ParameterHintsController *controller = ParameterHintsController::get(editor);
@@ -224,7 +224,7 @@ public:
                                                     QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         ParameterHintsController *controller = ParameterHintsController::get(editor);
@@ -247,7 +247,7 @@ struct ParameterHintsRegistrar
         // BeforeFirstInteraction)。
         registerEditorContribution(
             QString::fromUtf8(ParameterHintsController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new ParameterHintsController(editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new ParameterHintsController(editor); },
             EditorContributionInstantiation::BeforeFirstInteraction);
         // 对位 provideSignatureHelp.ts :66-95 _executeSignatureHelpProvider（载体：
         // QVariantMap {uri, lineNumber, column, triggerCharacter}，uri 不匹配当前编辑器返回空）。

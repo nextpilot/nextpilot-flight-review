@@ -1,19 +1,15 @@
 #include "editor/contrib/linkedEditing/browser/linkedEditing.h"
 
 #include "editor/browser/editorExtensions.h"
+#include "editor/common/core/editOperation.h"
 #include <QRegularExpression>
-
-#include <QRegularExpression>
-
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
@@ -24,7 +20,7 @@ OutlineTarget targetOf(ScintillaEditorWidget *editor)
 
 } // namespace
 
-LinkedEditingContribution::LinkedEditingContribution(ScintillaEditorWidget *editor) : m_editor(editor) {}
+LinkedEditingContribution::LinkedEditingContribution(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 void LinkedEditingContribution::dispose()
 {
@@ -33,7 +29,7 @@ void LinkedEditingContribution::dispose()
     m_editor = nullptr;
 }
 
-LinkedEditingContribution *LinkedEditingContribution::get(ScintillaEditorWidget *editor)
+LinkedEditingContribution *LinkedEditingContribution::get(editor::ICodeEditor *editor)
 {
     // 对位 :71 static get。
     return static_cast<LinkedEditingContribution *>(editor->getContribution(QString::fromUtf8(ID)));
@@ -61,8 +57,9 @@ bool LinkedEditingContribution::updateRanges(bool)
             m_wordPattern = result.wordPattern;
             for (const core::IRange &r : result.ranges)
             {
-                const int start = static_cast<int>(m_editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
-                const int end = static_cast<int>(m_editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
+                // 1 基行列 → 字节偏移走 model.getOffsetAt（对位基准 getOffsetAt）。
+                const int start = m_editor->getModel()->getOffsetAt(core::Position(r.startLineNumber, r.startColumn));
+                const int end = m_editor->getModel()->getOffsetAt(core::Position(r.endLineNumber, r.endColumn));
                 m_ranges.append({start, end});
             }
             m_visible = true; // 对位 :130 _visibleContextKey.set(true)
@@ -94,7 +91,7 @@ void LinkedEditingContribution::syncRanges()
         clearRanges();
         return;
     }
-    const QByteArray word = scintillaEdit::rangeText(m_editor, refStart, refEnd);
+    const QByteArray word = m_editor->getModel()->getValue().toUtf8().mid(refStart, (refEnd) - (refStart));
     // 词形校验（对位基准 word pattern 检查 :512-540：打字后非词则 clearRanges）。
     const QString wordStr = QString::fromUtf8(word);
     const QString pattern = m_wordPattern.isEmpty() ? QStringLiteral("[_a-zA-Z]\\w*") : m_wordPattern;
@@ -104,21 +101,27 @@ void LinkedEditingContribution::syncRanges()
         clearRanges();
         return;
     }
-    m_editor->send(SCI_BEGINUNDOACTION);
-    int delta = 0;
+    // 对位基准 linkedEditing.ts:244-247：popUndoStop + executeEdits('linkedEditing', edits)
+    // 一次性提交所有联动区间。契约 executeEdits 内部已含撤销点（widget :1266），
+    // 清零 SCI_BEGIN/ENDUNDOACTION + GETTEXTLENGTH×2 的字节位 delta 追赶。
+    // 载体差异：本仓 m_ranges 为字节偏移，经契约 getPositionAt 换成行列 Range 承载 edit。
+    auto *model = m_editor->getModel();
+    QList<core::ISingleEditOperation> edits;
     QList<QPair<int, int>> updated;
     for (int i = 1; i < m_ranges.size(); ++i)
     {
-        const int start = m_ranges.at(i).first + delta;
-        const int end = m_ranges.at(i).second + delta;
+        const int start = m_ranges.at(i).first;
+        const int end = m_ranges.at(i).second;
         if (start < 0 || end < start)
             continue;
-        const int before = static_cast<int>(m_editor->send(SCI_GETTEXTLENGTH));
-        scintillaEdit::replaceRange(m_editor, start, end, word);
-        delta += static_cast<int>(m_editor->send(SCI_GETTEXTLENGTH)) - before;
+        const core::Position startPos = model->getPositionAt(start);
+        const core::Position endPos = model->getPositionAt(end);
+        edits.append(core::EditOperation::replace(
+            core::Range(startPos.lineNumber, startPos.column, endPos.lineNumber, endPos.column), wordStr));
         updated.append({start, start + static_cast<int>(word.size())});
     }
-    m_editor->send(SCI_ENDUNDOACTION);
+    if (!edits.isEmpty())
+        m_editor->executeEdits(QStringLiteral("linkedEditing"), edits);
     m_ranges = QList<QPair<int, int>>{{refStart, refStart + static_cast<int>(word.size())}} + updated;
 }
 
@@ -133,7 +136,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.linkedEditing"), QStringLiteral("Start Linked Editing")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         // 对位 :425-429 run：controller.updateRanges(true)。
         LinkedEditingContribution *controller = LinkedEditingContribution::get(editor);
@@ -152,7 +155,7 @@ public:
                                         QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         LinkedEditingContribution *controller = LinkedEditingContribution::get(editor);
@@ -172,9 +175,7 @@ struct LinkedEditingRegistrar
         // 对位 :568 registerEditorContribution(LinkedEditingContribution.ID, ..., AfterFirstRender)。
         registerEditorContribution(
             QString::fromUtf8(LinkedEditingContribution::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new LinkedEditingContribution(editor);
-            },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new LinkedEditingContribution(editor); },
             EditorContributionInstantiation::AfterFirstRender);
     }
 };

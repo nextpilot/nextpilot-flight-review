@@ -19,14 +19,13 @@
 
 namespace nextpilot::plotscope::editor {
 
-class ScintillaEditorWidget;
-
 class CodeEditorContributions final
 {
 public:
     // 对位 constructor（:32）：收集 EditorExtensionsRegistry 的全部贡献描述进 pending，
     // 并立即实例化 Eager（:55）；Eventually 挂 5s 定时器（:75）。
-    explicit CodeEditorContributions(scintillaeditor::ScintillaEditorWidget *editor);
+    // 只认 ICodeEditor 契约，不感知具体编辑器承载类型。
+    explicit CodeEditorContributions(editor::ICodeEditor *editor);
     ~CodeEditorContributions(); // dispose 全部实例（对位基类 Disposable._store）
 
     CodeEditorContributions(const CodeEditorContributions &) = delete;
@@ -47,7 +46,7 @@ private:
     // 对位 _instantiateById（:142）。
     void instantiateById(const QString &id);
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     // 对位 _pending（:24）：尚未实例化的描述，按 id 索引。
     QHash<QString, IEditorContributionDescription> m_pending;
     // 对位 _instances（:20）：已实例化贡献，按 id 索引。

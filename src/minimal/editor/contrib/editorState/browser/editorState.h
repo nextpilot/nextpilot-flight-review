@@ -25,11 +25,12 @@
 #include <QPair>
 #include <QString>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 class QObject;
 
 namespace nextpilot::plotscope::editor {
+
+class ICodeEditor; // 前置声明：本头只以指针持有编辑器契约面
 
 // 对位 editorState.ts :16 CodeEditorStateFlag（位标志，值域逐字）。
 enum CodeEditorStateFlag
@@ -44,10 +45,10 @@ enum CodeEditorStateFlag
 class EditorState
 {
 public:
-    explicit EditorState(scintillaeditor::ScintillaEditorWidget *editor, int flags);
+    explicit EditorState(editor::ICodeEditor *editor, int flags);
 
     // 对位 :120 validate(editor)：与当前状态按 flags 逐项比对。
-    bool validate(scintillaeditor::ScintillaEditorWidget *editor) const;
+    bool validate(editor::ICodeEditor *editor) const;
 
     // 对位私有 _equals（:92）：同类比对。
     bool equals(const EditorState &other) const;
@@ -75,13 +76,13 @@ public:
 
     // 对位 add(editor, cts)：入栈并返回序号（载体差异：基准返回 removeFn 闭包，
     // C++ 以 id + remove() 承载；所有权归调用方，服务只存裸指针）。
-    int add(scintillaeditor::ScintillaEditorWidget *editor, foundation::CancellationTokenSource *cts);
+    int add(editor::ICodeEditor *editor, foundation::CancellationTokenSource *cts);
     // 对位 remove w/o cancellation（add 返回闭包的去登记语义）。
-    void remove(scintillaeditor::ScintillaEditorWidget *editor, int id);
+    void remove(editor::ICodeEditor *editor, int id);
     // 对位 cancel(editor)：弹出栈顶并取消。
-    void cancel(scintillaeditor::ScintillaEditorWidget *editor);
+    void cancel(editor::ICodeEditor *editor);
     // 载体差异 2：ctxCancellableOperation 记账读取面。
-    bool cancellableOperation(scintillaeditor::ScintillaEditorWidget *editor) const;
+    bool cancellableOperation(editor::ICodeEditor *editor) const;
 
 private:
     EditorCancellationTokens() = default;
@@ -89,7 +90,7 @@ private:
     {
         QList<QPair<int, foundation::CancellationTokenSource *>> tokens; // (id, cts) 栈序
     };
-    QHash<scintillaeditor::ScintillaEditorWidget *, EditorTokens> m_tokens;
+    QHash<editor::ICodeEditor *, EditorTokens> m_tokens;
 };
 
 // 对位 keybindingCancellation.ts :104 EditorKeybindingCancellationTokenSource：
@@ -98,7 +99,7 @@ private:
 class EditorKeybindingCancellationTokenSource
 {
 public:
-    explicit EditorKeybindingCancellationTokenSource(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit EditorKeybindingCancellationTokenSource(editor::ICodeEditor *editor);
     ~EditorKeybindingCancellationTokenSource();
 
     foundation::CancellationTokenSource &source() { return m_source; }
@@ -106,7 +107,7 @@ public:
 
 private:
     foundation::CancellationTokenSource m_source;
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     int m_registrationId = 0;
 };
 
@@ -117,7 +118,7 @@ private:
 class EditorStateCancellationTokenSource : public EditorKeybindingCancellationTokenSource
 {
 public:
-    explicit EditorStateCancellationTokenSource(scintillaeditor::ScintillaEditorWidget *editor, int flags);
+    explicit EditorStateCancellationTokenSource(editor::ICodeEditor *editor, int flags);
 };
 
 // 对位 editorState.ts:131 TextModelCancellationTokenSource extends CancellationTokenSource：

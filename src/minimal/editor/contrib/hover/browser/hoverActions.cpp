@@ -8,10 +8,10 @@
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 using namespace hoverActionIds;
 
-core::IRange cursorRange(ScintillaEditorWidget *editor)
+core::IRange cursorRange(editor::ICodeEditor *editor)
 {
     // 对位 hoverActions.ts showContentHover 的单点 range（getPosition → Range 单点）。
     core::IRange r;
@@ -35,7 +35,7 @@ public:
         : EditorAction({QString::fromUtf8(SHOW_OR_FOCUS_HOVER_ACTION_ID), QStringLiteral("Show or Focus Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (!editor->hasModel())
             return QVariant();
@@ -57,7 +57,7 @@ public:
                         QStringLiteral("Show Definition Preview Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         // 对位 :133-150：定义预览依赖 goToDefinitionAtPosition 贡献（载体：未承载——
         // 收敛为当前光标 hover 计算，登记 gap）。
@@ -79,7 +79,7 @@ public:
                                       QList<ICommandMenuOptions>(), QList<IEditorActionContextMenuOptions>()})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ContentHoverController *controller = ContentHoverController::get(editor);
         if (!controller)
@@ -105,7 +105,7 @@ public:
         : HoverVerbosityActionBase({QString::fromUtf8(SCROLL_UP_HOVER_ACTION_ID), QStringLiteral("Scroll Up Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant(); // 载体差异 1：widget 滚动面 gap，空承载
     }
@@ -118,7 +118,7 @@ public:
               {QString::fromUtf8(SCROLL_DOWN_HOVER_ACTION_ID), QStringLiteral("Scroll Down Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -131,7 +131,7 @@ public:
               {QString::fromUtf8(SCROLL_LEFT_HOVER_ACTION_ID), QStringLiteral("Scroll Left Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -144,7 +144,7 @@ public:
               {QString::fromUtf8(SCROLL_RIGHT_HOVER_ACTION_ID), QStringLiteral("Scroll Right Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -156,7 +156,7 @@ public:
         : HoverVerbosityActionBase({QString::fromUtf8(PAGE_UP_HOVER_ACTION_ID), QStringLiteral("Page Up Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -168,7 +168,7 @@ public:
         : HoverVerbosityActionBase({QString::fromUtf8(PAGE_DOWN_HOVER_ACTION_ID), QStringLiteral("Page Down Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -180,7 +180,7 @@ public:
         : HoverVerbosityActionBase({QString::fromUtf8(GO_TO_TOP_HOVER_ACTION_ID), QStringLiteral("Go To Top Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -193,7 +193,7 @@ public:
               {QString::fromUtf8(GO_TO_BOTTOM_HOVER_ACTION_ID), QStringLiteral("Go To Bottom Hover")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *, const QVariantMap &) override
     {
         return QVariant();
     }
@@ -206,7 +206,7 @@ public:
                                     QString::fromUtf8(INCREASE_HOVER_VERBOSITY_ACTION_LABEL)})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ContentHoverController *controller = ContentHoverController::get(editor);
         return controller && controller->increaseVerbosity() ? QVariant(true) : QVariant();
@@ -220,7 +220,7 @@ public:
                                     QString::fromUtf8(DECREASE_HOVER_VERBOSITY_ACTION_LABEL)})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ContentHoverController *controller = ContentHoverController::get(editor);
         return controller && controller->decreaseVerbosity() ? QVariant(true) : QVariant();
@@ -261,7 +261,7 @@ struct HoverActionsRegistrar
         // ..., BeforeFirstInteraction)。
         registerEditorContribution(
             QString::fromUtf8(ContentHoverController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new ContentHoverController(editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new ContentHoverController(editor); },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }
 };
@@ -290,8 +290,7 @@ public:
                         QString::fromUtf8(hoverActionIds::INCREASE_HOVER_VERBOSITY_ACTION_LABEL)})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, scintillaeditor::ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ContentHoverController *controller = ContentHoverController::get(editor);
         return controller && controller->increaseVerbosity() ? QVariant(true) : QVariant();
@@ -307,8 +306,7 @@ public:
                         QString::fromUtf8(hoverActionIds::DECREASE_HOVER_VERBOSITY_ACTION_LABEL)})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, scintillaeditor::ScintillaEditorWidget *editor,
-                 const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         ContentHoverController *controller = ContentHoverController::get(editor);
         return controller && controller->decreaseVerbosity() ? QVariant(true) : QVariant();

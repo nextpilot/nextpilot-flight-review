@@ -1,46 +1,46 @@
 #include "editor/contrib/format/browser/format.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include "base/common/lifecycle.h"
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "editor/common/core/editOperation.h"
 #include "editor/common/languages/formatting.h"
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-// TextEdit[] 应用（对位 formattingEdit.ts :38-66 的 EditingState 推进算法）：
-// 基准按位置降序应用防偏移；单组 undo 承载。
-bool applyEdits(ScintillaEditorWidget *editor, const QList<TextEdit> &edits)
+// TextEdit[] 应用（对位 formattingEdit.ts :38-66）：TextEdit(languages.Range 1 基) →
+// core::ISingleEditOperation，整批经 ICodeEditor.executeEdits('format', edits) 一次落地（单撤销单元）。
+bool applyEdits(editor::ICodeEditor *editor, const QList<TextEdit> &edits)
 {
     if (edits.isEmpty())
         return false;
-    editor->send(SCI_BEGINUNDOACTION);
+    QList<core::ISingleEditOperation> operations;
+    operations.reserve(edits.size());
     for (const TextEdit &edit : edits)
     {
-        // languages::Range（1 基行列）→ 字节区间。
-        const int start = editor->positionFromLineColumn(edit.range.startLineNumber, edit.range.startColumn);
-        const int end = editor->positionFromLineColumn(edit.range.endLineNumber, edit.range.endColumn);
-        scintillaEdit::replaceRange(editor, start, end, edit.newText.toUtf8());
+        const core::Range range(edit.range.startLineNumber, edit.range.startColumn, edit.range.endLineNumber,
+                                edit.range.endColumn);
+        operations.append(core::EditOperation::replace(range, edit.newText));
     }
-    editor->send(SCI_ENDUNDOACTION);
-    return true;
+    // 对位 formattingEdit.ts executeEdits('format', ...)：单个 undo 单元。
+    return editor->executeEdits(QStringLiteral("format"), operations);
 }
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
     target.languageId = editor->languageId();
-    target.source = editor->content();
+    target.source = editor->getModel()->getValue().toUtf8();
     return target;
 }
 
 } // namespace
 
-bool executeFormatDocumentProvider(ScintillaEditorWidget *editor)
+bool executeFormatDocumentProvider(editor::ICodeEditor *editor)
 {
     // 对位 formattingEdit.ts :68-108：第一个可用 provider 的 edits 直接应用。
     const QList<DocumentFormattingEditProvider *> providers =
@@ -50,7 +50,7 @@ bool executeFormatDocumentProvider(ScintillaEditorWidget *editor)
     return applyEdits(editor, providers.first()->provideDocumentFormattingEdits(targetOf(editor)));
 }
 
-bool triggerOnTypeFormatting(ScintillaEditorWidget *editor, QChar ch)
+bool triggerOnTypeFormatting(editor::ICodeEditor *editor, QChar ch)
 {
     // 对位 languages.ts OnTypeFormattingEditProvider 消费面 + format.ts 调度。
     if (!editor || !editor->hasModel())
@@ -72,11 +72,9 @@ bool triggerOnTypeFormatting(ScintillaEditorWidget *editor, QChar ch)
     const int line0 = editor->currentLine(); // 新行（0 基）
     if (line0 == 0)
         return false;
-    // 前导空白继承：取上一行前导空白（SCI_GETLINE + 前缀扫描）。
-    const int prevLen = static_cast<int>(editor->send(SCI_LINELENGTH, line0 - 1));
-    QByteArray prev(static_cast<int>(editor->send(SCI_GETLINE, line0 - 1)), '\0');
-    editor->send(SCI_GETLINE, line0 - 1, reinterpret_cast<sptr_t>(prev.data()));
-    prev.truncate(prevLen);
+    // 前导空白继承：取上一行（line0 为 0 基新行，上一行为 1 基 line0）文本前缀扫描。
+    // 对位基准 getLineContent(lineNumber)：清零 SCI_LINELENGTH / SCI_GETLINE。
+    const QByteArray prev = editor->getModel()->getLineContent(line0).toUtf8();
     QString indent;
     for (const char c : prev)
     {
@@ -91,14 +89,12 @@ bool triggerOnTypeFormatting(ScintillaEditorWidget *editor, QChar ch)
         indent += QStringLiteral("    ");
     if (indent.isEmpty())
         return false;
-    const int lineStart = static_cast<int>(editor->send(SCI_POSITIONFROMLINE, line0));
-    editor->send(SCI_BEGINUNDOACTION);
-    scintillaEdit::replaceRange(editor, lineStart, lineStart, indent.toUtf8());
-    editor->send(SCI_ENDUNDOACTION);
-    return true;
+    // 对位 executeEdits：行首插入缩进（1 基行列），单撤销单元。
+    return editor->executeEdits(QStringLiteral("format"),
+                                {core::EditOperation::insert(core::Position(line0 + 1, 1), indent)});
 }
 
-bool executeFormatRangeProvider(ScintillaEditorWidget *editor, const core::Range &range)
+bool executeFormatRangeProvider(editor::ICodeEditor *editor, const core::Range &range)
 {
     const QList<DocumentRangeFormattingEditProvider *> providers =
         DocumentRangeFormattingEditProviderRegistry::instance().allFor(editor->languageId());
@@ -117,7 +113,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.formatDocument"), QStringLiteral("Format Document")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         // 对位 :227-244：无 provider → alert（载体差异 2：静默 false）。
         return QVariant(executeFormatDocumentProvider(editor));
@@ -132,7 +128,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.formatSelection"), QStringLiteral("Format Selection")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         // 对位 :260-287：选区 → formatRange；minimumFormattingRange 裁剪语义（差异 3）：
         // 无选区 → 光标行整行。
@@ -141,8 +137,9 @@ public:
         core::Range range(sel.startLineNumber, sel.startColumn, sel.endLineNumber, sel.endColumn);
         if (range.isEmpty())
         {
+            // 整行范围列上限对位基准 getLineMaxColumn（清零 SCI_LINELENGTH）。
             range = core::Range(range.startLineNumber, 1, range.startLineNumber,
-                                static_cast<int>(editor->send(SCI_LINELENGTH, range.startLineNumber - 1)) + 1);
+                                editor->getModel()->getLineMaxColumn(range.startLineNumber));
         }
         return QVariant(executeFormatRangeProvider(editor, range));
     }
@@ -155,16 +152,20 @@ class FormatOnType final : public QObject, public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.autoFormat"; // 对位 :33 逐字
 
-    explicit FormatOnType(ScintillaEditorWidget *editor, QObject *parent = nullptr) : QObject(parent), m_editor(editor)
+    explicit FormatOnType(editor::ICodeEditor *editor, QObject *parent = nullptr) : QObject(parent), m_editor(editor)
     {
         // 对位 :89-99 onDidType 挂点：字符命中 provider.autoFormatTriggerCharacters →
         // _trigger（多选区/非空选区早退面收敛为 charAdded 单点承载）。
-        connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) { trigger(QString(QChar(ch))); });
+        m_disposables.add(editor->onDidType([this](const QString &ch) { trigger(ch); }));
     }
 
-    void dispose() override { m_editor = nullptr; }
+    void dispose() override
+    {
+        m_disposables.dispose();
+        m_editor = nullptr;
+    }
 
-    static FormatOnType *get(ScintillaEditorWidget *editor)
+    static FormatOnType *get(editor::ICodeEditor *editor)
     {
         return static_cast<FormatOnType *>(editor->getContribution(QString::fromUtf8(ID)));
     }
@@ -175,14 +176,16 @@ private:
         // 对位 _trigger（:101-110）：非空选区早退（多选区面载体收敛单选区）。
         if (!m_editor || !m_editor->hasModel())
             return;
-        if (m_editor->send(SCI_GETSELECTIONEMPTY) == 0)
+        // 非空选区早退对位基准 getSelection().isEmpty()（清零 SCI_GETSELECTIONEMPTY）。
+        if (!m_editor->getSelection().isEmpty())
             return;
         // 对位 :80-88 support.autoFormatTriggerCharacters 门：provider 无触发字符表
         // → 换行也走 autoIndent 基本承载（triggerOnTypeFormatting 内收敛）。
         triggerOnTypeFormatting(m_editor, ch.isEmpty() ? QLatin1Char('\n') : ch.at(0));
     }
 
-    ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables; // 订阅契约事件的生命周期
 };
 
 struct FormatRegistrar
@@ -196,7 +199,9 @@ struct FormatRegistrar
         // 对位 :118 registerEditorContribution(FormatOnType.ID, ... BeforeFirstInteraction)。
         registerEditorContribution(
             QStringLiteral("editor.contrib.autoFormat"),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new FormatOnType(editor, editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new FormatOnType(editor, editor->getDomNode());
+            },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }
 };

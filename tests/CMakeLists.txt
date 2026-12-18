@@ -1,5 +1,17 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Test Sql)
 
+# tests/ 为 Scintilla 白盒测试域，整体豁免目录可见性门禁（见 architecture-visibility.toml）。
+# 这些测试直接驱动 Scintilla/Lexilla 内核（lexer 工厂、style/marker、SCI_* 消息），
+# 需要 Scintilla 头。承载层目标 ps_editor_scintilla 已把这些头收敛为 PRIVATE，
+# 不在 src 侧 PUBLIC 透传；这里只在 tests 目录补回 include 路径，src 面不受影响。
+include_directories(
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/include
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/src
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/scintilla/qt/ScintillaEditBase
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/lexilla/include
+    ${CMAKE_SOURCE_DIR}/src/3rdparty/lexilla/lexlib
+)
+
 # 测试翻译单元同样显式 C++17：与 src/CMakeLists.txt 对齐。
 # 只设 target 属性 CXX_STANDARD 17 不够——GCC 默认就是 gnu++17，CMake 判定默认已满足
 # 便不写 -std，compile_commands.json 里也就没有；clang-tidy（clang 14，默认 C++14）

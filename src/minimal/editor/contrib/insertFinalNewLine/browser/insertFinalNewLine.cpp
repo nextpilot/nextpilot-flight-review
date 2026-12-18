@@ -1,25 +1,28 @@
 #include "editor/contrib/insertFinalNewLine/browser/insertFinalNewLine.h"
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
+#include "platform/contextkey/browser/contextKeyService.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-// insertFinalNewLineCommand.ts:35-39 insertFinalNewLine 生成函数承载：文档末尾
-// (lineCount, lineMaxColumn) 处插入 EOL（基准无条件插入语义，一比一保留）。
-bool insertFinalNewLine(ScintillaEditorWidget *editor)
+constexpr const char *kActionId = "editor.action.insertFinalNewLine";
+
+// 严格对位基准 insertFinalNewLineCommand.ts:40-46 insertFinalNewLine(model)：
+// 在 (lineCount, lineMaxColumn) 处插入 model.getEOL()。全部走 ICodeEditor/ITextModel 契约，
+// SCI 消息收敛在 widget 的契约实现内，本贡献不再直连任何底层消息。
+void insertFinalNewLine(editor::ICodeEditor *editor)
 {
-    const QByteArray eol(editor->send(SCI_GETEOLMODE) == SC_EOL_CRLF ? "\r\n"
-                         : editor->send(SCI_GETEOLMODE) == SC_EOL_CR ? "\r"
-                                                                     : "\n");
-    const int docEnd = static_cast<int>(editor->send(SCI_GETLENGTH));
-    scintillaEdit::replaceRange(editor, docEnd, docEnd, eol); // undo 组内置
-    return true;
+    auto *model = editor->getModel();
+    if (!model)
+        return;
+    const int lineCount = model->getLineCount();
+    const core::Position position(lineCount, model->getLineMaxColumn(lineCount));
+    const auto op = core::EditOperation::insert(position, model->getEOL());
+    editor->executeEdits(QString::fromLatin1(kActionId), {op});
 }
 
 // 对位 InsertFinalNewLineAction（insertFinalNewLine.ts:11）。
@@ -27,16 +30,28 @@ class InsertFinalNewLineAction final : public EditorAction
 {
 public:
     InsertFinalNewLineAction()
-        : EditorAction({QStringLiteral("editor.action.insertFinalNewLine"), QStringLiteral("Insert Final New Line")})
+        : EditorAction({QString::fromLatin1(kActionId), QStringLiteral("Insert Final New Line"), QString(),
+                        // 对位 insertFinalNewLine.ts:21 `precondition: EditorContextKeys.writable`
+                        // （editorContextKeys.ts:48 `writable = readOnly.toNegated()`）。
+                        // 键值由编辑器自己写（ScintillaEditorWidget：构造/updateOptions/焦点进入，
+                        // 对位 codeEditorWidget.ts:2266），本处只按 context-key 面求值，不直接摸 model。
+                        []() { return !editorReadonlyKey().getValue(commands::contextKeyService()); }})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
-        // 对位 :24-28：取选区 → 命令插入 → 恢复原选区（trackSelection 保位，载体差异 1）。
-        const int selAnchor = static_cast<int>(editor->send(SCI_GETANCHOR));
-        const int selCaret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
+        // 严格对位基准 insertFinalNewLine.ts:24-35：
+        //   selection = editor.getSelection(); if null return;
+        //   pushUndoStop(); executeCommands(id,[command]); pushUndoStop();
+        // 选区保位由基准 command 的 trackSelection 承担；本仓无 command 管线，以
+        // getSelection/setSelection 显式承载保位（载体差异 1），两侧撤销点一比一保留。
+        if (!editor->hasModel())
+            return QVariant();
+        const core::Selection selection = editor->getSelection();
+        editor->pushUndoStop();
         insertFinalNewLine(editor);
-        editor->send(SCI_SETSEL, selAnchor, selCaret);
+        editor->setSelection(selection);
+        editor->pushUndoStop();
         return QVariant();
     }
 };

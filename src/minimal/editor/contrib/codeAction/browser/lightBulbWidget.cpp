@@ -1,8 +1,6 @@
 #include "editor/contrib/codeAction/browser/lightBulbWidget.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QEvent>
 #include <QLabel>
@@ -10,12 +8,13 @@
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-LightBulbWidget::LightBulbWidget(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
+LightBulbWidget::LightBulbWidget(editor::ICodeEditor *editor, QObject *parent)
+    : QObject(parent), m_editor(editor), m_editorGuard(editor ? editor->getDomNode() : nullptr)
 {
     // 对位 IContentWidget gutter 灯泡 → QLabel 覆层（载体差异 1）。
-    m_label = new QLabel(editor);
+    m_label = new QLabel(editor->getDomNode());
     m_label->setWindowFlags(Qt::Widget);
     m_label->setText(QStringLiteral("\xF0\x9F\x92\xA1")); // 💡
     m_label->setToolTip(QStringLiteral("Quick Fix..."));
@@ -43,15 +42,15 @@ LightBulbWidget::~LightBulbWidget() = default;
 void LightBulbWidget::updateAtLine(int line1, bool hasQuickFixes)
 {
     // 对位 :60 行更新面：quickfixes 可用 → 行首呈现；无 → 隐藏。
-    if (m_editor.isNull() || !hasQuickFixes)
+    if (m_editorGuard.isNull() || !hasQuickFixes)
     {
         hide();
         return;
     }
     const int pos = static_cast<int>(m_editor->positionFromLineColumn(line1 - 1, 0));
-    const long x = m_editor->send(SCI_POINTXFROMPOSITION, 0, pos);
-    const long y = m_editor->send(SCI_POINTYFROMPOSITION, 0, pos);
-    m_label->setGeometry(static_cast<int>(x) - 18, static_cast<int>(y), 16, 16);
+    // 文档位置→屏幕像素收敛进载体助手（清零 POINTX/POINTYFROMPOSITION）。
+    const QPoint pt = m_editor->positionPoint(pos);
+    m_label->setGeometry(pt.x() - 18, pt.y(), 16, 16);
     m_label->show();
     m_label->raise();
 }

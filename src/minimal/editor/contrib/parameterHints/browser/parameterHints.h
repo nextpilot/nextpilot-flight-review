@@ -21,24 +21,25 @@
 //   3. previous/next 多签名切换以模型 activeSignature 记账承载（对位 widget.previous/next
 //      的游标移动语义）。
 
+#include "base/common/lifecycle.h"
 #include <QList>
 #include <QString>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/parameterHints/browser/parameterHintsWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 parameterHintsModel.ts :50 ParameterHintsModel。
 class ParameterHintsModel
 {
 public:
-    explicit ParameterHintsModel(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit ParameterHintsModel(editor::ICodeEditor *editor);
 
     // 宿主编辑器访问面（charAdded 触发字符钩子消费）。
-    scintillaeditor::ScintillaEditorWidget *editor() const { return m_editor; }
+    editor::ICodeEditor *editor() const { return m_editor; }
 
     // 对位 :104 cancel(silent)：清结果；silent=false 额外 fire undefined（载体：hints 置空）。
     void cancel(bool silent = false);
@@ -52,7 +53,7 @@ public:
     bool next();
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_hasHints = false;
     SignatureHelp m_hints;
 };
@@ -64,10 +65,10 @@ class ParameterHintsController final : public QObject, public IEditorContributio
 public:
     static constexpr const char *ID = "editor.controller.parameterHints"; // 对位 :21
 
-    explicit ParameterHintsController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit ParameterHintsController(editor::ICodeEditor *editor);
 
     void dispose() override;
-    static ParameterHintsController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static ParameterHintsController *get(editor::ICodeEditor *editor);
 
     // 对位 :59-79 面：cancel/previous/next/trigger（previous/next 载体差异 3：模型记账）。
     void cancel();
@@ -83,6 +84,7 @@ private:
 
     ParameterHintsModel m_model;
     ParameterHintsWidget *m_widget = nullptr;
+    base::DisposableStore m_disposables; // 订阅契约事件的生命周期
 };
 
 // 对位 provideSignatureHelp.ts :25 provideSignatureHelp：registry 序逐 provider，

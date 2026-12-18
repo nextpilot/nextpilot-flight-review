@@ -5,6 +5,8 @@
 
 #include "editor/contrib/peekView/browser/peekView.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <QEvent>
 #include <QFrame>
 #include <QHash>
@@ -16,14 +18,13 @@
 
 #include <cmath>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "platform/instantiation/common/extensions.h"
 #include "platform/theme/common/colorUtils.h"
 
 namespace nextpilot::plotscope::editor {
 
 // 对位 peekView.ts :64 PeekContextController。
-PeekContextController::PeekContextController(scintillaeditor::ScintillaEditorWidget *editor, bool embedded)
+PeekContextController::PeekContextController(editor::ICodeEditor *editor, bool embedded)
     : m_editor(editor), m_inPeekEditor(embedded)
 {
 }
@@ -48,16 +49,16 @@ struct PeekServiceEntry
 class PeekViewService : public QObject, public IPeekViewService
 {
 public:
-    void addExclusiveWidget(scintillaeditor::ScintillaEditorWidget *editor, PeekViewWidget *widget) override;
+    void addExclusiveWidget(editor::ICodeEditor *editor, PeekViewWidget *widget) override;
 
 private:
-    QHash<scintillaeditor::ScintillaEditorWidget *, PeekServiceEntry> _widgets;
+    QHash<editor::ICodeEditor *, PeekServiceEntry> _widgets;
 };
 
 // 对位 :123/:134 openedPeekWidgets 计数（载体差异 4）。
-QHash<const QObject *, int> &openedPeekWidgetsMap()
+QHash<const editor::ICodeEditor *, int> &openedPeekWidgetsMap()
 {
-    static QHash<const QObject *, int> map;
+    static QHash<const editor::ICodeEditor *, int> map;
     return map;
 }
 
@@ -125,7 +126,7 @@ ColorDefaults defaults4(const std::optional<ColorValue> &light, const std::optio
 
 // ===== IPeekViewService 实现（对位 :37-57）=====
 
-void PeekViewService::addExclusiveWidget(scintillaeditor::ScintillaEditorWidget *editor, PeekViewWidget *widget)
+void PeekViewService::addExclusiveWidget(editor::ICodeEditor *editor, PeekViewWidget *widget)
 {
     // 对位 :43-47：已有 widget → 先摘 listener 再 dispose（dispose 触发 onDidClose，
     // listener 先摘避免 remove 回调抢跑，基准顺序一致）。
@@ -164,14 +165,11 @@ void registerPeekViewService()
                           true)); // supportsDelayedInstantiation，对位 InstantiationType.Delayed
 }
 
-int peekOpenedPeekWidgets(const scintillaeditor::ScintillaEditorWidget *editor)
-{
-    return openedPeekWidgetsMap().value(editor, 0);
-}
+int peekOpenedPeekWidgets(const editor::ICodeEditor *editor) { return openedPeekWidgetsMap().value(editor, 0); }
 
 // ===== PeekViewWidget（对位 :98）=====
 
-PeekViewWidget::PeekViewWidget(scintillaeditor::ScintillaEditorWidget *editor, const IPeekViewOptions &options)
+PeekViewWidget::PeekViewWidget(editor::ICodeEditor *editor, const IPeekViewOptions &options)
     : ZoneWidget(editor, options), m_peekOptions(options)
 {
     // 对位 :120 `objects.mixin(this.options, defaultOptions, false)`：只补缺省字段。
@@ -193,7 +191,8 @@ PeekViewWidget::PeekViewWidget(scintillaeditor::ScintillaEditorWidget *editor, c
     // 基准 openedPeekWidgets 是 editor 对象上的字段（随 editor 生死）；C++ 以 static
     // map 承载，须挂 editor destroyed 清条目，否则析构后地址复用会读到幻影计数。
     ++openedPeekWidgetsMap()[editor];
-    QObject::connect(editor, &QObject::destroyed, editor, [editor]() { openedPeekWidgetsMap().remove(editor); });
+    if (QObject *host = editor ? editor->getDomNode() : nullptr)
+        QObject::connect(host, &QObject::destroyed, host, [editor]() { openedPeekWidgetsMap().remove(editor); });
 }
 
 PeekViewWidget::~PeekViewWidget()
@@ -456,8 +455,8 @@ bool PeekViewWidget::eventFilter(QObject *watched, QEvent *event)
 
 int PeekViewWidget::peekLineHeight() const
 {
-    // 对位 :258 editor.getOption(EditorOption.lineHeight) → SCI_TEXTHEIGHT(0)（头注 7）。
-    return editor_ ? static_cast<int>(editor_->send(SCI_TEXTHEIGHT, 0)) : 0;
+    // 对位 :258 editor.getOption(EditorOption.lineHeight)：行高收敛进载体助手（清零 SCI_TEXTHEIGHT）。
+    return editor_ ? editor_->lineHeightPx() : 0;
 }
 
 // ===== 色表（对位 :280-297）=====

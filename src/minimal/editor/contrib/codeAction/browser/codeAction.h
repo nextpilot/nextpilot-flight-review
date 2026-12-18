@@ -18,11 +18,11 @@
 #include <QList>
 #include <QString>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/languages/languageProviders.h"
 #include "editor/contrib/codeAction/common/types.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 namespace codeAction {
 // 对位 codeAction.ts :30-38 命令 id 常量。
@@ -78,11 +78,11 @@ private:
 
 // 对位 codeAction.ts :100 getCodeActions：provider 全量收集 → filtersAction 过滤
 // （notebook 类排除 = Auto 触发语义 :128-131）。
-CodeActionSet getCodeActions(scintillaeditor::ScintillaEditorWidget *editor, const core::IRange &range,
-                             CodeActionTriggerType trigger, const CodeActionFilter &filter);
+CodeActionSet getCodeActions(editor::ICodeEditor *editor, const core::IRange &range, CodeActionTriggerType trigger,
+                             const CodeActionFilter &filter);
 
 // 对位 codeAction.ts :265 applyCodeAction：edit 应用（单文档 TextEdit[]，undo 单组——
 // formattingEdit 同款算法，登记载体差异同 format）。
-bool applyCodeAction(scintillaeditor::ScintillaEditorWidget *editor, const CodeAction &action);
+bool applyCodeAction(editor::ICodeEditor *editor, const CodeAction &action);
 
 } // namespace nextpilot::plotscope::editor

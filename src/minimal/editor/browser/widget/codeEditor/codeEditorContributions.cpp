@@ -1,12 +1,11 @@
 #include "editor/browser/widget/codeEditor/codeEditorContributions.h"
 
 #include <QTimer>
-
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include <QWidget> // getDomNode() 返回 QWidget*，作 QTimer context（QObject*）需完整类型
 
 namespace nextpilot::plotscope::editor {
 
-CodeEditorContributions::CodeEditorContributions(scintillaeditor::ScintillaEditorWidget *editor) : m_editor(editor)
+CodeEditorContributions::CodeEditorContributions(editor::ICodeEditor *editor) : m_editor(editor)
 {
     // 对位 initialize（:41）：全部注册描述进 pending；Eager 立即实例化（:55）；
     // Eventually 至迟 5s（:75，基准 runWhenWindowIdle 5000 → QTimer::singleShot 承载）。
@@ -25,7 +24,8 @@ CodeEditorContributions::CodeEditorContributions(scintillaeditor::ScintillaEdito
     }
     instantiateSome(EditorContributionInstantiation::Eager);
 
-    QTimer::singleShot(5000, m_editor, [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
+    QTimer::singleShot(5000, m_editor->getDomNode(),
+                       [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
 }
 
 CodeEditorContributions::~CodeEditorContributions()

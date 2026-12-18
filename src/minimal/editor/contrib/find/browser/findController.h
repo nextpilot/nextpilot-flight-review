@@ -13,7 +13,7 @@
 //   1. Promise<void> run → 同步 QVariant run（编辑器命令同步分派，同各 contrib Action）。
 //   2. 多服务注入（IStorageService/IClipboardService/...）→ 本仓编辑器直取面；控制器仅承载
 //      查找启动/匹配分派契约，服务字段以最小面登记。
-//   3. ICodeEditor 单聚焦编辑器 → ScintillaEditorWidget*（同全仓编辑器载体）。
+//   3. ICodeEditor 单聚焦编辑器 → editor::ICodeEditor*（同全仓编辑器载体）。
 //   4. 多选区 → 单区间（同 linesOperations）。
 
 #include "base/common/lifecycle.h"
@@ -65,16 +65,16 @@ class CommonFindController : public base::Disposable
 {
 public:
     static constexpr const char *ID = "editor.contrib.findController";
-    static CommonFindController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static CommonFindController *get(editor::ICodeEditor *editor);
 
-    explicit CommonFindController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit CommonFindController(editor::ICodeEditor *editor);
     ~CommonFindController() override;
 
     // 对位 :start 启动查找（选项由 IFindStartOptions 承载）。
     virtual void start(const IFindStartOptions &opts);
 
 protected:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_findWidgetVisible = false;
 };
 
@@ -84,7 +84,7 @@ protected:
 class FindController : public CommonFindController, public IFindController
 {
 public:
-    explicit FindController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit FindController(editor::ICodeEditor *editor);
 
     // IFindController 面（findWidget.ts:59-61）。
     void replace() override;
@@ -101,7 +101,7 @@ class StartFindWithArgsAction final : public EditorAction
 {
 public:
     StartFindWithArgsAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -110,7 +110,7 @@ class StartFindWithSelectionAction final : public EditorAction
 {
 public:
     StartFindWithSelectionAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -120,7 +120,7 @@ class MatchFindAction : public EditorAction
 {
 public:
     explicit MatchFindAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
@@ -132,7 +132,7 @@ class MoveToMatchFindAction final : public EditorAction
 {
 public:
     MoveToMatchFindAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -142,7 +142,7 @@ class SelectionMatchFindAction : public EditorAction
 {
 public:
     explicit SelectionMatchFindAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:

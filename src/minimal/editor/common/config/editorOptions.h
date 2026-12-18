@@ -4684,28 +4684,30 @@ public:
 };
 
 // 对位 editorOptions.ts :4012 type LineNumbersType
+// `'off' | 'on' | 'relative' | 'interval' | RenderLineNumbersType | ((lineNumber: number) => string) | null`
+// C++ 承载：四档字符串与函数档是不同类型，联合仍用 std::any（生成器载体不变）。
 using LineNumbersType = std::any;
 
 // 对位 editorOptions.ts :4022 interface InternalEditorRenderLineNumbersOptions
 struct InternalEditorRenderLineNumbersOptions
 {
-    std::any renderType;
-    std::function<void()> renderFn;
+    RenderLineNumbersType renderType = RenderLineNumbersType::On;
+    std::function<QString(int)> renderFn{}; // 基准 renderFn: ((lineNumber: number) => string) | null
 };
 
 // 对位 editorOptions.ts :4027 class EditorRenderLineNumbersOption
+// extends BaseEditorOption<EditorOption.lineNumbers, LineNumbersType, InternalEditorRenderLineNumbersOptions>
 class EditorRenderLineNumbersOption : public BaseEditorOption
 {
 public:
-    std::any type{};
-    std::any enum_{};
-    std::any enumDescriptions{};
-    std::any default_{};
-    std::any description{};
-    EditorRenderLineNumbersOption() = default;
-    // TS method: super(
-    // TS method: public validate(lineNumbers: unknown): InternalEditorRenderLineNumbersOptions {
-    // TS method: if (typeof lineNumbers !== 'undefined') {
+    // ctor 第四参 schema 的 enum 白名单（:4034）。
+    static const QStringList &enumValues();
+    // ctor 第三参 defaultValue = { renderType: On, renderFn: null }（:4031）；基类该虚函数返回 std::any，
+    // 承载为装箱后的 InternalEditorRenderLineNumbersOptions。
+    std::any defaultValue() const override;
+    // 对位 :4046 public validate(lineNumbers: unknown)：function → Custom；'interval'/'relative'/'on'
+    // 各归其档；其余字符串 → Off；未设置 → defaultValue。
+    static InternalEditorRenderLineNumbersOptions validate(const LineNumbersType &lineNumbers);
 };
 
 // 对位 editorOptions.ts :4080 function filterValidationDecorations

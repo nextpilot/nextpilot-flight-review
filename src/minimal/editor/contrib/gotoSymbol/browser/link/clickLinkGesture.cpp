@@ -1,13 +1,13 @@
 #include "editor/contrib/gotoSymbol/browser/link/clickLinkGesture.h"
 
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QMouseEvent>
 #include <QKeyEvent>
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 namespace {
 
@@ -15,30 +15,30 @@ namespace {
 bool hasModifier(int modifiers, int modifier) { return (modifiers & modifier) != 0; }
 
 // 视口坐标 → 文档位置（对位 IMouseTarget.position；出界返回 -1）。
-int positionFromPoint(ScintillaEditorWidget *editor, const QPoint &pos)
+int positionFromPoint(editor::ICodeEditor *editor, const QPoint &pos)
 {
-    const long position = editor->send(SCI_POSITIONFROMPOINTCLOSE, pos.x(), pos.y());
-    return position < 0 ? -1 : static_cast<int>(position);
+    // 像素命中走载体助手（清零 SCI_POSITIONFROMPOINTCLOSE）。
+    return editor->positionFromPointClose(pos.x(), pos.y());
 }
 
 } // namespace
 
-ClickLinkGesture::ClickLinkGesture(ScintillaEditorWidget *editor, QObject *parent) : QObject(parent), m_editor(editor)
+ClickLinkGesture::ClickLinkGesture(editor::ICodeEditor *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 :141-150 _register(editor.onMouseDown/onMouseMove/onKeyDown) → eventFilter 挂载。
-    if (m_editor)
-        m_editor->installEventFilter(this);
+    if (m_editor && m_editor->getDomNode())
+        m_editor->getDomNode()->installEventFilter(this);
 }
 
 ClickLinkGesture::~ClickLinkGesture()
 {
-    if (m_editor)
-        m_editor->removeEventFilter(this);
+    if (m_editor && m_editor->getDomNode())
+        m_editor->getDomNode()->removeEventFilter(this);
 }
 
 bool ClickLinkGesture::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched != m_editor)
+    if (watched != m_editor->getDomNode())
         return QObject::eventFilter(watched, event);
 
     switch (event->type())

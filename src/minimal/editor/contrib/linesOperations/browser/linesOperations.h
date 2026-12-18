@@ -35,7 +35,6 @@
 #include "editor/browser/editorExtensions.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
@@ -48,7 +47,7 @@ class AbstractCopyLinesAction : public EditorAction
 {
 public:
     explicit AbstractCopyLinesAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
@@ -74,7 +73,7 @@ class DuplicateSelectionAction : public EditorAction
 {
 public:
     DuplicateSelectionAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -83,13 +82,12 @@ class AbstractMoveLinesAction : public EditorAction
 {
 public:
     explicit AbstractMoveLinesAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
     // 对位 moveLinesCommand autoIndent：按目标邻行缩进重排（载体差异 2）。
-    static void reindentMovedLines(scintillaeditor::ScintillaEditorWidget *editor, int selStartLine, int selEndLine,
-                                   bool up);
+    static void reindentMovedLines(editor::ICodeEditor *editor, int selStartLine, int selEndLine, bool up);
     bool m_up;
 };
 
@@ -112,7 +110,7 @@ class AbstractSortLinesAction : public EditorAction
 {
 public:
     explicit AbstractSortLinesAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
@@ -138,7 +136,7 @@ class DeleteDuplicateLinesAction : public EditorAction
 {
 public:
     DeleteDuplicateLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -147,7 +145,7 @@ class ReverseLinesAction : public EditorAction
 {
 public:
     ReverseLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -162,7 +160,7 @@ class TrimTrailingWhitespaceAction : public EditorAction
 {
 public:
     TrimTrailingWhitespaceAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -180,7 +178,7 @@ class DeleteLinesAction : public EditorAction
 {
 public:
     DeleteLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -189,7 +187,7 @@ class IndentLinesAction : public EditorAction
 {
 public:
     IndentLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -198,7 +196,7 @@ class OutdentLinesAction : public EditorAction
 {
 public:
     OutdentLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -207,7 +205,7 @@ class InsertLineBeforeAction : public EditorAction
 {
 public:
     InsertLineBeforeAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -216,7 +214,7 @@ class InsertLineAfterAction : public EditorAction
 {
 public:
     InsertLineAfterAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -225,7 +223,7 @@ class AbstractDeleteAllToBoundaryAction : public EditorAction
 {
 public:
     explicit AbstractDeleteAllToBoundaryAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
@@ -252,7 +250,7 @@ class JoinLinesAction : public EditorAction
 {
 public:
     JoinLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -261,7 +259,7 @@ class TransposeAction : public EditorAction
 {
 public:
     TransposeAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -284,7 +282,7 @@ class AbstractCaseAction : public EditorAction
 {
 public:
     explicit AbstractCaseAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:

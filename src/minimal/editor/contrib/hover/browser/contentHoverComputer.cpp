@@ -1,15 +1,16 @@
 #include "editor/contrib/hover/browser/contentHoverComputer.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include "editor/contrib/hover/browser/contentHoverWidget.h"
 
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
@@ -49,23 +50,24 @@ bool ContentHoverComputer::compute(const core::IRange &range, ContentHoverResult
     return true;
 }
 
-ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
+ContentHoverController::ContentHoverController(editor::ICodeEditor *editor)
     : m_editor(editor), m_widget(new ContentHoverWidget(editor, this))
 {
     // 对位 hoverContribution 装配面：dwellStart（鼠标悬停）
     // → 正文区 hover 计算 + widget 呈现；dwellEnd/margin → 清理。
-    connect(editor, &ScintillaEditBase::dwellStart, this, [this](int x, int y) {
+    m_disposables.add(editor->onDidHover([this](int x, int y) {
         if (!m_editor || !m_editor->hasModel())
             return;
         // x 落在行号/折叠等边槽（< 正文左缘）→ glyph hover 路径（载体差异 3）。
-        const long position = m_editor->send(SCI_POSITIONFROMPOINTCLOSE, x, y);
+        // 像素→字节位与像素定位收敛进载体助手（清零 POSITIONFROMPOINTCLOSE / POINTX / POSITIONFROMLINE /
+        // LINEFROMPOSITION / GETCOLUMN）；行列换算走契约 getPositionAt。
+        const int position = m_editor->positionFromPointClose(x, y);
         if (position < 0)
             return;
-        const long textStart =
-            m_editor->send(SCI_POINTXFROMPOSITION, 0,
-                           m_editor->send(SCI_POSITIONFROMLINE, m_editor->send(SCI_LINEFROMPOSITION, position)));
-        const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
-        const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
+        const core::Position hit = m_editor->getModel()->getPositionAt(position);
+        const int line1 = hit.lineNumber;
+        const int column1 = hit.column;
+        const int textStart = m_editor->positionPoint(m_editor->getModel()->getOffsetAt(core::Position(line1, 1))).x();
         core::IRange range;
         range.startLineNumber = line1;
         range.startColumn = column1;
@@ -78,8 +80,8 @@ ContentHoverController::ContentHoverController(ScintillaEditorWidget *editor)
             else
                 m_widget->showAt(m_lastResult.contents, line1, column1);
         }
-    });
-    connect(editor, &ScintillaEditBase::dwellEnd, this, [this]() { hideContentHover(); });
+    }));
+    m_disposables.add(editor->onDidHoverEnd([this] { hideContentHover(); }));
 }
 
 void ContentHoverController::dispose()
@@ -87,10 +89,11 @@ void ContentHoverController::dispose()
     // 对位 :110 dispose：隐藏 + 清宿主（幂等）。
     hideContentHover();
     m_widget->hide();
+    m_disposables.dispose();
     m_editor = nullptr;
 }
 
-ContentHoverController *ContentHoverController::get(ScintillaEditorWidget *editor)
+ContentHoverController *ContentHoverController::get(editor::ICodeEditor *editor)
 {
     return static_cast<ContentHoverController *>(editor->getContribution(QString::fromUtf8(ID)));
 }

@@ -27,7 +27,6 @@
 #include <QTimer>
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -36,17 +35,18 @@ class InPlaceReplaceController final : public QObject, public IEditorContributio
 {
 public:
     static constexpr const char *ID = "editor.contrib.inPlaceReplaceController";          // 对位 :29
-    static InPlaceReplaceController *get(scintillaeditor::ScintillaEditorWidget *editor); // 对位 :31
+    static InPlaceReplaceController *get(editor::ICodeEditor *editor);                    // 对位 :31
 
-    explicit InPlaceReplaceController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit InPlaceReplaceController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     void dispose() override;
 
     void run(bool up); // 对位 :41 run(source, up)（source 串不承载，头注同 bracketMatching 9）
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
-    QTimer m_decorationsRemover; // 载体差异 4：timeout(350) → QTimer 单发
+    editor::ICodeEditor *m_editor = nullptr;
+    QTimer m_decorationsRemover; // 对位 :94 timeout(350) → QTimer 单发
+    QStringList m_decorationIds; // 对位 IEditorDecorationsCollection 持有的装饰 id（契约投放）
 };
 
 } // namespace nextpilot::plotscope::editor

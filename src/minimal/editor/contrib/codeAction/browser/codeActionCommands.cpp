@@ -8,16 +8,14 @@
 
 #include "editor/browser/editorExtensions.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 选区 Range（1 基四元，对位 triggerCodeActionsForEditorSelection 的 editor.getSelection）。
-core::IRange selectionRangeOf(ScintillaEditorWidget *editor)
+core::IRange selectionRangeOf(editor::ICodeEditor *editor)
 {
     const core::Selection sel = editor->getSelection();
     core::IRange r;
@@ -44,7 +42,7 @@ void parseCodeActionCommandArgs(const QVariantMap &userArgs, CodeActionFilter &f
     preferred = parsed.preferred();
 }
 
-int manualTriggerAtCurrentPosition(ScintillaEditorWidget *editor, const CodeActionFilter &filter,
+int manualTriggerAtCurrentPosition(editor::ICodeEditor *editor, const CodeActionFilter &filter,
                                    CodeActionAutoApply autoApply)
 {
     // 对位 codeActionController.ts :47-80 manualTriggerAtCurrentPosition：收集 →
@@ -73,8 +71,7 @@ class CodeActionTriggerActionBase : public EditorAction
 public:
     using EditorAction::EditorAction;
 
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &args) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &args) override
     {
         CodeActionFilter filter;
         CodeActionAutoApply autoApply = CodeActionAutoApply::IfSingle;
@@ -106,7 +103,7 @@ public:
         : CodeActionTriggerActionBase({QStringLiteral("editor.action.refactor"), QStringLiteral("Refactor...")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &a, ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &a, editor::ICodeEditor *editor,
                  const QVariantMap &args) override
     {
         QVariantMap scoped = args;
@@ -127,7 +124,7 @@ public:
               {QStringLiteral("editor.action.sourceAction"), QStringLiteral("Source Action...")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &a, ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &a, editor::ICodeEditor *editor,
                  const QVariantMap &args) override
     {
         QVariantMap scoped = args;
@@ -149,7 +146,7 @@ public:
               {QStringLiteral("editor.action.organizeImports"), QStringLiteral("Organize Imports")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::SourceOrganizeImports();
@@ -164,7 +161,7 @@ class FixAllAction final : public CodeActionTriggerActionBase
 {
 public:
     FixAllAction() : CodeActionTriggerActionBase({QStringLiteral("editor.action.fixAll"), QStringLiteral("Fix All")}) {}
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::SourceFixAll();
@@ -182,7 +179,7 @@ public:
         : CodeActionTriggerActionBase({QStringLiteral("editor.action.autoFix"), QStringLiteral("Auto Fix...")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         CodeActionFilter filter;
         filter.include = CodeActionKind::QuickFix();
@@ -200,7 +197,7 @@ public:
                                         QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &args) override
     {
         // 基准 :115-128：{include: args.kind, includeSourceActions: true,
@@ -226,17 +223,21 @@ class QuickFixLightBulbContribution final : public QObject, public IEditorContri
 public:
     static constexpr const char *ID = "editor.contrib.quickFixEditor";
 
-    explicit QuickFixLightBulbContribution(ScintillaEditorWidget *editor, QObject *parent = nullptr)
+    explicit QuickFixLightBulbContribution(editor::ICodeEditor *editor, QObject *parent = nullptr)
         : QObject(parent), m_editor(editor), m_bulb(new LightBulbWidget(editor, this))
     {
-        editor->setSelectionChangedCallback([this]() { updateBulb(); });
+        m_disposables.add(editor->onDidChangeCursorSelection([this](const auto &) { updateBulb(); }));
         // 灯泡点击 → QMenu（载体差异 2）。
         connect(m_bulb, &LightBulbWidget::clicked, this, [this]() { showQuickFixMenu(); });
     }
 
-    void dispose() override { m_editor = nullptr; }
+    void dispose() override
+    {
+        m_disposables.dispose();
+        m_editor = nullptr;
+    }
 
-    static QuickFixLightBulbContribution *get(ScintillaEditorWidget *editor)
+    static QuickFixLightBulbContribution *get(editor::ICodeEditor *editor)
     {
         return static_cast<QuickFixLightBulbContribution *>(editor->getContribution(QString::fromUtf8(ID)));
     }
@@ -267,7 +268,7 @@ private:
         // 对位基准 quickFix 呈现面（quick pick）→ QMenu 承载（载体差异 2）。
         if (!m_editor || m_cachedActions.isEmpty())
             return;
-        QMenu menu(m_editor);
+        QMenu menu(m_editor->getDomNode());
         QList<QAction *> synced;
         for (const CodeActionItem &item : m_cachedActions)
         {
@@ -279,8 +280,9 @@ private:
         menu.exec(QCursor::pos());
     }
 
-    ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     LightBulbWidget *m_bulb = nullptr;
+    base::DisposableStore m_disposables;
     int m_currentLine = 0;
     QList<CodeActionItem> m_cachedActions;
 };
@@ -291,8 +293,8 @@ struct QuickFixLightBulbRegistrar
     {
         registerEditorContribution(
             QStringLiteral("editor.contrib.quickFixEditor"),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new QuickFixLightBulbContribution(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new QuickFixLightBulbContribution(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }

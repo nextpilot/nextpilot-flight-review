@@ -19,14 +19,15 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 #include <QVariantMap>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 getLinks.ts :23 Link：持 provider 的可解析链接。
 class Link
@@ -88,13 +89,13 @@ public:
 public:
     static constexpr const char *ID = "editor.linkDetector"; // 对位 :67 static readonly ID
 
-    explicit LinkDetector(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit LinkDetector(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     // 对位 IEditorContribution.dispose：断链 + 清装饰 + 置空宿主引用（幂等）。
     void dispose() override;
 
     // 对位 links.ts :69 static get(editor)：按贡献 id 取。
-    static LinkDetector *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static LinkDetector *get(editor::ICodeEditor *editor);
 
     // 对位 :394 getLinkOccurrence(position)：命中给定 1 基行列的链接。
     bool getLinkOccurrence(int line1, int column1, Link &out);
@@ -107,12 +108,13 @@ public:
     void removeDecorations();
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     LinksList m_lastList; // 对位 activeLinksList（缓存最近一次计算结果）
     bool m_computed = false;
     bool m_hasDecorations = false;
     int m_decoratedStart = -1;
     int m_decoratedEnd = -1;
+    QStringList m_linkDecorationIds; // 下划线装饰的契约 id（deltaDecorations）
 };
 
 } // namespace nextpilot::plotscope::editor

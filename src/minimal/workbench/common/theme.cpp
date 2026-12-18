@@ -34,6 +34,15 @@ ColorDefaults four(const char *light, const char *dark)
 
 void registerWorkbenchColors()
 {
+    // 调试暂停行底色（1:1 照抄 vs/workbench/contrib/debug/browser/callStackEditorContribution.ts:24/25
+    // 的 registerColor；基准在模块顶层注册，本仓按 workbench 色表聚合注册——与其它 workbench 色同一落位）。
+    //   editor.stackFrameHighlightBackground        { dark:#ffff0033, light:#ffff6673 }
+    //   editor.focusedStackFrameHighlightBackground { dark:#7abd7a4d, light:#cee7ce73 }
+    // 基准色值是 CSS #RRGGBBAA；Qt QColor 8 位 hex 是 #AARRGGBB，故改写成 #AARRGGBB。
+    registerColor("editor.stackFrameHighlightBackground", four("#73FFFF66", "#33FFFF00"),
+                  "Background color for the highlight of line at the top stack frame position.");
+    registerColor("editor.focusedStackFrameHighlightBackground", four("#73CEE7CE", "#4D7ABD7A"),
+                  "Background color for the highlight of line at focused stack frame position.");
     // panel.border (workbench/theme.ts PANEL_BORDER) { #808080 35% -> RGBA 0x59 }
     registerColor("panel.border", four("#80808059", "#80808059"),
                   "Panel border color to separate the panel from the editor.");

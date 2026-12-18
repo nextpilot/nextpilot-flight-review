@@ -45,7 +45,6 @@
 #include <QString>
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/core/position.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
@@ -88,7 +87,7 @@ public:
     SymbolNavigationAction(const SymbolNavigationActionConfig &config, const IActionOptions &opts);
 
     // 对位 :106 runEditorCommand → run 主体（采集 + 分支）。
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
     // 对位 configuration 只读面。
@@ -96,18 +95,17 @@ public:
 
 protected:
     // 对位 :171-175 四个抽象面。
-    virtual QList<LocationLink> _getLocationModel(scintillaeditor::ScintillaEditorWidget *editor, int line1,
-                                                  int column1) = 0;
+    virtual QList<LocationLink> _getLocationModel(editor::ICodeEditor *editor, int line1, int column1) = 0;
     virtual QString _getNoResultFoundMessage(const QString &word) const = 0;
-    virtual QString _getAlternativeCommand(scintillaeditor::ScintillaEditorWidget *editor) const = 0;
-    virtual QString _getGoToPreference(scintillaeditor::ScintillaEditorWidget *editor) const = 0;
+    virtual QString _getAlternativeCommand(editor::ICodeEditor *editor) const = 0;
+    virtual QString _getGoToPreference(editor::ICodeEditor *editor) const = 0;
 
 private:
     // 对位 :174-201 _onResult：openInPeek 或（'peek' 且 >1）→ peek；否则首目标
     // 跳转（gotoAndPeek 且 >1 再 peek；'goto' → put）。
-    void _onResult(scintillaeditor::ScintillaEditorWidget *editor, const QList<LocationLink> &links);
+    void _onResult(editor::ICodeEditor *editor, const QList<LocationLink> &links);
     // 对位 :230 _openInPeek → ReferencesController.toggleWidget。
-    void _openInPeek(scintillaeditor::ScintillaEditorWidget *editor, const QList<LocationLink> &links) const;
+    void _openInPeek(editor::ICodeEditor *editor, const QList<LocationLink> &links) const;
 
     SymbolNavigationActionConfig m_configuration;
 };
@@ -121,10 +119,10 @@ public:
                               const QString &gotoMultipleBehaviour = QString());
 
 protected:
-    QList<LocationLink> _getLocationModel(scintillaeditor::ScintillaEditorWidget *, int, int) override;
+    QList<LocationLink> _getLocationModel(editor::ICodeEditor *, int, int) override;
     QString _getNoResultFoundMessage(const QString &word) const override;
-    QString _getAlternativeCommand(scintillaeditor::ScintillaEditorWidget *) const override;
-    QString _getGoToPreference(scintillaeditor::ScintillaEditorWidget *editor) const override;
+    QString _getAlternativeCommand(editor::ICodeEditor *) const override;
+    QString _getGoToPreference(editor::ICodeEditor *editor) const override;
 
 private:
     QList<LocationLink> m_references;

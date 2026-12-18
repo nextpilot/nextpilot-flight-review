@@ -9,7 +9,7 @@
  *    → C++ PeekViewService 实现类在 peekView.cpp 承载 + registerPeekViewService() 显式装配
  *    （supportsDelayedInstantiation = true 对位 Delayed）；取服务经
  *    ServiceIdentifier<IPeekViewService>（对位 createDecorator）。
- *    基准 Map<ICodeEditor, {widget, listener}> → QHash<ScintillaEditorWidget*, {widget,
+ *    基准 Map<ICodeEditor, {widget, listener}> → QHash<editor::ICodeEditor*, {widget,
  *    QMetaObject::Connection}>；onDidClose 事件 → Qt 信号。
  * 2. 基准 PeekContext（RawContextKey inReferenceSearchEditor / notInPeekEditor）与
  *    PeekContextController（EmbeddedCodeEditorWidget instanceof 判断）→ 不承载：本仓无
@@ -50,10 +50,10 @@ class QLabel;
 class QToolButton;
 
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // ===== IPeekViewService（对位 :31-35 createDecorator + interface）=====
 
@@ -63,7 +63,7 @@ class IPeekViewService
 {
 public:
     virtual ~IPeekViewService() = default;
-    virtual void addExclusiveWidget(scintillaeditor::ScintillaEditorWidget *editor, PeekViewWidget *widget) = 0;
+    virtual void addExclusiveWidget(editor::ICodeEditor *editor, PeekViewWidget *widget) = 0;
 };
 
 // 对位 :31 `export const IPeekViewService = createDecorator<IPeekViewService>('IPeekViewService')`。
@@ -74,7 +74,7 @@ inline constexpr instantiation::ServiceIdentifier<IPeekViewService> IPeekViewSer
 void registerPeekViewService();
 
 // 对位 :123/:134 openedPeekWidgets 计数取值面（载体差异 4）。
-int peekOpenedPeekWidgets(const scintillaeditor::ScintillaEditorWidget *editor);
+int peekOpenedPeekWidgets(const editor::ICodeEditor *editor);
 
 // ===== 样式/选项契约（对位 :82-96）=====
 
@@ -114,7 +114,7 @@ class PeekContextController : public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.referenceController"; // 对位 :66
 
-    explicit PeekContextController(scintillaeditor::ScintillaEditorWidget *editor, bool embedded = false);
+    explicit PeekContextController(editor::ICodeEditor *editor, bool embedded = false);
 
     void dispose() override;
 
@@ -122,7 +122,7 @@ public:
     bool inPeekEditor() const { return m_inPeekEditor; }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_inPeekEditor = false;
 };
 
@@ -133,8 +133,7 @@ class PeekViewWidget : public ZoneWidget
     Q_OBJECT
 public:
     // 对位 :114 constructor(editor: ICodeEditor, options: IPeekViewOptions, @IInstantiationService)（头注 3）。
-    PeekViewWidget(scintillaeditor::ScintillaEditorWidget *editor,
-                   const IPeekViewOptions &options = IPeekViewOptions());
+    PeekViewWidget(editor::ICodeEditor *editor, const IPeekViewOptions &options = IPeekViewOptions());
     ~PeekViewWidget() override;
 
     void dispose() override;                    // 对位 :126 override dispose

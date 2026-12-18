@@ -1,62 +1,48 @@
 #include "editor/contrib/suggest/browser/suggestController.h"
 
 #include "editor/browser/editorExtensions.h"
+#include "editor/common/core/editOperation.h"
 #include "platform/commands/common/commands.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "Scintilla.h"
 
 namespace nextpilot::plotscope::editor {
 
 // ---- suggestController.ts:54 LineSuffix ----
 
-LineSuffix::LineSuffix(scintillaeditor::ScintillaEditorWidget *model, const core::Position &position)
+LineSuffix::LineSuffix(editor::ICodeEditor *model, const core::Position &position)
     : m_model(model), m_position(position)
 {
     // 对位 :67-77：mid-of-line 时记录 marker（本仓以字节位置承载，Scintilla 装饰面由
     // suggest widget 装配；此处只记位置，登记载体差异同文件头注 1）。
     if (m_model && m_model->hasModel())
-        m_marker = static_cast<int>(m_model->send(SCI_POSITIONFROMLINE, m_position.lineNumber)) + m_position.column - 1;
+        // 行首字节位经契约 getOffsetAt 取得（清零 SCI_POSITIONFROMLINE），列偏移保持原口径。
+        m_marker = m_model->getModel()->getOffsetAt(core::Position(m_position.lineNumber, 1)) + m_position.column - 1;
 }
 
 void LineSuffix::dispose() { m_marker = -1; }
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-// 替换区间文本读取（SCI_TARGET 面封装，备选快照比对用）。
-QByteArray rangeText(ScintillaEditorWidget *editor, int start, int end)
-{
-    if (end <= start)
-        return QByteArray();
-    editor->send(SCI_SETTARGETRANGE, start, end);
-    const sptr_t len = editor->send(SCI_GETTARGETTEXT);
-    QByteArray text(static_cast<int>(len), '\0');
-    editor->send(SCI_GETTARGETTEXT, 0, reinterpret_cast<sptr_t>(text.data()));
-    return text;
-}
+// 替换区间文本读取走 ScintillaEditUtil.rangeText（清零 SCI_SETTARGETRANGE / SCI_GETTARGETTEXT）。
 
-// 备选插入（对位 _insertSuggestion 的 insertText 应用面：range 区间替换）。
-void insertSuggestionText(ScintillaEditorWidget *editor, const CompletionItem &item)
+// 备选插入（对位 _insertSuggestion 的 insertText 应用面：range 区间替换经 executeEdits）。
+void insertSuggestionText(editor::ICodeEditor *editor, const CompletionItem &item)
 {
     const core::IRange &r = item.range;
-    const int s = static_cast<int>(editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
-    const int e = static_cast<int>(editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
-    scintillaEdit::replaceRange(editor, s, e,
-                                item.insertText.isEmpty() ? item.label.toUtf8() : item.insertText.toUtf8());
+    const core::Range range(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn);
+    const QString text = item.insertText.isEmpty() ? item.label : item.insertText;
+    editor->executeEdits(QStringLiteral("suggest"), {core::EditOperation::replace(range, text)});
 }
 
 // 整文档快照（对位 :481 modelVersionNow = model.getAlternativeVersionId() 的载体
 // 承载，见头注差异 8：Scintilla 无 alternativeVersionId 面（undo 递增的单调计数
 // 无法区分"用户已 undo"）→ 插入前整文档快照承载：回调时文档已恢复快照 = 用户
 // 手动 undo 过 → 跳过 SCI_UNDO，避免二次回退）。
-QByteArray snapshotDocument(ScintillaEditorWidget *editor)
+QByteArray snapshotDocument(editor::ICodeEditor *editor)
 {
-    const sptr_t len = editor->send(SCI_GETTEXTLENGTH);
-    QByteArray text(static_cast<int>(len) + 1, '\0');
-    editor->send(SCI_GETTEXT, static_cast<sptr_t>(len) + 1, reinterpret_cast<sptr_t>(text.data()));
-    text.truncate(static_cast<int>(len));
-    return text;
+    // 整文档快照走 ITextModel.getValue()（QString 保留内嵌 NUL，toUtf8 字节保真）。
+    return editor->getModel()->getValue().toUtf8();
 }
 
 // 备选回调（对位 :478-493 KeepAlternativeSuggestions 的 acceptNext 回调体）：
@@ -65,17 +51,17 @@ QByteArray snapshotDocument(ScintillaEditorWidget *editor)
 // 版本比对 → 整文档快照比对（未被用户 undo 过才 SCI_UNDO，避免二次回退）；
 // insert(next) → 重插下一条（NoBeforeUndoStop/NoAfterUndoStop 同构：replaceRange
 // 不追加 undo stop）。
-std::function<void(const ISelectedSuggestion &)> makeAlternativesCallback(ScintillaEditorWidget *editor,
+std::function<void(const ISelectedSuggestion &)> makeAlternativesCallback(editor::ICodeEditor *editor,
                                                                           const QByteArray &beforeDoc)
 {
     return [editor, beforeDoc](const ISelectedSuggestion &selected) {
         if (!editor || !editor->hasModel())
             return;
-        if (editor->send(SCI_CANUNDO))
+        if (editor->canUndo())
         {
             // 对位 :482-484：modelVersionNow !== 当前版本 → undo（快照判据，差异 8）。
             if (snapshotDocument(editor) != beforeDoc)
-                editor->send(SCI_UNDO);
+                editor->undoText();
             // 对位 :485-491：insert(next, NoBeforeUndoStop | NoAfterUndoStop)。
             insertSuggestionText(editor, selected.item);
         }
@@ -84,22 +70,23 @@ std::function<void(const ISelectedSuggestion &)> makeAlternativesCallback(Scinti
 
 } // namespace
 
-SuggestController::SuggestController(ScintillaEditorWidget *editor)
+SuggestController::SuggestController(editor::ICodeEditor *editor)
     : m_editor(editor), m_model(editor), m_alternatives(editor)
 {
     // 对位 SuggestModel 订阅 editor.onDidType 面：charAdded →
     // 触发字符匹配 → auto trigger（quickSuggestions 语义）。
-    connect(editor, &ScintillaEditBase::charAdded, this, [this](int ch) { m_model.onDidType(QString(QChar(ch))); });
+    m_disposables.add(editor->onDidType([this](const QString &ch) { m_model.onDidType(ch); }));
 }
 
 void SuggestController::dispose()
 {
     // 对位 :160 dispose：cancel + 清宿主（幂等）。
     cancelSuggestWidget();
+    m_disposables.dispose();
     m_editor = nullptr;
 }
 
-SuggestController *SuggestController::get(ScintillaEditorWidget *editor)
+SuggestController *SuggestController::get(editor::ICodeEditor *editor)
 {
     return static_cast<SuggestController *>(editor->getContribution(QString::fromUtf8(ID)));
 }
@@ -149,9 +136,11 @@ bool SuggestController::triggerSuggestAndAcceptBest(const QVariantMap &arg)
         return false;
     const QString fallback = arg.value(QStringLiteral("fallback"), QStringLiteral("tab")).toString();
     // 对位 :615-619 fallback 闭包：光标未动时 executeCommand(arg.fallback)。
-    const long posNow = static_cast<long>(m_editor->send(SCI_GETCURRENTPOS));
+    // 光标字节位经契约 getOffsetAt(getSelection().getPosition()) 取得（清零 SCI_GETCURRENTPOS×2）。
+    const int posNow = m_editor->getModel()->getOffsetAt(m_editor->getSelection().getPosition());
     const auto runFallback = [this, posNow, fallback]() {
-        if (m_editor && m_editor->hasModel() && static_cast<long>(m_editor->send(SCI_GETCURRENTPOS)) == posNow)
+        if (m_editor && m_editor->hasModel() &&
+            m_editor->getModel()->getOffsetAt(m_editor->getSelection().getPosition()) == posNow)
             commands::commandsRegistry().executeById(fallback, QVariantMap()); // 对位 :618。
     };
     // 对位 :657-660 trigger({auto:false, shy:true})。
@@ -173,12 +162,10 @@ bool SuggestController::triggerSuggestAndAcceptBest(const QVariantMap &arg)
     // 对位 :620-641 makesTextEdit 判定：同步契约无 snippet/additionalTextEdits
     // 面（载体差异 2）→ 比较区间文本与 insertText（不等长或不等内容 → makes edit）。
     const core::IRange &r = item.range;
-    const int start = static_cast<int>(m_editor->positionFromLineColumn(r.startLineNumber, r.startColumn));
-    const int end = static_cast<int>(m_editor->positionFromLineColumn(r.endLineNumber, r.endColumn));
-    const QByteArray insertBytes = item.insertText.isEmpty() ? item.label.toUtf8() : item.insertText.toUtf8();
-    const long textNowLen = end - start;
-    const QByteArray textNow = rangeText(m_editor, start, end);
-    const bool makesTextEdit = textNowLen != static_cast<long>(insertBytes.size()) || textNow != insertBytes;
+    const core::Range range(r.startLineNumber, r.startColumn, r.endLineNumber, r.endColumn);
+    const QString insertText = item.insertText.isEmpty() ? item.label : item.insertText;
+    const QString textNow = m_editor->getModel()->getValueInRange(range);
+    const bool makesTextEdit = textNow != insertText;
     if (!makesTextEdit)
     {
         runFallback(); // 对位 :655-657：不产生编辑 → fallback。
@@ -214,8 +201,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.triggerSuggest"), QStringLiteral("Trigger Suggest")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                 const QVariantMap &args) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &args) override
     {
         SuggestController *controller = SuggestController::get(editor);
         if (!controller)
@@ -242,7 +228,7 @@ public:
                                                  QList<ICommandMenuOptions>()})                                        \
         {                                                                                                              \
         }                                                                                                              \
-        QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,              \
+        QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,                \
                                   const QVariantMap &) override                                                        \
         {                                                                                                              \
             SuggestController *controller = SuggestController::get(editor);                                            \
@@ -274,7 +260,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         // 对位 :846 x.acceptSelectedSuggestion(true, false)。
@@ -291,7 +277,7 @@ public:
                                              std::function<bool()>(), QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &args) override
     {
         // 对位 :890 x.acceptSelectedSuggestion(false, true)（载体差异 4）。
@@ -309,7 +295,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         SuggestController *controller = SuggestController::get(editor);
@@ -327,7 +313,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         // 对位 :911-925 focusAndAcceptSuggestion：focus + accept。
@@ -348,7 +334,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &args) override
     {
         // 对位 :1076-1078 x.triggerSuggestAndAcceptBest(isObject(arg) ?
@@ -367,7 +353,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         // 对位 :1093 acceptNextSuggestion。
@@ -386,7 +372,7 @@ public:
                                              QVariantMap(), QList<ICommandMenuOptions>()})
     {
     }
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                               const QVariantMap &) override
     {
         // 对位 :1110 acceptPrevSuggestion。
@@ -425,7 +411,7 @@ struct SuggestRegistrar
         // BeforeFirstInteraction)。
         registerEditorContribution(
             QString::fromUtf8(SuggestController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * { return new SuggestController(editor); },
+            [](editor::ICodeEditor *editor) -> IEditorContribution * { return new SuggestController(editor); },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }
 };

@@ -24,15 +24,16 @@
 //   4. markdownHoverParticipant/markerHoverParticipant 两 participant：本仓以
 //      HoverProvider 契约统一承载（participant 机制 = provider registry 同构，载体差异）。
 
+#include "base/common/lifecycle.h"
 #include <QString>
 #include <QVariant>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/contrib/hover/browser/contentHoverWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 contentHoverComputer.ts :20 HoverResult（hover + provider 对）。
 struct ContentHoverResult
@@ -57,14 +58,14 @@ struct ContentHoverComputerOptions
 class ContentHoverComputer
 {
 public:
-    explicit ContentHoverComputer(scintillaeditor::ScintillaEditorWidget *editor) : m_editor(editor) {}
+    explicit ContentHoverComputer(editor::ICodeEditor *editor) : m_editor(editor) {}
 
     // 对位 :60 computeAsync(range, token)：registry 序逐 provider 收集，首个非空返回
     // （基准 participant 收集语义同构——载体差异 4）。
     bool compute(const core::IRange &range, ContentHoverResult &out);
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
 };
 
 // 对位 contentHoverController.ts :90 ContentHoverController。
@@ -75,10 +76,10 @@ class ContentHoverController final : public QObject, public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.contentHoverController"; // 对位 :91
 
-    explicit ContentHoverController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit ContentHoverController(editor::ICodeEditor *editor);
 
     void dispose() override;
-    static ContentHoverController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static ContentHoverController *get(editor::ICodeEditor *editor);
 
     // 对位 :150 showContentHover(range, mode, source, focus)：立即计算 + 记账。
     bool showContentHover(const core::IRange &range);
@@ -96,7 +97,8 @@ public:
 
 private:
     ContentHoverWidget *m_widget = nullptr; // 呈现面（载体差异 1 清理补录）
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables; // 订阅契约事件的生命周期
     bool m_visible = false;
     int m_verbosity = 0;
     ContentHoverResult m_lastResult;

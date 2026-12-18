@@ -5,7 +5,6 @@
 #include <QMutex>
 #include <algorithm>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "platform/commands/common/commands.h"
 
 namespace nextpilot::plotscope::editor {
@@ -19,6 +18,13 @@ QMutex &registryMutex()
     return mutex;
 }
 } // namespace
+
+const commands::RawContextKey<bool> &editorReadonlyKey()
+{
+    // 对位 `new RawContextKey<boolean>('editorReadonly', false, ...)`（editorContextKeys.ts:27）。
+    static const commands::RawContextKey<bool> key(QStringLiteral("editorReadonly"), false);
+    return key;
+}
 
 void registerEditorContribution(const QString &id, EditorContributionCtor ctor,
                                 EditorContributionInstantiation instantiation)
@@ -162,7 +168,7 @@ QVariant EditorCommand::runCommandImpl(const instantiation::ServicesAccessor &ac
     // 对位 EditorCommand.runEditorCommand 静态分发（:303-334）：取聚焦编辑器
     // （getFocusedCodeEditor() || getActiveCodeEditor()），无编辑器静默；precondition
     // 不满足时静默返回（基准 :325-329）。
-    scintillaeditor::ScintillaEditorWidget *editor = resolveFocusedEditor();
+    ICodeEditor *editor = resolveFocusedEditor();
     if (editor == nullptr)
         return QVariant();
     if (precondition && !precondition())
@@ -176,16 +182,21 @@ void EditorCommand::setEditorProvider(EditorProvider provider)
     actionRegistry().editorProvider = std::move(provider);
 }
 
-scintillaeditor::ScintillaEditorWidget *EditorCommand::resolveFocusedEditor()
+ICodeEditor *EditorCommand::resolveFocusedEditor()
 {
     QMutexLocker locker(&actionRegistryMutex());
     if (actionRegistry().editorProvider)
     {
-        if (scintillaeditor::ScintillaEditorWidget *e = actionRegistry().editorProvider())
-            return e;
+        if (ICodeEditor *editor = actionRegistry().editorProvider())
+            return editor;
     }
-    // 未注入 provider 或其返回空：默认 fromFocus（等价基准 getFocusedCodeEditor）。
-    return scintillaeditor::ScintillaEditorWidget::fromFocus(QApplication::focusWidget());
+    // 未注入 provider 或其返回空：按焦点反查（对位基准 getFocusedCodeEditor）。
+    // 沿焦点 widget 父链找 ICodeEditor（与 fileActions.focusedCodeEditor 同范式），
+    // 装配层未挂 provider 时仍能取到当前聚焦编辑器，不依赖具体承载实现。
+    for (QWidget *widget = QApplication::focusWidget(); widget; widget = widget->parentWidget())
+        if (auto *editor = qobject_cast<ICodeEditor *>(widget))
+            return editor;
+    return nullptr;
 }
 
 // ---- EditorAction ----
@@ -196,15 +207,14 @@ EditorAction::EditorAction(const IActionOptions &opts)
 {
 }
 
-QVariant EditorAction::runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                                        scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args)
+QVariant EditorAction::runEditorCommand(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                                        const QVariantMap &args)
 {
     reportTelemetry(accessor, editor); // 对位 :405
     return run(accessor, editor, args);
 }
 
-void EditorAction::reportTelemetry(const instantiation::ServicesAccessor &accessor,
-                                   scintillaeditor::ScintillaEditorWidget *editor)
+void EditorAction::reportTelemetry(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor)
 {
     Q_UNUSED(accessor);
     Q_UNUSED(editor);
@@ -223,8 +233,8 @@ void MultiEditorAction::addImplementation(int priority, Implementation implement
         [](const QPair<int, Implementation> &a, const QPair<int, Implementation> &b) { return a.first > b.first; });
 }
 
-QVariant MultiEditorAction::run(const instantiation::ServicesAccessor &accessor,
-                                scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args)
+QVariant MultiEditorAction::run(const instantiation::ServicesAccessor &accessor, ICodeEditor *editor,
+                                const QVariantMap &args)
 {
     // 对位 :461-474：高优先实现先试，命中（true）即止。
     for (const auto &impl : m_implementations)
@@ -241,7 +251,7 @@ QVariant EditorAction2::run(const instantiation::ServicesAccessor &accessor, con
 {
     // 对位 :469-488：取聚焦/激活编辑器，无编辑器静默；precondition（descriptor().when）
     // 由注册层 Action2 机制校验，此处沿用基准 invokeWithinContext 后转调 runEditorCommand。
-    scintillaeditor::ScintillaEditorWidget *editor = EditorCommand::resolveFocusedEditor();
+    ICodeEditor *editor = EditorCommand::resolveFocusedEditor();
     if (editor == nullptr)
         return QVariant();
     return runEditorCommand(accessor, editor, args);

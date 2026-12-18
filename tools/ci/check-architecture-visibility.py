@@ -103,7 +103,7 @@ def target_hits(pattern: str, path: str, captured: str) -> bool:
     return match_glob(pattern.replace("~", captured), path) if "~" in pattern else match_glob(pattern, path)
 
 
-SUPPORTED_SCHEMA = 9
+SUPPORTED_SCHEMA = 10
 
 # 契约变量引用前缀：[vars] / [vars.layers] 里定义的路径模式，在 path / allow / forbid / except
 # 里写作 @名字。展开只做字符串替换，展开后与手写 glob 完全等价，判定逻辑不受影响。
@@ -168,6 +168,7 @@ class TokenRule:
     forbids: tuple[str, ...]
     excepts: tuple[str, ...]
     note: str
+    forbid_regexes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,7 +188,9 @@ def rel(path: Path, root: Path) -> str:
 def as_patterns(value: object, where: str, allow_empty: bool = False) -> tuple[str, ...]:
     """from / to / except 都接受字符串或字符串数组。"""
     items: list[str]
-    if isinstance(value, str):
+    if value is None and allow_empty:
+        items = []
+    elif isinstance(value, str):
         items = [value]
     elif isinstance(value, list) and all(isinstance(item, str) and item for item in value):
         items = value
@@ -333,13 +336,28 @@ def parse_tokens(
                 die(f"{where}.path 里只能有一个 `~`（多个 `~` 绑不出包名，拆成两条）")
         requires = as_patterns(entry.get("require"), f"{where}.require", allow_empty=True)
         forbids = as_patterns(entry.get("forbid"), f"{where}.forbid", allow_empty=True)
-        if not requires and not forbids:
-            die(f"{where} 至少写 require 或 forbid，否则这条规则没有判据")
+        forbid_regexes = as_patterns(entry.get("forbid_regex"), f"{where}.forbid_regex", allow_empty=True)
+        for pattern in forbid_regexes:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                die(f"{where}.forbid_regex 非法正则 {pattern!r}：{exc}")
+        if not requires and not forbids and not forbid_regexes:
+            die(f"{where} 至少写 require、forbid 或 forbid_regex，否则这条规则没有判据")
         excepts = patterns_of(entry.get("except"), f"{where}.except", table, used, allow_empty=True)
         note = str(entry.get("note", ""))
         if not note:
             die(f"{where} 缺 note：登记面规则要写清用途")
-        rules.append(TokenRule(paths=paths, requires=requires, forbids=forbids, excepts=excepts, note=note))
+        rules.append(
+            TokenRule(
+                paths=paths,
+                requires=requires,
+                forbids=forbids,
+                excepts=excepts,
+                note=note,
+                forbid_regexes=forbid_regexes,
+            )
+        )
     return rules
 
 
@@ -391,6 +409,12 @@ def check_tokens(contract: Contract, sources: list[Path], root: Path) -> tuple[i
                 for token in rule.forbids:
                     if token in text:
                         fails.append(f"{rel(path, root)}: 登记面不许出现 {token}（{rule.note}）")
+                for pattern in rule.forbid_regexes:
+                    match = re.search(pattern, text, re.MULTILINE)
+                    if match:
+                        fails.append(
+                            f"{rel(path, root)}: 登记面不许出现 /{pattern}/（命中 {match.group(0)!r}；{rule.note}）"
+                        )
             joined = "".join(texts.values())
             for token in rule.requires:
                 if token not in joined:
@@ -667,9 +691,9 @@ def fingerprint(root: Path, contract_path: Path) -> str:
     for path in sorted((root / guard().source_root).rglob("*")):
         if not path.is_file() or path.suffix not in guard().source_suffixes:
             continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if INCLUDE_RE.search(line):
-                digest.update(f"{rel(path, root)}|{line.strip()}\n".encode())
+        # token 规则也看源码内容，缓存指纹必须覆盖全文而不是只覆盖 include 行。
+        digest.update(rel(path, root).encode())
+        digest.update(path.read_bytes())
     return digest.hexdigest()
 
 

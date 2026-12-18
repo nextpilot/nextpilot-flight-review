@@ -4,16 +4,14 @@
 #include <utility>
 
 #include "editor/browser/editorExtensions.h"
-
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "Scintilla.h"
+#include "editor/common/core/editOperation.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
@@ -90,7 +88,7 @@ void ManagedCodeActionSet::dispose() {}
 
 // filtersAction 载体已归位基准 contrib/codeAction/common/types.ts（common/types.cpp 承载）。
 
-CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &range, CodeActionTriggerType trigger,
+CodeActionSet getCodeActions(editor::ICodeEditor *editor, const core::IRange &range, CodeActionTriggerType trigger,
                              const CodeActionFilter &filter)
 {
     // 对位 codeAction.ts :100-160 getCodeActions：Auto 触发排除 notebook 类（:128-131）
@@ -130,30 +128,22 @@ CodeActionSet getCodeActions(ScintillaEditorWidget *editor, const core::IRange &
     return out;
 }
 
-bool applyCodeAction(ScintillaEditorWidget *editor, const CodeAction &action)
+bool applyCodeAction(editor::ICodeEditor *editor, const CodeAction &action)
 {
     // 对位 codeAction.ts :265-290 applyCodeAction：edit 非空才应用（无 edit = 仅命令类
     // action，返回 false 对位基准 undefined 面）。
     if (!action.hasEdit || action.edit.isEmpty())
         return false;
-    editor->send(SCI_BEGINUNDOACTION);
-    // 基准按位置降序应用防偏移（formattingEdit.ts 同款）。
-    QList<TextEdit> sorted = action.edit;
-    std::sort(sorted.begin(), sorted.end(), [](const TextEdit &a, const TextEdit &b) {
-        if (a.range.startLineNumber != b.range.startLineNumber)
-            return a.range.startLineNumber > b.range.startLineNumber;
-        return a.range.startColumn > b.range.startColumn;
-    });
-    for (const TextEdit &edit : sorted)
+    // 对位基准 WorkspaceEdit → ISingleEditOperation[]，整批经 executeEdits 一次落地（单撤销单元）。
+    QList<core::ISingleEditOperation> operations;
+    operations.reserve(action.edit.size());
+    for (const TextEdit &edit : action.edit)
     {
-        const int start =
-            static_cast<int>(editor->positionFromLineColumn(edit.range.startLineNumber, edit.range.startColumn));
-        const int end =
-            static_cast<int>(editor->positionFromLineColumn(edit.range.endLineNumber, edit.range.endColumn));
-        scintillaEdit::replaceRange(editor, start, end, edit.newText.toUtf8());
+        const core::Range range(edit.range.startLineNumber, edit.range.startColumn, edit.range.endLineNumber,
+                                edit.range.endColumn);
+        operations.append(core::EditOperation::replace(range, edit.newText));
     }
-    editor->send(SCI_ENDUNDOACTION);
-    return true;
+    return editor->executeEdits(QStringLiteral("codeAction"), operations);
 }
 
 } // namespace nextpilot::plotscope::editor

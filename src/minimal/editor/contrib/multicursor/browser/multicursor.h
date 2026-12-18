@@ -20,7 +20,6 @@
 #include "editor/browser/editorExtensions.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
@@ -37,7 +36,7 @@ class InsertCursorAbove : public EditorAction
 {
 public:
     InsertCursorAbove();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -46,7 +45,7 @@ class InsertCursorBelow : public EditorAction
 {
 public:
     InsertCursorBelow();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -55,7 +54,7 @@ class InsertCursorAtEndOfEachLineSelected : public EditorAction
 {
 public:
     InsertCursorAtEndOfEachLineSelected();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -64,7 +63,7 @@ class InsertCursorAtEndOfLineSelected : public EditorAction
 {
 public:
     InsertCursorAtEndOfLineSelected();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -73,7 +72,7 @@ class InsertCursorAtTopOfLineSelected : public EditorAction
 {
 public:
     InsertCursorAtTopOfLineSelected();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -94,8 +93,8 @@ public:
     MultiCursorSession(QByteArray searchText, bool wholeWord, bool matchCase, QList<core::Selection> selections);
     // 对位 :329 addSelectionToNext / :360 addSelectionToPrevious / :386 moveToNext / :410 moveToPrevious
     // （载体：单区间 SCI_SEARCHINTARGET 查找，结果经 MultiCursorSessionResult 承载）。
-    MultiCursorSessionResult addSelectionToNext(scintillaeditor::ScintillaEditorWidget *editor) const;
-    MultiCursorSessionResult addSelectionToPrevious(scintillaeditor::ScintillaEditorWidget *editor) const;
+    MultiCursorSessionResult addSelectionToNext(editor::ICodeEditor *editor) const;
+    MultiCursorSessionResult addSelectionToPrevious(editor::ICodeEditor *editor) const;
 
     QByteArray searchText;             // _searchText
     bool wholeWord = false;            // _wholeWord
@@ -109,11 +108,11 @@ class MultiCursorSelectionController
 {
 public:
     static constexpr const char *ID = "editor.contrib.multicursorController";
-    explicit MultiCursorSelectionController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit MultiCursorSelectionController(editor::ICodeEditor *editor);
     QList<core::Range> selectAll(const QByteArray &searchText, bool wholeWord, bool matchCase);
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
 };
 
 // 对位 abstract MultiCursorSelectionControllerAction（:700 extends EditorAction）。
@@ -121,12 +120,12 @@ class MultiCursorSelectionControllerAction : public EditorAction
 {
 public:
     explicit MultiCursorSelectionControllerAction(const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
     // 对位 :703 protected abstract _run：动作主体（单区间 SCI 查找承载）。
-    virtual QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) = 0;
+    virtual QVariant _run(editor::ICodeEditor *editor) = 0;
 };
 
 // 对位 AddSelectionToNextFindMatchAction（:726，'editor.action.addSelectionToNextFindMatch'）。
@@ -136,7 +135,7 @@ public:
     AddSelectionToNextFindMatchAction();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 AddSelectionToPreviousFindMatchAction（:750，'editor.action.addSelectionToPreviousFindMatch'）。
@@ -146,7 +145,7 @@ public:
     AddSelectionToPreviousFindMatchAction();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 MoveSelectionToNextFindMatchAction（:769，'editor.action.moveSelectionToNextFindMatch'）。
@@ -156,7 +155,7 @@ public:
     MoveSelectionToNextFindMatchAction();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 MoveSelectionToPreviousFindMatchAction（:787，'editor.action.moveSelectionToPreviousFindMatch'）。
@@ -166,7 +165,7 @@ public:
     MoveSelectionToPreviousFindMatchAction();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 SelectHighlightsAction（:800，'editor.action.selectHighlights'）。
@@ -176,7 +175,7 @@ public:
     SelectHighlightsAction();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 CompatChangeAll（:824，'editor.action.changeAll'）。
@@ -186,7 +185,7 @@ public:
     CompatChangeAll();
 
 protected:
-    QVariant _run(scintillaeditor::ScintillaEditorWidget *editor) override;
+    QVariant _run(editor::ICodeEditor *editor) override;
 };
 
 // 对位 SelectionHighlighterState（:846）：高亮状态 + 缓存匹配（按版本复用）。
@@ -211,12 +210,12 @@ private:
 class SelectionHighlighter
 {
 public:
-    explicit SelectionHighlighter(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit SelectionHighlighter(editor::ICodeEditor *editor);
     void highlight(const QByteArray &searchText, bool wholeWord, bool matchCase); // :890 highlight
     void clear();                                                                 // :900 clear
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     std::optional<SelectionHighlighterState> m_state;
 };
 
@@ -231,7 +230,7 @@ class FocusNextCursor : public EditorAction
 {
 public:
     FocusNextCursor();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -240,7 +239,7 @@ class FocusPreviousCursor : public EditorAction
 {
 public:
     FocusPreviousCursor();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 

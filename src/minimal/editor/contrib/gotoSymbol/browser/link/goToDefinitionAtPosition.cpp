@@ -1,37 +1,40 @@
 #include "editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.h"
 
+#include "editor/browser/editorBrowser.h"
 #include "editor/browser/editorExtensions.h"
 #include "editor/contrib/gotoSymbol/browser/goToSymbol.h"
 #include "editor/contrib/gotoSymbol/browser/link/clickLinkGesture.h"
 
-#include "Scintilla.h"
-
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 namespace {
 
-// 定义悬停装饰 indicator 槽位（本仓 indicator 分配：8 = 定义悬停专用槽，登记）。
-constexpr int kDefinitionIndicator = 8;
-
-void clearIndicator(ScintillaEditorWidget *editor, int start, int end)
+// 对位基准定义命中装饰：className 语义装饰经 deltaDecorations 投递，承载层翻译成高亮。
+// byte 偏移区间 → 1 基 Range（对位 model.getPositionAt）。
+core::Range byteRangeToRange(editor::ICodeEditor *editor, int start, int end)
 {
-    editor->send(SCI_SETINDICATORCURRENT, kDefinitionIndicator);
-    editor->send(SCI_INDICATORCLEARRANGE, start, end - start);
+    const auto model = editor->getModel();
+    const core::Position from = model->getPositionAt(start);
+    const core::Position to = model->getPositionAt(end);
+    return core::Range(from.lineNumber, from.column, to.lineNumber, to.column);
 }
 
-void fillIndicator(ScintillaEditorWidget *editor, int start, int end)
+// 光标所在词的字节边界（对位 ITextModel.getWordAtPosition；承载层用 SCI 分词语义）。
+QPair<int, int> wordBytesAt(editor::ITextModel *model, int offset)
 {
-    editor->send(SCI_SETINDICATORCURRENT, kDefinitionIndicator);
-    editor->send(SCI_INDICSETSTYLE, kDefinitionIndicator, INDIC_PLAIN); // 对位基准下划线面
-    editor->send(SCI_INDICSETFORE, kDefinitionIndicator, 0x4444AA);
-    editor->send(SCI_INDICATORFILLRANGE, start, end - start);
+    const core::Position caret = model->getPositionAt(offset);
+    const auto word = model->getWordAtPosition(caret);
+    if (!word.has_value())
+        return {offset, offset};
+    return {model->getOffsetAt(core::Position(caret.lineNumber, word->startColumn)),
+            model->getOffsetAt(core::Position(caret.lineNumber, word->endColumn))};
 }
 
 } // namespace
 
-GotoDefinitionAtPositionEditorContribution::GotoDefinitionAtPositionEditorContribution(ScintillaEditorWidget *editor,
+GotoDefinitionAtPositionEditorContribution::GotoDefinitionAtPositionEditorContribution(editor::ICodeEditor *editor,
                                                                                        QObject *parent)
     : QObject(parent), m_editor(editor)
 {
@@ -61,8 +64,7 @@ GotoDefinitionAtPositionEditorContribution::GotoDefinitionAtPositionEditorContri
 
 GotoDefinitionAtPositionEditorContribution::~GotoDefinitionAtPositionEditorContribution() = default;
 
-GotoDefinitionAtPositionEditorContribution *
-GotoDefinitionAtPositionEditorContribution::get(ScintillaEditorWidget *editor)
+GotoDefinitionAtPositionEditorContribution *GotoDefinitionAtPositionEditorContribution::get(editor::ICodeEditor *editor)
 {
     // 对位 :89-93 static get：editor.getContribution<ID> 类型化包装（同 cursorUndo 先例）。
     return static_cast<GotoDefinitionAtPositionEditorContribution *>(editor->getContribution(QString::fromUtf8(ID)));
@@ -73,9 +75,9 @@ void GotoDefinitionAtPositionEditorContribution::startFindDefinitionFromMouse(in
     // 对位 :82-88 / :95-147 startFindDefinitionFromMouse：光标 → 行列 → findDefinition。
     if (!m_editor || !m_editor->hasModel())
         return;
-    const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
-    const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
-    findDefinition(line1, column1);
+    // 字节位经契约 getPositionAt 换 1 基行列（清零 SCI_LINEFROMPOSITION / SCI_GETCOLUMN）。
+    const core::Position hit = m_editor->getModel()->getPositionAt(position);
+    findDefinition(hit.lineNumber, hit.column);
 }
 
 void GotoDefinitionAtPositionEditorContribution::startFindDefinitionFromCursor(int line1, int column1)
@@ -88,9 +90,11 @@ bool GotoDefinitionAtPositionEditorContribution::findDefinition(int line1, int c
 {
     // 对位 :149-230 findDefinitionFromMouse：定义命中 → 词形装饰。
     // 词形记账漂移即先清理（基准 :160-166 同词记账面）。
-    const long pos = m_editor->positionFromLineColumn(line1 - 1, column1 - 1);
-    const long wordStart = m_editor->send(SCI_WORDSTARTPOSITION, pos, 1);
-    const long wordEnd = m_editor->send(SCI_WORDENDPOSITION, pos, 1);
+    // 1 基行列 → 字节位走契约 getOffsetAt，词边界经 getWordAtPosition（承载层 SCI 分词）。
+    const int pos = m_editor->getModel()->getOffsetAt(core::Position(line1, column1));
+    const QPair<int, int> wordBytes = wordBytesAt(m_editor->getModel(), pos);
+    const int wordStart = wordBytes.first;
+    const int wordEnd = wordBytes.second;
     if (wordStart == m_currentWordAtPositionStart && wordEnd == m_currentWordAtPositionEnd && m_hasDecorations)
         return true; // 同词已装饰
 
@@ -102,8 +106,11 @@ bool GotoDefinitionAtPositionEditorContribution::findDefinition(int line1, int c
     if (links.isEmpty())
         return false; // 对位 :172 无定义 → 不装饰
 
-    // 对位 :195-215 装饰面（基准 decorations collection → SCI indicator 承载）。
-    fillIndicator(m_editor, static_cast<int>(wordStart), static_cast<int>(wordEnd));
+    // 对位 :195-215 装饰面（基准 decorations collection → deltaDecorations + className）。
+    editor::IModelDeltaDecoration decoration;
+    decoration.range = byteRangeToRange(m_editor, static_cast<int>(wordStart), static_cast<int>(wordEnd));
+    decoration.options.className = QStringLiteral("definitionLink");
+    m_decorationIds = m_editor->deltaDecorations(m_decorationIds, {decoration});
     m_decoratedStart = static_cast<int>(wordStart);
     m_decoratedEnd = static_cast<int>(wordEnd);
     m_hasDecorations = true;
@@ -112,14 +119,12 @@ bool GotoDefinitionAtPositionEditorContribution::findDefinition(int line1, int c
 
 void GotoDefinitionAtPositionEditorContribution::removeLinkDecorations()
 {
-    // 对位 removeLinkDecorations（:230-240）。dispose 幂等（宿主已置空即静默返回）。
+    // 对位 removeLinkDecorations（:230-240）：deltaDecorations 撤回全部装饰（幂等）。
     if (!m_editor)
         return;
-    if (m_hasDecorations && m_decoratedStart >= 0 && m_decoratedEnd >= 0)
-        clearIndicator(m_editor, m_decoratedStart, m_decoratedEnd);
-    // 词形 indicator 一并清理（记账区间承载）。
-    if (m_currentWordAtPositionStart >= 0 && m_currentWordAtPositionEnd > m_currentWordAtPositionStart)
-        clearIndicator(m_editor, m_currentWordAtPositionStart, m_currentWordAtPositionEnd);
+    if (!m_decorationIds.isEmpty())
+        m_editor->deltaDecorations(m_decorationIds, {});
+    m_decorationIds.clear();
 
     m_hasDecorations = false;
     m_decoratedStart = -1;
@@ -129,11 +134,12 @@ void GotoDefinitionAtPositionEditorContribution::removeLinkDecorations()
 void GotoDefinitionAtPositionEditorContribution::gotoDefinition(int position, bool openToSide)
 {
     Q_UNUSED(openToSide); // 载体差异 2：openToSide 同语义（单编辑器）
-    if (!m_editor)
+    if (!m_editor || !m_editor->hasModel())
         return;
-    const int line1 = static_cast<int>(m_editor->send(SCI_LINEFROMPOSITION, position)) + 1;
-    const int column1 = static_cast<int>(m_editor->send(SCI_GETCOLUMN, position)) + 1;
-    const QList<LocationLink> links = getDefinitionsAtPosition(m_editor, line1, column1, /*recursive*/ false);
+    // 位置换算走契约 getPositionAt（清零 SCI_LINEFROMPOSITION / SCI_GETCOLUMN）。
+    const core::Position hit = m_editor->getModel()->getPositionAt(position);
+    const QList<LocationLink> links =
+        getDefinitionsAtPosition(m_editor, hit.lineNumber, hit.column, /*recursive*/ false);
     if (links.isEmpty())
         return;
     // 对位基准 openDefinitionAtPosition 面：单编辑器跳目标 range 起（同 goToCommands 口径）。
@@ -141,9 +147,9 @@ void GotoDefinitionAtPositionEditorContribution::gotoDefinition(int position, bo
     const core::IRange &target = link.hasTargetSelectionRange && link.targetSelectionRange.startLineNumber != 0
                                      ? link.targetSelectionRange
                                      : link.range;
-    const long targetPos = m_editor->positionFromLineColumn(target.startLineNumber - 1, target.startColumn - 1);
-    m_editor->send(SCI_GOTOPOS, targetPos);
-    m_editor->setFocus();
+    // 置位走契约 setPosition（清零 SCI_GOTOPOS），setFocus 保留。
+    m_editor->setPosition(core::Position(target.startLineNumber, target.startColumn));
+    m_editor->focus();
 }
 
 void GotoDefinitionAtPositionEditorContribution::dispose()
@@ -162,8 +168,8 @@ struct GotoDefinitionAtPositionRegistrar
     {
         registerEditorContribution(
             QStringLiteral("editor.contrib.gotodefinitionatposition"),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new GotoDefinitionAtPositionEditorContribution(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new GotoDefinitionAtPositionEditorContribution(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::BeforeFirstInteraction);
     }

@@ -10,9 +10,14 @@
 //   （:635-1237）。本仓将基准单一 folding.ts 的控制器与命令面具名契约统一收敛到本头，
 //   驱动实现分置 folding.cpp / foldingCommands.cpp（同名主干 .cpp）。
 //
+// 对位契约（一比一）：折叠区间树 FoldingModel / FoldingRegion（editorBrowser.h 的
+//   FoldingModel/FoldingRegion），命令经 getFoldingModel() 取模型后调用对位自由函数
+//   setCollapseStateLevelsUp/Down/Up/AtLevel/ForRest/ForMatchingLines/toggleCollapseState。
+//   承载层把 Scintilla 逐行 fold-level 翻译成 FoldingRegion 区间快照，contrib 不碰承载。
+//
 // 载体差异（登记）：
-//   1. 基准折叠区间树 FoldingModel 自管；本仓区间由 Lexilla/SciTE lexer 经 Scintilla
-//      内核持有，动作映射 SCI_FOLDLINE/SCI_FOLDCHILDREN/SCI_FOLDALL 三态消息。
+//   1. 区间数据源：基准由 provider 计算 FoldRange[]；本仓由 Lexilla/SciTE lexer 写入
+//      SCI_GETFOLDLEVEL 逐行层级，承载层据此构造区间（语义等价，源不同）。
 //   2. Promise<T>/Event<T> → 同步返回 / std::function 订阅回调。
 //   3. 多选区 → 单区间；kbOpts/menuOpts 呈现面不落 editor 层。
 
@@ -24,7 +29,6 @@
 #include "editor/common/editorCommon.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
@@ -110,15 +114,14 @@ class FoldingAction : public EditorAction
 public:
     using EditorAction::EditorAction;
 
-    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor,
-                              scintillaeditor::ScintillaEditorWidget *editor, const QVariantMap &args) override;
+    QVariant runEditorCommand(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
+                              const QVariantMap &args) override;
 
     // 对位 invoke（:547 abstract）：拿到编辑器与控制器后的动作主体。
-    virtual QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                            const QVariantMap &args) = 0;
+    virtual QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) = 0;
 
     // 对位 run（:600 空体）：族实体走 runEditorCommand→invoke，run 满足基类抽象。
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -129,8 +132,7 @@ class UnfoldAction : public FoldingAction
 {
 public:
     UnfoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // UnFoldRecursivelyAction（folding.ts:698，editor.unfoldRecursively）
@@ -138,8 +140,7 @@ class UnFoldRecursivelyAction : public FoldingAction
 {
 public:
     UnFoldRecursivelyAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldAction（folding.ts:718，editor.fold）
@@ -147,8 +148,7 @@ class FoldAction : public FoldingAction
 {
 public:
     FoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // ToggleFoldAction（folding.ts:789，editor.toggleFold）
@@ -156,8 +156,7 @@ class ToggleFoldAction : public FoldingAction
 {
 public:
     ToggleFoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldRecursivelyAction（folding.ts:811，editor.foldRecursively）
@@ -165,8 +164,7 @@ class FoldRecursivelyAction : public FoldingAction
 {
 public:
     FoldRecursivelyAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // ToggleFoldRecursivelyAction（folding.ts:833，editor.toggleFoldRecursively）
@@ -174,8 +172,7 @@ class ToggleFoldRecursivelyAction : public FoldingAction
 {
 public:
     ToggleFoldRecursivelyAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldAllBlockCommentsAction（folding.ts:855，editor.foldAllBlockComments）
@@ -183,8 +180,7 @@ class FoldAllBlockCommentsAction : public FoldingAction
 {
 public:
     FoldAllBlockCommentsAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldAllRegionsAction（folding.ts:887，editor.foldAllMarkerRegions）
@@ -192,8 +188,7 @@ class FoldAllRegionsAction : public FoldingAction
 {
 public:
     FoldAllRegionsAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // UnfoldAllRegionsAction（folding.ts:919，editor.unfoldAllMarkerRegions）
@@ -201,8 +196,7 @@ class UnfoldAllRegionsAction : public FoldingAction
 {
 public:
     UnfoldAllRegionsAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldAllExceptAction（folding.ts:951，editor.foldAllExcept）
@@ -210,8 +204,7 @@ class FoldAllExceptAction : public FoldingAction
 {
 public:
     FoldAllExceptAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // UnfoldAllExceptAction（folding.ts:973，editor.unfoldAllExcept）
@@ -219,8 +212,7 @@ class UnfoldAllExceptAction : public FoldingAction
 {
 public:
     UnfoldAllExceptAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldAllAction（folding.ts:994，editor.foldAll）
@@ -228,8 +220,7 @@ class FoldAllAction : public FoldingAction
 {
 public:
     FoldAllAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // UnfoldAllAction（folding.ts:1014，editor.unfoldAll）
@@ -237,8 +228,7 @@ class UnfoldAllAction : public FoldingAction
 {
 public:
     UnfoldAllAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldLevelAction（folding.ts:1034，editor.foldLevel{n}, n∈[1,7]）
@@ -246,8 +236,7 @@ class FoldLevelAction : public FoldingAction
 {
 public:
     explicit FoldLevelAction(int level);
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 
 private:
     int m_level;
@@ -258,8 +247,7 @@ class GotoParentFoldAction : public FoldingAction
 {
 public:
     GotoParentFoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // GotoPreviousFoldAction（folding.ts:1078，editor.gotoPreviousFold）
@@ -267,8 +255,7 @@ class GotoPreviousFoldAction : public FoldingAction
 {
 public:
     GotoPreviousFoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // GotoNextFoldAction（folding.ts:1108，editor.gotoNextFold）
@@ -276,8 +263,7 @@ class GotoNextFoldAction : public FoldingAction
 {
 public:
     GotoNextFoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // FoldRangeFromSelectionAction（folding.ts:1137，editor.createFoldingRangeFromSelection）
@@ -285,8 +271,7 @@ class FoldRangeFromSelectionAction : public FoldingAction
 {
 public:
     FoldRangeFromSelectionAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // RemoveFoldRangeFromSelectionAction（folding.ts:1188，editor.removeManualFoldingRanges）
@@ -294,8 +279,7 @@ class RemoveFoldRangeFromSelectionAction : public FoldingAction
 {
 public:
     RemoveFoldRangeFromSelectionAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // ToggleImportFoldAction（folding.ts:1213，editor.toggleImportFold）
@@ -303,8 +287,7 @@ class ToggleImportFoldAction : public FoldingAction
 {
 public:
     ToggleImportFoldAction();
-    QVariant invoke(scintillaeditor::ScintillaEditorWidget *editor, FoldingController *controller,
-                    const QVariantMap &args) override;
+    QVariant invoke(editor::ICodeEditor *editor, FoldingController *controller, const QVariantMap &args) override;
 };
 
 // 对位 FoldingController（folding.ts:68）：折叠控制器 / IEditorContribution。
@@ -316,9 +299,9 @@ public:
     // 对位 `public static readonly ID = 'editor.contrib.folding'`（folding.ts:70，逐字）。
     static constexpr const char *ID = "editor.contrib.folding";
     // 对位 `public static get(editor)`（folding.ts:72）：按 id 取贡献实例。
-    static FoldingController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static FoldingController *get(editor::ICodeEditor *editor);
 
-    explicit FoldingController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit FoldingController(editor::ICodeEditor *editor, QObject *parent = nullptr);
     void dispose() override;
 
     // 对位 onModelChanged（folding.ts:160，基准 private）：模型/文本变化后重建折叠状态。
@@ -337,12 +320,9 @@ public:
     void reveal(int line1);
 
     // 折叠 marker 槽位与符号（对位 foldingDecorations 的 glyph 定义）。
-    static const int *foldMarkers();
-    static const int *foldSymbols();
-    static int foldMarkerCount();
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -1,7 +1,6 @@
 #include "editor/contrib/suggest/browser/suggestModel.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <algorithm>
 
@@ -9,25 +8,42 @@
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
+
+namespace {
+
+// 光标所在词的字节边界（对位 ITextModel.getWordAtPosition；承载层用 SCI 分词语义）。
+QPair<int, int> wordBytesAt(editor::ITextModel *model, int offset)
+{
+    const core::Position caret = model->getPositionAt(offset);
+    const auto word = model->getWordAtPosition(caret);
+    if (!word.has_value())
+        return {offset, offset};
+    return {model->getOffsetAt(core::Position(caret.lineNumber, word->startColumn)),
+            model->getOffsetAt(core::Position(caret.lineNumber, word->endColumn))};
+}
+
+} // namespace
 
 // ---- suggestModel.ts:65 LineContext ----
 
-bool LineContext::shouldAutoTrigger(ScintillaEditorWidget *editor)
+bool LineContext::shouldAutoTrigger(editor::ICodeEditor *editor)
 {
     // 对位 :67-83：无模型 / 光标非词尾 / 纯数字词 → 不自动触发。
     if (!editor || !editor->hasModel())
         return false;
     const int line1 = editor->currentLine();
     const int column1 = editor->currentColumn();
-    const long pos = editor->positionFromLineColumn(line1, column1);
-    const long wordStart = editor->send(SCI_WORDSTARTPOSITION, pos, true);
-    const long wordEnd = editor->send(SCI_WORDENDPOSITION, pos, true);
+    const int pos = editor->positionFromLineColumn(line1, column1);
+    // 词边界经契约 getWordAtPosition（承载层 SCI 分词），字节换算走 getOffsetAt。
+    const QPair<int, int> wordBytes = wordBytesAt(editor->getModel(), pos);
+    const int wordStart = wordBytes.first;
+    const int wordEnd = wordBytes.second;
     if (wordEnd != pos) // 光标须在词尾（:76）
         return false;
     if (wordStart == wordEnd)
         return false;
-    const QByteArray word = scintillaEdit::rangeText(editor, static_cast<int>(wordStart), static_cast<int>(wordEnd));
+    const QByteArray word = editor->getModel()->getValue().toUtf8().mid(wordStart, (wordEnd) - (wordStart));
     bool numeric = !word.isEmpty();
     for (char c : word)
     {
@@ -40,24 +56,26 @@ bool LineContext::shouldAutoTrigger(ScintillaEditorWidget *editor)
     return !numeric; // :81 纯数字不触发
 }
 
-LineContext::LineContext(ScintillaEditorWidget *editor, const core::Position &position,
+LineContext::LineContext(editor::ICodeEditor *editor, const core::Position &position,
                          const SuggestTriggerOptions &triggerOptions)
     : m_lineNumber(position.lineNumber), m_column(position.column), m_triggerOptions(triggerOptions)
 {
     // 对位 :91-96：leadingLineContent = 行文本 [0, column-1)；leadingWord = 光标前词。
     if (editor && editor->hasModel())
     {
-        const long lineStart = editor->send(SCI_POSITIONFROMLINE, m_lineNumber);
-        const long caret = editor->positionFromLineColumn(m_lineNumber, m_column);
+        // 行首字节位经契约 getOffsetAt(Position(1 基行,1)) 取得（清零 SCI_POSITIONFROMLINE）。
+        const int lineStart = editor->getModel()->getOffsetAt(core::Position(m_lineNumber, 1));
+        const int caret = editor->positionFromLineColumn(m_lineNumber, m_column);
         m_leadingLineContent =
-            QString::fromUtf8(scintillaEdit::rangeText(editor, static_cast<int>(lineStart), static_cast<int>(caret)));
-        const long wordStart = editor->send(SCI_WORDSTARTPOSITION, caret, true);
+            QString::fromUtf8(editor->getModel()->getValue().toUtf8().mid(lineStart, (caret) - (lineStart)));
+        // 词边界经契约 getWordAtPosition（承载层 SCI 分词），字节换算走 getOffsetAt。
+        const int wordStart = wordBytesAt(editor->getModel(), caret).first;
         m_leadingWord =
-            QString::fromUtf8(scintillaEdit::rangeText(editor, static_cast<int>(wordStart), static_cast<int>(caret)));
+            QString::fromUtf8(editor->getModel()->getValue().toUtf8().mid(wordStart, (caret) - (wordStart)));
     }
 }
 
-SuggestModel::SuggestModel(ScintillaEditorWidget *editor) : m_editor(editor) {}
+SuggestModel::SuggestModel(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
 {
@@ -74,17 +92,14 @@ bool SuggestModel::trigger(bool auto_, const CompletionOptions &options)
         return false;
     }
     // word 前缀（completionModel.set 的 leadingLineContent 面——光标词形）。
-    const long pos = m_editor->positionFromLineColumn(line1, column1);
-    const long wordStart = m_editor->send(SCI_WORDSTARTPOSITION, pos, true);
+    const int pos = m_editor->positionFromLineColumn(line1, column1);
+    // 词边界经契约 getWordAtPosition（承载层 SCI 分词），字节换算走 getOffsetAt。
+    const int wordStart = wordBytesAt(m_editor->getModel(), pos).first;
     QString prefix;
     if (wordStart < pos)
     {
-        m_editor->send(SCI_SETTARGETRANGE, wordStart, pos);
-        const sptr_t len = m_editor->send(SCI_GETTARGETTEXT);
-        QByteArray text(static_cast<int>(len) + 1, '\0');
-        m_editor->send(SCI_GETTARGETTEXT, 0, reinterpret_cast<sptr_t>(text.data()));
-        text.truncate(static_cast<int>(len));
-        prefix = QString::fromUtf8(text);
+        // 区间文本经 rangeText 助手（清零 SCI_SETTARGETRANGE / SCI_GETTARGETTEXT×2）。
+        prefix = QString::fromUtf8(m_editor->getModel()->getValue().toUtf8().mid(wordStart, (pos) - (wordStart)));
     }
     CompletionModel model;
     model.set(items.items, prefix, options.snippetSortOrder);

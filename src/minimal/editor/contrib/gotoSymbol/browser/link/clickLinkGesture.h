@@ -25,9 +25,9 @@
 
 #include <functional>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 :70 ClickLinkOptions。
 struct ClickLinkOptions
@@ -83,7 +83,7 @@ class ClickLinkGesture : public QObject
 {
     Q_OBJECT
 public:
-    explicit ClickLinkGesture(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit ClickLinkGesture(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~ClickLinkGesture() override;
 
     // 对位 :135 _opts（配置面，载体差异 2：默认固定）。
@@ -102,7 +102,7 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     ClickLinkOptions m_opts;
     bool m_lastMouseMoveHadTrigger = false; // 对位 _lastMouseMoveEvent 记账（触发态漂移检测）
 };

@@ -22,8 +22,8 @@ namespace nextpilot::plotscope::editor {
 
 // moveCaretCommand.ts 承载（载体差异 2）：选区字符搬移（须单行非空选区）。
 // 返回是否发生了搬移；成功后选区按 computeCursorState（:46-54）整体偏移 ±1 列。
-bool moveCaretLeft(scintillaeditor::ScintillaEditorWidget *editor);
-bool moveCaretRight(scintillaeditor::ScintillaEditorWidget *editor);
+bool moveCaretLeft(editor::ICodeEditor *editor);
+bool moveCaretRight(editor::ICodeEditor *editor);
 
 // 对位 caretOperations.ts:13 MoveCaretAction extends EditorAction（左右搬移共享基类）。
 // 基准构造 (left: boolean, opts: IActionOptions)：left 决定搬移方向，run 转调
@@ -32,7 +32,7 @@ class MoveCaretAction : public EditorAction
 {
 public:
     MoveCaretAction(bool left, const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:

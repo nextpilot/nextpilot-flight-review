@@ -18,6 +18,7 @@
 //      updateUi 会漏发/迟发；宿主在 setSelection 与 updateUi 两路都发，记账按「当前态
 //      与上次记录态是否相等」幂等去重，重复通知不重复入栈。
 
+#include "base/common/lifecycle.h"
 #include <QObject>
 
 #include "editor/browser/editorExtensions.h"
@@ -50,9 +51,9 @@ class CursorUndoRedoController final : public QObject, public IEditorContributio
 {
 public:
     static constexpr const char *ID = "editor.contrib.cursorUndoRedo";                    // 对位 :49
-    static CursorUndoRedoController *get(scintillaeditor::ScintillaEditorWidget *editor); // 对位 :50
+    static CursorUndoRedoController *get(editor::ICodeEditor *editor);                    // 对位 :50
 
-    explicit CursorUndoRedoController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit CursorUndoRedoController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     void dispose() override;
     void onDidChangeCursorSelection(); // 对位 :77 记账入口
@@ -66,7 +67,8 @@ public:
 private:
     void applyState(const StackElement &state); // 对位 :117
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables; // 订阅契约事件的生命周期
     QList<StackElement> m_undoStack;
     QList<StackElement> m_redoStack;
     bool m_isCursorUndoRedo = false; // 对位 :55
@@ -79,7 +81,7 @@ class CursorUndo : public EditorAction
 {
 public:
     CursorUndo();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -88,7 +90,7 @@ class CursorRedo : public EditorAction
 {
 public:
     CursorRedo();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 

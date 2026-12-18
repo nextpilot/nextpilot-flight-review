@@ -1,27 +1,19 @@
 #include "editor/contrib/anchorSelect/browser/anchorSelect.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
-
-// 载体差异 6：锚点可视标记 indicator 槽 11（槽位分配表：8 定义悬停 / 9 链接悬停 /
-// 10 括号匹配 / 11 选区锚点）。
-constexpr int kAnchorIndicator = 11;
+using editor::ICodeEditor;
 
 // ---- SelectionAnchorController 实现（对位 anchorSelect.ts:26-98，公开命名空间）----
 
-SelectionAnchorController::SelectionAnchorController(ScintillaEditorWidget *editor, QObject *parent)
+SelectionAnchorController::SelectionAnchorController(editor::ICodeEditor *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
-    // 载体差异 6：selection-anchor 类样式 → INDIC_FULLBOX 灰框（INDICSFORE 基准无对应色）。
-    m_editor->send(SCI_INDICSETSTYLE, kAnchorIndicator, INDIC_FULLBOX);
-    m_editor->send(SCI_INDICSETFORE, kAnchorIndicator, 0x808080);
 }
 
-SelectionAnchorController *SelectionAnchorController::get(ScintillaEditorWidget *editor)
+SelectionAnchorController *SelectionAnchorController::get(editor::ICodeEditor *editor)
 {
     // 对位 :30 editor.getContribution<ID> 的类型化包装。
     return static_cast<SelectionAnchorController *>(editor->getContribution(ID));
@@ -35,32 +27,39 @@ void SelectionAnchorController::dispose()
 
 void SelectionAnchorController::setSelectionAnchor()
 {
-    if (!m_editor)
+    if (!m_editor || !m_editor->hasModel())
         return; // 对位 :45 hasModel 早退
-    // 对位 :48-53：先清旧装饰再在新光标位加 decoration；载体差异 1 → 字节位存储 +
-    // indicator 槽 11 标记。
-    const int pos = static_cast<int>(m_editor->send(SCI_GETCURRENTPOS));
-    m_editor->send(SCI_SETINDICATORCURRENT, kAnchorIndicator);
-    m_editor->send(SCI_INDICATORCLEARRANGE, 0, m_editor->send(SCI_GETLENGTH));
+    // 对位 :48-53：先清旧装饰再在新光标位加 decoration（deltaDecorations + className）。
+    const int pos = m_editor->getModel()->getOffsetAt(m_editor->getSelection().getPosition());
     m_anchorOffset = pos;
-    m_editor->send(SCI_INDICATORFILLRANGE, m_anchorOffset, 1);
+    const core::Position anchorPos = m_editor->getModel()->getPositionAt(pos);
+    editor::IModelDeltaDecoration decoration;
+    decoration.range = core::Range(anchorPos.lineNumber, anchorPos.column, anchorPos.lineNumber, anchorPos.column);
+    decoration.options.className = QStringLiteral("selectionAnchor");
+    m_anchorDecorationIds = m_editor->deltaDecorations(m_anchorDecorationIds, {decoration});
     // 载体差异 4：alert 播报不承载；载体差异 2：context key → isAnchorSet()。
 }
 
 void SelectionAnchorController::goToSelectionAnchor()
 {
-    if (!m_editor || m_anchorOffset < 0) // 对位 :66-67 decorationId 判空
+    if (!m_editor || !m_editor->hasModel() || m_anchorOffset < 0) // 对位 :66-67 decorationId 判空
         return;
-    m_editor->send(SCI_GOTOPOS, m_anchorOffset); // 对位 :70 setPosition(anchor 起点位置)
+    // 对位 :70 setPosition(anchor 起点位置)：置位走契约（清零 SCI_GOTOPOS）。
+    m_editor->setPosition(m_editor->getModel()->getPositionAt(m_anchorOffset));
 }
 
 void SelectionAnchorController::selectFromAnchorToCursor()
 {
-    if (!m_editor || m_anchorOffset < 0) // 对位 :75-77
+    if (!m_editor || !m_editor->hasModel() || m_anchorOffset < 0) // 对位 :75-77
         return;
-    const int caret = static_cast<int>(m_editor->send(SCI_GETCURRENTPOS));
+    // 光标字节位经契约 getOffsetAt 取得，置位走 setSelection
+    // （清零 SCI_GETCURRENTPOS / SCI_SETSEL）。
+    const int caret = m_editor->getModel()->getOffsetAt(m_editor->getSelection().getPosition());
     // 对位 :80-82：Selection.fromPositions(anchor 起点位置, position)。
-    m_editor->send(SCI_SETSEL, m_anchorOffset, caret);
+    const core::Position anchorPos = m_editor->getModel()->getPositionAt(m_anchorOffset);
+    const core::Position caretPos = m_editor->getModel()->getPositionAt(caret);
+    m_editor->setSelection(core::Selection::liftSelection(
+        core::Selection(anchorPos.lineNumber, anchorPos.column, caretPos.lineNumber, caretPos.column)));
     cancelSelectionAnchor(); // 对位 :83
 }
 
@@ -68,11 +67,9 @@ void SelectionAnchorController::cancelSelectionAnchor()
 {
     if (m_anchorOffset < 0) // 对位 :86 decorationId 判空
         return;
-    if (m_editor)
-    {
-        m_editor->send(SCI_SETINDICATORCURRENT, kAnchorIndicator);
-        m_editor->send(SCI_INDICATORCLEARRANGE, m_anchorOffset, 1); // 对位 :89 removeDecoration
-    }
+    if (m_editor && !m_anchorDecorationIds.isEmpty())
+        m_editor->deltaDecorations(m_anchorDecorationIds, {}); // 对位 :89 removeDecoration
+    m_anchorDecorationIds.clear();
     m_anchorOffset = -1;
 }
 
@@ -85,7 +82,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.setSelectionAnchor"), QStringLiteral("Set Selection Anchor")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (SelectionAnchorController *c = SelectionAnchorController::get(editor))
             c->setSelectionAnchor(); // 对位 :110
@@ -100,7 +97,7 @@ public:
         : EditorAction({QStringLiteral("editor.action.goToSelectionAnchor"), QStringLiteral("Go to Selection Anchor")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (SelectionAnchorController *c = SelectionAnchorController::get(editor))
             c->goToSelectionAnchor(); // 对位 :121（precondition SelectionAnchorSet → run 内判空）
@@ -116,7 +113,7 @@ public:
                         QStringLiteral("Select from Anchor to Cursor")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (SelectionAnchorController *c = SelectionAnchorController::get(editor))
             c->selectFromAnchorToCursor(); // 对位 :135
@@ -132,7 +129,7 @@ public:
               {QStringLiteral("editor.action.cancelSelectionAnchor"), QStringLiteral("Cancel Selection Anchor")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
         if (SelectionAnchorController *c = SelectionAnchorController::get(editor))
             c->cancelSelectionAnchor(); // 对位 :147
@@ -148,8 +145,8 @@ public:
         // 对位 :215 registerEditorContribution(..., Lazy)。
         registerEditorContribution(
             QString::fromUtf8(SelectionAnchorController::ID),
-            [](ScintillaEditorWidget *editor) -> IEditorContribution * {
-                return new SelectionAnchorController(editor, editor);
+            [](editor::ICodeEditor *editor) -> IEditorContribution * {
+                return new SelectionAnchorController(editor, editor->getDomNode());
             },
             EditorContributionInstantiation::Lazy);
         static SetSelectionAnchor set;

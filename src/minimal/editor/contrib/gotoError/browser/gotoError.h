@@ -29,15 +29,15 @@ class MarkerController
 {
 public:
     static constexpr const char *ID = "editor.contrib.markerController";
-    static MarkerController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static MarkerController *get(editor::ICodeEditor *editor);
 
-    explicit MarkerController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit MarkerController(editor::ICodeEditor *editor);
 
     // 对位 :navigate：下一/上一条 marker，multiFile 变体本仓单文档同语义（差异 2）。
     void navigate(bool next, bool multiFile);
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
 };
 
 // 对位 markerNavigationService.ts :26 MarkerNavigationService：marker 有序导航。
@@ -63,7 +63,7 @@ class MarkerNavigationAction : public EditorAction
 {
 public:
     MarkerNavigationAction(bool next, bool multiFile, const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:

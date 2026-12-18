@@ -24,12 +24,12 @@
 #include <QList>
 #include <QString>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/contrib/rename/browser/renameWidget.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 rename.ts :43 RenameSkeleton：按 model ordered 的 rename provider 集 + 当前 position。
 // 载体差异：基准 ctor 吃 LanguageFeatureRegistry，本仓直接持有 registry.ordered 结果快照
@@ -58,10 +58,10 @@ class RenameController final : public QObject, public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.renameController"; // 对位 :150
 
-    explicit RenameController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit RenameController(editor::ICodeEditor *editor);
 
     void dispose() override;
-    static RenameController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static RenameController *get(editor::ICodeEditor *editor);
 
     // 对位 :170 run：prepareRename 校验 → 进入改名态（renameWidget 呈现，差异 1 清理）。
     bool run();
@@ -78,7 +78,7 @@ public:
     const core::IRange &prepareRange() const { return m_prepareRange; }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_renaming = false;
     core::IRange m_prepareRange;
     int m_positionLine1 = 0;

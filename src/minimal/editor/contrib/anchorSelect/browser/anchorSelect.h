@@ -21,9 +21,9 @@
 //   6. 锚点可视标记 → indicator 槽 11（INDIC_FULLBOX，登记差异：基准为 css className 装饰）。
 
 #include <QObject>
+#include <QStringList>
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
@@ -31,10 +31,10 @@ namespace nextpilot::plotscope::editor {
 class SelectionAnchorController final : public QObject, public IEditorContribution
 {
 public:
-    static constexpr const char *ID = "editor.contrib.selectionAnchorController";          // 对位 :28
-    static SelectionAnchorController *get(scintillaeditor::ScintillaEditorWidget *editor); // 对位 :30
+    static constexpr const char *ID = "editor.contrib.selectionAnchorController"; // 对位 :28
+    static SelectionAnchorController *get(editor::ICodeEditor *editor);           // 对位 :30
 
-    explicit SelectionAnchorController(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit SelectionAnchorController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     void dispose() override;
 
@@ -45,8 +45,9 @@ public:
     bool isAnchorSet() const { return m_anchorOffset >= 0; } // 载体差异 2：SelectionAnchorSet 承载
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
-    int m_anchorOffset = -1; // 载体差异 1：decoration id → 锚点字节位（-1 = 未设置）
+    editor::ICodeEditor *m_editor = nullptr;
+    int m_anchorOffset = -1;           // 锚点字节位（-1 = 未设置），供 goTo/select 定位
+    QStringList m_anchorDecorationIds; // deltaDecorations 句柄（className selectionAnchor）
 };
 
 } // namespace nextpilot::plotscope::editor

@@ -16,6 +16,7 @@
 #include "editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 :28 IGotoSymbolQuickPickItem：符号、容器路径与定位区间。
 // 基准项自带 location，由 picker 的 selectedItems 取回；本仓项非泛型，跳转行为挂在项自身的

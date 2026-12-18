@@ -1,19 +1,18 @@
 #include "editor/contrib/gotoError/browser/gotoError.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/browser/editorBrowser.h"
 
 #include <QHash>
 
 namespace nextpilot::plotscope::editor {
 
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // ---- gotoError.ts:28 MarkerController ----
 
-MarkerController *MarkerController::get(ScintillaEditorWidget *editor)
+MarkerController *MarkerController::get(editor::ICodeEditor *editor)
 {
-    static QHash<ScintillaEditorWidget *, MarkerController *> registry;
+    static QHash<editor::ICodeEditor *, MarkerController *> registry;
     if (!editor)
         return nullptr;
     auto it = registry.find(editor);
@@ -24,7 +23,7 @@ MarkerController *MarkerController::get(ScintillaEditorWidget *editor)
     return controller;
 }
 
-MarkerController::MarkerController(ScintillaEditorWidget *editor) : m_editor(editor) {}
+MarkerController::MarkerController(editor::ICodeEditor *editor) : m_editor(editor) {}
 
 void MarkerController::navigate(bool next, bool multiFile)
 {
@@ -44,7 +43,7 @@ MarkerNavigationAction::MarkerNavigationAction(bool next, bool multiFile, const 
 {
 }
 
-QVariant MarkerNavigationAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
+QVariant MarkerNavigationAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor,
                                      const QVariantMap &)
 {
     if (editor && editor->hasModel())
@@ -81,7 +80,7 @@ PrevMarkerInFilesAction::PrevMarkerInFilesAction()
 }
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 // 对位 MarkerSeverity 权重（gotoErrorWidget.ts :100-120 附近 severityWeight）：
 // Error 5 > Warning 4 > Info 2 > Hint 1（platform/markers 同值域）。

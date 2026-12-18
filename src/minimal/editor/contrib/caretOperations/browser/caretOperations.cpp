@@ -1,88 +1,86 @@
 #include "editor/contrib/caretOperations/browser/caretOperations.h"
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditUtil.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "Scintilla.h"
+#include "editor/common/core/editOperation.h"
 
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
 } // namespace
 
 // ---- moveCaretCommand.ts 承载 ----
 
-// 对位 MoveCaretCommand.getEditOperations（moveCaretCommand.ts:17-45）：单行非空选区，
-// left 时选区前一个字符搬到选区之后，right 时选区后一个字符搬到选区之前；
-// computeCursorState（:46-54）选区整体 ±1 列。边界：left 时 startColumn==1 无操作（:26），
-// right 时 endColumn==行末 无操作（:28）。
-static bool moveCaret(ScintillaEditorWidget *editor, bool left)
+// 严格对位 MoveCaretCommand.getEditOperations（moveCaretCommand.ts:17-45）：
+// 单行非空选区，left 时选区前一个字符搬到选区之后，right 时选区后一个字符搬到选区之前。
+// 两段编辑对位 builder.addEditOperation：删邻位字符 + 在选区另一端插入；合并为一次
+// replace 是载体等价（Scintilla target 单区间替换，头注载体差异 2 已登记）。
+// computeCursorState（:46-54）选区整体 ±1 列，经 executeEdits 第三参 endCursorState 承载。
+// 全部走 ICodeEditor/ITextModel 契约，本贡献不再直连任何底层消息。
+static bool moveCaret(editor::ICodeEditor *editor, bool left)
 {
-    const int selStart = static_cast<int>(editor->send(SCI_GETSELECTIONSTART));
-    const int selEnd = static_cast<int>(editor->send(SCI_GETSELECTIONEND));
-    if (selStart == selEnd) // 基准 :21 isEmpty 早退
+    auto *model = editor->getModel();
+    if (!model)
         return false;
-    const int line0 = static_cast<int>(editor->send(SCI_LINEFROMPOSITION, selStart));
-    if (line0 != static_cast<int>(editor->send(SCI_LINEFROMPOSITION, selEnd))) // 基准 :20 跨行早退
+    const core::Selection sel = editor->getSelection();
+    if (sel.startLineNumber != sel.endLineNumber || sel.isEmpty()) // 基准 :20-21 早退
         return false;
-    const int lineStart = static_cast<int>(editor->send(SCI_POSITIONFROMLINE, line0));
-    const int lineEnd = static_cast<int>(editor->send(SCI_GETLINEENDPOSITION, line0));
-    const QByteArray selText = scintillaEdit::rangeText(editor, selStart, selEnd);
+    const int line = sel.startLineNumber;
+    const int sc = sel.startColumn;
+    const int ec = sel.endColumn;
+    if (left && sc == 1) // 基准 :26
+        return false;
+    if (!left && ec == model->getLineMaxColumn(line)) // 基准 :28
+        return false;
 
-    editor->send(SCI_BEGINUNDOACTION);
-    int newSelStart = selStart;
-    int newSelEnd = selEnd;
+    core::ISingleEditOperation op;
+    core::Selection newSel;
     if (left)
     {
-        if (selStart == lineStart) // 基准 :26
-        {
-            editor->send(SCI_ENDUNDOACTION);
-            return false;
-        }
-        const QByteArray charBefore = scintillaEdit::rangeText(editor, selStart - 1, selStart);
-        // 基准 :29-33：删 [start-1,start)、在选区末插入该字符 → 合并为一次替换
-        // [start-1, end) → selText + charBefore。
-        editor->send(SCI_SETTARGETRANGE, selStart - 1, selEnd);
-        const QByteArray merged = selText + charBefore;
-        editor->send(SCI_REPLACETARGET, merged.size(), reinterpret_cast<sptr_t>(merged.constData()));
-        newSelStart -= 1; // computeCursorState（:48-49）
-        newSelEnd -= 1;
+        // 基准 :29-32：rangeBefore=[sc-1,sc)，charBefore=getValueInRange(rangeBefore)，
+        // 删 rangeBefore + 在 [ec,ec) 插入 charBefore。
+        const core::Range before(line, sc - 1, line, sc);
+        const QString charBefore = model->getValueInRange(before);
+        const QString selText = model->getValueInRange(core::Range(line, sc, line, ec));
+        // 载体等价：删 [sc-1,sc) + 插 [ec,ec)charBefore → replace [sc-1,ec) = selText+charBefore。
+        op = core::EditOperation::replace(core::Range(line, sc - 1, line, ec), selText + charBefore);
+        newSel = core::Selection(line, sc - 1, line, ec - 1); // computeCursorState :48-49
     }
     else
     {
-        if (selEnd == lineEnd) // 基准 :28
-        {
-            editor->send(SCI_ENDUNDOACTION);
-            return false;
-        }
-        const QByteArray charAfter = scintillaEdit::rangeText(editor, selEnd, selEnd + 1);
-        // 基准 :34-38：删 [end,end+1)、在选区首插入该字符 → [start, end+1) → charAfter + selText。
-        editor->send(SCI_SETTARGETRANGE, selStart, selEnd + 1);
-        const QByteArray merged = charAfter + selText;
-        editor->send(SCI_REPLACETARGET, merged.size(), reinterpret_cast<sptr_t>(merged.constData()));
-        newSelStart += 1; // computeCursorState（:51-52）
-        newSelEnd += 1;
+        // 基准 :34-37：rangeAfter=[ec,ec+1)，charAfter=getValueInRange(rangeAfter)，
+        // 删 rangeAfter + 在 [sc,sc) 插入 charAfter。
+        const core::Range after(line, ec, line, ec + 1);
+        const QString charAfter = model->getValueInRange(after);
+        const QString selText = model->getValueInRange(core::Range(line, sc, line, ec));
+        // 载体等价：删 [ec,ec+1) + 插 [sc,sc)charAfter → replace [sc,ec+1) = charAfter+selText。
+        op = core::EditOperation::replace(core::Range(line, sc, line, ec + 1), charAfter + selText);
+        newSel = core::Selection(line, sc + 1, line, ec + 1); // computeCursorState :51-52
     }
-    editor->send(SCI_ENDUNDOACTION);
-    editor->send(SCI_SETSEL, newSelStart, newSelEnd);
+
+    // 对位基准 run :42-44 pushUndoStop/executeCommands/pushUndoStop：executeEdits
+    // 内部自含撤销点（widget :1266），第三参 endCursorState 承载 computeCursorState。
+    editor->pushUndoStop();
+    editor->executeEdits(QStringLiteral("moveCaret"), {op}, QList<core::Selection>{newSel});
+    editor->pushUndoStop();
     return true;
 }
 
-bool moveCaretLeft(ScintillaEditorWidget *editor) { return moveCaret(editor, true); }
+bool moveCaretLeft(editor::ICodeEditor *editor) { return moveCaret(editor, true); }
 
-bool moveCaretRight(ScintillaEditorWidget *editor) { return moveCaret(editor, false); }
+bool moveCaretRight(editor::ICodeEditor *editor) { return moveCaret(editor, false); }
 
 // ---- caretOperations.ts（MoveCaretAction :13 + 左右两子类 :46/:55）----
 
 MoveCaretAction::MoveCaretAction(bool left, const IActionOptions &opts) : EditorAction(opts), m_left(left) {}
 
-QVariant MoveCaretAction::run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor,
-                              const QVariantMap &)
+QVariant MoveCaretAction::run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &)
 {
+    if (!editor->hasModel()) // 基准 :38-40
+        return QVariant();
     if (m_left)
-        moveCaretLeft(editor); // 基准 :57 pushUndoStop/executeCommands → undo 组在函数内承载
+        moveCaretLeft(editor);
     else
         moveCaretRight(editor);
     return QVariant();
@@ -104,8 +102,10 @@ namespace {
 
 // ---- transpose.ts 承载（TransposeLettersAction）----
 
-// 对位 transpose.ts:20-78（TransposeLettersAction.run）：光标处换位前两个字符。
-// 载体差异 1：字符邻位经 SCI_POSITIONBEFORE/AFTER（UTF-8 字素步进）。
+// 严格对位 transpose.ts:42-78（TransposeLettersAction.run）：折叠光标处换位前两个字符。
+// 邻位对位基准 MoveOperations.leftPosition/rightPosition（:66/:67/:71）；载体差异 1：
+// 经 ScintillaEditUtil.positionBefore/After（UTF-8 字素步进）承载，编辑走 ReplaceCommand
+// 等价的 EditOperation::replace + executeEdits，光标终态经 endCursorState 承载。
 class TransposeLettersAction final : public EditorAction
 {
 public:
@@ -113,34 +113,51 @@ public:
         : EditorAction({QStringLiteral("editor.action.transposeLetters"), QStringLiteral("Transpose Letters")})
     {
     }
-    QVariant run(const instantiation::ServicesAccessor &, ScintillaEditorWidget *editor, const QVariantMap &) override
+    QVariant run(const instantiation::ServicesAccessor &, editor::ICodeEditor *editor, const QVariantMap &) override
     {
-        // 对位 :48-49：选区非空跳过（仅折叠光标参与换位）。
-        if (editor->send(SCI_GETSELECTIONSTART) != editor->send(SCI_GETSELECTIONEND))
+        auto *model = editor->getModel();
+        if (!model) // 基准 :42-44 hasModel
             return QVariant();
-        const int caret = static_cast<int>(editor->send(SCI_GETCURRENTPOS));
-        const int line1 = static_cast<int>(editor->send(SCI_LINEFROMPOSITION, caret)) + 1;
-        const int lastColumn = scintillaEdit::lineEndPos(editor, line1) - scintillaEdit::lineStartPos(editor, line1);
-        const int column = caret - scintillaEdit::lineStartPos(editor, line1);
-        // 基准 :54-57：文件首行且列 1（或列 2 且行长 2）无操作。
-        if (line1 == 1 && (column == 0 || (column == 1 && lastColumn == 1)))
+        // 对位 :48-49：选区非空跳过（仅折叠光标参与换位）。
+        const core::Selection sel = editor->getSelection();
+        if (!sel.isEmpty())
             return QVariant();
 
-        // 基准 :63-65：行末时 endPosition 即光标，否则右移一位；
-        // middle = 左邻(end)，begin = 左邻(middle)。
-        int endPos = caret;
-        if (caret != scintillaEdit::lineEndPos(editor, line1))
-            endPos = static_cast<int>(editor->send(SCI_POSITIONAFTER, caret));
-        const int middlePos = static_cast<int>(editor->send(SCI_POSITIONBEFORE, endPos));
-        const int beginPos = static_cast<int>(editor->send(SCI_POSITIONBEFORE, middlePos));
-        if (beginPos < 0 || beginPos >= middlePos || middlePos >= endPos)
+        const core::Position caret = sel.getPosition();
+        const int line = caret.lineNumber;                    // 基准 :51 lineNumber
+        const int column = caret.column;                      // 基准 :52 column
+        const int lastColumn = model->getLineMaxColumn(line); // 基准 :54
+        // 基准 :55-57：文件首行且列 1（或列 2 且行长 2）无操作。
+        if (line == 1 && (column == 1 || (column == 2 && lastColumn == 2)))
             return QVariant();
-        const QByteArray leftChar = scintillaEdit::rangeText(editor, beginPos, middlePos);
-        const QByteArray rightChar = scintillaEdit::rangeText(editor, middlePos, endPos);
-        // 基准 :71-73：ReplaceCommand([begin,end) → rightChar + leftChar)，光标落替换区末
+
+        // 基准 :63-65：行末时 endPosition 即光标，否则右移一位（MoveOperations.rightPosition）；
+        // middle = 左邻(end)，begin = 左邻(middle)（:66/:67）。字节坐标经模型 getOffsetAt/At 换算。
+        const int caretOff = model->getOffsetAt(caret);
+        int endOff = caretOff;
+        const int lineEndOff = model->getOffsetAt(core::Position(line, lastColumn));
+        if (caretOff != lineEndOff)
+            endOff = editor->positionAfter(caretOff);
+        const int middleOff = editor->positionBefore(endOff);
+        const int beginOff = editor->positionBefore(middleOff);
+        if (beginOff < 0 || beginOff >= middleOff || middleOff >= endOff)
+            return QVariant();
+
+        // 基准 :69-70：leftChar=[begin,middle)、rightChar=[middle,end)，行列区间经
+        // getPositionAt 换成 Range，读文本走 ITextModel.getValueInRange。
+        const core::Position beginPos = model->getPositionAt(beginOff);
+        const core::Position middlePos = model->getPositionAt(middleOff);
+        const core::Position endPos = model->getPositionAt(endOff);
+        const QString leftChar = model->getValueInRange(core::Range::fromPositions(beginPos, middlePos));
+        const QString rightChar = model->getValueInRange(core::Range::fromPositions(middlePos, endPos));
+        // 基准 :72-73：ReplaceCommand([begin,end) → rightChar+leftChar)，光标落 endPosition
         // （ReplaceCommand 保 endPosition 语义——换位后光标移过交换对）。
-        scintillaEdit::replaceRange(editor, beginPos, endPos, rightChar + leftChar);
-        editor->send(SCI_SETSEL, endPos, endPos);
+        const auto op =
+            core::EditOperation::replace(core::Range::fromPositions(beginPos, endPos), rightChar + leftChar);
+        editor->pushUndoStop(); // 基准 :76
+        editor->executeEdits(QStringLiteral("transposeLetters"), {op},
+                             QList<core::Selection>{core::Selection::collapsed(endPos.lineNumber, endPos.column)});
+        editor->pushUndoStop(); // 基准 :78
         return QVariant();
     }
 };

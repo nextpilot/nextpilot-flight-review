@@ -54,6 +54,7 @@
 //      indicator/样式等非内容改动发出，故按 InsertText/DeleteText 位过滤，避免自身
 //      写 indicator 触发"停高亮"把结果清掉（载体行为差异，登记）。
 
+#include "base/common/lifecycle.h"
 #include <QByteArray>
 #include <QList>
 #include <QObject>
@@ -62,7 +63,6 @@
 #include <QTimer>
 
 #include "editor/browser/editorExtensions.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/core/range.h"
 #include "editor/common/core/selection.h"
 
@@ -72,7 +72,7 @@ namespace nextpilot::plotscope::editor {
 class WordHighlighter final : public QObject
 {
 public:
-    explicit WordHighlighter(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit WordHighlighter(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     bool hasDecorations() const { return !m_highlights.isEmpty(); } // 对位 :395
     void restore(int delayMs);                                      // 对位 :399 restore(delay)
@@ -99,12 +99,13 @@ private:
     void renderDecorations(); // 对位 :815
     void clearDecorations();  // 对位 _stopSingular / _removeAllDecorations
 
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables;                           // 订阅契约事件的生命周期
     QString m_occurrencesHighlight = QStringLiteral("singleFile"); // 对位默认 'singleFile'
     QTimer m_runTimer;                                             // 对位 runDelayer(50)（:265）
     QList<core::Range> m_highlights;                               // 对位 decorations.getRanges()
     QString m_word;                                                // 对位 _getWord() 结果
-    QList<QPair<int, int>> m_decoratedRanges;                      // indicator 已填充区间（字节偏移半开区间）
+    QStringList m_decorationIds; // 对位 IEditorDecorationsCollection 持有的装饰 id（契约投放，不感知 indicator 槽位）
 };
 
 // 对位 WordHighlighterContribution（:867，IEditorContribution Eager 档）。
@@ -112,9 +113,9 @@ class WordHighlighterContribution final : public QObject, public IEditorContribu
 {
 public:
     static constexpr const char *ID = "editor.contrib.wordHighlighter";                      // 对位 :869
-    static WordHighlighterContribution *get(scintillaeditor::ScintillaEditorWidget *editor); // 对位 :871
+    static WordHighlighterContribution *get(editor::ICodeEditor *editor);                    // 对位 :871
 
-    explicit WordHighlighterContribution(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit WordHighlighterContribution(editor::ICodeEditor *editor, QObject *parent = nullptr);
 
     void dispose() override;
 

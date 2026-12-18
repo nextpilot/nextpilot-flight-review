@@ -44,6 +44,7 @@
 #include "editor/common/core/range.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位基准 languages.ts:130 的 SymbolKind（无显式赋值，顺序即值域，禁止重排）。
 enum class SymbolKind

@@ -21,7 +21,6 @@
 #include "editor/browser/editorExtensions.h"
 
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
@@ -41,7 +40,7 @@ class IndentationToSpacesAction : public EditorAction
 {
 public:
     IndentationToSpacesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -50,7 +49,7 @@ class IndentationToTabsAction : public EditorAction
 {
 public:
     IndentationToTabsAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -59,7 +58,7 @@ class ChangeIndentationSizeAction : public EditorAction
 {
 public:
     ChangeIndentationSizeAction(bool insertSpaces, bool displaySizeOnly, const IActionOptions &opts);
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 
 protected:
@@ -97,7 +96,7 @@ class DetectIndentation : public EditorAction
 public:
     DetectIndentation();
     static constexpr const char *ID = "editor.action.detectIndentation";
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -106,7 +105,7 @@ class ReindentLinesAction : public EditorAction
 {
 public:
     ReindentLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -115,7 +114,7 @@ class ReindentSelectedLinesAction : public EditorAction
 {
 public:
     ReindentSelectedLinesAction();
-    QVariant run(const instantiation::ServicesAccessor &accessor, scintillaeditor::ScintillaEditorWidget *editor,
+    QVariant run(const instantiation::ServicesAccessor &accessor, editor::ICodeEditor *editor,
                  const QVariantMap &args) override;
 };
 
@@ -147,14 +146,14 @@ class AutoIndentOnPaste
 {
 public:
     static constexpr const char *ID = "editor.contrib.autoIndentOnPaste";
-    explicit AutoIndentOnPaste(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit AutoIndentOnPaste(editor::ICodeEditor *editor);
     // 对位 :371 paste：进入粘贴时记录编辑器状态。
     void paste();
     // 对位 :378 onDidPaste：粘贴后生成 AutoIndentOnPasteCommand 并应用。
     void onDidPaste();
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     std::optional<core::Selection> m_selectionBeforePaste;
 };
 

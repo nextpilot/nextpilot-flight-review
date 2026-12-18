@@ -1,7 +1,6 @@
 #include "textFileEditor.h"
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
-#include "editor/browser/widget/scintilla/ScintillaLexerFactory.h"
+#include "editor/browser/services/codeEditorService.h"
 #include "base/common/uri.h"
 #include "editor/common/services/languageService.h"
 #include "platform/files/common/files.h"
@@ -14,14 +13,14 @@
 #include "workbench/contrib/debug/common/debugModel.h" // BREAKPOINT_EDITOR_CONTRIBUTION_ID
 #include "workbench/services/statusbar/browser/statusbar.h"
 #include "base/common/lifecycle.h"
-
-#include "Scintilla.h"
+#include "editor/common/config/editorOptions.h"
 
 #include <QFile>
 #include <QFileInfo>
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QSaveFile>
+#include <QWidget>
 
 namespace nextpilot::plotscope::workbench::files {
 
@@ -304,7 +303,7 @@ QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput
     if (input == nullptr)
         return nullptr;
 
-    auto *editor = new ScintillaEditorWidget(m_theme, ref, parent, m_languages, m_configuration);
+    auto *editor = editor::createTextCodeEditor(ref, parent, m_theme, m_languages, m_configuration);
     // 对位 VSCode editor.onContextMenu：把工作台注入的右键 handler 下发到每个视图，
     // 正文右键按 MenuId.EditorContext 弹菜单（旧 TextTextFileEditor 下发 handler 同构）。
     editor->setContextMenuHandler(m_contextMenuHandler);
@@ -325,28 +324,31 @@ QWidget *TextFileEditor::createView(const std::shared_ptr<workbench::EditorInput
         const QString notice = info.isFile() && info.size() > kMaxTextFileBytes
                                    ? QStringLiteral("文件过大，未打开（上限 5 MiB）：%1").arg(ref.resource)
                                    : QStringLiteral("无法读取文件：%1").arg(ref.resource);
-        const QByteArray bytes = notice.toUtf8();
-        editor->send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(bytes.constData()));
-        editor->send(SCI_SETREADONLY, 1);
-        editor->send(SCI_EMPTYUNDOBUFFER);
+        // 收起底层消息，走编辑器契约：setValue（editorBrowser.ts:951，整篇替换且撤销栈重置）
+        // + updateOptions(readOnly)（editorCommon.ts:250 → EditorOption.readOnly）。
+        editor->setValue(notice);
+        editor::config::IEditorOptions readOnlyOptions;
+        readOnlyOptions.readOnly = true;
+        editor->updateOptions(readOnlyOptions);
     }
-    wireDirtyCallback(editor);
+    wireDirtyCallback(editor, key);
     // save listener 存在 EditorInput 内，生命周期长于 widget（页签关闭即销毁 widget）。
     // 裸捕获会在关闭页签后 saveAll/save 时回调悬垂指针 → QPointer 守卫使其自动失效。
     // （dirtyCallback 存在 widget 自身内、随 widget 一起销毁，无此问题，无需守卫。）
-    QPointer<ScintillaEditorWidget> guarded(editor);
+    QPointer<QWidget> guarded(editor->getDomNode());
     // 保存 settings.json 后 reload 配置 → 触发 onDidChangeConfiguration(reloaded) →
     // 设置页 refresh 生效值。判断 basename（本仓配置为单一 settings.json，键带分层前缀）。
     const bool isSettingsFile = QFileInfo(ref.resource).fileName() == QStringLiteral("settings.json");
     workbench::IConfigurationService *cfg = m_configuration; // 值捕获，避免 provider 析构后 this 悬垂
-    input->addSaveListener([guarded, isSettingsFile, cfg]() {
+    input->addSaveListener([guarded, editor, isSettingsFile, cfg]() {
         if (guarded)
-            guarded->markSaved();
+            editor->markSaved();
         if (isSettingsFile && cfg)
             cfg->reloadConfiguration();
     });
-    m_widgets[key].append(editor);
-    return editor;
+    auto *widget = editor->getDomNode();
+    m_widgets[key].append(widget);
+    return widget;
 }
 
 QWidget *TextFileEditor::createEditor(const workbench::IResourceEditorInput &ref, QWidget *parent)
@@ -355,12 +357,12 @@ QWidget *TextFileEditor::createEditor(const workbench::IResourceEditorInput &ref
     return createView(input, ref, parent);
 }
 
-void TextFileEditor::wireDirtyCallback(ScintillaEditorWidget *editor)
+void TextFileEditor::wireDirtyCallback(editor::ICodeEditor *editor, const QString &key)
 {
-    editor->setDirtyCallback([this, editor](bool dirty) {
+    editor->setDirtyCallback([this, editor, key](bool dirty) {
         if (m_syncing)
             return;
-        ScintillaEditorInput *input = inputFor(editor->resource());
+        ScintillaEditorInput *input = static_cast<ScintillaEditorInput *>(m_inputs.value(key).get());
         if (input == nullptr)
             return;
         input->setText(editor->content());
@@ -371,35 +373,35 @@ void TextFileEditor::wireDirtyCallback(ScintillaEditorWidget *editor)
     });
     // 对位 TextFileWorkingCopy 的内容变更驱动：每次文档修改都把文本写回输入并重启
     // 视图同步防抖。脏态回调只在翻转时来一次，连续输入不能靠它更新模型。
-    editor->setContentChangedCallback([this, editor]() {
+    editor->setContentChangedCallback([this, editor, key]() {
         if (m_syncing)
             return;
-        ScintillaEditorInput *input = inputFor(editor->resource());
+        ScintillaEditorInput *input = static_cast<ScintillaEditorInput *>(m_inputs.value(key).get());
         if (input == nullptr)
             return;
         input->setText(editor->content());
-        syncViews(editor);
+        syncViews(editor, key);
     });
 }
 
-void TextFileEditor::syncViews(ScintillaEditorWidget *source)
+void TextFileEditor::syncViews(editor::ICodeEditor *source, const QString &key)
 {
     if (m_syncing || source == nullptr)
         return;
-    if (inputFor(source->resource()) == nullptr)
+    if (!m_inputs.contains(key))
         return;
     // 换资源编辑时先把上一份待同步的视图对齐，单槽位不漏前一个资源（对位基准 TextFileWorkingCopy）。
-    if (!m_pendingKey.isEmpty() && m_pendingKey != refKeyOf(source->resource()))
+    if (!m_pendingKey.isEmpty() && m_pendingKey != key)
         flushSync();
-    m_pendingKey = refKeyOf(source->resource());
-    m_pendingSource = source;
+    m_pendingKey = key;
+    m_pendingSource = source->getDomNode();
     m_syncTimer.start();
 }
 
 void TextFileEditor::flushSync()
 {
     const QString key = m_pendingKey;
-    ScintillaEditorWidget *source = m_pendingSource.data();
+    QWidget *source = m_pendingSource.data();
     m_syncTimer.stop();
     m_pendingKey.clear();
     m_pendingSource.clear();
@@ -416,14 +418,17 @@ void TextFileEditor::flushSync()
         bool &flag;
     } guard(m_syncing);
 
-    for (const QPointer<ScintillaEditorWidget> &widget : m_widgets.value(key))
+    for (const QPointer<QWidget> &widget : m_widgets.value(key))
     {
         if (widget.isNull() || widget.data() == source)
             continue;
-        // 选区两处保留；undo 栈由 REPLACETARGET 局部替换保住（对位基准局部替换）。
-        const auto sel = widget->byteSelection();
-        widget->replaceContentPreservingUndo(input->text());
-        widget->setByteSelection(sel);
+        auto *editor = dynamic_cast<editor::ICodeEditor *>(widget.data());
+        if (!editor)
+            continue;
+        // 选区两处保留；undo 栈由局部替换保住（对位基准局部替换）。
+        const auto sel = editor->byteSelection();
+        editor->replaceContentPreservingUndo(input->text());
+        editor->setByteSelection(sel);
     }
 }
 
@@ -502,12 +507,15 @@ void TextFileEditor::applyBackupToViews(const QString &key, const QByteArray &co
         ~SyncGuard() { flag = false; }
         bool &flag;
     } guard(m_syncing);
-    for (const QPointer<ScintillaEditorWidget> &widget : m_widgets.value(key))
+    for (const QPointer<QWidget> &widget : m_widgets.value(key))
     {
         if (widget.isNull())
             continue;
-        widget->replaceContentPreservingUndo(content);
-        widget->markUnsaved();
+        auto *editor = dynamic_cast<editor::ICodeEditor *>(widget.data());
+        if (!editor)
+            continue;
+        editor->replaceContentPreservingUndo(content);
+        editor->markUnsaved();
     }
 }
 

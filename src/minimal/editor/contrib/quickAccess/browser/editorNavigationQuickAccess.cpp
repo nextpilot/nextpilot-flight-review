@@ -1,5 +1,7 @@
 #include "editor/contrib/quickAccess/browser/editorNavigationQuickAccess.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <optional>
 #include <utility>
 

@@ -22,11 +22,11 @@ class QLabel;
 
 namespace nextpilot::plotscope {
 namespace scintillaeditor {
-class ScintillaEditorWidget;
 } // namespace scintillaeditor
 } // namespace nextpilot::plotscope
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 contentHoverWidget.ts ContentHoverWidget + glyphHoverWidget.ts
 // GlyphHoverWidget（同构覆层，glyph 面以 margin 判定区分，登记差异 3）。
@@ -36,7 +36,7 @@ class ContentHoverWidget : public QObject
 public:
     static constexpr const char *ID = "editor.widget.hover"; // 对位基准 hover widget id
 
-    explicit ContentHoverWidget(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit ContentHoverWidget(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~ContentHoverWidget() override;
 
     // 对位 contentHoverWidget show(range, contents)：光标/锚点正下方呈现。
@@ -48,7 +48,8 @@ public:
     bool isVisible() const;
 
 private:
-    QPointer<scintillaeditor::ScintillaEditorWidget> m_editor;
+    editor::ICodeEditor *m_editor = nullptr;
+    QPointer<QObject> m_editorGuard;
     QLabel *m_label = nullptr;
 };
 

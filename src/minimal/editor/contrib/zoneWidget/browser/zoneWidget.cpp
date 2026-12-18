@@ -5,28 +5,20 @@
 
 #include "zoneWidget.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QVBoxLayout>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
-namespace {
-
-// 对位基准 AnnotationStyleOffset：codelensController 用默认 offset 0 的行内文本标注；
-// zone 让位行用 style offset 255（STYLE_MAX，独立于 codelens 的文本样式）避免样式互踩。
-// 行数（SCI_ANNOTATIONSETLINES）与内容（SCI_ANNOTATIONSETTEXT）per-line 单值，同行互斥（头注 1）。
-constexpr unsigned int kZoneAnnotationStyle = 255;
-
-} // namespace
-
 // ===== Arrow（对位 :128 class Arrow）=====
 
-Arrow::Arrow(scintillaeditor::ScintillaEditorWidget *editor, QWidget *parent) : QWidget(parent), _editor(editor)
+Arrow::Arrow(editor::ICodeEditor *editor, QWidget *parent) : QWidget(parent), _editor(editor)
 {
     // 对位 :130-133（_ruleName/装饰集合 → 自绘控件，无 CSS 规则）
     setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -69,20 +61,18 @@ void Arrow::show(const core::Position &where) // 对位 :173 show(where: IPositi
     // 基准用 decoration className + CSS border-width 三角（border-bottom-color 即下边三角），
     // 这里直接画下指三角，宽 = 2 * 高。
     auto *w = _editor;
-    if (w == nullptr)
+    if (w == nullptr || !w->hasModel())
     {
         QWidget::hide();
         return;
     }
-    // 列 → 字节位置：SCI_FINDCOLUMN（1 基列 → doc 位置）。
-    const auto bytePos =
-        w->send(SCI_FINDCOLUMN, static_cast<unsigned int>(pos.lineNumber - 1), static_cast<uptr_t>(pos.column - 1));
-    const auto ptX = w->send(SCI_POINTXFROMPOSITION, 0, bytePos);
-    const auto ptY = w->send(SCI_POINTYFROMPOSITION, 0, bytePos);
+    // 列 → 字节位置走契约 getOffsetAt，像素定位复用 positionPoint 助手
+    // （清零 SCI_FINDCOLUMN / POINTX/POINTYFROMPOSITION）。
+    const QPoint pt = w->positionPoint(w->getModel()->getOffsetAt(core::Position(pos.lineNumber, pos.column)));
     // 视口坐标 → 编辑器控件坐标（margin 行号栏 + viewport 偏移）。
-    const QPoint viewportOrigin = w->viewport()->mapTo(w, QPoint(0, 0));
-    const int x = static_cast<int>(ptX) + viewportOrigin.x();
-    const int y = static_cast<int>(ptY) + viewportOrigin.y();
+    const QPoint viewportOrigin = w->viewportOrigin();
+    const int x = pt.x() + viewportOrigin.x();
+    const int y = pt.y() + viewportOrigin.y();
     if (_height > 0)
     {
         setGeometry(x - _height, y, _height * 2, _height);
@@ -113,8 +103,8 @@ void Arrow::paintEvent(QPaintEvent *event)
 
 // ===== ZoneWidget（对位 :197）=====
 
-ZoneWidget::ZoneWidget(scintillaeditor::ScintillaEditorWidget *editor, const IOptions &options)
-    : QWidget(editor), editor_(editor), options_(options)
+ZoneWidget::ZoneWidget(editor::ICodeEditor *editor, const IOptions &options)
+    : QWidget(editor ? editor->getDomNode() : nullptr), editor_(editor), options_(options)
 {
     // 对位 :219-221（editor/_positionMarkerId 赋值）+ :222-223（options deepClone + defaultOptions mixin）
     const IOptions defaults = defaultZoneWidgetOptions();
@@ -216,7 +206,7 @@ void ZoneWidget::applyStyles() // 对位 :286
 
 int ZoneWidget::getWidth() const // 对位 :297 _getWidth：info.width - minimap - scrollbar → 视口宽
 {
-    return editor_ ? editor_->viewport()->width() : 0;
+    return editor_ ? static_cast<int>(editor_->getLayoutInfo().width) : 0;
 }
 
 int ZoneWidget::getLeft() const // 对位 :304 _getLeft：minimap 在左时让位 → 本仓恒 0（头注 7）
@@ -276,9 +266,8 @@ void ZoneWidget::updatePositionAndHeight(const std::variant<core::Range, core::P
                              ? std::get<core::Range>(rangeOrPos).getStartPosition().lineNumber
                              : std::get<core::Position>(rangeOrPos).lineNumber;
         // 对位 :354-356（基准 Range.getStartPosition → 本仓显式分支）。
-        // 对位 :359-363 accessor.layoutZone → 基准布局器自动把 zone 迁到新行；C++ 承载
-        // 需先快照旧行、显式清旧行再落新行（annotation per-line 单值）。
-        const int oldLine0 = _viewZone->afterLineNumber - 1;
+        // 对位 :359-363 accessor.layoutZone → 先 remove 旧 zone，再 applyZoneAnnotation 落新行。
+        removeZoneAnnotation();
         _viewZone->afterLineNumber = line;
         _viewZone->afterColumn = std::holds_alternative<core::Range>(rangeOrPos)
                                      ? std::get<core::Range>(rangeOrPos).getStartPosition().column
@@ -287,7 +276,6 @@ void ZoneWidget::updatePositionAndHeight(const std::variant<core::Range, core::P
         {
             _viewZone->heightInLines = *heightInLines;
         }
-        editor_->send(SCI_ANNOTATIONSETTEXT, static_cast<unsigned int>(oldLine0), 0);
         applyZoneAnnotation(core::Range(line, _viewZone->afterColumn, line, _viewZone->afterColumn));
         updateGeometryFromViewZone();
         m_positionRange = std::holds_alternative<core::Range>(rangeOrPos)
@@ -334,8 +322,8 @@ int ZoneWidget::decoratingElementsHeight() const // 对位 :380
 int ZoneWidget::maximumHeightInLines() // 对位 :394
 {
     const int lh = lineHeight();
-    return std::max(12,
-                    static_cast<int>((editor_ ? editor_->viewport()->height() : 0) / static_cast<double>(lh) * 0.8));
+    return std::max(12, static_cast<int>((editor_ ? static_cast<int>(editor_->getLayoutInfo().height) : 0) /
+                                         static_cast<double>(lh) * 0.8));
 }
 
 void ZoneWidget::showImpl(const core::Range &where, int heightInLines) // 对位 :402 _showImpl
@@ -400,17 +388,17 @@ void ZoneWidget::showImpl(const core::Range &where, int heightInLines) // 对位
 
     if (!options_.keepEditorSelection)
     {
-        // 对位 :471-474 editor.setSelection(where)
-        editor_->send(SCI_SETSEL, static_cast<uptr_t>(-1),
-                      static_cast<sptr_t>(
-                          editor_->send(SCI_POSITIONFROMLINE, static_cast<unsigned int>(where.startLineNumber - 1)) +
-                          (where.startColumn - 1)));
+        // 对位 :471-474 editor.setSelection(where)：置位走契约 setPosition
+        // （清零 SCI_SETSEL / SCI_POSITIONFROMLINE）。
+        editor_->setSelection(core::Selection::liftSelection(
+            core::Selection(where.startLineNumber, where.startColumn, where.startLineNumber, where.startColumn)));
     }
 
     // 对位 :476-483 validateRange + revealRange
-    if (editor_ != nullptr)
+    if (editor_ != nullptr && editor_->hasModel())
     {
-        const int lineCount = static_cast<int>(editor_->send(SCI_GETLINECOUNT));
+        // 行数走契约 getLineCount（清零 SCI_GETLINECOUNT）。
+        const int lineCount = editor_->getModel()->getLineCount();
         const core::Range validated(std::min(where.startLineNumber, lineCount), 1,
                                     std::min(where.endLineNumber + 1, lineCount + 1), 1);
         revealRange(validated, validated.startLineNumber == lineCount);
@@ -427,14 +415,14 @@ void ZoneWidget::revealRange(const core::Range &range, bool isLastLine) // 对�
     }
     // 载体差异（头注 8）：基准 revealRange/revealLineNearTop 的视口算法 → Scintilla
     // SCI_ENSUREVISIBLEENFORCEPOLICY + isLastLine 时锚行贴视口顶。
-    editor_->send(SCI_ENSUREVISIBLEENFORCEPOLICY, static_cast<unsigned int>(range.startLineNumber - 1));
+    editor_->ensureVisibleEnforcePolicy(range.startLineNumber - 1);
     if (isLastLine)
     {
-        editor_->send(SCI_SETFIRSTVISIBLELINE, static_cast<uptr_t>(range.endLineNumber - 1));
+        editor_->setFirstVisibleLine(range.endLineNumber);
     }
     else
     {
-        editor_->send(SCI_ENSUREVISIBLE, static_cast<unsigned int>(range.endLineNumber - 1));
+        editor_->ensureVisible(range.endLineNumber - 1);
     }
 }
 
@@ -553,15 +541,15 @@ int ZoneWidget::horizontalSashTop() const // 对位 :609
 
 int ZoneWidget::horizontalSashWidth() const // 对位 :612
 {
-    return editor_ ? editor_->viewport()->width() : 0;
+    return editor_ ? static_cast<int>(editor_->getLayoutInfo().width) : 0;
 }
 
 // ===== 让位/定位承载（Scintilla 侧）=====
 
 int ZoneWidget::lineHeight() const
 {
-    // 对位 EditorOption.lineHeight → SCI_TEXTHEIGHT(0)（行 0 的高度即全局行高）。
-    return editor_ ? static_cast<int>(editor_->send(SCI_TEXTHEIGHT, 0)) : 0;
+    // 对位 EditorOption.lineHeight → 载体助手 lineHeightPx（行 0 的高度即全局行高）。
+    return editor_ ? editor_->lineHeightPx() : 0;
 }
 
 void ZoneWidget::applyZoneAnnotation(const core::Range &anchor)
@@ -570,24 +558,29 @@ void ZoneWidget::applyZoneAnnotation(const core::Range &anchor)
     {
         return;
     }
-    // 载体差异（头注 1）：Scintilla 无 SCI_ANNOTATIONSETLINES——annotation 行数由 TEXT 内容的
-    // 换行符数决定（N 行 = N-1 个 '\n'）。让位 heightInLines 行即注入对应个数的换行。
-    const int line0 = _viewZone->afterLineNumber - 1; // 基准 afterLineNumber 1 基
-    editor_->send(SCI_ANNOTATIONSETSTYLEOFFSET, static_cast<unsigned int>(line0), kZoneAnnotationStyle);
-    const QByteArray filler(static_cast<qsizetype>(std::max(0, _viewZone->heightInLines - 1)), '\n');
-    editor_->send(SCI_ANNOTATIONSETTEXT, static_cast<unsigned int>(line0),
-                  reinterpret_cast<sptr_t>(filler.constData()));
+    // 对位基准 changeViewZones(addZone)：构造中性 IViewZone，承载层据 heightInLines 生成
+    // 换行 filler 并翻译成 annotation 让位行（style 255 口径见承载层 viewZoneStyleOf）。
+    // contrib 只认契约，不碰承载。
+    editor::IViewZone zone;
+    zone.afterLineNumber = _viewZone->afterLineNumber; // 基准 afterLineNumber 1 基
+    zone.heightInLines = _viewZone->heightInLines;
+    zone.ordinal = _viewZone->ordinal;
+    QString newId;
+    editor_->changeViewZones(
+        [&newId, &zone](editor::IViewZoneChangeAccessor &accessor) { newId = accessor.addZone(zone); });
+    _viewZone->id = newId;
 }
 
 void ZoneWidget::removeZoneAnnotation()
 {
-    if (editor_ == nullptr || _viewZone == nullptr)
+    if (editor_ == nullptr || _viewZone == nullptr || _viewZone->id.isEmpty())
     {
         return;
     }
-    const int line0 = _viewZone->afterLineNumber - 1;
-    // 载体差异补充：SETTEXT 空串仍占 1 行（GETLINES==1）——彻底清除必须传 nullptr。
-    editor_->send(SCI_ANNOTATIONSETTEXT, static_cast<unsigned int>(line0), 0);
+    // 对位基准 changeViewZones(removeZone)：按 zone id 清让位，承载层负责 annotation 行清理。
+    const QString id = _viewZone->id;
+    editor_->changeViewZones([&id](editor::IViewZoneChangeAccessor &accessor) { accessor.removeZone(id); });
+    _viewZone->id.clear();
 }
 
 bool ZoneWidget::anchorLineVisible() const
@@ -597,22 +590,22 @@ bool ZoneWidget::anchorLineVisible() const
         return false;
     }
     // 对位基准 showInHiddenAreas（不承载，头注 9）：锚行折叠隐藏时不渲染。
-    return editor_->send(SCI_GETLINEVISIBLE, static_cast<unsigned int>(_viewZone->afterLineNumber - 1)) != 0;
+    return editor_->isLineVisible(_viewZone->afterLineNumber - 1);
 }
 
 QPoint ZoneWidget::zoneAnchorPoint() const
 {
     // 让位区首行（afterLineNumber+1）行首的视口坐标 → 编辑器控件坐标。
-    if (editor_ == nullptr || _viewZone == nullptr)
+    if (editor_ == nullptr || _viewZone == nullptr || !editor_->hasModel())
     {
         return QPoint(-10000, -10000); // 对位 :441 domNode.style.top = '-1000px' 的藏匿语义
     }
-    const int afterLine0 = _viewZone->afterLineNumber; // 0 基的"下一行"
-    const sptr_t bytePos = editor_->send(SCI_POSITIONFROMLINE, static_cast<unsigned int>(afterLine0));
-    const auto ptX = editor_->send(SCI_POINTXFROMPOSITION, 0, bytePos);
-    const auto ptY = editor_->send(SCI_POINTYFROMPOSITION, 0, bytePos);
-    const QPoint viewportOrigin = editor_->viewport()->mapTo(editor_, QPoint(0, 0));
-    return QPoint(static_cast<int>(ptX) + viewportOrigin.x(), static_cast<int>(ptY) + viewportOrigin.y());
+    // 行首字节位走契约 getOffsetAt，像素定位复用 positionPoint 助手
+    // （清零 SCI_POSITIONFROMLINE / POINTX/POINTYFROMPOSITION）。
+    const QPoint pt =
+        editor_->positionPoint(editor_->getModel()->getOffsetAt(core::Position(_viewZone->afterLineNumber + 1, 1)));
+    const QPoint viewportOrigin = editor_->viewportOrigin();
+    return QPoint(pt.x() + viewportOrigin.x(), pt.y() + viewportOrigin.y());
 }
 
 void ZoneWidget::updateGeometryFromViewZone()

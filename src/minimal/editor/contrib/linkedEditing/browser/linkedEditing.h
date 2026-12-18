@@ -27,11 +27,11 @@
 #include <QList>
 #include <QPair>
 
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/editorCommon.h"
 #include "editor/common/languages/languageProviders.h"
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // 对位 linkedEditing.ts :67 LinkedEditingContribution。
 class LinkedEditingContribution final : public IEditorContribution
@@ -39,12 +39,12 @@ class LinkedEditingContribution final : public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.linkedEditing"; // 对位 :68
 
-    explicit LinkedEditingContribution(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit LinkedEditingContribution(editor::ICodeEditor *editor);
 
     void dispose() override;
 
     // 对位 :69 static get。
-    static LinkedEditingContribution *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static LinkedEditingContribution *get(editor::ICodeEditor *editor);
 
     // 对位 :300 updateRanges（请求 provider 区间 + 建 reference 区间表）；返回是否命中。
     bool updateRanges(bool ignoreValidation = false);
@@ -60,7 +60,7 @@ public:
     QList<QPair<int, int>> rangesAsBytePositions() const { return m_ranges; }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     QList<QPair<int, int>> m_ranges; // 字节 [start,end) 区间，index 0 = reference
     bool m_visible = false;
     QString m_wordPattern; // 载体差异 3：provider wordPattern（空 = 未设置）

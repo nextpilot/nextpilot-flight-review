@@ -26,7 +26,9 @@ set(LEXILLA_LEXERS
 add_library(lexilla STATIC ${LEXILLA_LEXLIB} ${LEXILLA_LEXERS})
 add_library(lexilla::lexilla ALIAS lexilla)
 
-target_include_directories(lexilla PUBLIC
+# 头路径只对 Lexilla 自身编译生效：不向使用方 PUBLIC 泄漏 include 目录
+# （含 Scintilla 核心头），承载层在 ps_editor_scintilla 内以 PRIVATE 显式取用。
+target_include_directories(lexilla PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/lexlib"
     # ILexer.h / Scintilla.h 来自 Scintilla 核心

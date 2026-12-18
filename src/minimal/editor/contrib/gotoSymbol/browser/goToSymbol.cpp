@@ -8,9 +8,9 @@
 namespace nextpilot::plotscope::editor {
 
 namespace {
-using scintillaeditor::ScintillaEditorWidget;
+using editor::ICodeEditor;
 
-OutlineTarget targetOf(ScintillaEditorWidget *editor)
+OutlineTarget targetOf(editor::ICodeEditor *editor)
 {
     OutlineTarget target;
     target.uri = editor->modelUri();
@@ -22,7 +22,7 @@ OutlineTarget targetOf(ScintillaEditorWidget *editor)
 // 对位 goToSymbol.ts :36-60 getLocationLinks：registry ordered 全 provider 结果合并
 // （coalesce(values.flat())；错误静默 = onUnexpectedExternalError 同构）。
 template <typename Provider, typename Provide>
-QList<LocationLink> collectLinks(scintillaeditor::ScintillaEditorWidget *editor, int line1, int column1,
+QList<LocationLink> collectLinks(editor::ICodeEditor *editor, int line1, int column1,
                                  const QList<Provider *> &providers, Provide provide)
 {
     QList<LocationLink> out;
@@ -35,14 +35,14 @@ QList<LocationLink> collectLinks(scintillaeditor::ScintillaEditorWidget *editor,
 
 } // namespace
 
-QList<LocationLink> getDefinitionsAtPosition(ScintillaEditorWidget *editor, int line1, int column1, bool)
+QList<LocationLink> getDefinitionsAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool)
 {
     const QList<DefinitionProvider *> providers = definitionProviderRegistry().orderedFor(editor->languageId());
     return collectLinks(editor, line1, column1, providers,
                         [&](DefinitionProvider *p) { return p->provideDefinition(targetOf(editor), line1, column1); });
 }
 
-QList<LocationLink> getDeclarationsAtPosition(ScintillaEditorWidget *editor, int line1, int column1, bool)
+QList<LocationLink> getDeclarationsAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool)
 {
     const QList<DeclarationProvider *> providers = declarationProviderRegistry().orderedFor(editor->languageId());
     return collectLinks(editor, line1, column1, providers, [&](DeclarationProvider *p) {
@@ -50,7 +50,7 @@ QList<LocationLink> getDeclarationsAtPosition(ScintillaEditorWidget *editor, int
     });
 }
 
-QList<LocationLink> getImplementationsAtPosition(ScintillaEditorWidget *editor, int line1, int column1, bool)
+QList<LocationLink> getImplementationsAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool)
 {
     const QList<ImplementationProvider *> providers = implementationProviderRegistry().orderedFor(editor->languageId());
     return collectLinks(editor, line1, column1, providers, [&](ImplementationProvider *p) {
@@ -58,7 +58,7 @@ QList<LocationLink> getImplementationsAtPosition(ScintillaEditorWidget *editor, 
     });
 }
 
-QList<LocationLink> getTypeDefinitionsAtPosition(ScintillaEditorWidget *editor, int line1, int column1, bool)
+QList<LocationLink> getTypeDefinitionsAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool)
 {
     const QList<TypeDefinitionProvider *> providers = typeDefinitionProviderRegistry().orderedFor(editor->languageId());
     return collectLinks(editor, line1, column1, providers, [&](TypeDefinitionProvider *p) {
@@ -66,7 +66,7 @@ QList<LocationLink> getTypeDefinitionsAtPosition(ScintillaEditorWidget *editor, 
     });
 }
 
-QList<LocationLink> getReferencesAtPosition(ScintillaEditorWidget *editor, int line1, int column1, bool compact, bool)
+QList<LocationLink> getReferencesAtPosition(editor::ICodeEditor *editor, int line1, int column1, bool compact, bool)
 {
     // 对位 :91-108 getReferencesAtPosition：includeDeclaration:true 请求；compact 且结果
     // 恰两条 → 重取不含声明版，只剩一条则采用（基准 :97-106 语义）。

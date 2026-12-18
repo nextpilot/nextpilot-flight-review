@@ -1,27 +1,27 @@
 #include "editor/contrib/quickAccess/browser/gotoSymbolQuickAccess.h"
 
+#include "editor/browser/editorBrowser.h"
+
 #include <algorithm>
 #include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
 
-#include "Scintilla.h"
 #include "editor/common/fuzzyScorerLite.h"
 #include "editor/contrib/documentSymbols/browser/documentSymbols.h"
 #include "platform/quickinput/common/quickInput.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 
 namespace nextpilot::plotscope::editor {
 
 using base::DisposableStore;
 using base::IDisposable;
 using base::toDisposable;
+using editor::ICodeEditor;
 using quickinput::IQuickAccessProviderRunOptions;
 using quickinput::IQuickPick;
 using quickinput::IQuickPickDidAcceptEvent;
 using quickinput::IQuickPickItem;
-using scintillaeditor::ScintillaEditorWidget;
 
 namespace {
 
@@ -64,7 +64,7 @@ QList<IGotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSy
                                                                                       const QString &query) const
 {
     QList<IGotoSymbolQuickPickItem> out;
-    ScintillaEditorWidget *editor = dynamic_cast<ScintillaEditorWidget *>(codeEditor);
+    editor::ICodeEditor *editor = dynamic_cast<editor::ICodeEditor *>(codeEditor);
     if (!editor || !editor->hasModel())
         return out;
 
@@ -77,7 +77,7 @@ QList<IGotoSymbolQuickPickItem> AbstractGotoSymbolQuickAccessProvider::provideSy
         OutlineTarget target;
         target.uri = editor->modelUri();
         target.languageId = editor->languageId();
-        target.source = editor->content();
+        target.source = editor->getModel()->getValue().toUtf8();
         flatten(provider->provideDocumentSymbols(target), QString(), all);
     }
 

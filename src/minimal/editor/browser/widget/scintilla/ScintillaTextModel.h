@@ -15,6 +15,8 @@
 
 #include <QString>
 
+#include <optional>
+
 namespace nextpilot::plotscope::scintillaeditor {
 
 class ScintillaEditorWidget;
@@ -45,8 +47,31 @@ public:
     void pushStackElement() override;
     void undo() override;
     void redo() override;
+    bool mightContainUnusualLineTerminators() const override;
+    // 纯字节判据（对位 textModel.ts:742 buffer.mightContainUnusualLineTerminators 的算法面）：
+    // 扫描 UTF-8 字节找 U+2028(E2 80 A8)/U+2029(E2 80 A9)。抽为静态纯函数，使判据可脱离
+    // widget 验证——Scintilla 文档在 UTF-8 codepage 下不保留 U+2028 字节（SETTEXT 吞、
+    // REPLACETARGET 转 U+FFFD），载体差异故正向判据须在字节层测。
+    static bool containsUnusualLineTerminatorBytes(const QByteArray &text);
+    void removeUnusualLineTerminators(const QList<editor::core::Selection> &selections) override;
     int getLineMaxColumn(int lineNumber) const override;
     QString getValueInRange(const editor::core::Range &range) const override;
+    // 位置↔偏移（对位 model.ts ITextModel.getOffsetAt/getPositionAt）：Scintilla 载体
+    // 以字节位记账，覆写基类按 QString 字符数的默认实现，走 widget 的字节位换算
+    // （SCI_LINEFROMPOSITION/GETCOLUMN + positionFromLineColumn），UTF-8 下坐标不漂移。
+    int getOffsetAt(const editor::core::Position &position) const override;
+    editor::core::Position getPositionAt(int offset) const override;
+
+    // 词查询（对位 model.ts getWordAtPosition）：承载层用 SCI_WORDSTARTPOSITION/END
+    // 保住 Scintilla 分词语义（whitespace=true，光标当前词），换算成 1 基 startColumn/endColumn。
+    std::optional<editor::core::IWordAtPosition>
+    getWordAtPosition(const editor::core::Position &position) const override;
+
+    // 查找（对位 model.ts findMatchesLineByLine）：承载层翻译成 SCI_SEARCHINTARGET，
+    // wholeWord/matchCase 由 SearchData 映射到 SCFIND 标志，保住 Scintilla 整词/大小写语义。
+    QList<editor::FindMatch> findMatchesLineByLine(const editor::core::Range &searchRange,
+                                                   const editor::SearchData &searchData, bool captureMatches,
+                                                   int limitResultCount) const override;
 
     // ITextModel 装饰查询（IL43YG）：从编辑器承载的装饰表只读过滤，经基类指针可达。
     QList<editor::IModelDecoration> getLinesDecorations(int startLineNumber, int endLineNumber,

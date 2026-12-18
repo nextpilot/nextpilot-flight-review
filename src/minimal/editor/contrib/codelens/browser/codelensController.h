@@ -11,10 +11,10 @@ namespace nextpilot::plotscope::workbench {
 class IConfigurationService;
 }
 namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
 }
 
 namespace nextpilot::plotscope::editor {
+class ICodeEditor; // 前置声明：本头仅以指针持有编辑器契约面
 
 // Code Lens 控制器：对位 VSCode `editor/contrib/codelens/browser/codelensController.ts`
 // 的 CodeLensContribution（1.148.0 export class :30，ID :31 `css.editor.codeLens`——
@@ -36,7 +36,7 @@ public:
     // constexpr 字面量承载（理由同 folding.h）。
     static constexpr const char *ID = "css.editor.codeLens";
 
-    explicit CodeLensContribution(scintillaeditor::ScintillaEditorWidget *editor, QObject *parent = nullptr);
+    explicit CodeLensContribution(editor::ICodeEditor *editor, QObject *parent = nullptr);
     ~CodeLensContribution() override;
     // 对位 dispose（基准继承 Disposable；_localDispose :121）：清 annotation 与缓存。
     void dispose() override;
@@ -57,10 +57,14 @@ public:
     void onTextAreaClick(int line0);
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
     bool m_enabled = true;
     // 当前渲染的 lens 按行（0 基）索引，供点击 reveal。
     QHash<int, QList<CodeLens>> m_codeLensesByLine;
+    // 本次投递的 view zone id（对位基准 _decorations / view zones 句柄）：changeViewZones 增删用。
+    QStringList m_zoneIds;
+    // 清掉本贡献投递的全部 view zone（对位基准 dispose 的 zone 清理）。
+    void clearZones();
 };
 
 } // namespace nextpilot::plotscope::editor

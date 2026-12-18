@@ -16,7 +16,7 @@
  *    直接回调；_initSash/_getResizeBounds/_relayout/_updateSashEnablement/_usesResizeHeight、
  *    getHorizontalSashLeft/Top/Width 方法面保留。
  * 5. 基准 _positionMarkerId 用 decorations collection 回读 position → 直接存 Range（m_positionRange）。
- * 6. 基准构造收 ICodeEditor → 收 ScintillaEditorWidget*（FindWidget 先例同款；本仓 ICodeEditor 是
+ * 6. 基准构造收 ICodeEditor → 收 editor::ICodeEditor*（FindWidget 先例同款；本仓 ICodeEditor 是
  *    workbench 契约，无 view zone/几何能力）。
  * 7. 基准 EditorLayoutInfo（width/minimap/scrollbar/lineHeight）→ 视口尺寸 + SCI_GETTEXTWIDTH
  *    承载；minimap 让位/左侧偏移的 _getLeft 恒 0（本仓 minimap 为独立子控件，登记）。
@@ -36,17 +36,11 @@
 #include <optional>
 #include <variant>
 
-#include "Scintilla.h"
-#include "ScintillaEditBase.h"
 #include "editor/browser/editorBrowser.h"
 #include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
 
 class QFrame;
-
-namespace nextpilot::plotscope::scintillaeditor {
-class ScintillaEditorWidget;
-}
 
 namespace nextpilot::plotscope::editor {
 
@@ -137,7 +131,7 @@ class Arrow final : public QWidget
 {
     Q_OBJECT
 public:
-    explicit Arrow(scintillaeditor::ScintillaEditorWidget *editor, QWidget *parent);
+    explicit Arrow(editor::ICodeEditor *editor, QWidget *parent);
 
     void dispose();                         // 对位 :144 dispose（hide）
     void setColor(const QColor &value);     // 对位 :148 `set color`
@@ -149,7 +143,7 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    scintillaeditor::ScintillaEditorWidget *_editor;
+    editor::ICodeEditor *_editor;
     QColor _color;
     int _height = -1;
 };
@@ -160,7 +154,7 @@ class ZoneWidget : public QWidget
     Q_OBJECT
 public:
     // 对位 :218 constructor(editor: ICodeEditor, options: IOptions = {})（头注 6）。
-    ZoneWidget(scintillaeditor::ScintillaEditorWidget *editor, const IOptions &options = IOptions());
+    ZoneWidget(editor::ICodeEditor *editor, const IOptions &options = IOptions());
     ~ZoneWidget() override;
 
     // dispose/style/applyStyles 声明为 virtual（TS 方法默认虚；peekView.ts 的 PeekViewWidget
@@ -218,7 +212,7 @@ protected:
     void initSash();
     void updateSashEnablement(); // 对位 :666
 
-    scintillaeditor::ScintillaEditorWidget *editor_ = nullptr;
+    editor::ICodeEditor *editor_ = nullptr;
     IOptions options_;
     ViewZoneDelegate *_viewZone = nullptr;
     QFrame *container = nullptr; // 对位 :207 `container: HTMLElement | null`

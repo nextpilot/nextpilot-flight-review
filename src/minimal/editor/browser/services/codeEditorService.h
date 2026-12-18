@@ -28,6 +28,13 @@
 #include "editor/common/model.h"
 #include "platform/editor/common/editor.h"
 
+namespace nextpilot::plotscope::workbench {
+class IThemeService;
+class ILanguageService;
+class IConfigurationService;
+struct IResourceEditorInput;
+} // namespace nextpilot::plotscope::workbench
+
 namespace nextpilot::plotscope::editor {
 
 // codeEditorService.ts:58 `export interface ICodeEditorOpenHandler`：打开编辑器候选。
@@ -159,6 +166,12 @@ public:
         return nullptr;
     }
 };
+
+// 对位 codeEditorService.ts 的 createCodeEditorWidget 工厂面：装配层经此创建编辑器，
+// 不感知具体承载实现；实现落承载层（唯一 new 具体编辑器处）。QWidget 前置声明足够（返回契约指针）。
+ICodeEditor *createTextCodeEditor(const workbench::IResourceEditorInput &ref, QWidget *parent,
+                                  workbench::IThemeService *theme, workbench::ILanguageService *languages,
+                                  workbench::IConfigurationService *configuration);
 
 } // namespace nextpilot::plotscope::editor
 

@@ -49,7 +49,6 @@
 //      承载：回调时文档已恢复快照（用户手动 undo 过）→ 跳过 SCI_UNDO。
 
 #include "base/common/lifecycle.h"
-#include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
 #include "editor/common/core/position.h"
 #include "editor/common/editorCommon.h"
 #include "editor/contrib/suggest/browser/suggestAlternatives.h"
@@ -78,11 +77,11 @@ enum InsertFlags
 class LineSuffix
 {
 public:
-    LineSuffix(scintillaeditor::ScintillaEditorWidget *model, const core::Position &position);
+    LineSuffix(editor::ICodeEditor *model, const core::Position &position);
     void dispose();
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_model = nullptr;
+    editor::ICodeEditor *m_model = nullptr;
     core::Position m_position;
     int m_marker = -1;
 };
@@ -123,10 +122,10 @@ class SuggestController final : public QObject, public IEditorContribution
 public:
     static constexpr const char *ID = "editor.contrib.suggestController"; // 对位 :115
 
-    explicit SuggestController(scintillaeditor::ScintillaEditorWidget *editor);
+    explicit SuggestController(editor::ICodeEditor *editor);
 
     void dispose() override;
-    static SuggestController *get(scintillaeditor::ScintillaEditorWidget *editor);
+    static SuggestController *get(editor::ICodeEditor *editor);
 
     // 对位 :180 triggerSuggest(auto)。
     bool triggerSuggest(bool auto_ = false);
@@ -166,7 +165,8 @@ public:
     const SuggestModel &model() const { return m_model; }
 
 private:
-    scintillaeditor::ScintillaEditorWidget *m_editor = nullptr;
+    editor::ICodeEditor *m_editor = nullptr;
+    base::DisposableStore m_disposables; // 订阅契约事件的生命周期
     SuggestModel m_model;
     bool m_detailsVisible = false;
     bool m_detailsFocus = false;        // 对位 toggleDetailsFocus 记账

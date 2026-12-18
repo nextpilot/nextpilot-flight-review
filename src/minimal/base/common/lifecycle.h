@@ -93,6 +93,13 @@ public:
         return disposable;
     }
 
+    // 事件订阅返回的 unique_ptr 句柄移交本 store 持有（对位基类 add 的所有权转移语义）。
+    template <typename T, typename = std::enable_if_t<std::is_base_of_v<IDisposable, std::decay_t<T>>>>
+    std::shared_ptr<T> add(std::unique_ptr<T> disposable)
+    {
+        return add(std::shared_ptr<T>(std::move(disposable)));
+    }
+
     // 对位基准 dispose()：幂等（_isDisposed 短路），标记后 clear 内容。
     void dispose() override
     {

@@ -4,6 +4,8 @@
 
 #include "editor/contrib/zoneWidget/browser/zoneWidget.h"
 #include "editor/browser/widget/scintilla/ScintillaEditorWidget.h"
+#include "Scintilla.h" // tests 豁免域：白盒断言直接用 SCI_*/sptr_t（承载头 pimpl 后不再传递）
+
 #include "editor/common/services/languageService.h"
 
 #include <QApplication>
