@@ -140,8 +140,13 @@ IGNORED_NAMES = {"CMakeLists.txt", "AGENTS.md", "README.md"}
 COVER_KINDS = ("class", "interface", "enum", "type")
 REPORT_TOP_DIRS = 10
 
-RE_CXX_TYPE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)")
-RE_CXX_ENUM = re.compile(r"^\s*(?:enum\s+class|enum\s+struct|enum)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)")
+# 类/结构体声明兼容同行 template 头（`template <typename T> class IPager`）：
+# 基准泛型容器/接口在本仓落模板类，行首是 template 而非 class，旧正则整类漏判，
+# 把已完成 1:1 翻译的文件（如 base/common/paging）误报成 0 命中。与 RE_CXX_USING 同款写法。
+RE_CXX_TYPE = re.compile(r"^\s*(?:template\s*<.*?>\s*)?(?:class|struct)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)")
+RE_CXX_ENUM = re.compile(
+    r"^\s*(?:template\s*<.*?>\s*)?(?:enum\s+class|enum\s+struct|enum)\s+([A-Za-z_]\w*)\s*(?:final\b|:|\{|$)"
+)
 # using 别名对位基准 `type X = ...`；兼容同行 template 头（`template <typename T> using X = ...`）。
 # 锚定行首语句形态，注释里的「using X =」字样不命中。
 RE_CXX_USING = re.compile(r"^\s*(?:template\s*<.*?>\s*)?using\s+([A-Za-z_]\w*)\s*=")
@@ -588,13 +593,18 @@ def scan_names(paths: list[Path], stem: str) -> LocalFile:
             match = RE_CXX_TYPE.match(line)
             if match:
                 local.names.setdefault(match.group(1), "class")
-                if public:
+                # 模板类是基准泛型类型在 C++ 的承载形态（Deferred↔Promise、AsyncReference、
+                # UriDto 等）：计入 coverage 让 1:1 翻译正确命中，但不算公共契约面，
+                # 否则基准全库无同名时会把语言差异的承载 helper 误判成自造名 FAIL。
+                templated = bool(re.match(r"^\s*template\s*<", line))
+                if public and not templated:
                     local.surface.add(match.group(1))
                 continue
             match = RE_CXX_ENUM.match(line)
             if match:
                 local.names.setdefault(match.group(1), "enum")
-                if public:
+                templated = bool(re.match(r"^\s*template\s*<", line))
+                if public and not templated:
                     local.surface.add(match.group(1))
                 continue
             match = RE_CXX_USING.match(line)
@@ -733,8 +743,10 @@ class NameStats:
 
 def has_counterpart_source(base_path: str) -> bool:
     """基准 .ts 在本仓是否已有对位源文件（.h/.hpp/.cpp/.cc/.cxx/.inl 任一）。"""
-    stem = ROOT / counterpart_of(base_path)
-    return any(stem.with_suffix(suffix).is_file() for suffix in SOURCE_SUFFIXES)
+    stem = str(ROOT / counterpart_of(base_path))
+    # 不能用 Path.with_suffix：对位主干含点（如 preferences.contribution）时它会把
+    # ".contribution" 当后缀替换掉，漏判带点的对位文件。直接拼接后缀。
+    return any(Path(stem + suffix).is_file() for suffix in SOURCE_SUFFIXES)
 
 
 def check_names(
@@ -834,7 +846,15 @@ def check_names(
             homes = index.command_homes.get(command)
             if homes:
                 stats.cmd_elsewhere += 1
-                elsewhere_cmd.append(f"{local.stem}: {command} → 基准家在 {sorted(homes)[0]}")
+                # 一个命令 id 在基准里既有注册/定义点、也有大量菜单/常量引用点，索引不区分二者。
+                # 排序取第一个会把纯引用文件（如 gutterIndicatorMenu.ts）误报成家；优先取
+                # 本仓已有对位源文件的基准家（通常是 *.contribution.ts 注册点），与名字档同范式。
+                live = sorted(h for h in homes if has_counterpart_source(h))
+                # 有对位的候选里，注册点通常在 *.contribution.ts（VSCode 命令注册惯例），
+                # 其余多为 watermark/menu 等纯引用；优先 contribution 再取排序第一个。
+                registered = [h for h in live if "contribution" in h.rsplit("/", 1)[-1].lower()]
+                where_home = (registered or live or sorted(homes))[0]
+                elsewhere_cmd.append(f"{local.stem}: {command} → 基准家在 {where_home}")
                 continue
             namespace = command.split(".", 1)[0]
             if namespace in ledger.command_namespaces and RE_CMD_NAMESPACE.match(namespace):
