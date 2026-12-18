@@ -312,6 +312,16 @@ protected:
 class DataSourceTreeWidget : public QWidget
 {
 public:
+    // 订阅句柄随宿主销毁撤销：宿主先于 ModelService 析构时，必须先断开回调，
+    // 否则 ModelService 后续发事件会回调已销毁的 widget（use-after-free）。
+    ~DataSourceTreeWidget() override
+    {
+        if (m_modelAddedSub)
+            m_modelAddedSub->dispose();
+        if (m_modelRemovedSub)
+            m_modelRemovedSub->dispose();
+    }
+
     DataSourceTreeWidget(workbench::IEditorService *editors,
                          ::nextpilot::plotscope::dataengine::IDataEngineService *service,
                          ::nextpilot::plotscope::dataengine::IModelService *models,
