@@ -6,7 +6,7 @@
 
 namespace nextpilot::plotscope::data {
 
-using nextpilot::plotscope::dataset::Dataset;
+using nextpilot::plotscope::dataengine::Dataset;
 
 const DataTableModel::Page DataTableModel::kEmptyPage;
 

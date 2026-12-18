@@ -20,8 +20,8 @@ public:
     explicit DatasetService(nextpilot::plotscope::rec::Recorders *recorders = nullptr);
     ~DatasetService() override;
 
-    nextpilot::plotscope::dataset::DatasetTable &datasets() override { return m_datasets; }
-    const nextpilot::plotscope::dataset::DatasetTable &datasets() const override { return m_datasets; }
+    nextpilot::plotscope::dataengine::DatasetTable &datasets() override { return m_datasets; }
+    const nextpilot::plotscope::dataengine::DatasetTable &datasets() const override { return m_datasets; }
     nextpilot::plotscope::context::IngestPipeline &pipeline() override { return m_pipeline; }
     nextpilot::plotscope::context::IngestOrchestrator &orchestrator() override { return m_orchestrator; }
     // 派生序列（data.derive/data.filter/data.state 的会话期结果）：不写回原始
@@ -31,7 +31,7 @@ public:
 
 private:
     // 声明顺序 = 构造顺序：pipeline 依赖 datasets，orchestrator 依赖前两者。
-    nextpilot::plotscope::dataset::DatasetTable m_datasets;
+    nextpilot::plotscope::dataengine::DatasetTable m_datasets;
     DerivedSeriesTable m_derived;
     nextpilot::plotscope::context::IngestPipeline m_pipeline;
     nextpilot::plotscope::context::IngestOrchestrator m_orchestrator;

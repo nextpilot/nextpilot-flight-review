@@ -2,17 +2,17 @@
 
 这里只写开发步骤和当前约定。架构设计、方案取舍和历史记录放 [`../design/`](../design/README.md)，不在这里重复。
 
-| 要做什么                      | 先看                                                                                                                                               |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 第一次上手                    | [`../../src/README.md`](../../src/README.md) → [架构设计记录](../design/architecture.md) → [编译与构建](building.md)                               |
-| 配环境、编译、运行            | [编译与构建](building.md)                                                                                                                          |
-| 配依赖镜像、ccache、PCH       | [构建加速](build-acceleration.md)                                                                                                                  |
-| 跑测试、加测试                | [测试](testing.md)                                                                                                                                 |
-| 提交、推送前自查              | [推送前门禁](push-gate.md)                                                                                                                         |
-| 新增 Contribution / Extension | [扩展注册与贡献机制](extension-registration.md)                                                                                                    |
-| 加设置、状态、会话恢复        | [持久化与会话恢复](persistence.md)                                                                                                                 |
-| 写 uischema 表单              | [uischema 语法](uischema-syntax.md)                                                                                                                |
-| 读协议语义                    | [`../../src/plotscope/workbench/contrib/protocol/common/protocol/SPEC.md`](../../src/plotscope/workbench/contrib/protocol/common/protocol/SPEC.md) |
+| 要做什么                      | 先看                                                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 第一次上手                    | [`../../src/README.md`](../../src/README.md) → [架构设计记录](../design/architecture.md) → [编译与构建](building.md) |
+| 配环境、编译、运行            | [编译与构建](building.md)                                                                                            |
+| 配依赖镜像、ccache、PCH       | [构建加速](build-acceleration.md)                                                                                    |
+| 跑测试、加测试                | [测试](testing.md)                                                                                                   |
+| 提交、推送前自查              | [推送前门禁](push-gate.md)                                                                                           |
+| 新增 Contribution / Extension | [扩展注册与贡献机制](extension-registration.md)                                                                      |
+| 加设置、状态、会话恢复        | [持久化与会话恢复](persistence.md)                                                                                   |
+| 写 uischema 表单              | [uischema 语法](uischema-syntax.md)                                                                                  |
+| 读协议语义                    | [`../../src/plotscope/dataengine/common/protocol/SPEC.md`](../../src/plotscope/dataengine/common/protocol/SPEC.md)   |
 
 性能基线、VSCode 命名对位和方案对比属于设计参考，见 [`../design/README.md`](../design/README.md)，不放开发步骤。
 

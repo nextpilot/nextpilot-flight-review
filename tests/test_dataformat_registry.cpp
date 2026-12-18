@@ -17,7 +17,7 @@
  * 表是进程单例，每个用例用独立的 owner（"ut:xxx"）登记，结束时 undeclare 清干净。
  */
 
-using nextpilot::plotscope::dataset::DataFormatRegistry;
+using nextpilot::plotscope::dataengine::DataFormatRegistry;
 
 namespace {
 

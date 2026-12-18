@@ -41,10 +41,10 @@ find_program(PS_CARGO NAMES cargo HINTS "$ENV{HOME}/.cargo/bin")
 if(NOT PS_CARGO)
   message(FATAL_ERROR "找不到 cargo：Dataset 由 Rust kernel 管理，请先安装 rustup")
 endif()
-set(_ps_kernel_dir "${CMAKE_SOURCE_DIR}/src/plotscope/dataset/common/model/kernel")
+set(_ps_kernel_dir "${CMAKE_SOURCE_DIR}/src/plotscope/dataengine/common/model/kernel")
 
 # --- Rust 工具链预检（纯本地判定，不联网）---
-# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 src/plotscope/dataset/common/model/kernel/）读到 rust-toolchain.toml
+# `cargo` 是 rustup 的 shim：它在 WORKING_DIRECTORY（这里是 src/plotscope/dataengine/common/model/kernel/）读到 rust-toolchain.toml
 # 的 channel，发现该工具链没装时会静默去 static.rust-lang.org 下载，国内网络下表现为
 # "构建卡住十几分钟且没有任何输出"。这里在 configure 阶段就把这件事挑明，报错里直接给出
 # 可执行的安装命令与镜像脚本，避免下一个人再靠猜。
@@ -64,7 +64,7 @@ if(NOT DEFINED ENV{RUSTUP_TOOLCHAIN})
     file(GLOB _ps_tc_installed "${_ps_rustup_home}/toolchains/${_ps_tc_channel}-*")
     if(NOT _ps_tc_installed)
       message(FATAL_ERROR
-        "缺少 Rust 工具链 ${_ps_tc_channel}（由 src/plotscope/dataset/common/model/kernel/rust-toolchain.toml 指定），"
+        "缺少 Rust 工具链 ${_ps_tc_channel}（由 src/plotscope/dataengine/common/model/kernel/rust-toolchain.toml 指定），"
         "构建时 rustup 会尝试联网下载 https://static.rust-lang.org，国内网络下常见长时间无响应。\n"
         "  先安装：rustup toolchain install ${_ps_tc_channel}\n"
         "  或用工程脚本（自动轮询代码里的国内镜像）：python tools/setup/setup.py install rust\n"
@@ -196,20 +196,20 @@ if(NOT PS_WORKBENCH_ONLY)
 
   # 摄取逻辑库（IngestOrchestrator/Pipeline/ParserCatalog/StorageService 等）：
   # 只编不依赖已删 SettingsStore/Intent 的可编类；ScriptFacade 等死符号类物理删除。
-  add_subdirectory(plotscope/dataset/ingest)
+  add_subdirectory(plotscope/dataengine/ingest)
 
   # 内置解析器实现（OBJECT 库，静态自注册进 parserProviders）：
   # 只编纯 SPI 实现（字节→批），不编依赖 Intent 的 CsvFormatParser/CustomProtocolFormatParser
   # 声明层（那是 AppContext 工具箱的 IMessageParser 门面，data.load 不需要）。
   add_library(ps_parsers_builtin OBJECT
-      plotscope/dataset/contrib/common/CsvParser.cpp
-      plotscope/dataset/contrib/common/CsvParser.h
-      plotscope/dataset/contrib/common/CustomProtocolParser.cpp
-      plotscope/dataset/contrib/common/CustomProtocolParser.h
-      plotscope/dataset/contrib/common/PspxParser.cpp
-      plotscope/dataset/contrib/common/PspxParser.h
+      plotscope/dataengine/contrib/common/CsvParser.cpp
+      plotscope/dataengine/contrib/common/CsvParser.h
+      plotscope/dataengine/contrib/common/CustomProtocolParser.cpp
+      plotscope/dataengine/contrib/common/CustomProtocolParser.h
+      plotscope/dataengine/contrib/common/PspxParser.cpp
+      plotscope/dataengine/contrib/common/PspxParser.h
   )
-  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plotscope/dataset/contrib/common)
+  target_include_directories(ps_parsers_builtin PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plotscope/dataengine/contrib/common)
   # CustomProtocolParser 用 ps_protocol 的 SequentialCodec；PspxParser 同理。
   target_link_libraries(ps_parsers_builtin PUBLIC ps_parser_core ps_protocol)
   set_target_properties(ps_parsers_builtin PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -335,7 +335,7 @@ if(NOT PS_WORKBENCH_ONLY)
   # plot：绘图页贡献。
   add_subdirectory(plotscope/workbench/contrib/plotting)
   # recording：录制（sink）独立模块，格式 × 后端正交组合。
-  add_subdirectory(plotscope/dataset/recording)
+  add_subdirectory(plotscope/dataengine/recording)
   # dataset：数据工作台贡献（地基库 ps_dataset / ps_context / ps_parser 已在上方全量段编入）。
   add_subdirectory(plotscope/workbench/contrib/dataload)
   # MCP stdio 桥 + AI 工具门面贡献，只在 plotscope 入口的 --mcp 路径启用。

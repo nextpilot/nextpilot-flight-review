@@ -80,7 +80,7 @@ protocol  = 'src/plotscope/workbench/contrib/protocol/**/common/**'
 toolbox   = 'src/plotscope/toolbox/**'
 plotscope           = 'src/plotscope/**'
 plotscope-base      = 'src/plotscope/base/**'
-plotscope-dataset   = 'src/plotscope/dataset/**'
+plotscope-dataengine   = 'src/plotscope/dataengine/**'
 plotscope-workbench = 'src/plotscope/workbench/**'
 plotscope-contrib   = 'src/plotscope/workbench/contrib/**'
 
@@ -222,7 +222,7 @@ note = '业务区引骨架公共面（状态栏登记、编辑器服务、上下
 path = 'src/plotscope/workbench/common/**'
 allow = [
     'src/plotscope/workbench/common/**',
-    'src/plotscope/dataset/common/uischema/**',
+    'src/plotscope/dataengine/common/uischema/**',
     '@plotscope-base',
     'src/minimal/platform/theme/common/**',
 ]
@@ -252,7 +252,7 @@ note = '工具箱每个子包内部自引'
 # 实现的是 plotscope 数据侧的 SPI，故只放行解析器契约目录与 plotscope 底座，不开整棵树。
 [[include]]
 path = 'src/plotscope/toolbox/**'
-allow = ['src/plotscope/dataset/common/parser/**', 'src/plotscope/base/common/**']
+allow = ['src/plotscope/dataengine/common/parser/**', 'src/plotscope/base/common/**']
 note = '内置解析器实现吃 plotscope 数据侧解析器契约（SPI / provider 注册 / 解码帧）'
 
 # ---------------------------------------------------------------- plotscope 树
@@ -263,19 +263,19 @@ note = '内置解析器实现吃 plotscope 数据侧解析器契约（SPI / prov
 [[include]]
 path = '@plotscope-base'
 allow = ['@plotscope-base', 'src/minimal/base/**/common/**']
-forbid = ['@plotscope-dataset', '@plotscope-workbench', '@toolbox']
+forbid = ['@plotscope-dataengine', '@plotscope-workbench', '@toolbox']
 note = 'plotscope 底座只认骨架 base 的 common 层（errors.h），不引数据平面与业务包'
 
 [[include]]
-path = '@plotscope-dataset'
+path = '@plotscope-dataengine'
 allow = [
-    '@plotscope-dataset',
+    '@plotscope-dataengine',
     '@plotscope-base',
     'src/minimal/base/**/common/**',
     'src/minimal/platform/**/common/**',
     '@third',
 ]
-note = '数据平面（dataset，对位 editor）只引自己、底座与骨架 base/platform 的 common 层（服务契约），不引编辑器与工作台'
+note = '数据平面（dataengine，对位 editor）只引自己、底座与骨架 base/platform 的 common 层（服务契约），不引编辑器与工作台'
 
 # ---------------------------------------------------------------- 第三方
 
@@ -293,7 +293,7 @@ path = 'src/plotscope/workbench/contrib/~/**'
 except = [
     'src/plotscope/workbench/contrib/examples/**',  # 教学示例：故意走 IExtensionDescription 那条老路
     'src/plotscope/workbench/contrib/report/**',    # 报表页仍按 Extension 描述面登记，未转 Workbench Contribution
-    'src/plotscope/dataset/recording/**',   # 录制 sink 属数据平面，不是贡献包
+    'src/plotscope/dataengine/recording/**',   # 录制 sink 属数据平面，不是贡献包
 ]
 require = ['registerWorkbenchContribution2']
 forbid = [

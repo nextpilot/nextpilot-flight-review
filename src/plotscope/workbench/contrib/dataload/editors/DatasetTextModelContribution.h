@@ -21,7 +21,7 @@
 #include <vector>
 
 namespace nextpilot::plotscope {
-namespace dataset {
+namespace dataengine {
 class DatasetTextModelContentProvider;
 }
 } // namespace nextpilot::plotscope
@@ -42,7 +42,7 @@ public:
     void dispose() override;
 
 private:
-    std::unique_ptr<nextpilot::plotscope::dataset::DatasetTextModelContentProvider> m_provider;
+    std::unique_ptr<nextpilot::plotscope::dataengine::DatasetTextModelContentProvider> m_provider;
     std::vector<std::unique_ptr<nextpilot::plotscope::base::IDisposable>> m_registrations;
     bool m_disposed = false;
 };

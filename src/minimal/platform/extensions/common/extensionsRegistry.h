@@ -6,12 +6,10 @@
 // 基准分工（本类只做前一半）：
 //   1. 机制层（本类）：使用方声明一个扩展点 id，扩展在 manifest 的 `contributes.<id>`
 //      下写声明，机制按原样收集成条目交给声明方；机制**不认识任何键的字段语义**。
-//   2. 语义层（使用方）：例如数据格式声明由 dataset 的 DataFormatRegistry 解释
+//   2. 语义层（使用方）：例如数据格式声明由数据引擎的 DataFormatRegistry 解释
 //      （对位基准 workbench 的 `languagesExtensionPoint.ts` + `LanguagesRegistry`）。
 //
-// 本仓此前是另一套老写法：`IExtensionContributions` 为每个键硬编码一个 struct 字段，
-// 解析器逐键手写校验，`datatypes`（数据格式）这个概念因此焊进了骨架 —— 骨架要能独立
-// 复用，就不该认识业务方言键。本类把机制抽出来，键的语义归声明方。
+// 骨架要能独立复用，就不能认识业务方言键：本类只做机制，键的语义归声明方。
 //
 // 与基准的有意差异：
 //   - 不做 JSON Schema 引擎：`registerExtensionPoint` 只登记 id，字段校验由声明方在

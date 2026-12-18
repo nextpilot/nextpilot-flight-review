@@ -32,7 +32,7 @@
 
 ## revision 短路（契约层配套）
 
-与画布脏标记正交的另一处防重复开销：`PersistentStateEntry`（`src/plotscope/dataset/ingest`）支持可选
+与画布脏标记正交的另一处防重复开销：`PersistentStateEntry`（`src/plotscope/dataengine/ingest`）支持可选
 `revision` 回调——`collect()` 在版本未变时**复用上次序列化结果**（`m_serializeCache`），
 跳过昂贵的 serialize（如导出全部曲线样式）。约束：serialize 的输出必须只依赖 revision
 覆盖的内容。诊断计数 `lastCacheHits()`。

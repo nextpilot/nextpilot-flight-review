@@ -12,13 +12,13 @@ PlotScope 是一个 Qt/C++ 桌面工作台。壳负责区域、页签、命令�
 - `plotscope/`：产品树（业务面），内部分四层：
   - `plotscope/base/`：产品底座（`Result`、错误码表），最底层。
   - `plotscope/platform/`：数据侧基础服务契约（运行时桥 / 落盘与缓存 / 字节获取与目录监听）。**当前是空层**，只有说明，见 `src/plotscope/platform/README.md`。
-  - `plotscope/dataset/`：数据平面（uischema 参数表 / 解析器契约 / transform / 数据集模型 + Rust kernel），相当于 VSCode `vs/editor/` 的位置。
+  - `plotscope/dataengine/`：数据平面（uischema 参数表 / 解析器契约 / transform / 数据集模型 + Rust kernel），相当于 VSCode `vs/editor/` 的位置。
   - `plotscope/workbench/contrib/`：普通 Workbench Contribution，随产品目标编译。
   - `plotscope/toolbox/`：官方内置 Extension，随宿主编译，不动态扫描。当前是 legacy。
 - `plugin/`：第三方 Extension 的规划目录，运行时扫描加载。当前尚未建立。
 - `3rdparty/`：vendored 第三方库。
 
-Rust 数据平面在 `plotscope/dataset/common/model/kernel/`，只经 C ABI 进入。方向单向：plotscope 可以引 minimal 的公共头，minimal 不许引 plotscope 任何一件。
+Rust 数据平面在 `plotscope/dataengine/common/model/kernel/`，只经 C ABI 进入。方向单向：plotscope 可以引 minimal 的公共头，minimal 不许引 plotscope 任何一件。
 
 ## 三种接入方式
 

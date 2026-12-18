@@ -1357,8 +1357,8 @@ TEST_CASE("dataset: parserOptions 透传 configure 改变解析结果")
     using namespace nextpilot::plotscope;
     using namespace nextpilot::plotscope::data;
     using namespace nextpilot::plotscope::context;
-    using nextpilot::plotscope::dataset::Dataset;
-    using nextpilot::plotscope::dataset::Table;
+    using nextpilot::plotscope::dataengine::Dataset;
+    using nextpilot::plotscope::dataengine::Table;
 
     QTemporaryDir dir;
     REQUIRE(dir.isValid());
@@ -1389,7 +1389,7 @@ TEST_CASE("dataset: parserOptions 透传 configure 改变解析结果")
 // 验证：与文件名无关、内容敏感、大文件采样头部敏感；端到端相同内容（不同文件名）复用 id。
 TEST_CASE("dataset: 内容指纹与去重（文件名无关/内容敏感/相同内容复用 id）")
 {
-    using namespace nextpilot::plotscope::dataset;
+    using namespace nextpilot::plotscope::dataengine;
     using namespace nextpilot::plotscope::context;
 
     QTemporaryDir dir;
@@ -1483,7 +1483,7 @@ TEST_CASE("dataset: psc 缓存按内容指纹失效（同长度改写也重解�
     using namespace nextpilot::plotscope;
     using namespace nextpilot::plotscope::data;
     using namespace nextpilot::plotscope::context;
-    using namespace nextpilot::plotscope::dataset;
+    using namespace nextpilot::plotscope::dataengine;
 
     QTemporaryDir dir;
     REQUIRE(dir.isValid());

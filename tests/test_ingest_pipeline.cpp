@@ -23,9 +23,9 @@
 
 using nextpilot::plotscope::context::IngestOrchestrator;
 using nextpilot::plotscope::context::IngestPipeline;
-using nextpilot::plotscope::dataset::Dataset;
-using nextpilot::plotscope::dataset::DatasetTable;
-using nextpilot::plotscope::dataset::ParserBinding;
+using nextpilot::plotscope::dataengine::Dataset;
+using nextpilot::plotscope::dataengine::DatasetTable;
+using nextpilot::plotscope::dataengine::ParserBinding;
 namespace parserProviders = nextpilot::plotscope::parser::parserProviders;
 
 namespace {
@@ -143,7 +143,7 @@ int echoRows(const DatasetTable &repo, int datasetId)
     const Dataset *ds = repo.get(datasetId);
     if (!ds)
         return -1;
-    const nextpilot::plotscope::dataset::Table *t = ds->table(QStringLiteral("echo"));
+    const nextpilot::plotscope::dataengine::Table *t = ds->table(QStringLiteral("echo"));
     return t ? t->rows : -1;
 }
 

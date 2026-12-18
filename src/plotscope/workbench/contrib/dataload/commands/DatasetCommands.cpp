@@ -167,7 +167,7 @@ QJsonArray snapshotWorkspaceSources(::nextpilot::plotscope::data::IDatasetServic
         return arr;
     for (int id : service->orchestrator().sourceIds())
     {
-        const nextpilot::plotscope::dataset::DataSourceInfo *info = service->orchestrator().sourceInfo(id);
+        const nextpilot::plotscope::dataengine::DataSourceInfo *info = service->orchestrator().sourceInfo(id);
         if (!info || info->origin.isEmpty())
             continue;
         QJsonObject item;

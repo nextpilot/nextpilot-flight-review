@@ -16,8 +16,8 @@
 
 #include "doctest_compat.h"
 
-using nextpilot::plotscope::dataset::Dataset;
-using nextpilot::plotscope::dataset::DatasetTable;
+using nextpilot::plotscope::dataengine::Dataset;
+using nextpilot::plotscope::dataengine::DatasetTable;
 
 TEST_CASE("dataset tables domain capabilities")
 {
@@ -55,12 +55,12 @@ TEST_CASE("dataset tables domain capabilities")
 
         // --- onDidChange 信号带 id：增删各自发一条（对位 VSCode model 事件）---
         int added = 0, removed = 0;
-        nextpilot::plotscope::dataset::DatasetId lastId = -1;
-        QObject::connect(&datasets, &DatasetTable::datasetAdded, [&](nextpilot::plotscope::dataset::DatasetId id) {
+        nextpilot::plotscope::dataengine::DatasetId lastId = -1;
+        QObject::connect(&datasets, &DatasetTable::datasetAdded, [&](nextpilot::plotscope::dataengine::DatasetId id) {
             ++added;
             lastId = id;
         });
-        QObject::connect(&datasets, &DatasetTable::datasetRemoved, [&](nextpilot::plotscope::dataset::DatasetId id) {
+        QObject::connect(&datasets, &DatasetTable::datasetRemoved, [&](nextpilot::plotscope::dataengine::DatasetId id) {
             ++removed;
             lastId = id;
         });

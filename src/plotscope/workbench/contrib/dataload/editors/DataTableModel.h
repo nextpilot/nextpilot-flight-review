@@ -28,7 +28,7 @@ public:
 
     // 绑定数据集的某张表（只读快照）；ds 生命周期须长于模型（仓库持有）。
     // table 为空串 = 解绑（空模型）。
-    void setDataset(const nextpilot::plotscope::dataset::Dataset *ds, const QString &table);
+    void setDataset(const nextpilot::plotscope::dataengine::Dataset *ds, const QString &table);
 
     // --- 诊断/验收 ---
     int pageFetchCount() const { return m_pageFetches; } // 实际发生的页读取次数
@@ -52,8 +52,8 @@ private:
     // 懒加载取页：未命中时一次性读整页（时间 + 全部列），计一次 fetch。
     const Page &page(int pageIndex) const;
 
-    const nextpilot::plotscope::dataset::Dataset *m_ds = nullptr;
-    const nextpilot::plotscope::dataset::Table *m_table = nullptr;
+    const nextpilot::plotscope::dataengine::Dataset *m_ds = nullptr;
+    const nextpilot::plotscope::dataengine::Table *m_table = nullptr;
     QString m_tableName;
     int m_pageSize = 1024;
     // cost=1/页；容量按页数算，页内内存 = 1024 行 × 列数 × 8B（10 列约 80KB）。

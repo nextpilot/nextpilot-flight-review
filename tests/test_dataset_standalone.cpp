@@ -3,7 +3,7 @@
 // 本 target 在 CMake 里**只链 ps_dataset + Qt6::Core**，不链 ps_core、
 // 不链任何 module/extension/host。若哪天 Dataset 又偷偷依赖了 core 业务类型，
 // 这里会直接链接失败——这就是抽库的硬承诺，不是口头声明。
-#include "Dataset.h"          // 来自 ps_dataset（不是 ps_core）
+#include "Dataset.h" // 来自 ps_dataset（不是 ps_core）
 #include "DatasetTable.h"
 #include "base/common/errors.h" // 来自 ps_foundation
 
@@ -17,7 +17,7 @@
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::foundation;
-using namespace nextpilot::plotscope::dataset;
+using namespace nextpilot::plotscope::dataengine;
 
 TEST_CASE("test dataset standalone")
 {
@@ -35,8 +35,7 @@ TEST_CASE("test dataset standalone")
     const QVector<double> v{10.0, 20.0, 30.0, 40.0};
     const int tableIdx = ds.addTable(QStringLiteral("ch"), t);
     CHECK(tableIdx >= 0);
-    CHECK(ds.addF64Column(QStringLiteral("ch"), QStringLiteral("y"),
-                          QStringLiteral("V"), v));
+    CHECK(ds.addF64Column(QStringLiteral("ch"), QStringLiteral("y"), QStringLiteral("V"), v));
 
     const Table *table = ds.table(QStringLiteral("ch"));
     CHECK(table != nullptr);
@@ -44,8 +43,7 @@ TEST_CASE("test dataset standalone")
     CHECK(table->columnIndex(QStringLiteral("y")) >= 0);
 
     // readWindow 用纳秒时间轴；[0s, 3s] 内应取回 4 点。
-    auto view = ds.readWindow(QStringLiteral("ch"), QStringLiteral("y"),
-                              0, 3'000'000'000, 4096);
+    auto view = ds.readWindow(QStringLiteral("ch"), QStringLiteral("y"), 0, 3'000'000'000, 4096);
     CHECK(view.has_value());
     CHECK(view->size() == 4);
     CHECK(view->value.last() == 40.0);
@@ -72,7 +70,7 @@ TEST_CASE("test dataset standalone")
         QVector<bool> nulls(N, false);
         for (int i = 0; i < N; ++i)
         {
-            tt[i] = i * 0.001;           // 1 kHz 采样
+            tt[i] = i * 0.001; // 1 kHz 采样
             a[i] = i * 2.0 + 1.0;
             b[i] = i % 7 == 3 ? 0.0 : i * 0.5; // 每 7 行埋一个 null
             nulls[i] = (i % 7 == 3);
@@ -86,18 +84,15 @@ TEST_CASE("test dataset standalone")
         QVector<double> timeSec;
         QVector<double> va;
         QVector<double> vb;
-        const int starts[] = {0, 1, 37, 256, 500, 987, 999, 1000, 1234}
-        ;
+        const int starts[] = {0, 1, 37, 256, 500, 987, 999, 1000, 1234};
         for (const int start : starts)
         {
             const int gotT = big.readTimeRows(QStringLiteral("t1"), start, 64, timeSec);
             QVector<double> vaPage;
-            const int gotA = big.readColumnRows(QStringLiteral("t1"), QStringLiteral("a"),
-                                                start, 64, vaPage);
+            const int gotA = big.readColumnRows(QStringLiteral("t1"), QStringLiteral("a"), start, 64, vaPage);
             va = vaPage;
             QVector<double> vbPage;
-            const int gotB = big.readColumnRows(QStringLiteral("t1"), QStringLiteral("b"),
-                                                start, 64, vbPage);
+            const int gotB = big.readColumnRows(QStringLiteral("t1"), QStringLiteral("b"), start, 64, vbPage);
             vb = vbPage;
             const int expect = qMax(0, qMin(64, N - start));
             CHECK(gotT == expect);

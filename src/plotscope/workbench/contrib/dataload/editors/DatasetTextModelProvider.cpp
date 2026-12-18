@@ -8,7 +8,7 @@
 #include <QStringList>
 #include <QUuid>
 
-namespace nextpilot::plotscope::dataset {
+namespace nextpilot::plotscope::dataengine {
 
 namespace {
 
@@ -155,4 +155,4 @@ void DatasetTextModelContentProvider::resolvePending(dataset::DatasetId id)
     }
 }
 
-} // namespace nextpilot::plotscope::dataset
+} // namespace nextpilot::plotscope::dataengine

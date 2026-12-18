@@ -14,7 +14,7 @@
 
 #include "doctest_compat.h"
 
-using namespace nextpilot::plotscope::dataset;
+using namespace nextpilot::plotscope::dataengine;
 using nextpilot::plotscope::data::DataTableModel;
 
 TEST_CASE("test data table")
@@ -30,8 +30,7 @@ TEST_CASE("test data table")
         const QVector<double> v{10.0, 20.0, 30.0, 40.0};
         Dataset ds = Dataset::create(QStringLiteral("small"), QStringLiteral("csv"));
         CHECK(ds.addTable(QStringLiteral("t"), t) >= 0);
-        CHECK(ds.addF64Column(QStringLiteral("t"), QStringLiteral("y"),
-                              QStringLiteral("V"), v));
+        CHECK(ds.addF64Column(QStringLiteral("t"), QStringLiteral("y"), QStringLiteral("V"), v));
 
         DataTableModel m;
         m.setDataset(&ds, QStringLiteral("t"));
@@ -81,8 +80,7 @@ TEST_CASE("test data table")
         build.start();
         Dataset ds = Dataset::create(QStringLiteral("big"), QStringLiteral("csv"));
         CHECK(ds.addTable(QStringLiteral("big"), t) >= 0);
-        CHECK(ds.addF64Column(QStringLiteral("big"), QStringLiteral("y"),
-                              QStringLiteral("m"), v));
+        CHECK(ds.addF64Column(QStringLiteral("big"), QStringLiteral("y"), QStringLiteral("m"), v));
         const qint64 buildMs = build.elapsed();
         fprintf(stdout, "[perf] 构建百万行数据集 %lld ms\n", buildMs);
 
@@ -118,8 +116,8 @@ TEST_CASE("test data table")
         CHECK(m.pageFetchCount() == fetches);
         CHECK(m.lastPageMs() < 100);
 
-        fprintf(stdout, "[perf] 百万行：跳尾 %lld ms / 回首 %lld ms / 跳中 %lld ms（<100ms 验收线）\n",
-                jumpMs, homeMs, midMs);
+        fprintf(stdout, "[perf] 百万行：跳尾 %lld ms / 回首 %lld ms / 跳中 %lld ms（<100ms 验收线）\n", jumpMs, homeMs,
+                midMs);
         fprintf(stdout, "[ok] 100 万行懒加载分页验收通过\n");
     }
 

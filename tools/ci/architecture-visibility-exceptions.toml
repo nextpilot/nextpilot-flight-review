@@ -19,22 +19,22 @@
 
 [[include]]
 path = 'src/plotscope/workbench/contrib/dataload/commands/DatasetCommands.cpp'
-except = ['src/plotscope/dataset/recording/**']
+except = ['src/plotscope/dataengine/recording/**']
 reason = '命令面经 kRecordersService 调录制（IL347M）'
 
 [[include]]
 path = 'src/plotscope/workbench/contrib/dataload/service/DatasetService.cpp'
-except = ['src/plotscope/dataset/recording/**']
+except = ['src/plotscope/dataengine/recording/**']
 reason = '构造注入录制旁路（IL347M）'
 
 [[include]]
 path = 'src/plotscope/workbench/contrib/dataload/common/context/IngestOrchestrator.cpp'
-except = ['src/plotscope/dataset/recording/**']
+except = ['src/plotscope/dataengine/recording/**']
 reason = '摄入时 writeForSource 旁路（IL347M）'
 
 [[include]]
 path = 'src/plotscope/workbench/contrib/dataload/workbench/DataWorkbenchContribution.cpp'
-except = ['src/plotscope/dataset/recording/**']
+except = ['src/plotscope/dataengine/recording/**']
 reason = '替 recording 装配服务（IL347M）'
 
 [[include]]

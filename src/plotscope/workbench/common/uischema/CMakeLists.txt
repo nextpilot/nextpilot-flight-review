@@ -2,7 +2,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 
 # ps_uischema_widgets：uischema 的呈现面（参数表单渲染 + 菜单图标取色）。
 # 契约与 metadata（ParamSpec / PropertySchema / FormSchema / SchemaEngine / Selection）
-# 已按分层归位 src/plotscope/dataset/common/uischema（ps_uischema），本目录只留 UI 这一半：
+# 已按分层归位 src/plotscope/dataengine/common/uischema（ps_uischema），本目录只留 UI 这一半：
 # MenuIcons.cpp 用 WorkbenchThemeService::themeColor（符号在 ps_workbench_theme），
 # 这条依赖决定了它留在业务区，不能住进 plotscope 底座树。
 add_library(ps_uischema_widgets STATIC

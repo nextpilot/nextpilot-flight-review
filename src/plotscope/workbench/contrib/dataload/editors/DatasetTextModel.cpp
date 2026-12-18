@@ -2,7 +2,7 @@
 
 #include <QStringList>
 
-namespace nextpilot::plotscope::dataset {
+namespace nextpilot::plotscope::dataengine {
 
 namespace {
 
@@ -138,4 +138,4 @@ QVector<LodTriple> DatasetChannelTextModel::lodMinMax(TimeNs t0Ns, TimeNs t1Ns, 
     return m_dataset.lodMinMax(m_table, m_column, t0Ns, t1Ns, px);
 }
 
-} // namespace nextpilot::plotscope::dataset
+} // namespace nextpilot::plotscope::dataengine

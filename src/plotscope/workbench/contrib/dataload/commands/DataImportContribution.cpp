@@ -50,7 +50,7 @@ int loadAndOpen(IDatasetService *service, nextpilot::plotscope::workbench::IEdit
                 const QString &format, const QByteArray &optionsJson = {})
 {
     if (!service || path.isEmpty())
-        return nextpilot::plotscope::dataset::kInvalidDataset;
+        return nextpilot::plotscope::dataengine::kInvalidDataset;
 
     QStringList parsers;
     if (!format.isEmpty())
@@ -59,7 +59,7 @@ int loadAndOpen(IDatasetService *service, nextpilot::plotscope::workbench::IEdit
     options.parserOptions = optionsJson;
     const Result<int> loaded = service->orchestrator().openFile(path, parsers, QString(), options);
     if (!loaded.ok())
-        return nextpilot::plotscope::dataset::kInvalidDataset;
+        return nextpilot::plotscope::dataengine::kInvalidDataset;
 
     const int id = loaded.value();
     if (!editors)

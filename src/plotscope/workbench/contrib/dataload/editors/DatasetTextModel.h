@@ -18,7 +18,7 @@
 
 #include <memory>
 
-namespace nextpilot::plotscope::dataset {
+namespace nextpilot::plotscope::dataengine {
 
 // 四种内容来源 scheme 的单一真相：URI 解析（本文件）、provider 分支、内容来源声明
 // （core.dataset 贡献）都从这里取，不各自写字面量。
@@ -88,4 +88,4 @@ private:
     bool m_disposed = false;
 };
 
-} // namespace nextpilot::plotscope::dataset
+} // namespace nextpilot::plotscope::dataengine

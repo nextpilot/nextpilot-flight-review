@@ -28,7 +28,7 @@ class IDatasetService; // 前向声明：避免头文件引入 data 实现头
 }
 } // namespace nextpilot::plotscope
 
-namespace nextpilot::plotscope::dataset {
+namespace nextpilot::plotscope::dataengine {
 
 class DatasetTextModelContentProvider final : public editor::ITextModelContentProvider
 {
@@ -61,4 +61,4 @@ private:
     bool m_watchingDatasets = false;
 };
 
-} // namespace nextpilot::plotscope::dataset
+} // namespace nextpilot::plotscope::dataengine
