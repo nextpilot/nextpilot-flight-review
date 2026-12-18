@@ -25,7 +25,7 @@ foundation::Event<DatasetId> ModelService::onModelAdded() const
 {
     return [this](foundation::EventType<DatasetId>::Listener listener) -> std::unique_ptr<base::IDisposable> {
         const QMetaObject::Connection conn =
-            QObject::connect(&m_table, &DatasetTable::datasetAdded, const_cast<ModelService *>(this),
+            QObject::connect(&m_table, &DatasetTable::datasetAdded, this,
                              [listener = std::move(listener)](DatasetId id) { listener(id); });
         return base::toDisposable([conn] { QObject::disconnect(conn); });
     };
@@ -35,7 +35,7 @@ foundation::Event<DatasetId> ModelService::onModelRemoved() const
 {
     return [this](foundation::EventType<DatasetId>::Listener listener) -> std::unique_ptr<base::IDisposable> {
         const QMetaObject::Connection conn =
-            QObject::connect(&m_table, &DatasetTable::datasetRemoved, const_cast<ModelService *>(this),
+            QObject::connect(&m_table, &DatasetTable::datasetRemoved, this,
                              [listener = std::move(listener)](DatasetId id) { listener(id); });
         return base::toDisposable([conn] { QObject::disconnect(conn); });
     };

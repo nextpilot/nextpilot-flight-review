@@ -1118,9 +1118,9 @@ TEST_CASE("dataset: data.params 读 Text 参数表（迁移核对补测）")
     const QVector<const char *> keys{k0.constData(), k1.constData()};
     const QVector<const char *> vals{v0.constData(), v1.constData()};
     ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("key"), QStringLiteral(""), dataengine::ValueType::Text,
-                      keys.constData(), nullptr, 2);
+                      static_cast<const void *>(keys.constData()), nullptr, 2);
     ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("value"), QStringLiteral(""),
-                      dataengine::ValueType::Text, vals.constData(), nullptr, 2);
+                      dataengine::ValueType::Text, static_cast<const void *>(vals.constData()), nullptr, 2);
     const dataengine::DatasetId dsId = models->createModel(std::move(ds));
 
     QVariantMap args;

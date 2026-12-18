@@ -147,9 +147,18 @@ add_subdirectory(minimal/platform/extensions/common)
 # 纯 Qt Core，headless 可用；不依赖任何机制库，故紧随 foundation 定义。
 add_subdirectory(minimal/platform/instantiation)
 
+# plotscope 子树的构建目录统一落 build/plotscope。
+# 产品可执行文件就叫 plotscope，产物写在 build/src/plotscope；子树若按默认在
+# build/src/plotscope/ 下建目录，链接期会 "cannot open output file src/plotscope:
+# Is a directory"（Linux/macOS 实测；Windows 因 .exe 后缀侥幸不撞）。
+function(add_plotscope_subdirectory _rel)
+  string(REGEX REPLACE "^plotscope/" "" _rest "${_rel}")
+  add_subdirectory("${_rel}" "${CMAKE_BINARY_DIR}/plotscope/${_rest}")
+endfunction()
+
 # Arrow 导入导出通道（nanoarrow，纯转换库；不依赖 Qt/kernel/上层）。
 if(NOT PS_WORKBENCH_ONLY)
-  add_subdirectory(plotscope/workbench/contrib/plotting/common/chart/arrow)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/plotting/common/chart/arrow)
 endif()
 
 # === 注册表最小核（header-only，先于 core 定义）===
@@ -196,7 +205,7 @@ if(NOT PS_WORKBENCH_ONLY)
 
   # 摄取逻辑库（IngestOrchestrator/Pipeline/ParserCatalog/StorageService 等）：
   # 只编不依赖已删 SettingsStore/Intent 的可编类；ScriptFacade 等死符号类物理删除。
-  add_subdirectory(plotscope/dataengine/ingest)
+  add_plotscope_subdirectory(plotscope/dataengine/ingest)
 
   # 内置解析器实现（OBJECT 库，静态自注册进 parserProviders）：
   # 只编纯 SPI 实现（字节→批），不编依赖 Intent 的 CsvFormatParser/CustomProtocolFormatParser
@@ -263,18 +272,18 @@ else()
 # === 工作台共用呈现件 ===
 # workbench/common 只剩 uischema 的呈现面：参数表单渲染与菜单图标取色，链接 ps_uischema
 # 契约与 ps_workbench_theme；契约那一半已归位 dataengine/common/uischema。
-add_subdirectory(plotscope/workbench/common)
-add_subdirectory(plotscope/workbench/contrib/report)
+add_plotscope_subdirectory(plotscope/workbench/common)
+add_plotscope_subdirectory(plotscope/workbench/contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。
 # 每个领域一个包，保留格式声明层与 SPI 解析器；旧 Pack 机制（PS_REGISTER_PACK）已删除。
-add_subdirectory(plotscope/toolbox/autopilot)
-add_subdirectory(plotscope/toolbox/autopilot/apbin)
-add_subdirectory(plotscope/toolbox/automotive)
-add_subdirectory(plotscope/toolbox/automotive/mdf)
-add_subdirectory(plotscope/toolbox/automotive/blf)
-add_subdirectory(plotscope/toolbox/robotics)
-add_subdirectory(plotscope/toolbox/robotics/rosbag2)
-add_subdirectory(plotscope/toolbox/gnss)
+add_plotscope_subdirectory(plotscope/toolbox/autopilot)
+add_plotscope_subdirectory(plotscope/toolbox/autopilot/apbin)
+add_plotscope_subdirectory(plotscope/toolbox/automotive)
+add_plotscope_subdirectory(plotscope/toolbox/automotive/mdf)
+add_plotscope_subdirectory(plotscope/toolbox/automotive/blf)
+add_plotscope_subdirectory(plotscope/toolbox/robotics)
+add_plotscope_subdirectory(plotscope/toolbox/robotics/rosbag2)
+add_plotscope_subdirectory(plotscope/toolbox/gnss)
 endif()
 # 工具箱装配层（Toolbox/PluginScanner）已并入 host：装配是组合根能力，
 # 不属领域包。见 workbench/services/host/CMakeLists.txt。
@@ -318,7 +327,7 @@ target_compile_features(ps_minimal INTERFACE cxx_std_17)
 # 工作台测试夹具：两种模式都编，但都不进 plotscope-minimal 链接闭包。
 # - hello：只依赖 ps_minimal 公开面，验证 minimal 的内置扩展闭环（教学示例，不随产品链接）。
 # - Scintilla：内置编辑器 ps_editor_scintilla（已归位 minimal），只链 minimal 骨架库 + vendored scintilla/lexilla，验证编辑器贡献注册。
-add_subdirectory(plotscope/workbench/contrib/examples/hello)
+add_plotscope_subdirectory(plotscope/workbench/contrib/examples/hello)
 
 # Scintilla 文本编辑器：已从 contrib 归位 minimal 内置编辑器（ps_editor_scintilla）。
 # 控件核心在 editor/browser/widget/scintilla，贡献注册直接放 editor/contrib/
@@ -330,19 +339,19 @@ add_subdirectory(minimal/editor/browser/widget/scintilla)
 # 这些 contrib 在工作台模式下也没有消费者，统一跳过。
 if(NOT PS_WORKBENCH_ONLY)
   # scripting：Lua 脚本后端贡献，不进 minimal 闭包。
-  add_subdirectory(plotscope/workbench/contrib/scripting)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/scripting)
   # protocol：协议页贡献。
-  add_subdirectory(plotscope/workbench/contrib/protocol)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/protocol)
   # plot：绘图页贡献。
-  add_subdirectory(plotscope/workbench/contrib/plotting)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/plotting)
   # recording：录制（sink）独立模块，格式 × 后端正交组合。
-  add_subdirectory(plotscope/dataengine/recording)
+  add_plotscope_subdirectory(plotscope/dataengine/recording)
   # 数据引擎取数口实现：自注册 TU，须在摄取与录制之后接线。
-  add_subdirectory(plotscope/dataengine/services)
+  add_plotscope_subdirectory(plotscope/dataengine/services)
   # dataset：数据工作台贡献（地基库 ps_dataset / ps_context / ps_parser 已在上方全量段编入）。
-  add_subdirectory(plotscope/workbench/contrib/dataload)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/dataload)
   # MCP stdio 桥 + AI 工具门面贡献，只在 plotscope 入口的 --mcp 路径启用。
-  add_subdirectory(plotscope/workbench/contrib/mcp)
+  add_plotscope_subdirectory(plotscope/workbench/contrib/mcp)
 endif()
 
 

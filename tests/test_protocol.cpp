@@ -166,7 +166,7 @@ TEST_CASE("test protocol")
     auto binOp = [](char op, ExprPtr a, ExprPtr b) {
         auto p = std::make_shared<Expr>();
         p->kind = Expr::Bin;
-        p->op = static_cast<int>(op);
+        p->op = static_cast<int>(static_cast<unsigned char>(op));
         p->a = std::move(a);
         p->b = std::move(b);
         return p;
