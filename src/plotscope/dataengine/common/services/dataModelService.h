@@ -4,7 +4,8 @@
 // ITextModelService。职责是"资源 → 模型"的解析与引用借条；模型表本身归 IModelService
 // （modelService.h），摄取编排归 IDataEngineService（IDataEngineService.h）。
 //
-// 承载差异（登记在 tools/ci/vscode-alignment-baseline.toml）：
+// 承载差异（列在此处备查；`check-vscode-alignment` 目前只扫 src/minimal，业务树尚未纳入对位
+// 台账，故不往 tools/ci/vscode-alignment-baseline.toml 登记，否则会留下不命中的假豁免）：
 //   - 基准 createModelReference(resource): Promise<IReference<ITextEditorModel>>；
 //     数据侧解析同步阻塞完成（摄取编排本身同步），故同步返回 IReference<const Dataset>，
 //     失败返回 nullptr（基准为 rejected Promise），"未解析态"不存在。
