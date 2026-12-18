@@ -6,26 +6,26 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 # 由上层决定去向：SPI 解析器转成 PsFrameBatch 进摄取管道，编辑器转成可读文本。
 # 老代码的解码内核（约 2400 行）原样复用，只把产出端从"自建 Dataset"改成中立结构。
 add_library(ps_protocol STATIC
-    src/ProtocolDocument.cpp
-    src/ProtocolSpec.cpp
-    src/core/SharedSpec.cpp
-    src/bin/BinSpec.cpp
-    src/text/TextFormat.cpp
-    src/CompiledProgram.cpp
-    src/ProtocolTemplateStore.cpp
-    src/SequentialCodec.cpp
-    src/DigestEngine.cpp
-    src/StreamDecoder.cpp
-    src/ScriptEngine.cpp
-    include/protocol/ProtocolDocument.h
-    include/protocol/ProtocolSpec.h
-    include/protocol/SequentialCodec.h
-    include/protocol/CompiledProgram.h
-    include/protocol/ProtocolTemplateStore.h
-    include/protocol/DigestEngine.h
-    include/protocol/StreamDecoder.h
-    include/protocol/TextFormat.h
-    include/protocol/ScriptEngine.h
+    ProtocolDocument.cpp
+    ProtocolSpec.cpp
+    core/SharedSpec.cpp
+    bin/BinSpec.cpp
+    text/TextFormat.cpp
+    CompiledProgram.cpp
+    ProtocolTemplateStore.cpp
+    SequentialCodec.cpp
+    DigestEngine.cpp
+    StreamDecoder.cpp
+    ScriptEngine.cpp
+    ProtocolDocument.h
+    ProtocolSpec.h
+    SequentialCodec.h
+    CompiledProgram.h
+    ProtocolTemplateStore.h
+    DigestEngine.h
+    StreamDecoder.h
+    TextFormat.h
+    ScriptEngine.h
 )
 
 # 脚本后端：仓库内 src/3rdparty/lua（源码编库，目标 lua::lua），不走系统包。
@@ -36,6 +36,6 @@ if(NOT TARGET lua)
 endif()
 target_link_libraries(ps_protocol PUBLIC lua::lua)
 target_compile_definitions(ps_protocol PUBLIC PS_PROTOCOL_LUA=1)
-target_include_directories(ps_protocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(ps_protocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ps_protocol PUBLIC Qt6::Core)
 set_target_properties(ps_protocol PROPERTIES AUTOMOC ON)

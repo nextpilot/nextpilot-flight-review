@@ -1,7 +1,7 @@
 #include "CustomProtocolFormatParser.h"
 
-#include "protocol/ProtocolSpec.h"
-#include "protocol/SequentialCodec.h"
+#include "ProtocolSpec.h"
+#include "SequentialCodec.h"
 
 #include <QFile>
 #include <QFileInfo>

@@ -1,10 +1,10 @@
 #include "ProtocolEditorWidget.h"
 
 #include "platform/theme/common/themeService.h"
-#include "protocol/CompiledProgram.h"
-#include "protocol/ProtocolDocument.h"
-#include "protocol/ProtocolSpec.h"
-#include "protocol/SequentialCodec.h"
+#include "CompiledProgram.h"
+#include "ProtocolDocument.h"
+#include "ProtocolSpec.h"
+#include "SequentialCodec.h"
 
 #include <QComboBox>
 #include <QFile>

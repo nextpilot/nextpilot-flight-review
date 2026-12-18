@@ -4,12 +4,12 @@
 // 这是"2407 行资产不是只编译过、而是真能跑"的证明：构造模板 + 帧字节，
 // 验证解码出正确的通道值；同时钉死表达式求值与序列化 round-trip。
 
-#include "protocol/ProtocolDocument.h"
-#include "protocol/ProtocolSpec.h"
-#include "protocol/SequentialCodec.h"
-#include "protocol/CompiledProgram.h"
-#include "protocol/StreamDecoder.h"
-#include "protocol/DigestEngine.h"
+#include "ProtocolDocument.h"
+#include "ProtocolSpec.h"
+#include "SequentialCodec.h"
+#include "CompiledProgram.h"
+#include "StreamDecoder.h"
+#include "DigestEngine.h"
 #include "CustomProtocolParser.h"
 
 #include "ps_parser_spi.h"
@@ -35,8 +35,6 @@
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::protocol;
-
-
 
 // 简单顺序协议：sync(u8=0xAA) + a(u16) + b(u16, transform self*0.1)。无 CRC/series。
 static QByteArray makeTemplate()
@@ -124,9 +122,8 @@ TEST_CASE("test protocol")
     // --- 2c) 仓库 fixture：两个顺序方言模板迁移到 v2 键名后仍通过 validate/parse ---
 #ifdef PS_TEST_FIXTURE_DIR
     {
-        const QStringList fixtures = {
-            QStringLiteral("demo_sequential.psproto"), QStringLiteral("demo_nmea.psproto"),
-            QStringLiteral("demo_can.psproto")};
+        const QStringList fixtures = {QStringLiteral("demo_sequential.psproto"), QStringLiteral("demo_nmea.psproto"),
+                                      QStringLiteral("demo_can.psproto")};
         for (const QString &fn : fixtures)
         {
             QFile f(QDir(QLatin1String(PS_TEST_FIXTURE_DIR)).filePath(fn));
@@ -158,14 +155,20 @@ TEST_CASE("test protocol")
     }
     auto numI = [](std::int64_t v) {
         auto p = std::make_shared<Expr>();
-        p->kind = Expr::Num; p->ival = v; p->isInt = true;
+        p->kind = Expr::Num;
+        p->ival = v;
+        p->isInt = true;
         return p;
     };
     auto refX = std::make_shared<Expr>();
-    refX->kind = Expr::Ref; refX->name = "x";
+    refX->kind = Expr::Ref;
+    refX->name = "x";
     auto binOp = [](char op, ExprPtr a, ExprPtr b) {
         auto p = std::make_shared<Expr>();
-        p->kind = Expr::Bin; p->op = static_cast<int>(op); p->a = std::move(a); p->b = std::move(b);
+        p->kind = Expr::Bin;
+        p->op = static_cast<int>(op);
+        p->a = std::move(a);
+        p->b = std::move(b);
         return p;
     };
     {
@@ -182,7 +185,8 @@ TEST_CASE("test protocol")
         CHECK(dv.asI64() == 1);
         // 整型与浮点混算必须显式转换，否则报错
         auto refY = std::make_shared<Expr>();
-        refY->kind = Expr::Ref; refY->name = "y";
+        refY->kind = Expr::Ref;
+        refY->name = "y";
         ExprPtr mix = binOp('+', refX, refY);
         TypedValue mv;
         CHECK(!evalExpr(mix, ctx, mv, err));
@@ -202,8 +206,10 @@ TEST_CASE("test protocol")
     for (int i = 0; i < result.channels.size(); ++i)
     {
         const std::string &n = result.channels.at(i).name;
-        if (n == "frame.a") channelA = i;
-        if (n == "frame.b") channelB = i;
+        if (n == "frame.a")
+            channelA = i;
+        if (n == "frame.b")
+            channelB = i;
     }
     CHECK(channelA >= 0 && channelB >= 0);
     const auto &ca = result.channels.at(channelA);
@@ -231,16 +237,19 @@ TEST_CASE("test protocol")
 
     // --- 6) SPI 解析器端到端：模板 + 字节 → PsFrameBatch ---
     {
-        struct Sink {
+        struct Sink
+        {
             QStringList columns;
             QVector<int> types;
             std::vector<double> values;
             std::vector<uint8_t> u8;
             int rows = 0;
-            static int32_t onBatch(void *ctx, const PsFrameBatch *b) {
+            static int32_t onBatch(void *ctx, const PsFrameBatch *b)
+            {
                 auto *s = static_cast<Sink *>(ctx);
                 s->rows = static_cast<int>(b->rows);
-                for (uint32_t c = 0; c < b->columns; ++c) {
+                for (uint32_t c = 0; c < b->columns; ++c)
+                {
                     s->columns.append(QString::fromUtf8(b->column_data[c].name));
                     s->types.append(static_cast<int>(b->column_data[c].type));
                     if (b->column_data[c].type == PS_VALUE_F64 && b->column_data[c].values)
@@ -252,7 +261,8 @@ TEST_CASE("test protocol")
                 }
                 return 0;
             }
-            PsParserSink sink() {
+            PsParserSink sink()
+            {
                 PsParserSink s{};
                 s.ctx = this;
                 s.frame_batch = &Sink::onBatch;
@@ -264,8 +274,8 @@ TEST_CASE("test protocol")
         PsParserSink sink = collector.sink();
         PsError perr{};
         bool ok = nextpilot::plotscope::ext::CustomProtocolParser::parseBuffer(
-            tplJson, reinterpret_cast<const uint8_t *>(frames.constData()),
-            static_cast<uint32_t>(frames.size()), &sink, &perr);
+            tplJson, reinterpret_cast<const uint8_t *>(frames.constData()), static_cast<uint32_t>(frames.size()), &sink,
+            &perr);
         CHECK(ok);
         CHECK(collector.rows == 2);
         CHECK(collector.columns.size() == 2);
@@ -284,8 +294,8 @@ TEST_CASE("test protocol")
             PsError e2{};
             const PsParserVtable *vt = nextpilot::plotscope::ext::CustomProtocolParser::parserVtable();
             void *ctx = vt->create();
-            vt->feed(ctx, reinterpret_cast<const uint8_t *>(frames.constData()),
-                     static_cast<uint32_t>(frames.size()), &s2, &e2);
+            vt->feed(ctx, reinterpret_cast<const uint8_t *>(frames.constData()), static_cast<uint32_t>(frames.size()),
+                     &s2, &e2);
             CHECK(vt->finish(ctx, &s2, &e2) != 0); // 未 configure → finish 报错
             vt->destroy(ctx);
             DOCTEST_INFO("SPI 解析器：未配置模板时 finish 明确失败");
@@ -375,8 +385,15 @@ TEST_CASE("test protocol")
         CHECK(compileProgram(vdoc, vprog, cerr));
         CHECK(!vprog.segs[1].countIsConst); // count 依赖 n，必须运行期求值
         QByteArray varFrames;
-        varFrames.append(char(2)); varFrames.append(char(10)); varFrames.append(char(11)); varFrames.append(char(99));
-        varFrames.append(char(3)); varFrames.append(char(20)); varFrames.append(char(21)); varFrames.append(char(22)); varFrames.append(char(98));
+        varFrames.append(char(2));
+        varFrames.append(char(10));
+        varFrames.append(char(11));
+        varFrames.append(char(99));
+        varFrames.append(char(3));
+        varFrames.append(char(20));
+        varFrames.append(char(21));
+        varFrames.append(char(22));
+        varFrames.append(char(98));
         ProtocolDecodeResult vr = decodeSequentialCompiled(varFrames, vprog);
         CHECK(vr.ok);
         // n + body[0..2] + tail：body 长度随 n 变化，通道列允许不齐
@@ -385,9 +402,12 @@ TEST_CASE("test protocol")
         for (int i = 0; i < vr.channels.size(); ++i)
         {
             const std::string &nm = vr.channels.at(i).name;
-            if (nm == "frame.n") nCol = i;
-            if (nm == "frame.body[2]") body2 = i;
-            if (nm == "frame.tail") tailCol = i;
+            if (nm == "frame.n")
+                nCol = i;
+            if (nm == "frame.body[2]")
+                body2 = i;
+            if (nm == "frame.tail")
+                tailCol = i;
         }
         CHECK(nCol >= 0 && body2 >= 0 && tailCol >= 0);
         CHECK(vr.channels.at(nCol).v.size() == 2);
@@ -420,17 +440,23 @@ TEST_CASE("test protocol")
         CHECK(compileProgram(cdoc, cprog, cerr));
 
         QByteArray canFrame;
-        canFrame.append(char(0x12)); canFrame.append(char(0x34));
-        canFrame.append(char(0x56)); canFrame.append(char(0x78));
-        canFrame.append(char(0x9A)); canFrame.append(char(0xBC));
-        canFrame.append(char(0xDE)); canFrame.append(char(0xF0));
+        canFrame.append(char(0x12));
+        canFrame.append(char(0x34));
+        canFrame.append(char(0x56));
+        canFrame.append(char(0x78));
+        canFrame.append(char(0x9A));
+        canFrame.append(char(0xBC));
+        canFrame.append(char(0xDE));
+        canFrame.append(char(0xF0));
         ProtocolDecodeResult cr = decodeSequentialCompiled(canFrame, cprog);
-        if (!cr.ok) fprintf(stderr, "位域解码失败：%s\n", cr.error.toUtf8().constData());
+        if (!cr.ok)
+            fprintf(stderr, "位域解码失败：%s\n", cr.error.toUtf8().constData());
         CHECK(cr.ok);
 
         auto colOf = [](const ProtocolDecodeResult &res, const char *nm) -> const ProtocolChannel * {
             for (const auto &ch : res.channels)
-                if (ch.name == nm) return &ch;
+                if (ch.name == nm)
+                    return &ch;
             return nullptr;
         };
         const ProtocolChannel *c0 = colOf(cr, "frame.byte0");
@@ -441,11 +467,11 @@ TEST_CASE("test protocol")
         const ProtocolChannel *cp = colOf(cr, "frame.rpm");
         CHECK(c0 && ci && cm && cs_ && cn && cp);
         CHECK(c0->v.at(0).asU64() == 0x12);
-        CHECK(ci->v.at(0).asU64() == 0x3412);   // lsb0：低字节在前
-        CHECK(cm->v.at(0).asU64() == 0x1234);   // msb0：高字节在前
-        CHECK(cs_->v.at(0).asU64() == 0x5678);  // 绝对位偏移 16 起 16 位
-        CHECK(cn->v.at(0).asU64() == 1);        // 0x12 的高 4 位（v3 位域无符号）
-        CHECK(cp->v.type == ValueType::F64);    // transform 0.25 → 物理列
+        CHECK(ci->v.at(0).asU64() == 0x3412);  // lsb0：低字节在前
+        CHECK(cm->v.at(0).asU64() == 0x1234);  // msb0：高字节在前
+        CHECK(cs_->v.at(0).asU64() == 0x5678); // 绝对位偏移 16 起 16 位
+        CHECK(cn->v.at(0).asU64() == 1);       // 0x12 的高 4 位（v3 位域无符号）
+        CHECK(cp->v.type == ValueType::F64);   // transform 0.25 → 物理列
         CHECK(qFuzzyCompare(cp->v.at(0).asDouble(), 0x5678 * 0.25));
         // 位域段不推进字节游标：8 字节 body 之后帧长度正好 8
         CHECK(cr.channels.size() == 6);
@@ -463,8 +489,7 @@ TEST_CASE("test protocol")
               ]
             })";
         auto runWith = [&](const char *policy, ProtocolDecodeResult &out) {
-            const std::string extra =
-                policy[0] ? std::string(",\"on_mismatch\":\"") + policy + "\"" : std::string();
+            const std::string extra = policy[0] ? std::string(",\"on_mismatch\":\"") + policy + "\"" : std::string();
             std::string js = base;
             const std::size_t at = js.find("%s");
             js.replace(at, 2, extra);
@@ -487,7 +512,8 @@ TEST_CASE("test protocol")
         CHECK(warnR.errors.front().recordIndex == 0);
         const ProtocolChannel *cw = nullptr;
         for (const auto &ch : warnR.channels)
-            if (ch.name == "frame.c") cw = &ch;
+            if (ch.name == "frame.c")
+                cw = &ch;
         CHECK(cw && cw->v.size() == 1 && std::isnan(cw->v.at(0).asDouble()));
 
         // skip：帧通过，c 段不出通道，errors 里有 skip 明细
@@ -496,7 +522,8 @@ TEST_CASE("test protocol")
         CHECK(skipR.errors.front().detail.find("skip") != std::string::npos);
         bool hasC = false;
         for (const auto &ch : skipR.channels)
-            if (ch.name == "frame.c") hasC = true;
+            if (ch.name == "frame.c")
+                hasC = true;
         CHECK(!hasC);
         DOCTEST_INFO("bin 段 on_mismatch：默认 reject / warn 写 NaN+明细 / skip 不出通道+明细，明细带帧号");
     }
@@ -517,7 +544,8 @@ TEST_CASE("test protocol")
         CHECK(tr.errors.front().recordIndex == 0);
         bool hasA = false;
         for (const auto &ch : tr.channels)
-            if (ch.name == "frame.a") hasA = true;
+            if (ch.name == "frame.a")
+                hasA = true;
         CHECK(!hasA);
         DOCTEST_INFO("text 段 on_mismatch:skip：不出通道且 errors 留存段名/帧号明细");
     }
@@ -527,12 +555,12 @@ TEST_CASE("test protocol")
         const QByteArray eosTpl = R"({
           "name":"rep_eos","mode":"bin","layout":"sequential","maxsize":16,
           "segments":[{"name":"a","type":"u8","count":3},{"name":"b","type":"u8","count":"*"}]})";
-        ProtocolDecodeResult er =
-            decodeSequentialJson(QByteArray::fromHex("0A0B0C141516"), eosTpl);
+        ProtocolDecodeResult er = decodeSequentialJson(QByteArray::fromHex("0A0B0C141516"), eosTpl);
         CHECK(er.ok);
         int bCount = 0;
         for (const auto &ch : er.channels)
-            if (ch.name.rfind("frame.b", 0) == 0) ++bCount;
+            if (ch.name.rfind("frame.b", 0) == 0)
+                ++bCount;
         CHECK(bCount == 3);
         DOCTEST_INFO("bin 段 count:\"*\"：读到帧末（3 元素）");
     }
@@ -556,7 +584,8 @@ TEST_CASE("test protocol")
         CHECK(ur.ok);
         const ProtocolChannel *uts = nullptr;
         for (const auto &ch : ur.channels)
-            if (ch.name == "frame.ts") uts = &ch;
+            if (ch.name == "frame.ts")
+                uts = &ch;
         CHECK(uts && uts->v.type == ValueType::U64);
         CHECK(uts->v.at(0).asU64() == 0xFFFFFFFFFFFFFFFEull);
         DOCTEST_INFO("u64 全量程：0xFFFFFFFFFFFFFFFE 原样解出，不经过 double 丢位");
@@ -581,18 +610,26 @@ TEST_CASE("test protocol")
         CHECK(compileProgram(d2, p2, cerr));
 
         QByteArray f1;
-        f1.append(char(1)); f1.append(char(0xAA)); f1.append(char(0xBB)); f1.append(char(0xCC));
+        f1.append(char(1));
+        f1.append(char(0xAA));
+        f1.append(char(0xBB));
+        f1.append(char(0xCC));
         QByteArray f0;
-        f0.append(char(0)); f0.append(char(0xAA)); f0.append(char(0xCC));
+        f0.append(char(0));
+        f0.append(char(0xAA));
+        f0.append(char(0xCC));
         ProtocolDecodeResult r1 = decodeSequentialCompiled(f1, p2);
         ProtocolDecodeResult r0 = decodeSequentialCompiled(f0, p2);
         CHECK(r1.ok && r0.ok);
         int ai = -1, bi = -1, ei = -1;
         for (int i = 0; i < r1.channels.size(); ++i)
         {
-            if (r1.channels.at(i).name == "frame.a") ai = i;
-            if (r1.channels.at(i).name == "frame.b") bi = i;
-            if (r1.channels.at(i).name == "frame.extra") ei = i;
+            if (r1.channels.at(i).name == "frame.a")
+                ai = i;
+            if (r1.channels.at(i).name == "frame.b")
+                bi = i;
+            if (r1.channels.at(i).name == "frame.extra")
+                ei = i;
         }
         CHECK(ai >= 0 && bi >= 0 && ei >= 0);
         CHECK(r1.channels.at(ai).v.at(0).asU64() == 0xAA);
@@ -601,7 +638,8 @@ TEST_CASE("test protocol")
         // 条件不成立：extra 不消耗字节，b 仍读到第 2 个字节
         int bi0 = -1;
         for (int i = 0; i < r0.channels.size(); ++i)
-            if (r0.channels.at(i).name == "frame.b") bi0 = i;
+            if (r0.channels.at(i).name == "frame.b")
+                bi0 = i;
         CHECK(bi0 >= 0);
         CHECK(r0.channels.at(bi0).v.at(0).asU64() == 0xCC);
         DOCTEST_INFO("条件段：if 为假时不占字节、不出通道；为真时按序解析");
@@ -628,8 +666,10 @@ TEST_CASE("test protocol")
             const ProtocolChannel *temp = nullptr;
             for (const auto &ch : rr.channels)
             {
-                if (ch.name == "frame.rpm") rpm = &ch;
-                if (ch.name == "frame.temp") temp = &ch;
+                if (ch.name == "frame.rpm")
+                    rpm = &ch;
+                if (ch.name == "frame.temp")
+                    temp = &ch;
             }
             CHECK(rpm && temp);
             // body[1..2] 的 16 位（Motorola）= 0x0000，scale 0.25
@@ -651,7 +691,8 @@ TEST_CASE("test protocol")
                 { "name": "lsb", "type": "bit",  "count": "16@0" },
                 { "name": "msb", "type": "rbit", "count": "16@0" }
             ]
-        })json").object();
+        })json")
+                                   .object();
         const QStringList verrs = validate(bo);
         if (!verrs.isEmpty())
             fprintf(stderr, "bitorder 模板校验失败：%s\n", verrs.join(QStringLiteral("; ")).toUtf8().constData());
@@ -671,13 +712,16 @@ TEST_CASE("test protocol")
         frame.append(char(0x12));
         frame.append(char(0x34));
         ProtocolDecodeResult r = decodeSequentialCompiled(frame, bp);
-        if (!r.ok) fprintf(stderr, "位序解码失败：%s\n", r.error.toUtf8().constData());
+        if (!r.ok)
+            fprintf(stderr, "位序解码失败：%s\n", r.error.toUtf8().constData());
         CHECK(r.ok);
         int li = -1, mi = -1;
         for (int i = 0; i < r.channels.size(); ++i)
         {
-            if (r.channels.at(i).name == "frame.lsb") li = i;
-            if (r.channels.at(i).name == "frame.msb") mi = i;
+            if (r.channels.at(i).name == "frame.lsb")
+                li = i;
+            if (r.channels.at(i).name == "frame.msb")
+                mi = i;
         }
         CHECK(li >= 0 && mi >= 0);
         CHECK(r.channels.at(li).v.at(0).asU64() == 0x3412u); // lsb0：低字节在前
@@ -703,10 +747,12 @@ TEST_CASE("test protocol")
                 ]}
             },
             "segments": [ { "name": "payload", "type": "rec" } ]
-        })json").object();
+        })json")
+                                   .object();
         {
             const QStringList ge = validate(go);
-            if (!ge.isEmpty()) fprintf(stderr, "组重复校验失败：%s\n", ge.join(QStringLiteral("; ")).toUtf8().constData());
+            if (!ge.isEmpty())
+                fprintf(stderr, "组重复校验失败：%s\n", ge.join(QStringLiteral("; ")).toUtf8().constData());
             CHECK(ge.isEmpty());
         }
         ProtocolDocument gd;
@@ -714,8 +760,13 @@ TEST_CASE("test protocol")
         CHECK(parseDocument(go, gd, gerr));
         CHECK(gd.blocks["rec"].repeater == std::string("*"));
         // 回写保留 repeater
-        CHECK(toJson(gd).value(QStringLiteral("blocks")).toObject().value(QStringLiteral("rec"))
-                  .toObject().value(QStringLiteral("repeater")).toString() == QStringLiteral("*"));
+        CHECK(toJson(gd)
+                  .value(QStringLiteral("blocks"))
+                  .toObject()
+                  .value(QStringLiteral("rec"))
+                  .toObject()
+                  .value(QStringLiteral("repeater"))
+                  .toString() == QStringLiteral("*"));
 
         CompiledProgram gp;
         CHECK(compileProgram(gd, gp, gerr));
@@ -726,13 +777,16 @@ TEST_CASE("test protocol")
 
         // 9 字节 = 3 组，每组 3 字节
         QByteArray gframe;
-        for (int i = 1; i <= 9; ++i) gframe.append(char(i));
+        for (int i = 1; i <= 9; ++i)
+            gframe.append(char(i));
         ProtocolDecodeResult gr = decodeSequentialCompiled(gframe, gp);
-        if (!gr.ok) fprintf(stderr, "组重复解码失败：%s\n", gr.error.toUtf8().constData());
+        if (!gr.ok)
+            fprintf(stderr, "组重复解码失败：%s\n", gr.error.toUtf8().constData());
         CHECK(gr.ok);
         auto gc = [&](const char *n) -> const ProtocolChannel * {
             for (const auto &ch : gr.channels)
-                if (ch.name == n) return &ch;
+                if (ch.name == n)
+                    return &ch;
             return nullptr;
         };
         CHECK(gc("frame.payload[0].a") && gc("frame.payload[0].b"));
@@ -750,7 +804,8 @@ TEST_CASE("test protocol")
         const QJsonObject tv = QJsonDocument::fromJson(R"json({
             "name": "trans", "mode": "bin", "layout": "sequential", "maxsize": 16,
             "segments": [ { "name": "raw", "type": "u8", "count": 2, "output": "none" }, { "name": "t", "type": "u8", "unit": "degC", "transform": "(self-32)*5/9" } ]
-        })json").object();
+        })json")
+                                   .object();
         CHECK(validate(tv).isEmpty());
         ProtocolDocument td;
         std::string terr;
@@ -766,11 +821,13 @@ TEST_CASE("test protocol")
         tframe.append(char(0x00));
         tframe.append(char(50));
         ProtocolDecodeResult tr = decodeSequentialCompiled(tframe, tp);
-        if (!tr.ok) fprintf(stderr, "非线性 transform 解码失败：%s\n", tr.error.toUtf8().constData());
+        if (!tr.ok)
+            fprintf(stderr, "非线性 transform 解码失败：%s\n", tr.error.toUtf8().constData());
         CHECK(tr.ok);
         const ProtocolChannel *tc = nullptr;
         for (const auto &ch : tr.channels)
-            if (ch.name == "frame.t") tc = &ch;
+            if (ch.name == "frame.t")
+                tc = &ch;
         CHECK(tc != nullptr);
         CHECK(tc->v.at(0).asDouble() == 10.0); // (50-32)*5/9
         DOCTEST_INFO("非线性 transform：(self-32)*5/9 在 50 上解出 10.0");
@@ -793,7 +850,8 @@ TEST_CASE("test protocol")
             },
             "derived": [ { "name": "sum", "expr": "a + b", "unit": "x" } ],
             "segments": [ { "name": "h", "type": "head" }, { "name": "f", "type": "flags" } ]
-        })json").object();
+        })json")
+                                   .object();
         const QStringList verrs = validate(bd);
         if (!verrs.isEmpty())
             fprintf(stderr, "blocks/derived 校验失败：%s\n", verrs.join(QStringLiteral("; ")).toUtf8().constData());
@@ -830,11 +888,13 @@ TEST_CASE("test protocol")
         fr.append(char(0xAB));
         fr.append(char(0xCD));
         ProtocolDecodeResult dr = decodeSequentialCompiled(fr, cp);
-        if (!dr.ok) fprintf(stderr, "blocks 解码失败：%s\n", dr.error.toUtf8().constData());
+        if (!dr.ok)
+            fprintf(stderr, "blocks 解码失败：%s\n", dr.error.toUtf8().constData());
         CHECK(dr.ok);
         auto findCh = [&](const char *n) -> const ProtocolChannel * {
             for (const auto &ch : dr.channels)
-                if (ch.name == n) return &ch;
+                if (ch.name == n)
+                    return &ch;
             return nullptr;
         };
         const ProtocolChannel *ca = findCh("frame.h.a");
@@ -843,17 +903,19 @@ TEST_CASE("test protocol")
         const ProtocolChannel *clo = findCh("frame.f.lo");
         if (!ca || !cb || !chi || !clo)
         {
-            for (const auto &ch : dr.channels) fprintf(stderr, "chan: %s\n", ch.name.c_str());
+            for (const auto &ch : dr.channels)
+                fprintf(stderr, "chan: %s\n", ch.name.c_str());
         }
         CHECK(ca && cb && chi && clo);
         CHECK(ca->v.at(0).asU64() == 0x01u);
-        CHECK(cb->v.at(0).asU64() == 0x0302u);      // 顺序块里的 u16 按小端读
-        CHECK(chi->v.at(0).asU64() == 0x0Du);       // rbit 4@12 → 容器低字节的低 4 位
-        CHECK(clo->v.at(0).asU64() == 0xDABu);      // bit 12@0 → 低字节全 8 位 + 高字节低 4 位
+        CHECK(cb->v.at(0).asU64() == 0x0302u); // 顺序块里的 u16 按小端读
+        CHECK(chi->v.at(0).asU64() == 0x0Du);  // rbit 4@12 → 容器低字节的低 4 位
+        CHECK(clo->v.at(0).asU64() == 0xDABu); // bit 12@0 → 低字节全 8 位 + 高字节低 4 位
         // 顶层 derived：不读字节，用裸字段名引用块内字段，算出 1 + 770
         const ProtocolChannel *csum = findCh("frame.sum");
         if (!csum)
-            for (const auto &ch : dr.channels) fprintf(stderr, "chan: %s\n", ch.name.c_str());
+            for (const auto &ch : dr.channels)
+                fprintf(stderr, "chan: %s\n", ch.name.c_str());
         CHECK(csum != nullptr);
         CHECK(csum->v.at(0).asDouble() == 771.0);
 
@@ -865,7 +927,8 @@ TEST_CASE("test protocol")
         const QJsonObject bko = back.value(QStringLiteral("blocks")).toObject();
         CHECK(bko.size() == 2);
         CHECK(bko.value(QStringLiteral("head")).toObject().value(QStringLiteral("fields")).toArray().size() == 2);
-        CHECK(bko.value(QStringLiteral("flags")).toObject().value(QStringLiteral("of")).toString() == QStringLiteral("u16"));
+        CHECK(bko.value(QStringLiteral("flags")).toObject().value(QStringLiteral("of")).toString() ==
+              QStringLiteral("u16"));
         const QJsonArray bdr = back.value(QStringLiteral("derived")).toArray();
         CHECK(bdr.size() == 1);
         CHECK(bdr.at(0).toObject().value(QStringLiteral("name")).toString() == QStringLiteral("sum"));
@@ -898,14 +961,14 @@ TEST_CASE("test protocol")
                 ]}
             },
             "segments": [ { "name": "v", "type": "w" } ]
-        })json").object();
+        })json")
+                                    .object();
         const QStringList bend = validate(blk);
         if (!bend.isEmpty())
             fprintf(stderr, "位域块 rbit 校验失败：%s\n", bend.join(QStringLiteral("; ")).toUtf8().constData());
         CHECK(bend.isEmpty());
         DOCTEST_INFO("位序负例：rbit 缺「宽@偏移」被拒，位域块内 bit/rbit 可混用");
     }
-
 
 #ifdef PS_TEST_FIXTURE_DIR
     // --- 12) text 流式：NMEA GGA（$ 定位 / * 硬匹配 / XOR / \r\n） ---
@@ -927,21 +990,22 @@ TEST_CASE("test protocol")
         std::string nerr;
         {
             const bool pok = parseDocument(nmeaObj, nd, nerr);
-            if (!pok) fprintf(stderr, "NMEA parseDocument: %s\n", nerr.c_str());
+            if (!pok)
+                fprintf(stderr, "NMEA parseDocument: %s\n", nerr.c_str());
             CHECK(pok);
         }
         CompiledProgram np;
         {
             const bool cok = compileProgram(nd, np, nerr);
-            if (!cok) fprintf(stderr, "NMEA compileProgram: %s\n", nerr.c_str());
+            if (!cok)
+                fprintf(stderr, "NMEA compileProgram: %s\n", nerr.c_str());
             CHECK(cok);
         }
         CHECK(np.isText && np.isDelimited);
         CHECK(np.hasStartAnchor && np.startAnchor == "$");
         CHECK(np.hasTerminator);
 
-        const std::string gga =
-            "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
+        const std::string gga = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
 
         auto findCh = [](const ProtocolDecodeResult &r, const char *name) -> const ProtocolChannel * {
             for (const auto &ch : r.channels)
@@ -971,8 +1035,7 @@ TEST_CASE("test protocol")
 
         // (a2) 校验和错：只改星号后的两位之一，整帧必须被拒（不能当普通字段读过去）
         {
-            const std::string badCrc =
-                "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*48\r\n";
+            const std::string badCrc = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*48\r\n";
             ProtocolDecodeResult out;
             StreamDecoder dec(np);
             std::string perr;
@@ -1025,8 +1088,7 @@ TEST_CASE("test protocol")
                 CHECK(r1.first.rejectedFrames == 0);
                 auto r2 = run(c1, "$A,6\r\n");
                 CHECK(r2.first.rejectedFrames >= 1);
-                CHECK(!r2.first.errors.empty() &&
-                      r2.first.errors.front().code == DecodeError::FieldInvalid);
+                CHECK(!r2.first.errors.empty() && r2.first.errors.front().code == DecodeError::FieldInvalid);
                 CHECK(r2.first.errors.front().segment == "val");
                 CHECK(r2.first.errors.front().detail.find("eq") != std::string::npos);
             }
@@ -1067,7 +1129,8 @@ TEST_CASE("test protocol")
             CHECK(!build(R"({"name":"t_exp3","mode":"text","layout":"sequential","maxsize":64,
               "term":["\r\n"],"segments":[
                 {"name":"head","format":"$","expect":[{"op":"eq","value":1}]},
-                {"name":"val","format":"%d"}]})", c2, &why3));
+                {"name":"val","format":"%d"}]})",
+                         c2, &why3));
             CHECK(why3.find("纯字面段") != std::string::npos);
         }
 
@@ -1149,13 +1212,15 @@ TEST_CASE("test protocol")
         std::string cerr;
         {
             const bool pok = parseDocument(csvObj, cd, cerr);
-            if (!pok) fprintf(stderr, "CSV parseDocument: %s\n", cerr.c_str());
+            if (!pok)
+                fprintf(stderr, "CSV parseDocument: %s\n", cerr.c_str());
             CHECK(pok);
         }
         CompiledProgram cp;
         {
             const bool cok = compileProgram(cd, cp, cerr);
-            if (!cok) fprintf(stderr, "CSV compileProgram: %s\n", cerr.c_str());
+            if (!cok)
+                fprintf(stderr, "CSV compileProgram: %s\n", cerr.c_str());
             CHECK(cok);
         }
         CHECK(cp.isText && !cp.hasStartAnchor && cp.hasTerminator);
@@ -1191,11 +1256,13 @@ TEST_CASE("test protocol")
               ]
             })";
             ProtocolDecodeResult r = decodeSequentialJson(QByteArray("3,80,1,2,3\n"), tpl);
-            if (!r.ok) fprintf(stderr, "text 表达式用例失败：%s\n", r.error.toUtf8().constData());
+            if (!r.ok)
+                fprintf(stderr, "text 表达式用例失败：%s\n", r.error.toUtf8().constData());
             CHECK(r.ok);
             auto chOfR = [&](const char *n) -> const ProtocolChannel * {
                 for (const auto &ch : r.channels)
-                    if (ch.name == n) return &ch;
+                    if (ch.name == n)
+                        return &ch;
                 return nullptr;
             };
             const ProtocolChannel *cf = chOfR("frame.f");
@@ -1204,16 +1271,14 @@ TEST_CASE("test protocol")
             const ProtocolChannel *v1 = chOfR("frame.v[1]");
             const ProtocolChannel *v2 = chOfR("frame.v[2]");
             CHECK(v0 && v1 && v2); // count:"n" 解出 3，元素按 frame.v[i] 出通道
-            CHECK(v0->v.at(0).asDouble() == 1.0 && v1->v.at(0).asDouble() == 2.0 &&
-                  v2->v.at(0).asDouble() == 3.0);
+            CHECK(v0->v.at(0).asDouble() == 1.0 && v1->v.at(0).asDouble() == 2.0 && v2->v.at(0).asDouble() == 3.0);
             DOCTEST_INFO("text 表达式 transform（(self-32)*5/9）与 count 表达式（count:\"n\"）都按运行时求值");
         }
 
         // 便捷入口 decodeSequential 也要能走 text（上层 CustomProtocolParser 用的就是它）
         {
-            const std::string two =
-                "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n"
-                "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
+            const std::string two = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n"
+                                    "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
             ProtocolDecodeResult dr = decodeSequential(QByteArray::fromStdString(two), nd);
             CHECK(dr.ok);
             CHECK(dr.errors.size() == 0);
@@ -1247,47 +1312,59 @@ TEST_CASE("test protocol")
 
         {
             std::string why;
-            CHECK(compileFail(R"({"name":"neg1","mode":"bin","segments":[{"name":"a","type":"u8"},{"name":"b","type":"u8","count":"undef_slot + 1"}]})", why));
+            CHECK(compileFail(
+                R"({"name":"neg1","mode":"bin","segments":[{"name":"a","type":"u8"},{"name":"b","type":"u8","count":"undef_slot + 1"}]})",
+                why));
         }
         {
             std::string why;
-            CHECK(compileFail(R"({"name":"neg2","mode":"bin","segments":[{"name":"a","type":"bit","count":"3@0x"}]})", why));
+            CHECK(compileFail(R"({"name":"neg2","mode":"bin","segments":[{"name":"a","type":"bit","count":"3@0x"}]})",
+                              why));
         }
         {
             std::string why;
-            CHECK(compileFail(R"({"name":"neg3","mode":"text","segments":[{"name":"a","literal":"$","width":0}]})", why));
+            CHECK(
+                compileFail(R"({"name":"neg3","mode":"text","segments":[{"name":"a","literal":"$","width":0}]})", why));
         }
         {
             std::string why;
-            CHECK(compileFail(R"({"name":"neg4","mode":"text","segments":[{"name":"a","literal":"$","delimiter":","}]})", why));
+            CHECK(compileFail(
+                R"({"name":"neg4","mode":"text","segments":[{"name":"a","literal":"$","delimiter":","}]})", why));
         }
         {
             // mode 必填 / 枚举 / bin-text 键黑白名单（validate 层）
             auto vfail = [](const char *j) {
                 return !validate(QJsonDocument::fromJson(QByteArray(j)).object()).isEmpty();
             };
-            CHECK(vfail(R"({"name":"x","segments":[{"name":"a","type":"u8"}]})")); // 缺 mode
+            CHECK(vfail(R"({"name":"x","segments":[{"name":"a","type":"u8"}]})"));              // 缺 mode
             CHECK(vfail(R"({"name":"x","mode":"xml","segments":[{"name":"a","type":"u8"}]})")); // 非法值
-            CHECK(vfail(R"({"name":"x","mode":"bin","segments":[{"name":"a","type":"char","delimiter":","}]})")); // bin 禁文本词法键
-            CHECK(vfail(R"({"name":"x","mode":"text","segments":[{"name":"a","type":"u8","scale":2}]})")); // bin 键混进 text
-            CHECK(vfail(R"({"name":"x","mode":"text","segments":[{"name":"a","format":"%d,%d"}]})")); // 一段只能取一个值
+            CHECK(vfail(
+                R"({"name":"x","mode":"bin","segments":[{"name":"a","type":"char","delimiter":","}]})")); // bin 禁文本词法键
+            CHECK(vfail(
+                R"({"name":"x","mode":"text","segments":[{"name":"a","type":"u8","scale":2}]})")); // bin 键混进 text
+            CHECK(
+                vfail(R"({"name":"x","mode":"text","segments":[{"name":"a","format":"%d,%d"}]})")); // 一段只能取一个值
             {
-                const bool okStar = !vfail(R"({"name":"x","mode":"text","layout":"sequential","segments":[{"name":"a","format":"$XX,%*d,%5d"}]})");
+                const bool okStar = !vfail(
+                    R"({"name":"x","mode":"text","layout":"sequential","segments":[{"name":"a","format":"$XX,%*d,%5d"}]})");
                 CHECK(okStar); // %* 丢弃不算
             }
-            CHECK(vfail(R"({"name":"x","mode":"bin","segments":[{"name":"a","type":"u8","scale":2}]})")); // v3 已删 scale
+            CHECK(
+                vfail(R"({"name":"x","mode":"bin","segments":[{"name":"a","type":"u8","scale":2}]})")); // v3 已删 scale
             // text 必须先能定位帧首：既无字面锚点也无 terminator，等于在流里任意偏移硬读
             {
                 std::string whyAnch;
                 CHECK(compileFail(R"({"name":"x","mode":"text","layout":"sequential","maxsize":64,
-                  "segments":[{"name":"a","format":"%d"}]})", whyAnch));
+                  "segments":[{"name":"a","format":"%d"}]})",
+                                  whyAnch));
             }
             DOCTEST_INFO("mode 必填/枚举与 v3 未知键校验");
             DOCTEST_INFO("mode 必填/枚举与 bin-text 键黑白名单校验");
         }
         {
             std::string why;
-            CHECK(compileFail(R"({"name":"neg5","mode":"text","segments":[{"name":"a","type":"char","width":70000}]})", why));
+            CHECK(compileFail(R"({"name":"neg5","mode":"text","segments":[{"name":"a","type":"char","width":70000}]})",
+                              why));
         }
         DOCTEST_INFO("编译层负例：未定义槽位/位域格式/width 越界/literal+delimiter 混写全部明确失败");
     }
@@ -1299,11 +1376,11 @@ TEST_CASE("test protocol")
         const int rounds = sec ? 1000000 : 2000;
         const int seconds = sec ? std::atoi(sec) : 0;
         std::srand(20261119u);
-        const char *types[] = {"u8",  "u16", "u32", "i8",  "i16", "i32", "u64",  "i64",
+        const char *types[] = {"u8",  "u16", "u32",  "i8",  "i16",  "i32",    "u64", "i64",
                                "f32", "f64", "bool", "bcd", "char", "number", "time"};
-        const char *keys[] = {"count", "type", "width", "delimiter", "literal", "expect",
-                              "bit", "scale", "range", "enum", "expect", "digest", "derive",
-                              "on_mismatch", "empty", "base", "repeater", "rest"};
+        const char *keys[] = {"count",  "type",        "width", "delimiter", "literal",  "expect",
+                              "bit",    "scale",       "range", "enum",      "expect",   "digest",
+                              "derive", "on_mismatch", "empty", "base",      "repeater", "rest"};
         int thrown = 0;
         int decodedOk = 0;
         int structuredErrs = 0;
@@ -1318,23 +1395,19 @@ TEST_CASE("test protocol")
                 // 确保 fuzz 不只覆盖校验层；另一半随机越界，压校验/解析的容错。
                 const bool semiLegal = isBin && ((std::rand() % 2) != 0);
                 const int nSeg = semiLegal ? 1 : (1 + std::rand() % 6);
-                std::string js = std::string("{\"name\":\"fuzz\",\"mode\":\"")
-                                 + (isBin ? "bin" : "text") + "\",\"layout\":\"sequential\",\"maxsize\":64,\"segments\":[";
-                static const char *binTypes[] = {"u8", "u16", "u32", "i8", "i16", "i32",
-                                                 "f32", "f64", "bool", "char"};
+                std::string js = std::string("{\"name\":\"fuzz\",\"mode\":\"") + (isBin ? "bin" : "text") +
+                                 "\",\"layout\":\"sequential\",\"maxsize\":64,\"segments\":[";
+                static const char *binTypes[] = {"u8", "u16", "u32", "i8", "i16", "i32", "f32", "f64", "bool", "char"};
                 static const char *txtTypes[] = {"char", "number", "time"};
-                static const char *binKeys[] = {"count", "scale", "expect", "range",
-                                                "on_mismatch", "emit", "unit"};
-                static const char *txtKeys[] = {"delimiter", "width", "literal",
-                                                "on_mismatch", "emit", "unit"};
+                static const char *binKeys[] = {"count", "scale", "expect", "range", "on_mismatch", "emit", "unit"};
+                static const char *txtKeys[] = {"delimiter", "width", "literal", "on_mismatch", "emit", "unit"};
                 for (int i = 0; i < nSeg; ++i)
                 {
                     if (i)
                         js += ",";
                     js += "{\"name\":\"s" + std::to_string(i) + "\"";
                     const char **TS = semiLegal ? binTypes : types;
-                    const int tcount = semiLegal ? 1
-                                                 : static_cast<int>(sizeof(types) / sizeof(*types));
+                    const int tcount = semiLegal ? 1 : static_cast<int>(sizeof(types) / sizeof(*types));
                     js += ",\"type\":\"" + std::string(TS[std::rand() % tcount]) + "\"";
                     const int nKey = std::rand() % 3;
                     for (int k = 0; k < nKey; ++k)
@@ -1356,8 +1429,7 @@ TEST_CASE("test protocol")
                                 js += std::to_string(1 + std::rand() % 3);
                             continue;
                         }
-                        const std::string key =
-                            keys[std::rand() % static_cast<int>(sizeof(keys) / sizeof(*keys))];
+                        const std::string key = keys[std::rand() % static_cast<int>(sizeof(keys) / sizeof(*keys))];
                         // 故意写错值类型：随机数字/字符串/布尔，覆盖解析器的类型分支
                         const int vk = std::rand() % 3;
                         js += ",\"" + key + "\":";
@@ -1383,8 +1455,8 @@ TEST_CASE("test protocol")
                     ++decodedOk;
                 else if (!dr.error.isEmpty())
                     ++structuredErrs; // 拒绝必须给结构化原因，不许空错误静默失败
-                const double ms = std::chrono::duration<double, std::milli>(
-                                      std::chrono::steady_clock::now() - t0).count();
+                const double ms =
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                 if (r > 0 && ms > worstMs)
                     worstMs = ms; // 拒绝必须给结构化原因，不许空错误静默失败
             }
@@ -1421,8 +1493,14 @@ TEST_CASE("test protocol")
                 {
                     ProtocolDecodeResult d1 = decodeSequentialJson(bytes, binTpl);
                     ProtocolDecodeResult d2 = decodeSequentialJson(bytes, txtTpl);
-                    if (d1.ok) ++okB; else ++errB;
-                    if (d2.ok) ++okB; else ++errB;
+                    if (d1.ok)
+                        ++okB;
+                    else
+                        ++errB;
+                    if (d2.ok)
+                        ++okB;
+                    else
+                        ++errB;
                     if (!d1.ok && d1.error.isEmpty())
                     {
                         ++silent;
@@ -1632,7 +1710,8 @@ TEST_CASE("test protocol")
         ProtocolDocument doc;
         std::string err;
         const bool parsed = parseDocument(QJsonDocument::fromJson(QByteArray(js)).object(), doc, err);
-        if (!parsed) fprintf(stdout, "series parse err: %s\n", err.c_str());
+        if (!parsed)
+            fprintf(stdout, "series parse err: %s\n", err.c_str());
         CHECK(parsed);
         CompiledProgram prog;
         CHECK(compileProgram(doc, prog, err));
@@ -1670,10 +1749,13 @@ TEST_CASE("test protocol")
           ]
         })";
         QByteArray rawBin;
-        rawBin.append(char(3)); rawBin.append(char(0));
-        rawBin.append(char(4)); rawBin.append(char(0));
+        rawBin.append(char(3));
+        rawBin.append(char(0));
+        rawBin.append(char(4));
+        rawBin.append(char(0));
         ProtocolDecodeResult dr = decodeSequentialJson(rawBin, tplBin);
-        if (!dr.ok) fprintf(stderr, "derived 解码失败：%s\n", dr.error.toUtf8().constData());
+        if (!dr.ok)
+            fprintf(stderr, "derived 解码失败：%s\n", dr.error.toUtf8().constData());
         CHECK(dr.ok);
         CHECK(dr.channels.size() == 4); // a b sum prod
         bool sawSum = false, sawProd = false;
@@ -1717,7 +1799,8 @@ TEST_CASE("test protocol")
             const std::string key = n;
             const std::string prefixed = std::string("frame.") + n;
             for (const auto &c : r.channels)
-                if (c.name == key || c.name == prefixed) return &c;
+                if (c.name == key || c.name == prefixed)
+                    return &c;
             return nullptr;
         };
 
@@ -1740,7 +1823,8 @@ TEST_CASE("test protocol")
         const QByteArray frame("3,4\n");
 
         ProtocolDecodeResult cr = decodeSequentialCompiled(frame, prog);
-        if (!cr.ok) fprintf(stderr, "text derived 解码失败：%s\n", cr.error.toUtf8().constData());
+        if (!cr.ok)
+            fprintf(stderr, "text derived 解码失败：%s\n", cr.error.toUtf8().constData());
         CHECK(cr.ok);
         const ProtocolChannel *sum = chOf(cr, "sum");
         const ProtocolChannel *prod = chOf(cr, "prod");
@@ -1817,7 +1901,9 @@ TEST_CASE("test protocol")
                 {"name":"body","type":"u16","repeat":"eos"},
                 {"name":"crc","type":"u16"}
             ]
-        })", &pe).object();
+        })",
+                                                        &pe)
+                                    .object();
         CHECK(pe.error == QJsonParseError::NoError && !validate(bad).isEmpty());
         DOCTEST_INFO("编译层负例：repeat:\"eos\" 之后不能再有读字节的段");
     }
@@ -1834,8 +1920,10 @@ TEST_CASE("test protocol")
         bool to = false;
         CHECK(computeScriptDigest("return 71", in, out, err, &to) && out == 71 && !to);
         CHECK(computeScriptDigest("return ctx.len", in, out, err, &to) && out == 5 && !to);
-        CHECK(computeScriptDigest("local s = 0 for i = 1, ctx.len do s = s + string.byte(ctx.data, i) end return s % 256",
-                                  in, out, err, &to) && out == 358 % 256);
+        CHECK(
+            computeScriptDigest("local s = 0 for i = 1, ctx.len do s = s + string.byte(ctx.data, i) end return s % 256",
+                                in, out, err, &to) &&
+            out == 358 % 256);
         // 字节码缓存：同脚本连调两次结果一致，换输入不串状态。
         uint64_t o1 = 0, o2 = 0;
         CHECK(computeScriptDigest("return ctx.len * 2", in, o1, err, &to) && o1 == 10);

@@ -97,7 +97,7 @@ add_custom_target(ps_kernel_cargo ALL
   BYPRODUCTS "${_ps_kernel_lib}")
 add_library(ps_kernel INTERFACE)
 add_dependencies(ps_kernel ps_kernel_cargo)
-target_include_directories(ps_kernel INTERFACE "${_ps_kernel_dir}/include")
+target_include_directories(ps_kernel INTERFACE "${_ps_kernel_dir}")
 target_link_libraries(ps_kernel INTERFACE "${_ps_kernel_lib}")
 # Rust std 静态链进 C++ 可执行文件时需要的系统库。
 # libm / libdl 是 POSIX 专有：Windows 上不存在 m.lib，CMAKE_DL_LIBS 也为空，

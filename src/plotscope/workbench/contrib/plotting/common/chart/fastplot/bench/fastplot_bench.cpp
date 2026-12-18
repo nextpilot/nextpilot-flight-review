@@ -11,10 +11,10 @@
 // 计时口径：每步 grabImage()（含 widget 渲染到 QImage 的完整管线）。
 // 渲染为软件栅格（QT_QPA_PLATFORM=offscreen），绝对值随 CPU 变化，看相对值。
 
-#include "fastplot/Axes.h"
-#include "fastplot/BookmarkOverlay.h"
-#include "fastplot/Overlay.h"
-#include "fastplot/PlotData.h"
+#include "Axes.h"
+#include "BookmarkOverlay.h"
+#include "Overlay.h"
+#include "PlotData.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
