@@ -8,9 +8,12 @@
 add_library(ps_dataengine_service OBJECT
     DataEngineService.cpp
     DataEngineService.h
+    DataModelService.cpp
+    DataModelService.h
     ModelService.cpp
     ModelService.h
 )
 target_include_directories(ps_dataengine_service PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_dataengine_service PUBLIC ps_dataengine_services ps_dataset ps_context ps_recording Qt6::Core)
+target_link_libraries(ps_dataengine_service
+    PUBLIC ps_dataengine_services ps_dataset ps_context ps_recording ps_dataformat Qt6::Core)
 set_target_properties(ps_dataengine_service PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

@@ -644,6 +644,16 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     set_target_properties(ps_test_history_search PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_history_search TEST_PREFIX "history_search.")
 
+    # 数据模型解析服务契约（对位 ITextModelService）：file 资源解析与缓存、外置 provider 注册撤销。
+    add_executable(ps_test_data_model_service test_data_model_service.cpp)
+    target_compile_definitions(ps_test_data_model_service PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
+    target_link_libraries(ps_test_data_model_service PRIVATE
+        ps_dataengine_service ps_dataset ps_parsers_builtin ps_minimal ps_test_main
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_data_model_service PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_data_model_service TEST_PREFIX "dataModelService."
+                              ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # dataset 工作台贡献：进程级数据中枢 + 命令/Ribbon 注册撤销 + 表格编辑器 provider + 登记表。
     # 数据贡献 + 迁移守卫：同一数据层依赖闭包，合并进一个 doctest exe 按 case 注册。
     add_executable(ps_test_dataset_contribution
