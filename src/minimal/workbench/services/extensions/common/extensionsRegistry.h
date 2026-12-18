@@ -141,6 +141,10 @@ struct IExtensionPointDescriptor
 class ExtensionsRegistryImpl
 {
 public:
+    // 默认构造 noexcept：成员只有 vector（默认构造不抛）。进程级常量在静态存储期构造，
+    // 显式 noexcept 让 clang-tidy 的 bugprone-throwing-static-initialization 可静态证明不抛。
+    ExtensionsRegistryImpl() noexcept = default;
+
     // 基准 :680 `registerExtensionPoint<T>(desc)`：重复登记抛错。
     ExtensionPoint *registerExtensionPoint(const IExtensionPointDescriptor &desc);
     // 基准 :696 `getExtensionPoints()`：按登记序返回。

@@ -108,7 +108,8 @@ QList<ExtensionPoint *> ExtensionsRegistryImpl::getExtensionPoints() const
 namespace {
 
 // 函数内 static：首次取用才构造，避免跨 TU 静态初始化顺序问题。
-ExtensionsRegistryImpl &extensionsRegistryInstance()
+// noexcept：ExtensionsRegistryImpl 是 noexcept 默认构造，静态期绑定不会抛。
+ExtensionsRegistryImpl &extensionsRegistryInstance() noexcept
 {
     static ExtensionsRegistryImpl registry;
     return registry;
