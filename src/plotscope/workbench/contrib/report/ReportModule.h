@@ -1,6 +1,6 @@
 #pragma once
 
-// 报告模块：只声明 Ribbon「报告」页入口（纯数据 UiAction），导出管线在
+// 报告模块：只声明 Ribbon「报告」页入口（命令声明 + MenuRegistry 菜单项），导出管线在
 // 导出实现在产品侧注册的 IReportExportHost。report.export 的 install/uninstall 经该接口：
 // 产品入口注册实现，本模块在 initialize 安装、dispose 卸载。
 //

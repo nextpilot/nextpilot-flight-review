@@ -783,23 +783,21 @@ Workbench Contribution 没有 `contributes` manifest，不走这条 binder：声
 `registerWorkbenchContribution` 的 id 是稳定身份，重复 id 拒绝登记并返回 false；诊断带 id，
 不再只靠 phase 定位。
 
-| `contributes` 字段                                        | 登记时挂载                                                                | 运行时消费                                                                                                                                                         | 反激活撤销                                                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `commands` / `commandPalette`                             | `CommandService::addCommandMetadata()`                                    | 命令面板、菜单按 metadata 读 title/category/icon/when                                                                                                              | `removeCommandMetadata(owner)`                                                  |
-| `viewsContainers` / `views`                               | `ViewRegistry::declare(doc, owner)`；跨 owner 的容器/view id 冲突整份拒绝 | 扩展 `initialize` 注册 `registerViewProvider()`；`ViewsService::openView`/读回按 `views.when` 求值；已开 ViewPane 由 `closeViewsOfOwner(owner)` 撤 dock 与侧栏登记 | `ViewRegistry::undeclare(owner)`（声明 + provider）+ 已开视图关闭               |
-| `customEditors`                                           | 同上；`viewType` 跨 owner 唯一                                            | `registerEditorProvider()`，owner 必须等于声明者；`editorViewTypeFor()` 按 selector/priority 选                                                                    | 同上                                                                            |
-| `configuration`                                           | `ConfigurationService::declare(owner, specs)`                             | Settings editor 读 `configurations()`；扁平点号键                                                                                                                  | `undeclare(owner)`                                                              |
-| `menuItems`                                               | `MenuRegistry::appendMenuItem(place, item)`                               | Titlebar/ViewPane 按 place 读；`label/icon` 非空时覆盖 command title/icon，`when` 由命令层求值                                                                     | `removeMenuItemsByOwner(owner)` + `removeMenuMetadata(owner)`，发 `menuChanged` |
-| `statuses`                                                | `StatusbarService::registerSpec(spec)`                                    | `StatusbarPart` 建条目并读 `text()`；`when` 在条目创建/上下文刷新时求值                                                                                            | `unregisterSpecsByProvider(owner)`，发 `statusSpecRemoved`                      |
-| `themeTokens`                                             | `ThemeService::registerExtensionTokens(owner, tokens)`                    | `IThemeService::color()` 的 fallback 表                                                                                                                            | `unregisterExtensionTokens(owner)`                                              |
-| `colors`                                                  | `ThemeService::registerExtensionColors(owner, colors)`                    | `IThemeService::color()` 的 dark/light 表                                                                                                                          | `unregisterExtensionColors(owner)`                                              |
-| `ribbonPages` / `ribbonGroups` / `actions` / `activities` | 壳扩展 `core.workbench.shell` 的 `contributes`                            | `Workbench::rebuildRibbon()` / ActivityBar 装配                                                                                                                    | 随工作台壳生命周期，不按第三方扩展卸载                                          |
+| `contributes` 字段            | 登记时挂载                                                                                  | 运行时消费                                                                                                                                                         | 反激活撤销                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `commands` / `commandPalette` | `CommandService::addCommandMetadata()`                                                      | 命令面板、菜单按 metadata 读 title/category/icon/when                                                                                                              | `removeCommandMetadata(owner)`                                                  |
+| `viewsContainers` / `views`   | `ViewRegistry::declare(doc, owner)`；跨 owner 的容器/view id 冲突整份拒绝                   | 扩展 `initialize` 注册 `registerViewProvider()`；`ViewsService::openView`/读回按 `views.when` 求值；已开 ViewPane 由 `closeViewsOfOwner(owner)` 撤 dock 与侧栏登记 | `ViewRegistry::undeclare(owner)`（声明 + provider）+ 已开视图关闭               |
+| `customEditors`               | 同上；`viewType` 跨 owner 唯一                                                              | `registerEditorProvider()`，owner 必须等于声明者；`editorViewTypeFor()` 按 selector/priority 选                                                                    | 同上                                                                            |
+| `configuration`               | `ConfigurationService::declare(owner, specs)`                                               | Settings editor 读 `configurations()`；扁平点号键                                                                                                                  | `undeclare(owner)`                                                              |
+| `menuItems`                   | `MenuRegistry::appendMenuItem(place, item)`                                                 | Titlebar/ViewPane 按 place 读；`label/icon` 非空时覆盖 command title/icon，`when` 由命令层求值                                                                     | `removeMenuItemsByOwner(owner)` + `removeMenuMetadata(owner)`，发 `menuChanged` |
+| `statuses`                    | `StatusbarService::registerSpec(spec)`                                                      | `StatusbarPart` 建条目并读 `text()`；`when` 在条目创建/上下文刷新时求值                                                                                            | `unregisterSpecsByProvider(owner)`，发 `statusSpecRemoved`                      |
+| `colors`                      | `ThemeService::registerExtensionColors(owner, colors)`                                      | `IThemeService::color()` 的 dark/light 表                                                                                                                          | `unregisterExtensionColors(owner)`                                              |
+| （无 ribbon 专用键）          | 页与组走 `MenuRegistry::registerMenu/registerMenuGroup`；按钮按 `menubar/<pageId>` 存菜单项 | `BrowserTitlebarPart` 读 `menus()` / `menuGroupsOf()` / `getMenuItems()`                                                                                           | `removeMenuItemsByOwner(owner)` + `removeMenuMetadata(owner)`                   |
 
 口径补充：
 
 - `contributes.configuration` 是 VSCode 的单数键；`IExtensionContributions.configurations` 是仓内聚合后的复数成员。
-- `themeTokens` 是单值兜底 token；`colors` 是 dark/light 双值。`ThemeService::color()` 的顺序是
-  内置主题表 → `themeTokens` → `colors`，内置色永远优先。
+- `colors` 是 dark/light 双值；取色顺序是用户 `colorCustomizations` → `colors` → 注册表默认色。
 - `menuItems.label/icon` 非空时由 Titlebar/ViewPane 直接使用，空则回退 command 的 title/icon；
   `views.when` 在 `ViewsService::openView`/`viewsInContainer` 消费点求值，`statuses.when` 在
   `StatusbarPart` 建条目和上下文刷新时求值；空 `when` 恒真。
@@ -967,10 +965,9 @@ gui::Layout 与各 Part（唯一知道 SARibbon / ADS 的地方）
   override `contributes()` 经声明式数据贡献 Ribbon 页/组（宿主统一灌回）；
   工作台不预置业务页。
 
-历史教训（仍成立）：`contributes().ribbonPages/ribbonGroups` 幂等（先到者为准），若同一容器在 host 与 GUI
-两处声明，信息更全的那份会被静默丢弃。因此工作台级容器只在 `ShellContributions` 一处；
-模块容器只在该模块 `onAttach` 一处。`test_architecture` 死槽检查钉死：注册表内
-kind 仅限 RibbonPage/RibbonGroup，旧 Dock/Canvas/Menu 槽与方位名槽归零。
+历史教训（仍成立）：页与组登记在同一张 `MenuRegistry` 表里，同 MenuId、同组 id 先到者为准，
+若同一容器在 host 与 GUI 两处声明，后到的那份会被静默丢弃。因此工作台级容器只在
+`registerWorkbenchActions()` 一处；模块容器只在该模块自己的装配点一处。
 
 ### 6.1 按功能分组，不产生上帝类
 
@@ -1297,9 +1294,9 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 ### 6.8 图库与快捷键
 
-- **gallery 是纯数据声明**：`UiAction` 加 `galleryGroup`（组名）与 `icon`（缩略图 id，
+- **gallery 是纯数据声明**：`RibbonMenuItem` 带 `galleryGroup`（组名）与 `icon`（缩略图 id，
   值域 `plot/<kind>`，呈现侧归并后单一字段）等字符串字段，headless 可读、core 不碰
-  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，工作台只按 id 查表。`RibbonPart` 按组把动作收进一个
+  QWidget。缩略图 QIcon 由模块呈现层装配时注册进 `IconRegistry`，工作台只按 id 查表。`BrowserTitlebarPart` 按组把动作收进一个
   `SARibbonGallery`（单行模式 + IconOnly + 分组）。某个包卸载，图库项随动作一起消失。
 - **plot 类型 gallery**（`ribbon.group.home.plottype`）：12 种图型缩略图
   与"常用/曲线/地图3D/仪表"分组。缩略图绘制在 `application/gui/theme/PlotThumbnails`，
@@ -1309,7 +1306,7 @@ QWidget *p = ui.openView("automotive.canBrowser");
   数据绑定（把当前通道喂进仪表）属后续增量，gallery 切换本身已可用。
 - **parse 类型 gallery**（`ribbon.group.home.sources`）：由格式驱动动态生成图库项（CSV/ULOG/自定义协议…），点选按该驱动后缀弹文件对话框，
   仍走 `data.load` 意图——与通用导入、CLI/脚本同一加载路径。
-- **快捷键是动作属性**：`UiAction.shortcut`（如 `Ctrl+O`），`RibbonPart` 建 QAction 时
+- **快捷键是命令元数据**：`CommandPresentation.shortcut`（如 `Ctrl+O`），`BrowserTitlebarPart` 建 QAction 时
   `setShortcut`。快捷键 → 同一 action id → 同一意图，GUI/脚本/快捷键语义一致；
   快捷键不散写 `QShortcut`——动作换控件承载不失效。默认值：`file.open=Ctrl+O`、主题切换 `Ctrl+T`。
 - 契约测试钉死：12 图型分 4 组、格式驱动进来源库、打开数据 `Ctrl+O`、双轴 round-trip、
@@ -1319,10 +1316,10 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 UI 排布顺序不依赖绑定/装载先后，全部由 order 字段显式表达：
 
-- **`UiSlot.order`**：`slotsOfKind(RibbonPage)` 按 (order,label) 排 → 9 页顺序固定；
-  `childrenOf(page)` 按 group.order 排 → 同页面板左右顺序固定。
-- **`UiAction.order`**：`actionsIn(area)` 按 (order,id) 稳定排 → 组内按钮顺序、gallery 分类
-  出现顺序都固定。`RibbonPart` 按 `actionsIn` 返回顺序聚合 `galleryOrder`，于是图库分类
+- **`RibbonMenu.order`**：`MenuRegistry::menus()` 按 (order, menuId) 排 → 页顺序固定；
+  `RibbonMenuGroup.order` → 同页面板左右顺序固定。
+- **`RibbonMenuItem.order`**：`getMenuItems(menubar/<pageId>)` 按 (order, command) 稳定排 → 组内按钮
+  顺序、gallery 分类出现顺序都固定。`BrowserTitlebarPart` 按菜单项顺序聚合 `galleryOrder`，于是图库分类
   顺序也随 order 可控（gallery 用十位=分类、个位=组内序的全局编号）。
 - 意义：顺序与装载/注册顺序彻底解耦；headless 可断言（test_gui 钉死页顺序、
   绘图页 7 组顺序、分组归属、组内升序、gallery 分类顺序），GUI 表现即可复现。

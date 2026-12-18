@@ -267,6 +267,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 #### C 类｜承载差异（Qt vs Electron，语义对位，不强求）
 
 - SARibbon 顶部栏、自绘 minimap、页签/行号底色样式、状态栏右侧条目顺序。
+- SARibbon 按钮形态：基准 `IMenuItem` 没有"大按钮/小按钮"概念，本仓以 `RibbonMenuItem.large` 承载 SARibbon 的 big/small 两档（缺省 `false` = 小按钮/compact）。它只影响呈现，不改变菜单项的 place/group 语义；Ribbon 页与组本身仍登记在 `MenuRegistry`（`MenuId` + `IMenuGroup`），`contributes` 不设 ribbon 专用键。
 - 语法高亮：Monaco + TextMate 逐 token grammar → Scintilla + Lexilla 词法着色，语言覆盖有限；common 无独立 lexer 的语言（C#/Java/Go/TS 等）复用 `lmCPP` + 关键字槽位。
 - 编辑器渲染承载：CodeLens 用 annotation（行下方）承载，基准是 view zone（行上方）；相对/间隔行号用 `SC_MARGIN_TEXT` 自绘，基准是 DOM 行号；括号彩色化用 `INDIC_TEXTFORE` indicator，基准是 decoration。
 - Customize Layout：Menu Bar / Layout Density 不挂（SARibbon 不是 menu bar 概念、无 Modern UI density）；Panel Alignment（center/justify/left/right）与 Centered Layout 未实现（ADS 底部区在 splitter 树里横跨侧栏列、`CDockAreaWidget` 无独立位置/宽度控制，编辑器组是相互独立的 dock、无统一"编辑器区域容器"可加居中 margin）；Zen Mode 只隐藏外围 Part，`zenMode.hideEditor` 跟随缺失（同因）。

@@ -100,6 +100,9 @@ def main() -> int:
 
     # 未显式给 --scope 时按全仓算（保持原有覆盖面），显式给选面时按选面收窄。
     files = [ctx.root / rel for rel in select(ctx, "*.md", fallback_all=True) if not excluded(rel)]
+    # scope 会把本次删除的 md 也列进来（工作树里已不存在）；它们没有链接可查，
+    # 跳过而不报"读取失败"，否则任何删文档的 PR 都会被自己的删除动作判红。
+    files = [f for f in files if f.exists()]
     bad: list[str] = []
     for f in files:
         bad.extend(check(f))

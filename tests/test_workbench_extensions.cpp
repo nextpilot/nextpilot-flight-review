@@ -248,7 +248,7 @@ TEST_CASE("test workbench extensions")
     CHECK(nextpilot::plotscope::workbench::EditorPaneRegistry::instance().hasEditorPane(
         settings::SettingsEditor2::viewType()));
     CHECK(window->editorResolver()->providerFor(settings::SettingsEditor2::viewType()) == nullptr);
-    CHECK(ribbonPagesOf(window->extensionService()->getExtensions()).size() >= 3);
+    CHECK(nextpilot::plotscope::workbench::menuRegistry().menus().size() >= 3);
 
     QString error;
     CHECK(window->invokeCommand(QStringLiteral("hello.say"), &error));
@@ -298,10 +298,6 @@ TEST_CASE("test workbench extensions")
     menuItem.when = QStringLiteral("true");
     menuItem.order = 10;
     viewDesc.contributes.menuItems.append(menuItem);
-    ThemeTokenSpec themeToken;
-    themeToken.id = QStringLiteral("test.ext.accent");
-    themeToken.fallback = QStringLiteral("#123456");
-    viewDesc.contributes.themeTokens.append(themeToken);
     IColor colorSpec;
     colorSpec.id = QStringLiteral("test.ext.color");
     colorSpec.dark = QStringLiteral("#654321");
@@ -411,7 +407,6 @@ TEST_CASE("test workbench extensions")
         CHECK(window->statusbarService().spec(QStringLiteral("test.accessor.entry")) == nullptr);
     }
 
-    CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) == QColor(QStringLiteral("#123456")));
     const QColor extColor = window->themeManager()->color(QStringLiteral("test.ext.color"));
     CHECK(extColor == QColor(QStringLiteral("#654321")) || extColor == QColor(QStringLiteral("#abcdef")));
     CHECK(window->viewsRegistry()->viewsIn(viewContainer.id).size() == 1);
@@ -444,7 +439,9 @@ TEST_CASE("test workbench extensions")
     CHECK(window->viewsRegistry()->viewsIn(viewContainer.id).size() == 1);
     CHECK(std::any_of(menuRegistry->getMenuItems(QStringLiteral("view/title")).cbegin(),
                       menuRegistry->getMenuItems(QStringLiteral("view/title")).cend(), ownedByExt));
-    CHECK(window->themeManager()->color(QStringLiteral("test.ext.accent")) == QColor(QStringLiteral("#123456")));
+    const QColor extColorAfterReactivate = window->themeManager()->color(QStringLiteral("test.ext.color"));
+    CHECK(extColorAfterReactivate == QColor(QStringLiteral("#654321")) ||
+          extColorAfterReactivate == QColor(QStringLiteral("#abcdef")));
     CHECK(window->extensionService()->deactivateExtension(viewDesc.identifier));
     CHECK(window->viewsRegistry()->viewsIn(viewContainer.id).isEmpty());
     const auto remainingAfter = menuRegistry->getMenuItems(QStringLiteral("view/title"));

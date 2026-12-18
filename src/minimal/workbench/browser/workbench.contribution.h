@@ -5,7 +5,7 @@
 // 分工：
 //   - 区域（ActivityBarCompositeBar / PrimarySidebar / SecondarySidebar / Panel / Editor）
 //     是工作台的代码常量，见 `workbench::ViewContainerLocation`，**不进** slot 注册表；
-//   - 页签与分组只是 contributes 数据（ribbonPages/ribbonGroups），不再另立槽位表；
+//   - 页签与分组登记在 MenuRegistry（MenuId + IMenuGroup），contributes 不设 ribbon 方言键；
 //   - 工作台保留自己的页与分组：开始（产品级聚合页，暂留工作台，等出现独立 home 模块再迁）、
 //     文件、视图；其余业务页（数据/绘图/脚本/协议/分析/报告）由各模块在 `onAttach`
 //     的页/组由各模块经 contributes() 声明式贡献。

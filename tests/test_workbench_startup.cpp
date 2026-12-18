@@ -76,12 +76,13 @@ TEST_CASE("test workbench startup")
     CHECK(window->viewProviderService()->provider(QStringLiteral("workbench.panel.repl")) != nullptr);
     // 壳 Ribbon：4 页；来自内置扩展 contributes，不是工作台硬编码。
     // 编辑页（Edit）对位基准 MenuId.MenubarEditMenu（menubar.contribution.ts:24-32）。
-    const auto extensions = window->extensionService()->getExtensions();
-    CHECK(nextpilot::plotscope::workbench::ribbonPagesOf(extensions).size() == 4);
-    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.home")).size() == 1);
-    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.file")).size() == 4);
-    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.edit")).size() == 2);
-    CHECK(nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, QStringLiteral("ribbon.page.view")).size() == 4);
+    // 页与组登记在 MenuRegistry（VSCode 口径：MenuId 与 IMenuGroup 同表），contributes 不含 ribbon 方言键。
+    const auto &ribbonMenus = nextpilot::plotscope::workbench::menuRegistry();
+    CHECK(ribbonMenus.menus().size() >= 4);
+    CHECK(ribbonMenus.menuGroupsOf(QStringLiteral("ribbon.page.home")).size() == 1);
+    CHECK(ribbonMenus.menuGroupsOf(QStringLiteral("ribbon.page.file")).size() == 4);
+    CHECK(ribbonMenus.menuGroupsOf(QStringLiteral("ribbon.page.edit")).size() == 2);
+    CHECK(ribbonMenus.menuGroupsOf(QStringLiteral("ribbon.page.view")).size() == 4);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::ConfigurationService) !=
           nullptr);
     CHECK(window->services()->accessor().get(nextpilot::plotscope::workbench::Extensions::StatusbarService) != nullptr);

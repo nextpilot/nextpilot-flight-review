@@ -1,6 +1,6 @@
 find_package(Qt6 REQUIRED COMPONENTS Core)
 
-# 报告器官（headless）：只声明「报告」页的 UI 入口（纯数据 UiAction），
+# 报告器官（headless）：只声明「报告」页的命令与菜单入口，
 # 导出管线在呈现层 gui/。OBJECT 库保证自注册 TU 参与链接。
 add_library(ps_contrib_report OBJECT
     ReportModule.cpp ReportModule.h)

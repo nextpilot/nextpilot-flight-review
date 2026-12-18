@@ -25,31 +25,4 @@
 
 namespace nextpilot::plotscope::workbench {
 
-// 从已登记扩展描述聚合 Ribbon 页/组声明（纯数据；VSCode 口径：工作台只读 contributes）。
-inline QList<RibbonPageDescriptor> ribbonPagesOf(const QList<IExtensionDescription> &extensions)
-{
-    QList<RibbonPageDescriptor> out;
-    for (const IExtensionDescription &ext : extensions)
-        for (const RibbonPageDescriptor &page : ext.contributes.ribbonPages)
-            out.append(page);
-    std::sort(out.begin(), out.end(), [](const RibbonPageDescriptor &a, const RibbonPageDescriptor &b) {
-        return a.order == b.order ? a.id < b.id : a.order < b.order;
-    });
-    return out;
-}
-
-inline QList<RibbonGroupDescriptor> ribbonGroupsOf(const QList<IExtensionDescription> &extensions,
-                                                   const QString &pageId)
-{
-    QList<RibbonGroupDescriptor> out;
-    for (const IExtensionDescription &ext : extensions)
-        for (const RibbonGroupDescriptor &group : ext.contributes.ribbonGroups)
-            if (group.pageId == pageId)
-                out.append(group);
-    std::sort(out.begin(), out.end(), [](const RibbonGroupDescriptor &a, const RibbonGroupDescriptor &b) {
-        return a.order == b.order ? a.id < b.id : a.order < b.order;
-    });
-    return out;
-}
-
 } // namespace nextpilot::plotscope::workbench

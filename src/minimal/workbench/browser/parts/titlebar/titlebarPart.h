@@ -26,8 +26,8 @@ class CommandsRegistry;
 namespace nextpilot::plotscope::workbench {
 class IThemeService;
 class MenuRegistry;
-struct RibbonPageDescriptor;
-struct RibbonGroupDescriptor;
+struct RibbonMenu;
+struct RibbonMenuGroup;
 }
 
 namespace nextpilot::plotscope::workbench {
@@ -135,8 +135,8 @@ protected:
 
 private:
     void rebuild();
-    QList<nextpilot::plotscope::workbench::RibbonPageDescriptor> ribbonPages() const;
-    QList<nextpilot::plotscope::workbench::RibbonGroupDescriptor> ribbonGroupsOf(const QString &pageId) const;
+    QList<nextpilot::plotscope::workbench::RibbonMenu> ribbonPages() const;
+    QList<nextpilot::plotscope::workbench::RibbonMenuGroup> ribbonGroupsOf(const QString &pageId) const;
     // 标题栏右侧 Layout Controls：三个显隐开关 + 一个布局下拉（幂等）。
     void installLayoutControls();
     // 把三个开关的按下态按真实显隐重算（updateMenus 时跟随调用）。

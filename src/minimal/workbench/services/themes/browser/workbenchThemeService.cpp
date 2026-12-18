@@ -786,39 +786,6 @@ QColor WorkbenchThemeService::resolvedColor(const QString &token)
     return instance ? instance->color(token) : color(theme::ColorScheme::LIGHT, token);
 }
 
-void WorkbenchThemeService::setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
-{
-    // 基础表由装配期直接灌入；owner 表由 contributes.themeTokens 挂载（VSCode 扩展色路径）。
-    // 两者分开存，主题刷新只替换基础表，不冲掉扩展声明。
-    m_baseExtTokens = tokens;
-    rebuildExtensionTokens();
-}
-
-void WorkbenchThemeService::rebuildExtensionTokens()
-{
-    m_extTokens.clear();
-    const auto insert = [this](const nextpilot::plotscope::workbench::ThemeTokenSpec &spec) {
-        QColor c(spec.fallback);
-        if (!c.isValid())
-            return; // 兜底色非法就不登记：宁可不出现，也不登记一个洋红
-        m_extTokens.insert(spec.id, c);
-    };
-    for (const auto &spec : m_baseExtTokens)
-        insert(spec);
-    for (const auto &declared : m_ownerExtTokens)
-        for (const auto &spec : declared)
-            insert(spec);
-}
-
-void WorkbenchThemeService::registerExtensionTokens(
-    const QString &owner, const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens)
-{
-    if (owner.isEmpty())
-        return;
-    m_ownerExtTokens.insert(owner, tokens);
-    rebuildExtensionTokens();
-}
-
 void WorkbenchThemeService::registerExtensionColors(const QString &owner,
                                                     const QList<nextpilot::plotscope::workbench::IColor> &colors)
 {
@@ -848,13 +815,6 @@ void WorkbenchThemeService::unregisterExtensionColors(const QString &owner)
     rebuildExtensionColors();
 }
 
-void WorkbenchThemeService::unregisterExtensionTokens(const QString &owner)
-{
-    if (m_ownerExtTokens.remove(owner) == 0)
-        return;
-    rebuildExtensionTokens();
-}
-
 // ---- IColorTheme（themeService.ts:43；唯一声明在 platform/theme/common/themeService.h）----
 
 themeApi::ColorScheme WorkbenchThemeService::type() const { return m_current; }
@@ -871,7 +831,7 @@ bool WorkbenchThemeService::defines(const themeApi::ColorIdentifier &id) const
 {
     // 基准 defines：主题是否显式给出该色（覆盖注册表默认）。
     // 本仓：用户 customizations / 扩展 contributes 命中即定义。
-    return m_colorCustomizations.contains(id) || m_extTokens.contains(id) || m_extColors.contains(id);
+    return m_colorCustomizations.contains(id) || m_extColors.contains(id);
 }
 
 std::optional<QColor> WorkbenchThemeService::getColor(const themeApi::ColorIdentifier &id, bool useDefault) const
@@ -879,14 +839,10 @@ std::optional<QColor> WorkbenchThemeService::getColor(const themeApi::ColorIdent
     // 对位基准 IColorTheme.getColor：主题覆盖优先；未命中且 useDefault 则回退 registry defaults。
     // 优先级（对位 themeConfiguration 的 colorCustomizations 覆盖规则）：
     //   0) 用户 workbench.colorCustomizations（最高，用户意图）
-    //   1) 扩展语义 token（兜底色）
-    //   2) 扩展 contributes.colors（dark/light 双值）
+    //   1) 扩展 contributes.colors（dark/light 双值）
     auto customIt = m_colorCustomizations.constFind(id);
     if (customIt != m_colorCustomizations.constEnd())
         return QColor(customIt.value());
-    auto tokenIt = m_extTokens.constFind(id);
-    if (tokenIt != m_extTokens.constEnd())
-        return tokenIt.value();
     auto colorIt = m_extColors.constFind(id);
     if (colorIt != m_extColors.constEnd())
         return m_current == themeApi::ColorScheme::DARK ? colorIt.value().second : colorIt.value().first;

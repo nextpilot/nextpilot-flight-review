@@ -75,15 +75,6 @@ public:
     Theme current() const { return m_current; }
     QString currentName() const;
 
-    // 扩展包声明的语义色（ThemeTokenSpec）：表里没有的 token 才用它，
-    // 于是内置色永远优先、包色不会覆盖产品外观。fallback 非法时按洋红处理，
-    // 与"未知 token"一致——不能悄悄退化成黑/白。
-    void setExtensionTokens(const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens);
-    // 按声明者登记/撤销语义色（扩展加载/卸载路径）。同一 owner 重复登记覆盖；
-    // 撤销后重算合并表，内置色仍优先。
-    void registerExtensionTokens(const QString &owner,
-                                 const QList<nextpilot::plotscope::workbench::ThemeTokenSpec> &tokens);
-    void unregisterExtensionTokens(const QString &owner);
     // 按声明者登记/撤销 manifest `contributes.colors`（dark/light 双值）。
     void registerExtensionColors(const QString &owner, const QList<nextpilot::plotscope::workbench::IColor> &colors);
     void unregisterExtensionColors(const QString &owner);
@@ -101,7 +92,7 @@ public:
     void applyCurrent();
 
     // --- token 取色（UI 颜色的唯一来源）---
-    // 当前主题（含扩展包兜底色）见上方 IWorkbenchThemeService::color。
+    // 当前主题见上方 IWorkbenchThemeService::color。
     // 静态入口委托 theme::ColorRegistry + IColorTheme（对位基准取色机制，可测试）。
     static QColor color(Theme theme, const QString &token); // 指定主题
     static QColor seriesColor(int index, Theme theme);      // 数据语义色（charts.* 系列）
@@ -161,14 +152,10 @@ private:
     void apply();         // 应用全局 QSS 到 QApplication
     void persist() const; // 写 settings
     Theme load() const;   // 从 settings 读，缺省 Light
-    void rebuildExtensionTokens();
     void rebuildExtensionColors();
 
     nextpilot::plotscope::configuration::ConfigurationService &m_settings;
     Theme m_current = Theme::LIGHT;
-    QHash<QString, QColor> m_extTokens;
-    QList<nextpilot::plotscope::workbench::ThemeTokenSpec> m_baseExtTokens;
-    QMap<QString, QList<nextpilot::plotscope::workbench::ThemeTokenSpec>> m_ownerExtTokens;
     QMap<QString, QList<nextpilot::plotscope::workbench::IColor>> m_ownerExtColors;
     QHash<QString, QPair<QColor, QColor>> m_extColors; // id -> {light, dark}
     IColorCustomizations m_colorCustomizations;        // workbench.colorCustomizations（用户覆盖）

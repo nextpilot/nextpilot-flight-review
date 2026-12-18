@@ -680,15 +680,14 @@ bool Workbench::queueOrRegister(
 // 调用时机：扩展激活（IExtensionService::activateByEvent）之后、rebuildRibbon() 之前——声明此时才齐。
 void Workbench::declareViewToggleCommands()
 {
-    if (!m_viewsService || !m_menuRegistry || !m_extensionService)
+    if (!m_viewsService || !m_menuRegistry)
         return; // 构建前/未装配：无视图声明可枚举，保持空
 
-    // 组 → 页映射取自扩展 contributes 的页/组声明；只给 MenuRegistry 定 MenuId。
+    // 组 → 页映射取自 MenuRegistry 的页/组登记（VSCode 口径：MenuId 与 IMenuGroup 同表）。
     QHash<QString, QString> groupPage;
-    const auto extensions = m_extensionService->getExtensions();
-    for (const auto &page : nextpilot::plotscope::workbench::ribbonPagesOf(extensions))
-        for (const auto &group : nextpilot::plotscope::workbench::ribbonGroupsOf(extensions, page.id))
-            groupPage.insert(group.id, page.id);
+    for (const auto &page : m_menuRegistry->menus())
+        for (const auto &group : m_menuRegistry->menuGroupsOf(page.menuId))
+            groupPage.insert(group.group, page.menuId);
 
     int order = 0;
     for (const QString &area : {QStringLiteral("sidebar"), QStringLiteral("auxiliaryBar"), QStringLiteral("panel")})
@@ -697,25 +696,23 @@ void Workbench::declareViewToggleCommands()
         {
             for (const auto &view : m_viewsService->viewsInContainer(container.id))
             {
-                nextpilot::plotscope::workbench::UiAction a;
-                a.id = QStringLiteral("view.toggleDock.") + view.id;
-                a.label = view.name.isEmpty() ? view.id : view.name;
-                a.slotId = QStringLiteral("ribbon.group.view.views");
-                a.icon = view.icon;
-                a.order = order++;
+                const QString toggleId = QStringLiteral("view.toggleDock.") + view.id;
+                const QString toggleLabel = view.name.isEmpty() ? view.id : view.name;
+                const QString toggleGroup = QStringLiteral("ribbon.group.view.views");
+                const int toggleOrder = order++;
+                const QString toggleIcon = view.icon;
                 // 命令面：id 是工作台自己的命名空间，handler 归工作台（runShellAction）。
                 // 此处早于 buildCommandLayer，直接借 CommandService 的注册表，避免元数据丢失。
                 if (!m_commandService)
                     continue;
                 auto &commandRegistry = m_commandService->registry();
                 CommandPresentation toggle;
-                toggle.id = a.id;
-                toggle.title = a.label;
+                toggle.id = toggleId;
+                toggle.title = toggleLabel;
                 toggle.category = QStringLiteral("视图");
-                toggle.icon = a.icon;
+                toggle.icon = toggleIcon;
                 toggle.provider = QStringLiteral("app.shell");
                 (void)commandRegistry.addCommandPresentation(toggle);
-                const QString toggleId = a.id;
                 commandRegistry.registerCommand(toggleId, [this, toggleId](const QVariantMap &) {
                     QString error;
                     if (!runShellAction(toggleId, &error))
@@ -724,16 +721,16 @@ void Workbench::declareViewToggleCommands()
                 });
 
                 // 元数据就位后再挂菜单项，避免 menuChanged 触发的首次 rebuild 读到无元数据项。
-                const QString pageId = groupPage.value(a.slotId);
+                const QString pageId = groupPage.value(toggleGroup);
                 if (!pageId.isEmpty())
                     (void)m_menuRegistry->appendMenuItem(
                         nextpilot::plotscope::workbench::MenuId::menubar(pageId),
-                        nextpilot::plotscope::workbench::RibbonMenuItem{a.id, a.slotId, QString(), QVariant(), a.order,
-                                                                        QStringLiteral("core.workbench")});
+                        nextpilot::plotscope::workbench::RibbonMenuItem{toggleId, toggleGroup, QString(), QVariant(),
+                                                                        toggleOrder, QStringLiteral("core.workbench")});
                 // 对位基准：动态命令显式贡献到 MenuId.CommandPalette，供命令面板按贡献点收集。
                 (void)m_menuRegistry->appendMenuItem(
                     nextpilot::plotscope::workbench::MenuId::commandPalette(),
-                    nextpilot::plotscope::workbench::RibbonMenuItem{a.id, QString(), QString(), QVariant(), 0,
+                    nextpilot::plotscope::workbench::RibbonMenuItem{toggleId, QString(), QString(), QVariant(), 0,
                                                                     QStringLiteral("core.workbench")});
             }
         }
@@ -759,8 +756,8 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     (void)HistoryService::instance();
 
     // 工作台读回服务：Ribbon 页组/视图声明
-    // 经 workbench 接口；实现由装配层注册进服务容器。扩展主题 token 走 VSCode 原生
-    // WorkbenchThemeService::registerExtensionTokens/Colors，不经工作台读回服务。
+    // 经 workbench 接口；实现由装配层注册进服务容器。扩展颜色走 VSCode 原生
+    // WorkbenchThemeService::registerExtensionColors，不经工作台读回服务。
     // 尚未装配（build 前/冒烟极简装配）时保持 nullptr，各读回点退化为空。
     using namespace nextpilot::plotscope::instantiation;
     using namespace nextpilot::plotscope::workbench;
@@ -1092,8 +1089,8 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     m_parts.ribbon->refresh();
     m_parts.activitybar->rebuild();
 
-    // 3.0-) 模块 onAttach 声明的扩展色/token 已在 extensionService 激活时经
-    // WorkbenchThemeService::registerExtensionTokens/Colors 灌入（VSCode contributes 路径）。
+    // 3.0-) 模块 onAttach 声明的扩展色已在 extensionService 激活时经
+    // WorkbenchThemeService::registerExtensionColors 灌入（VSCode contributes.colors 路径）。
 
     // 3.0) 默认面板布局：清单来自产品 spec（完整产品 / 空工作台各一份）。
     // 业务面板全部由 views 声明（owner data/plot/script/automotive），工作台

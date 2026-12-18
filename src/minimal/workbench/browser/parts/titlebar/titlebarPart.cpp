@@ -459,33 +459,29 @@ QStringList BrowserTitlebarPart::visibleRibbonPageLabels() const
     QStringList out;
     const auto pages = ribbonPages();
     for (const auto &page : pages)
-        out << page.label;
+        out << page.title;
     return out;
 }
 
-QList<nextpilot::plotscope::workbench::RibbonPageDescriptor> BrowserTitlebarPart::ribbonPages() const
+// 页与组直接是 MenuRegistry 的登记项（VSCode 口径：菜单/组与菜单项同表），不另立方言结构。
+QList<nextpilot::plotscope::workbench::RibbonMenu> BrowserTitlebarPart::ribbonPages() const
 {
     if (!m_menus)
         return {};
-    QList<RibbonPageDescriptor> pages;
-    for (const RibbonMenu &spec : m_menus->menus())
-        pages.append(RibbonPageDescriptor{spec.menuId, spec.title, spec.order});
-    std::sort(pages.begin(), pages.end(), [](const RibbonPageDescriptor &a, const RibbonPageDescriptor &b) {
-        return a.order == b.order ? a.id < b.id : a.order < b.order;
+    QList<RibbonMenu> pages = m_menus->menus();
+    std::sort(pages.begin(), pages.end(), [](const RibbonMenu &a, const RibbonMenu &b) {
+        return a.order == b.order ? a.menuId < b.menuId : a.order < b.order;
     });
     return pages;
 }
 
-QList<nextpilot::plotscope::workbench::RibbonGroupDescriptor>
-BrowserTitlebarPart::ribbonGroupsOf(const QString &pageId) const
+QList<nextpilot::plotscope::workbench::RibbonMenuGroup> BrowserTitlebarPart::ribbonGroupsOf(const QString &pageId) const
 {
     if (!m_menus)
         return {};
-    QList<RibbonGroupDescriptor> groups;
-    for (const RibbonMenuGroup &spec : m_menus->menuGroupsOf(pageId))
-        groups.append(RibbonGroupDescriptor{spec.group, spec.title, spec.menuId, spec.order});
-    std::sort(groups.begin(), groups.end(), [](const RibbonGroupDescriptor &a, const RibbonGroupDescriptor &b) {
-        return a.order == b.order ? a.id < b.id : a.order < b.order;
+    QList<RibbonMenuGroup> groups = m_menus->menuGroupsOf(pageId);
+    std::sort(groups.begin(), groups.end(), [](const RibbonMenuGroup &a, const RibbonMenuGroup &b) {
+        return a.order == b.order ? a.group < b.group : a.order < b.order;
     });
     return groups;
 }
@@ -527,15 +523,15 @@ void BrowserTitlebarPart::rebuild()
         category->deleteLater();
     }
 
-    // 三级映射：RibbonPageDescriptor → Category，RibbonGroupDescriptor → Panel，UiAction → QAction
+    // 三级映射：RibbonMenu → Category，RibbonMenuGroup → Panel，RibbonMenuItem → QAction
     QVector<SARibbonCategory *> built;
     QStringList visiblePages;
     const auto whenVisible = [this](const QString &when) { return this->whenVisible(when); };
     const auto pages = ribbonPages();
     for (const auto &page : pages)
     {
-        visiblePages << page.label;
-        SARibbonCategory *category = bar()->addCategoryPage(page.label);
+        visiblePages << page.title;
+        SARibbonCategory *category = bar()->addCategoryPage(page.title);
         if (!category)
             continue;
         built << category;
@@ -543,17 +539,17 @@ void BrowserTitlebarPart::rebuild()
         // VSCode 口径：动作从 MenuRegistry 读（MenuId = menubar/<pageId>）；组是
         // IMenuItem.group，SARibbon 只按它聚合渲染。
         const QList<nextpilot::plotscope::workbench::RibbonMenuItem> pageItems =
-            m_menus ? m_menus->getMenuItems(nextpilot::plotscope::workbench::MenuId::menubar(page.id))
+            m_menus ? m_menus->getMenuItems(nextpilot::plotscope::workbench::MenuId::menubar(page.menuId))
                     : QList<nextpilot::plotscope::workbench::RibbonMenuItem>{};
 
-        const auto groups = ribbonGroupsOf(page.id);
+        const auto groups = ribbonGroupsOf(page.menuId);
         for (const auto &group : groups)
         {
             QList<nextpilot::plotscope::workbench::RibbonMenuItem> actions;
             for (const nextpilot::plotscope::workbench::RibbonMenuItem &item : pageItems)
-                if (item.group == group.id)
+                if (item.group == group.group)
                     actions.append(item);
-            // 组内顺序仍按 UiAction.order（id 兜底），与槽位表口径一致。
+            // 组内顺序仍按菜单项 order（command 兜底），与菜单表口径一致。
             std::sort(actions.begin(), actions.end(),
                       [](const nextpilot::plotscope::workbench::RibbonMenuItem &lhs,
                          const nextpilot::plotscope::workbench::RibbonMenuItem &rhs) {
@@ -582,7 +578,7 @@ void BrowserTitlebarPart::rebuild()
             }
             if (!anyVisible)
                 continue;
-            SARibbonPanel *panel = category->addPanel(group.label);
+            SARibbonPanel *panel = category->addPanel(group.title);
             if (!panel)
                 continue;
 
@@ -699,7 +695,7 @@ void BrowserTitlebarPart::rebuild()
                     if (!galleryActions.contains(item.galleryGroup))
                     {
                         galleryOrder << item.galleryGroup;
-                        galleryTitles.insert(item.galleryGroup, group.label);
+                        galleryTitles.insert(item.galleryGroup, group.title);
                     }
                     galleryActions[item.galleryGroup].append(action);
                 }
@@ -764,9 +760,9 @@ void BrowserTitlebarPart::rebuild()
                 panel->setPanelLayoutMode(SARibbonPanel::TwoRowMode);
                 // 图库里没有图标的组（绘图图表类型）走 IconWithText，否则
                 // IconOnly 会把无图标的项画成一排空格子（页面上只剩一个空框）。
-                const bool semanticGallery = group.id == QLatin1String("ribbon.group.analysis.apps") ||
-                                             group.id == QLatin1String("ribbon.group.data.sources") ||
-                                             group.id == QLatin1String("ribbon.group.plot.type");
+                const bool semanticGallery = group.group == QLatin1String("ribbon.group.analysis.apps") ||
+                                             group.group == QLatin1String("ribbon.group.data.sources") ||
+                                             group.group == QLatin1String("ribbon.group.plot.type");
                 // 图库一行只放得下 3 列；超过就换"大按钮 + 下拉菜单"呈现。
                 constexpr int kGalleryVisibleColumns = 3;
                 SARibbonGallery *gallery = nullptr;
@@ -923,7 +919,7 @@ bool BrowserTitlebarPart::setRibbonPage(const QString &area)
     const auto pages = ribbonPages();
     for (int i = 0; i < pages.size(); ++i)
     {
-        if (pages.at(i).id != area)
+        if (pages.at(i).menuId != area)
             continue;
         if (i >= bar()->categoryPages().size())
             return false;
@@ -943,7 +939,7 @@ QString BrowserTitlebarPart::currentRibbonPageArea() const
         return QString();
     const auto pages = ribbonPages();
     const int index = bar()->currentIndex();
-    return index >= 0 && index < pages.size() ? pages.at(index).id : QString();
+    return index >= 0 && index < pages.size() ? pages.at(index).menuId : QString();
 }
 
 int BrowserTitlebarPart::pendingRibbonPage() const { return pendingPage(); }

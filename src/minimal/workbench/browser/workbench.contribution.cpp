@@ -13,7 +13,8 @@ namespace nextpilot::plotscope::workbench {
 
 namespace {
 
-// 声明清单的唯一事实源：页/组/活动栏入口都经同一组回调落 contributes 数据面。
+// 声明清单的唯一事实源：页/组/活动栏入口都经同一组回调。页与组落 MenuRegistry
+// （VSCode 口径：MenuId 与 IMenuGroup 是运行时登记面），容器落 contributes.viewContainers。
 template <typename PageFn, typename GroupFn, typename ActivityFn>
 void applyWorkbenchContributions(PageFn page, GroupFn group, ActivityFn activity)
 {
@@ -335,23 +336,11 @@ workbench::IExtensionContributions shellContributes()
 {
     workbench::IExtensionContributions doc;
     doc.owner = QStringLiteral("app.skeleton");
-    applyWorkbenchContributions(
-        [&doc](const QString &id, const QString &label, int order) {
-            workbench::RibbonPageDescriptor pageDecl;
-            pageDecl.id = id;
-            pageDecl.label = label;
-            pageDecl.order = order;
-            doc.ribbonPages.append(pageDecl);
-        },
-        [&doc](const QString &id, const QString &label, const QString &parent, int order) {
-            workbench::RibbonGroupDescriptor groupDecl;
-            groupDecl.id = id;
-            groupDecl.label = label;
-            groupDecl.pageId = parent;
-            groupDecl.order = order;
-            doc.ribbonGroups.append(groupDecl);
-        },
-        [&doc](const workbench::IViewContainer &spec) { doc.viewContainers.append(spec); });
+    // 页与组不进 contributes：它们已是 MenuRegistry 的运行时登记（见 registerWorkbenchActions），
+    // 基准也没有 contributes.ribbonPages/ribbonGroups 这类键。这里只落容器声明。
+    applyWorkbenchContributions([](const QString &, const QString &, int) {},
+                                [](const QString &, const QString &, const QString &, int) {},
+                                [&doc](const workbench::IViewContainer &spec) { doc.viewContainers.append(spec); });
 
     // workbench.editorAssociations：对位基准同键设置（glob → editorId，"default" 表示内置）。
     // 写入口是 `Reopen Editor With...`；设置页可直接编辑这一项。

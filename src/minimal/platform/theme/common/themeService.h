@@ -208,7 +208,7 @@ void setCurrentThemeService(IThemeService *service);
 // `theme.tokens.readback` 无任何注册点、实现类缺失，是一条永远走不到的死链。
 // 主题切换/扩展 token 注入一律走 VSCode 原生机制：IThemeService / IWorkbenchThemeService
 // （setTheme/toggle/color/onDidChangeTheme）+ WorkbenchThemeService 的
-// registerExtensionTokens/registerExtensionColors（扩展 contributes 灌入路径）。
+// registerExtensionColors（扩展 contributes 灌入路径）。
 
 } // namespace nextpilot::plotscope::workbench
 

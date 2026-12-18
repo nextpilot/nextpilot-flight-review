@@ -165,8 +165,6 @@ void registerContributedThemeTokens(nextpilot::plotscope::instantiation::Instant
         qWarning() << "[ExtensionService] WorkbenchThemeService 不可用，跳过主题令牌贡献:" << description.identifier;
         return;
     }
-    if (!description.contributes.themeTokens.isEmpty())
-        themes->registerExtensionTokens(description.identifier, description.contributes.themeTokens);
 }
 
 } // namespace
@@ -485,7 +483,6 @@ bool ExtensionService::deactivateExtension(const QString &extensionId)
         statusbar->unregisterSpecsByExtensionId(extensionId);
     if (auto *themes = m_services.accessor().get(Extensions::ThemeManager))
     {
-        themes->unregisterExtensionTokens(extensionId);
         themes->unregisterExtensionColors(extensionId);
     }
     if (auto *configurations = m_services.accessor().get(Extensions::ConfigSpecs))
