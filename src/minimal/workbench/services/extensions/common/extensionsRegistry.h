@@ -4,9 +4,7 @@
 // 扩展点注册机制。使用方登记扩展点（id + handler），扩展在 manifest 的
 // `contributes.<extensionPoint>` 下写声明；机制把声明原样收集成 IExtensionPointUser
 // （description + value + collector）交给该点的 handler，**机制不认识任何键的字段语义**。
-//
-// 语义归声明方：例如数据格式声明由数据引擎的 DataFormatRegistry 解释
-// （对位基准 workbench 的 `languagesExtensionPoint.ts` + `LanguagesRegistry`）。
+// 语义归声明方解释（对位基准 `extensionPoint` 的泛型 `T` 由登记方给定）。
 //
 // 承载差异（登记于 docs/design/vscode-alignment.md）：
 //   - 声明值泛型 `T` 收敛为 `QJsonValue`：机制层只收 manifest 里的原始 JSON，

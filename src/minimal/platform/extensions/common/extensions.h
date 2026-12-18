@@ -108,9 +108,6 @@ struct IColor
 // 字段与基准逐项对位：id 唯一；extensions 带点（".py"）；filenames 精确文件名；
 // filenamePatterns 为 glob；mimetypes 为 MIME 列表；firstLine 为正则串；aliases 为展示别名；
 // configuration 为 language 配置文件路径；icon 为 {light, dark} 双主题图标。
-//
-// 数据格式声明（ulog/csv/mdf4/... 由哪个解析器提供）**不占本键**：它是数据引擎声明的自有
-// 扩展点 `datatypes`，原始声明经 ExtensionsRegistry 原样交给声明方解释，骨架不认识该键。
 struct ILanguageContribution
 {
     QString id;                   // 语言 id（如 "python" / "lua" / "json"）
@@ -123,7 +120,6 @@ struct ILanguageContribution
     QString configuration;        // language 配置文件路径（本仓通常为空）
     QString iconLight;            // icon.light 主题图标 id（空=无）
     QString iconDark;             // icon.dark 主题图标 id（空=无）
-    QString provider;             // 声明者归属（mount 时 stamp；卸载按 provider 整批撤）
 };
 
 // contributes.customEditors[] —— VSCode 自定义编辑器声明。
@@ -162,7 +158,7 @@ struct IWebviewEditor
 // === 三类声明数据（IViewContainer / ViewTitleActionSpec / ItemContextSpec）：
 //     纯数据，解析器见 parseManifestContributes ===
 // 与 IExtensionContributions 同处一个头，对位基准 extensions.ts 把 contributes 的各 interface
-// 写在同一文件的做法；这些结构没有任何虚函数与容器逻辑，身份（id / provider）是字段。
+// 写在同一文件的做法；这些结构没有任何虚函数与容器逻辑，身份（id）是字段。
 
 // === VS Code 对位的四个贡献点 ===
 //
@@ -178,8 +174,6 @@ struct ViewTitleActionSpec
     QString when;      // 上下文表达式（空=恒真）
     int order = 0;     // 标题栏内排序
     QString group;     // 分组（navigation / export …），工作台按组排布，不逐条硬编码
-
-    QString provider; // 归属字段，当前无写入方
 };
 
 // 2) 视图条目右键（VS Code 的 `view/item/context`）：菜单项绑定到"条目"而非视图。
@@ -192,8 +186,6 @@ struct ItemContextSpec
     QString when;      // 可含 item.kind / item.id / item.multiSelect
     QString domain;    // 键空间归属域（data / plot / protocol …），跨层经 adapter 转
     int order = 0;
-
-    QString provider; // 归属字段，当前无写入方；条目动作由声明方自行铺开
 };
 
 // 一个 owner 解析后的 contributes 表（全文唯一名）。
@@ -216,7 +208,7 @@ struct IExtensionContributions
     QList<IConfigurationNode> configurations;
 
     // languages 声明（对位 VSCode contributes.languages）：编辑器语言（python/lua/...）。
-    // 语言判定与 Lexer/高亮选择经 ILanguageService 消费，不再承载数据格式。
+    // 语言判定与 Lexer/高亮选择经 ILanguageService 消费。
     QList<ILanguageContribution> languages;
 
     bool isEmpty() const

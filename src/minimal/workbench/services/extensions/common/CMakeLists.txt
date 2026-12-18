@@ -8,11 +8,11 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 # contributes 解析层不认识任何扩展点键，只把整份 contributes 原样留给 workbench 侧分发
 # （对位基准 AbstractExtensionService._doHandleExtensionPoints）。
 #
-# 单独立库而不是并进 ps_workbench_browser：机制被业务侧复用（数据引擎的格式注册表要声明并消费
-# 自己的扩展点），并进大库会把业务拖上整个工作台闭包。
+# 单独立库而不是并进 ps_workbench_browser：机制被上层复用（登记方各自声明并消费
+# 自己的扩展点），并进大库会把上层拖上整个工作台闭包。
 # 本库只认"扩展点 id + 原始 JSON"，不认识任何键的字段语义；依赖取其声明面
-# （workbench/services/extensions/common/extensions.h 的 ExtensionPointContribution，
-# 对位基准 extensions.ts:361），不引工作台实现。
+# （workbench/services/extensions/common/extensions.h 的 IMessage 等声明类型，
+# 对位基准 extensions.ts:41），不引工作台实现。
 add_library(ps_extension_points STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/extensionsRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/extensionsRegistry.h
