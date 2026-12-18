@@ -18,7 +18,6 @@
 #include "base/common/lifecycle.h"
 #include "workbench/common/contributions.h"
 #include "workbench/common/editor/editorInput.h"
-#include "workbench/common/editor/editorInput.h"
 
 #include <QList>
 #include <QString>
@@ -27,6 +26,46 @@
 #include <memory>
 
 namespace nextpilot::plotscope::workbench {
+
+// 编辑器优先级，对位基准 `RegisteredEditorPriority`
+// （workbench/services/editor/common/editorResolverService.ts:144）：
+// 五档 builtin / option / exclusive / default / explicit 全量落地，与基准枚举同名同序同值。
+// 语义逐档对位基准：
+// - exclusive = 命中即独占接管，候选列表为空（getEditors 返回空）、默认裁决短路；
+// - default   = 命中 selector 即默认接管（基准 default=4）；
+// - builtin   = 内置兜底，仅在没有更高优先级命中时生效（基准 builtin=3）；
+// - option    = 不参与默认裁决，只在 `Reopen Editor With...` 候选里出现（基准 option=1）；
+// - explicit  = 不进默认裁决，仅在 editorAssociations 命中或显式强开时生效（基准 explicit=0）。
+enum class RegisteredEditorPriority
+{
+    Builtin,
+    Option,
+    Exclusive,
+    Default,
+    Explicit,
+};
+
+// 优先级 → 排名，对位基准 `priorityToRank`（editorResolverService.ts:465）：
+// exclusive 5 > default 4 > builtin 3 >（text editor 2，基准仅注释硬编码、无枚举档）> option 1 > explicit 0。
+// 本仓 default 编辑器即文本编辑器本体（DEFAULT_EDITOR_ASSOCIATION.id），不单列 2 档，避免双身份。
+constexpr int editorPriorityToRank(RegisteredEditorPriority priority)
+{
+    switch (priority)
+    {
+        case RegisteredEditorPriority::Exclusive: return 5;
+        case RegisteredEditorPriority::Default: return 4;
+        case RegisteredEditorPriority::Builtin: return 3;
+        case RegisteredEditorPriority::Option: return 1;
+        case RegisteredEditorPriority::Explicit: return 0;
+    }
+    return 1; // 对位基准 default 分支：return 1
+}
+
+// 声明字符串 ↔ 枚举（五档全覆盖，逐字对齐 RegisteredEditorPriority 的字符串值）。
+// 承载差异：基准 `IWebviewEditor.priority` 就是字符串，枚举只在裁决时用；C++ 侧需要显式转换。
+// 未知值返回 false。
+bool editorPriorityFromString(const QString &text, RegisteredEditorPriority *out);
+QString editorPriorityToString(RegisteredEditorPriority priority);
 
 class IEditorResolverService
 {

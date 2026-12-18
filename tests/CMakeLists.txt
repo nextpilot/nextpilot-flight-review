@@ -294,7 +294,8 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     # 合并进一个 doctest exe（按 case 注册），减少可执行目标。
     add_executable(ps_test_contribution_parser
         test_contribution_parser.cpp)
-    target_link_libraries(ps_test_contribution_parser PRIVATE ps_actions ps_contributions ps_views Qt6::Core ps_test_main)
+    target_link_libraries(ps_test_contribution_parser PRIVATE ps_actions ps_contributions ps_views ps_extension_points
+                                                          Qt6::Core ps_test_main)
     set_target_properties(ps_test_contribution_parser PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_contribution_parser TEST_PREFIX "contribution_parser.")
 

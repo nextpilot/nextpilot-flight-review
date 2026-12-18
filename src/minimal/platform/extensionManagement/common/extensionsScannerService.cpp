@@ -248,6 +248,7 @@ NativeScanReport scanNativeExtensions(const QString &root)
                 report.issues.append(
                     ParseIssue{dirKey + QStringLiteral(".contributes.") + issue.keyPath, issue.message});
             candidate.contributes = parsed.doc;
+            candidate.rawContributions = parsed.rawContributions;
         }
 
         // ---- capabilities.native：可选 ----

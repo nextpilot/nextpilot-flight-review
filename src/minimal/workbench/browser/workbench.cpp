@@ -771,10 +771,6 @@ void Workbench::build(nextpilot::plotscope::instantiation::InstantiationService 
     // 供页签/视图图标在文件名/扩展名未命中时经 ILanguageService 推断 languageId 取图标。
     if (m_services)
         m_layout->setLanguageService(m_services->accessor().get(Extensions::LanguageService));
-    // 数据格式图标兜底层（contributes.datatypes，仓内扩展点）：`.ulg`/`.mdf4` 等数据格式
-    // 不是语言，不进 ILanguageService；声明携带 icon 时在级联第 4 层生效。
-    if (m_extensionService)
-        m_layout->setDatatypes(&m_extensionService->datatypesRegistry());
     m_parts.ribbon = std::make_unique<BrowserTitlebarPart>();
     m_parts.activitybar = std::make_unique<ActivitybarPart>();
     m_parts.sidebar = std::make_unique<SidebarPart>();

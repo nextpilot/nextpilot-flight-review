@@ -1,5 +1,7 @@
 #include "ParserCatalog.h"
 
+#include "dataengine/common/format/DataFormatRegistry.h"
+
 #include "ParserProviders.h"
 
 #include <QFileInfo>
@@ -9,102 +11,21 @@ namespace ParserCatalog {
 
 namespace {
 
-// 宿主索引只有一份，安装/撤销都在工作台启动/关闭期（单线程）；指针生命周期由安装方持有。
-const IFormatIndex *g_formatIndex = nullptr;
-
-// 无宿主索引时的兜底（headless CLI / 单测 / 无工作台装配）：直读 PS_REGISTER_PARSER
-// 运行期元数据。与工作台路径的唯一差别是数据来源，查询语义一致——两种路径下
-// "某文件用什么格式解析"都只有一份事实（有索引时走 DatatypesRegistry，无索引走 parserProviders）。
-QString normalizedSuffix(const QString &suffix)
-{
-    QString out = suffix.trimmed().toLower();
-    if (!out.startsWith(QLatin1Char('.')))
-        out.prepend(QLatin1Char('.'));
-    return out;
-}
-
-QString fallbackFormatForSuffix(const QString &suffix)
-{
-    const auto *entry = parser::parserProviders::findByExtension(normalizedSuffix(suffix));
-    return entry ? QString::fromUtf8(entry->info.id) : QString();
-}
-
-QStringList fallbackSuffixes()
-{
-    QStringList out;
-    for (const QString &id : parser::parserProviders::ids())
-    {
-        const auto *entry = parser::parserProviders::entry(id);
-        if (!entry || !entry->info.extensions)
-            continue;
-        for (const QString &piece :
-             QString::fromUtf8(entry->info.extensions).split(QLatin1Char(','), Qt::SkipEmptyParts))
-        {
-            const QString ext = piece.trimmed().toLower();
-            if (ext.startsWith(QLatin1Char('.')))
-                out << ext;
-        }
-    }
-    out.removeDuplicates();
-    return out;
-}
-
-QStringList fallbackIds()
-{
-    QStringList out;
-    for (const QString &id : parser::parserProviders::ids())
-        out << id;
-    return out;
-}
-
-QString fallbackDisplayName(const QString &id)
-{
-    const auto *entry = parser::parserProviders::entry(id);
-    if (!entry || !entry->info.display_name || !*entry->info.display_name)
-        return id;
-    return QString::fromUtf8(entry->info.display_name);
-}
-
-QStringList fallbackExtensions(const QString &id)
-{
-    const auto *entry = parser::parserProviders::entry(id);
-    if (!entry || !entry->info.extensions)
-        return {};
-    QStringList out;
-    for (const QString &piece : QString::fromUtf8(entry->info.extensions).split(QLatin1Char(','), Qt::SkipEmptyParts))
-    {
-        const QString ext = piece.trimmed().toLower();
-        if (ext.startsWith(QLatin1Char('.')))
-            out << ext;
-    }
-    out.removeDuplicates();
-    return out;
-}
+// 格式身份的唯一来源（对位基准 LanguagesRegistry）：manifest 声明与内置格式声明都在这一张表里。
+const dataengine::DataFormatRegistry &registry() { return dataengine::DataFormatRegistry::instance(); }
 
 } // namespace
 
-const IFormatIndex *setFormatIndex(const IFormatIndex *index)
-{
-    const IFormatIndex *previous = g_formatIndex;
-    g_formatIndex = index;
-    return previous;
-}
-
-const IFormatIndex *formatIndex() { return g_formatIndex; }
-
-QString formatForSuffix(const QString &suffix)
-{
-    return g_formatIndex ? g_formatIndex->idForSuffix(suffix) : fallbackFormatForSuffix(suffix);
-}
+QString formatForSuffix(const QString &suffix) { return registry().formatForSuffix(suffix); }
 
 QString formatForPath(const QString &path)
 {
-    if (g_formatIndex)
-        return g_formatIndex->idForPath(path);
-    return fallbackFormatForSuffix(QStringLiteral(".") + QFileInfo(path).suffix().toLower());
+    if (path.isEmpty())
+        return QString();
+    return registry().formatForPath(path);
 }
 
-QStringList suffixes() { return g_formatIndex ? g_formatIndex->suffixes() : fallbackSuffixes(); }
+QStringList suffixes() { return registry().suffixes(); }
 
 QStringList patterns()
 {
@@ -114,22 +35,25 @@ QStringList patterns()
     return out;
 }
 
-QStringList ids() { return g_formatIndex ? g_formatIndex->ids() : fallbackIds(); }
+QStringList ids() { return registry().formats(); }
 
 QString displayNameOf(const QString &id)
 {
-    const QString name = g_formatIndex ? g_formatIndex->displayName(id) : fallbackDisplayName(id);
-    return name.isEmpty() ? id : name;
+    const dataengine::DataFormatContribution *entry = registry().entry(id);
+    if (!entry || entry->displayName.isEmpty())
+        return id;
+    return entry->displayName;
 }
 
 QStringList extensionsOf(const QString &id)
 {
-    return g_formatIndex ? g_formatIndex->extensions(id) : fallbackExtensions(id);
+    const dataengine::DataFormatContribution *entry = registry().entry(id);
+    return entry ? entry->extensions : QStringList();
 }
 
 bool canSniff(const QString &id)
 {
-    // 执行面能力位：是解析器实现自带的能力（PS_REGISTER_PARSER 元数据），不属声明索引。
+    // 执行面能力位：解析器实现自带（解析器注册点的元数据），不属格式身份声明。
     const auto *entry = parser::parserProviders::entry(id);
     return entry && entry->info.can_sniff;
 }

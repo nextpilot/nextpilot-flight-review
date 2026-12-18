@@ -32,7 +32,7 @@ ProtocolEditorContribution::ProtocolEditorContribution(
     workbench::ContributedEditorSelector selector;
     selector.filenamePattern = QString::fromLatin1(kFilenamePattern);
     editor.selector.append(selector);
-    editor.priority = workbench::EditorPriority::Default;
+    editor.priority = QStringLiteral("default");
 
     m_provider = std::make_unique<ProtocolEditorProvider>(theme);
     m_registration = m_registry->registerEditor(editor, m_provider.get());

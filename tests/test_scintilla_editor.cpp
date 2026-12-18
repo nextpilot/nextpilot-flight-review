@@ -593,7 +593,7 @@ TEST_CASE("test scintilla editor")
     workbench::ContributedEditorSelector textSel;
     textSel.mime = QStringLiteral("text/plain");
     textEditor.selector.append(textSel);
-    textEditor.priority = workbench::EditorPriority::Builtin;
+    textEditor.priority = QStringLiteral("builtin");
     builtin.customEditors.append(textEditor);
     resolver.declare(builtin, QStringLiteral("core.workbench.files"));
 
@@ -606,14 +606,14 @@ TEST_CASE("test scintilla editor")
     workbench::ContributedEditorSelector sciLuaSel;
     sciLuaSel.filenamePattern = QStringLiteral("*.lua");
     scintillaEditor.selector.append(sciLuaSel);
-    scintillaEditor.priority = workbench::EditorPriority::Default;
+    scintillaEditor.priority = QStringLiteral("default");
     doc.customEditors.append(scintillaEditor);
     workbench::IWebviewEditor luaEditor;
     luaEditor.viewType = QStringLiteral("editor.lua");
     workbench::ContributedEditorSelector luaSel;
     luaSel.filenamePattern = QStringLiteral("*.lua");
     luaEditor.selector.append(luaSel);
-    luaEditor.priority = workbench::EditorPriority::Default;
+    luaEditor.priority = QStringLiteral("default");
     doc.customEditors.append(luaEditor);
     CHECK(resolver.validate(doc, QStringLiteral("core.scintillaEditor")));
     resolver.declare(doc, QStringLiteral("core.scintillaEditor"));

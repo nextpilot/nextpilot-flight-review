@@ -187,7 +187,7 @@ TEST_CASE("无 createInput 的 provider 在第二组再打开不造副本")
     nextpilot::plotscope::workbench::IWebviewEditor editor;
     editor.viewType = QStringLiteral("test.noinput.editor");
     editor.displayName = QStringLiteral("无输入桩");
-    editor.priority = nextpilot::plotscope::workbench::EditorPriority::Default;
+    editor.priority = QStringLiteral("default");
     editor.selector << nextpilot::plotscope::workbench::ContributedEditorSelector{
         QStringLiteral("application/x-noinput"), QString()};
     doc.customEditors << editor;

@@ -186,7 +186,7 @@ workbench::IWebviewEditor FilesContribution::editorDeclaration()
     universalSelector.filenamePattern = QStringLiteral("*");
     editor.selector.append(universalSelector);
     // default：命中 selector 即默认接管；语言未注册时按纯文本显示（不装 lexer）。
-    editor.priority = workbench::EditorPriority::Default;
+    editor.priority = QStringLiteral("default");
     return editor;
 }
 

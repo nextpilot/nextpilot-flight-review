@@ -228,5 +228,8 @@ bool PspxParser::parseBuffer(const uint8_t *data, uint32_t size, PsParserSink *s
 
 } // namespace nextpilot::plotscope::ext
 
-// 静态自注册：与外部插件走同一张 parserProviders。
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::PspxParser)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::PspxParser::parserInfo(), ::nextpilot::plotscope::ext::PspxParser::parserVtable());
+}

@@ -7,7 +7,7 @@
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
 #include "editor/common/services/languageService.h" // ILanguageService 文件图标 languageIds 兜底层
-#include "platform/extensions/common/extensions.h"  // DatatypesRegistry 文件图标 datatype 兜底层
+#include "platform/extensions/common/extensions.h"  // ILanguageContribution（contributes.languages 图标兜底）
 
 #include <QApplication>
 #include <QDebug>
@@ -725,7 +725,7 @@ const char *setiLanguageIdAssoc(const QString &languageId)
 } // namespace
 
 QString WorkbenchThemeService::fileIconIdFor(const QString &pathOrName, const ILanguageService *languages,
-                                             const QString &modelLanguageId, const DatatypesRegistry *datatypes)
+                                             const QString &modelLanguageId)
 {
     if (pathOrName.isEmpty())
         return QStringLiteral("default");
@@ -764,39 +764,13 @@ QString WorkbenchThemeService::fileIconIdFor(const QString &pathOrName, const IL
                 return iconId;
         }
     }
-    // 4) contributes.datatypes 图标层（仓内扩展点，基准无对位物）。`.csv`/`.ulg`/`.mdf4`
-    //    这类数据格式不是语言（声明归 datatypes），不进 ILanguageService；
-    //    `.csv` 官方 Seti fe 表已覆盖走 2)，其余格式仅当声明携带 icon 时在此覆盖 default。
-    if (datatypes)
-    {
-        const int dot = name.lastIndexOf(QLatin1Char('.'));
-        if (dot >= 0)
-        {
-            const QString formatId = datatypes->formatForSuffix(name.mid(dot));
-            if (!formatId.isEmpty())
-            {
-                if (const ILanguageContribution *entry = datatypes->entry(formatId))
-                {
-                    // icon 取法与 iconForLanguage 同口径：当前主题支优先，空则回退另一支。
-                    const QString primary =
-                        activeTheme() == theme::ColorScheme::DARK ? entry->iconDark : entry->iconLight;
-                    const QString other =
-                        activeTheme() == theme::ColorScheme::DARK ? entry->iconLight : entry->iconDark;
-                    if (!primary.isEmpty())
-                        return primary;
-                    if (!other.isEmpty())
-                        return other;
-                }
-            }
-        }
-    }
     return QStringLiteral("default");
 }
 
 QIcon WorkbenchThemeService::fileIconFor(const QString &pathOrName, const ILanguageService *languages,
-                                         const QString &modelLanguageId, const DatatypesRegistry *datatypes)
+                                         const QString &modelLanguageId)
 {
-    const QString id = fileIconIdFor(pathOrName, languages, modelLanguageId, datatypes);
+    const QString id = fileIconIdFor(pathOrName, languages, modelLanguageId);
     const QString suffix = activeTheme() == theme::ColorScheme::DARK ? QStringLiteral("dark") : QStringLiteral("light");
     const QString path = QStringLiteral(":/icons/filetype_%1_%2.svg").arg(id, suffix);
     if (!QFile::exists(path))

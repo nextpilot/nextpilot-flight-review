@@ -3,52 +3,6 @@
 
 namespace nextpilot::plotscope::workbench {
 
-bool editorPriorityFromString(const QString &text, EditorPriority *out)
-{
-    if (out == nullptr)
-        return false;
-    // 五档全覆盖，字符串逐字对齐 RegisteredEditorPriority（editorResolverService.ts:144-154）。
-    if (text.compare(QLatin1String("exclusive"), Qt::CaseInsensitive) == 0)
-    {
-        *out = EditorPriority::Exclusive;
-        return true;
-    }
-    if (text.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0)
-    {
-        *out = EditorPriority::Default;
-        return true;
-    }
-    if (text.compare(QLatin1String("builtin"), Qt::CaseInsensitive) == 0)
-    {
-        *out = EditorPriority::Builtin;
-        return true;
-    }
-    if (text.compare(QLatin1String("option"), Qt::CaseInsensitive) == 0)
-    {
-        *out = EditorPriority::Option;
-        return true;
-    }
-    if (text.compare(QLatin1String("explicit"), Qt::CaseInsensitive) == 0)
-    {
-        *out = EditorPriority::Explicit;
-        return true;
-    }
-    return false;
-}
-
-QString editorPriorityToString(EditorPriority priority)
-{
-    switch (priority)
-    {
-        case EditorPriority::Exclusive: return QStringLiteral("exclusive");
-        case EditorPriority::Default: return QStringLiteral("default");
-        case EditorPriority::Builtin: return QStringLiteral("builtin");
-        case EditorPriority::Option: return QStringLiteral("option");
-        case EditorPriority::Explicit: return QStringLiteral("explicit");
-    }
-    return QStringLiteral("default");
-}
-
 namespace {
 void addIssue(ParseResult &r, const QString &keyPath, const QString &msg)
 {
@@ -57,15 +11,18 @@ void addIssue(ParseResult &r, const QString &keyPath, const QString &msg)
 }
 
 // 顶层已知键：commands / commandPalette / viewsContainers / views / menus / colors /
-// customEditors / configuration / languages（对位 VSCode contributes.languages）/ datatypes（数据格式声明层）。
+// customEditors / configuration / languages（对位 VSCode contributes.languages）。
+// 本表只决定「本层要不要逐键解释字段」，不承担键的合法性判定：表外键不告警，
+// 与整份 contributes 一起原样留在 rawContributions，识别与分发归 workbench 的扩展服务
+// 与各贡献机制（对位基准 scanner 只 JSON.parse，不逐键解释 contributes）。
 // 注意：VSCode IExtensionContributions（platform/extensions/common/extensions.ts:251）
 // 无 statusbar 声明点——状态栏项走运行时 createStatusBarItem/addEntry，故本表不含 statusbar。
 bool isKnownTopKey(const QString &key)
 {
-    static const QSet<QString> allowed = {
-        QStringLiteral("commands"),      QStringLiteral("menus"),     QStringLiteral("viewsContainers"),
-        QStringLiteral("views"),         QStringLiteral("colors"),    QStringLiteral("customEditors"),
-        QStringLiteral("configuration"), QStringLiteral("languages"), QStringLiteral("datatypes")};
+    static const QSet<QString> allowed = {QStringLiteral("commands"),        QStringLiteral("menus"),
+                                          QStringLiteral("viewsContainers"), QStringLiteral("views"),
+                                          QStringLiteral("colors"),          QStringLiteral("customEditors"),
+                                          QStringLiteral("configuration"),   QStringLiteral("languages")};
     return allowed.contains(key);
 }
 
@@ -120,16 +77,6 @@ bool isKnownLanguageField(const QString &key)
                                           QStringLiteral("firstLine"), QStringLiteral("aliases"),
                                           QStringLiteral("mimetypes"), QStringLiteral("configuration"),
                                           QStringLiteral("icon")};
-    return allowed.contains(key);
-}
-
-// datatypes 条目字段（数据格式声明：无 filenames/filenamePatterns/mimetypes/icon，
-// 格式发现只靠后缀 + 首行特征）。
-bool isKnownDatatypeField(const QString &key)
-{
-    static const QSet<QString> allowed = {QStringLiteral("id"), QStringLiteral("extensions"),
-                                          QStringLiteral("firstLine"), QStringLiteral("aliases"),
-                                          QStringLiteral("configuration")};
     return allowed.contains(key);
 }
 
@@ -255,6 +202,9 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
 
     // 全局 id 唯一：命令 / 视图 / 容器 / 颜色 / 状态栏 id 共用一张表。
     QSet<QString> seenIds;
+    // 整份 contributes 原样留存：扩展点键的筛选与分发归 workbench 的扩展服务
+    // （对位基准 `AbstractExtensionService._doHandleExtensionPoints`），本层不筛、不解释。
+    result.rawContributions = contributes;
     auto claimId = [&seenIds, &result](const QString &id, const QString &path) -> bool {
         if (id.isEmpty())
             return false;
@@ -272,7 +222,8 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
         const QString key = top.key();
         if (!isKnownTopKey(key))
         {
-            addIssue(result, key, QStringLiteral("未知 contributes 键，跳过"));
+            // 表外键不告警：整份 contributes 已原样留存 rawContributions，
+            // 键的识别与分发归 workbench 的扩展服务与各贡献机制。
             continue;
         }
 
@@ -517,42 +468,6 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 result.doc.languages.append(lang);
             }
         }
-        // ---------- datatypes（数据格式声明层）----------
-        else if (key == QLatin1String("datatypes"))
-        {
-            if (!top.value().isArray())
-            {
-                addIssue(result, key, QStringLiteral("datatypes 必须是数组，整条拒收"));
-                continue;
-            }
-            const QJsonArray arr = top.value().toArray();
-            for (int i = 0; i < arr.size(); ++i)
-            {
-                const QString path = QStringLiteral("datatypes[%1]").arg(i);
-                if (!arr.at(i).isObject())
-                {
-                    addIssue(result, path, QStringLiteral("数据格式条目必须是对象，跳过"));
-                    continue;
-                }
-                const QJsonObject obj = arr.at(i).toObject();
-                for (auto f = obj.constBegin(); f != obj.constEnd(); ++f)
-                    if (!isKnownDatatypeField(f.key()))
-                        addIssue(result, path + QLatin1Char('.') + f.key(),
-                                 QStringLiteral("数据格式条目未知字段，跳过"));
-                if (!requireId(obj, path, QStringLiteral("id"), result))
-                    continue;
-                const QString id = obj.value(QStringLiteral("id")).toString();
-                if (!claimId(id, path + QStringLiteral(".id")))
-                    continue;
-                ILanguageContribution datatype;
-                datatype.id = id;
-                datatype.extensions = readStringList(obj, QStringLiteral("extensions"));
-                datatype.firstLine = obj.value(QStringLiteral("firstLine")).toString();
-                datatype.aliases = readStringList(obj, QStringLiteral("aliases"));
-                datatype.configuration = obj.value(QStringLiteral("configuration")).toString();
-                result.doc.datatypes.append(datatype);
-            }
-        }
         // ---------- customEditors ----------
         else if (key == QLatin1String("customEditors"))
         {
@@ -591,18 +506,21 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
                 // priority 对位基准 contributes.customEditors schema（extensionPoint.ts:30-36）：
                 // 只接受 default / option / explicit 三档，缺省 default。
                 // builtin（宿主内置）与 exclusive（宿主独占）由宿主代码使用，manifest 声明即拒（不静默当 default）。
+                // platform 层只校验白名单并存原字符串（基准 priority: string）；字符串 ↔ 枚举在
+                // workbench/services/editor/common/editorResolverService.h 转换。
                 const QJsonValue priorityValue = obj.value(QStringLiteral("priority"));
                 if (!priorityValue.isUndefined())
                 {
-                    EditorPriority parsed = EditorPriority::Default;
-                    if (!priorityValue.isString() || !editorPriorityFromString(priorityValue.toString(), &parsed) ||
-                        parsed == EditorPriority::Builtin || parsed == EditorPriority::Exclusive)
+                    const QString priorityText = priorityValue.toString();
+                    if (!priorityValue.isString() ||
+                        (priorityText != QLatin1String("default") && priorityText != QLatin1String("option") &&
+                         priorityText != QLatin1String("explicit")))
                     {
                         addIssue(result, path + QStringLiteral(".priority"),
                                  QStringLiteral("priority 只接受 \"default\" / \"option\" / \"explicit\"，跳过该字段"));
                     }
                     else
-                        e.priority = parsed;
+                        e.priority = priorityText;
                 }
                 const QJsonArray sels = obj.value(QStringLiteral("selector")).toArray();
                 for (int j = 0; j < sels.size(); ++j)
@@ -833,97 +751,6 @@ ParseResult parseManifestContributes(const QJsonObject &contributes, const QStri
     }
 
     return result;
-}
-
-// === DatatypesRegistry：contributes.languages 的消费端（对位 VSCode LanguagesRegistry）===
-namespace {
-QString normalizeSuffix(QString suffix)
-{
-    suffix = suffix.trimmed().toLower();
-    if (!suffix.isEmpty() && !suffix.startsWith(QLatin1Char('.')))
-        suffix.prepend(QLatin1Char('.'));
-    return suffix;
-}
-} // namespace
-
-void DatatypesRegistry::declare(const IExtensionContributions &contributes)
-{
-    // 消费 contributes.datatypes：数据格式声明不进 contributes.languages，
-    // 编辑器语言声明不承载解析器发现。
-    for (const ILanguageContribution &lang : contributes.datatypes)
-    {
-        ILanguageContribution stamped = lang;
-        if (stamped.provider.isEmpty())
-            stamped.provider = contributes.owner;
-        if (!m_byId.contains(stamped.id))
-            m_order.append(stamped.id); // 位次先占（同 id 后声明者覆盖内容，顺序不变）
-        m_byId.insert(stamped.id, stamped);
-    }
-}
-
-QString DatatypesRegistry::formatForSuffix(const QString &suffix) const
-{
-    const QString key = normalizeSuffix(suffix);
-    if (key.isEmpty())
-        return QString();
-    for (const QString &id : m_order)
-        if (m_byId.value(id).extensions.contains(key, Qt::CaseInsensitive))
-            return id;
-    return QString();
-}
-
-QString DatatypesRegistry::formatForPath(const QString &path) const
-{
-    const qsizetype dot = path.lastIndexOf(QLatin1Char('.'));
-    const qsizetype slash = qMax(path.lastIndexOf(QLatin1Char('/')), path.lastIndexOf(QLatin1Char('\\')));
-    if (dot <= slash || dot < 0)
-        return QString();
-    return formatForSuffix(path.mid(dot));
-}
-
-QString DatatypesRegistry::sniffFormat(const QByteArray &firstLine) const
-{
-    if (firstLine.isEmpty())
-        return QString();
-    const QByteArray head = firstLine.left(256);
-    for (const QString &id : m_order)
-    {
-        const QString pattern = m_byId.value(id).firstLine;
-        if (pattern.isEmpty())
-            continue;
-        // firstLine 是轻量特征串（对位 VSCode languages.firstLine 的正则语义），
-        // 本仓用子串命中，避免引入正则引擎依赖；完整正则匹配留给具体 parser 的 sniff。
-        if (head.contains(pattern.toUtf8()))
-            return id;
-    }
-    return QString();
-}
-
-QStringList DatatypesRegistry::formats() const { return m_order; }
-
-QStringList DatatypesRegistry::suffixes() const
-{
-    QStringList out;
-    for (const QString &id : m_order)
-        for (const QString &ext : m_byId.value(id).extensions)
-        {
-            const QString key = normalizeSuffix(ext);
-            if (!key.isEmpty() && !out.contains(key, Qt::CaseInsensitive))
-                out.append(key);
-        }
-    return out;
-}
-
-const ILanguageContribution *DatatypesRegistry::entry(const QString &id) const
-{
-    auto it = m_byId.constFind(id);
-    return it == m_byId.constEnd() ? nullptr : &it.value();
-}
-
-void DatatypesRegistry::clear()
-{
-    m_byId.clear();
-    m_order.clear();
 }
 
 } // namespace nextpilot::plotscope::workbench

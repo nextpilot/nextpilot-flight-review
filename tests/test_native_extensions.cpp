@@ -8,6 +8,7 @@
 #include "platform/extensionManagement/common/extensionManagementCLI.h"
 #include "platform/extensionManagement/node/extensionManagementService.h"
 #include "platform/instantiation/common/instantiationService.h"
+#include "workbench/services/extensions/common/extensionsRegistry.h"
 #include "workbench/services/extensions/browser/extensionService.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 
@@ -15,6 +16,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
@@ -359,6 +361,11 @@ void testNoFactoryActivation()
     instantiation::InstantiationService services;
     ExtensionService ext(services);
 
+    // 机制层验证：先按基准 `registerExtensionPoint` 登记一个测试扩展点，再由扩展在
+    // contributes 同名键下写声明。机制不认识字段语义，只按原样 JSON 收集、按 owner 整批撤。
+    // 业务键（如数据格式）由各自声明方登记自己的扩展点，机制层不预置任何产品键。
+    ExtensionsRegistry::instance().registerExtensionPoint(QStringLiteral("test.acmePoint"));
+
     // 纯声明扩展：无工厂注册（冻结契约：无工厂路径必须可用）。
     IExtensionDescription desc;
     desc.identifier = QStringLiteral("acme.demo");
@@ -371,20 +378,22 @@ void testNoFactoryActivation()
     cmd.title = QStringLiteral("Acme: Hello");
     desc.contributes.commands.append(cmd);
 
-    // contributes.datatypes：数据格式声明进 ExtensionService 数据面（VSCode LanguagesRegistry 对位）。
-    ILanguageContribution lang;
-    lang.id = QStringLiteral("acme-fmt");
-    lang.extensions = {QStringLiteral(".acme")};
-    lang.firstLine = QStringLiteral("ACME");
-    desc.contributes.datatypes.append(lang);
+    // 原始 contributes 挂在 desc.rawContributions（对位 IExtensionDescription 从 manifest
+    // 继承的 contributes；解析后的结构体在 desc.contributes）。
+    QJsonObject formatValue;
+    formatValue.insert(QStringLiteral("id"), QStringLiteral("acme-fmt"));
+    formatValue.insert(QStringLiteral("extensions"), QStringLiteral(".acme"));
+    desc.rawContributions.insert(QStringLiteral("test.acmePoint"), QJsonArray{formatValue});
 
     CHECK(ext.registerExtension(desc, {}));
     CHECK(ext.registeredCount() == 1);
 
-    // 格式声明随登记进目录，按后缀/首行可发现；unregister 后撤销，不留悬空条目。
-    CHECK(ext.datatypesRegistry().formatForSuffix(QStringLiteral(".acme")) == QStringLiteral("acme-fmt"));
-    CHECK(ext.datatypesRegistry().sniffFormat(QByteArray("ACME data")) == QStringLiteral("acme-fmt"));
-    CHECK(ext.datatypesRegistry().entry(QStringLiteral("acme-fmt")) != nullptr);
+    // 声明随登记进机制（原样 JSON，带声明者）；unregister 后整批撤，不留悬空条目。
+    const QList<ExtensionPointContribution> collected =
+        ExtensionsRegistry::instance().contributions(QStringLiteral("test.acmePoint"));
+    CHECK(collected.size() == 1);
+    CHECK(collected.first().owner == QStringLiteral("acme.demo"));
+    CHECK(collected.first().value.value(QStringLiteral("id")).toString() == QStringLiteral("acme-fmt"));
 
     const QHash<QString, QString> skipped = ext.activateByEvent(QStringLiteral("onStartupFinished"), {});
     CHECK(skipped.isEmpty()); // 无工厂扩展不得记 skipped
@@ -396,24 +405,17 @@ void testNoFactoryActivation()
     CHECK(skipped2.isEmpty());
     CHECK(ext.getActivatedExtensions().count(QStringLiteral("acme.demo")) == 1);
 
-    // unregister 后格式声明撤销，不留悬空 suffix→id。
+    // unregister 后声明整批撤。
     CHECK(ext.unregisterExtension(QStringLiteral("acme.demo")));
-    CHECK(ext.datatypesRegistry().formatForSuffix(QStringLiteral(".acme")).isEmpty());
-    CHECK(ext.datatypesRegistry().entry(QStringLiteral("acme-fmt")) == nullptr);
-
-    // 运行期直接声明（dataload 投影 SPI parser 格式声明的路径）：按 owner 整批声明/撤销。
-    ILanguageContribution runtimeLang;
-    runtimeLang.id = QStringLiteral("runtime-fmt");
-    runtimeLang.extensions = {QStringLiteral(".rtf")};
-    ext.declareDatatypes(QStringLiteral("data.formats"), {runtimeLang});
-    CHECK(ext.datatypesRegistry().formatForSuffix(QStringLiteral(".rtf")) == QStringLiteral("runtime-fmt"));
-    ext.undeclareDatatypes(QStringLiteral("data.formats"));
-    CHECK(ext.datatypesRegistry().formatForSuffix(QStringLiteral(".rtf")).isEmpty());
+    CHECK(ExtensionsRegistry::instance().contributions(QStringLiteral("test.acmePoint")).isEmpty());
 
     // 反证：空 id 仍拒绝。
     IExtensionDescription bad;
     bad.identifier.clear();
     CHECK(!ext.registerExtension(bad, {}));
+
+    // 单例复位，避免测试用扩展点污染后续用例。
+    ExtensionsRegistry::instance().clear();
 }
 
 // ExtensionManagementCLI 5 个公开方法对位基准契约（本地 VSIX 承载）。

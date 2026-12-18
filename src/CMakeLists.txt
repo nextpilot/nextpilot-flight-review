@@ -139,9 +139,6 @@ add_subdirectory("${PS_THIRDPARTY_DIR}/lexilla" "${CMAKE_CURRENT_BINARY_DIR}/3rd
                  EXCLUDE_FROM_ALL)
 
 add_subdirectory(minimal/base/common)
-# 扩展点注册机制（对位基准 platform/extensions 的 extensionsRegistry）：
-# 骨架与业务两侧共用，故早于任何使用方定义。
-add_subdirectory(minimal/platform/extensions/common)
 
 # 实例化服务（VSCode platform/instantiation 对位）：按 id 注册/取用服务实例。
 # 纯 Qt Core，headless 可用；不依赖任何机制库，故紧随 foundation 定义。
@@ -252,6 +249,9 @@ add_subdirectory(minimal/workbench/services/notification)
 add_subdirectory(minimal/workbench/services/dialogs)
 add_subdirectory(minimal/workbench/services/textmodelResolver)
 add_subdirectory(minimal/workbench/services/workingCopy)
+# 扩展点注册机制（对位基准 workbench/services/extensions/common/extensionsRegistry.ts）：
+# 工作台扩展服务与业务侧的声明方共用，故早于两者定义。
+add_subdirectory(minimal/workbench/services/extensions/common)
 
 # B7 core 已消亡：类型全部迁入 libs/*，消费者直接链对应库。
 

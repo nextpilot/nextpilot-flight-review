@@ -3,7 +3,7 @@
 #include "workbench/common/editor.h" // DEFAULT_EDITOR_ASSOCIATION（默认编辑器 id）
 #include "workbench/common/editor/editorInput.h"
 #include "workbench/services/editor/common/editorResolverService.h"
-#include "platform/extensions/common/extensions.h" // IWebviewEditor / EditorPriority
+#include "platform/extensions/common/extensions.h" // IWebviewEditor / RegisteredEditorPriority
 
 #include <QEventLoop>
 #include <QFileInfo>

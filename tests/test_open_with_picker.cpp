@@ -186,12 +186,12 @@ struct Fixture
         IWebviewEditor text;
         text.viewType = QStringLiteral("workbench.editor.text");
         text.displayName = QStringLiteral("文本编辑器");
-        text.priority = EditorPriority::Builtin;
+        text.priority = QStringLiteral("builtin");
         text.selector << ContributedEditorSelector{QString(), QStringLiteral("*.csv"), QString()};
         IWebviewEditor data;
         data.viewType = QStringLiteral("data.table.editor");
         data.displayName = QStringLiteral("数据文件");
-        data.priority = EditorPriority::Option;
+        data.priority = QStringLiteral("option");
         data.selector << ContributedEditorSelector{QString(), QStringLiteral("*.csv"), QString()};
         doc.customEditors << text << data;
         REQUIRE(resolver.validate(doc, doc.owner));

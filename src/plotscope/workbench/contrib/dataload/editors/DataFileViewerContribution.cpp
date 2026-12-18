@@ -50,7 +50,7 @@ DataFileViewerContribution::DataFileViewerContribution(
     // 对位 contributes.customEditors.priority = "option"：
     // 默认仍由文本编辑器打开 csv，用户经 `Reopen Editor With...` 选中本查看器
     // （选择写进 workbench.editorAssociations）后才由它接管。
-    editor.priority = workbench::EditorPriority::Option;
+    editor.priority = QStringLiteral("option");
 
     m_provider = std::make_unique<DataFileViewerProvider>();
     m_registration = m_registry->registerEditor(editor, m_provider.get());

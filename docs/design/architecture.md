@@ -631,7 +631,7 @@ Contribution 是随产品目标编译、由工作台按 `LifecyclePhase` 实例�
   `isDirty/setDirtyCallback/saveAs/readonly`）经 `registerEditorProvider(viewType, provider, owner)`
   注册，防冒名——owner ≠ 声明者拒；返回 `IDisposable` 句柄可撤销。
   资源 → 编辑器匹配：selector 命中（mime 精确 / filenamePattern glob 大小写不敏感）、
-  provider 在位且回调 `canSupportResource` 为真才算候选；按五档 `EditorPriority`
+  provider 在位且回调 `canSupportResource` 为真才算候选；按五档 `RegisteredEditorPriority`
   的 `priorityToRank` 降序、同档 glob 更长（更具体）者胜，与注册顺序无关，`exclusive`
   命中短路，`explicit` 不进默认裁决（`DEFAULT_EDITOR_ASSOCIATION.id` 本体不参与默认竞争，
   Open With 候选中置顶保留）。默认编辑器 id 为 `default`（`src/minimal/workbench/common/editor.h`
@@ -1021,7 +1021,6 @@ src/plotscope/workbench/contrib/dataload/
   DatasetTextModelContribution  core.dataset     dataset:/file:/stream:/serial: 四个 scheme 的文本模型内容来源
   DataFileViewerContribution.cpp core.dataFileViewer workbench.editor.dataFileViewer customEditor（只读查看器）
   DataImportContribution.cpp      core.dataLoad    data.load 摄取链、来源画廊、加载进度
-  FormatDiscoveryContribution.cpp core.dataLoad.formats 格式声明索引装配（contributes.datatypes → DatatypesRegistry）
   DataExplorerContribution.cpp  core.dataExplorer 命令层：数据命令 handler + 贡献装配（原 3347 行巨型文件拆出）
   DataExplorerTree.cpp          （视图层）       数据源树 widget + viewsContainers/views 声明
   DataExplorerShared.h          （内部头）       命令 id / 树节点角色 / 薄辅助的单一真相源

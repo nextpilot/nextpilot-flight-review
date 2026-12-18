@@ -269,4 +269,9 @@ const PsParserVtable *CustomProtocolParser::parserVtable()
 
 } // namespace nextpilot::plotscope::ext
 
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::CustomProtocolParser)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::CustomProtocolParser::parserInfo(),
+    ::nextpilot::plotscope::ext::CustomProtocolParser::parserVtable());
+}

@@ -11,15 +11,33 @@ ExtensionsRegistry &ExtensionsRegistry::instance()
     return registry;
 }
 
-bool ExtensionsRegistry::registerExtensionPoint(const QString &extensionPoint)
+bool ExtensionPoint::setHandler(std::function<void(const QList<ExtensionPointContribution> &)> handler)
+{
+    if (!handler)
+        return false;
+    if (m_handler)
+        return false; // 对位基准 setHandler 的「Handler already set!」
+    m_handler = std::move(handler);
+    // 设置即结算一次全量：对位基准 setHandler 内部的 _handle() 调用。
+    m_handler(ExtensionsRegistry::instance().contributions(m_name));
+    return true;
+}
+
+void ExtensionPoint::clearHandler() { m_handler = nullptr; }
+
+ExtensionPoint *ExtensionsRegistry::registerExtensionPoint(const QString &extensionPoint)
 {
     if (extensionPoint.isEmpty())
-        return false;
-    if (m_byPoint.contains(extensionPoint))
-        return false;
+        return nullptr;
+    auto existing = m_points.find(extensionPoint);
+    if (existing != m_points.end())
+        return &existing.value();
+
+    m_points.insert(extensionPoint, ExtensionPoint(extensionPoint));
     m_byPoint.insert(extensionPoint, {});
     m_order.append(extensionPoint);
-    return true;
+    // QHash 节点不随插入别 key 搬迁，句柄在该点被移除前稳定。
+    return &m_points.find(extensionPoint).value();
 }
 
 bool ExtensionsRegistry::isExtensionPoint(const QString &extensionPoint) const
@@ -62,6 +80,7 @@ void ExtensionsRegistry::uncollect(const QString &owner)
 void ExtensionsRegistry::clear()
 {
     m_byPoint.clear();
+    m_points.clear();
     m_order.clear();
 }
 
@@ -98,6 +117,15 @@ void ExtensionsRegistry::fire(const QString &extensionPoint)
     const auto listeners = m_listeners;
     for (const auto &listener : listeners)
         listener(extensionPoint);
+
+    // 扩展点句柄的 handler：推全量（基准 setHandler 的 handler 形状同此）。
+    const auto point = m_points.constFind(extensionPoint);
+    if (point != m_points.constEnd())
+    {
+        const auto handler = point.value().m_handler; // 拷贝：handler 内可能 clearHandler
+        if (handler)
+            handler(contributions(extensionPoint));
+    }
 }
 
 } // namespace nextpilot::plotscope::workbench

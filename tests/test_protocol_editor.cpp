@@ -42,7 +42,7 @@ IExtensionContributions protocolDoc()
     ContributedEditorSelector selector;
     selector.filenamePattern = QStringLiteral("*.psproto");
     editor.selector.append(selector);
-    editor.priority = EditorPriority::Default;
+    editor.priority = QStringLiteral("default");
     doc.customEditors.append(editor);
     return doc;
 }

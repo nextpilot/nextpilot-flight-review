@@ -242,7 +242,7 @@ enum = [
     "ConfigurationStorageLayer",
     "ContextKeyScope",
     "DoubleClickTabAction",
-    "EditorPriority",
+    "RegisteredEditorPriority",
     "LineNumberMode",
     "ReplElementKind",
     "ResizeEdge",

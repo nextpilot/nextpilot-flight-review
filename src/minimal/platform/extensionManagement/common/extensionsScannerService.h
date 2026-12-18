@@ -21,6 +21,7 @@
 #include "base/common/uri.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QPair>
 #include <QList>
 #include <QString>
@@ -348,6 +349,8 @@ struct NativeExtensionCandidate
     QString mainFilePath; // 规范化后的绝对路径；空 = 纯声明扩展（hasNative == false）
     QStringList activationEvents;
     IExtensionContributions contributes;
+    // 原始 contributes（未解析）：对位 manifest 的 contributes 字段本身，供扩展点分发取用。
+    QJsonObject rawContributions;
     NativeCapability native;
     bool hasNative = false;
 };

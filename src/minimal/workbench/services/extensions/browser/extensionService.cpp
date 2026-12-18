@@ -12,9 +12,12 @@
 #include "platform/commands/common/commands.h"
 #include "platform/environment/common/environment.h"
 #include "workbench/services/extensions/common/extensions.h"
+#include "workbench/services/extensions/common/extensionsRegistry.h"
 #include "extensionsScannerService.h"
 
 #include <QDebug>
+#include <QJsonArray>
+#include <QJsonObject>
 
 #include <algorithm>
 
@@ -244,6 +247,7 @@ void ExtensionService::initialize()
         description.isBuiltin = false;
         description.activationEvents = cand.activationEvents;
         description.contributes = cand.contributes;
+        description.rawContributions = cand.rawContributions;
         // 纯声明扩展允许无工厂（注册期挂 contributes，激活时直接标 active）；
         // native 扩展工厂惰性加载（激活期 dlopen）。两者都补缺省 onStartupFinished，
         // 否则 isActivated 永远为假、状态语义不一致。
@@ -289,7 +293,8 @@ bool ExtensionService::unregisterExtension(const QString &extensionId)
     m_order.removeAll(extensionId);
     m_activatedOrder.removeAll(extensionId);
     m_boundSurfaces.remove(extensionId);
-    rebuildDatatypesRegistry(); // 撤销该扩展的格式声明，避免残留悬空 suffix→id
+    // 撤销该扩展声明的全部扩展点条目（机制按 owner 整批撤，声明方随机制变更重建索引）。
+    ExtensionsRegistry::instance().uncollect(extensionId);
     return true;
 }
 
@@ -303,44 +308,34 @@ void ExtensionService::bindContributedSurfaces(const IExtensionDescription &desc
     registerContributedConfigurations(m_services, description);
     // 状态栏项不在声明面（VSCode 无 contributes.statusbar）：由各 contribution 运行时
     // 经 StatusbarService::addEntry 登记；deactivate 时按 extensionId 兜底撤销。
-    // 数据格式声明进数据面：汇总仓内扩展点 contributes.datatypes（基准 1.148.0 无此贡献点、
-    // 也无对位物）。
-    // 同 id 后声明者覆盖内容、顺序保留首现位次，与 DatatypesRegistry::declare 同口径。
-    m_datatypesRegistry.declare(description.contributes);
+    // 扩展点分发（对位基准 `AbstractExtensionService._doHandleExtensionPoints`）：
+    // 对每个"已登记的扩展点"，从这份 contributes 里取同名键的原始声明交给该点。
+    // 筛选发生在这一层（骨架的扩展服务），platform 解析层只负责把 contributes 原样留下。
+    distributeExtensionPoints(description);
 }
 
-void ExtensionService::rebuildDatatypesRegistry()
+void ExtensionService::distributeExtensionPoints(const IExtensionDescription &description)
 {
-    m_datatypesRegistry.clear();
-    for (const QString &id : m_order)
+    ExtensionsRegistry &points = ExtensionsRegistry::instance();
+    const QJsonObject &raw = description.rawContributions;
+    for (const auto &point : points.extensionPoints())
     {
-        auto it = m_entries.find(id);
-        if (it != m_entries.end())
-            m_datatypesRegistry.declare(it->second.description.contributes);
+        if (!raw.contains(point))
+            continue;
+        // 形状：contributes.<point> 是对象数组（基准的扩展点声明一律数组）；
+        // 单个对象按一条处理，其余形状跳过（机制层不做字段校验，交声明方）。
+        const QJsonValue value = raw.value(point);
+        if (value.isArray())
+        {
+            for (const QJsonValue &item : value.toArray())
+                if (item.isObject())
+                    points.collect(point, description.identifier, item.toObject());
+        }
+        else if (value.isObject())
+        {
+            points.collect(point, description.identifier, value.toObject());
+        }
     }
-    for (auto it = m_runtimeDatatypes.constBegin(); it != m_runtimeDatatypes.constEnd(); ++it)
-    {
-        IExtensionContributions c;
-        c.owner = it.key();
-        c.datatypes = it.value();
-        m_datatypesRegistry.declare(c);
-    }
-}
-
-void ExtensionService::declareDatatypes(const QString &owner, const QList<ILanguageContribution> &datatypes)
-{
-    m_runtimeDatatypes.insert(owner, datatypes);
-    IExtensionContributions c;
-    c.owner = owner;
-    c.datatypes = datatypes;
-    m_datatypesRegistry.declare(c);
-}
-
-void ExtensionService::undeclareDatatypes(const QString &owner)
-{
-    if (!m_runtimeDatatypes.remove(owner))
-        return;
-    rebuildDatatypesRegistry(); // 该 owner 可能与其他声明共用 id，重建保证去留干净
 }
 
 bool ExtensionService::matchesActivationEvent(const IExtensionDescription &description, const QString &event) const

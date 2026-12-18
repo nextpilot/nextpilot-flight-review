@@ -438,5 +438,10 @@ const PsParserVtable *BlfParserSpi::parserVtable() { return blf::parserVtable();
 
 } // namespace nextpilot::plotscope::ext::blf
 
-// 静态自注册：宿主按后缀 .blf / sniff 即可选到 blf。
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::blf::BlfParserSpi)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+// 登记后宿主按后缀 .blf / sniff 即可选到 blf。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::blf::BlfParserSpi::parserInfo(),
+    ::nextpilot::plotscope::ext::blf::BlfParserSpi::parserVtable());
+}

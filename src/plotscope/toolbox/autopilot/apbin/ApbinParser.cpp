@@ -576,4 +576,9 @@ const PsParserVtable *ApbinParserSpi::parserVtable() { return apbin::parserVtabl
 
 } // namespace nextpilot::plotscope::ext::apbin
 
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::apbin::ApbinParserSpi)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::apbin::ApbinParserSpi::parserInfo(),
+    ::nextpilot::plotscope::ext::apbin::ApbinParserSpi::parserVtable());
+}

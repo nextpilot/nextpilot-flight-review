@@ -50,12 +50,11 @@ ads::DockWidgetArea adsAreaFor(nextpilot::plotscope::workbench::ViewContainerLoc
 // `filetype:<resource>` 是文件类型图标通道（对位 VSCode setResource 套文件图标主题）：
 // Seti 图标自带 light/dark 官方配色，走 fileIconFor 保留原色，不参与单色重着色。
 // languages 非 null 时启用 languageIds 兜底层（对位 getIconClasses 的 languageService 参数）。
-QIcon iconFor(const QString &name, const ILanguageService *languages = nullptr,
-              const DatatypesRegistry *datatypes = nullptr)
+QIcon iconFor(const QString &name, const ILanguageService *languages = nullptr)
 {
     static const QString kFileTypePrefix = QStringLiteral("filetype:");
     if (name.startsWith(kFileTypePrefix))
-        return WorkbenchThemeService::fileIconFor(name.mid(kFileTypePrefix.size()), languages, {}, datatypes);
+        return WorkbenchThemeService::fileIconFor(name.mid(kFileTypePrefix.size()), languages, {});
     return WorkbenchThemeService::iconFor({name});
 }
 
@@ -656,8 +655,7 @@ void Layout::setCentralContent(QWidget *content, const QString &title, const QSt
     // 由 EditorPart 持有中央区状态（含页签 seq 与 feature 口径）。
     // 不进 m_dockByWidget：中央页签关掉即销毁，按内容记住 dock 会在销毁后
     // 留下悬空指针。中央区的内容→页签由 EditorPart::dockForContent 现查。
-    m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon, m_languages, m_datatypes), groupIndex,
-                         input);
+    m_editor->setContent(content, title, icon.isEmpty() ? QIcon() : iconFor(icon, m_languages), groupIndex, input);
 }
 
 ads::CDockWidget *Layout::pageDock(const QString &pageKey) const { return m_dockByKey.value(pageKey, nullptr); }
@@ -916,7 +914,7 @@ void Layout::addDock(nextpilot::plotscope::workbench::ViewContainerLocation loca
         if (it != kDockIcons.constEnd())
             iconName = QString::fromLatin1(it.value());
     }
-    dock->setIcon(iconFor(iconName, m_languages, m_datatypes));
+    dock->setIcon(iconFor(iconName, m_languages));
     // 标题文字不再带一块异色底——但**不写内联样式**：页签外观统一交给
     // 本部件 applyDockTheme() 生成的 dock QSS（token 化、四组一致）。内联样式优先级
     // 高于 ADS 的 activeTab 选择器，写一条 `background: transparent` 就会把

@@ -66,7 +66,7 @@ IExtensionContributions settingsContributes()
     editor.displayName = QStringLiteral("设置");
     // 设置页只接 settings: scheme，不按 mime 抢 application/json 文件：
     // 基准的选择器是 scheme 维度，mime 粒度会让普通 json 也被设置页接管。
-    editor.priority = EditorPriority::Builtin;
+    editor.priority = QStringLiteral("builtin");
     ContributedEditorSelector selector;
     selector.scheme = QStringLiteral("settings");
     editor.selector.append(selector);

@@ -657,5 +657,10 @@ const PsParserVtable *Rosbag2ParserSpi::parserVtable() { return rosbag2::parserV
 
 } // namespace nextpilot::plotscope::ext::rosbag2
 
-// 静态自注册：宿主按后缀 .db3 / sniff 即可选到 rosbag2。
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::rosbag2::Rosbag2ParserSpi)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+// 登记后宿主按后缀 .db3 / sniff 即可选到 rosbag2。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::rosbag2::Rosbag2ParserSpi::parserInfo(),
+    ::nextpilot::plotscope::ext::rosbag2::Rosbag2ParserSpi::parserVtable());
+}

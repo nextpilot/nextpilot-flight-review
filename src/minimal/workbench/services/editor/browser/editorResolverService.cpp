@@ -10,7 +10,62 @@ namespace nextpilot::plotscope::workbench {
 
 using base::IDisposable;
 
+bool editorPriorityFromString(const QString &text, RegisteredEditorPriority *out)
+{
+    if (out == nullptr)
+        return false;
+    // 五档全覆盖，字符串逐字对齐基准 RegisteredEditorPriority（editorResolverService.ts:144-154）。
+    if (text.compare(QLatin1String("exclusive"), Qt::CaseInsensitive) == 0)
+    {
+        *out = RegisteredEditorPriority::Exclusive;
+        return true;
+    }
+    if (text.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0)
+    {
+        *out = RegisteredEditorPriority::Default;
+        return true;
+    }
+    if (text.compare(QLatin1String("builtin"), Qt::CaseInsensitive) == 0)
+    {
+        *out = RegisteredEditorPriority::Builtin;
+        return true;
+    }
+    if (text.compare(QLatin1String("option"), Qt::CaseInsensitive) == 0)
+    {
+        *out = RegisteredEditorPriority::Option;
+        return true;
+    }
+    if (text.compare(QLatin1String("explicit"), Qt::CaseInsensitive) == 0)
+    {
+        *out = RegisteredEditorPriority::Explicit;
+        return true;
+    }
+    return false;
+}
+
+QString editorPriorityToString(RegisteredEditorPriority priority)
+{
+    switch (priority)
+    {
+        case RegisteredEditorPriority::Exclusive: return QStringLiteral("exclusive");
+        case RegisteredEditorPriority::Default: return QStringLiteral("default");
+        case RegisteredEditorPriority::Builtin: return QStringLiteral("builtin");
+        case RegisteredEditorPriority::Option: return QStringLiteral("option");
+        case RegisteredEditorPriority::Explicit: return QStringLiteral("explicit");
+    }
+    return QStringLiteral("default");
+}
+
 namespace {
+// 声明里的 priority 是字符串（基准 IWebviewEditor.priority: string），裁决时转枚举取排名；
+// 未知值按 default 处理（与 platform 解析层的白名单拒收互为兜底）。
+int priorityRank(const QString &text)
+{
+    RegisteredEditorPriority priority = RegisteredEditorPriority::Default;
+    if (!editorPriorityFromString(text, &priority))
+        priority = RegisteredEditorPriority::Default;
+    return editorPriorityToRank(priority);
+}
 constexpr const char *kEditorAssociationsKey = "workbench.editorAssociations";
 // 默认编辑器 id 唯一来源：DEFAULT_EDITOR_ASSOCIATION.id（不再散落 "default" 字面量）。
 constexpr const char *kDefaultEditorId = DEFAULT_EDITOR_ASSOCIATION.id;
@@ -300,7 +355,7 @@ QString EditorResolverService::resolveWithoutAssociation(const IResourceEditorIn
         if (e.viewType == QLatin1String(kDefaultEditorId))
             continue;
         // minPriority = builtin（基准 :755）：低于 builtin 档不进默认裁决。
-        if (editorPriorityToRank(e.priority) < editorPriorityToRank(EditorPriority::Builtin))
+        if (priorityRank(e.priority) < editorPriorityToRank(RegisteredEditorPriority::Builtin))
             continue;
         int globLen = 0;
         for (const auto &sel : e.selector)
@@ -309,8 +364,8 @@ QString EditorResolverService::resolveWithoutAssociation(const IResourceEditorIn
         hits.append(Hit{&e, globLen});
     }
     std::stable_sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) {
-        const int ra = editorPriorityToRank(a.editor->priority);
-        const int rb = editorPriorityToRank(b.editor->priority);
+        const int ra = priorityRank(a.editor->priority);
+        const int rb = priorityRank(b.editor->priority);
         if (ra == rb)
             return a.globLen > b.globLen; // 同档具体度高（glob 长）者胜，与注册顺序无关
         return ra > rb;
@@ -381,7 +436,7 @@ QList<IWebviewEditor> EditorResolverService::getEditors(const IResourceEditorInp
         // 候选须 canSupportResource 放行（基准 getEditors → getEditorMatches → findMatchingEditors:676）。
         if (!isCandidate(e, ref))
             continue;
-        if (e.priority == EditorPriority::Exclusive)
+        if (e.priority == editorPriorityToString(RegisteredEditorPriority::Exclusive))
             hasExclusive = true;
         hits.append(e);
     }
@@ -399,8 +454,8 @@ QList<IWebviewEditor> EditorResolverService::getEditors(const IResourceEditorInp
     std::stable_sort(hits.begin(), hits.end(), [&](const IWebviewEditor &a, const IWebviewEditor &b) {
         if (isDefault(a) != isDefault(b))
             return isDefault(a); // 默认编辑器置顶
-        const int ra = editorPriorityToRank(a.priority);
-        const int rb = editorPriorityToRank(b.priority);
+        const int ra = priorityRank(a.priority);
+        const int rb = priorityRank(b.priority);
         if (ra == rb)
             return globLenOf(a) > globLenOf(b);
         return ra > rb;
@@ -416,7 +471,7 @@ bool EditorResolverService::hasConflictingDefault(const IResourceEditorInput &re
     // - 剩余多于一个 → conflictingDefault = true。
     if (!editorAssociationFor(ref).isEmpty())
         return false;
-    const int builtinRank = editorPriorityToRank(EditorPriority::Builtin);
+    const int builtinRank = editorPriorityToRank(RegisteredEditorPriority::Builtin);
     int possible = 0;
     for (const auto &e : m_editors)
     {
@@ -424,9 +479,9 @@ bool EditorResolverService::hasConflictingDefault(const IResourceEditorInput &re
             continue;
         if (e.viewType == QLatin1String(kDefaultEditorId))
             continue;
-        if (e.priority == EditorPriority::Exclusive)
+        if (e.priority == editorPriorityToString(RegisteredEditorPriority::Exclusive))
             continue;
-        if (editorPriorityToRank(e.priority) < builtinRank)
+        if (priorityRank(e.priority) < builtinRank)
             continue;
         ++possible;
     }

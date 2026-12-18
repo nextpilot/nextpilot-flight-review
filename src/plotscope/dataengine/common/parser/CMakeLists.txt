@@ -12,7 +12,8 @@ add_library(ps_parser_core STATIC
     ps_message_parser_spi.h
 )
 target_include_directories(ps_parser_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_parser_core PUBLIC Qt6::Core ps_foundation ps_plotscope_base)
+# ps_dataformat：内置解析器登记时同时把格式身份声明进 DataFormatRegistry（扩展点 datatypes）。
+target_link_libraries(ps_parser_core PUBLIC Qt6::Core ps_foundation ps_plotscope_base ps_dataformat)
 
 # ps_parser：完整消息解析契约（含 IMessageParser → ParamSpec/uischema）。
 # IMessageParser 依赖 ps_uischema（数据侧参数表契约，不含呈现面）。

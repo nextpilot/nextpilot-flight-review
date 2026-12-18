@@ -83,8 +83,9 @@ TEST_CASE("languages.pythonHasExtensions")
     CHECK(python.extensions.contains(QStringLiteral(".py")));
     CHECK(python.aliases.contains(QStringLiteral("Python")));
     CHECK(python.mimetypes.contains(QStringLiteral("text/x-python")));
-    // 语言不再承载数据格式：解析结果里 datatypes 必须为空。
-    CHECK(parsed.doc.datatypes.isEmpty());
+    // 语言不再承载数据格式：原始 contributes 只留 languages 一个键，不含数据格式条目
+    // （格式归数据引擎，走 datatypes 扩展点）。
+    CHECK(parsed.rawContributions.keys() == QStringList{QStringLiteral("languages")});
 }
 
 TEST_CASE("language.byExtension")
@@ -224,7 +225,7 @@ TEST_CASE("scintilla.defaultEditor")
     const QList<workbench::IWebviewEditor> declared = resolver.customEditorsOf(QStringLiteral("core.scintillaEditor"));
     REQUIRE(declared.size() == 1);
     CHECK(declared.at(0).viewType == QStringLiteral("default"));
-    CHECK(declared.at(0).priority == workbench::EditorPriority::Default);
+    CHECK(declared.at(0).priority == QStringLiteral("default"));
     REQUIRE(declared.at(0).selector.size() == 1);
     CHECK(declared.at(0).selector.at(0).filenamePattern == QStringLiteral("*"));
     CHECK(declared.at(0).selector.at(0).scheme.isEmpty());
@@ -237,7 +238,7 @@ TEST_CASE("scintilla.defaultEditor")
     const QList<workbench::IWebviewEditor> candidates = resolver.getEditors(pyRef);
     REQUIRE(candidates.size() == 1);
     CHECK(candidates.at(0).viewType == QStringLiteral("default"));
-    CHECK(candidates.at(0).priority == workbench::EditorPriority::Default);
+    CHECK(candidates.at(0).priority == QStringLiteral("default"));
 
     // 所有本地文件都走默认编辑器：.txt 也不例外（语言未注册时按纯文本显示）。
     CHECK(resolver.resolveEditor(makeRef(QStringLiteral("/work/readme.txt"))) == QStringLiteral("default"));
@@ -324,7 +325,7 @@ TEST_CASE("textEditor.notCustomEditor")
     const workbench::IExtensionContributions scintilla = scintillaContributes();
     REQUIRE(scintilla.customEditors.size() == 1);
     CHECK(scintilla.customEditors.at(0).viewType == QStringLiteral("default"));
-    CHECK(scintilla.customEditors.at(0).priority == workbench::EditorPriority::Default);
+    CHECK(scintilla.customEditors.at(0).priority == QStringLiteral("default"));
 }
 
 // ---------------------------------------------------------------------------
@@ -334,19 +335,19 @@ TEST_CASE("textEditor.notCustomEditor")
 TEST_CASE("editorPriority.rankVscodeAlignment")
 {
     // 五档 rank 逐项断言，数值逐字对齐 priorityToRank（editorResolverService.ts:465-481）。
-    using workbench::EditorPriority;
     using workbench::editorPriorityToRank;
-    CHECK(editorPriorityToRank(EditorPriority::Exclusive) == 5);
-    CHECK(editorPriorityToRank(EditorPriority::Default) == 4);
-    CHECK(editorPriorityToRank(EditorPriority::Builtin) == 3);
-    CHECK(editorPriorityToRank(EditorPriority::Option) == 1);
-    CHECK(editorPriorityToRank(EditorPriority::Explicit) == 0);
+    using workbench::RegisteredEditorPriority;
+    CHECK(editorPriorityToRank(RegisteredEditorPriority::Exclusive) == 5);
+    CHECK(editorPriorityToRank(RegisteredEditorPriority::Default) == 4);
+    CHECK(editorPriorityToRank(RegisteredEditorPriority::Builtin) == 3);
+    CHECK(editorPriorityToRank(RegisteredEditorPriority::Option) == 1);
+    CHECK(editorPriorityToRank(RegisteredEditorPriority::Explicit) == 0);
 }
 
 namespace {
 // 构造一条合成编辑器声明并挂占位 provider（不携带 default 特殊语义）。
 void declareAndRegister(workbench::EditorResolverService &resolver, const QString &viewType, const QString &glob,
-                        workbench::EditorPriority priority, StubProvider &provider,
+                        workbench::RegisteredEditorPriority priority, StubProvider &provider,
                         const QString &owner = QStringLiteral("test.ext"))
 {
     workbench::IExtensionContributions doc;
@@ -354,7 +355,7 @@ void declareAndRegister(workbench::EditorResolverService &resolver, const QStrin
     workbench::IWebviewEditor e;
     e.viewType = viewType;
     e.owner = owner;
-    e.priority = priority;
+    e.priority = workbench::editorPriorityToString(priority);
     workbench::ContributedEditorSelector sel;
     sel.filenamePattern = glob;
     e.selector.append(sel);
@@ -373,18 +374,18 @@ TEST_CASE("editorResolver.specificityOrderIndependent")
         workbench::EditorResolverService resolver;
         StubProvider generic, specific;
         declareAndRegister(resolver, QStringLiteral("editor.generic"), QStringLiteral("*"),
-                           workbench::EditorPriority::Default, generic);
+                           workbench::RegisteredEditorPriority::Default, generic);
         declareAndRegister(resolver, QStringLiteral("editor.csv"), QStringLiteral("*.csv"),
-                           workbench::EditorPriority::Default, specific);
+                           workbench::RegisteredEditorPriority::Default, specific);
         CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.csv"));
     }
     {
         workbench::EditorResolverService resolver;
         StubProvider specific, generic; // 对调注册顺序
         declareAndRegister(resolver, QStringLiteral("editor.csv"), QStringLiteral("*.csv"),
-                           workbench::EditorPriority::Default, specific);
+                           workbench::RegisteredEditorPriority::Default, specific);
         declareAndRegister(resolver, QStringLiteral("editor.generic"), QStringLiteral("*"),
-                           workbench::EditorPriority::Default, generic);
+                           workbench::RegisteredEditorPriority::Default, generic);
         CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.csv"));
     }
 }
@@ -395,9 +396,9 @@ TEST_CASE("editorResolver.exclusiveShortCircuit")
     workbench::EditorResolverService resolver;
     StubProvider exclusive, normal;
     declareAndRegister(resolver, QStringLiteral("editor.exclusive"), QStringLiteral("*.bin"),
-                       workbench::EditorPriority::Exclusive, exclusive);
+                       workbench::RegisteredEditorPriority::Exclusive, exclusive);
     declareAndRegister(resolver, QStringLiteral("editor.normal"), QStringLiteral("*.bin"),
-                       workbench::EditorPriority::Default, normal);
+                       workbench::RegisteredEditorPriority::Default, normal);
     const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/blob.bin"));
     CHECK(resolver.getEditors(ref).isEmpty());
     CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.exclusive"));
@@ -412,9 +413,9 @@ TEST_CASE("editorResolver.explicitNeedsAssociationOrForce")
     resolver.setConfigurationService(&configuration);
     StubProvider explicitProvider, fallback;
     declareAndRegister(resolver, QStringLiteral("editor.explicit"), QStringLiteral("*.foo"),
-                       workbench::EditorPriority::Explicit, explicitProvider);
+                       workbench::RegisteredEditorPriority::Explicit, explicitProvider);
     declareAndRegister(resolver, QStringLiteral("editor.fallback"), QStringLiteral("*.foo"),
-                       workbench::EditorPriority::Builtin, fallback);
+                       workbench::RegisteredEditorPriority::Builtin, fallback);
     const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.foo"));
     // 无关联：explicit(rank 0) 不进默认裁决，builtin 接管。
     CHECK(resolver.resolveEditor(ref) == QStringLiteral("editor.fallback"));
@@ -454,7 +455,7 @@ TEST_CASE("editorResolver.defaultAssociationMigration")
 namespace {
 // 带 canSupportResource 的声明 + provider 注册（对位 registerEditor(editorInfo, options, factory)）。
 void declareWithSupport(workbench::EditorResolverService &resolver, const QString &viewType, const QString &glob,
-                        workbench::EditorPriority priority, StubProvider &provider,
+                        workbench::RegisteredEditorPriority priority, StubProvider &provider,
                         std::function<bool(const workbench::IResourceEditorInput &)> canSupport,
                         const QString &owner = QStringLiteral("test.ext"))
 {
@@ -462,7 +463,7 @@ void declareWithSupport(workbench::EditorResolverService &resolver, const QStrin
     e.viewType = viewType;
     e.displayName = viewType;
     e.owner = owner;
-    e.priority = priority;
+    e.priority = workbench::editorPriorityToString(priority);
     workbench::ContributedEditorSelector sel;
     sel.filenamePattern = glob;
     e.selector.append(sel);
@@ -483,10 +484,11 @@ TEST_CASE("editorResolver.canSupportResourceFiltersCandidates")
     workbench::EditorResolverService resolver;
     StubProvider good, bad;
     declareWithSupport(
-        resolver, QStringLiteral("editor.good"), QStringLiteral("*.py"), workbench::EditorPriority::Default, good,
-        [](const workbench::IResourceEditorInput &r) { return r.resource.endsWith(QStringLiteral(".py")); });
-    declareWithSupport(resolver, QStringLiteral("editor.bad"), QStringLiteral("*"), workbench::EditorPriority::Default,
-                       bad, [](const workbench::IResourceEditorInput &) { return false; });
+        resolver, QStringLiteral("editor.good"), QStringLiteral("*.py"), workbench::RegisteredEditorPriority::Default,
+        good, [](const workbench::IResourceEditorInput &r) { return r.resource.endsWith(QStringLiteral(".py")); });
+    declareWithSupport(resolver, QStringLiteral("editor.bad"), QStringLiteral("*"),
+                       workbench::RegisteredEditorPriority::Default, bad,
+                       [](const workbench::IResourceEditorInput &) { return false; });
 
     const workbench::IResourceEditorInput py = makeRef(QStringLiteral("/work/a.py"));
     const workbench::IResourceEditorInput txt = makeRef(QStringLiteral("/work/a.txt"));
@@ -509,9 +511,9 @@ TEST_CASE("editorResolver.conflictingDefaultRequiresMultipleCandidates")
         workbench::EditorResolverService resolver;
         StubProvider a, b;
         declareAndRegister(resolver, QStringLiteral("editor.a"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, a);
+                           workbench::RegisteredEditorPriority::Default, a);
         declareAndRegister(resolver, QStringLiteral("editor.b"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, b);
+                           workbench::RegisteredEditorPriority::Default, b);
         CHECK(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
     }
     {
@@ -519,10 +521,10 @@ TEST_CASE("editorResolver.conflictingDefaultRequiresMultipleCandidates")
         workbench::EditorResolverService resolver;
         StubProvider good, bad;
         declareWithSupport(resolver, QStringLiteral("editor.good"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, good,
+                           workbench::RegisteredEditorPriority::Default, good,
                            [](const workbench::IResourceEditorInput &) { return true; });
         declareWithSupport(resolver, QStringLiteral("editor.bad"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, bad,
+                           workbench::RegisteredEditorPriority::Default, bad,
                            [](const workbench::IResourceEditorInput &) { return false; });
         CHECK_FALSE(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
     }
@@ -534,9 +536,9 @@ TEST_CASE("editorResolver.conflictingDefaultRequiresMultipleCandidates")
         resolver.setConfigurationService(&configuration);
         StubProvider a, b;
         declareAndRegister(resolver, QStringLiteral("editor.a"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, a);
+                           workbench::RegisteredEditorPriority::Default, a);
         declareAndRegister(resolver, QStringLiteral("editor.b"), QStringLiteral("*.py"),
-                           workbench::EditorPriority::Default, b);
+                           workbench::RegisteredEditorPriority::Default, b);
         settings.setValue(QStringLiteral("workbench.editorAssociations"),
                           QVariantMap{{QStringLiteral("*.py"), QStringLiteral("editor.a")}});
         CHECK_FALSE(resolver.hasConflictingDefault(makeRef(QStringLiteral("/work/a.py"))));
@@ -552,7 +554,7 @@ TEST_CASE("editorResolver.noBuiltinFallbackForDefault")
     resolver.setConfigurationService(&configuration);
     StubProvider builtin;
     declareAndRegister(resolver, QStringLiteral("editor.builtin"), QStringLiteral("*.py"),
-                       workbench::EditorPriority::Builtin, builtin);
+                       workbench::RegisteredEditorPriority::Builtin, builtin);
     settings.setValue(QStringLiteral("workbench.editorAssociations"),
                       QVariantMap{{QStringLiteral("*.py"), QStringLiteral("default")}});
     const workbench::IResourceEditorInput ref = makeRef(QStringLiteral("/work/a.py"));

@@ -7,16 +7,24 @@
 // minimal 实现：workbench/services/extensions/browser/ExtensionService；调用方（工作台/组合根/测试）
 // 只持抽象指针。激活/反激活/拓扑/实例归属全部归实现方。
 
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
+#include "platform/extensions/common/extensions.h"
 #include "platform/instantiation/common/instantiation.h"
-#include "workbench/common/contributions.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 namespace nextpilot::plotscope::workbench {
+
+// extensions.ts:361 `ExtensionPointContribution<T>`：一条已收集的扩展点声明。
+// 基准泛型参数 T 承载声明方解释后的结构；机制层只收原始 JSON（见 extensionsRegistry.h 文件头）。
+struct ExtensionPointContribution
+{
+    QString owner;     // 声明者（扩展 id / 内置贡献点名）；卸载按 owner 整批撤
+    QJsonObject value; // contributes.<extensionPoint>[] 的一个元素
+};
 
 // 方法名对齐 VSCode IExtensionService 语义：
 //   activateByEvent        ↔ ExtensionService.activateByEvent(activationEvent)
@@ -48,15 +56,6 @@ public:
 
     // 已登记（静态表）的扩展描述，供诊断/CLI 枚举。
     virtual QList<nextpilot::plotscope::workbench::IExtensionDescription> getExtensions() const = 0;
-
-    // ── 以下三项是仓内扩展面（基准 `IExtensionService` 无对应方法）──────────────
-    // 数据格式发现（contributes.datatypes）的唯一索引：manifest 声明与内置解析器元数据
-    // 都汇总到这一份，业务侧不再自建第二张后缀表。登记。
-    virtual const DatatypesRegistry &datatypesRegistry() const = 0;
-    // 运行期声明数据格式（不伪装成扩展）：dataload 把内置解析器的运行期元数据投影进来。
-    virtual void declareDatatypes(const QString &owner,
-                                  const QList<nextpilot::plotscope::workbench::ILanguageContribution> &datatypes) = 0;
-    virtual void undeclareDatatypes(const QString &owner) = 0;
 };
 
 } // namespace nextpilot::plotscope::workbench

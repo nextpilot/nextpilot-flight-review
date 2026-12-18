@@ -1,5 +1,8 @@
 #include "ParserProviders.h"
 
+#include "dataengine/common/format/DataFormatRegistry.h"
+
+#include <QJsonObject>
 #include <QMap>
 
 #include <algorithm>
@@ -163,3 +166,25 @@ void reset()
 }
 
 } // namespace nextpilot::plotscope::parser::parserProviders
+
+namespace nextpilot::plotscope::parser {
+
+bool registerBuiltinParser(const PsParserInfo &info, const PsParserVtable *vtable)
+{
+    // 两件事一次做完，各归各表（对位 VSCode：内置语言在模块顶层 `ModesRegistry.registerLanguage`
+    // 声明身份，provider 走各自的 registry 注册执行体）：
+    //   1. 格式身份 → DataFormatRegistry（对位 LanguagesRegistry）；
+    //   2. 执行体   → parserProviders（本注册点）。
+    const bool registered = parserProviders::registerParser(info, vtable, QStringLiteral("builtin"));
+
+    QJsonObject value;
+    value.insert(QStringLiteral("id"), QString::fromUtf8(info.id ? info.id : ""));
+    if (info.display_name && *info.display_name)
+        value.insert(QStringLiteral("displayName"), QString::fromUtf8(info.display_name));
+    if (info.extensions && *info.extensions)
+        value.insert(QStringLiteral("extensions"), QString::fromUtf8(info.extensions));
+    dataengine::DataFormatRegistry::instance().declare(QStringLiteral("builtin"), value);
+    return registered;
+}
+
+} // namespace nextpilot::plotscope::parser

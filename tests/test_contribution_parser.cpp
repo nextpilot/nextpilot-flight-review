@@ -122,15 +122,16 @@ TEST_CASE("test contribution parser")
 
     // ===== colors 正常解析；statusbar 非官方贡献点，按未知键拒收 =====
     // VSCode IExtensionContributions（platform/extensions/common/extensions.ts:251）无 statusbar：
-    // 状态栏项走运行时 createStatusBarItem/addEntry，manifest 里的 statusbar 必须被拒收防回归。
+    // 状态栏项走运行时 createStatusBarItem/addEntry。本层不解释 statusbar，也不据键名报错——
+    // 键的识别归扩展点注册表（对位基准 scanner 只 JSON.parse），原样留在 rawContributions。
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "colors": {"plot.cursor":{"dark":"#f2b134","light":"#1A73E8"}},
             "statusbar": [{"id":"plot.cursor.time","side":"right","priority":20,"text":"游标: --"}]
         })"),
                                                  QStringLiteral("plot"));
-        CHECK(!r.ok);
-        CHECK(hasIssueContaining(r, QStringLiteral("未知 contributes 键")));
+        CHECK(r.ok);
+        CHECK(r.rawContributions.contains(QStringLiteral("statusbar")));
         CHECK(r.doc.colors.size() == 1);
         CHECK(r.doc.colors.at(0).dark == QLatin1String("#f2b134"));
     }
@@ -149,7 +150,7 @@ TEST_CASE("test contribution parser")
         const auto &e = r.doc.customEditors.at(0);
         CHECK(e.viewType == QLatin1String("canvas"));
         CHECK(e.displayName == QStringLiteral("画布"));
-        CHECK(e.priority == nextpilot::plotscope::workbench::EditorPriority::Default);
+        CHECK(e.priority == QStringLiteral("default"));
         CHECK(e.selector.size() == 2);
         CHECK(e.selector.at(0).mime == QLatin1String("application/x-pschema"));
         CHECK(e.selector.at(1).filenamePattern == QLatin1String("*.pschema"));
@@ -416,7 +417,7 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.isEmpty());
     }
 
-    // ===== 坏输入 3：未知键 / 未知字段 → 跳过 + 诊断，其余照常 =====
+    // ===== 坏输入 3：已知键内的未知字段 → 跳过 + 诊断；表外顶层键不报错、原样留存 =====
     // editor/context 已是合法 place，改用 bogusPlace 触发"未支持"诊断。
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
@@ -429,7 +430,7 @@ TEST_CASE("test contribution parser")
         })"),
                                                  QStringLiteral("mixed.owner"));
         CHECK(!r.ok);
-        CHECK(hasIssueContaining(r, QStringLiteral("未知 contributes 键")));
+        CHECK(r.rawContributions.contains(QStringLiteral("bogusTop")));
         CHECK(hasIssueContaining(r, QStringLiteral("命令条目未知字段")));
         CHECK(hasIssueContaining(r, QStringLiteral("未支持的菜单 place")));
         CHECK(hasIssueContaining(r, QStringLiteral("菜单条目未知字段")));
@@ -511,7 +512,9 @@ TEST_CASE("test contribution parser")
         CHECK(r.doc.languages.isEmpty());
     }
 
-    // ===== datatypes（数据格式声明层）正常解析 =====
+    // ===== 其余 contributes 键：解析层原样保留，不筛扩展点、不解释字段 =====
+    // 对位基准：扩展点键的筛选与分发在 workbench 的扩展服务（`_doHandleExtensionPoints`），
+    // 解析层只保证整份 contributes 原样留在 `rawContributions` 里。数据引擎的 `datatypes` 走这条。
     {
         ParseResult r = parseManifestContributes(fromJson(R"({
             "datatypes": [
@@ -521,30 +524,19 @@ TEST_CASE("test contribution parser")
         })"),
                                                  QStringLiteral("toolbox.formats"));
         CHECK(r.ok);
-        CHECK(r.issues.isEmpty());
-        CHECK(r.doc.languages.isEmpty()); // 数据格式不再落 languages
-        CHECK(r.doc.datatypes.size() == 2);
-        CHECK(r.doc.datatypes.at(0).id == QLatin1String("ulog"));
-        CHECK(r.doc.datatypes.at(0).extensions.size() == 2);
-        CHECK(r.doc.datatypes.at(0).firstLine == QLatin1String("^ULog"));
-        CHECK(r.doc.datatypes.at(0).aliases.size() == 1);
-        CHECK(r.doc.datatypes.at(1).configuration == QLatin1String("./mdf4-datatype.json"));
+        CHECK(r.issues.isEmpty());        // 不再按未知键告警
+        CHECK(r.doc.languages.isEmpty()); // 数据格式不落 languages
+        CHECK(r.rawContributions.value(QStringLiteral("datatypes")).toArray().size() == 2);
+        const QJsonObject first = r.rawContributions.value(QStringLiteral("datatypes")).toArray().at(0).toObject();
+        CHECK(first.value(QStringLiteral("id")).toString() == QLatin1String("ulog"));
+        CHECK(first.value(QStringLiteral("extensions")).toArray().size() == 2); // 原样，未归一化
     }
 
-    // ===== datatypes 畸形：非数组整条拒收 + languages 专属字段被拒 =====
+    // ===== 非对象 contributes：整条拒收，raw 为空 =====
     {
-        ParseResult r = parseManifestContributes(fromJson(R"({"datatypes":{"id":"bad"}})"), QStringLiteral("bad.dt1"));
+        ParseResult r = parseManifestContributes(QJsonObject{}, QStringLiteral("bad.dt1"));
         CHECK(!r.ok);
-        CHECK(hasIssueContaining(r, QStringLiteral("datatypes 必须是数组")));
-        CHECK(r.doc.datatypes.isEmpty());
-
-        // filenames 是 languages 专属字段：datatypes 里出现按未知字段告警并跳过该字段。
-        ParseResult r2 = parseManifestContributes(
-            fromJson(R"({"datatypes":[{"id":"csv","extensions":[".csv"],"filenames":["x"]}]})"),
-            QStringLiteral("bad.dt2"));
-        CHECK(r2.doc.datatypes.size() == 1);
-        CHECK(r2.doc.datatypes.at(0).filenames.isEmpty());
-        CHECK(hasIssueContaining(r2, QStringLiteral("数据格式条目未知字段")));
+        CHECK(r.rawContributions.isEmpty());
     }
 
     // ===== languages 畸形：非数组整条拒收 =====
@@ -561,31 +553,5 @@ TEST_CASE("test contribution parser")
             parseManifestContributes(fromJson(R"({"languages":[{"extensions":[".x"]}]})"), QStringLiteral("bad.lang2"));
         CHECK(!r.ok);
         CHECK(r.doc.languages.isEmpty());
-    }
-
-    // ===== DatatypesRegistry：contributes.datatypes 的消费端（谁解析这种字节）=====
-    {
-        ParseResult r = parseManifestContributes(fromJson(R"({
-            "datatypes": [
-                {"id":"ulog","extensions":[".ulg",".ulog"],"firstLine":"ULog"},
-                {"id":"csv","extensions":[".csv"]}
-            ]
-        })"),
-                                                 QStringLiteral("toolbox.formats"));
-        DatatypesRegistry catalog;
-        catalog.declare(r.doc);
-        CHECK(catalog.formats().size() == 2);
-        CHECK(catalog.formatForSuffix(QLatin1String("ulg")) == QLatin1String("ulog"));
-        CHECK(catalog.formatForSuffix(QLatin1String(".CSV")) == QLatin1String("csv"));
-        CHECK(catalog.formatForPath(QLatin1String("/data/flight.ULG")) == QLatin1String("ulog"));
-        CHECK(catalog.formatForSuffix(QLatin1String(".bin")).isEmpty());
-        CHECK(catalog.sniffFormat(QByteArray("ULog v2.0 payload")) == QLatin1String("ulog"));
-        CHECK(catalog.sniffFormat(QByteArray("random bytes")) != QLatin1String("ulog"));
-        CHECK(catalog.suffixes().size() == 3);
-        const ILanguageContribution *e = catalog.entry(QLatin1String("ulog"));
-        CHECK(e != nullptr);
-        CHECK(e->provider == QLatin1String("toolbox.formats"));
-        catalog.clear();
-        CHECK(catalog.formats().isEmpty());
     }
 }

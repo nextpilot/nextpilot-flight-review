@@ -7,8 +7,8 @@
 #include "platform/theme/common/colorUtils.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/configuration/common/configurationService.h"
-#include "editor/common/services/languageService.h"                      // 文件图标 languageIds 兜底层测试
-#include "platform/extensions/common/extensions.h"                       // DatatypesRegistry datatype 兜底层测试
+#include "editor/common/services/languageService.h" // 文件图标 languageIds 兜底层测试
+#include "platform/extensions/common/extensions.h"  // DatatypesRegistry datatype 兜底层测试
 
 #include <QApplication>
 #include <QColor>
@@ -221,24 +221,12 @@ TEST_CASE("test theme service")
     check(WorkbenchThemeService::fileIconIdFor("level.mygame", &languages) == QStringLiteral("config"),
           "coveredLanguages 外走 contributes.languages[].icon");
 
-    // --- datatype 层（contributes.datatypes，仓内扩展点）：数据格式不是语言 ---
-    // `.csv`/`.ulg`/`.mdf4` 是数据格式（归 DatatypesRegistry），不进 ILanguageService；
-    // `.csv` 官方 Seti fe 表覆盖走第 2 层，其余格式仅当声明携带 icon 时在第 4 层兜底。
-    DatatypesRegistry datatypes;
-    IExtensionContributions dtContributes;
-    dtContributes.owner = QStringLiteral("test");
-    ILanguageContribution ulog;
-    ulog.id = QStringLiteral("ulog");
-    ulog.extensions = QStringList{QStringLiteral(".ulg"), QStringLiteral(".ulog")};
-    ulog.iconLight = ulog.iconDark = QStringLiteral("db");
-    dtContributes.datatypes << ulog;
-    datatypes.declare(dtContributes);
-    check(WorkbenchThemeService::fileIconIdFor("flight.ulg", nullptr, {}, &datatypes) == QStringLiteral("db"),
-          "datatype 层：.ulg 走 contributes.datatypes[].icon（不是语言）");
-    check(WorkbenchThemeService::fileIconIdFor("log.ulg") == QStringLiteral("default"),
-          "无 datatype 注册表时 .ulg 落 default（格式不冒充语言兜底）");
-    check(WorkbenchThemeService::fileIconIdFor("data.csv") == QStringLiteral("csv"),
-          "官方 Seti fe 表已覆盖 .csv，datatype 层不抢（fe 优先级更高）");
+    // --- 数据格式不是语言 ---
+    // `.csv`/`.ulg`/`.mdf4` 归数据引擎的格式表，不进 ILanguageService；主题图标只按基准级联
+    // （fileNames > fileExtensions > languageIds）匹配，不查格式声明。
+    check(WorkbenchThemeService::fileIconIdFor("flight.ulg") == QStringLiteral("default"),
+          ".ulg 无语言登记时落 default（格式不冒充语言兜底）");
+    check(WorkbenchThemeService::fileIconIdFor("data.csv") == QStringLiteral("csv"), "官方 Seti fe 表覆盖 .csv");
     // 注：fileIconFor 加载 :/icons 资源，本测试 target 不含 icons.qrc（图标资源随 ps_workbench_browser
     // 进入产品二进制），彩色图标的实际渲染由 GUI 冒烟截图验证，此处只断言映射纯逻辑。
 }

@@ -131,8 +131,8 @@ struct IColor
 // filenamePatterns 为 glob；mimetypes 为 MIME 列表；firstLine 为正则串；aliases 为展示别名；
 // configuration 为 language 配置文件路径；icon 为 {light, dark} 双主题图标。
 //
-// 数据格式声明（ulog/csv/mdf4/... 由哪个解析器提供）不占用本键，归
-// `contributes.datatypes`（见 IExtensionContributions::datatypes 与 DatatypesRegistry）。
+// 数据格式声明（ulog/csv/mdf4/... 由哪个解析器提供）**不占本键**：它是数据引擎声明的自有
+// 扩展点 `datatypes`，原始声明经 ExtensionsRegistry 原样交给声明方解释，骨架不认识该键。
 struct ILanguageContribution
 {
     QString id;                   // 语言 id（如 "python" / "lua" / "json"）
@@ -160,53 +160,16 @@ struct ContributedEditorSelector
     QString scheme;          // 如 "file" / "settings"（资源 scheme，不看路径）
 };
 
-// 编辑器优先级，对位基准 `RegisteredEditorPriority`（editorResolverService.ts:144）：
-// 五档 builtin / option / exclusive / default / explicit 全量落地，与基准枚举同名同序。
-// 语义逐档对位基准：
-// - exclusive = 命中即独占接管，候选列表为空（getEditors 返回空）、默认裁决短路；
-// - default   = 命中 selector 即默认接管（基准 default=4）；
-// - builtin   = 内置兜底，仅在没有更高优先级命中时生效（基准 builtin=3）；
-// - option    = 不参与默认裁决，只在 `Reopen Editor With...` 候选里出现（基准 option=1）；
-// - explicit  = 不进默认裁决，仅在 editorAssociations 命中或显式强开时生效（基准 explicit=0）。
-enum class EditorPriority
-{
-    Builtin,
-    Option,
-    Exclusive,
-    Default,
-    Explicit,
-};
-
-// 优先级 → 排名，对位基准 `priorityToRank`（editorResolverService.ts:465）：
-// exclusive 5 > default 4 > builtin 3 >（text editor 2，基准仅注释硬编码、无枚举档）> option 1 > explicit 0。
-// 本仓 default 编辑器即文本编辑器本体（DEFAULT_EDITOR_ASSOCIATION.id），不单列 2 档，避免双身份。
-constexpr int editorPriorityToRank(EditorPriority priority)
-{
-    switch (priority)
-    {
-        case EditorPriority::Exclusive: return 5;
-        case EditorPriority::Default: return 4;
-        case EditorPriority::Builtin: return 3;
-        case EditorPriority::Option: return 1;
-        case EditorPriority::Explicit: return 0;
-    }
-    return 1; // 对位基准 default 分支：return 1
-}
-
-// 扩展点字符串 ↔ 枚举（五档全覆盖，逐字对齐 RegisteredEditorPriority 的字符串值）。
-// manifest 落点按基准 contributes.customEditors.priority schema（extensionPoint.ts:30-36）
-// 只接受 default / option / explicit 三档；builtin（宿主内置）与 exclusive（宿主独占）
-// 由宿主代码使用，manifest 声明处单独拒收，不在此转换函数里限制。未知值返回 false。
-bool editorPriorityFromString(const QString &text, EditorPriority *out);
-QString editorPriorityToString(EditorPriority priority);
-
 struct IWebviewEditor
 {
     QString viewType; // 全局唯一，registerEditorProvider 的对位键
     QString displayName;
     QList<ContributedEditorSelector> selector;
-    EditorPriority priority = EditorPriority::Default; // 对位 contributes.customEditors.priority
-    QString owner;                                     // 声明者归属（parse 不填；declare 时写）
+    // 对位基准 extensions.ts:128 `IWebviewEditor.priority: string`（platform 层只存原字符串，
+    // 不引 workbench 的 RegisteredEditorPriority——platform 不许回头引 workbench）。
+    // 字符串 ↔ 枚举的转换与 ranking 在 workbench/services/editor/common/editorResolverService.h。
+    QString priority = QStringLiteral("default");
+    QString owner; // 声明者归属（parse 不填；declare 时写）
 
     // 对位基准 RegisteredEditorOptions.canSupportResource（common/editorResolverService.ts:178）：
     // 声明该编辑器是否能打开给定资源；空表示"全部支持"（基准省略即 assume everything）。
@@ -329,13 +292,6 @@ struct IExtensionContributions
     // 语言判定与 Lexer/高亮选择经 ILanguageService 消费，不再承载数据格式。
     QList<ILanguageContribution> languages;
 
-    // datatypes 声明（仓内扩展点，基准 1.148.0 无此键、也无对位物：VSCode 里"某种字节用哪个
-    // 解析器"是各扩展内部实现，不构成宿主契约。登记）。
-    // 语义：**某数据格式由谁提供**——id + 后缀 + 首行特征 + 别名，宿主按后缀/首行发现
-    // 解析器。contributes.languages 只承载编辑器语言，本键是解析器发现的唯一声明面，
-    // DatatypesRegistry 消费本键；dataload 仍不 include 任何 toolbox、不 dlopen。
-    QList<ILanguageContribution> datatypes;
-
     // 内置扩展（原模块）代码侧 UI 声明：ribbon 页/组/动作/活动/主题令牌/动态提供器。
     // 对位 menusExtensionPoint.ts（menus 的 place/group）与 actions.ts（MenuId/MenuItem.group）。
     // 状态栏项不在此声明面：VSCode 无 contributes.statusbar，一律走运行时
@@ -349,47 +305,8 @@ struct IExtensionContributions
     {
         return commands.isEmpty() && viewContainers.isEmpty() && views.isEmpty() && menuItems.isEmpty() &&
                colors.isEmpty() && customEditors.isEmpty() && configurations.isEmpty() && languages.isEmpty() &&
-               datatypes.isEmpty() && ribbonPages.isEmpty() && ribbonGroups.isEmpty() && actions.isEmpty() &&
-               themeTokens.isEmpty();
+               ribbonPages.isEmpty() && ribbonGroups.isEmpty() && actions.isEmpty() && themeTokens.isEmpty();
     }
-};
-
-// 数据格式注册表：汇总所有来源的 `contributes.datatypes`（manifest 声明 + 运行期投影），
-// 按后缀/首行发现格式 id。纯数据、无业务依赖，宿主据此选解析器、
-// dataload 据此发现"谁解析这种字节"，不再 include 任何 toolbox。
-//
-// 命名与对位：基准只有 `LanguagesRegistry`（收 `contributes.languages`），没有数据格式
-// 注册表，本类是仓内扩展点。取 `datatypes` +
-// `Registry` 的构词，与 `LanguagesRegistry` 平行但**不冒充**基准类型。
-// 消费源是 datatypes 而非 languages：languages 只承载编辑器语言语义。
-//
-// 冲突口径：同 id 后声明者覆盖内容，声明顺序保留首次出现的位次（对位基准
-// `LanguagesRegistry` 的 `registerLanguage` 覆盖语义 + 本仓 claimId 的"先占位"口径）。
-class DatatypesRegistry
-{
-public:
-    // 从一份 contributes 声明聚合（owner 由 contributes.owner 携带）。
-    // 多扩展场景由调用方遍历 getExtensions() 逐份 declare（避免 contributes 头反向
-    // 依赖 IExtensionDescription——后者定义于 extensionDescriptionRegistry.h 且 include 本头）。
-    void declare(const IExtensionContributions &contributes);
-
-    // 后缀 → 格式 id；带点/不带点等价，大小写不敏感；未登记返回空串。
-    QString formatForSuffix(const QString &suffix) const;
-    // 路径后缀 → 格式 id。
-    QString formatForPath(const QString &path) const;
-    // 首行字节嗅探 → 格式 id（按声明顺序逐条匹配 firstLine 子串；空=未命中）。
-    QString sniffFormat(const QByteArray &firstLine) const;
-    // 全部已声明格式 id。
-    QStringList formats() const;
-    // 已声明后缀（带点小写、去重）。
-    QStringList suffixes() const;
-    // 按 id 取声明（未找到返回 nullptr）。
-    const ILanguageContribution *entry(const QString &id) const;
-    void clear();
-
-private:
-    QHash<QString, ILanguageContribution> m_byId; // id → 声明
-    QStringList m_order;                          // 声明顺序（嗅探优先级）
 };
 
 // 一条诊断：keyPath 如 "menus.view/title[2]" / "commands[1].command"。
@@ -404,6 +321,10 @@ struct ParseResult
     bool ok = true; // 无 issue 才为 true
     QList<ParseIssue> issues;
     IExtensionContributions doc;
+    // 原始 contributes（未解析）。对位基准 `IExtensionDescription = Readonly<IRelaxedExtensionManifest>`
+    // 天生带着 manifest 里的 contributes；本仓解析成结构体会丢掉原始 JSON，故并列返回，
+    // 由调用方赋给 `IExtensionDescription::rawContributions`，供扩展点分发按 point.name 取用。
+    QJsonObject rawContributions;
 };
 
 // 单次解析、无副作用。contributes 为已取出的 contributes 对象，owner 为声明者 id。
@@ -825,6 +746,11 @@ struct IExtensionDescription
     QStringList dependencies;            // 依赖的 identifier（取代旧 provides/requires 能力名）
     QStringList activationEvents;        // "*" / "onStartupFinished" / "onCommand:<id>"
     IExtensionContributions contributes; // 唯一一份 UI 声明；owner 即 identifier
+    // 原始 contributes（未解析）。基准 IExtensionDescription = Readonly<IRelaxedExtensionManifest>，
+    // 该字段天生带着 package.json 的 contributes；本仓解析成结构体会丢掉原始 JSON，故并列保留，
+    // 由 workbench 扩展服务按已登记扩展点取 `rawContributions[point.name]` 分发
+    // （对位 AbstractExtensionService._doHandleExtensionPoints）。
+    QJsonObject rawContributions;
 };
 
 // extensions.ts:631 IBuiltinExtensionsScannerService。

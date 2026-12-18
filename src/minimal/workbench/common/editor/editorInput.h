@@ -99,7 +99,7 @@ class CustomTextEditorProvider
 public:
     virtual ~CustomTextEditorProvider() = default;
 
-    // 能否打开该资源。**不是选型依据**：选型只看 selector 与 EditorPriority（对位基准，
+    // 能否打开该资源。**不是选型依据**：选型只看 selector 与声明里的 priority 字符串（对位基准，
     // 基准的 custom editor 没有这个口）。provider 自己的容量/权限判断放在 createEditor 里，
     // 打不开时由它给出可见的失败页面，而不是让解析层静默换一个编辑器。
     virtual bool canOpen(const IResourceEditorInput &ref) const

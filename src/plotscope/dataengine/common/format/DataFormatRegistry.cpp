@@ -1,7 +1,5 @@
 #include "DataFormatRegistry.h"
 
-#include "platform/extensions/common/extensionsRegistry.h"
-
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonValue>
@@ -9,10 +7,6 @@
 namespace nextpilot::plotscope::dataengine {
 
 namespace {
-
-using nextpilot::plotscope::workbench::ExtensionsRegistry;
-
-QString pointId() { return QString::fromLatin1(DataFormatRegistry::kExtensionPoint); }
 
 // 后缀归一化：去空白、小写、补前导点（对位基准 LanguagesRegistry 的后缀归一化）。
 QString normalizeSuffix(QString suffix)
@@ -106,18 +100,6 @@ void merge(DataFormatContribution &target, const DataFormatContribution &extra)
 DataFormatRegistry &DataFormatRegistry::instance()
 {
     static DataFormatRegistry registry;
-    // 首次取用时接线一次：登记扩展点、订阅机制变更、按已收集的声明建表。
-    static const bool wired = []() {
-        ExtensionsRegistry &points = ExtensionsRegistry::instance();
-        points.registerExtensionPoint(pointId());
-        registry.m_pointToken = points.onDidChange([](const QString &extensionPoint) {
-            if (extensionPoint == pointId())
-                registry.rebuild();
-        });
-        registry.rebuild();
-        return true;
-    }();
-    (void)wired;
     return registry;
 }
 
@@ -131,9 +113,15 @@ bool DataFormatRegistry::declare(const QString &owner, const QJsonObject &value,
             *issues << issue;
         return false;
     }
-    // 单一真相：声明先进骨架机制，再由本表按机制内容重建（不在这里直接改表，
-    // 否则运行期投影与 manifest 声明会走两条不同路径）。
-    ExtensionsRegistry::instance().collect(pointId(), owner, value);
+    // 同一声明者重复声明同一 id：按合并语义幂等，不重复堆声明。
+    for (const Declaration &declaration : m_declarations)
+    {
+        if (declaration.owner == owner &&
+            declaration.value.value(QStringLiteral("id")).toString().trimmed() == probe.id)
+            return true;
+    }
+    m_declarations.append(Declaration{owner, value});
+    rebuild();
     return true;
 }
 
@@ -141,14 +129,19 @@ void DataFormatRegistry::undeclare(const QString &owner)
 {
     if (owner.isEmpty())
         return;
-    ExtensionsRegistry::instance().uncollect(owner);
+    const qsizetype before = m_declarations.size();
+    for (qsizetype i = m_declarations.size() - 1; i >= 0; --i)
+    {
+        if (m_declarations.at(i).owner == owner)
+            m_declarations.removeAt(i);
+    }
+    if (m_declarations.size() != before)
+        rebuild();
 }
 
 void DataFormatRegistry::clear()
 {
-    ExtensionsRegistry &points = ExtensionsRegistry::instance();
-    for (const QString &owner : points.owners(pointId()))
-        points.uncollect(owner);
+    m_declarations.clear();
     m_byId.clear();
     m_order.clear();
     m_suffixToFormat.clear();
@@ -160,12 +153,11 @@ void DataFormatRegistry::rebuild()
     m_order.clear();
     m_suffixToFormat.clear();
 
-    const auto contributions = ExtensionsRegistry::instance().contributions(pointId());
-    for (const auto &contribution : contributions)
+    for (const Declaration &declaration : m_declarations)
     {
         DataFormatContribution parsed;
         QString issue;
-        if (!interpret(contribution.owner, contribution.value, &parsed, &issue))
+        if (!interpret(declaration.owner, declaration.value, &parsed, &issue))
             continue; // 拒收的条目由声明方在 declare() 处拿到原因；重建路径静默跳过
         auto it = m_byId.find(parsed.id);
         if (it == m_byId.end())

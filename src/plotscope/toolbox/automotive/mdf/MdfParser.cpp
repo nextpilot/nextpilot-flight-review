@@ -627,5 +627,10 @@ const PsParserVtable *MdfParserSpi::parserVtable() { return mdf::parserVtable();
 
 } // namespace nextpilot::plotscope::ext::mdf
 
-// 静态自注册：与外部插件走同一张 parserProviders（宿主按后缀/探测即可选到 mdf4）。
-PS_REGISTER_PARSER(::nextpilot::plotscope::ext::mdf::MdfParserSpi)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+// 登记后宿主按后缀/探测即可选到 mdf4。
+namespace {
+[[maybe_unused]] const bool g_ps_parser_reg_ = ::nextpilot::plotscope::parser::registerBuiltinParser(
+    ::nextpilot::plotscope::ext::mdf::MdfParserSpi::parserInfo(),
+    ::nextpilot::plotscope::ext::mdf::MdfParserSpi::parserVtable());
+}

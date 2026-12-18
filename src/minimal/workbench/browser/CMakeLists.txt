@@ -302,7 +302,7 @@ target_include_directories(ps_workbench_browser PUBLIC
 # 下方护栏在 configure 期硬拦。
 target_link_libraries(ps_workbench_browser PUBLIC ps_workbench_actions ps_debug ps_configuration ps_log ps_statusbar ps_product ps_commands ps_keybinding ps_workbench_theme ps_base_browser ps_notification_service ps_accessibility_service ps_dialog_service ps_textmodel_resolver ps_workspace_service ps_clipboard ps_working_copy_service
                                     ps_workspace ps_environment ps_storage ps_notification ps_dialogs ps_telemetry ps_markers ps_editor_group_model
-                                    ps_contextview ps_language_service
+                                    ps_contextview ps_language_service ps_extension_points
                                     ads::ads SARibbonBar::SARibbonBar
                                     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg)
 set_target_properties(ps_workbench_browser PROPERTIES AUTOMOC ON AUTORCC ON)

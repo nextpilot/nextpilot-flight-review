@@ -1200,7 +1200,8 @@ struct UlogParserRegistration
     static const PsParserInfo &parserInfo() { return nextpilot::plotscope::ext::ulog::parserInfo(); }
     static const PsParserVtable *parserVtable() { return nextpilot::plotscope::ext::ulog::parserVtable(); }
 };
-// 静态自注册：与其它 parser 走同一宏（模块自贡献）。启动期一次性表插入、
-// 无外部 I/O，异常不可达——与其余 7 个 parser 的注册形态完全一致。
-PS_REGISTER_PARSER(UlogParserRegistration) // NOLINT(bugprone-throwing-static-initialization)
+// 内置解析器注册：模块顶层直接调用（对位 VSCode `ModesRegistry.registerLanguage`），不用宏。
+// 启动期一次性表插入、无外部 I/O，异常不可达——与其余 7 个 parser 的注册形态完全一致。
+[[maybe_unused]] const bool g_ps_parser_reg_ = nextpilot::plotscope::parser::registerBuiltinParser(
+    UlogParserRegistration::parserInfo(), UlogParserRegistration::parserVtable());
 }
