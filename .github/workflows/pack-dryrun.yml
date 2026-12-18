@@ -97,7 +97,7 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Detect product targets（完整产品优先，工作台模式回退 minimal）
+      - name: Detect product targets (full product first, minimal in workbench mode)
         run: |
           set -euo pipefail
           TARGETS="$(cmake --build build --target help 2>/dev/null || true)"

@@ -46,7 +46,7 @@ on:
   workflow_dispatch:
     inputs:
       base:
-        description: 'diff 基准（ref 或 sha）；留空按 merge-base(origin/main, HEAD)'
+        description: 'diff base (ref or sha); empty means merge-base(origin/main, HEAD)'
         required: false
         default: ''
 
@@ -137,7 +137,7 @@ jobs:
           echo "CLANG_TIDY_BIN=$CT" >> "$GITHUB_ENV"
           "$CT" --version
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         if: steps.changed.outputs.files != ''
         shell: bash
         run: |

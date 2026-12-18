@@ -211,7 +211,7 @@ jobs:
         run: python3 tools/ci/check-writing-hygiene.py
 
   guards:
-    name: guards (架构可见性 + VSCode 对位)
+    name: guards (architecture visibility + VSCode alignment)
     # 这两道守卫是判据面全量扫描，本地放在 push 阶段太慢（架构十几秒、对位几秒）。
     # CI 在这里补回来：架构按全量、对位按本次改动文件，口径与本地 `--stage ci` 相同。
     runs-on: ubuntu-22.04
@@ -226,7 +226,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 目录可见性 + 业务登记面（全量）
+      - name: Directory visibility + business registration surface (full)
         run: python3 tools/ci/check-architecture-visibility.py --scope all --no-cache
 
       - name: Resolve base
@@ -238,7 +238,7 @@ jobs:
             "${{ github.event.before }}" "${GITHUB_REF_NAME}")"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
 
-      - name: VSCode 对位审计（改动文件）
+      - name: VSCode alignment audit (changed files)
         run: |
           set -euo pipefail
           python3 tools/ci/check-vscode-alignment.py --stage ci \

@@ -64,7 +64,7 @@ jobs:
         with:
           key: linux-ci-shell
 
-      - name: Configure CMake（工作台模式）
+      - name: Configure CMake (workbench mode)
         run: |
           set -o pipefail
           LOG="$RUNNER_TEMP/cfg.log"
@@ -78,7 +78,7 @@ jobs:
           grep -q '工作台模式' "$LOG" || { echo '::error::PS_WORKBENCH_ONLY 未生效'; exit 1; }
           grep -q 'plotscope-minimal 传递闭包无业务包' "$LOG" || { echo '::error::closure-guard 未覆盖最小工作台'; exit 1; }
 
-      - name: Build（工作台 + 工作台测试）
+      - name: Build (workbench + workbench tests)
         run: |
           set -o pipefail
           LOG="$RUNNER_TEMP/build.log"
@@ -92,7 +92,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run CTest（offscreen，只含工作台用例）
+      - name: Run CTest (offscreen, workbench tests only)
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
@@ -104,5 +104,5 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 目录可见性守卫（含业务登记面）
+      - name: Directory visibility guard (including business registration surface)
         run: python3 tools/ci/check-architecture-visibility.py --scope all

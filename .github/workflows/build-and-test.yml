@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -78,7 +78,7 @@ jobs:
           version: ${{ env.PS_QT_VER }}
           modules: 'qtcharts'
 
-      - name: Python 桥依赖（numpy）
+      - name: Python bridge deps (numpy)
         # 桥的数组旁路（memmap/tofile）硬依赖 numpy。runner 上 PATH 里的 python3 未必是
         # apt 装 python3-numpy 的那个，所以这里对「实际会被桥调用的解释器」再装一次，
         # 并打印 sys.executable 作为证据（否则出现「装了却没生效」的假绿）。
@@ -139,7 +139,7 @@ jobs:
           PS_REQUIRE_PY_NUMPY: '1' 
         run: ctest --test-dir build -j"$(nproc)" --output-on-failure
 
-      - name: ps_workbench_browser 稳定性探针（非阻断）
+      - name: ps_workbench_browser stability probe (non-blocking)
         if: always()
         # ps_workbench_browser 在 CI 上偶发 SegFault：Windows 第五轮、Linux Release 第七轮各一次，都崩在
         # dock 首帧焦点之后（1.5~1.8 s 就死）。本步串行重跑 5 次只为拿复现率，不参与判定：
@@ -265,7 +265,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -299,7 +299,7 @@ jobs:
           version: ${{ env.PS_QT_VER }}
           modules: 'qtcharts'
 
-      - name: Python 桥依赖（numpy）
+      - name: Python bridge deps (numpy)
         run: |
           python3 -m pip install --user numpy
           python3 -c "import sys, numpy; print('python:', sys.executable, 'numpy:', numpy.__version__)"
@@ -373,7 +373,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -413,7 +413,7 @@ jobs:
           key: linux-ci-sanitizers
           max-size: 2G
 
-      - name: Python 桥依赖（numpy）
+      - name: Python bridge deps (numpy)
         run: |
           python3 -m pip install --user numpy
           python3 -c "import sys, numpy; print('python:', sys.executable, 'numpy:', numpy.__version__)"
@@ -522,7 +522,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -598,7 +598,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -799,7 +799,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
@@ -885,7 +885,7 @@ jobs:
             exit 1
           fi
 
-      - name: Python 桥依赖（numpy）
+      - name: Python bridge deps (numpy)
         # ps_python 会用 findExecutable("python3") 找解释器，runner 上那个 python3 未必装了
         # numpy；这里对实际会被调用的解释器再装一次并打印 sys.executable 作为证据。
         # macOS 的 brew python 带 PEP 668 标记时会拒绝 --user 安装，回退到
@@ -958,12 +958,12 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: 入口与薄壳（不装任何工具）
+      - name: Entry points and thin shells (no tools installed)
         run: |
           python tools/setup/setup.py --help
           python tools/setup/setup.py --help-all
           python tools/setup/setup.py update --json
           python tools/setup/setup.py repair --check
 
-      - name: 纯函数单测
+      - name: Pure-function unit tests
         run: python -m unittest discover -s tools/tests -p "test_*.py" -v

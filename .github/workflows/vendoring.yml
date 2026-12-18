@@ -47,5 +47,5 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: 校验 ${{ matrix.lib }} 基线哈希
+      - name: Verify ${{ matrix.lib }} baseline hash
         run: python3 tools/ci/check-3rdparty-vendoring.py --check --lib ${{ matrix.lib }}

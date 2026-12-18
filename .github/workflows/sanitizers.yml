@@ -43,7 +43,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions（toolchain.json 为唯一源）
+      - name: Read toolchain versions (toolchain.json is the only source)
         shell: bash
         run: |
           set -euo pipefail
