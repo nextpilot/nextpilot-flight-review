@@ -2,7 +2,7 @@
 
 // 对位 VSCode src/vs/editor/common/core/2d/rect.ts 的 Rect。
 // C++ 承载：四元为 int；构造期非法（left > right / top > bottom）抛
-// std::invalid_argument，对位基准 BugIndicatingError（rect.ts:52/55）。
+// std::invalid_argument，对位基准 BugIndicatingError（rect.ts:62/65）。
 //   静态工厂 fromPoint/fromPoints/fromPointSize/fromLeftTopRightBottom/
 //   fromLeftTopWidthHeight/fromRanges/hull（rect.ts:9-47）
 //   withMargin 三重载、intersectVertical/intersectHorizontal、intersect/union/

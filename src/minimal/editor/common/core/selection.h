@@ -27,7 +27,7 @@ public:
     virtual int positionColumn() const = 0;
 };
 
-// 对位 SelectionDirection（selection.ts:12）。
+// 对位 SelectionDirection（selection.ts:35）。
 enum class SelectionDirection
 {
     LTR,

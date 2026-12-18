@@ -3,7 +3,7 @@
 // abstractCodeEditorService.h —— 对位 VSCode
 // `editor/browser/services/abstractCodeEditorService.ts`（VSCode 1.148.0，commit 661626d0）。
 //
-// 本文件承载：AbstractCodeEditorService（abstractCodeEditorService.ts:29）、
+// 本文件承载：AbstractCodeEditorService（abstractCodeEditorService.ts:22）、
 // ModelTransientSettingWatcher（:262）、RefCountedStyleSheet（:280）、
 // DecorationTypeOptionsProvider（:344）、DecorationSubTypeOptionsProvider（:359）、
 // DecorationCSSRules（:374）、GlobalStyleSheet（:449）、CSSNameHelper（:467）、

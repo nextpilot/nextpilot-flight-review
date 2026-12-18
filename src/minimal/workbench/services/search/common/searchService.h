@@ -44,7 +44,7 @@ public:
     // 对位基准 SearchService 内建 file/text provider 的检索实现。
     ISearchComplete localFileSearch(const ISearchQuery &query) const;
     ISearchComplete localTextSearch(const ISearchQuery &query) const;
-    // 对位基准 ISearchService.textSearch（searchService.ts:88）：本地文本引擎逐行匹配，
+    // 对位基准 ISearchService.textSearch（searchService.ts:82）：本地文本引擎逐行匹配，
     // 有 text provider 时按 scheme 分派给 provider（对位 doSearch 的 provider 路径）。
     ISearchComplete textSearch(const ISearchQuery &query) const;
     // 对位基准 ISearchService::schemeHasFileSearchProvider：仅 workspace 文件 scheme 当前支持。

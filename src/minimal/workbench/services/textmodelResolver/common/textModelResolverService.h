@@ -58,7 +58,7 @@ private:
     bool m_disposed = false;
 };
 
-// 对位基准 TextModelResolverService（textModelResolverService.ts:224）：
+// 对位基准 TextModelResolverService（textModelResolverService.ts:217）：
 //   - resourceModelCollection：按 canonical URI 共享 Deferred（ReferenceCollection）；
 //   - _contentProviders：scheme → ITextModelContentProvider（registerTextModelContentProvider）；
 //   - inMemory 合成文档（createSyntheticDocument）。

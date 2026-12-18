@@ -7,7 +7,7 @@ namespace nextpilot::plotscope::editor {
 namespace {
 using editor::ICodeEditor;
 
-// 对位基准 :77-96：selection 变化记账（基准 :92 "keep the cursor undo stack bounded"
+// 对位基准 :76-96：selection 变化记账（基准 :92 "keep the cursor undo stack bounded"
 // 的栈上限常量）。
 constexpr int kMaxStackSize = 50;
 
@@ -32,7 +32,7 @@ bool statesEqual(const StackElement &lhs, const StackElement &rhs)
 CursorUndoRedoController::CursorUndoRedoController(editor::ICodeEditor *editor, QObject *parent)
     : QObject(parent), m_editor(editor)
 {
-    // 对位基准 :77 onDidChangeCursorSelection 记账入口：接编辑器选择变化通知。
+    // 对位基准 :76 onDidChangeCursorSelection 记账入口：接编辑器选择变化通知。
     // 用宿主的 selectionChanged 而非 updateUi：后者由 Scintilla idle 定时器派发，可编程
     // 改选区时可能不发/迟发（载体差异 3），而契约要求每次变化都通知。
     if (m_editor)
@@ -49,7 +49,7 @@ CursorUndoRedoController *CursorUndoRedoController::get(editor::ICodeEditor *edi
 
 void CursorUndoRedoController::dispose()
 {
-    // 对位 :71 dispose：栈清空（贡献生命周期由编辑器父子树兜底）。
+    // 栈清空（基准继承 Disposable 无独立 dispose；本仓 IEditorContribution 契约需显式 dispose）。
     m_undoStack.clear();
     m_redoStack.clear();
     m_disposables.dispose();
@@ -57,8 +57,8 @@ void CursorUndoRedoController::dispose()
 
 void CursorUndoRedoController::onDidChangeCursorSelection()
 {
-    // 对位基准 :83-106：push 的是变化前状态 prevState（与栈顶去重），redo 清空，
-    // 上限 50（基准 :99 "keep the cursor undo stack bounded"）。
+    // 对位基准 :76-96：push 的是变化前状态 prevState（与栈顶去重），redo 清空，
+    // 上限 50（基准 :91-92 "keep the cursor undo stack bounded"）。
     // 载体差异 3：宿主两路发通知（setSelection 同步补发 + SCN_UPDATEUI），故记账幂等——
     // 先比「当前态 vs 上次记录态」，相同即视为重复通知，不入栈。
     if (m_isCursorUndoRedo || !m_editor)
@@ -97,7 +97,7 @@ void CursorUndoRedoController::applyState(const StackElement &state)
 
 void CursorUndoRedoController::cursorUndo()
 {
-    // 对位 :125-131：撤销栈顶出栈 → 当前状态入重做栈 → 应用。
+    // 对位 :99-106：撤销栈顶出栈 → 当前状态入重做栈 → 应用。
     if (m_undoStack.isEmpty())
         return;
     const StackElement top = m_undoStack.takeLast();
@@ -107,7 +107,7 @@ void CursorUndoRedoController::cursorUndo()
 
 void CursorUndoRedoController::cursorRedo()
 {
-    // 对位基准 :134-139：重做栈顶出栈 → 当前状态入撤销栈（无去重）→ 应用。
+    // 对位基准 :108-115：重做栈顶出栈 → 当前状态入撤销栈（无去重）→ 应用。
     if (m_redoStack.isEmpty())
         return;
     const StackElement top = m_redoStack.takeLast();
@@ -150,7 +150,7 @@ struct CursorUndoRegistrar
         static CursorRedoAction redo;
         registerEditorAction(&undo);
         registerEditorAction(&redo);
-        // 对位 :166 registerEditorContribution(..., Eager)。
+        // 对位 :161 registerEditorContribution(..., Eager)。
         registerEditorContribution(
             QString::fromUtf8(CursorUndoRedoController::ID),
             [](editor::ICodeEditor *editor) -> IEditorContribution * {

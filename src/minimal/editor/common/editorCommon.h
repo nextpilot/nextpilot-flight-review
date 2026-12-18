@@ -184,7 +184,7 @@ struct CompositionTypePayload
     int positionDelta = 0;
 };
 
-// 对位 ScrollType（editorCommon.ts:32）：revealRange 等滚动动作的平滑度。
+// 对位 ScrollType（editorCommon.ts:216）：revealRange 等滚动动作的平滑度。
 // 基准是 const enum，取值按声明顺序；本仓只区分平滑与立即两档。
 enum class ScrollType
 {

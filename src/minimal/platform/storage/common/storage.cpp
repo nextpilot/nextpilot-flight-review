@@ -5,7 +5,7 @@
 namespace nextpilot::plotscope::storage {
 
 namespace {
-// 对位基准 TARGET_KEY（storage.ts:11）。
+// 对位基准 TARGET_KEY（storage.ts:17）。
 const QString TARGET_KEY = QStringLiteral("__$__targetStorageMarker");
 } // namespace
 

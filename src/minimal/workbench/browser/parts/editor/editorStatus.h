@@ -36,7 +36,7 @@ class ICodeEditorService;
 
 namespace nextpilot::plotscope::workbench {
 
-// 对位基准 EditorStatusContribution（editorStatus.ts:265）：进程级注册 + 实例。
+// 对位基准 EditorStatusContribution（editorStatus.ts:942）：进程级注册 + 实例。
 class EditorStatusContribution final : public IWorkbenchContribution, public base::IDisposable
 {
 public:

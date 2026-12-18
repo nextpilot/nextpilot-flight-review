@@ -64,7 +64,7 @@ enum class MatchBrackets
 // C++ 承载为 QPair<core::Range, core::Range>（open/close 顺序同基准）。
 using Brackets = QPair<core::Range, core::Range>;
 
-// 对位 BracketsData（bracketMatching.ts:94）：光标位置 + 匹配结果两端 + options
+// 对位 BracketsData（bracketMatching.ts:103）：光标位置 + 匹配结果两端 + options
 // 分档标志。
 struct BracketsData
 {
@@ -80,8 +80,8 @@ struct BracketsData
 class BracketMatchingController final : public QObject, public IEditorContribution
 {
 public:
-    static constexpr const char *ID = "editor.contrib.bracketMatchingController";          // 对位 :108
-    static BracketMatchingController *get(editor::ICodeEditor *editor);                    // 对位 :110
+    static constexpr const char *ID = "editor.contrib.bracketMatchingController"; // 对位 :108
+    static BracketMatchingController *get(editor::ICodeEditor *editor);           // 对位 :110
 
     explicit BracketMatchingController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 

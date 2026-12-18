@@ -35,7 +35,7 @@ struct IWorkingCopySaveEvent
     std::optional<SaveSource> source;
 };
 
-// 对位基准 IWorkingCopy（workingCopy.ts:115）：可编辑工作副本的最小契约。
+// 对位基准 IWorkingCopy（workingCopy.ts:127）：可编辑工作副本的最小契约。
 // 本仓由打开编辑器的 EditorInput 适配而来（适配层在工作台装配处注入）。
 class IWorkingCopy
 {
