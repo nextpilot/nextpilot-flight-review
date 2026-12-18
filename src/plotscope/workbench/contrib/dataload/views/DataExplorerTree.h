@@ -9,7 +9,7 @@
 class QWidget;
 
 namespace nextpilot::plotscope::data {
-class IDatasetService;
+class IDataEngineService;
 }
 namespace nextpilot::plotscope::notification {
 class INotificationService;
@@ -28,14 +28,14 @@ namespace nextpilot::plotscope::contrib::data {
 // contextMenu 由贡献层经 DI 注入：右键统一走工作台 IContextMenuService（对位基准 showContextMenu，
 // 业务菜单项组装为 base::IAction[]/SubmenuAction，不再用自造 QMenu）。
 QWidget *createDataSourceTree(nextpilot::plotscope::workbench::IEditorService *editors,
-                              nextpilot::plotscope::data::IDatasetService *service,
+                              nextpilot::plotscope::dataengine::IDataEngineService *service,
                               nextpilot::plotscope::notification::INotificationService *notify,
                               nextpilot::plotscope::dialogs::IFileDialogService *fileDialogs,
                               nextpilot::plotscope::workbench::IContextMenuService *contextMenu, QWidget *parent);
 
 // headless/单测便捷重载：未注入右键服务（widget 正常展示，右键交互为 no-op）。
 inline QWidget *createDataSourceTree(nextpilot::plotscope::workbench::IEditorService *editors,
-                                     nextpilot::plotscope::data::IDatasetService *service,
+                                     nextpilot::plotscope::dataengine::IDataEngineService *service,
                                      nextpilot::plotscope::notification::INotificationService *notify,
                                      nextpilot::plotscope::dialogs::IFileDialogService *fileDialogs, QWidget *parent)
 {

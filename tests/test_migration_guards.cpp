@@ -8,7 +8,7 @@
 
 #include "doctest/doctest.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "DatasetTable.h"
 #include "platform/commands/common/commands.h"
 
@@ -16,12 +16,12 @@
 
 using namespace nextpilot::plotscope;
 
-TEST_CASE("migration guard: DatasetService 独占三张运行态表，全局注册树已退役")
+TEST_CASE("migration guard: DataEngineService 独占三张运行态表，全局注册树已退役")
 {
     // 旧机制：三张表构造即挂进程级 registryTree()，全局可查——模块通过树互相认识。
-    // 新契约：三张表是 DatasetService 的独占成员，只能经 IDatasetService 契约取用，
+    // 新契约：三张表是 DataEngineService 的独占成员，只能经 IDataEngineService 契约取用，
     // 不再有全局树入口。这里守"服务确实持有三张独立表、彼此不串味"。
-    data::DatasetService service;
+    data::DataEngineService service;
     const auto dsId = service.datasets().add(dataset::Dataset::create(QStringLiteral("g"), QStringLiteral("mem")));
     const int srcId = service.orchestrator().addSource(dataset::DataSourceInfo{});
     service.derived().registerSeries(data::DerivedSeries{});

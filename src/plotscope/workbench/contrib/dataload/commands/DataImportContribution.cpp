@@ -1,7 +1,7 @@
 #include "DataImportContribution.h"
 
 #include "DataDialogs.h"
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "Dataset.h"
 #include "ParserCatalog.h"
 #include "platform/actions/common/actions.h"
@@ -22,8 +22,8 @@
 namespace nextpilot::plotscope::contrib::data {
 
 using nextpilot::plotscope::contrib::Result;
-using nextpilot::plotscope::data::IDatasetService;
-using nextpilot::plotscope::data::serviceFrom;
+using nextpilot::plotscope::dataengine::IDataEngineService;
+using nextpilot::plotscope::dataengine::serviceFrom;
 namespace progress = nextpilot::plotscope::progress;
 
 namespace {
@@ -46,8 +46,8 @@ QString dataTableRef(int datasetId, const QString &table)
 // 载入主数据集并打开数据表格页。返回 dataset id（失败返回 kInvalidDataset）。
 // optionsJson：导入对话框收集的解析参数（JSON），经 IngestOptions.parserOptions 透传给
 // 每个解析器实例的 configure(ctx, json)；空 = 解析器内置默认（老调用不变）。
-int loadAndOpen(IDatasetService *service, nextpilot::plotscope::workbench::IEditorService *editors, const QString &path,
-                const QString &format, const QByteArray &optionsJson = {})
+int loadAndOpen(IDataEngineService *service, nextpilot::plotscope::workbench::IEditorService *editors,
+                const QString &path, const QString &format, const QByteArray &optionsJson = {})
 {
     if (!service || path.isEmpty())
         return nextpilot::plotscope::dataengine::kInvalidDataset;

@@ -1,7 +1,7 @@
 #pragma once
 
-// 数据领域取数口：对位 VSCode `registerSingleton(IDatasetService, ...)` +
-// `accessor.get(IDatasetService)`。它是 data 模块对工作台暴露的唯一入口，
+// 数据引擎取数口：对位 VSCode 的服务三件套——契约接口 + `registerSingleton(descriptor)` +
+// `accessor.get(kDataEngineServiceId)`。它是数据引擎对工作台暴露的唯一入口，
 // 内部持有的是运行时数据（打开的文档表 / 数据源实例 / 摄取编排 / 派生结果），
 // 这些是对位 VSCode model/service 的会话期数据，不是私有机制。
 //
@@ -25,7 +25,7 @@
 
 #include <limits>
 
-namespace nextpilot::plotscope::data {
+namespace nextpilot::plotscope::dataengine {
 
 // 一条派生序列：会话期运行时数据（配方元数据 + t/v 结果缓存）。
 // 普通结构体，不是 Service/Store/Registry，不继承 QObject，无独立 cpp。
@@ -91,10 +91,10 @@ private:
     QMap<QString, DerivedSeries> m_entries;
 };
 
-class IDatasetService
+class IDataEngineService
 {
 public:
-    virtual ~IDatasetService() = default;
+    virtual ~IDataEngineService() = default;
 
     virtual dataset::DatasetTable &datasets() = 0;
     virtual const dataset::DatasetTable &datasets() const = 0;
@@ -103,6 +103,7 @@ public:
     virtual DerivedSeriesTable &derived() = 0;
 };
 
-constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IDatasetService> kDatasetServiceId{"dataset.service"};
+constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IDataEngineService> kDataEngineServiceId{
+    "dataengine.service"};
 
-} // namespace nextpilot::plotscope::data
+} // namespace nextpilot::plotscope::dataengine

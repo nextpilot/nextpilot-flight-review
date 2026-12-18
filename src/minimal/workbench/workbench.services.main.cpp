@@ -3,7 +3,7 @@
 // 与 GUI 的 registerWorkbenchServices()（workbench.common.main.cpp，位于 ps_workbench_browser）不同：
 // 这里登记 CLI headless command 需要的**纯 Core service**，局部 ServiceCollection，
 // 不引入任何 GUI 符号（Statusbar/Theme/Workbench/ExtensionService）。
-// 与 GUI 一致地灌入全局 registerSingleton descriptor 表（kDatasetServiceId/kRecordersService 等），
+// 与 GUI 一致地灌入全局 registerSingleton descriptor 表（kDataEngineServiceId/kRecordersService 等），
 // 让命令 handler 经 accessor.get 统一取数；CLI 链本 TU 即可让 contribution 的 Starting
 // 阶段构造就位，注册 data.*/script.*/plot.* 业务 command。
 //
@@ -35,8 +35,8 @@ HeadlessServices initHeadlessServices(const QString &extensionsDir, const QStrin
     instantiation::ServiceCollection &collection = *result.collection;
 
     // 对位 Workbench::startup()：把所有 registerSingleton descriptor 灌进容器
-    // （含 kDatasetServiceId / kRecordersService 等自注册领域服务），保证 headless
-    // 与 GUI 装配一致——命令 handler 经 accessor.get(kDatasetServiceId) 统一取数。
+    // （含 kDataEngineServiceId / kRecordersService 等自注册领域服务），保证 headless
+    // 与 GUI 装配一致——命令 handler 经 accessor.get(kDataEngineServiceId) 统一取数。
     for (const auto &d : instantiation::getSingletonServiceDescriptors())
         d.insert(collection);
 

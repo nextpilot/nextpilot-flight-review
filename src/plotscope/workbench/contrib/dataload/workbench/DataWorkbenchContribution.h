@@ -1,10 +1,10 @@
 #pragma once
 
-// 数据工作台贡献：持有数据中枢（DatasetService），注册数据命令、Ribbon 页与状态栏。
+// 数据工作台贡献：持有数据中枢（DataEngineService），注册数据命令、Ribbon 页与状态栏。
 // 对位 VSCode 内置 workbench contribution：构造函数注入 ServicesAccessor，
 // 运行层注册拿到 IDisposable，dispose 精确撤销。不复活老 DataModule/Intent/IWorkspace。
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "base/common/lifecycle.h"
 #include "workbench/common/contributions.h"
 

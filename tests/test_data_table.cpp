@@ -15,7 +15,7 @@
 #include "doctest_compat.h"
 
 using namespace nextpilot::plotscope::dataengine;
-using nextpilot::plotscope::data::DataTableModel;
+using nextpilot::plotscope::dataengine::DataTableModel;
 
 TEST_CASE("test data table")
 {

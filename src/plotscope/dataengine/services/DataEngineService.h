@@ -3,22 +3,22 @@
 // 数据中枢：进程级持有 DatasetTable（保活容器，find 已下沉 Rust）与摄取编排
 // （IngestPipeline / IngestOrchestrator；source 运行时数据内联在编排器）与派生宿主。实时连接并入编排器
 // （live/file 同一"源+解析绑定+数据集"编排）；录制路归 ps_recording 模块
-// （DI 单例 rec::kRecordersService），本中枢只引用、不持有——dataload 只是引用。
+// （DI 单例 rec::kRecordersService），本中枢只引用、不持有。
 //
-// 装配形态：DatasetService 实现 IDatasetService 契约，由 DI 容器经
-// registerSingleton(kDatasetServiceId, ...) 持有生命周期；调用方统一经
-// ServicesAccessor::get(kDatasetServiceId) 取用，无进程级全局指针/双轨回退。
+// 装配形态：DataEngineService 实现 IDataEngineService 契约，由 DI 容器经
+// registerSingleton(kDataEngineServiceId, ...) 持有生命周期；调用方统一经
+// ServicesAccessor::get(kDataEngineServiceId) 取用，无进程级全局指针/双轨回退。
 
-#include "IDatasetService.h"
+#include "IDataEngineService.h"
 
-namespace nextpilot::plotscope::data {
+namespace nextpilot::plotscope::dataengine {
 
-class DatasetService final : public IDatasetService
+class DataEngineService final : public IDataEngineService
 {
 public:
     // recorders：录制旁路引用（ps_recording DI 单例），可空（独立测试/headless 无录制）。
-    explicit DatasetService(nextpilot::plotscope::rec::Recorders *recorders = nullptr);
-    ~DatasetService() override;
+    explicit DataEngineService(nextpilot::plotscope::rec::Recorders *recorders = nullptr);
+    ~DataEngineService() override;
 
     nextpilot::plotscope::dataengine::DatasetTable &datasets() override { return m_datasets; }
     const nextpilot::plotscope::dataengine::DatasetTable &datasets() const override { return m_datasets; }
@@ -39,9 +39,9 @@ private:
 
 // 命令 handler 取数口：纯 VSCode 契约——只从 ServicesAccessor 取容器服务，
 // 无进程级全局指针/双轨回退（那是对位 VSCode 时不该存在的私有机制）。
-inline IDatasetService *serviceFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
+inline IDataEngineService *serviceFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
 {
-    return accessor.get(kDatasetServiceId);
+    return accessor.get(kDataEngineServiceId);
 }
 
-} // namespace nextpilot::plotscope::data
+} // namespace nextpilot::plotscope::dataengine

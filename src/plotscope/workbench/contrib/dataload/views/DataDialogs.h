@@ -3,7 +3,7 @@
 // 数据源相关对话框（1:1 复刻老 ImportDialog / LiveConnectDialog / FilterEditorDialog
 // 的用户可见交互，改走 VSCode 命令面 + 当前架构可用底座）。
 //
-// 分层：纯 GUI 值对象，不持有 DatasetService/QWidget 长生命周期；结果以结构化 QVariantMap
+// 分层：纯 GUI 值对象，不持有 DataEngineService/QWidget 长生命周期；结果以结构化 QVariantMap
 // 返回，由调用方（DataExplorerContribution 的命令 handler）发命令，对话框本身不知道命令细节。
 // 这是最小 Studio 里可真建对话框的实证（老机制删除后可以重建）。
 

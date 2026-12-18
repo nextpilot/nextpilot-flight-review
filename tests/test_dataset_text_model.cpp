@@ -10,7 +10,7 @@
 
 #include "doctest/doctest.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "DatasetTextModel.h"
@@ -31,19 +31,19 @@ namespace {
 
 struct DataHub
 {
-    DataHub() : m_service(new data::DatasetService()) {}
+    DataHub() : m_service(new data::DataEngineService()) {}
     ~DataHub() { delete m_service; }
-    data::DatasetService *operator->() { return m_service; }
-    data::DatasetService *service() { return m_service; }
+    data::DataEngineService *operator->() { return m_service; }
+    data::DataEngineService *service() { return m_service; }
 
 private:
-    data::DatasetService *m_service = nullptr;
+    data::DataEngineService *m_service = nullptr;
 };
 
 // 组合被测契约：minimal resolver + dataset 领域 provider（与生产装配同一形状）。
 struct TextModelHub
 {
-    explicit TextModelHub(data::IDatasetService *service) : provider(service)
+    explicit TextModelHub(data::IDataEngineService *service) : provider(service)
     {
         for (const QString &scheme : dataset::datasetTextModelSchemes())
             resolver.registerTextModelContentProvider(scheme, &provider);
@@ -264,9 +264,9 @@ TEST_CASE("dataset text model: 内容来源归 core.dataset，表格编辑器不
     auto collection = std::make_shared<instantiation::ServiceCollection>();
     editor::TextModelResolverService resolver{nullptr, nullptr};
     editor::ITextModelService *textModels = &resolver;
-    data::IDatasetService *datasets = hub.service();
+    data::IDataEngineService *datasets = hub.service();
     collection->set(editor::kTextModelService, textModels);
-    collection->set(data::kDatasetServiceId, datasets);
+    collection->set(data::kDataEngineServiceId, datasets);
     instantiation::InstantiationService services(collection);
 
     const auto uri = dataset::makeDatasetResourceUri(QString::number(id), QStringLiteral("imu"), QStringLiteral("x"));

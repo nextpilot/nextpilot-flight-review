@@ -4,7 +4,7 @@
 
 #include "ChannelMime.h"
 #include "DataDialogs.h"
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "ParserCatalog.h"
@@ -160,7 +160,7 @@ void pushRecentFile(IStorageService &storage, const QString &path)
 
 // 从当前数据源注册表导出工作区源清单（对位老 WorkspaceDataConfig::sources）。
 // 只落"可重放"的源条目：origin / kind / parserIds / 派生配方指纹。
-QJsonArray snapshotWorkspaceSources(::nextpilot::plotscope::data::IDatasetService *service)
+QJsonArray snapshotWorkspaceSources(::nextpilot::plotscope::dataengine::IDataEngineService *service)
 {
     QJsonArray arr;
     if (!service)
@@ -223,7 +223,7 @@ using dataset::Table;
 int openDatasetTable(const instantiation::ServicesAccessor &accessor, int id, const QString &table,
                      workbench::IEditorService *editors)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service || !editors || !service->datasets().get(id))
         return -1;
     workbench::IResourceEditorInput ref;
@@ -243,7 +243,7 @@ int openDatasetTable(const instantiation::ServicesAccessor &accessor, int id, co
 // data.remove：移除数据源（连带其数据集），注册表发 sourceRemoved → 树自动刷新。
 QVariant executeRemoveSource(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const int id = args.value(QStringLiteral("id"), -1).toInt();
@@ -259,7 +259,7 @@ QVariant executeRemoveSource(const instantiation::ServicesAccessor &accessor, co
 // data.pause / data.resume：切换实时源的 Streaming/Paused 状态（setState 发 sourceChanged）。
 QVariant executePauseSource(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     return service->orchestrator().setSourceState(args.value(QStringLiteral("id"), -1).toInt(), SourceState::Paused);
@@ -267,7 +267,7 @@ QVariant executePauseSource(const instantiation::ServicesAccessor &accessor, con
 
 QVariant executeResumeSource(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     return service->orchestrator().setSourceState(args.value(QStringLiteral("id"), -1).toInt(), SourceState::Streaming);
@@ -276,7 +276,7 @@ QVariant executeResumeSource(const instantiation::ServicesAccessor &accessor, co
 // data.source.rename：改显示名（update 发 sourceChanged）。
 QVariant executeRenameSource(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const int id = args.value(QStringLiteral("id"), -1).toInt();
@@ -294,7 +294,7 @@ QVariant executeRenameSource(const instantiation::ServicesAccessor &accessor, co
 // data.source.info：返回数据源详情，供"数据源信息…"对话框展示。
 QVariant executeSourceInfo(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap();
     const DataSourceInfo *info = service->orchestrator().sourceInfo(args.value(QStringLiteral("id"), -1).toInt());
@@ -319,7 +319,7 @@ QVariant executeSourceInfo(const instantiation::ServicesAccessor &accessor, cons
 // 偏移是宿主态唯一真值，经 plot.offset.set 推给画布重推 x（不在 Dataset 里存双份）。
 QVariant executeTimeAlign(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     const auto failAlign = [](const QString &why) {
         return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), why}};
     };
@@ -433,7 +433,7 @@ QVariant executeTimeAlign(const instantiation::ServicesAccessor &accessor, const
 // 逐表一个文件，数值列走 readColumnRows，文本列走 readTextRows，附 time 列。
 QVariant executeExportCsv(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const int dsId = args.value(QStringLiteral("id"), -1).toInt();
@@ -495,7 +495,7 @@ QVariant executeExportCsv(const instantiation::ServicesAccessor &accessor, const
 // format=xlsx → 每表一个 sheet；format=csv → 每表一个文件落到目录。
 QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     const auto failExport = [](const QString &why) {
         return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), why}};
     };
@@ -510,7 +510,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
     if (path.isEmpty())
         return failExport(QStringLiteral("导出路径为空"));
 
-    QVector<::nextpilot::plotscope::data::XlsxSheet> sheets;
+    QVector<::nextpilot::plotscope::dataengine::XlsxSheet> sheets;
     QSet<QString> usedNames;
     qlonglong totalRows = 0;
     for (const QVariant &idVar : dsIds)
@@ -531,7 +531,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
                 unique = QStringLiteral("%1_%2").arg(sheetName).arg(dup++);
             usedNames.insert(unique);
 
-            ::nextpilot::plotscope::data::XlsxSheet sheet;
+            ::nextpilot::plotscope::dataengine::XlsxSheet sheet;
             sheet.name = unique;
             QStringList header;
             header << QStringLiteral("time");
@@ -573,7 +573,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
     bool ok = false;
     if (format == QLatin1String("xlsx"))
     {
-        ok = ::nextpilot::plotscope::data::writeXlsx(path, sheets, &err);
+        ok = ::nextpilot::plotscope::dataengine::writeXlsx(path, sheets, &err);
     }
     else
     {
@@ -622,7 +622,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
 // data.clearCache：重置解析缓存命中统计（老面板"清除全部解析缓存"）。
 QVariant executeClearCache(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (service)
         service->orchestrator().resetCacheCounters();
     return true;
@@ -631,7 +631,7 @@ QVariant executeClearCache(const instantiation::ServicesAccessor &accessor, cons
 // data.cache.stats：返回解析缓存命中/未命中/写出统计。
 QVariant executeCacheStats(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{};
     const auto &c = service->orchestrator().cacheCounters();
@@ -646,7 +646,7 @@ QVariant executeCacheStats(const instantiation::ServicesAccessor &accessor, cons
 // 老机制先移除旧源再重载；这里保持旧源直到新源成功，避免失败时数据全丢。
 QVariant executeReloadSource(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const int id = args.value(QStringLiteral("id"), -1).toInt();
@@ -685,7 +685,7 @@ QVariant executeRecentFiles(const instantiation::ServicesAccessor &accessor, con
 // data.removeAll：清空全部数据源（clear 发 sourceRemoved）。
 QVariant executeRemoveAllSources(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     service->orchestrator().clearSources();
@@ -696,7 +696,7 @@ QVariant executeRemoveAllSources(const instantiation::ServicesAccessor &accessor
 // 派生 / 过滤 / 状态视图：1:1 复刻老 DataManagerPanel 的分析能力。
 // 内核全部在 dataload 包内（Dataset::readTimeRows/readColumnRows/applyFilter、
 // DerivedSeriesTable），只把老 intent 入口换成 VSCode 命令面。派生结果不写回
-// 原始 dataset，登记到 DatasetService 的会话期派生表，画布/数据树经派生名穿透读取。
+// 原始 dataset，登记到 DataEngineService 的会话期派生表，画布/数据树经派生名穿透读取。
 // ---------------------------------------------------------------------------
 
 // 从 dataset 读一条通道的 (t, v)，两者行数对齐，返回实际点数。
@@ -721,7 +721,7 @@ QString applyDerive(const instantiation::ServicesAccessor &accessor, int dsId, c
                     const QString &column, const QString &filterId, const QJsonObject &params, const QString &nameHint,
                     QString *err)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
     {
         if (err)
@@ -748,7 +748,7 @@ QString applyDerive(const instantiation::ServicesAccessor &accessor, int dsId, c
         return QString();
     }
     // 只登记配方（无结果缓存）；结果/缓存全在 Rust 派生区。
-    ::nextpilot::plotscope::data::DerivedSeries entry;
+    ::nextpilot::plotscope::dataengine::DerivedSeries entry;
     entry.name = fullName;
     entry.datasetId = dsId;
     entry.table = table;
@@ -780,7 +780,7 @@ QVariant executeDerive(const instantiation::ServicesAccessor &accessor, const QV
             notify->warn(err, QStringLiteral("data.derive"));
         return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), err}};
     }
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     const int count = service && service->derived().get(result) ? service->derived().get(result)->v.size() : 0;
     QVariantMap out;
     out.insert(QStringLiteral("ok"), true);
@@ -819,7 +819,7 @@ QVariant executeState(const instantiation::ServicesAccessor &accessor, const QVa
     const int dsId = args.value(QStringLiteral("dataset"), -1).toInt();
     const QString table = args.value(QStringLiteral("table")).toString();
     const QString column = args.value(QStringLiteral("column")).toString();
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -841,7 +841,7 @@ QVariant executeState(const instantiation::ServicesAccessor &accessor, const QVa
         }
     }
     const QString name = QStringLiteral("%1.%2[state]").arg(table, column);
-    ::nextpilot::plotscope::data::DerivedSeries entry;
+    ::nextpilot::plotscope::dataengine::DerivedSeries entry;
     entry.name = name;
     entry.datasetId = dsId;
     entry.table = table;
@@ -857,7 +857,7 @@ QVariant executeState(const instantiation::ServicesAccessor &accessor, const QVa
 // data.derive.list：枚举派生序列（老面板派生通道清单 / 删除派生的数据源）。
 QVariant executeDeriveList(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantList{};
     const int dsId = args.value(QStringLiteral("dataset"), -1).toInt();
@@ -879,7 +879,7 @@ QVariant executeDeriveList(const instantiation::ServicesAccessor &accessor, cons
 // data.derive.remove：删除一条派生序列（老面板「删除派生通道」）。
 QVariant executeDeriveRemove(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const QString name = args.value(QStringLiteral("name")).toString();
@@ -896,7 +896,7 @@ QVariant executeDeriveRemove(const instantiation::ServicesAccessor &accessor, co
 // 或 host/port/format/parser。无端点参数时弹重建的 LiveConnectDialog 收集。
 QVariant executeLiveConnect(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -975,14 +975,14 @@ QVariant executeLiveConnect(const instantiation::ServicesAccessor &accessor, con
 // data.live.stats：实时连接快照（老面板 updateLiveStatus）。
 QVariant executeLiveStats(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     return service ? service->orchestrator().stats() : QVariantList{};
 }
 
 // data.live.pause：暂停/恢复接收。args: sourceId/paused。
 QVariant executeLivePause(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     return service->orchestrator().pause(args.value(QStringLiteral("sourceId"), -1).toInt(),
@@ -992,7 +992,7 @@ QVariant executeLivePause(const instantiation::ServicesAccessor &accessor, const
 // data.live.disconnect：断开连接。args: sourceId。
 QVariant executeLiveDisconnect(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     return service->orchestrator().disconnect(args.value(QStringLiteral("sourceId"), -1).toInt());
@@ -1010,7 +1010,7 @@ QVariant executeRecordStart(const instantiation::ServicesAccessor &accessor, con
 {
     auto *recorders = accessor.get(rec::kRecordersService);
     using namespace nextpilot::plotscope::rec;
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1088,7 +1088,7 @@ QVariant executeRecordStart(const instantiation::ServicesAccessor &accessor, con
 QVariant executeRecordWrite(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *recorders = accessor.get(rec::kRecordersService);
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const int id = args.value(QStringLiteral("id"), -1).toInt();
@@ -1110,7 +1110,7 @@ QVariant executeRecordWrite(const instantiation::ServicesAccessor &accessor, con
 QVariant executeRecordStop(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *recorders = accessor.get(rec::kRecordersService);
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     if (!args.contains(QStringLiteral("id")))
@@ -1124,7 +1124,7 @@ QVariant executeRecordStop(const instantiation::ServicesAccessor &accessor, cons
 // data.record.list：录制路快照（老面板 updateLiveStatus 的录制段显示源）。
 QVariant executeRecordList(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     return service ? accessor.get(rec::kRecordersService)->list() : QVariantList{};
 }
 
@@ -1146,7 +1146,7 @@ QVariant executeActivateChannel(const instantiation::ServicesAccessor &accessor,
 // Text 列取值走 Dataset::readTextRows，不写回、不 pollution 原始 dataset。
 QVariant executeParams(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1198,7 +1198,7 @@ QVariant executeParams(const instantiation::ServicesAccessor &accessor, const QV
 // data.source.list：源清单（含 live 连接 hz/kb_s）。对位老 sourceList()。
 QVariant executeSourceList(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantList{};
     const auto liveStats = service->orchestrator().stats();
@@ -1257,7 +1257,7 @@ QVariant executeConfig(const instantiation::ServicesAccessor &accessor, const QV
             return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("value 越界")}};
     }
     QVariantList rows;
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (service)
     {
         for (int id : service->orchestrator().sourceIds())
@@ -1296,7 +1296,7 @@ QVariant executeRateSet(const instantiation::ServicesAccessor &, const QVariantM
 // SISO 配方用 paramsJson 重放；无配方（state/手工）的按原列与 filterId 重放。
 QVariant executeDeriveRefresh(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1329,7 +1329,7 @@ QVariant executeDeriveRefresh(const instantiation::ServicesAccessor &accessor, c
             ++failed;
             continue;
         }
-        ::nextpilot::plotscope::data::DerivedSeries updated = e;
+        ::nextpilot::plotscope::dataengine::DerivedSeries updated = e;
         updated.t = outT;
         updated.v = outV;
         service->derived().registerSeries(updated); // 同名覆盖 = 刷新缓存
@@ -1364,7 +1364,7 @@ struct ChannelTransformSpec
             o.value(QStringLiteral("column")).toString(), o.value(QStringLiteral("transform")).toObject()};
     }
 };
-QString resolveOrigin(const QVariantMap &args, ::nextpilot::plotscope::data::IDatasetService *service)
+QString resolveOrigin(const QVariantMap &args, ::nextpilot::plotscope::dataengine::IDataEngineService *service)
 {
     QString origin = args.value(QStringLiteral("origin")).toString();
     if (!origin.isEmpty())
@@ -1399,7 +1399,7 @@ void saveTransforms(IStorageService &storage, const QVariantList &list)
 
 QVariant executeTransformSet(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1456,7 +1456,7 @@ QVariant executeTransformSet(const instantiation::ServicesAccessor &accessor, co
 
 QVariant executeTransformClear(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1506,7 +1506,7 @@ QVariant executeWorkspaceList(const instantiation::ServicesAccessor &accessor, c
 
 QVariant executeWorkspaceSave(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     const QJsonArray arr = snapshotWorkspaceSources(service);
     auto &storage = workspaceStorage(accessor);
     storage.store(QString::fromLatin1(kWorkspaceSourcesKey), QJsonObject{{QStringLiteral("items"), arr}},
@@ -1608,7 +1608,7 @@ QVariant executeDisconnect(const instantiation::ServicesAccessor &accessor, cons
 QVariant executeReconnect(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     const int sourceId = args.value(QStringLiteral("sourceId"), args.value(QStringLiteral("id"), -1)).toInt();
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return false;
     const auto *conn = service->orchestrator().connection(sourceId);
@@ -1632,7 +1632,7 @@ QVariant executeReconnect(const instantiation::ServicesAccessor &accessor, const
 // 交互：interactive=true 时弹对话框；否则只返回 schema（测试/脚本可用）。
 QVariant executeSourceProperties(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1722,7 +1722,7 @@ QVariant executeSourceProperties(const instantiation::ServicesAccessor &accessor
 // 有界读通道 → dataset 级 transform 配方（非破坏视图）→ t/v 数组。
 QVariant executeSeries(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1910,7 +1910,7 @@ QVariant executeExport(const instantiation::ServicesAccessor &accessor, const QV
 // 失败时走下方降级路径。
 QVariant executeMarker(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1980,7 +1980,7 @@ registerDataExplorerCommands(const nextpilot::plotscope::instantiation::Services
            [editors](const instantiation::ServicesAccessor &accessor, const QVariantMap &args) -> QVariant {
                const int id = args.value(QStringLiteral("id")).toInt();
                const QString table = args.value(QStringLiteral("table")).toString();
-               auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+               auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
                if (!service || !service->datasets().get(id))
                    return QVariant(false);
                const QString useTable = table.isEmpty() ? service->datasets().get(id)->tableNames().value(0) : table;

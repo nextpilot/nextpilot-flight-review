@@ -2,7 +2,7 @@
 #include "DataExplorerShared.h"
 #include "DataExplorerTree.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "commands/DatasetCommands.h"
 
 #include "platform/instantiation/common/instantiation.h"
@@ -44,7 +44,7 @@ DataExplorerContribution::DataExplorerContribution(const ServicesAccessor &acces
     // 值捕获 m_editors / service：视图 widget 生命周期可能长于本贡献，lambda 不捕获 this。
     // service 经契约解析后传入 widget，widget 不读进程级全局函数。
     auto *editors = m_editors;
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     auto *notify = notifierFrom(accessor);
     auto *fileDialogs = fileDialogsFrom(accessor);
     auto *contextMenu = accessor.get(workbench::Extensions::ContextMenuService);

@@ -18,7 +18,7 @@ namespace commands {
 class ICommandService;
 }
 namespace data {
-class IDatasetService;
+class IDataEngineService;
 }
 namespace dialogs {
 class IFileDialogService;

@@ -653,7 +653,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
         ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload)
     target_compile_definitions(ps_test_dataset_contribution PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
     target_link_libraries(ps_test_dataset_contribution PRIVATE
-        ps_contrib_dataload ps_data_tablemodel ps_dataset ps_parsers_builtin ps_minimal
+        ps_contrib_dataload ps_dataengine_service ps_data_tablemodel ps_dataset ps_parsers_builtin ps_minimal
         ps_commands ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_dataset_contribution PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_dataset_contribution TEST_PREFIX "dataset."
@@ -667,7 +667,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     # ulog/ulg 用例需要 ULog 解析器在表里：仅测试目标链入工具箱解析器，
     # 产品目标的解析器链接面不在本单元范围内。
     target_link_libraries(ps_test_data_file_viewer PRIVATE
-        ps_contrib_dataload ps_data_tablemodel ps_dataset ps_parsers_builtin ps_toolbox_autopilot ps_context ps_minimal
+        ps_contrib_dataload ps_dataengine_service ps_data_tablemodel ps_dataset ps_parsers_builtin ps_toolbox_autopilot ps_context ps_minimal
         ps_commands ps_test_main Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_data_file_viewer PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_data_file_viewer TEST_PREFIX "data_file_viewer."
@@ -685,7 +685,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
     add_executable(ps_test_plot_editor test_plot_editor.cpp)
     target_include_directories(ps_test_plot_editor PRIVATE ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/plotting)
     target_link_libraries(ps_test_plot_editor PRIVATE ps_test_main
-        ps_contrib_plot ps_contrib_dataload fastplot ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
+        ps_contrib_plot ps_contrib_dataload ps_dataengine_service fastplot ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_actions ps_contributions ps_views
         ps_minimal Qt6::Widgets Qt6::Gui Qt6::Core)
     set_target_properties(ps_test_plot_editor PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_plot_editor TEST_PREFIX "plot_editor." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -723,7 +723,7 @@ add_executable(ps_test_file_explorer test_file_explorer.cpp)
         ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload
         ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(ps_test_dataset_text_model PRIVATE
-        ps_contrib_dataload ps_minimal ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_test_main Qt6::Core)
+        ps_contrib_dataload ps_dataengine_service ps_minimal ps_workbench_browser ps_workbench_contrib ps_editor_scintilla ps_workbench_theme ps_base_browser ps_test_main Qt6::Core)
     set_target_properties(ps_test_dataset_text_model PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_dataset_text_model TEST_PREFIX "dataset_text_model.")
 
@@ -855,7 +855,7 @@ add_executable(ps_test_script_rule_commands test_script_rule_commands.cpp)
         ${CMAKE_SOURCE_DIR}/src/plotscope/workbench/contrib/dataload)
     target_compile_definitions(ps_test_script_rule_commands PRIVATE PS_TEST_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixture")
 target_link_libraries(ps_test_script_rule_commands PRIVATE ps_test_main
-    ps_contrib_scripting ps_contrib_dataload ps_parsers_builtin ps_headless_services ps_context ps_uischema ps_foundation ps_minimal Qt6::Core)
+    ps_contrib_scripting ps_contrib_dataload ps_dataengine_service ps_parsers_builtin ps_headless_services ps_context ps_uischema ps_foundation ps_minimal Qt6::Core)
 set_target_properties(ps_test_script_rule_commands PROPERTIES AUTOMOC ON)
 ps_doctest_discover_tests(ps_test_script_rule_commands TEST_PREFIX "ps_script_rule_commands.")
 
@@ -875,7 +875,7 @@ if(NOT PS_WORKBENCH_ONLY) # 业务测试：工作台模式下不建（ps_test_da
 add_executable(ps_test_dataset_tables test_dataset_tables.cpp)
 target_include_directories(ps_test_dataset_tables PRIVATE ${CMAKE_SOURCE_DIR}/src/product/core)
 target_link_libraries(ps_test_dataset_tables PRIVATE ps_test_main
-    ps_contrib_dataload ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_report
+    ps_contrib_dataload ps_dataengine_service ps_contrib_plot ps_contrib_scripting ps_contrib_protocol ps_contrib_report
     ps_builtin_formats ps_toolbox_autopilot ps_toolbox_automotive ps_parser_mdf ps_parser_rosbag2 ps_parser_blf ps_parser_apbin ps_toolbox_robotics ps_toolbox_gnss
     # 测试已改造为"不依赖 App/AppContext"，但链接面残留 ps_app/ps_host/ps_recording
     # 不链三个已删除的旧架构库；

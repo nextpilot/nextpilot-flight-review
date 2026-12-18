@@ -1,7 +1,7 @@
 // 绘图页 customEditor 契约：声明/注册/资源匹配/四语义/撤销/工作台运行。
 #include "PlotEditorProvider.h"
 #include "PlotEditorWidget.h"
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "DatasetTextModelProvider.h"
@@ -672,7 +672,7 @@ TEST_CASE("test plot editor")
     // dataset → ITextModelService → 绘图页的真实通道绑定（不再只靠注入假 provider）。
     {
         using namespace nextpilot::plotscope;
-        auto *datasetService = new data::DatasetService();
+        auto *datasetService = new data::DataEngineService();
         auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
         ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
         ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"),
@@ -715,7 +715,7 @@ TEST_CASE("test plot editor")
     // setInitialDocument 装载未落盘文档（untitled:），多通道各成一条曲线。
     {
         using namespace nextpilot::plotscope;
-        auto *datasetService = new data::DatasetService();
+        auto *datasetService = new data::DataEngineService();
         auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
         ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
         ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"),
@@ -768,7 +768,7 @@ TEST_CASE("test plot editor")
     // file:/ 外部资源晚到：借条先挂起（回落 demo），ulg 摄取完成后自动重渲染成真实通道。
     {
         using namespace nextpilot::plotscope;
-        auto *lateService = new data::DatasetService();
+        auto *lateService = new data::DataEngineService();
 
         dataset::DatasetTextModelContentProvider textProvider(lateService);
         editor::TextModelResolverService modelService(nullptr, nullptr);
@@ -816,7 +816,7 @@ TEST_CASE("test plot editor")
     // → ITextSnapshot 回读 → widget 错误横幅。证明两个新增契约都有真实生产消费端。
     {
         using namespace nextpilot::plotscope;
-        auto *emptyService = new data::DatasetService();
+        auto *emptyService = new data::DataEngineService();
 
         dataset::DatasetTextModelContentProvider textProvider(emptyService);
         editor::TextModelResolverService modelService(nullptr, nullptr);

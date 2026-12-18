@@ -20,7 +20,7 @@
 - **领域格式的扩展包**（`autopilot` 的 ULog/apbin、`automotive` 的 blf/mdf、`robotics` 的
   rosbag2、`gnss` 的 NMEA）：这些是**内置扩展**，住 `toolbox/`，与 `workbench` 平级，
   以扩展面（注册面/激活）接入，不进数据引擎。
-- **数据服务契约与实现**（`IDatasetService` 一类）：契约属 `dataengine/common/services`，
+- **数据服务契约与实现**（`IDataEngineService` 一类）：契约属 `dataengine/common/services`，
   实现属 `dataengine/services`；进程与磁盘机制属 `platform`。
 
 ## 与 dataengine/common 的分工

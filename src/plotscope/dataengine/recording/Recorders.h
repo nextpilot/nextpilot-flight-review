@@ -12,7 +12,7 @@
 //   backend = file（落盘）/ udp（组播投递）
 // 多路互不干扰——同一数据源可同时 raw→file、mcap→udp。
 //
-// 生命周期归 DatasetService（进程级），装卸 contribution 不影响进行中的录制。
+// 生命周期归 DataEngineService（进程级），装卸 contribution 不影响进行中的录制。
 
 #include "Recorder.h"
 #include "platform/instantiation/common/instantiation.h"
@@ -67,7 +67,7 @@ public:
     // 停止并关闭一路录制。
     bool stop(int id, QString *err = nullptr);
 
-    // 停止全部（DatasetService 析构/测试清理用）。
+    // 停止全部（DataEngineService 析构/测试清理用）。
     void stopAll();
 
     // data.record.list：所有录制路快照（老面板 updateLiveStatus 的录制段）。

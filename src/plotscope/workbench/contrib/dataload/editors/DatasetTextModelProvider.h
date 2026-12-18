@@ -24,7 +24,7 @@
 
 namespace nextpilot::plotscope {
 namespace data {
-class IDatasetService; // 前向声明：避免头文件引入 data 实现头
+class IDataEngineService; // 前向声明：避免头文件引入 data 实现头
 }
 } // namespace nextpilot::plotscope
 
@@ -33,10 +33,10 @@ namespace nextpilot::plotscope::dataengine {
 class DatasetTextModelContentProvider final : public editor::ITextModelContentProvider
 {
 public:
-    using DatasetService = nextpilot::plotscope::data::IDatasetService;
-    // 服务经构造注入（装配期 accessor.get(data::kDatasetServiceId)），测试显式传入；
+    using DataEngineService = nextpilot::plotscope::dataengine::IDataEngineService;
+    // 服务经构造注入（装配期 accessor.get(data::kDataEngineServiceId)），测试显式传入；
     // 不再回退进程级全局访问器（契约外旁路已退役）。
-    explicit DatasetTextModelContentProvider(DatasetService *service);
+    explicit DatasetTextModelContentProvider(DataEngineService *service);
     ~DatasetTextModelContentProvider() override;
 
     std::shared_ptr<base::Deferred<editor::ITextModel>> provideTextContent(const foundation::URI &resource) override;
@@ -53,7 +53,7 @@ private:
     void ensureWatchingDatasets();
     void resolvePending(dataset::DatasetId id);
 
-    DatasetService *m_service = nullptr;
+    DataEngineService *m_service = nullptr;
     QHash<QString, QVector<PendingRequest>> m_pending;
     // 数据集到达信号的 QObject 上下文（本类非 QObject，避免 AUTOMOC）。
     std::unique_ptr<QObject> m_signalContext;

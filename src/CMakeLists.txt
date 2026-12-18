@@ -336,6 +336,8 @@ if(NOT PS_WORKBENCH_ONLY)
   add_subdirectory(plotscope/workbench/contrib/plotting)
   # recording：录制（sink）独立模块，格式 × 后端正交组合。
   add_subdirectory(plotscope/dataengine/recording)
+  # 数据引擎取数口实现：自注册 TU，须在摄取与录制之后接线。
+  add_subdirectory(plotscope/dataengine/services)
   # dataset：数据工作台贡献（地基库 ps_dataset / ps_context / ps_parser 已在上方全量段编入）。
   add_subdirectory(plotscope/workbench/contrib/dataload)
   # MCP stdio 桥 + AI 工具门面贡献，只在 plotscope 入口的 --mcp 路径启用。
@@ -363,7 +365,7 @@ if(TARGET ps_contrib_scripting)
     set_target_properties(plotscope PROPERTIES WIN32_EXECUTABLE TRUE)
     # ps_parsers_builtin 是 OBJECT 库：内置解析器的 PS_REGISTER_PARSER 自注册 TU
     # 必须显式链进最终二进制（OBJECT 库经另一 OBJECT 库传递不会自动进 exe）。
-    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_editor_scintilla ps_workbench_contrib ps_contrib_dataload ps_contrib_mcp ps_parsers_builtin ps_headless_services ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)
+    target_link_libraries(plotscope PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_editor_scintilla ps_workbench_contrib ps_contrib_dataload ps_dataengine_service ps_contrib_mcp ps_parsers_builtin ps_headless_services ps_minimal ps_workbench_browser ps_workbench_theme ps_base_browser ps_cli_core)
     set_target_properties(plotscope PROPERTIES AUTOMOC ON)
     # 与 plotscope-minimal 同一套 Windows 部署：产品目标也要把 Qt/runtime 放到 exe 旁，
     # 否则 ctest 起产品目标会 0xc0000135（DLL not found）。
@@ -380,7 +382,7 @@ if(TARGET ps_contrib_scripting)
     ps_add_cli_target(plotscope-cli plotscope-cli)
     # contrib OBJECT 库的编辑器实现依赖 Widgets 符号，故补链 Qt6::Widgets/Gui；
     # 入口仍是 QCoreApplication，不建窗口——链接面带 Widgets ≠ 运行时起 GUI。
-    target_link_libraries(plotscope-cli PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_contrib_dataload ps_parsers_builtin ps_headless_services Qt6::Widgets Qt6::Gui)
+    target_link_libraries(plotscope-cli PRIVATE ps_contrib_scripting ps_contrib_protocol ps_contrib_plot ps_contrib_dataload ps_dataengine_service ps_parsers_builtin ps_headless_services Qt6::Widgets Qt6::Gui)
     add_test(NAME plotscope-cli_contributions COMMAND plotscope-cli --contributions)
     add_test(NAME plotscope-cli_version COMMAND plotscope-cli --version)
     add_test(NAME plotscope-cli_help COMMAND plotscope-cli --help)

@@ -1,6 +1,6 @@
 #include "DatasetTextModelContribution.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "DatasetTextModelProvider.h"
 #include "editor/common/services/resolverService.h"
 #include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
@@ -16,10 +16,10 @@ DatasetTextModelContribution::DatasetTextModelContribution(
 {
     using namespace nextpilot::plotscope;
     auto *resolver = accessor.get(editor::kTextModelService);
-    auto *datasetService = accessor.get(nextpilot::plotscope::data::kDatasetServiceId);
+    auto *datasetService = accessor.get(nextpilot::plotscope::dataengine::kDataEngineServiceId);
     if (!resolver || !datasetService)
     {
-        qWarning() << "[DatasetTextModelContribution] ITextModelService 或 IDatasetService 缺失，跳过注册";
+        qWarning() << "[DatasetTextModelContribution] ITextModelService 或 IDataEngineService 缺失，跳过注册";
         return;
     }
 

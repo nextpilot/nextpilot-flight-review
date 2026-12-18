@@ -10,3 +10,5 @@ add_subdirectory(model)
 # 自定义协议解码内核（字节→顺序段，纯逻辑）：数据侧知识，故属 dataengine。
 # 协议目录/编辑器仍是工作台贡献，住 workbench/contrib/protocol。
 add_subdirectory(protocol)
+# 对工作台暴露的取数契约（只带头；实现住 dataengine/services）。
+add_subdirectory(services)

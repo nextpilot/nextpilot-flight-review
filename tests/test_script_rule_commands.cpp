@@ -10,9 +10,9 @@
 #include "LuaScriptLibrary.h"
 #include "Transform.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "DataExplorerContribution.h"
-#include "IDatasetService.h"
+#include "IDataEngineService.h"
 
 #include "platform/commands/common/commands.h"
 #include "platform/instantiation/common/instantiation.h"
@@ -234,8 +234,8 @@ TEST_CASE("script rule: data.series 命中变换配方经命令总线应用（da
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    data::DatasetService service;
-    collection->set(data::kDatasetServiceId, static_cast<data::IDatasetService *>(&service));
+    data::DataEngineService service;
+    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
 
     // 真实 CSV 经摄取链落库：dataset→source 映射由生产路径建立（data.series 的
     // transform 配方按 origin+table+column 定位，独立 addSource 不建映射）。

@@ -1,6 +1,6 @@
 #include "DataWorkbenchContribution.h"
 
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "recording/Recorders.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
@@ -47,7 +47,7 @@ struct RecordersServiceRegistrar
             rec::kRecordersService,
             instantiation::SyncDescriptor<rec::Recorders>([](const instantiation::ServicesAccessor &) {
                 // 不用裸 new，满足 clang-tidy 23 的 bugprone-unhandled-exception-at-new；
-                // 与 DatasetService.cpp 的注册工厂同一范式（容器借出、不 delete）。
+                // 与 DataEngineService.cpp 的注册工厂同一范式（容器借出、不 delete）。
                 return std::make_unique<rec::Recorders>().release();
             }));
     }
@@ -64,7 +64,7 @@ void flashStatus(const instantiation::ServicesAccessor &accessor, const QString 
 
 QVariant executeDatasetAdd(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariant(false);
     const QString name = args.value(QStringLiteral("name")).toString();
@@ -77,7 +77,7 @@ QVariant executeDatasetAdd(const instantiation::ServicesAccessor &accessor, cons
 
 QVariant executeDatasetClear(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariant(false);
     service->datasets().clear();
@@ -87,7 +87,7 @@ QVariant executeDatasetClear(const instantiation::ServicesAccessor &accessor, co
 
 QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QStringList();
     QStringList lines;
@@ -102,7 +102,7 @@ QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, con
 
 QVariant executeDatasetPlot(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
     if (!service)
         return QVariant(false);
 
@@ -181,7 +181,7 @@ DataWorkbenchContribution::DataWorkbenchContribution(const instantiation::Servic
     m_statusbar = accessor.get(workbench::Extensions::StatusbarService);
 
     // 数据中枢由 DI 容器持有（registerSingleton SyncDescriptor），命令经
-    // serviceFrom(accessor)=accessor.get(kDatasetServiceId) 取用，无进程级全局指针。
+    // serviceFrom(accessor)=accessor.get(kDataEngineServiceId) 取用，无进程级全局指针。
     m_registered = true;
 
     // 注册失败时构造抛异常，析构不会执行；回滚注册避免残留。
@@ -292,7 +292,7 @@ void DataWorkbenchContribution::registerStatusbar()
     using namespace nextpilot::plotscope;
     if (!m_statusbar)
         return;
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(m_accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(m_accessor);
     if (!service)
         return;
 
@@ -314,7 +314,7 @@ void DataWorkbenchContribution::registerStatusbar()
 
 void DataWorkbenchContribution::updateDatasetCount()
 {
-    auto *service = ::nextpilot::plotscope::data::serviceFrom(m_accessor);
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(m_accessor);
     if (!m_datasetCountEntry || !service)
         return;
     workbench::IStatusbarEntry entry;

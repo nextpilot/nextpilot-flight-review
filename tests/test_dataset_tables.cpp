@@ -1,7 +1,7 @@
 // 业务表领域能力验收（注册树与通用容器机制退役后口径，不依赖产品入口 App/AppContext）：
-//   - 数据集表是纯 QObject + 自有 Qt 容器，由 DatasetService 独占持有；
+//   - 数据集表是纯 QObject + 自有 Qt 容器，由 DataEngineService 独占持有；
 //   - 旧机制曾让它们继承 RegistryNode 挂到进程级 registryTree()（构造即上树、
-//     全局可查）——已退役，模块之间改由 IDatasetService 契约显式传递，不再互相认识；
+//     全局可查）——已退役，模块之间改由 IDataEngineService 契约显式传递，不再互相认识；
 //   - source 运行时状态已内联进 IngestOrchestrator，不再有独立容器类；
 //   - 领域能力不变：CRUD / 稳定 id / 强类型 get() / 带 key 的增删信号。
 

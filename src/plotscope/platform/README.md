@@ -34,7 +34,7 @@
 
 - **解析器 SPI**（`PS_REGISTER_PARSER` / `ParserProviders` / `IByteSource`）：出入参是"字节 → 解码帧 → 数据集批"，认识数据集，属 `dataengine/common/parser`（对位 VSCode `editor/common/languages.ts`，provider 接口随引擎）。
 - **`.psproto` 协议目录**：要 storage + 文件监听 + 通知，且要被协议页签与 toolbox 共用，属工作台级服务 `workbench/services/protocol`。
-- **数据集的模型与服务契约**：`IDatasetService` / `IDatasetResolverService` / schema 属 `dataengine/common/services`，属引擎，不上提。
+- **数据集的模型与服务契约**：`IDataEngineService` / `IDatasetResolverService` / schema 属 `dataengine/common/services`，属引擎，不上提。
 
 platform 只提供它们脚下的机制：读字节、监听目录、给线程。
 

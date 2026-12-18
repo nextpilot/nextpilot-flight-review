@@ -7,7 +7,7 @@
 
 #include "ChannelMime.h"
 #include "DataDialogs.h"
-#include "DatasetService.h"
+#include "DataEngineService.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "ParserCatalog.h"
@@ -306,11 +306,12 @@ protected:
 };
 
 // 数据集树 widget：数据源为顶层（每行一个源），展开直接是表/列；dataset 层 UI 透明化。
-// 对位老 DataManagerPanel 的完整能力，数据来源为构造注入的 IDatasetService（不依赖老 AppContext）。
+// 对位老 DataManagerPanel 的完整能力，数据来源为构造注入的 IDataEngineService（不依赖老 AppContext）。
 class DataSourceTreeWidget : public QWidget
 {
 public:
-    DataSourceTreeWidget(workbench::IEditorService *editors, ::nextpilot::plotscope::data::IDatasetService *service,
+    DataSourceTreeWidget(workbench::IEditorService *editors,
+                         ::nextpilot::plotscope::dataengine::IDataEngineService *service,
                          notification::INotificationService *notify, dialogs::IFileDialogService *fileDialogs,
                          workbench::IContextMenuService *contextMenu, QWidget *parent)
         : QWidget(parent), m_editors(editors), m_service(service), m_notify(notify), m_fileDialogs(fileDialogs),
@@ -1375,7 +1376,7 @@ private:
     }
 
     workbench::IEditorService *m_editors = nullptr;
-    ::nextpilot::plotscope::data::IDatasetService *m_service = nullptr;
+    ::nextpilot::plotscope::dataengine::IDataEngineService *m_service = nullptr;
     notification::INotificationService *m_notify = nullptr;
     dialogs::IFileDialogService *m_fileDialogs = nullptr;
     workbench::IContextMenuService *m_contextMenu = nullptr;
@@ -1440,7 +1441,7 @@ nextpilot::plotscope::workbench::IExtensionContributions declaredViews()
 }
 
 QWidget *createDataSourceTree(workbench::IEditorService *editors,
-                              ::nextpilot::plotscope::data::IDatasetService *service,
+                              ::nextpilot::plotscope::dataengine::IDataEngineService *service,
                               notification::INotificationService *notify, dialogs::IFileDialogService *fileDialogs,
                               workbench::IContextMenuService *contextMenu, QWidget *parent)
 {

@@ -1,7 +1,7 @@
 #include "DatasetTextModelProvider.h"
 
 #include "DatasetTable.h"
-#include "DatasetService.h"
+#include "DataEngineService.h"
 
 #include <QFileInfo>
 #include <QHash>
@@ -30,7 +30,7 @@ QString resolveColumnName(const Table *table, const QString &wanted)
     return {};
 }
 
-const Dataset *resolveDataset(const QString &origin, data::IDatasetService *service)
+const Dataset *resolveDataset(const QString &origin, data::IDataEngineService *service)
 {
     if (!service)
         return nullptr;
@@ -55,7 +55,7 @@ const Dataset *resolveDataset(const QString &origin, data::IDatasetService *serv
 
 } // namespace
 
-DatasetTextModelContentProvider::DatasetTextModelContentProvider(DatasetService *service) : m_service(service) {}
+DatasetTextModelContentProvider::DatasetTextModelContentProvider(DataEngineService *service) : m_service(service) {}
 
 DatasetTextModelContentProvider::~DatasetTextModelContentProvider()
 {
