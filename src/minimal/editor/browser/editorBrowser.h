@@ -83,7 +83,7 @@ class ICodeEditor
 {
 public:
     virtual ~ICodeEditor() = default;
-    // 对位 ICodeEditor.getDomNode(): HTMLElement | null（editorBrowser.ts:1325）：
+    // 对位 ICodeEditor.getDomNode(): HTMLElement | null（editorBrowser.ts:1172）：
     // 编辑器自身的 DOM 节点；浮层 widget 以它为挂载父对象、事件过滤器以它为观测目标。
     // 本仓以 QWidget 承载 DOM 节点角色，空实现返回 nullptr（无文档/替身编辑器）。
     virtual QWidget *getDomNode() { return nullptr; }
@@ -177,7 +177,7 @@ public:
     // IEditor.restoreViewState(state)（editorCommon.ts:407）：按快照恢复视口。
     virtual void restoreViewState(const editor::ICodeEditorViewState &) {}
 
-    // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>（editorBrowser.ts:632）。
+    // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>（editorBrowser.ts:652）。
     // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）；
     // 负载 ICursorPositionChangedEvent 为事件时刻快照，对位基准 fire(e)，不用回调里 getter 回读顶替。
     // 无事件源的替身实现返回空句柄，调用方按"不订阅"处理。
@@ -949,7 +949,7 @@ inline bool isDiffEditor(const IDiffEditor *editor)
 // 本仓无 composite editor（基准 isCompositeEditor 分支），按基准顺序保留前两支。
 inline ICodeEditor *getCodeEditor(ICodeEditor *editor) { return isCodeEditor(editor) ? editor : nullptr; }
 
-// 对位 getCodeEditor 的 diff 分支（editorBrowser.ts:1514）：取 getModifiedEditor()。
+// 对位 getCodeEditor 的 diff 分支（editorBrowser.ts:1515）：取 getModifiedEditor()。
 // IDiffEditor::getModifiedEditor() 在本仓以 QVariant 承载，故按 QObject* 取出后收窄。
 inline ICodeEditor *getCodeEditor(IDiffEditor *editor)
 {

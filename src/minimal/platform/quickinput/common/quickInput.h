@@ -49,7 +49,7 @@ struct IQuickInputButton
     bool toggleChecked = false;
 };
 
-// 对位基准 IKeyMods（quickInput.ts:143）：accept 时按住的修饰键。
+// 对位基准 IKeyMods（common/quickInput.ts:119）：accept 时按住的修饰键。
 struct IKeyMods
 {
     bool ctrlCmd = false;
@@ -62,7 +62,7 @@ struct IKeyMods
 // 对位基准 NO_KEY_MODS。
 inline const IKeyMods NO_KEY_MODS{};
 
-// 对位基准 IQuickPickDidAcceptEvent（quickInput.ts:1006）：inBackground 表示
+// 对位基准 IQuickPickDidAcceptEvent（common/quickInput.ts:446）：inBackground 表示
 // 后台接受（面板保持打开）。
 struct IQuickPickDidAcceptEvent
 {
@@ -113,7 +113,7 @@ struct IQuickPickSeparator
     std::vector<IQuickInputButton> buttons;
 };
 
-// 对位基准 QuickPickInput<T>（quickInput.ts:30）。
+// 对位基准 QuickPickInput<T>（common/quickInput.ts:921）。
 using QuickPickInput = std::variant<IQuickPickItem, IQuickPickSeparator>;
 
 // 纯候选数组 → QuickPickInput 数组：基准 provider 直接赋 picker.items = [IQuickPickItem]，
@@ -152,11 +152,11 @@ public:
     virtual void setCanAcceptInBackground(bool can) = 0;
     virtual void setMatchOnDescription(bool on) = 0;
     virtual void setUseSeparators(bool on) = 0;
-    // 对位基准 QuickPick.filterValue（quickInput.ts:530）：把输入值改造后再用于过滤
+    // 对位基准 QuickPick.filterValue（common/quickInput.ts:539）：把输入值改造后再用于过滤
     // （自出候选的 provider 用它剥掉自己的前缀），默认恒等。
     virtual void setFilterValue(std::function<QString(const QString &value)> filterValue) = 0;
     virtual std::function<QString(const QString &value)> filterValue() const = 0;
-    // 对位基准 matchOnLabel / matchOnDetail / sortByLabel（quickInput.ts:695/683/712）：
+    // 对位基准 matchOnLabel / matchOnDetail / sortByLabel（common/quickInput.ts:170/165/175）：
     // 默认 label 参与匹配、按 label 排序；自出候选的 provider 会把三者一并关掉。
     virtual void setMatchOnLabel(bool on) = 0;
     virtual bool matchOnLabel() const = 0;
@@ -170,7 +170,7 @@ public:
     // 这类"面板即菜单"的 QuickPick 无过滤语义，基准固定 hideInput=true。
     virtual void setHideInput(bool hide) = 0;
     // 对位基准 QuickPick.buttons（quickInput.ts:286）：窗口级按钮行（标题行右侧），
-    // 与项内 buttons 不同；点击经 onDidTriggerButton 上抛（quickInput.ts:200）。
+    // 与项内 buttons 不同；点击经 onDidTriggerButton 上抛（common/quickInput.ts:126）。
     virtual void setButtons(const std::vector<IQuickInputButton> &buttons) = 0;
 
     // ---- 只读回（测试/消费方）----
@@ -178,7 +178,7 @@ public:
     virtual QString value() const = 0;
     virtual QString placeholder() const = 0;
     virtual std::vector<IQuickPickItem> selectedItems() const = 0;
-    // 对位基准 IQuickPick.activeItems（quickInput.ts:266）：当前活动项（0 或 1 项）。
+    // 对位基准 IQuickPick.activeItems（common/quickInput.ts:523）：当前活动项（0 或 1 项）。
     virtual std::vector<IQuickPickItem> activeItems() const = 0;
     virtual bool canAcceptInBackground() const = 0;
     virtual bool matchOnDescription() const = 0;
@@ -189,12 +189,12 @@ public:
     virtual std::vector<IQuickInputButton> buttons() const = 0;
 
     // ---- 事件（对位基准 Event<T> 同名字段）----
-    // 对位基准 onDidAccept: Event<IQuickPickDidAcceptEvent>（quickInput.ts:1063）。
+    // 对位基准 onDidAccept: Event<IQuickPickDidAcceptEvent>（common/quickInput.ts:569）。
     virtual foundation::Event<IQuickPickDidAcceptEvent> onDidAccept() = 0;
-    // 对位基准 ariaLabel（quickInput.ts:1042）：面板的屏幕阅读器标签。
+    // 对位基准 ariaLabel（common/quickInput.ts:544）：面板的屏幕阅读器标签。
     virtual void setAriaLabel(const QString &ariaLabel) = 0;
     virtual QString ariaLabel() const = 0;
-    // 对位基准 keyMods（quickInput.ts:1092）：最近一次 accept 的修饰键状态。
+    // 对位基准 keyMods（common/quickInput.ts:695）：最近一次 accept 的修饰键状态。
     virtual IKeyMods keyMods() const = 0;
     virtual foundation::Event<void> onDidHide() = 0;
     virtual foundation::Event<QString> onDidChangeValue() = 0;

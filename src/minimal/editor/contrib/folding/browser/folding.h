@@ -304,19 +304,19 @@ public:
     explicit FoldingController(editor::ICodeEditor *editor, QObject *parent = nullptr);
     void dispose() override;
 
-    // 对位 onModelChanged（folding.ts:160，基准 private）：模型/文本变化后重建折叠状态。
+    // 对位 onModelChanged（folding.ts:227，基准 private）：模型/文本变化后重建折叠状态。
     void onModelChanged();
 
-    // 对位 onEditorMouseUp（folding.ts:382，基准 private，toggle 发生于 mouseUp）。
+    // 对位 onEditorMouseUp（folding.ts:449，基准 private，toggle 发生于 mouseUp）。
     void onEditorMouseUp(int line0);
 
-    // 对位 saveViewState（folding.ts:124）：当前收起的折叠父行（1 基，升序）。
+    // 对位 saveViewState（folding.ts:191）：当前收起的折叠父行（1 基，升序）。
     QList<int> saveViewState() const;
-    // 对位 restoreViewState（folding.ts:140）：按基线恢复收起状态。
+    // 对位 restoreViewState（folding.ts:207）：按基线恢复收起状态。
     void restoreViewState(const QList<int> &contractedLines);
-    // 对位 triggerFoldingModelChanged（folding.ts:238）：外部通知触发重算。
+    // 对位 triggerFoldingModelChanged（folding.ts:305）：外部通知触发重算。
     void triggerFoldingModelChanged();
-    // 对位 reveal（folding.ts:445）：展开该行所有祖先折叠并滚动到可见（line1 为 1 基）。
+    // 对位 reveal（folding.ts:512）：展开该行所有祖先折叠并滚动到可见（line1 为 1 基）。
     void reveal(int line1);
 
     // 折叠 marker 槽位与符号（对位 foldingDecorations 的 glyph 定义）。

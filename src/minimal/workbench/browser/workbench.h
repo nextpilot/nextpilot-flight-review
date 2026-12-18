@@ -420,7 +420,6 @@ private:
     };
     std::unique_ptr<Layout> m_layout;
     WorkbenchParts m_parts;
-    struct IntentDispatch;
     std::function<void(const QString &, const QString &, const QString &)> m_dispatch;
     // 借用组合根的**唯一**命令表（CommandService 持有同一张）；工作台不再自建第二张。
     CommandsRegistry *m_commands = nullptr;

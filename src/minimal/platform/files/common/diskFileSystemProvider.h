@@ -58,7 +58,7 @@ protected:
     std::optional<IDiskFileSystemProviderOptions> m_options;
 };
 
-// 对位基准 NodeDiskFileSystemProvider（node/diskFileSystemProvider.ts）：
+// 对位基准 DiskFileSystemProvider（node/diskFileSystemProvider.ts:29）：
 // file: scheme 的本地磁盘提供者，QFileInfo/QDir/QFile 承载 stat/readdir/readFile。
 // 让 IFileSystemProvider 契约有真实实现与消费端，而非只有接口空壳。
 class DiskFileSystemProvider final : public AbstractDiskFileSystemProvider

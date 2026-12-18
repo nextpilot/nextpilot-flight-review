@@ -24,7 +24,7 @@ void FoldingController::dispose()
 
 void FoldingController::onModelChanged()
 {
-    // 对位 _onModelChanged（folding.ts:160）：重建折叠区间模型。
+    // 对位 onModelChanged（folding.ts:227）：重建折叠区间模型。
     // 承载层把 Scintilla fold-level 序列翻译成 FoldingRegion 区间树；contrib 只认契约。
     if (editor::FoldingModel *model = m_editor->getFoldingModel())
         model->rebuild();
@@ -32,7 +32,7 @@ void FoldingController::onModelChanged()
 
 void FoldingController::onEditorMouseUp(int line0)
 {
-    // 对位 onEditorMouseUp（folding.ts:382）：点击折叠栏切换该行所在区间折叠态。
+    // 对位 onEditorMouseUp（folding.ts:449）：点击折叠栏切换该行所在区间折叠态。
     if (!m_editor)
         return;
     editor::FoldingModel *model = m_editor->getFoldingModel();
@@ -45,7 +45,7 @@ void FoldingController::onEditorMouseUp(int line0)
 
 QList<int> FoldingController::saveViewState() const
 {
-    // 对位 saveViewState（folding.ts:124，CollapseMemento）：所有已收起区间的起始行（1 基升序）。
+    // 对位 saveViewState（folding.ts:191，CollapseMemento）：所有已收起区间的起始行（1 基升序）。
     QList<int> collapsed;
     if (!m_editor)
         return collapsed;
@@ -60,7 +60,7 @@ QList<int> FoldingController::saveViewState() const
 
 void FoldingController::restoreViewState(const QList<int> &contractedLines)
 {
-    // 对位 restoreViewState（folding.ts:140）：把给定行所在区间恢复为收起（幂等）。
+    // 对位 restoreViewState（folding.ts:207）：把给定行所在区间恢复为收起（幂等）。
     if (!m_editor)
         return;
     editor::FoldingModel *model = m_editor->getFoldingModel();
@@ -80,13 +80,13 @@ void FoldingController::restoreViewState(const QList<int> &contractedLines)
 
 void FoldingController::triggerFoldingModelChanged()
 {
-    // 对位 triggerFoldingModelChanged（folding.ts:238）：外部触发重算。
+    // 对位 triggerFoldingModelChanged（folding.ts:305）：外部触发重算。
     onModelChanged();
 }
 
 void FoldingController::reveal(int line1)
 {
-    // 对位 reveal（folding.ts:445）：展开该行所有祖先区间（getAllRegionsAtLine 自内向外），
+    // 对位 reveal（folding.ts:512）：展开该行所有祖先区间（getAllRegionsAtLine 自内向外），
     // 再滚动到该行。
     if (line1 < 1 || !m_editor)
         return;

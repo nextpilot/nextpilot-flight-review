@@ -211,11 +211,6 @@ class = [
     "ViewTitleActionSpec",
     "WordClassifierCache",
     "WorkbenchContributionInfo",
-    # platform/extensionManagement/common/abstractExtensionManagementService.h 的挂起态载荷：
-    # 基准同名 .ts 只有 AbstractExtensionManagementService / AbstractExtensionTask /
-    # CommontExtensionManagementService / IInstallExtensionTask，没有这个类型。属自造名，
-    # 应改名为基准原名或收进类的私有嵌套后删掉此行。
-    "PendingExtension",
     # ==================== 承载具名（基准是对象字面量或模块级单例，C++ 需具名） ====================
     # comment：CommentTokens 语言注释符表载体（基准 languageCommentTokens 模块级 Map）。
     # editorState：EditorCancellationTokens 服务实现具名（基准匿名单例类，

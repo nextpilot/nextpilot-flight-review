@@ -248,13 +248,6 @@ private:
     std::vector<std::function<void()>> m_waiters;
 };
 
-// 对位基准 `PendingExtension`（abstractExtensionManagementService.ts）：安装进行中的条目。
-struct PendingExtension
-{
-    QString identifier; // VSIX manifest 解析出的扩展 id（安装前即可知）
-    QString version;    // manifest.version
-};
-
 // 对位基准 `AbstractExtensionManagementService extends Disposable
 // implements IExtensionManagementService`。
 class AbstractExtensionManagementService : public QObject
@@ -290,7 +283,8 @@ protected:
     bool hasPendingExtension(const QString &identifier) const;
 
 private:
-    // 对位 `protected readonly pendingExtensions = new Set<PendingExtension>()`。
+    // 对位 `installingExtensions: Map<string, { task: IInstallExtensionTask; ... }>`：
+    // 安装重入按扩展标识去重，本仓以 identifier 为键的 QSet 承载（无 extension host，无任务对象）。
     QSet<QString> m_pendingExtensions;
 };
 

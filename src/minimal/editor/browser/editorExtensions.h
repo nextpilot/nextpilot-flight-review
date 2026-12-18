@@ -149,7 +149,7 @@ inline std::vector<IEditorContributionDescription> getSomeEditorContributions(co
 // 写入点见 ScintillaEditorWidget 构造 / updateOptions / 焦点进入。
 const commands::RawContextKey<bool> &editorReadonlyKey();
 
-// 对位 ICommandMenuOptions（editorExtensions.ts:81）。
+// 对位 ICommandMenuOptions（editorExtensions.ts:88）。
 struct ICommandMenuOptions
 {
     QString menuId;
@@ -287,7 +287,7 @@ public:
     static ICodeEditor *resolveFocusedEditor();
 };
 
-// 对位 IEditorActionContextMenuOptions（editorExtensions.ts:352）。
+// 对位 IEditorActionContextMenuOptions（editorExtensions.ts:339）。
 struct IEditorActionContextMenuOptions
 {
     QString group;
@@ -337,7 +337,7 @@ private:
 using EditorActionImplementation =
     std::function<bool(const instantiation::ServicesAccessor &, ICodeEditor *, const QVariantMap &)>;
 
-// 对位 MultiEditorAction（editorExtensions.ts:436）：高优先实现先命中。
+// 对位 MultiEditorAction（editorExtensions.ts:427）：高优先实现先命中。
 class MultiEditorAction : public EditorAction
 {
 public:

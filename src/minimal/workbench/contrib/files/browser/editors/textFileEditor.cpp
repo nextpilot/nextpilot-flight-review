@@ -50,11 +50,11 @@ bool isTextMime(const QString &mime)
 }
 } // namespace
 
-// 对位基准 TextFileWorkingCopy：一个文件一份模型（文本 + 脏态 + 保存），
+// 对位基准 ITextFileEditorModel（textfiles.ts:551）：一个文件一份模型（文本 + 脏态 + 保存），
 // 多组视图共享它。保存/脏态归 EditorInput（对位 VSCode editorInput.ts:249/63/72），
 // provider 只建输入视图。Qt 以 QByteArray 承载文本（Scintilla 按字节，含内嵌 \0）。
-// 对位 VSCode TextFileWorkingCopy：一个文件一份模型，同时是 EditorInput（工作台页签语义）
-//   IWorkingCopy（备份/崩溃恢复语义）。两个契约共用同一份 m_text/m_dirty，不复制状态。
+// 本类同时是 EditorInput（工作台页签语义）与 IWorkingCopy（workingCopy.ts:127，备份/崩溃恢复语义）。
+// 两个契约共用同一份 m_text/m_dirty，不复制状态。
 class TextFileEditor::ScintillaEditorInput final : public workbench::EditorInput, public workbench::IWorkingCopy
 {
 public:
@@ -141,7 +141,7 @@ public:
     const QByteArray &text() const { return m_text; }
     bool available() const { return !m_unavailable; }
 
-    // ---- IWorkingCopy 契约（对位基准 workingCopy.ts:115 / TextFileWorkingCopy）----
+    // ---- IWorkingCopy 契约（对位基准 workingCopy.ts:127 IWorkingCopy）----
     // typeId 用真实 viewType，不用已死的 workbench.editor.text。
     workbench::IWorkingCopyIdentifier identifier() const override
     {
@@ -182,7 +182,7 @@ public:
     }
     bool load()
     {
-        // 对位 VSCode TextFileWorkingCopy：经 platform IFileService 读盘；bare QFile 兜底。
+        // 对位 VSCode IFileWorkingCopyManager：经 platform IFileService 读盘；bare QFile 兜底。
         const foundation::URI uri = foundation::URI::file(m_ref.resource);
         if (m_fileService)
         {

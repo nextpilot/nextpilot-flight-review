@@ -17,8 +17,8 @@ ILocalExtension AbstractExtensionManagementService::install(const QString &vsixD
             *error = QStringLiteral("empty vsix path");
         return {};
     }
-    // 对位基准 `install`：先把条目放进 pendingExtensions，落地完成（成功或失败）后清掉。
-    // 基准的 pending 键是 PendingExtension(id, version)——它要先把 VSIX 解包读 manifest 才拿得到；
+    // 对位基准 `install`：先把条目放进 installingExtensions，落地完成（成功或失败）后清掉。
+    // 基准的键是 getInstallExtensionTaskKey（扩展标识 + profileLocation），要解包读 manifest 才拿到；
     // 本仓"解包"就是读目录里的 package.json，由子类在 installVSIX 内完成，故这里以 VSIX 目录
     // 路径作为重入键（同一路径并发安装即重入，与本仓无异步语义的承载一致）。
     if (hasPendingExtension(vsixDir))

@@ -135,7 +135,7 @@ FilesContribution::FilesContribution(const nextpilot::plotscope::instantiation::
 
     // 对位 VSCode BreakpointEditorContribution 注入 IDebugService（contrib 只依赖 ps_minimal 公开面接口）。
     auto *debug = accessor.get(workbench::Extensions::DebugService);
-    // 对位 VSCode TextFileWorkingCopy：文本读盘经 platform IFileService 注入。
+    // 对位 VSCode IFileWorkingCopyManager：文本读盘经 platform IFileService 注入。
     // ConfigSpecs（workbench IConfigurationService）供 widget 读 editor.minimap.*（对位 VSCode
     // IEditorMinimapOptions）；bare 测试构造可为空，widget 回退默认值。
     auto *configuration = accessor.get(workbench::Extensions::ConfigSpecs);

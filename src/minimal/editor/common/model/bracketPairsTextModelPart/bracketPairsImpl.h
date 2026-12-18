@@ -19,7 +19,7 @@ namespace nextpilot::plotscope::editor {
 //
 // 本头文件是纯计算：只认括号字符与 UTF-8 字节位置，不依赖 Scintilla / 主题 / 语言服务。
 // 语言的 brackets 由调用方按 languageId 传入（本仓默认 ()[]{}，对位 languages.ts 默认集，
-// 不在无配置时纳入 <>，与基准 languageBracketsConfiguration.ts 一致）。
+// 不在无配置时纳入 <>，与基准 languages/supports/languageBracketsConfiguration.ts 一致）。
 
 // 一个括号字符的着色跨度：position 为 UTF-8 字节偏移，length 恒为 1（括号是 ASCII 单字节）。
 // level 从 0 起（最外层 0），取色时 level % kColorPoolSize。
