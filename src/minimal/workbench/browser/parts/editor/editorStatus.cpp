@@ -98,7 +98,8 @@ void EditorStatusContribution::bindToActiveEditor()
     ICodeEditor *editor = m_editorService ? m_editorService->getActiveCodeEditor() : nullptr;
     if (!editor)
         return;
-    m_cursorSubscription = editor->onDidChangeCursorPosition([this]() { refresh(); });
+    m_cursorSubscription = editor->onDidChangeCursorPosition(
+        [this](const nextpilot::plotscope::editor::ICursorPositionChangedEvent &) { refresh(); });
 }
 
 void EditorStatusContribution::refresh()

@@ -21,6 +21,9 @@
 
 namespace nextpilot::plotscope::editor {
 
+// 前置声明：ITextModel 装饰查询的返回元素（定义在本文件下方 447 行）。
+struct IModelDecoration;
+
 // ===== model.ts 文本/装饰枚举契约（const enum → enum class 一比一）=====
 
 // 对位 model.ts :493 EndOfLineSequence。
@@ -240,6 +243,41 @@ public:
         }
         // 越过末尾：钳到末行末列（对位基准 getPositionAt 溢出行为）。
         return core::Position{lineCount, getLineMaxColumn(lineCount)};
+    }
+
+    // ---- 装饰查询（对位 model.ts ITextModel 装饰查询面，IL43YG）----
+    // 三个成员逐字对位基准签名（model.ts:1153 / :1174 / :1188），参数顺序/可选性不变。
+    // 载体差异：基准 ownerId?: number，本仓 IModelDecoration.ownerId 为 QString（装饰归属者标签），
+    // 故用 const QString& 承载（空串 = 不过滤，对位 undefined）；filterOutValidation /
+    // filterFontDecorations 按基准语义承载，本仓装饰表暂无 validation / font 分类，
+    // 故默认实现不剔除任何项（按「无该类装饰」处理），头注登记。查询只读：不改表、不重绘。
+    virtual QList<IModelDecoration> getLinesDecorations(int startLineNumber, int endLineNumber,
+                                                        const QString &ownerId = {}, bool filterOutValidation = false,
+                                                        bool filterFontDecorations = false) const
+    {
+        Q_UNUSED(startLineNumber);
+        Q_UNUSED(endLineNumber);
+        Q_UNUSED(ownerId);
+        Q_UNUSED(filterOutValidation);
+        Q_UNUSED(filterFontDecorations);
+        return {};
+    }
+    virtual QList<IModelDecoration> getAllDecorations(const QString &ownerId = {}, bool filterOutValidation = false,
+                                                      bool filterFontDecorations = false) const
+    {
+        Q_UNUSED(ownerId);
+        Q_UNUSED(filterOutValidation);
+        Q_UNUSED(filterFontDecorations);
+        return {};
+    }
+    virtual QList<IModelDecoration> getOverviewRulerDecorations(const QString &ownerId = {},
+                                                                bool filterOutValidation = false,
+                                                                bool filterFontDecorations = false) const
+    {
+        Q_UNUSED(ownerId);
+        Q_UNUSED(filterOutValidation);
+        Q_UNUSED(filterFontDecorations);
+        return {};
     }
 };
 

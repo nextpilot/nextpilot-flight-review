@@ -492,6 +492,14 @@ ps_doctest_discover_tests(ps_test_open_with_picker TEST_PREFIX "openwith." ENVIR
     set_target_properties(ps_test_editor_word_highlighter PROPERTIES AUTOMOC ON)
     ps_doctest_discover_tests(ps_test_editor_word_highlighter TEST_PREFIX "editor.wordHighlighter." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+    # E0 契约：ICodeEditor 五组面（模型内容/位置选区/可见区滚动/编辑撤销）经基类指针调用。
+    add_executable(ps_test_editor_contract test_editor_contract.cpp)
+    target_link_libraries(ps_test_editor_contract PRIVATE ps_test_main
+        ps_editor_scintilla ps_workbench_contrib ps_editor_scintilla ps_minimal
+        Qt6::Widgets Qt6::Gui Qt6::Core)
+    set_target_properties(ps_test_editor_contract PROPERTIES AUTOMOC ON)
+    ps_doctest_discover_tests(ps_test_editor_contract TEST_PREFIX "editor.contract." ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
     # E2-C3 基础交互八单元：fontZoom / caretOperations / anchorSelect / insertFinalNewLine /
     # toggleTabFocusMode / wordPartOperations / unusualLineTerminators / inPlaceReplace。
     add_executable(ps_test_editor_basic_interactions test_editor_basic_interactions.cpp)

@@ -138,4 +138,80 @@ QString ScintillaTextModel::getValueInRange(const editor::core::Range &range) co
     return QString::fromUtf8(buffer.constData());
 }
 
+// ---- ITextModel 装饰查询（IL43YG）----
+// 三个查询共用同一份只读全量快照，按各自语义过滤；不改表、不重绘。
+// 载体差异：基准装饰挂在 ITextModel，本仓挂在编辑器承载层，故经 m_view 桥读取；
+// filterOutValidation / filterFontDecorations 本仓装饰表暂无 validation / font 分类，
+// 按「无该类装饰」处理（不过滤任何项），头注登记于 ITextModel 声明处。
+
+namespace {
+
+// ownerId 过滤：非空则只保留同归属者的装饰（对位基准 ownerId 过滤）。
+bool ownerMatches(const editor::IModelDecoration &decoration, const QString &ownerId)
+{
+    return ownerId.isEmpty() || decoration.ownerId == ownerId;
+}
+
+} // namespace
+
+QList<editor::IModelDecoration> ScintillaTextModel::getAllDecorations(const QString &ownerId, bool filterOutValidation,
+                                                                      bool filterFontDecorations) const
+{
+    Q_UNUSED(filterOutValidation);
+    Q_UNUSED(filterFontDecorations);
+    QList<editor::IModelDecoration> result;
+    if (!m_view)
+        return result;
+    for (const editor::IModelDecoration &decoration : m_view->getAllDecorationsForModel())
+    {
+        if (ownerMatches(decoration, ownerId))
+            result.append(decoration);
+    }
+    return result;
+}
+
+QList<editor::IModelDecoration> ScintillaTextModel::getLinesDecorations(int startLineNumber, int endLineNumber,
+                                                                        const QString &ownerId,
+                                                                        bool filterOutValidation,
+                                                                        bool filterFontDecorations) const
+{
+    if (endLineNumber < startLineNumber)
+        return {};
+    QList<editor::IModelDecoration> result;
+    if (!m_view)
+        return result;
+    for (const editor::IModelDecoration &decoration : m_view->getAllDecorationsForModel())
+    {
+        if (!ownerMatches(decoration, ownerId))
+            continue;
+        // 行区间相交判定（对位基准 getLinesDecorations 按 [start,end] 行过滤）。
+        if (decoration.range.endLineNumber < startLineNumber || decoration.range.startLineNumber > endLineNumber)
+            continue;
+        Q_UNUSED(filterOutValidation);
+        Q_UNUSED(filterFontDecorations);
+        result.append(decoration);
+    }
+    return result;
+}
+
+QList<editor::IModelDecoration> ScintillaTextModel::getOverviewRulerDecorations(const QString &ownerId,
+                                                                                bool filterOutValidation,
+                                                                                bool filterFontDecorations) const
+{
+    Q_UNUSED(filterOutValidation);
+    Q_UNUSED(filterFontDecorations);
+    QList<editor::IModelDecoration> result;
+    if (!m_view)
+        return result;
+    for (const editor::IModelDecoration &decoration : m_view->getAllDecorationsForModel())
+    {
+        if (!ownerMatches(decoration, ownerId))
+            continue;
+        // overview ruler 分类：options.overviewRuler 有值即渲染到 overview ruler（对位基准）。
+        if (decoration.options && decoration.options->overviewRuler.has_value())
+            result.append(decoration);
+    }
+    return result;
+}
+
 } // namespace nextpilot::plotscope::scintillaeditor

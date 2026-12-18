@@ -16,18 +16,25 @@
 //   ICodeEditorService.getFocusedCodeEditor / getActiveCodeEditor → codeEditorService.ts:44/59
 
 #include "editor/common/core/2d/dimension.h"
+#include "editor/common/core/editOperation.h"
 #include "editor/common/core/position.h"
 #include "editor/common/core/range.h"
 #include "editor/common/core/selection.h"
 #include "editor/common/editorCommon.h"
+#include "editor/common/cursorEvents.h"
+#include "editor/common/textModelEvents.h"
 #include "editor/common/model.h"
 #include "editor/common/viewModel.h"
+#include "editor/common/config/editorOptions.h"
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 
+#include <any>
+#include <optional>
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 
 #include <functional>
@@ -36,6 +43,13 @@
 #include <variant>
 
 namespace nextpilot::plotscope::editor {
+
+// 内容变更事件负载：基准 textModelEvents.IModelContentChangedEvent 落在本仓
+// editor::textModelEvents 子命名空间。此处引入 editor 层别名，便于 ICodeEditor 契约签名
+// 以 editor::IModelContentChangedEvent 表达（与 issue IL42CQ 负载类型口径一致）。
+using IModelContentChangedEvent = textModelEvents::IModelContentChangedEvent;
+// 装饰变更事件负载：基准 textModelEvents.IModelDecorationsChangedEvent（同批事件一律带 payload）。
+using IModelDecorationsChangedEvent = textModelEvents::IModelDecorationsChangedEvent;
 
 // 对位 ICodeEditor：编辑器视图契约（qobject_cast 取实现，实现方为 QObject）。
 class ICodeEditor
@@ -73,8 +87,9 @@ public:
     virtual void setEol(const QString &) {}
     virtual void setLanguageId(const QString &) {}
     virtual void setIndentation(int, bool) {}
-    // gotoLine：把光标移到 1 基行号（对位 revealLine）。默认无操作。
-    virtual void revealLine(int) {}
+    // gotoLine：把光标移到 1 基行号（对位 IEditor.revealLine(lineNumber, scrollType?)，editorCommon.ts:326）。
+    // 默认无操作；scrollType 带默认值，兼容既有单参调用方（对位基准 Smooth≈0 / Immediate≈1 两档）。
+    virtual void revealLine(int, ScrollType = ScrollType::Immediate) {}
     // 对位 ICodeEditor.revealPosition(position)：行列定位（1 基）。
     // 默认退化为只跳行——不支持列的编辑器不会因此失效（对位基准的 revealPosition 允许列忽略）。
     virtual void revealPosition(int lineNumber, int column)
@@ -100,6 +115,9 @@ public:
     // ICodeEditor extends editorCommon.IEditor 所继承的 getId；供 ICodeEditorService 注册表
     // 以 id 为键（基准 addCodeEditor/removeCodeEditor 的 editor.getId()）。
     virtual QString getId() const { return {}; }
+    // IEditor.getEditorType(): string（editorCommon.ts:245）：类型判别键，供 isCodeEditor 使用。
+    // 本仓内联承载惯例（不继承 IEditor），默认空串表示非代码编辑器。
+    virtual QString getEditorType() const { return {}; }
     // ICodeEditor.getModel(): ITextModel | null（editorBrowser.ts:890）。
     virtual editor::ITextModel *getModel() const { return nullptr; }
     // IEditor.hasTextFocus(): boolean（editorCommon.ts:283）：文本区是否持键盘焦点
@@ -125,14 +143,145 @@ public:
     // IEditor.restoreViewState(state)（editorCommon.ts:407）：按快照恢复视口。
     virtual void restoreViewState(const editor::ICodeEditorViewState &) {}
 
-    // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>。
-    // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）。
+    // 对位 ICodeEditor.onDidChangeCursorPosition: Event<ICursorPositionChangedEvent>（editorBrowser.ts:632）。
+    // C++ 承载：回调 + IDisposable 句柄（语言差异，同 IConfigurationService.onDidChangeConfiguration）；
+    // 负载 ICursorPositionChangedEvent 为事件时刻快照，对位基准 fire(e)，不用回调里 getter 回读顶替。
     // 无事件源的替身实现返回空句柄，调用方按"不订阅"处理。
-    virtual std::unique_ptr<base::IDisposable> onDidChangeCursorPosition(std::function<void()> listener)
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChangeCursorPosition(std::function<void(const editor::ICursorPositionChangedEvent &)> listener)
     {
         (void)listener;
         return nullptr;
     }
+
+    // ==================== 模型与内容 ====================
+    // 对位 ICodeEditor.getValue(): string（editorBrowser.ts:945）。默认空串：无文档的替身编辑器。
+    virtual QString getValue() const { return {}; }
+    // 对位 ICodeEditor.setValue(value): void（editorBrowser.ts:951）：整篇替换，撤销栈随之重置。
+    virtual void setValue(const QString &) {}
+    // 对位 ICodeEditor.onDidChangeModelContent: Event<IModelContentChangedEvent>（editorBrowser.ts:627）。
+    // C++ 承载：回调 + IDisposable 句柄（同 onDidChangeCursorPosition）；负载为事件时刻快照。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChangeModelContent(std::function<void(const editor::IModelContentChangedEvent &)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
+
+    // ==================== 位置与选区 ====================
+    // 对位 ICodeEditor.getPosition(): Position | null（editorBrowser.ts:1290）。本仓无位置时返回 {1,1}。
+    virtual editor::core::Position getPosition() const { return {}; }
+    // 对位 IEditor.setPosition(position, source?): void（editorCommon.ts:321，ICodeEditor 继承面）。
+    virtual void setPosition(const editor::core::Position &, const QString &source = QString()) { (void)source; }
+    // 对位 ICodeEditor.getSelections(): Selection[]（editorBrowser.ts:1300）。
+    virtual QList<editor::core::Selection> getSelections() const { return {}; }
+    // 对位 IEditor.setSelections(selections, source?): void（editorCommon.ts:406，ICodeEditor 继承面）。
+    virtual void setSelections(const QList<editor::core::Selection> &, const QString &source = QString())
+    {
+        (void)source;
+    }
+    // 对位 ICodeEditor.onDidChangeCursorSelection: Event<ICursorSelectionChangedEvent>（editorBrowser.ts:657）。
+    // 负载 ICursorSelectionChangedEvent 含 oldSelections（事件前选区快照），对位基准每次通知携带。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChangeCursorSelection(std::function<void(const editor::ICursorSelectionChangedEvent &)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
+
+    // ==================== 可见区与滚动 ====================
+    // 对位 ICodeEditor.getScrollTop(): number（editorBrowser.ts:979）。本仓按行承载（首可见行，0 基），
+    // 与 getVisibleRanges() 同单位；像素级滚动量在 Scintilla 承载下不单独暴露。
+    virtual int getScrollTop() const { return 0; }
+    // 对位 ICodeEditor.getVisibleRanges(): Range[]（editorBrowser.ts:1108）：当前可见的模型区间。
+    virtual QList<editor::core::Range> getVisibleRanges() const { return {}; }
+    // 对位 ICodeEditor.onDidScrollChange: Event<IScrollEvent>（editorBrowser.ts:829）。
+    // 负载 IScrollEvent 为事件时刻快照（scrollTop/Left 及变化位），对位基准 fire(e)。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidScrollChange(std::function<void(const editor::IScrollEvent &)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
+
+    // ==================== 编辑与撤销 ====================
+    // 对位 ICodeEditor.executeEdits(source, edits, endCursorState?): boolean（editorBrowser.ts:1030）。
+    // 第三参承载基准的 Selection[] 分支（多光标终态）；基准的 ICursorStateComputer 回调分支
+    // 本仓暂无消费者，随命令层接入时补第二重载。返回是否落地。
+    virtual bool executeEdits(const QString &source, const QList<editor::core::ISingleEditOperation> &edits,
+                              const std::optional<QList<editor::core::Selection>> &endCursorState = std::nullopt)
+    {
+        (void)source;
+        (void)edits;
+        (void)endCursorState;
+        return false;
+    }
+    // 对位 ICodeEditor.pushUndoStop(): boolean（editorBrowser.ts:1016）。
+    virtual bool pushUndoStop() { return false; }
+    // 对位 ICodeEditor.popUndoStop(): boolean（editorBrowser.ts:1021）。
+    virtual bool popUndoStop() { return false; }
+
+    // ==================== 装饰 ====================
+    // 对位 ICodeEditor.onDidChangeModelDecorations: Event<IModelDecorationsChangedEvent>（editorBrowser.ts:672）。
+    // 负载为事件时刻快照（affected 四类影响面），同批事件一律带 payload，不在回调里回读状态。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChangeModelDecorations(std::function<void(const editor::IModelDecorationsChangedEvent &)> listener)
+    {
+        (void)listener;
+        return nullptr;
+    }
+    // 对位 ICodeEditor.getLineDecorations(lineNumber): IModelDecoration[] | null（editorBrowser.ts:1059）。
+    // C++ 承载：无装饰时返回空列表（替代基准的 null）。
+    virtual QList<IModelDecoration> getLineDecorations(int /*lineNumber*/) const { return {}; }
+    // 对位 ICodeEditor.getDecorationsInRange(range): IModelDecoration[] | null（editorBrowser.ts:1064）。
+    virtual QList<IModelDecoration> getDecorationsInRange(const editor::core::Range & /*range*/) const { return {}; }
+    // 对位 ICodeEditor.deltaDecorations(oldDecorations, newDecorations): string[]（editorBrowser.ts:1077）。
+    // 旧 id 回收、新装饰入表，返回新 id 列表；id 语义照 IModel。
+    virtual QStringList deltaDecorations(const QStringList & /*oldDecorations*/,
+                                         const QList<IModelDeltaDecoration> & /*newDecorations*/)
+    {
+        return {};
+    }
+    // changeDecorations 属 IActiveCodeEditor 面（editorBrowser.ts:1343），见下方 IActiveCodeEditor。
+
+    // ---- 选项面（对位 editorBrowser.ts:647 onDidChangeConfiguration / :905 getOptions /
+    //      :910 getOption / :915 getRawOptions；updateOptions 承 IEditor，editorCommon.ts:250）----
+    // 基准 ICodeEditor 的选项面全部委托给内部 IEditorConfiguration.options；
+    // 本仓 Scintilla 承载以选项快照实现该委托（载体差异，见承载头注）。
+    // 对位 ICodeEditor.onDidChangeConfiguration: Event<ConfigurationChangedEvent>（editorBrowser.ts:647）。
+    // 负载按 EditorOption 逐项给「是否变化」标志（config::ConfigurationChangedEvent::hasChanged）。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidChangeConfiguration(std::function<void(const config::ConfigurationChangedEvent &)> /*listener*/)
+    {
+        return nullptr;
+    }
+    virtual const config::IComputedEditorOptions &getOptions() const
+    {
+        static const config::IComputedEditorOptions empty;
+        return empty;
+    }
+    // C++ 无 TS 的条件返回类型，按 EditorOption id 返回 std::any 生效值（语言差异）。
+    virtual std::any getOption(config::EditorOption /*id*/) const { return {}; }
+    virtual config::IEditorOptions getRawOptions() const { return {}; }
+    virtual void updateOptions(const config::IEditorOptions & /*newOptions*/) {}
+
+    // ---- 滚动/布局面（对位 editorBrowser.ts:819 onDidLayoutChange / :992 setScrollPosition /
+    //      :1102 getLayoutInfo）----
+    // 说明：基准 ScrollType（editorCommon.ts:216 / standaloneEnums.ts:851）仅 Smooth/Immediate 两值，
+    // 与本仓一致；issue 所列 Relative/Top/Center/Bottom/PageUp/PageDown 非 ScrollType 成员，
+    // 按不自造名原则不追加（滚动落点在基准由 reveal/setScrollTop 等 API 表达，已另有承载）。
+    // 负载 EditorLayoutInfo 为事件时刻快照（fire(layoutInfo)）：期间再发生布局，前一次回调仍拿旧快照。
+    virtual std::unique_ptr<base::IDisposable>
+    onDidLayoutChange(std::function<void(const config::EditorLayoutInfo &)> /*listener*/)
+    {
+        return nullptr;
+    }
+    // 第二参对位基准 scrollType?（editorBrowser.ts:992）：可省略，默认 Immediate。
+    virtual void setScrollPosition(const INewScrollPosition & /*position*/,
+                                   ScrollType /*scrollType*/ = ScrollType::Immediate)
+    {
+    }
+    virtual config::EditorLayoutInfo getLayoutInfo() const { return {}; }
 };
 
 // ICodeEditorService 载体已归位基准 browser/services/codeEditorService.ts，
@@ -466,6 +615,10 @@ public:
     virtual editor::ITextModel *getModel() const = 0;
     // 对位 getDomNode(): HTMLElement（:1325）。
     virtual QVariant getDomNode() const { return QVariant(); }
+    // 对位 IActiveCodeEditor.changeDecorations<T>(callback): T（editorBrowser.ts:1343）。
+    // 基准归 IActiveCodeEditor（非 ICodeEditor）：仅激活态编辑器可批量改装饰。
+    // C++ 承载：回调经 IModelDecorationsChangeAccessor 批量增删；泛型返回值由捕获带回。
+    virtual void changeDecorations(const std::function<void(IModelDecorationsChangeAccessor &)> & /*callback*/) {}
 };
 
 // 对位 editorBrowser.ts:1358 IDiffEditor。
@@ -477,13 +630,42 @@ public:
     //（editorCommon.ts:239）：同 ICodeEditor，按本仓内联承载惯例补 id 面，供
     // AbstractCodeEditorService 的 diff 编辑器注册表以 id 为键。
     virtual QString getId() const { return {}; }
+    // IEditor.getEditorType(): string（editorCommon.ts:245）：diff 编辑器类型判别键。
+    virtual QString getEditorType() const { return {}; }
     virtual bool ignoreTrimWhitespace() const { return false; }
     virtual bool renderSideBySide() const { return true; }
     virtual QVariant getOriginalEditor() const = 0;
     virtual QVariant getModifiedEditor() const = 0;
 };
 
+// ---- 编辑器类型判别辅助（对位 editorBrowser.ts:1478 isCodeEditor / :1510 getCodeEditor）----
+// 基准用 getEditorType() 字符串判别以避免 instanceof；本仓 QString 承载 EditorType 值，逐字对位。
+inline bool isCodeEditor(const ICodeEditor *editor)
+{
+    return editor != nullptr && editor->getEditorType() == EditorType::ICodeEditor;
+}
+
+inline bool isDiffEditor(const IDiffEditor *editor)
+{
+    return editor != nullptr && editor->getEditorType() == EditorType::IDiffEditor;
+}
+
+// 对位 getCodeEditor(thing)：code editor 直接返回；diff editor 取 modified 侧。
+// 本仓无 composite editor（基准 isCompositeEditor 分支），按基准顺序保留前两支。
+inline ICodeEditor *getCodeEditor(ICodeEditor *editor) { return isCodeEditor(editor) ? editor : nullptr; }
+
+// 对位 getCodeEditor 的 diff 分支（editorBrowser.ts:1514）：取 getModifiedEditor()。
+// IDiffEditor::getModifiedEditor() 在本仓以 QVariant 承载，故按 QObject* 取出后收窄。
+inline ICodeEditor *getCodeEditor(IDiffEditor *editor)
+{
+    if (!isDiffEditor(editor))
+        return nullptr;
+    auto *modified = editor->getModifiedEditor().value<QObject *>();
+    return dynamic_cast<ICodeEditor *>(modified);
+}
+
 } // namespace nextpilot::plotscope::editor
 
 #include <QObject>
 Q_DECLARE_INTERFACE(nextpilot::plotscope::editor::ICodeEditor, "nextpilot.ps.ICodeEditor/1.0")
+Q_DECLARE_INTERFACE(nextpilot::plotscope::editor::IActiveCodeEditor, "nextpilot.ps.IActiveCodeEditor/1.0")

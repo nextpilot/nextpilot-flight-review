@@ -54,10 +54,13 @@ class ScintillaViewModel;
 // 缩进、Lua/Python 语法高亮，颜色随工作台主题切换。契约形状对齐其它 customEditor
 // （save / dirty / 脏回调 / resource，见 ProtocolEditorProvider / PlotEditorProvider）。
 // 直接继承 ScintillaEditBase，不多包一层 QWidget。
-class ScintillaEditorWidget final : public ScintillaEditBase, public editor::ICodeEditor
+// 对位基准 IActiveCodeEditor extends ICodeEditor：只直接继承 IActiveCodeEditor（它已含 ICodeEditor 面），
+// 避免菱形继承导致 ICodeEditor 成为歧义基类。Q_INTERFACES 同声明两个接口，供 qobject_cast 取用。
+class ScintillaEditorWidget final : public ScintillaEditBase, public editor::IActiveCodeEditor
 {
     Q_OBJECT
     Q_INTERFACES(nextpilot::plotscope::editor::ICodeEditor)
+    Q_INTERFACES(nextpilot::plotscope::editor::IActiveCodeEditor)
 public:
     ScintillaEditorWidget(nextpilot::plotscope::workbench::IThemeService *theme,
                           const nextpilot::plotscope::workbench::IResourceEditorInput &ref, QWidget *parent = nullptr,
@@ -182,7 +185,7 @@ public:
     void setEol(const QString &eol) override;
     void setLanguageId(const QString &languageId) override;
     void setIndentation(int tabSize, bool insertSpaces) override;
-    void revealLine(int lineNumber) override;
+    void revealLine(int lineNumber, editor::ScrollType scrollType = editor::ScrollType::Immediate) override;
     void revealPosition(int lineNumber, int column) override;
     // IEditor.revealRangeInCenter(range, scrollType)：区间居中到视口。
     void revealRangeInCenter(const editor::core::Range &range, editor::ScrollType scrollType) override;
@@ -192,6 +195,8 @@ public:
     std::optional<editor::ICodeEditorViewState> saveViewState() override;
     void restoreViewState(const editor::ICodeEditorViewState &state) override;
     // ---- 编辑区标准命令的契约面（对位 IEditor / ICodeEditor / IViewModel）----
+    // IEditor.getEditorType()：返回 EditorType::ICodeEditor，供 isCodeEditor/getCodeEditor 判别。
+    QString getEditorType() const override;
     // ICodeEditor.getModel(): ITextModel | null。
     editor::ITextModel *getModel() const override;
     // IEditor.hasTextFocus()：文本区是否持键盘焦点（基准 clipboard 命令的前置守卫）。
@@ -206,8 +211,62 @@ public:
     void trigger(const QString &source, const QString &handlerId, const QVariant &payload = QVariant()) override;
     // 状态变化通知：刷新 cursor/状态栏（对位 editorStatus 监听 model 状态变更）。
     void notifyStatusChanged();
-    // 对位 ICodeEditor.onDidChangeCursorPosition：光标/选区变化的事件面（本仓事件源为 statusChanged）。
-    std::unique_ptr<base::IDisposable> onDidChangeCursorPosition(std::function<void()> listener) override;
+    // 对位 ICodeEditor.onDidChangeCursorPosition：光标位置变化的事件面，负载为事件时刻快照。
+    std::unique_ptr<base::IDisposable>
+    onDidChangeCursorPosition(std::function<void(const editor::ICursorPositionChangedEvent &)> listener) override;
+
+    // ---- 模型与内容（对位 editorBrowser.ts:945 getValue / :951 setValue / :627 onDidChangeModelContent）----
+    QString getValue() const override;
+    void setValue(const QString &value) override;
+    std::unique_ptr<base::IDisposable>
+    onDidChangeModelContent(std::function<void(const editor::IModelContentChangedEvent &)> listener) override;
+
+    // ---- 位置与选区（editorBrowser.ts:1290 getPosition / :1300 getSelections / :657 onDidChangeCursorSelection；
+    //      editorCommon.ts:321 setPosition / :406 setSelections，ICodeEditor 继承面）----
+    editor::core::Position getPosition() const override;
+    void setPosition(const editor::core::Position &position, const QString &source = QString()) override;
+    QList<editor::core::Selection> getSelections() const override;
+    void setSelections(const QList<editor::core::Selection> &selections, const QString &source = QString()) override;
+    std::unique_ptr<base::IDisposable>
+    onDidChangeCursorSelection(std::function<void(const editor::ICursorSelectionChangedEvent &)> listener) override;
+
+    // ---- 可见区与滚动（对位 editorBrowser.ts:979 getScrollTop / :1108 getVisibleRanges / :829 onDidScrollChange）----
+    int getScrollTop() const override;
+    QList<editor::core::Range> getVisibleRanges() const override;
+    std::unique_ptr<base::IDisposable>
+    onDidScrollChange(std::function<void(const editor::IScrollEvent &)> listener) override;
+
+    // ---- 编辑与撤销（对位 editorBrowser.ts:1030 executeEdits / :1016 pushUndoStop / :1021 popUndoStop）----
+    bool executeEdits(const QString &source, const QList<editor::core::ISingleEditOperation> &edits,
+                      const std::optional<QList<editor::core::Selection>> &endCursorState = std::nullopt) override;
+    bool pushUndoStop() override;
+    bool popUndoStop() override;
+
+    // ---- 装饰（对位 ICodeEditor 装饰面：editorBrowser.ts:672/1059/1064/1077/1343）----
+    std::unique_ptr<base::IDisposable>
+    onDidChangeModelDecorations(std::function<void(const editor::IModelDecorationsChangedEvent &)> listener) override;
+    QList<editor::IModelDecoration> getLineDecorations(int lineNumber) const override;
+    QList<editor::IModelDecoration> getDecorationsInRange(const editor::core::Range &range) const override;
+    // ITextModel 装饰查询（IL43YG）的只读数据入口：返回当前装饰表全量快照，不改表、不重绘。
+    // 装饰表本仓挂在编辑器承载层（基准挂在 ITextModel），故由 ScintillaTextModel 经此桥读取。
+    QList<editor::IModelDecoration> getAllDecorationsForModel() const;
+    QStringList deltaDecorations(const QStringList &oldDecorations,
+                                 const QList<editor::IModelDeltaDecoration> &newDecorations) override;
+    void changeDecorations(const std::function<void(editor::IModelDecorationsChangeAccessor &)> &callback) override;
+
+    // ---- 选项面（对位 editorBrowser.ts:647/905/910/915，updateOptions 承 editorCommon.ts:250）----
+    std::unique_ptr<base::IDisposable>
+    onDidChangeConfiguration(std::function<void(const editor::config::ConfigurationChangedEvent &)> listener) override;
+    const editor::config::IComputedEditorOptions &getOptions() const override;
+    std::any getOption(editor::config::EditorOption id) const override;
+    editor::config::IEditorOptions getRawOptions() const override;
+    void updateOptions(const editor::config::IEditorOptions &newOptions) override;
+
+    // ---- 滚动/布局面（对位 editorBrowser.ts:819/992/1102）----
+    std::unique_ptr<base::IDisposable>
+    onDidLayoutChange(std::function<void(const editor::config::EditorLayoutInfo &)> listener) override;
+    void setScrollPosition(const editor::INewScrollPosition &position, editor::ScrollType scrollType) override;
+    editor::config::EditorLayoutInfo getLayoutInfo() const override;
 
     // ---- 调试视图（对位 VSCode BreakpointEditorContribution / current-line decoration）----
     // 断点状态归 DebugModel，装饰的绘制/增删归 workbench 侧 BreakpointEditorContribution：
@@ -251,6 +310,35 @@ signals:
     // 都发本信号，订阅方按「当前态与上次记录态是否相等」幂等处理重复通知。
     void selectionChanged();
 
+    // 文档内容变化（对位 ICodeEditor.onDidChangeModelContent 的宿主通知面）：
+    // 每次 SCN_MODIFIED 之后发一次，不区分脏状态是否翻转。
+    void contentChanged();
+    // 可视区首行变化（对位 ICodeEditor.onDidScrollChange 的宿主通知面）：
+    // 只在首可见行真的变化时发，避免 SCN_UPDATEUI 的高频重复。
+    void scrolled();
+    // 装饰集合变化（对位 ICodeEditor.onDidChangeModelDecorations 的宿主通知面）：
+    // deltaDecorations / changeDecorations 落地后发一次。
+    void decorationsChanged();
+    // 选项变化（对位 ICodeEditor.onDidChangeConfiguration 的宿主通知面）：
+    // updateOptions 落地后发一次。
+    void configurationChanged();
+    // 布局变化（对位 ICodeEditor.onDidLayoutChange 的宿主通知面）：
+    // 尺寸/行高随 resizeEvent 变化后发一次。
+    void layoutChanged();
+
+    // ---- 契约事件负载面（对位基准 Event<T> 的 fire(e)）----
+    // 下列 signal 与上面的无参宿主通知面并列，专门用于 ICodeEditor.onDid* 契约订阅转发
+    // 「事件时刻快照」。emit 点就地构造 payload，订阅 lambda 只做转发，不在回调里回读
+    // getter（对位 IL42CQ ⑦第7条）。宿主无参 signal 保留给 cursorUndo / editorPart 等
+    // 既有直连订阅，二者负载口径分离、互不干扰。
+    void cursorPositionEvent(const editor::ICursorPositionChangedEvent &event);
+    void modelContentEvent(const editor::IModelContentChangedEvent &event);
+    void cursorSelectionEvent(const editor::ICursorSelectionChangedEvent &event);
+    void scrollEvent(const editor::IScrollEvent &event);
+    void layoutEvent(const editor::config::EditorLayoutInfo &info);
+    void decorationsEvent(const editor::IModelDecorationsChangedEvent &event);
+    void configurationEvent(const editor::config::ConfigurationChangedEvent &event);
+
 protected:
     // 跟随控件尺寸重排 minimap 几何与 Scintilla 右侧留白。
     void resizeEvent(QResizeEvent *event) override;
@@ -264,6 +352,60 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    // 首可见行（0 基）：onDidScrollChange 的自上次记录，用于只在真正滚动时发 scrolled。
+    int m_lastFirstVisibleLine = -1;
+
+    // ---- 选项承载（对位 ICodeEditor 选项面委托 IEditorConfiguration.options）----
+    // 载体差异：基准由 IEditorConfiguration 统一计算并缓存 IComputedEditorOptions；
+    // 本仓 Scintilla 以轻量快照承载，get(id) 按 EditorOption 枚举键取生效值。
+    class ComputedOptionsSnapshot final : public editor::config::IComputedEditorOptions
+    {
+    public:
+        std::any get(std::any id) const override
+        {
+            if (id.type() == typeid(editor::config::EditorOption))
+            {
+                const int key = static_cast<int>(std::any_cast<editor::config::EditorOption>(id));
+                const auto it = m_values.constFind(key);
+                if (it != m_values.constEnd())
+                    return it.value();
+            }
+            return {};
+        }
+        void set(editor::config::EditorOption id, std::any value)
+        {
+            m_values.insert(static_cast<int>(id), std::move(value));
+        }
+
+    private:
+        QHash<int, std::any> m_values;
+    };
+    editor::config::IEditorOptions m_rawOptions;
+    ComputedOptionsSnapshot m_computedOptions;
+
+    // ---- 装饰承载（对位 ICodeEditor 装饰面）----
+    // 载体差异：基准装饰挂在 ITextModel 并由各 contribution 下推多槽位 indicator；本仓
+    // 以单张 id→装饰表承载增删查，可见高亮统一用独立 indicator 槽位（避开 contrib 占用
+    // 的 0-12 槽），查询从表反查。装饰的业务语义仍归贡献侧。
+    static constexpr int kDecorationIndicator = 13;
+    struct HeldDecoration
+    {
+        editor::core::Range range;
+        editor::IModelDecorationOptions options;
+        QString ownerId;
+    };
+    QHash<QString, HeldDecoration> m_decorations;
+    int m_nextDecorationId = 1;
+    // 批次内累积「本次增删影响了哪些面」（对位 textModelEvents.IModelDecorationsChangedEvent）：
+    // changeDecorations 整批只发一次，故逐条增删只累加标志、不各自发事件。
+    editor::IModelDecorationsChangedEvent m_decorationEventAccum{false, false, false, false};
+    void applyDecorationHighlight(const QString &id, const editor::core::Range &range, bool add);
+    // 装饰增删的实际落表；emitSignal=false 供 changeDecorations 批量内复用，收敛为一次事件。
+    QStringList applyDelta(const QStringList &oldDecorations,
+                           const QList<editor::IModelDeltaDecoration> &newDecorations, bool emitSignal);
+    // 构造并发出 cursorSelectionEvent 负载（对位基准 fire(e)，e.oldSelections 为变化前快照）。
+    // selectionChanged 的两路 emit（updateUi / setSelection）都走这里，保证 old 快照口径一致。
+    void emitCursorSelectionEvent();
     FindWidget *findWidget(bool create);
     // minimap 懒创建 + 几何同步；enabled=false 时隐藏并收回右侧留白。
     void syncMinimap();
@@ -315,6 +457,9 @@ private:
     std::function<void(bool)> m_dirtyCallback;
     std::function<void()> m_contentChangedCallback;
     std::function<void()> m_selectionChangedCallback;
+    // 选区事件负载的「上一次发出的选区快照」（对位基准 ICursorSelectionChangedEvent.oldSelections）：
+    // 每次构造 cursorSelectionEvent 前取本快照作 old，再把当前选区写入，保证负载是事件时刻快照。
+    QVector<editor::core::Selection> m_lastEmittedSelections;
     // 装载/同步写入期间置位：抑制内容变更回调（模型 → 视图单向镜像）。
     bool m_internalUpdate = false;
     QPointer<FindWidget> m_findWidget;

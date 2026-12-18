@@ -628,7 +628,13 @@ class ConfigurationChangedEvent
 public:
     std::vector<bool> values{};
     ConfigurationChangedEvent() = default;
-    // TS method: public hasChanged(id: EditorOption): boolean {
+    explicit ConfigurationChangedEvent(std::vector<bool> changedValues) : values(std::move(changedValues)) {}
+    // 对位 editorOptions.ts:1064 public hasChanged(id: EditorOption): boolean
+    bool hasChanged(EditorOption id) const
+    {
+        const std::size_t index = static_cast<std::size_t>(id);
+        return index < values.size() && values.at(index);
+    }
 };
 
 // 对位 editorOptions.ts :1071 interface IComputedEditorOptions

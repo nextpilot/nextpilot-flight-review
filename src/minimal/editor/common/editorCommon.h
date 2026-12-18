@@ -313,6 +313,14 @@ public:
     virtual void run() {}
 };
 
+// 对位 editorCommon.ts:741 EditorType 常量对象：isCodeEditor 用字符串判别编辑器种类，
+// 避免 instanceof（基准原注）。本仓 QString 承载，值与基准逐字一致。
+struct EditorType
+{
+    static inline const QString ICodeEditor = QStringLiteral("vs.editor.ICodeEditor");
+    static inline const QString IDiffEditor = QStringLiteral("vs.editor.IDiffEditor");
+};
+
 // 对位 editorCommon.ts :224 IEditor（编辑器基础契约，核心方法面）。
 class IEditor
 {

@@ -57,11 +57,12 @@ AbstractEditorNavigationQuickAccessProvider::doProvide(IQuickPick *picker, const
 
         // 对位 :96-108：记住打开前的视口；光标后续再动也同步更新，供关闭时恢复。
         auto lastKnownEditorViewState = std::make_shared<std::optional<ICodeEditorViewState>>(editor->saveViewState());
-        disposables->add(editor
-                             ->onDidChangeCursorPosition([editor, lastKnownEditorViewState]() {
-                                 *lastKnownEditorViewState = editor->saveViewState();
-                             })
-                             .release());
+        disposables->add(
+            editor
+                ->onDidChangeCursorPosition([editor, lastKnownEditorViewState](const ICursorPositionChangedEvent &) {
+                    *lastKnownEditorViewState = editor->saveViewState();
+                })
+                .release());
         context.restoreViewState = [this, editor, lastKnownEditorViewState]() {
             if (lastKnownEditorViewState->has_value() && editor == activeTextEditorControl())
                 editor->restoreViewState(**lastKnownEditorViewState);

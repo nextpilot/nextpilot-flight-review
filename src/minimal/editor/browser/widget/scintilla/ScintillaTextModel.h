@@ -48,6 +48,16 @@ public:
     int getLineMaxColumn(int lineNumber) const override;
     QString getValueInRange(const editor::core::Range &range) const override;
 
+    // ITextModel 装饰查询（IL43YG）：从编辑器承载的装饰表只读过滤，经基类指针可达。
+    QList<editor::IModelDecoration> getLinesDecorations(int startLineNumber, int endLineNumber,
+                                                        const QString &ownerId = {}, bool filterOutValidation = false,
+                                                        bool filterFontDecorations = false) const override;
+    QList<editor::IModelDecoration> getAllDecorations(const QString &ownerId = {}, bool filterOutValidation = false,
+                                                      bool filterFontDecorations = false) const override;
+    QList<editor::IModelDecoration> getOverviewRulerDecorations(const QString &ownerId = {},
+                                                                bool filterOutValidation = false,
+                                                                bool filterFontDecorations = false) const override;
+
     // 内容代际：由视图在每次文档变更后递增（对位基准 model 的 versionId 单调递增语义）。
     void bumpVersion() { ++m_version; }
 

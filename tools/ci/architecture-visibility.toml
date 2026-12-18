@@ -66,6 +66,9 @@ exceptions = 'architecture-visibility-exceptions.toml'
 base      = 'src/minimal/base/**'
 platform  = 'src/minimal/platform/**'
 editor    = 'src/minimal/editor/**'
+# scintilla 实现本体：对位基准 CodeEditorWidget——只有实现面可用 SCI_*，
+# contrib 一律经 ICodeEditor 契约（IL425T「编辑器实现可替换」）。
+scintilla-impl = 'src/minimal/editor/browser/widget/scintilla/**'
 workbench = 'src/minimal/workbench/**'
 code      = 'src/minimal/code/**'
 code-main = 'src/minimal/code/electron-main/**'
@@ -128,6 +131,17 @@ path = '@editor'
 allow = ['@editor', '@base', '@platform', '@third']
 forbid = ['@workbench', '@code']
 note = 'editor 只引 base / platform'
+
+# 编辑器实现可替换（IL425T）：contrib 不得直接引 scintilla 实现面，一律经 ICodeEditor。
+# 存量直连点作为债登记（只许减不许增），新增直连会被 forbid 拦下；每迁移一个模块收窄 except。
+[[include]]
+path = 'src/minimal/editor/contrib/**'
+forbid = ['@scintilla-impl']
+except = [
+    'src/minimal/editor/browser/widget/scintilla/ScintillaEditorWidget.h',
+    'src/minimal/editor/browser/widget/scintilla/ScintillaEditUtil.h',
+]
+note = 'IL425T 存量直连债：contrib 暂放行 2 个 scintilla 实现头（widget/util），其余实现头（model/base 等）新增即拒绝；每迁移一模块删一条 except'
 
 [[include]]
 path = '@workbench'

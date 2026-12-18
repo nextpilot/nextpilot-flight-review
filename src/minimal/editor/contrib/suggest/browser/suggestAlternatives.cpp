@@ -46,7 +46,7 @@ void SuggestAlternatives::set(const CompletionModel &model, int index, AcceptNex
     OtherSuggestions().setValue(commands::contextKeyService(), true);
     if (m_editor)
     {
-        m_listener = m_editor->onDidChangeCursorPosition([this]() {
+        m_listener = m_editor->onDidChangeCursorPosition([this](const ICursorPositionChangedEvent &) {
             // 对位 :52-55：if (!this._ignore) { this.reset(); }
             if (!m_ignore)
                 reset();
