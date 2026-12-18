@@ -53,6 +53,10 @@ void AccessibilityStatusContribution::refresh()
 
 void AccessibilityStatusContribution::dispose()
 {
+    // 撤销动作在 dispose() 里，unique_ptr 析构只 delete 不退订；accessibility 服务长寿命，
+    // 误留捕获裸 this 的 listener 会 UAF。
+    if (m_changeSub)
+        m_changeSub->dispose();
     m_changeSub.reset();
     if (m_item)
     {

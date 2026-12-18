@@ -103,6 +103,12 @@ void NotificationsStatus::refresh()
 
 void NotificationsStatus::dispose()
 {
+    // 撤销动作在 dispose() 里，unique_ptr 析构只 delete 不退订；通知模型（service 持有）
+    // 比本 contribution 长寿，误留捕获裸 this 的 listener 会 UAF。
+    if (m_notificationSub)
+        m_notificationSub->dispose();
+    if (m_filterSub)
+        m_filterSub->dispose();
     m_filterSub.reset();
     m_notificationSub.reset();
     if (m_item)

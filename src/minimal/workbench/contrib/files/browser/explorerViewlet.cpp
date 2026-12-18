@@ -542,6 +542,14 @@ ExplorerViewPaneContainer::~ExplorerViewPaneContainer()
 {
     if (activeExplorerView() == this)
         setActiveExplorerView(nullptr);
+    // 退订句柄的撤销动作在 dispose() 里（LambdaDisposable），unique_ptr 析构只 delete 不退订。
+    // config 服务与组模型都比本视图长寿，误留捕获裸 this 的 listener 会 UAF。
+    if (m_configSubscription)
+        m_configSubscription->dispose();
+    for (auto &sub : m_groupModelSubscriptions)
+        if (sub)
+            sub->dispose();
+    m_groupModelSubscriptions.clear();
 }
 
 // explorer.* 配置读回（合并值；默认值来自 explorerFileContrib 的 schema 注册）。

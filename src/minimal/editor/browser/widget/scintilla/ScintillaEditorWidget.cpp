@@ -735,6 +735,9 @@ void ScintillaEditorWidget::setFileService(files::IFileService *service)
         return;
     m_fileService = service;
     // 注入服务后重建监听：优先走契约，回退项清掉避免双源重复通知。
+    // 注意：watch/onDidFilesChange 的退订句柄捕获的是 FileService/provider（this），
+    // 其寿命不保证长于本 widget；此时 dispose() 反会解引用已析构的捕获对象 → UAF。
+    // 故这里只 reset（不 dispose）——被捕获对象死后这些 lambda 本就再不会被 fire。
     m_fileWatchHandle.reset();
     m_fileChangeSubscription.reset();
     if (m_fileWatcher)
@@ -774,6 +777,10 @@ ScintillaEditorWidget::~ScintillaEditorWidget()
     m_contributions.reset();
     if (m_themeConnection)
         QObject::disconnect(m_themeConnection);
+    // 三个退订句柄捕获的 this（config / fileService / provider）都是外部注入的原始指针，
+    // 寿命不保证长于本 widget（测试里常是局部构造）。此时 dispose() 会解引用已析构的
+    // 捕获对象 → UAF（实测 QFileSystemWatcher::removePath 跳 0x0）。故不在此 dispose，
+    // 交给 unique_ptr 析构只 delete；被捕获对象死后这些 listener 也不会再被 fire。
 }
 
 void ScintillaEditorWidget::configureLexer(const QString &firstLine)
@@ -1819,6 +1826,7 @@ void ScintillaEditorWidget::rewatchFile(const QString &path, const QString &oldP
         // 契约路径：另存为换目标时重建 watch（旧句柄撤销），原子替换也靠重建覆盖。
         if (oldPath.isEmpty() || oldPath == path)
         {
+            // 同 setFileService：句柄捕获的 provider 寿命不保证长于本 widget，只 reset 不 dispose。
             m_fileWatchHandle.reset();
             m_fileWatchHandle = m_fileService->watch(foundation::URI::file(path), files::IWatchOptions{});
         }

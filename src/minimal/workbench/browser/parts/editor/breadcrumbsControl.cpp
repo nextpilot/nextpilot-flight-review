@@ -233,6 +233,10 @@ BreadcrumbsControlFactory::BreadcrumbsControlFactory(
 BreadcrumbsControlFactory::~BreadcrumbsControlFactory()
 {
     m_control.reset();
+    // 撤销动作在 dispose() 里，unique_ptr 析构只 delete 不退订；config 服务长寿命，
+    // 误留捕获裸 this 的 listener 会 UAF。
+    if (m_configSubscription)
+        m_configSubscription->dispose();
     m_configSubscription.reset();
 }
 

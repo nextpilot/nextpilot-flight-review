@@ -94,6 +94,10 @@ EditorStatusContribution::EditorStatusContribution(const instantiation::Services
 
 void EditorStatusContribution::bindToActiveEditor()
 {
+    // 切换活动编辑器：必须先 dispose 从旧 editor 退订（撤销动作在 dispose() 里，
+    // unique_ptr::reset 只 delete 不退订），否则旧 editor 残留捕获裸 this 的 listener → UAF。
+    if (m_cursorSubscription)
+        m_cursorSubscription->dispose();
     m_cursorSubscription.reset();
     ICodeEditor *editor = m_editorService ? m_editorService->getActiveCodeEditor() : nullptr;
     if (!editor)
@@ -128,6 +132,12 @@ EditorStatusContribution::~EditorStatusContribution() { dispose(); }
 
 void EditorStatusContribution::dispose()
 {
+    // 撤销动作在 dispose() 里；unique_ptr::reset 只 delete 不退订，捕获裸 this 的
+    // listener 会滞留在长寿命的 editorService / editor → UAF。
+    if (m_cursorSubscription)
+        m_cursorSubscription->dispose();
+    if (m_activeSubscription)
+        m_activeSubscription->dispose();
     m_cursorSubscription.reset();
     m_activeSubscription.reset();
     // 逆序释放：句柄 dispose 幂等（StatusBarItem::dispose）。

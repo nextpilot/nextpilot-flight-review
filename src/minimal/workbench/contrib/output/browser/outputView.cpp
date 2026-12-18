@@ -105,6 +105,16 @@ OutputViewPane::OutputViewPane(Workbench &workbench, QWidget *parent) : QWidget(
     }
 }
 
+OutputViewPane::~OutputViewPane()
+{
+    // 退订句柄的撤销动作在 dispose() 里（LambdaDisposable），unique_ptr 析构只 delete 不退订。
+    // 事件源 outputService 是本 pane 的长寿命外部服务，误留捕获裸 this 的 listener 会 UAF。
+    if (m_contentSub)
+        m_contentSub->dispose();
+    if (m_activeSub)
+        m_activeSub->dispose();
+}
+
 void OutputViewPane::reloadFromChannel()
 {
     if (!m_outputService)

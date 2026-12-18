@@ -28,6 +28,7 @@ class OutputViewPane final : public QWidget
     Q_OBJECT
 public:
     explicit OutputViewPane(workbench::Workbench &workbench, QWidget *parent = nullptr);
+    ~OutputViewPane() override;
 
     // 追加一条（内部在信号上调用；公开是为了单测直接喂数据）。
     void appendMessage(const QString &level, const QString &source, const QString &text, const QString &locator);

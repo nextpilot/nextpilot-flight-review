@@ -59,6 +59,10 @@ void SuggestAlternatives::reset()
     // 对位 :31-34 reset：context key 复位 + 监听 dispose + _model/_acceptNext/
     // _ignore 清账（_index 不动——基准 :35-41 未触碰 _index）。
     OtherSuggestions().reset(commands::contextKeyService());
+    // 撤销动作在 dispose() 里，unique_ptr 析构只 delete 不退订；editor 长寿命，
+    // 误留捕获裸 this 的 listener 会 UAF。
+    if (m_listener)
+        m_listener->dispose();
     m_listener.reset();
     m_model = CompletionModel();
     m_acceptNext = nullptr;
