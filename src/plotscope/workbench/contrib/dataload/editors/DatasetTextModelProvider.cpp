@@ -1,7 +1,6 @@
 #include "DatasetTextModelProvider.h"
 
-#include "ModelService.h"
-#include "modelService.h"
+#include "dataengine/common/services/modelService.h"
 
 #include <QFileInfo>
 #include <QHash>
@@ -113,7 +112,7 @@ void DatasetTextModelContentProvider::ensureWatchingModels()
     m_modelAddedSub = m_models->onModelAdded()([this](DatasetId id) { resolvePending(id); });
 }
 
-void DatasetTextModelContentProvider::resolvePending(dataset::DatasetId id)
+void DatasetTextModelContentProvider::resolvePending(dataengine::DatasetId id)
 {
     if (!m_models)
         return;

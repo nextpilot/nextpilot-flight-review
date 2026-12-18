@@ -1,4 +1,4 @@
-#include "CompassRose.h"
+#include "fastplot/CompassRose.h"
 
 #include <QFontMetrics>
 #include <QPainter>

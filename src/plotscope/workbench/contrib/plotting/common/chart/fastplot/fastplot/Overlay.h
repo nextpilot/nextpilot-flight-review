@@ -7,8 +7,8 @@
 #include <QString>
 #include <QVector>
 
-#include "Viewport.h"
-#include "SemanticColors.h"
+#include "fastplot/Viewport.h"
+#include "fastplot/SemanticColors.h"
 
 namespace nextpilot::plotscope::fastplot {
 

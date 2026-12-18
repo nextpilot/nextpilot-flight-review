@@ -1,7 +1,7 @@
 #pragma once
 
-#include "PlotData.h"
-#include "Viewport.h"
+#include "fastplot/PlotData.h"
+#include "fastplot/Viewport.h"
 
 #include <QRectF>
 #include <QVector>

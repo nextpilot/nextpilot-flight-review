@@ -72,15 +72,15 @@ const char *const kDataCommandIds[] = {"data.dataset.add", "data.dataset.list", 
 
 TEST_CASE("dataset: 进程级数据中枢可读写数据集")
 {
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
 
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"), QVector<double>{1.0, 2.0, 3.0});
-    const dataset::DatasetId id = models->createModel(std::move(ds));
+    const dataengine::DatasetId id = models->createModel(std::move(ds));
 
-    const dataset::Dataset *stored = models->getModel(id);
+    const dataengine::Dataset *stored = models->getModel(id);
     REQUIRE(stored != nullptr);
     CHECK(stored->name() == QStringLiteral("flight"));
     CHECK(models->getModels().size() == 1);
@@ -130,9 +130,9 @@ TEST_CASE("dataset: DataWorkbenchContribution 按 VSCode 机制注册命令与 R
         }
 
         // 命令作用于真实数据中枢：add → list → clear。
-        auto *dataSvc = fake.services.get(data::kDataEngineServiceId);
+        auto *dataSvc = fake.services.get(dataengine::kDataEngineServiceId);
         REQUIRE(dataSvc != nullptr);
-        auto *dataModels = fake.services.get(data::kModelServiceId);
+        auto *dataModels = fake.services.get(dataengine::kModelServiceId);
         REQUIRE(dataModels != nullptr);
         QVariantMap addArgs;
         addArgs.insert(QStringLiteral("name"), QStringLiteral("t1"));
@@ -195,8 +195,8 @@ TEST_CASE("dataset: 两个贡献进入进程级登记表")
 TEST_CASE("dataset: 真实 CSV 经 data.load 摄取链落库")
 {
     using namespace nextpilot::plotscope;
-    data::ModelService models;
-    data::DataEngineService service(models);
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
 
     const QString fixture = QString::fromUtf8(PS_TEST_FIXTURE_DIR) + QStringLiteral("/demo_flight.csv");
     const auto loaded = service.orchestrator().openFile(fixture, QStringList{QStringLiteral("csv")});
@@ -230,8 +230,8 @@ TEST_CASE("dataset: 表格编辑器渲染真实数据且 clear 后不悬垂")
     QApplication app(argc, argv);
 
     using namespace nextpilot::plotscope;
-    data::ModelService models;
-    data::DataEngineService service(models);
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
 
     const QString fixture = QString::fromUtf8(PS_TEST_FIXTURE_DIR) + QStringLiteral("/demo_flight.csv");
     const auto loaded = service.orchestrator().openFile(fixture, QStringList{QStringLiteral("csv")});
@@ -243,7 +243,8 @@ TEST_CASE("dataset: 表格编辑器渲染真实数据且 clear 后不悬垂")
 
     // 经 DI 契约注入 DataEngineService：provider 只从 accessor 取数，无全局回退。
     auto providerCollection = std::make_shared<ServiceCollection>();
-    providerCollection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
+    providerCollection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&service));
+    providerCollection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&models));
     InstantiationService providerServices(providerCollection);
     data::DataTableEditorProvider provider(providerServices.accessor());
     workbench::IResourceEditorInput ref{QStringLiteral("dataset:/%1/%2").arg(loaded.value()).arg(table),
@@ -257,7 +258,7 @@ TEST_CASE("dataset: 表格编辑器渲染真实数据且 clear 后不悬垂")
     CHECK(model->rowCount() > 0); // 真实数据已渲染进模型
 
     // 悬垂指针回归：清空模型表后模型必须解绑（rowCount 归零），不得 UAF。
-    for (const dataset::DatasetId id : models.getModels())
+    for (const dataengine::DatasetId id : models.getModels())
         models.destroyModel(id);
     CHECK(model->rowCount() == 0);
 
@@ -291,27 +292,28 @@ TEST_CASE("dataset: 数据源树渲染出 source 行与列节点（数据源不�
     QApplication app(argc, argv);
 
     using namespace nextpilot::plotscope;
-    data::ModelService models;
-    data::DataEngineService service(models);
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
 
     // 一张含列的表 → 一个数据集 → 挂到一个数据源。
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"),
                     QVector<double>{1.0, 2.0, 3.0});
-    const dataset::DatasetId dsId = models.createModel(std::move(ds));
+    const dataengine::DatasetId dsId = models.createModel(std::move(ds));
 
-    dataset::DataSourceInfo info;
+    dataengine::DataSourceInfo info;
     info.name = QStringLiteral("demo_flight.csv");
     info.origin = QStringLiteral("/tmp/demo_flight.csv");
-    info.kind = dataset::SourceKind::File;
-    info.state = dataset::SourceState::Closed;
+    info.kind = dataengine::SourceKind::File;
+    info.state = dataengine::SourceState::Closed;
     info.datasetIds.append(dsId);
     const int sourceId = service.orchestrator().addSource(info);
     REQUIRE(sourceId >= 0);
 
     // 真实构造数据源树（editors 可空：本用例不双击开表）。
-    std::unique_ptr<QWidget> tree(contrib::data::createDataSourceTree(nullptr, &service, nullptr, nullptr, nullptr));
+    std::unique_ptr<QWidget> tree(
+        contrib::data::createDataSourceTree(nullptr, &service, &models, nullptr, nullptr, nullptr));
     REQUIRE(tree != nullptr);
     auto *view = tree->findChild<QTreeWidget *>(QStringLiteral("dataSourceTree"));
     REQUIRE(view != nullptr);
@@ -352,10 +354,11 @@ TEST_CASE("dataset: 数据源树无源时展示空态而非空白树")
     QApplication app(argc, argv);
 
     using namespace nextpilot::plotscope;
-    data::ModelService models;
-    data::DataEngineService service(models);
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
 
-    std::unique_ptr<QWidget> tree(contrib::data::createDataSourceTree(nullptr, &service, nullptr, nullptr, nullptr));
+    std::unique_ptr<QWidget> tree(
+        contrib::data::createDataSourceTree(nullptr, &service, &models, nullptr, nullptr, nullptr));
     REQUIRE(tree != nullptr);
     auto *view = tree->findChild<QTreeWidget *>(QStringLiteral("dataSourceTree"));
     auto *empty = tree->findChild<QWidget *>(QStringLiteral("dataEmptyState"));
@@ -407,16 +410,16 @@ TEST_CASE("dataset: 数据源操作命令真执行（暂停/恢复/重命名/移
     const auto accessor = instantiation.accessor();
     fake.services = accessor;
 
-    data::ModelService models;
-    data::DataEngineService service(models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(&models));
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&models));
 
-    dataset::DataSourceInfo info;
+    dataengine::DataSourceInfo info;
     info.name = QStringLiteral("log.csv");
     info.origin = QStringLiteral("/tmp/log.csv");
-    info.kind = dataset::SourceKind::Live;
-    info.state = dataset::SourceState::Streaming;
+    info.kind = dataengine::SourceKind::Live;
+    info.state = dataengine::SourceState::Streaming;
     const int id = service.orchestrator().addSource(info);
     REQUIRE(id >= 0);
 
@@ -431,10 +434,10 @@ TEST_CASE("dataset: 数据源操作命令真执行（暂停/恢复/重命名/移
 
     // data.pause → 状态变 Paused。
     CHECK(run(QStringLiteral("data.pause"), {{QStringLiteral("id"), id}}).toBool());
-    CHECK(service.orchestrator().sourceInfo(id)->state == dataset::SourceState::Paused);
+    CHECK(service.orchestrator().sourceInfo(id)->state == dataengine::SourceState::Paused);
     // data.resume → 状态变 Streaming。
     CHECK(run(QStringLiteral("data.resume"), {{QStringLiteral("id"), id}}).toBool());
-    CHECK(service.orchestrator().sourceInfo(id)->state == dataset::SourceState::Streaming);
+    CHECK(service.orchestrator().sourceInfo(id)->state == dataengine::SourceState::Streaming);
     // data.source.rename → 显示名改变。
     CHECK(run(QStringLiteral("data.source.rename"),
               {{QStringLiteral("id"), id}, {QStringLiteral("name"), QStringLiteral("renamed.csv")}})
@@ -468,14 +471,14 @@ TEST_CASE("dataset: data.export.csv 真导出文件内容而非 no-op")
     const auto accessor = instantiation.accessor();
     fake.services = accessor;
 
-    data::ModelService models;
-    data::DataEngineService service(models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(&models));
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&models));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"), QVector<double>{1.5, 2.5});
-    const dataset::DatasetId dsId = models.createModel(std::move(ds));
+    const dataengine::DatasetId dsId = models.createModel(std::move(ds));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     const QString dir = QDir::tempPath() + QStringLiteral("/ps_export_test");
@@ -523,10 +526,10 @@ TEST_CASE("dataset: 缓存与重载命令真执行（clearCache/cache.stats/relo
     const auto accessor = instantiation.accessor();
     fake.services = accessor;
 
-    data::ModelService models;
-    data::DataEngineService service(models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(&models));
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     auto run = [&](const QString &cmd, const QVariantMap &args = {}) {
@@ -576,10 +579,10 @@ TEST_CASE("dataset: data.recent 记录并回读最近文件（去重/置顶）")
     const auto accessor = instantiation.accessor();
     fake.services = accessor;
 
-    data::ModelService models;
-    data::DataEngineService service(models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(&models));
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     auto recent = [&](const QString &path = QString()) {
@@ -634,16 +637,16 @@ TEST_CASE("dataset: 派生/过滤/状态命令落地（datasetService 派生 sto
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
 
     // 造一条 imu.x 通道（time 0..4，value 1..5）供派生使用。
-    auto ds = dataset::Dataset::create(QStringLiteral("derive-flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("derive-flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0, 1, 2, 3, 4});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"), QVector<double>{1, 2, 3, 4, 5});
-    const dataset::DatasetId id = models->createModel(std::move(ds));
+    const dataengine::DatasetId id = models->createModel(std::move(ds));
 
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
@@ -727,10 +730,10 @@ TEST_CASE("dataset: 实时连接命令落地（data.live.connect/stats/pause/dis
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     auto cmd = [&](const char *name, const QVariantMap &args) {
@@ -809,10 +812,10 @@ TEST_CASE("dataset: sink 录制命令落地（raw/mcap × file/udp 正交组合�
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     auto cmd = [&](const char *name, const QVariantMap &args) {
@@ -916,10 +919,10 @@ TEST_CASE("dataset: data.time.align 五模式落地（迁移核对补测）")
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -930,16 +933,16 @@ TEST_CASE("dataset: data.time.align 五模式落地（迁移核对补测）")
     CHECK(commands::commandsRegistry().getCommand(QStringLiteral("data.time.align")).has_value());
 
     // 两个源：源 A 时间 [0,10]，源 B 时间 [100,110]（单位 ns，加表时传入秒）。
-    auto makeSource = [service](const QString &name, double t0, double t1, int *dsOut) {
-        auto ds = dataset::Dataset::create(name, QStringLiteral("csv"));
+    auto makeSource = [service, models](const QString &name, double t0, double t1, int *dsOut) {
+        auto ds = dataengine::Dataset::create(name, QStringLiteral("csv"));
         ds.addTable(QStringLiteral("imu"), QVector<double>{t0, t1});
         ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral(""), QVector<double>{1.0, 2.0});
-        const dataset::DatasetId dsId = models->createModel(std::move(ds));
-        dataset::DataSourceInfo info;
+        const dataengine::DatasetId dsId = models->createModel(std::move(ds));
+        dataengine::DataSourceInfo info;
         info.name = name;
         info.origin = QStringLiteral("/tmp/%1").arg(name);
-        info.kind = dataset::SourceKind::File;
-        info.state = dataset::SourceState::Closed;
+        info.kind = dataengine::SourceKind::File;
+        info.state = dataengine::SourceState::Closed;
         info.datasetIds.append(dsId);
         *dsOut = service->orchestrator().addSource(info);
     };
@@ -986,10 +989,10 @@ TEST_CASE("dataset: data.exportSnapshot xlsx 真落盘（迁移核对补测）")
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -998,11 +1001,11 @@ TEST_CASE("dataset: data.exportSnapshot xlsx 真落盘（迁移核对补测）")
     };
     CHECK(commands::commandsRegistry().getCommand(QStringLiteral("data.exportSnapshot")).has_value());
 
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"),
                     QVector<double>{1.5, 2.5, 3.5});
-    const dataset::DatasetId dsId = models->createModel(std::move(ds));
+    const dataengine::DatasetId dsId = models->createModel(std::move(ds));
 
     const QString path = QDir::tempPath() + QStringLiteral("/ps_export_snapshot_test.xlsx");
     QFile::remove(path);
@@ -1036,8 +1039,8 @@ TEST_CASE("dataset: 录制路按源关联（sourceId 落到 list）")
 {
     rec::Recorders recorders; // 录制路归 ps_recording：本地实例直测模块能力
     using namespace nextpilot::plotscope;
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
     using namespace nextpilot::plotscope::rec;
     QString err;
     const QString path = QDir::tempPath() + QStringLiteral("/ps_rec_scope_test.raw");
@@ -1068,10 +1071,10 @@ TEST_CASE("dataset: 老命令面剩余项全部注册（迁移核对补测）")
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
 
     // 老 DataCommandsHandler 剩余命令必须逐条注册到 commandsRegistry。
@@ -1098,10 +1101,10 @@ TEST_CASE("dataset: data.params 读 Text 参数表（迁移核对补测）")
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -1109,16 +1112,16 @@ TEST_CASE("dataset: data.params 读 Text 参数表（迁移核对补测）")
         return c->handler(accessor, args);
     };
 
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("params"), QVector<double>{0.0, 1.0});
     const QByteArray k0 = "SYS_ID", k1 = "FW_VER", v0 = "42", v1 = "1.2.3";
     const QVector<const char *> keys{k0.constData(), k1.constData()};
     const QVector<const char *> vals{v0.constData(), v1.constData()};
-    ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("key"), QStringLiteral(""), dataset::ValueType::Text,
+    ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("key"), QStringLiteral(""), dataengine::ValueType::Text,
                       keys.constData(), nullptr, 2);
-    ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("value"), QStringLiteral(""), dataset::ValueType::Text,
-                      vals.constData(), nullptr, 2);
-    const dataset::DatasetId dsId = models->createModel(std::move(ds));
+    ds.addColumnTyped(QStringLiteral("params"), QStringLiteral("value"), QStringLiteral(""),
+                      dataengine::ValueType::Text, vals.constData(), nullptr, 2);
+    const dataengine::DatasetId dsId = models->createModel(std::move(ds));
 
     QVariantMap args;
     args.insert(QStringLiteral("dataset"), static_cast<qlonglong>(dsId));
@@ -1146,10 +1149,10 @@ TEST_CASE("dataset: data.rate.set 范围校验与 config 隔离（迁移核对�
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -1196,10 +1199,10 @@ TEST_CASE("dataset: data.transform.set/clear 与 workspace 存取（迁移核对
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -1208,16 +1211,16 @@ TEST_CASE("dataset: data.transform.set/clear 与 workspace 存取（迁移核对
     };
 
     // 构造一个带 origin 的源，transform 用 origin 定位。
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"),
                     QVector<double>{1.0, 2.0, 3.0});
-    const dataset::DatasetId dsId = models->createModel(std::move(ds));
-    dataset::DataSourceInfo info;
+    const dataengine::DatasetId dsId = models->createModel(std::move(ds));
+    dataengine::DataSourceInfo info;
     info.name = QStringLiteral("flight");
     info.origin = QStringLiteral("/tmp/ps_transform_test.csv");
-    info.kind = dataset::SourceKind::File;
-    info.state = dataset::SourceState::Closed;
+    info.kind = dataengine::SourceKind::File;
+    info.state = dataengine::SourceState::Closed;
     info.datasetIds.append(dsId);
     const int srcId = service->orchestrator().addSource(info);
     REQUIRE(srcId >= 0);
@@ -1255,8 +1258,8 @@ TEST_CASE("dataset: data.transform.set/clear 与 workspace 存取（迁移核对
 TEST_CASE("dataset: TCP/串口实时后端连接（迁移核对补测）")
 {
     using namespace nextpilot::plotscope;
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
 
     // TCP 监听模式：建源成功，mode=listen，连接存在。
     QString err, mode;
@@ -1295,10 +1298,10 @@ TEST_CASE("dataset: data.source.properties 属性详情（迁移核对补测）"
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -1306,16 +1309,16 @@ TEST_CASE("dataset: data.source.properties 属性详情（迁移核对补测）"
         return c->handler(accessor, args);
     };
 
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"),
                     QVector<double>{1.0, 2.0, 3.0});
-    const dataset::DatasetId dsId = models->createModel(std::move(ds));
-    dataset::DataSourceInfo info;
+    const dataengine::DatasetId dsId = models->createModel(std::move(ds));
+    dataengine::DataSourceInfo info;
     info.name = QStringLiteral("flight");
     info.origin = QStringLiteral("/tmp/flight.csv");
-    info.kind = dataset::SourceKind::File;
-    info.state = dataset::SourceState::Closed;
+    info.kind = dataengine::SourceKind::File;
+    info.state = dataengine::SourceState::Closed;
     info.formatHint = QStringLiteral("csv");
     info.datasetIds.append(dsId);
     const int srcId = service->orchestrator().addSource(info);
@@ -1360,10 +1363,10 @@ TEST_CASE("dataset: data.series/export/marker 脚本数据出口（迁移核对�
     InstantiationService instantiation(collection);
     const auto accessor = instantiation.accessor();
 
-    auto *models = new data::ModelService();
-    auto *service = new data::DataEngineService(*models);
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(service));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(models));
+    auto *models = new dataengine::ModelService();
+    auto *service = new dataengine::DataEngineService(*models);
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(service));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(models));
     auto contribution = std::make_unique<contrib::data::DataExplorerContribution>(accessor);
     auto cmd = [&](const char *name, const QVariantMap &args) {
         const auto c = commands::commandsRegistry().getCommand(QString::fromLatin1(name));
@@ -1373,11 +1376,11 @@ TEST_CASE("dataset: data.series/export/marker 脚本数据出口（迁移核对�
     for (const char *id : {"data.series", "data.export", "data.marker"})
         CHECK(commands::commandsRegistry().getCommand(QString::fromLatin1(id)).has_value());
 
-    auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+    auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
     ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
     ds.addF64Column(QStringLiteral("imu"), QStringLiteral("roll"), QStringLiteral("deg"),
                     QVector<double>{10.0, 20.0, 30.0});
-    const dataset::DatasetId dsId = models->createModel(std::move(ds));
+    const dataengine::DatasetId dsId = models->createModel(std::move(ds));
 
     QVariantMap args;
     args.insert(QStringLiteral("dataset"), static_cast<qlonglong>(dsId));
@@ -1625,12 +1628,12 @@ TEST_CASE("dataset: IDataEngineService 经 registerSingleton 由容器创建并�
     const instantiation::ServicesAccessor accessor = services.accessor();
 
     // 经契约取：容器首次 get 时由 SyncDescriptor 工厂创建 DataEngineService（含 recorders 依赖）。
-    data::IDataEngineService *viaContract = accessor.get(data::kDataEngineServiceId);
+    dataengine::IDataEngineService *viaContract = accessor.get(dataengine::kDataEngineServiceId);
     REQUIRE(viaContract != nullptr);
     // 同一容器再取：同一实例（容器持有、缓存语义）。
-    CHECK(accessor.get(data::kDataEngineServiceId) == viaContract);
+    CHECK(accessor.get(dataengine::kDataEngineServiceId) == viaContract);
     // 经契约访问真实能力，证明接口不是空壳。
-    data::IModelService *models = accessor.get(data::kModelServiceId);
+    dataengine::IModelService *models = accessor.get(dataengine::kModelServiceId);
     REQUIRE(models != nullptr);
     CHECK(models->getModels().isEmpty());
 }
@@ -1640,21 +1643,21 @@ TEST_CASE("dataset: serviceFrom 纯契约取数（无全局回退）")
     using namespace nextpilot::plotscope;
 
     // 容器内放一个契约服务实例（栈对象，容器只借不拥有）。
-    data::ModelService containerModels;
-    data::DataEngineService containerService(containerModels);
+    dataengine::ModelService containerModels;
+    dataengine::DataEngineService containerService(containerModels);
     auto collection = std::make_shared<ServiceCollection>();
-    collection->set(data::kDataEngineServiceId, static_cast<data::IDataEngineService *>(&containerService));
-    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(&containerModels));
+    collection->set(dataengine::kDataEngineServiceId, static_cast<dataengine::IDataEngineService *>(&containerService));
+    collection->set(dataengine::kModelServiceId, static_cast<dataengine::IModelService *>(&containerModels));
     InstantiationService services(collection);
     const instantiation::ServicesAccessor accessor = services.accessor();
 
-    data::IDataEngineService *viaHelper = data::serviceFrom(accessor);
+    dataengine::IDataEngineService *viaHelper = dataengine::serviceFrom(accessor);
     REQUIRE(viaHelper != nullptr);
-    CHECK(viaHelper == static_cast<data::IDataEngineService *>(&containerService));
+    CHECK(viaHelper == static_cast<dataengine::IDataEngineService *>(&containerService));
 
     // 无服务的空 accessor：纯契约返回 nullptr，不再回退全局寄存器。
     const instantiation::ServicesAccessor empty;
-    CHECK(data::serviceFrom(empty) == nullptr);
+    CHECK(dataengine::serviceFrom(empty) == nullptr);
 }
 
 TEST_CASE("dataset: data.load.pick 贡献到命令面板（GUI 导入入口可达）")

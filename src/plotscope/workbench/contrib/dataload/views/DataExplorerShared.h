@@ -113,15 +113,15 @@ inline constexpr int kRoleParamName = Qt::UserRole + 8;
 inline constexpr int kRoleParamValue = Qt::UserRole + 9;
 
 // ---- 共享薄辅助 ----
-inline QString stateText(dataset::SourceState state)
+inline QString stateText(dataengine::SourceState state)
 {
     switch (state)
     {
-        case dataset::SourceState::Opening: return QStringLiteral("打开中");
-        case dataset::SourceState::Streaming: return QStringLiteral("运行中");
-        case dataset::SourceState::Paused: return QStringLiteral("已暂停");
-        case dataset::SourceState::Closed: return QStringLiteral("已加载");
-        case dataset::SourceState::Error: return QStringLiteral("错误");
+        case dataengine::SourceState::Opening: return QStringLiteral("打开中");
+        case dataengine::SourceState::Streaming: return QStringLiteral("运行中");
+        case dataengine::SourceState::Paused: return QStringLiteral("已暂停");
+        case dataengine::SourceState::Closed: return QStringLiteral("已加载");
+        case dataengine::SourceState::Error: return QStringLiteral("错误");
     }
     return QStringLiteral("未知");
 }
@@ -138,12 +138,12 @@ inline QString safeFileName(const QString &name)
     return cleaned.isEmpty() ? QStringLiteral("table") : cleaned;
 }
 
-inline bool isKeyValueTable(const dataset::Table *t)
+inline bool isKeyValueTable(const dataengine::Table *t)
 {
     if (!t || t->rows <= 0 || t->columns.isEmpty())
         return false;
     for (const auto &c : t->columns)
-        if (c.type == dataset::ValueType::Text)
+        if (c.type == dataengine::ValueType::Text)
             return true;
     return false;
 }

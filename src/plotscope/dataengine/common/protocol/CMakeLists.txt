@@ -17,15 +17,15 @@ add_library(ps_protocol STATIC
     DigestEngine.cpp
     StreamDecoder.cpp
     ScriptEngine.cpp
-    ProtocolDocument.h
-    ProtocolSpec.h
-    SequentialCodec.h
-    CompiledProgram.h
-    ProtocolTemplateStore.h
-    DigestEngine.h
-    StreamDecoder.h
-    TextFormat.h
-    ScriptEngine.h
+    protocol/ProtocolDocument.h
+    protocol/ProtocolSpec.h
+    protocol/SequentialCodec.h
+    protocol/CompiledProgram.h
+    protocol/ProtocolTemplateStore.h
+    protocol/DigestEngine.h
+    protocol/StreamDecoder.h
+    protocol/TextFormat.h
+    protocol/ScriptEngine.h
 )
 
 # 脚本后端：仓库内 src/3rdparty/lua（源码编库，目标 lua::lua），不走系统包。

@@ -15,9 +15,10 @@ add_library(ps_recording STATIC
     RecordingBackend.cpp RecordingBackend.h
     Recorders.cpp Recorders.h
 )
-# PUBLIC include 根设为 contrib/，让消费者以 recording/Xxx.h 引用本模块公共头；
-# src/ 根供 plotscope/base/common/result.h 等跨层头走完整路径。
-target_include_directories(ps_recording PUBLIC ${CMAKE_SOURCE_DIR}/src/plotscope/dataengine ${CMAKE_SOURCE_DIR}/src)
+# PUBLIC include 根设为 dataengine/，让消费者以 recording/Xxx.h 引用本模块公共头；
+# plotscope 树根由 ps_plotscope_base 导出，跨层头写 base/common/result.h 即可。
+target_include_directories(ps_recording PUBLIC ${CMAKE_SOURCE_DIR}/src/plotscope/dataengine)
 # Sink 用 QUdpSocket/QHostAddress（Network），Codec 用 QFile（Core），AUTOMOC 需要 Gui。
-target_link_libraries(ps_recording PUBLIC ps_foundation Qt6::Core Qt6::Gui Qt6::Network)
+# ps_plotscope_base 带出 plotscope 树根（base/common/result.h 的 include 根）。
+target_link_libraries(ps_recording PUBLIC ps_plotscope_base ps_foundation Qt6::Core Qt6::Gui Qt6::Network)
 set_target_properties(ps_recording PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

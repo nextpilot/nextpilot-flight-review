@@ -1,5 +1,5 @@
-#include "Trajectory3D.h"
-#include "PlotData.h"
+#include "fastplot/Trajectory3D.h"
+#include "fastplot/PlotData.h"
 
 #include <QFontMetrics>
 #include <QPainter>

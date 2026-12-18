@@ -1,3 +1,3 @@
 #pragma once
 // 兼容头：曲线类的新名字是 Line。
-#include "Line.h"
+#include "fastplot/Line.h"

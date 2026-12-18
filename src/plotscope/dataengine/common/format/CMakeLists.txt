@@ -10,10 +10,10 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 #
 # 不含解析执行：字节 → 批仍由 ps_parser_core 的 parserProviders 承担，本库只管身份。
 add_library(ps_dataformat STATIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/DataFormatRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/DataFormatRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/DataFormatContribution.h
     ${CMAKE_CURRENT_SOURCE_DIR}/DataFormatRegistry.h
 )
 target_include_directories(ps_dataformat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_dataformat PUBLIC Qt6::Core ps_extension_points ps_foundation)
+target_link_libraries(ps_dataformat PUBLIC ps_plotscope_base Qt6::Core ps_extension_points ps_foundation)
 target_compile_features(ps_dataformat PUBLIC cxx_std_17)

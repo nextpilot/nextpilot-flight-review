@@ -1,6 +1,6 @@
 #pragma once
 
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "ParamSpec.h"
 #include "base/common/errors.h"
 

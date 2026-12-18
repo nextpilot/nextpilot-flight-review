@@ -45,7 +45,7 @@ private:
         std::shared_ptr<base::Deferred<editor::ITextModel>> deferred;
     };
     void ensureWatchingModels();
-    void resolvePending(dataset::DatasetId id);
+    void resolvePending(dataengine::DatasetId id);
 
     IModelService *m_models = nullptr;
     QHash<QString, QVector<PendingRequest>> m_pending;

@@ -1,4 +1,4 @@
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "LuaEngine.h"
 
 extern "C" {
@@ -17,7 +17,7 @@ extern "C" {
 
 #include <cstdio>
 
-#include "plotscope/base/common/ErrorCodes.h"
+#include "base/common/ErrorCodes.h"
 using namespace nextpilot::plotscope::foundation;
 
 namespace nextpilot::plotscope::script {

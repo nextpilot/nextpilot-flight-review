@@ -1,7 +1,7 @@
-#include "Panner.h"
+#include "fastplot/Panner.h"
 
-#include "Axes.h"
-#include "Viewport.h"
+#include "fastplot/Axes.h"
+#include "fastplot/Viewport.h"
 
 #include <QEvent>
 #include <QMouseEvent>

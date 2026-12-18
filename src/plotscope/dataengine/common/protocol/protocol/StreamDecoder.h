@@ -1,6 +1,6 @@
 #pragma once
 
-#include "SequentialCodec.h"
+#include "protocol/SequentialCodec.h"
 
 namespace nextpilot::plotscope::protocol {
 

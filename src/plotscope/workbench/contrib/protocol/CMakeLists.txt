@@ -8,5 +8,5 @@ add_library(ps_contrib_protocol OBJECT
     ProtocolEditorWidget.cpp ProtocolEditorWidget.h
 )
 target_include_directories(ps_contrib_protocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_contrib_protocol PUBLIC ps_minimal ps_protocol Qt6::Widgets Qt6::Core PRIVATE ps_minimal)
+target_link_libraries(ps_contrib_protocol PUBLIC ps_minimal ps_plotscope_base ps_protocol Qt6::Widgets Qt6::Core PRIVATE ps_minimal)
 set_target_properties(ps_contrib_protocol PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

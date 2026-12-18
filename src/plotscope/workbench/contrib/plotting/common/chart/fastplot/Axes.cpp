@@ -1,8 +1,8 @@
-#include "Axes.h"
-#include "Bar.h"
-#include "Histogram.h"
-#include "Spectrum.h"
-#include "StateColors.h"
+#include "fastplot/Axes.h"
+#include "fastplot/Bar.h"
+#include "fastplot/Histogram.h"
+#include "fastplot/Spectrum.h"
+#include "fastplot/StateColors.h"
 
 #include <QFile>
 #include <QFontMetrics>

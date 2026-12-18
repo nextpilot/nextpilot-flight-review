@@ -12,9 +12,9 @@
 // 引用释放时 ps_dataset_free；Rust catalog 里存的是 borrowed 句柄，故 add/remove/
 // clear 必须与 ps_catalog_put/remove/clear 成对调用（由宿主 service 统一驱动）。
 
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "Dataset.h"
-#include "plotscope/base/common/ErrorCodes.h"
+#include "base/common/ErrorCodes.h"
 #include "base/common/errors.h"
 
 #include <QMap>

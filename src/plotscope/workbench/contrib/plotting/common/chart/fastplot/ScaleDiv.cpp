@@ -1,4 +1,4 @@
-#include "ScaleDiv.h"
+#include "fastplot/ScaleDiv.h"
 
 #include <algorithm>
 #include <cmath>

@@ -1,5 +1,5 @@
-#include "TrackPlot.h"
-#include "PlotData.h"
+#include "fastplot/TrackPlot.h"
+#include "fastplot/PlotData.h"
 
 #include <QFontMetrics>
 #include <QPainter>

@@ -1,5 +1,5 @@
-#include "DigestEngine.h"
-#include "ScriptEngine.h"
+#include "protocol/DigestEngine.h"
+#include "protocol/ScriptEngine.h"
 
 #include <algorithm>
 #include <cctype>

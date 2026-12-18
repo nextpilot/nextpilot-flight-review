@@ -1,4 +1,4 @@
-#include "Figure.h"
+#include "fastplot/Figure.h"
 
 #include <QtGlobal>
 #include <QSize>

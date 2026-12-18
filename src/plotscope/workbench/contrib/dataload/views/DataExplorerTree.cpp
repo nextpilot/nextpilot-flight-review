@@ -7,7 +7,8 @@
 
 #include "ChannelMime.h"
 #include "DataDialogs.h"
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
+#include "DataSource.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "ParserCatalog.h"
@@ -85,12 +86,13 @@
 namespace nextpilot::plotscope::contrib::data {
 
 using namespace nextpilot::plotscope;
-using dataset::Dataset;
-using dataset::DatasetId;
-using dataset::DataSourceInfo;
-using dataset::SourceKind;
-using dataset::SourceState;
-using dataset::Table;
+using dataengine::Dataset;
+using dataengine::DatasetId;
+using dataengine::DataSourceInfo;
+using dataengine::IModelService;
+using dataengine::SourceKind;
+using dataengine::SourceState;
+using dataengine::Table;
 using namespace explorer;
 
 namespace {
@@ -296,8 +298,8 @@ protected:
         if (!dsId.isValid() || !table.isValid() || !column.isValid())
             return;
         auto *mime = new QMimeData;
-        mime->setData(QString::fromLatin1(dataset::channel_mime::type()),
-                      dataset::channel_mime::encode(dsId.toInt(), table.toString(), column.toString()).toUtf8());
+        mime->setData(QString::fromLatin1(dataengine::channel_mime::type()),
+                      dataengine::channel_mime::encode(dsId.toInt(), table.toString(), column.toString()).toUtf8());
         mime->setText(table.toString() + QLatin1Char('.') + column.toString());
         auto *drag = new QDrag(this);
         drag->setMimeData(mime);
@@ -653,7 +655,7 @@ private:
 
                 QStringList textCols;
                 for (const auto &tc : tbl->columns)
-                    if (tc.type == dataset::ValueType::Text)
+                    if (tc.type == dataengine::ValueType::Text)
                         textCols << tc.name;
                 if (textCols.isEmpty())
                     continue;
@@ -723,7 +725,7 @@ private:
                     continue;
                 for (int dsId : info->datasetIds)
                 {
-                    const Dataset *ds = models.getModel(dsId);
+                    const Dataset *ds = m_models->getModel(dsId);
                     if (!ds)
                         continue;
                     for (int t = 0; t < ds->tableCount(); ++t)

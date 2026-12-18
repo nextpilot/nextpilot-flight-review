@@ -1,5 +1,5 @@
-#include "CompiledProgram.h"
-#include "ProtocolSpec.h"
+#include "protocol/CompiledProgram.h"
+#include "protocol/ProtocolSpec.h"
 
 #include <algorithm>
 #include <cmath>

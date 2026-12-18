@@ -1,4 +1,4 @@
-#include "CursorReadoutOverlay.h"
+#include "fastplot/CursorReadoutOverlay.h"
 
 #include <algorithm>
 #include <cmath>

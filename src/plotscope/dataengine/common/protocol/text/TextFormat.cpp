@@ -1,6 +1,6 @@
 // text 段的格式解析：把一段 scanf 风格的 format 编译成"字面 / 转换符 / 字符集"序列，
 // 再按字节把元素读出来。这里只管字节与文本，不碰帧结构、不碰通道——帧流程仍在 StreamDecoder。
-#include "TextFormat.h"
+#include "protocol/TextFormat.h"
 
 #include <cctype>
 #include <cstdlib>

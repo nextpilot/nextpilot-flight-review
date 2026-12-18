@@ -8,7 +8,9 @@
 // 内部面 table() 只给数据引擎实现层用（摄取编排要直接 add/getMutable/syncIdentity，
 // 录制回放要 addWithStableId）；业务消费者一律走 IModelService，不拿表。
 
-#include "modelService.h"
+// 契约头走完整路径：实现头与本目录同名仅差首字母，Windows 文件系统不分大小写，
+// 写短名 "modelService.h" 会先命中本文件自身（自包含、pragma once 后为空）。
+#include "dataengine/common/services/modelService.h"
 
 #include "DatasetTable.h"
 
@@ -29,8 +31,8 @@ public:
     const Dataset *getModel(DatasetId id) const override;
     QVector<DatasetId> getModels() const override;
     void destroyModel(DatasetId id) override;
-    base::Event<DatasetId> onModelAdded() const override;
-    base::Event<DatasetId> onModelRemoved() const override;
+    foundation::Event<DatasetId> onModelAdded() const override;
+    foundation::Event<DatasetId> onModelRemoved() const override;
 
     // 实现内部面（不进契约）。
     DatasetTable &table() { return m_table; }

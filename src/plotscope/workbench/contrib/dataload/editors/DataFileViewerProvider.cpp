@@ -18,14 +18,14 @@ namespace nextpilot::plotscope::data {
 // 一次解析的产物：所有页签共享，最后一个引用归零即析构。
 struct DataFileViewerProvider::CacheEntry
 {
-    dataset::Dataset dataset;
+    dataengine::Dataset dataset;
     QString table;
     QString path;
 };
 
 namespace {
 
-using dataset::Dataset;
+using dataengine::Dataset;
 
 // 资源标识转本地绝对路径：裸路径与 file: 形式都接受。
 QString localPath(const QString &resource)
@@ -45,7 +45,7 @@ QString widestTable(const Dataset &ds)
     int bestRows = -1;
     for (const QString &name : ds.tableNames())
     {
-        const dataset::Table *table = ds.table(name);
+        const dataengine::Table *table = ds.table(name);
         if (table && table->rows > bestRows)
         {
             best = name;
@@ -70,7 +70,7 @@ public:
         m_selector = new QComboBox(this);
         for (const QString &name : tables)
         {
-            const dataset::Table *table = m_entry->dataset.table(name);
+            const dataengine::Table *table = m_entry->dataset.table(name);
             m_selector->addItem(QStringLiteral("%1（%2 行）").arg(name).arg(table ? table->rows : 0), name);
         }
         m_selector->setCurrentIndex(qMax(0, m_selector->findData(m_entry->table)));

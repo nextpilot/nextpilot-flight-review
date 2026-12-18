@@ -36,16 +36,4 @@ private:
     nextpilot::plotscope::context::IngestOrchestrator m_orchestrator;
 };
 
-// 命令 handler 取数口：纯 VSCode 契约——只从 ServicesAccessor 取服务，
-// 无进程级全局指针/双轨回退。
-inline IDataEngineService *serviceFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
-{
-    return accessor.get(kDataEngineServiceId);
-}
-
-inline IModelService *modelsFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
-{
-    return accessor.get(kModelServiceId);
-}
-
 } // namespace nextpilot::plotscope::dataengine

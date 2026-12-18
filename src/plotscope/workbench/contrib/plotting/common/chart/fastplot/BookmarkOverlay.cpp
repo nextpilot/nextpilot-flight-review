@@ -1,4 +1,4 @@
-#include "BookmarkOverlay.h"
+#include "fastplot/BookmarkOverlay.h"
 
 #include <algorithm>
 

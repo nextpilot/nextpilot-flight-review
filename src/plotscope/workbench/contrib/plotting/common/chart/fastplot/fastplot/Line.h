@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Artist.h"
-#include "Axis.h"
-#include "LodCache.h"
-#include "PlotData.h"
+#include "fastplot/Artist.h"
+#include "fastplot/Axis.h"
+#include "fastplot/LodCache.h"
+#include "fastplot/PlotData.h"
 
 #include <QColor>
 #include <QString>

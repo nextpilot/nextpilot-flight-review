@@ -1,5 +1,5 @@
-#include "Axis.h"
-#include "Viewport.h"
+#include "fastplot/Axis.h"
+#include "fastplot/Viewport.h"
 
 #include <QFontMetrics>
 #include <QPainter>

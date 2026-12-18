@@ -1,7 +1,8 @@
 #include "DataWorkbenchContribution.h"
 
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
 #include "recording/Recorders.h"
+#include "DataSource.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "platform/actions/common/actions.h"
@@ -69,8 +70,8 @@ QVariant executeDatasetAdd(const instantiation::ServicesAccessor &accessor, cons
         return QVariant(false);
     const QString name = args.value(QStringLiteral("name")).toString();
     const QString label = name.isEmpty() ? QStringLiteral("dataset") : name;
-    dataset::Dataset ds(label);
-    const dataset::DatasetId id = models->createModel(std::move(ds));
+    dataengine::Dataset ds(label);
+    const dataengine::DatasetId id = models->createModel(std::move(ds));
     flashStatus(accessor, QStringLiteral("已新建数据集「%1」").arg(label));
     return QVariant(static_cast<qlonglong>(id));
 }
@@ -80,7 +81,7 @@ QVariant executeDatasetClear(const instantiation::ServicesAccessor &accessor, co
     auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!models)
         return QVariant(false);
-    for (dataset::DatasetId id : models->getModels())
+    for (dataengine::DatasetId id : models->getModels())
         models->destroyModel(id);
     flashStatus(accessor, QStringLiteral("已清空全部数据集"));
     return QVariant(true);
@@ -92,9 +93,9 @@ QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, con
     if (!models)
         return QStringList();
     QStringList lines;
-    for (dataset::DatasetId id : models->getModels())
+    for (dataengine::DatasetId id : models->getModels())
     {
-        const dataset::Dataset *ds = models->getModel(id);
+        const dataengine::Dataset *ds = models->getModel(id);
         lines.append(QStringLiteral("#%1 %2").arg(id).arg(ds ? ds->name() : QStringLiteral("?")));
     }
     flashStatus(accessor, QStringLiteral("数据集共 %1 个").arg(lines.size()));
@@ -104,20 +105,21 @@ QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, con
 QVariant executeDatasetPlot(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
-    if (!models)
+    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    if (!service || !models)
         return QVariant(false);
 
     // 目标数据集：显式 datasetId 优先；否则取最近一个（getModels() 升序，末位最新）。
-    const QVector<dataset::DatasetId> ids = models->getModels();
+    const QVector<dataengine::DatasetId> ids = models->getModels();
     if (ids.isEmpty())
     {
         flashStatus(accessor, QStringLiteral("没有可绘图的数据集，请先导入数据"));
         return QVariant(false);
     }
-    dataset::DatasetId id = args.value(QStringLiteral("datasetId")).toInt();
+    dataengine::DatasetId id = args.value(QStringLiteral("datasetId")).toInt();
     if (!models->getModel(id))
         id = ids.last();
-    const dataset::Dataset *ds = models->getModel(id);
+    const dataengine::Dataset *ds = models->getModel(id);
     if (!ds)
         return QVariant(false);
 
@@ -127,7 +129,7 @@ QVariant executeDatasetPlot(const instantiation::ServicesAccessor &accessor, con
     // 也不让"点开绘图却是 demo 曲线"这种静默失败发生。
     QString origin = QString::number(id);
     const int sourceId = service->orchestrator().sourceOfDataset(id);
-    if (const dataset::DataSourceInfo *info = service->orchestrator().sourceInfo(sourceId))
+    if (const dataengine::DataSourceInfo *info = service->orchestrator().sourceInfo(sourceId))
         if (!info->origin.isEmpty() &&
             ds->name().compare(QFileInfo(info->origin).completeBaseName(), Qt::CaseInsensitive) == 0)
             origin = QStringLiteral("file:%1").arg(info->origin);
@@ -136,12 +138,12 @@ QVariant executeDatasetPlot(const instantiation::ServicesAccessor &accessor, con
     QStringList channels;
     for (const QString &tableName : ds->tableNames())
     {
-        const dataset::Table *table = ds->table(tableName);
+        const dataengine::Table *table = ds->table(tableName);
         if (!table)
             continue;
         QStringList numeric;
-        for (const dataset::Column &column : table->columns)
-            if (dataset::valueTypeIsNumeric(column.type) && column.rowCount > 0)
+        for (const dataengine::Column &column : table->columns)
+            if (dataengine::valueTypeIsNumeric(column.type) && column.rowCount > 0)
                 numeric.append(QStringLiteral("%1.%2").arg(tableName, column.name));
         if (!numeric.isEmpty())
         {
@@ -308,9 +310,9 @@ void DataWorkbenchContribution::registerStatusbar()
 
     // 订阅模型增删事件更新计数（订约撤销句柄随本贡献 dispose 释放）。
     m_disposables.append(std::shared_ptr<base::IDisposable>(
-        models->onModelAdded()([this](dataset::DatasetId) { updateDatasetCount(); })));
+        models->onModelAdded()([this](dataengine::DatasetId) { updateDatasetCount(); })));
     m_disposables.append(std::shared_ptr<base::IDisposable>(
-        models->onModelRemoved()([this](dataset::DatasetId) { updateDatasetCount(); })));
+        models->onModelRemoved()([this](dataengine::DatasetId) { updateDatasetCount(); })));
 }
 
 void DataWorkbenchContribution::updateDatasetCount()

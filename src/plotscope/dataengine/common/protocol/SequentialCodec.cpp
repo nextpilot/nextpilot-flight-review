@@ -1,8 +1,8 @@
-#include "SequentialCodec.h"
-#include "CompiledProgram.h"
-#include "ProtocolSpec.h"
-#include "ProtocolDocument.h"
-#include "StreamDecoder.h"
+#include "protocol/SequentialCodec.h"
+#include "protocol/CompiledProgram.h"
+#include "protocol/ProtocolSpec.h"
+#include "protocol/ProtocolDocument.h"
+#include "protocol/StreamDecoder.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>

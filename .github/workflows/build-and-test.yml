@@ -51,8 +51,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies
@@ -268,8 +270,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies (including clang)
@@ -374,8 +378,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies
@@ -521,8 +527,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install build dependencies
@@ -595,8 +603,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install Rust toolchain (MSVC target)
@@ -794,8 +804,10 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "PS_QT_VER=$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_RUST_VER=$(node .github/scripts/toolchain-ver.cjs rust)"
+            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+            echo "PS_QT_VER=$PS_QT_VER"
+            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+            echo "PS_RUST_VER=$PS_RUST_VER"
           } >> "$GITHUB_ENV"
 
       - name: Install Rust toolchain

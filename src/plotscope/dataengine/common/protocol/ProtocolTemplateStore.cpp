@@ -1,6 +1,6 @@
-#include "ProtocolTemplateStore.h"
+#include "protocol/ProtocolTemplateStore.h"
 
-#include "ProtocolSpec.h"
+#include "protocol/ProtocolSpec.h"
 
 #include <QDateTime>
 #include <QDir>

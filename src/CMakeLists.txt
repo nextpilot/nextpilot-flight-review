@@ -260,8 +260,9 @@ add_subdirectory(minimal/editor/common)
 if(PS_WORKBENCH_ONLY)
     message(STATUS "[装配] 工作台模式：跳过 plotscope 的业务包（contrib / toolbox）")
 else()
-# === 协议逻辑库（顺序段协议解码内核）===
-# 纯逻辑（只 Qt Core），协议页与 SPI 解析器共用；两者都是外围业务，工作台模式不编。
+# === 工作台共用呈现件 ===
+# workbench/common 只剩 uischema 的呈现面：参数表单渲染与菜单图标取色，链接 ps_uischema
+# 契约与 ps_workbench_theme；契约那一半已归位 dataengine/common/uischema。
 add_subdirectory(plotscope/workbench/common)
 add_subdirectory(plotscope/workbench/contrib/report)
 # 工具箱按业务领域组织：common / autopilot / automotive / robotics / gnss。

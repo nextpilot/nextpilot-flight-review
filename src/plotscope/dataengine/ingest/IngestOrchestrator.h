@@ -1,6 +1,6 @@
 #pragma once
 
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "Dataset.h"
 #include "DataSource.h"
 #include "IByteSource.h"
@@ -143,14 +143,14 @@ public:
 
     // ---- 数据源运行时查询（sources 表已内联为编排器私有数据；对位 VSCode service 内部 map + 普通方法）----
     // 只暴露 UI/命令确实在用的读接口；变更事件仍由编排器 QObject 信号发出。
-    int addSource(dataset::DataSourceInfo info);
+    int addSource(dataengine::DataSourceInfo info);
     int sourceCount() const;
     QVector<int> sourceIds() const;
-    const dataset::DataSourceInfo *sourceInfo(int id) const;
+    const dataengine::DataSourceInfo *sourceInfo(int id) const;
     int sourceOfDataset(int datasetId) const;
     bool removeSource(int id, QVector<int> *datasetIds = nullptr);
-    bool setSourceState(int id, dataset::SourceState state, const QString &error = QString());
-    bool updateSource(int id, const dataset::DataSourceInfo &info);
+    bool setSourceState(int id, dataengine::SourceState state, const QString &error = QString());
+    bool updateSource(int id, const dataengine::DataSourceInfo &info);
     void clearSources();
 
 Q_SIGNALS:
@@ -218,7 +218,7 @@ private:
 
     // source 运行时数据：旧独立 source 表的等价状态，内联为编排器私有 map（非独立契约/类）。
     bool addSourceDataset(int id, int datasetId);
-    void bindSourceParser(int id, const dataset::ParserBinding &binding);
+    void bindSourceParser(int id, const dataengine::ParserBinding &binding);
 
     DatasetTable &m_repo;
     IngestPipeline &m_pipeline;
@@ -229,7 +229,7 @@ private:
 
     // 已打开的数据源描述（id → 来源/解析绑定/产出数据集）。纯运行时数据，
     // 不再是独立 Table/Registry 契约；只由编排器写、对外经上面的读接口暴露。
-    QMap<int, dataset::DataSourceInfo> m_sources;
+    QMap<int, dataengine::DataSourceInfo> m_sources;
     int m_nextSourceId = 1;
 
     // 激活态连接：QHash 值需可拷贝（隐式共享 detach），故存裸指针；

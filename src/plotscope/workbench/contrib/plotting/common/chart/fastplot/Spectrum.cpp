@@ -1,4 +1,4 @@
-#include "Spectrum.h"
+#include "fastplot/Spectrum.h"
 
 #include <QPainter>
 #include <cmath>

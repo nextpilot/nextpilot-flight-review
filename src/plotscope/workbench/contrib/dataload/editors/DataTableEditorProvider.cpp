@@ -1,6 +1,6 @@
 #include "DataTableEditorProvider.h"
 
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
 #include "DataTableModel.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
@@ -88,10 +88,10 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
     QString table;
     if (!parseRef(ref, &id, &table))
         return nullptr;
-    auto *models = modelsFrom(m_accessor);
+    auto *models = dataengine::modelsFrom(m_accessor);
     if (!models)
         return nullptr;
-    const dataset::Dataset *ds = models->getModel(id);
+    const dataengine::Dataset *ds = models->getModel(id);
     if (!ds || !ds->table(table))
         return nullptr;
 
@@ -113,7 +113,7 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
                          const QModelIndex idx = view->indexAt(pos);
                          if (!idx.isValid() || !ds)
                              return;
-                         const dataset::Table *tbl = ds->table(table);
+                         const dataengine::Table *tbl = ds->table(table);
                          const int schemaCol = idx.column() - 1; // 第 0 列是 time
                          if (!tbl || schemaCol < 0 || schemaCol >= tbl->columns.size())
                              return;
@@ -179,7 +179,7 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
     // 模型移除即解绑：模型表整体销毁时 ModelService 先发一遍 onModelRemoved，
     // 因此单条订阅即可覆盖「单个数据集移除」与「中枢关停」两种路径。
     auto removed = std::make_shared<std::unique_ptr<nextpilot::plotscope::base::IDisposable>>(
-        models->onModelRemoved()([model, id](dataset::DatasetId removedId) {
+        models->onModelRemoved()([model, id](dataengine::DatasetId removedId) {
             if (removedId == id)
                 model->setDataset(nullptr, QString());
         }));

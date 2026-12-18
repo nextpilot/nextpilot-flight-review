@@ -107,10 +107,10 @@ DataFormatRegistry &DataFormatRegistry::instance()
 {
     static DataFormatRegistry registry;
     // 首次取用时接线一次：登记扩展点、订阅机制变更、按已收集的声明建表。
-    static const bool wired = [&registry]() {
+    static const bool wired = []() {
         ExtensionsRegistry &points = ExtensionsRegistry::instance();
         points.registerExtensionPoint(pointId());
-        registry.m_pointToken = points.onDidChange([&registry](const QString &extensionPoint) {
+        registry.m_pointToken = points.onDidChange([](const QString &extensionPoint) {
             if (extensionPoint == pointId())
                 registry.rebuild();
         });

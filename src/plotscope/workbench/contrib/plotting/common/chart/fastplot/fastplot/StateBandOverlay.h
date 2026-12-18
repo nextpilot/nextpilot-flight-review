@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Overlay.h"
+#include "fastplot/Overlay.h"
 
 namespace nextpilot::plotscope::fastplot {
 

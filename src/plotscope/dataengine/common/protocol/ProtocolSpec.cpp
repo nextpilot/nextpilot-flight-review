@@ -1,5 +1,5 @@
-#include "ProtocolSpec.h"
-#include "DigestEngine.h"
+#include "protocol/ProtocolSpec.h"
+#include "protocol/DigestEngine.h"
 
 #include <QJsonArray>
 #include <QMap>

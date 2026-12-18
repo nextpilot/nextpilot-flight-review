@@ -4,7 +4,7 @@
 // 对位 VSCode 内置 workbench contribution：构造函数注入 ServicesAccessor，
 // 运行层注册拿到 IDisposable，dispose 精确撤销。不复活老 DataModule/Intent/IWorkspace。
 
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
 #include "base/common/lifecycle.h"
 #include "workbench/common/contributions.h"
 

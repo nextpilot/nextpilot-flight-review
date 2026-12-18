@@ -1,4 +1,4 @@
-#include "AttitudeIndicator.h"
+#include "fastplot/AttitudeIndicator.h"
 
 #include <QFontMetrics>
 #include <QPainter>

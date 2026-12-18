@@ -4,12 +4,12 @@
 // 这是"2407 行资产不是只编译过、而是真能跑"的证明：构造模板 + 帧字节，
 // 验证解码出正确的通道值；同时钉死表达式求值与序列化 round-trip。
 
-#include "ProtocolDocument.h"
-#include "ProtocolSpec.h"
-#include "SequentialCodec.h"
-#include "CompiledProgram.h"
-#include "StreamDecoder.h"
-#include "DigestEngine.h"
+#include "protocol/ProtocolDocument.h"
+#include "protocol/ProtocolSpec.h"
+#include "protocol/SequentialCodec.h"
+#include "protocol/CompiledProgram.h"
+#include "protocol/StreamDecoder.h"
+#include "protocol/DigestEngine.h"
 #include "CustomProtocolParser.h"
 
 #include "ps_parser_spi.h"

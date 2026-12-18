@@ -2,7 +2,7 @@
 #include "DataExplorerShared.h"
 #include "DataExplorerTree.h"
 
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
 #include "commands/DatasetCommands.h"
 
 #include "platform/instantiation/common/instantiation.h"

@@ -1,4 +1,4 @@
-#include "DialGauge.h"
+#include "fastplot/DialGauge.h"
 
 #include <QFontMetrics>
 #include <QPainter>

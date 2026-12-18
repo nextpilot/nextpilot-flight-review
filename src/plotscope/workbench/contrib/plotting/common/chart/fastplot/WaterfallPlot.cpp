@@ -1,5 +1,5 @@
-#include "WaterfallPlot.h"
-#include "PlotData.h"
+#include "fastplot/WaterfallPlot.h"
+#include "fastplot/PlotData.h"
 
 #include <QFontMetrics>
 #include <QPainter>

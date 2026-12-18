@@ -5,9 +5,9 @@
 //   - 字节码预编译：源码只 loadstring/dump 一次并缓存，每帧用独立干净 state 从字节码
 //     loadbuffer，跳过源码词法语法解析；独立 state 保证可重入、无线程间残留。
 
-#include "ScriptEngine.h"
+#include "protocol/ScriptEngine.h"
 
-#include "TypedVec.h"
+#include "protocol/TypedVec.h"
 
 extern "C" {
 #include "lua.h"

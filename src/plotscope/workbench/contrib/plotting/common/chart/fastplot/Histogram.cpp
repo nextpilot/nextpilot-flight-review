@@ -1,4 +1,4 @@
-#include "Histogram.h"
+#include "fastplot/Histogram.h"
 
 #include <QPainter>
 #include <cmath>

@@ -1,8 +1,8 @@
-#include "StreamDecoder.h"
+#include "protocol/StreamDecoder.h"
 
-#include "CompiledProgram.h"
-#include "DigestEngine.h"
-#include "TextFormat.h"
+#include "protocol/CompiledProgram.h"
+#include "protocol/DigestEngine.h"
+#include "protocol/TextFormat.h"
 
 #include <algorithm>
 #include <cctype>

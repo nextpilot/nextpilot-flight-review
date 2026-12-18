@@ -24,5 +24,5 @@ target_include_directories(ps_contrib_plot PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/commands
     ${CMAKE_CURRENT_SOURCE_DIR}/editors
     ${CMAKE_CURRENT_SOURCE_DIR}/views)
-target_link_libraries(ps_contrib_plot PUBLIC ps_minimal fastplot Qt6::Widgets Qt6::Core PRIVATE ps_minimal)
+target_link_libraries(ps_contrib_plot PUBLIC ps_minimal ps_plotscope_base fastplot Qt6::Widgets Qt6::Core PRIVATE ps_minimal)
 set_target_properties(ps_contrib_plot PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

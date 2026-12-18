@@ -1,5 +1,5 @@
-#include "ProtocolDocument.h"
-#include "ProtocolSpec.h"
+#include "protocol/ProtocolDocument.h"
+#include "protocol/ProtocolSpec.h"
 
 #include <QJsonArray>
 #include <QJsonValue>

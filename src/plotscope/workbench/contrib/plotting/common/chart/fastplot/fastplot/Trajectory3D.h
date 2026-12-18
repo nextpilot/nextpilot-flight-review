@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Instrument.h"
+#include "fastplot/Instrument.h"
 
 #include <QVector>
 

@@ -7,7 +7,7 @@
 #include <QString>
 #include <QStringList>
 
-#include "ProtocolDocument.h"
+#include "protocol/ProtocolDocument.h"
 
 #include <string>
 

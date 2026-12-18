@@ -1,4 +1,4 @@
-#include "Legend.h"
+#include "fastplot/Legend.h"
 
 #include <QPainter>
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DigestEngine.h"
+#include "protocol/DigestEngine.h"
 
 #include <cstdint>
 #include <string>

@@ -1,4 +1,4 @@
-#include "CrosshairOverlay.h"
+#include "fastplot/CrosshairOverlay.h"
 
 #include <algorithm>
 

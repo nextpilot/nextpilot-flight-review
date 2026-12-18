@@ -41,8 +41,8 @@ public:
     virtual void destroyModel(DatasetId id) = 0;
 
     // 对位基准 `onModelAdded` / `onModelRemoved`。
-    virtual base::Event<DatasetId> onModelAdded() const = 0;
-    virtual base::Event<DatasetId> onModelRemoved() const = 0;
+    virtual foundation::Event<DatasetId> onModelAdded() const = 0;
+    virtual foundation::Event<DatasetId> onModelRemoved() const = 0;
 };
 
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IModelService> kModelServiceId{"modelService"};

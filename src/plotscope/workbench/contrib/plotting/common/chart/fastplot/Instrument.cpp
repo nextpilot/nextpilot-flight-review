@@ -1,4 +1,4 @@
-#include "Instrument.h"
+#include "fastplot/Instrument.h"
 
 #include <QPainter>
 #include <QPaintEvent>

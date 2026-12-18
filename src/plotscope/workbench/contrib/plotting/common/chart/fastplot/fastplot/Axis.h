@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ScaleDiv.h"
+#include "fastplot/ScaleDiv.h"
 
 #include <QColor>
 #include <QFont>

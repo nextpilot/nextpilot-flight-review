@@ -1,6 +1,6 @@
 #pragma once
 
-#include "TypedVec.h"
+#include "protocol/TypedVec.h"
 
 #include <QJsonObject>
 

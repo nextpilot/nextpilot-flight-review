@@ -4,7 +4,8 @@
 
 #include "ChannelMime.h"
 #include "DataDialogs.h"
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
+#include "DataSource.h"
 #include "Dataset.h"
 #include "DatasetTable.h"
 #include "ParserCatalog.h"
@@ -212,12 +213,12 @@ QJsonArray snapshotWorkspaceSources(::nextpilot::plotscope::dataengine::IDataEng
 }
 
 using namespace nextpilot::plotscope;
-using dataset::Dataset;
-using dataset::DatasetId;
-using dataset::DataSourceInfo;
-using dataset::SourceKind;
-using dataset::SourceState;
-using dataset::Table;
+using dataengine::Dataset;
+using dataengine::DatasetId;
+using dataengine::DataSourceInfo;
+using dataengine::SourceKind;
+using dataengine::SourceState;
+using dataengine::Table;
 
 // 打开数据集的第一张表到数据表格编辑器。
 int openDatasetTable(const instantiation::ServicesAccessor &accessor, int id, const QString &table,
@@ -348,15 +349,16 @@ QVariant executeTimeAlign(const instantiation::ServicesAccessor &accessor, const
         return failAlign(QStringLiteral("该数据源没有可对齐的数据集"));
 
     // 原始范围（不含出口偏移）：拿叠加后的范围去算会自我累积。
-    const auto rangeOf = [service, models](int sourceId) -> std::optional<std::pair<dataset::TimeNs, dataset::TimeNs>> {
+    const auto rangeOf = [service,
+                          models](int sourceId) -> std::optional<std::pair<dataengine::TimeNs, dataengine::TimeNs>> {
         const DataSourceInfo *info = service->orchestrator().sourceInfo(sourceId);
         if (!info)
             return std::nullopt;
-        std::optional<dataset::TimeNs> lo;
-        std::optional<dataset::TimeNs> hi;
+        std::optional<dataengine::TimeNs> lo;
+        std::optional<dataengine::TimeNs> hi;
         for (int dsId : info->datasetIds)
         {
-            const dataset::Dataset *ds = models->getModel(dsId);
+            const dataengine::Dataset *ds = models->getModel(dsId);
             if (!ds)
                 continue;
             const auto r = ds->rawTimeRangeNs();
@@ -376,7 +378,7 @@ QVariant executeTimeAlign(const instantiation::ServicesAccessor &accessor, const
     if (!srcRange)
         return failAlign(QStringLiteral("该数据源没有时间数据（表为空）"));
 
-    dataset::TimeNs offset = 0;
+    dataengine::TimeNs offset = 0;
     int baseId = srcId;
     if (mode == QLatin1String("base") || mode == QLatin1String("reset"))
     {
@@ -408,8 +410,8 @@ QVariant executeTimeAlign(const instantiation::ServicesAccessor &accessor, const
             offset = baseRange->second - srcRange->second;
         else // center：中点对齐，整除不丢符号。
         {
-            const dataset::TimeNs srcMid = srcRange->first + (srcRange->second - srcRange->first) / 2;
-            const dataset::TimeNs baseMid = baseRange->first + (baseRange->second - baseRange->first) / 2;
+            const dataengine::TimeNs srcMid = srcRange->first + (srcRange->second - srcRange->first) / 2;
+            const dataengine::TimeNs baseMid = baseRange->first + (baseRange->second - baseRange->first) / 2;
             offset = baseMid - srcMid;
         }
     }
@@ -441,7 +443,7 @@ QVariant executeExportCsv(const instantiation::ServicesAccessor &accessor, const
     if (!service || !models)
         return false;
     const int dsId = args.value(QStringLiteral("id"), -1).toInt();
-    const dataset::Dataset *ds = models->getModel(dsId);
+    const dataengine::Dataset *ds = models->getModel(dsId);
     if (!ds)
         return false;
     const QString dirPath = args.value(QStringLiteral("dir")).toString();
@@ -452,7 +454,7 @@ QVariant executeExportCsv(const instantiation::ServicesAccessor &accessor, const
     int exported = 0;
     for (const QString &tableName : ds->tableNames())
     {
-        const dataset::Table *table = ds->table(tableName);
+        const dataengine::Table *table = ds->table(tableName);
         if (!table)
             continue;
         const QString safe = safeFileName(tableName);
@@ -474,7 +476,7 @@ QVariant executeExportCsv(const instantiation::ServicesAccessor &accessor, const
             out << (timeSec.isEmpty() ? QString() : QString::number(timeSec.first(), 'g', 12));
             for (const auto &col : table->columns)
             {
-                if (dataset::valueTypeIsNumeric(col.type))
+                if (dataengine::valueTypeIsNumeric(col.type))
                 {
                     QVector<double> vals;
                     ds->readColumnRows(tableName, col.name, r, 1, vals);
@@ -515,18 +517,18 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
     if (path.isEmpty())
         return failExport(QStringLiteral("导出路径为空"));
 
-    QVector<::nextpilot::plotscope::dataengine::XlsxSheet> sheets;
+    QVector<::nextpilot::plotscope::data::XlsxSheet> sheets;
     QSet<QString> usedNames;
     qlonglong totalRows = 0;
     for (const QVariant &idVar : dsIds)
     {
         const int dsId = idVar.toInt();
-        const dataset::Dataset *ds = models->getModel(dsId);
+        const dataengine::Dataset *ds = models->getModel(dsId);
         if (!ds)
             continue;
         for (const QString &tableName : ds->tableNames())
         {
-            const dataset::Table *table = ds->table(tableName);
+            const dataengine::Table *table = ds->table(tableName);
             if (!table)
                 continue;
             QString sheetName = tableName.isEmpty() ? QStringLiteral("table") : tableName;
@@ -536,7 +538,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
                 unique = QStringLiteral("%1_%2").arg(sheetName).arg(dup++);
             usedNames.insert(unique);
 
-            ::nextpilot::plotscope::dataengine::XlsxSheet sheet;
+            ::nextpilot::plotscope::data::XlsxSheet sheet;
             sheet.name = unique;
             QStringList header;
             header << QStringLiteral("time");
@@ -552,7 +554,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
                 row << (times.isEmpty() ? QString() : QString::number(times.first(), 'g', 12));
                 for (const auto &col : table->columns)
                 {
-                    if (dataset::valueTypeIsNumeric(col.type))
+                    if (dataengine::valueTypeIsNumeric(col.type))
                     {
                         QVector<double> vals;
                         ds->readColumnRows(tableName, col.name, r, 1, vals);
@@ -578,7 +580,7 @@ QVariant executeExportSnapshot(const instantiation::ServicesAccessor &accessor, 
     bool ok = false;
     if (format == QLatin1String("xlsx"))
     {
-        ok = ::nextpilot::plotscope::dataengine::writeXlsx(path, sheets, &err);
+        ok = ::nextpilot::plotscope::data::writeXlsx(path, sheets, &err);
     }
     else
     {
@@ -706,7 +708,7 @@ QVariant executeRemoveAllSources(const instantiation::ServicesAccessor &accessor
 // ---------------------------------------------------------------------------
 
 // 从 dataset 读一条通道的 (t, v)，两者行数对齐，返回实际点数。
-int readChannel(const dataset::Dataset *ds, const QString &table, const QString &column, QVector<double> &t,
+int readChannel(const dataengine::Dataset *ds, const QString &table, const QString &column, QVector<double> &t,
                 QVector<double> &v)
 {
     if (!ds)
@@ -735,7 +737,7 @@ QString applyDerive(const instantiation::ServicesAccessor &accessor, int dsId, c
             *err = QStringLiteral("数据服务未初始化");
         return QString();
     }
-    const dataset::Dataset *ds = models->getModel(dsId);
+    const dataengine::Dataset *ds = models->getModel(dsId);
     if (!ds)
     {
         if (err)
@@ -828,10 +830,11 @@ QVariant executeState(const instantiation::ServicesAccessor &accessor, const QVa
     const QString table = args.value(QStringLiteral("table")).toString();
     const QString column = args.value(QStringLiteral("column")).toString();
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!service || !models)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
-    const dataset::Dataset *ds = models->getModel(dsId);
+    const dataengine::Dataset *ds = models->getModel(dsId);
     QVector<double> t, v;
     if (readChannel(ds, table, column, t, v) <= 0)
         return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("通道无数据")}};
@@ -1156,6 +1159,7 @@ QVariant executeActivateChannel(const instantiation::ServicesAccessor &accessor,
 QVariant executeParams(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!service || !models)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1179,7 +1183,7 @@ QVariant executeParams(const instantiation::ServicesAccessor &accessor, const QV
             continue;
         QStringList textCols;
         for (const auto &c : t->columns)
-            if (c.type == dataset::ValueType::Text)
+            if (c.type == dataengine::ValueType::Text)
                 textCols << c.name;
         if (textCols.isEmpty())
             continue;
@@ -1414,6 +1418,7 @@ void saveTransforms(IStorageService &storage, const QVariantList &list)
 QVariant executeTransformSet(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1471,6 +1476,7 @@ QVariant executeTransformSet(const instantiation::ServicesAccessor &accessor, co
 QVariant executeTransformClear(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!service)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1711,14 +1717,14 @@ QVariant executeSourceProperties(const instantiation::ServicesAccessor &accessor
         }
         if (!columnName.isEmpty())
         {
-            const dataset::Column *col = t ? t->column(columnName) : nullptr;
+            const dataengine::Column *col = t ? t->column(columnName) : nullptr;
             obj.insert(QStringLiteral("label"), QStringLiteral("字段"));
             rows.append(row(QStringLiteral("name"), QStringLiteral("列名"), columnName));
             rows.append(row(QStringLiteral("table"), QStringLiteral("所属表"), tableName));
             if (col)
             {
                 rows.append(row(QStringLiteral("unit"), QStringLiteral("单位"), col->unit));
-                rows.append(row(QStringLiteral("type"), QStringLiteral("类型"), dataset::valueTypeName(col->type)));
+                rows.append(row(QStringLiteral("type"), QStringLiteral("类型"), dataengine::valueTypeName(col->type)));
                 rows.append(row(QStringLiteral("rows"), QStringLiteral("行数"), QString::number(col->rowCount)));
             }
         }
@@ -1738,6 +1744,7 @@ QVariant executeSourceProperties(const instantiation::ServicesAccessor &accessor
 QVariant executeSeries(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     if (!service || !models)
         return QVariantMap{{QStringLiteral("ok"), false},
                            {QStringLiteral("error"), QStringLiteral("数据服务未初始化")}};
@@ -1997,6 +2004,7 @@ registerDataExplorerCommands(const nextpilot::plotscope::instantiation::Services
                const int id = args.value(QStringLiteral("id")).toInt();
                const QString table = args.value(QStringLiteral("table")).toString();
                auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+               auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
                if (!service || !models || !models->getModel(id))
                    return QVariant(false);
                const QString useTable = table.isEmpty() ? models->getModel(id)->tableNames().value(0) : table;

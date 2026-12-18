@@ -1,7 +1,7 @@
 #include "DataImportContribution.h"
 
 #include "DataDialogs.h"
-#include "DataEngineService.h"
+#include "IDataEngineService.h"
 #include "Dataset.h"
 #include "ParserCatalog.h"
 #include "platform/actions/common/actions.h"
@@ -156,7 +156,7 @@ void DataImportContribution::registerCommands()
         progress::ProgressService fallback;
         progress::IProgressService *progressService = m_progress ? m_progress : &fallback;
         const int id = progressService->withProgress<int>(progressOpts, task);
-        if (id != dataset::kInvalidDataset && m_commands)
+        if (id != dataengine::kInvalidDataset && m_commands)
         {
             // 加载成功记入最近文件（data.recent 命令读写同一处，不复制 storage key）。
             QVariantMap recentArgs;
@@ -166,7 +166,7 @@ void DataImportContribution::registerCommands()
         // 成功后清空条目（空闲不占位）；失败留提示，下次载入时覆盖。
         if (m_statusbar)
             m_statusbar->updateEntry(QStringLiteral("data.load.progress"),
-                                     id == dataset::kInvalidDataset ? QStringLiteral("加载失败") : QString());
+                                     id == dataengine::kInvalidDataset ? QStringLiteral("加载失败") : QString());
         return QVariant(static_cast<qlonglong>(id));
     };
     auto loadToken =

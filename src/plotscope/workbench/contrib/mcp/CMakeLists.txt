@@ -17,5 +17,5 @@ add_library(ps_contrib_mcp OBJECT
     mcp_cli.cpp
 )
 target_include_directories(ps_contrib_mcp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ps_contrib_mcp PUBLIC ps_minimal Qt6::Core)
+target_link_libraries(ps_contrib_mcp PUBLIC ps_minimal ps_plotscope_base Qt6::Core)
 set_target_properties(ps_contrib_mcp PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

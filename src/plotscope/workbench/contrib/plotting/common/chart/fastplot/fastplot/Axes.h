@@ -1,18 +1,18 @@
 #pragma once
 
-#include "ABMeasureOverlay.h"
-#include "Axis.h"
-#include "Artist.h"
-#include "BookmarkOverlay.h"
-#include "CrosshairOverlay.h"
-#include "CursorReadoutOverlay.h"
-#include "Legend.h"
-#include "Line.h"
-#include "MarkerOverlay.h"
-#include "Overlay.h"
-#include "SemanticColors.h"
-#include "StateBandOverlay.h"
-#include "Viewport.h"
+#include "fastplot/ABMeasureOverlay.h"
+#include "fastplot/Axis.h"
+#include "fastplot/Artist.h"
+#include "fastplot/BookmarkOverlay.h"
+#include "fastplot/CrosshairOverlay.h"
+#include "fastplot/CursorReadoutOverlay.h"
+#include "fastplot/Legend.h"
+#include "fastplot/Line.h"
+#include "fastplot/MarkerOverlay.h"
+#include "fastplot/Overlay.h"
+#include "fastplot/SemanticColors.h"
+#include "fastplot/StateBandOverlay.h"
+#include "fastplot/Viewport.h"
 
 #include <QColor>
 #include <QImage>

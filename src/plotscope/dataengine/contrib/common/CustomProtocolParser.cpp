@@ -1,7 +1,7 @@
 #include "CustomProtocolParser.h"
 
 #include "ParserProviders.h"
-#include "SequentialCodec.h"
+#include "protocol/SequentialCodec.h"
 
 #include <QByteArray>
 #include <QJsonDocument>

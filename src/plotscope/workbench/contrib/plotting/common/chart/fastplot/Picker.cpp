@@ -1,6 +1,6 @@
-#include "Picker.h"
+#include "fastplot/Picker.h"
 
-#include "Axes.h"
+#include "fastplot/Axes.h"
 
 #include <QEvent>
 #include <QMouseEvent>

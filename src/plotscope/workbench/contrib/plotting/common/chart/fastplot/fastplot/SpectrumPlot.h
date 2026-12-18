@@ -1,3 +1,3 @@
 #pragma once
 // 兼容头：频谱图的新名字是 Spectrum（artist）。
-#include "Spectrum.h"
+#include "fastplot/Spectrum.h"

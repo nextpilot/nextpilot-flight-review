@@ -1,4 +1,4 @@
-#include "ProtocolSpec.h"
+#include "protocol/ProtocolSpec.h"
 
 #include <QJsonArray>
 #include <QRegularExpression>

@@ -13,6 +13,7 @@
 #include "DatasetTable.h"
 #include "IngestPipeline.h"
 #include "IngestOrchestrator.h"
+#include "modelService.h"
 
 #include <QByteArray>
 #include <QObject>
@@ -102,5 +103,17 @@ public:
 
 constexpr nextpilot::plotscope::instantiation::ServiceIdentifier<IDataEngineService> kDataEngineServiceId{
     "dataengine.service"};
+
+// 命令 handler 取数口：纯 VSCode 契约——只从 ServicesAccessor 取服务，
+// 无进程级全局指针/双轨回退。
+inline IDataEngineService *serviceFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
+{
+    return accessor.get(kDataEngineServiceId);
+}
+
+inline IModelService *modelsFrom(const nextpilot::plotscope::instantiation::ServicesAccessor &accessor)
+{
+    return accessor.get(kModelServiceId);
+}
 
 } // namespace nextpilot::plotscope::dataengine

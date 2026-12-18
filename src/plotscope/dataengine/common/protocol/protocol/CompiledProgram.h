@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ProtocolDocument.h"
-#include "TypedVec.h"
+#include "protocol/ProtocolDocument.h"
+#include "protocol/TypedVec.h"
 
 #include <cstdint>
 #include <string>

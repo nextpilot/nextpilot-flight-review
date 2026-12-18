@@ -1,4 +1,4 @@
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "MarkerEngine.h"
 
 extern "C" {
@@ -15,7 +15,7 @@ extern "C" {
 #include <cstdio>
 #include <cstring>
 
-#include "plotscope/base/common/ErrorCodes.h"
+#include "base/common/ErrorCodes.h"
 using namespace nextpilot::plotscope::foundation;
 namespace err = nextpilot::plotscope::foundation::err;
 

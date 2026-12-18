@@ -21,18 +21,18 @@ TEST_CASE("migration guard: DataEngineService 独占三张运行态表，全局�
     // 旧机制：三张表构造即挂进程级 registryTree()，全局可查——模块通过树互相认识。
     // 新契约：三张表是 DataEngineService 的独占成员，只能经 IDataEngineService 契约取用，
     // 不再有全局树入口。这里守"服务确实持有三张独立表、彼此不串味"。
-    data::ModelService models;
-    data::DataEngineService service(models);
-    const auto dsId = models.createModel(dataset::Dataset::create(QStringLiteral("g"), QStringLiteral("mem")));
-    const int srcId = service.orchestrator().addSource(dataset::DataSourceInfo{});
-    service.derived().registerSeries(data::DerivedSeries{});
+    dataengine::ModelService models;
+    dataengine::DataEngineService service(models);
+    const auto dsId = models.createModel(dataengine::Dataset::create(QStringLiteral("g"), QStringLiteral("mem")));
+    const int srcId = service.orchestrator().addSource(dataengine::DataSourceInfo{});
+    service.derived().registerSeries(dataengine::DerivedSeries{});
 
     CHECK(models.getModel(dsId) != nullptr);
     CHECK(service.orchestrator().sourceCount() == 1);
     CHECK(service.orchestrator().sourceInfo(srcId) != nullptr);
     CHECK(service.derived().count() == 1);
     // 三张表各自独立：数据集表里查不到源 id（不同 key 空间，互不串味）。
-    CHECK(models.getModel(static_cast<dataset::DatasetId>(srcId)) == nullptr);
+    CHECK(models.getModel(static_cast<dataengine::DatasetId>(srcId)) == nullptr);
 }
 
 TEST_CASE("migration guard: 命令重复 id 后注册优先，dispose 精确撤销")

@@ -2,7 +2,7 @@
 
 #include "workbench/common/editor/editorInput.h"
 #include "base/common/actions.h" // base::IAction（右键菜单项，对位基准 IAction[]）
-#include "PlotData.h"
+#include "fastplot/PlotData.h"
 
 #include <QByteArray>
 #include <QJsonObject>

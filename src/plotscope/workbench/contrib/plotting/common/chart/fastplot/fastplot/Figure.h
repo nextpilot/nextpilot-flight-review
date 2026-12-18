@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Axes.h"
+#include "fastplot/Axes.h"
 
 #include <QGridLayout>
 #include <QVector>

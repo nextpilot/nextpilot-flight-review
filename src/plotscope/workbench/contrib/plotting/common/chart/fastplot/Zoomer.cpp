@@ -1,7 +1,7 @@
-#include "Zoomer.h"
+#include "fastplot/Zoomer.h"
 
-#include "Axes.h"
-#include "Viewport.h"
+#include "fastplot/Axes.h"
+#include "fastplot/Viewport.h"
 
 #include <QCoreApplication>
 #include <QEvent>

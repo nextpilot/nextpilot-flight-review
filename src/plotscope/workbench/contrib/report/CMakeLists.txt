@@ -8,5 +8,5 @@ target_include_directories(ps_contrib_report PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # contrib 业务包只许链 ps_minimal 一个骨架面：ReportModule 未使用 ps_workbench_actions 的任何
 # 符号（MenuId/ActionBar 全无引用），PUBLIC 挂它属过度链接。MenuId 若要用，由 ps_minimal
 # 公开面（已含 ps_workbench_actions）传递，不直接链契约层实现库。
-target_link_libraries(ps_contrib_report PUBLIC Qt6::Core PRIVATE ps_minimal)
+target_link_libraries(ps_contrib_report PUBLIC ps_plotscope_base Qt6::Core PRIVATE ps_minimal)
 set_target_properties(ps_contrib_report PROPERTIES AUTOMOC ON POSITION_INDEPENDENT_CODE ON)

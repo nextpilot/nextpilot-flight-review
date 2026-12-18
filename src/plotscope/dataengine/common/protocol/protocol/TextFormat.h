@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CompiledProgram.h"
+#include "protocol/CompiledProgram.h"
 
 #include <cstddef>
 #include <cstdint>

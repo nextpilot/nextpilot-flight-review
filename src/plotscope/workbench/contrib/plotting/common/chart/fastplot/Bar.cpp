@@ -1,4 +1,4 @@
-#include "Bar.h"
+#include "fastplot/Bar.h"
 
 #include <QPainter>
 #include <QtMath>

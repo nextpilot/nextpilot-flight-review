@@ -672,15 +672,15 @@ TEST_CASE("test plot editor")
     // dataset → ITextModelService → 绘图页的真实通道绑定（不再只靠注入假 provider）。
     {
         using namespace nextpilot::plotscope;
-        auto *datasetModels = new data::ModelService();
-        auto *datasetService = new data::DataEngineService(*datasetModels);
-        auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+        auto *datasetModels = new dataengine::ModelService();
+        auto *datasetService = new dataengine::DataEngineService(*datasetModels);
+        auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
         ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
         ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"),
                         QVector<double>{1.0, 2.0, 3.0});
         const auto id = datasetModels->createModel(std::move(ds));
 
-        dataset::DatasetTextModelContentProvider textProvider(datasetModels);
+        dataengine::DatasetTextModelContentProvider textProvider(datasetModels);
         editor::TextModelResolverService modelService(nullptr, nullptr);
         for (const QString &scheme :
              {QStringLiteral("dataset"), QStringLiteral("file"), QStringLiteral("stream"), QStringLiteral("serial")})
@@ -717,9 +717,9 @@ TEST_CASE("test plot editor")
     // setInitialDocument 装载未落盘文档（untitled:），多通道各成一条曲线。
     {
         using namespace nextpilot::plotscope;
-        auto *datasetModels = new data::ModelService();
-        auto *datasetService = new data::DataEngineService(*datasetModels);
-        auto ds = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+        auto *datasetModels = new dataengine::ModelService();
+        auto *datasetService = new dataengine::DataEngineService(*datasetModels);
+        auto ds = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
         ds.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
         ds.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"),
                         QVector<double>{1.0, 2.0, 3.0});
@@ -727,7 +727,7 @@ TEST_CASE("test plot editor")
                         QVector<double>{3.0, 2.0, 1.0});
         datasetModels->createModel(std::move(ds));
 
-        dataset::DatasetTextModelContentProvider textProvider(datasetModels);
+        dataengine::DatasetTextModelContentProvider textProvider(datasetModels);
         editor::TextModelResolverService modelService(nullptr, nullptr);
         for (const QString &scheme :
              {QStringLiteral("dataset"), QStringLiteral("file"), QStringLiteral("stream"), QStringLiteral("serial")})
@@ -772,10 +772,10 @@ TEST_CASE("test plot editor")
     // file:/ 外部资源晚到：借条先挂起（回落 demo），ulg 摄取完成后自动重渲染成真实通道。
     {
         using namespace nextpilot::plotscope;
-        auto *lateModels = new data::ModelService();
-        auto *lateService = new data::DataEngineService(*lateModels);
+        auto *lateModels = new dataengine::ModelService();
+        auto *lateService = new dataengine::DataEngineService(*lateModels);
 
-        dataset::DatasetTextModelContentProvider textProvider(lateService);
+        dataengine::DatasetTextModelContentProvider textProvider(lateModels);
         editor::TextModelResolverService modelService(nullptr, nullptr);
         for (const QString &scheme :
              {QStringLiteral("dataset"), QStringLiteral("file"), QStringLiteral("stream"), QStringLiteral("serial")})
@@ -801,7 +801,7 @@ TEST_CASE("test plot editor")
         editor->setChartType(QStringLiteral("timeseries")); // 触发首次取数：借条挂起、回落 demo
         CHECK(editor->currentSampleCount() == 64);
 
-        auto late = dataset::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
+        auto late = dataengine::Dataset::create(QStringLiteral("flight"), QStringLiteral("csv"));
         late.addTable(QStringLiteral("imu"), QVector<double>{0.0, 1.0, 2.0});
         late.addF64Column(QStringLiteral("imu"), QStringLiteral("x"), QStringLiteral("m"),
                           QVector<double>{1.0, 2.0, 3.0});
@@ -822,10 +822,10 @@ TEST_CASE("test plot editor")
     // → ITextSnapshot 回读 → widget 错误横幅。证明两个新增契约都有真实生产消费端。
     {
         using namespace nextpilot::plotscope;
-        auto *emptyModels = new data::ModelService();
-        auto *emptyService = new data::DataEngineService(*emptyModels);
+        auto *emptyModels = new dataengine::ModelService();
+        auto *emptyService = new dataengine::DataEngineService(*emptyModels);
 
-        dataset::DatasetTextModelContentProvider textProvider(emptyModels);
+        dataengine::DatasetTextModelContentProvider textProvider(emptyModels);
         editor::TextModelResolverService modelService(nullptr, nullptr);
         for (const QString &scheme :
              {QStringLiteral("dataset"), QStringLiteral("file"), QStringLiteral("stream"), QStringLiteral("serial")})

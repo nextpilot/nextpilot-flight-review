@@ -1,7 +1,7 @@
 #include "DatasetTextModelContribution.h"
 
 #include "DatasetTextModelProvider.h"
-#include "modelService.h"
+#include "dataengine/common/services/modelService.h"
 #include "editor/common/services/resolverService.h"
 #include "workbench/common/contributions.h" // WorkbenchPhase 归位基准 contributions.ts
 
@@ -23,9 +23,9 @@ DatasetTextModelContribution::DatasetTextModelContribution(
         return;
     }
 
-    m_provider = std::make_unique<dataset::DatasetTextModelContentProvider>(models);
+    m_provider = std::make_unique<dataengine::DatasetTextModelContentProvider>(models);
     // scheme 清单由 dataset 领域导出（与 URI 解析、provider 分支同一份真相），此处不写字面量。
-    for (const QString &scheme : dataset::datasetTextModelSchemes())
+    for (const QString &scheme : dataengine::datasetTextModelSchemes())
         m_registrations.push_back(resolver->registerTextModelContentProvider(scheme, m_provider.get()));
 }
 

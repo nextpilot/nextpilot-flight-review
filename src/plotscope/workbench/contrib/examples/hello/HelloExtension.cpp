@@ -1,4 +1,4 @@
-#include "plotscope/base/common/result.h"
+#include "base/common/result.h"
 #include "HelloExtension.h"
 
 #include "base/common/errors.h"
