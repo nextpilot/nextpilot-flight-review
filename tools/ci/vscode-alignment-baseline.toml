@@ -35,14 +35,6 @@ dir = [
 file = [
     # ==================== A 类：层级 / 命名错位（可机械归位） ====================
     # ==================== B 类：承载差异（VSCode 有对位，形态不同） ====================
-    # platform/extensions/common/extensionsRegistry：扩展点注册机制（声明扩展点、按 id 收集
-    # 原始声明、通知变更），骨架与业务树两侧共用。基准把它拆成两处——契约在
-    # platform/extensions/common/extensions.ts，实现在 workbench/services/extensions/common/extensionsRegistry.ts；
-    # 本仓的业务树（数据引擎）要在骨架 platform 层消费该机制，按基准搬到 workbench/services
-    # 会让数据引擎反向依赖工作台，构成层级倒挂，故合并为 platform 层独立机制库。
-    # 归位条件：骨架出现独立的 platform 级扩展点机制库，且业务树消费方改走该库后，本文件按基准
-    # 拆回 platform/extensions/common（契约）与 workbench/services/extensions/common（实现）。
-    "src/minimal/platform/extensions/common/extensionsRegistry",
     # base/browser：基准 ThemeIcon 是 base/common/themables.ts:27 的数据接口 + :32 命名空间工具
     # （asClassName/asCSSSelector/isThemeIcon；类实现只在扩展宿主 api/common/extHostTypes.ts:1849），
     # 图标注册表在 platform/theme/common/iconRegistry.ts，VSCode 由 CSS 着色；Qt 侧只能把
@@ -130,7 +122,6 @@ class = [
     "ContributionDiagnostic",
     "CountEolResult",
     "CustomTextEditorProvider",
-    "DatatypesRegistry",
     "DefaultEditorAssociationInfo",
     "DialogState",
     "DocumentSymbolProviderRegistry",

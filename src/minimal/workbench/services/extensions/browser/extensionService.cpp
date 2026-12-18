@@ -237,6 +237,8 @@ bool ExtensionService::registerExtension(const IExtensionDescription &descriptio
     }
     bindContributedSurfaces(description);
     m_boundSurfaces.insert(description.identifier);
+    // 对位基准 :335：描述集合变化后重算受影响扩展点的声明集。
+    doHandleExtensionPoints({description});
     return true;
 }
 
@@ -306,12 +308,14 @@ bool ExtensionService::unregisterExtension(const QString &extensionId)
 
     // 先走完整反激活/声明面回收；deactivate 对已登记未激活扩展也会清声明。
     (void)deactivateExtension(extensionId);
+    const std::optional<IExtensionDescription> removed = m_registry.getExtensionDescription(extensionId);
     m_entries.erase(it);
     m_registry.deltaExtensions({}, {extensionId});
     m_activatedOrder.removeAll(extensionId);
     m_boundSurfaces.remove(extensionId);
-    // 撤销该扩展声明的全部扩展点条目（机制按 owner 整批撤，声明方随机制变更重建索引）。
-    ExtensionsRegistry::instance().uncollect(extensionId);
+    // 对位基准 :335：描述集合变化后重算受影响扩展点的声明集（被删的扩展随之从 users 里消失）。
+    if (removed)
+        doHandleExtensionPoints({*removed});
     return true;
 }
 
@@ -325,34 +329,61 @@ void ExtensionService::bindContributedSurfaces(const IExtensionDescription &desc
     registerContributedConfigurations(m_services, description);
     // 状态栏项不在声明面（VSCode 无 contributes.statusbar）：由各 contribution 运行时
     // 经 StatusbarService::addEntry 登记；deactivate 时按 extensionId 兜底撤销。
-    // 扩展点分发（对位基准 `AbstractExtensionService._doHandleExtensionPoints`）：
-    // 对每个"已登记的扩展点"，从这份 contributes 里取同名键的原始声明交给该点。
-    // 筛选发生在这一层（骨架的扩展服务），platform 解析层只负责把 contributes 原样留下。
-    distributeExtensionPoints(description);
 }
 
-void ExtensionService::distributeExtensionPoints(const IExtensionDescription &description)
+void ExtensionService::doHandleExtensionPoints(const QList<IExtensionDescription> &affectedExtensions)
 {
-    ExtensionsRegistry &points = ExtensionsRegistry::instance();
-    const QJsonObject &raw = description.rawContributions;
-    for (const auto &point : points.extensionPoints())
+    // 基准 :1154 先算受影响扩展点：受影响扩展声明了哪些 contributes 键。
+    QSet<QString> affectedExtensionPoints;
+    for (const IExtensionDescription &description : affectedExtensions)
     {
-        if (!raw.contains(point))
-            continue;
-        // 形状：contributes.<point> 是对象数组（基准的扩展点声明一律数组）；
-        // 单个对象按一条处理，其余形状跳过（机制层不做字段校验，交声明方）。
-        const QJsonValue value = raw.value(point);
-        if (value.isArray())
-        {
-            for (const QJsonValue &item : value.toArray())
-                if (item.isObject())
-                    points.collect(point, description.identifier, item.toObject());
-        }
-        else if (value.isObject())
-        {
-            points.collect(point, description.identifier, value.toObject());
-        }
+        const QJsonObject &raw = description.rawContributions;
+        for (auto it = raw.begin(); it != raw.end(); ++it)
+            affectedExtensionPoints.insert(it.key());
     }
+
+    const std::function<void(const IMessage &)> messageHandler = [](const IMessage &msg) {
+        handleExtensionPointMessage(msg);
+    };
+    // 基准 :1166 用全部扩展描述重建（不是只用受影响的那份）。
+    const QList<IExtensionDescription> availableExtensions = m_registry.getAllExtensionDescriptions();
+    for (ExtensionPoint *extensionPoint : ExtensionsRegistry.getExtensionPoints())
+    {
+        // 基准 :1170 `if (affectedExtensionPoints[extensionPoint.name] && ...)`：
+        // 只重算本次受影响的点，其余点保持原 users 与 handler 状态。
+        if (!affectedExtensionPoints.contains(extensionPoint->name()))
+            continue;
+        handleExtensionPoint(*extensionPoint, availableExtensions, messageHandler);
+    }
+}
+
+void ExtensionService::handleExtensionPoint(ExtensionPoint &extensionPoint,
+                                            const QList<IExtensionDescription> &availableExtensions,
+                                            const std::function<void(const IMessage &)> &messageHandler)
+{
+    // 基准 :1232 为每个声明了该键的扩展构造一条 user（description + value + collector）。
+    // 承载差异：value 取 manifest 原始 JSON（rawContributions），基准取已解释的 contributes 结构。
+    QList<IExtensionPointUser> users;
+    for (const IExtensionDescription &description : availableExtensions)
+    {
+        if (!description.rawContributions.contains(extensionPoint.name()))
+            continue;
+        users.append(
+            IExtensionPointUser{description, description.rawContributions.value(extensionPoint.name()),
+                                ExtensionMessageCollector(messageHandler, description, extensionPoint.name())});
+    }
+    extensionPoint.acceptUsers(users);
+}
+
+void ExtensionService::handleExtensionPointMessage(const IMessage &msg)
+{
+    // 基准 :1186 按 severity 落日志（并给 under development 扩展弹通知、发 telemetry）；
+    // 本仓无通知服务与 telemetry，只落日志。
+    const QString text = QStringLiteral("[%1]: %2").arg(msg.extensionId, msg.message);
+    if (msg.type == foundation::Severity::Info)
+        qInfo().noquote() << text;
+    else
+        qWarning().noquote() << text;
 }
 
 bool ExtensionService::activateExtension(const QString &extensionId, const QStringList &disabledIds,

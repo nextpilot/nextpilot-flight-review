@@ -7,23 +7,26 @@
 // minimal 实现：workbench/services/extensions/browser/ExtensionService；调用方（工作台/组合根/测试）
 // 只持抽象指针。激活/反激活/拓扑/实例归属全部归实现方。
 
+#include "base/common/severity.h"
 #include "platform/extensions/common/extensions.h"
 #include "platform/instantiation/common/instantiation.h"
 
 #include <QHash>
-#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 namespace nextpilot::plotscope::workbench {
 
-// extensions.ts:361 `ExtensionPointContribution<T>`：一条已收集的扩展点声明。
-// 基准泛型参数 T 承载声明方解释后的结构；机制层只收原始 JSON（见 extensionsRegistry.h 文件头）。
-struct ExtensionPointContribution
+// extensions.ts:41 `IMessage`：扩展点声明的一条诊断。
+// 承载差异：基准 `extensionId: ExtensionIdentifier`，本仓 IExtensionDescription.identifier 是
+// QString（见 platform/extensions/common/extensions.h），此处同用 QString。
+struct IMessage
 {
-    QString owner;     // 声明者（扩展 id / 内置贡献点名）；卸载按 owner 整批撤
-    QJsonObject value; // contributes.<extensionPoint>[] 的一个元素
+    foundation::Severity type = foundation::Severity::Info;
+    QString message;
+    QString extensionId;
+    QString extensionPointId;
 };
 
 // 方法名对齐 VSCode IExtensionService 语义：

@@ -1,131 +1,121 @@
 #include "extensionsRegistry.h"
 
+#include <stdexcept>
+
 namespace nextpilot::plotscope::workbench {
 
-// 单例由函数内 static 持有（`instance()`），故声明方的静态注册期调用是安全的：
-// 首次调用才构造本表，不存在"静态初始化顺序"问题，也不需要第二份进程级静态存储。
-
-ExtensionsRegistry &ExtensionsRegistry::instance()
+ExtensionMessageCollector::ExtensionMessageCollector(std::function<void(const IMessage &)> messageHandler,
+                                                     const IExtensionDescription &extension,
+                                                     const QString &extensionPointId)
+    : m_messageHandler(std::move(messageHandler)), m_extension(extension), m_extensionPointId(extensionPointId)
 {
-    static ExtensionsRegistry registry;
+}
+
+void ExtensionMessageCollector::msg(foundation::Severity type, const QString &message)
+{
+    if (!m_messageHandler)
+        return;
+    m_messageHandler(IMessage{type, message, m_extension.identifier, m_extensionPointId});
+}
+
+ExtensionIdentifierSet ExtensionPointUserDelta::toSet(const QList<IExtensionPointUser> &users)
+{
+    ExtensionIdentifierSet result;
+    for (const IExtensionPointUser &user : users)
+        result.add(user.description.identifier);
+    return result;
+}
+
+ExtensionPointUserDelta ExtensionPointUserDelta::compute(const QList<IExtensionPointUser> *previous,
+                                                         const QList<IExtensionPointUser> &current)
+{
+    // 基准 :87 `if (!previous || !previous.length) return new ExtensionPointUserDelta(current, [])`
+    if (!previous || previous->isEmpty())
+        return ExtensionPointUserDelta(current, {});
+    // 基准 :90 `if (!current || !current.length) return new ExtensionPointUserDelta([], previous)`
+    if (current.isEmpty())
+        return ExtensionPointUserDelta({}, *previous);
+
+    const ExtensionIdentifierSet previousSet = toSet(*previous);
+    const ExtensionIdentifierSet currentSet = toSet(current);
+
+    QList<IExtensionPointUser> added;
+    for (const IExtensionPointUser &user : current)
+    {
+        if (!previousSet.has(user.description.identifier))
+            added.append(user);
+    }
+    QList<IExtensionPointUser> removed;
+    for (const IExtensionPointUser &user : *previous)
+    {
+        if (!currentSet.has(user.description.identifier))
+            removed.append(user);
+    }
+    return ExtensionPointUserDelta(std::move(added), std::move(removed));
+}
+
+std::unique_ptr<base::IDisposable> ExtensionPoint::setHandler(IExtensionPointHandler handler)
+{
+    // 基准 :129 `if (this._handler !== null) { throw new Error('Handler already set!'); }`
+    if (m_handler)
+        throw std::runtime_error("Handler already set!");
+    m_handler = std::move(handler);
+    handle();
+    // 基准 :135 返回 `{ dispose: () => { this._handler = null; } }`
+    return base::toDisposable([this] { m_handler.reset(); });
+}
+
+void ExtensionPoint::acceptUsers(const QList<IExtensionPointUser> &users)
+{
+    m_delta = ExtensionPointUserDelta::compute(m_users ? &*m_users : nullptr, users);
+    m_users = users;
+    handle();
+}
+
+void ExtensionPoint::handle()
+{
+    // 基准 :148 `if (this._handler === null || this._users === null || this._delta === null) return;`
+    if (!m_handler || !m_users || !m_delta)
+        return;
+    (*m_handler)(*m_users, *m_delta);
+}
+
+ExtensionPoint *ExtensionsRegistryImpl::registerExtensionPoint(const IExtensionPointDescriptor &desc)
+{
+    for (const std::unique_ptr<ExtensionPoint> &point : m_extensionPoints)
+    {
+        // 基准 :681 `if (this._extensionPoints.has(desc.extensionPoint)) throw ...`
+        if (point->name() == desc.extensionPoint)
+        {
+            throw std::runtime_error(
+                QStringLiteral("Duplicate extension point: %1").arg(desc.extensionPoint).toStdString());
+        }
+    }
+    m_extensionPoints.push_back(std::make_unique<ExtensionPoint>(desc.extensionPoint));
+    return m_extensionPoints.back().get();
+}
+
+QList<ExtensionPoint *> ExtensionsRegistryImpl::getExtensionPoints() const
+{
+    // 基准 :697 `Array.from(this._extensionPoints.values())`：Map 值序即登记序。
+    QList<ExtensionPoint *> result;
+    result.reserve(static_cast<qsizetype>(m_extensionPoints.size()));
+    for (const std::unique_ptr<ExtensionPoint> &point : m_extensionPoints)
+        result.append(point.get());
+    return result;
+}
+
+namespace {
+
+// 函数内 static：首次取用才构造，避免跨 TU 静态初始化顺序问题。
+ExtensionsRegistryImpl &extensionsRegistryInstance()
+{
+    static ExtensionsRegistryImpl registry;
     return registry;
 }
 
-bool ExtensionPoint::setHandler(std::function<void(const QList<ExtensionPointContribution> &)> handler)
-{
-    if (!handler)
-        return false;
-    if (m_handler)
-        return false; // 对位基准 setHandler 的「Handler already set!」
-    m_handler = std::move(handler);
-    // 设置即结算一次全量：对位基准 setHandler 内部的 _handle() 调用。
-    m_handler(ExtensionsRegistry::instance().contributions(m_name));
-    return true;
-}
+} // namespace
 
-void ExtensionPoint::clearHandler() { m_handler = nullptr; }
-
-ExtensionPoint *ExtensionsRegistry::registerExtensionPoint(const QString &extensionPoint)
-{
-    if (extensionPoint.isEmpty())
-        return nullptr;
-    auto existing = m_points.find(extensionPoint);
-    if (existing != m_points.end())
-        return &existing.value();
-
-    m_points.insert(extensionPoint, ExtensionPoint(extensionPoint));
-    m_byPoint.insert(extensionPoint, {});
-    m_order.append(extensionPoint);
-    // QHash 节点不随插入别 key 搬迁，句柄在该点被移除前稳定。
-    return &m_points.find(extensionPoint).value();
-}
-
-bool ExtensionsRegistry::isExtensionPoint(const QString &extensionPoint) const
-{
-    return m_byPoint.contains(extensionPoint);
-}
-
-QStringList ExtensionsRegistry::extensionPoints() const { return m_order; }
-
-void ExtensionsRegistry::collect(const QString &extensionPoint, const QString &owner, const QJsonObject &value)
-{
-    if (extensionPoint.isEmpty())
-        return;
-    // 未登记的扩展点不收集：机制层只收"已声明"的键；未声明的键由调用方按未知键处理
-    // （对位基准：registerExtensionPoint 之外写 contributes 会被 schema 校验判为未知键）。
-    if (!m_byPoint.contains(extensionPoint))
-        return;
-    m_byPoint[extensionPoint].append(ExtensionPointContribution{owner, value});
-    fire(extensionPoint);
-}
-
-void ExtensionsRegistry::uncollect(const QString &owner)
-{
-    if (owner.isEmpty())
-        return;
-    for (auto it = m_byPoint.begin(); it != m_byPoint.end(); ++it)
-    {
-        QList<ExtensionPointContribution> &list = it.value();
-        const int before = list.size();
-        for (int i = list.size() - 1; i >= 0; --i)
-        {
-            if (list.at(i).owner == owner)
-                list.removeAt(i);
-        }
-        if (list.size() != before)
-            fire(it.key());
-    }
-}
-
-void ExtensionsRegistry::clear()
-{
-    m_byPoint.clear();
-    m_points.clear();
-    m_order.clear();
-}
-
-QList<ExtensionPointContribution> ExtensionsRegistry::contributions(const QString &extensionPoint) const
-{
-    return m_byPoint.value(extensionPoint);
-}
-
-QStringList ExtensionsRegistry::owners(const QString &extensionPoint) const
-{
-    QStringList out;
-    for (const ExtensionPointContribution &contribution : m_byPoint.value(extensionPoint))
-    {
-        if (!out.contains(contribution.owner))
-            out << contribution.owner;
-    }
-    return out;
-}
-
-int ExtensionsRegistry::onDidChange(const std::function<void(const QString &)> &listener)
-{
-    if (!listener)
-        return 0;
-    const int token = m_nextToken++;
-    m_listeners.insert(token, listener);
-    return token;
-}
-
-void ExtensionsRegistry::offDidChange(int token) { m_listeners.remove(token); }
-
-void ExtensionsRegistry::fire(const QString &extensionPoint)
-{
-    // 复制一份再回调：监听者可能在回调里注销自己。
-    const auto listeners = m_listeners;
-    for (const auto &listener : listeners)
-        listener(extensionPoint);
-
-    // 扩展点句柄的 handler：推全量（基准 setHandler 的 handler 形状同此）。
-    const auto point = m_points.constFind(extensionPoint);
-    if (point != m_points.constEnd())
-    {
-        const auto handler = point.value().m_handler; // 拷贝：handler 内可能 clearHandler
-        if (handler)
-            handler(contributions(extensionPoint));
-    }
-}
+ExtensionsRegistryImpl &ExtensionsRegistry = extensionsRegistryInstance();
 
 } // namespace nextpilot::plotscope::workbench

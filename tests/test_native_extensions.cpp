@@ -361,10 +361,24 @@ void testNoFactoryActivation()
     instantiation::InstantiationService services;
     ExtensionService ext(services);
 
-    // 机制层验证：先按基准 `registerExtensionPoint` 登记一个测试扩展点，再由扩展在
-    // contributes 同名键下写声明。机制不认识字段语义，只按原样 JSON 收集、按 owner 整批撤。
+    // 机制层验证：先按基准 `registerExtensionPoint` 登记一个测试扩展点，再由扩展在 manifest
+    // 的 contributes 同名键下写声明。机制不认识字段语义，只把原始声明按 IExtensionPointUser
+    // （description + value + collector）交给该点的 handler。
     // 业务键（如数据格式）由各自声明方登记自己的扩展点，机制层不预置任何产品键。
-    ExtensionsRegistry::instance().registerExtensionPoint(QStringLiteral("test.acmePoint"));
+    ExtensionPoint *acmePoint =
+        ExtensionsRegistry.registerExtensionPoint(IExtensionPointDescriptor{QStringLiteral("test.acmePoint"), {}});
+
+    // 声明方持 handler：每次收到全量 user 集 + 本次增删（基准 IExtensionPointHandler 形状）。
+    QList<IExtensionPointUser> users;
+    QList<IExtensionPointUser> added;
+    QList<IExtensionPointUser> removed;
+    const std::unique_ptr<base::IDisposable> acmeHandler = acmePoint->setHandler(
+        [&users, &added, &removed](const QList<IExtensionPointUser> &current, const ExtensionPointUserDelta &delta) {
+            users = current;
+            added.append(delta.added());
+            removed.append(delta.removed());
+        });
+    CHECK(users.isEmpty()); // 还没有任何扩展声明该键
 
     // 纯声明扩展：无工厂注册（冻结契约：无工厂路径必须可用）。
     IExtensionDescription desc;
@@ -388,12 +402,13 @@ void testNoFactoryActivation()
     CHECK(ext.registerExtension(desc, {}));
     CHECK(ext.registeredCount() == 1);
 
-    // 声明随登记进机制（原样 JSON，带声明者）；unregister 后整批撤，不留悬空条目。
-    const QList<ExtensionPointContribution> collected =
-        ExtensionsRegistry::instance().contributions(QStringLiteral("test.acmePoint"));
-    CHECK(collected.size() == 1);
-    CHECK(collected.first().owner == QStringLiteral("acme.demo"));
-    CHECK(collected.first().value.value(QStringLiteral("id")).toString() == QStringLiteral("acme-fmt"));
+    // 声明随登记进机制：一条 user，value 是 contributes 该键的原始声明值（本用例声明成数组）。
+    CHECK(users.size() == 1);
+    CHECK(users.first().description.identifier == QStringLiteral("acme.demo"));
+    CHECK(users.first().value.isArray());
+    CHECK(users.first().value.toArray().first().toObject().value(QStringLiteral("id")).toString() ==
+          QStringLiteral("acme-fmt"));
+    CHECK(added.size() == 1);
 
     const QHash<QString, QString> skipped = ext.activateByEvent(QStringLiteral("onStartupFinished"), {});
     CHECK(skipped.isEmpty()); // 无工厂扩展不得记 skipped
@@ -405,17 +420,19 @@ void testNoFactoryActivation()
     CHECK(skipped2.isEmpty());
     CHECK(ext.getActivatedExtensions().count(QStringLiteral("acme.demo")) == 1);
 
-    // unregister 后声明整批撤。
+    // unregister 后描述集合变化，该点重算：user 集空，被删扩展进 removed。
     CHECK(ext.unregisterExtension(QStringLiteral("acme.demo")));
-    CHECK(ExtensionsRegistry::instance().contributions(QStringLiteral("test.acmePoint")).isEmpty());
+    CHECK(users.isEmpty());
+    CHECK(removed.size() == 1);
+    CHECK(removed.first().description.identifier == QStringLiteral("acme.demo"));
 
     // 反证：空 id 仍拒绝。
     IExtensionDescription bad;
     bad.identifier.clear();
     CHECK(!ext.registerExtension(bad, {}));
 
-    // 单例复位，避免测试用扩展点污染后续用例。
-    ExtensionsRegistry::instance().clear();
+    // 摘掉 handler：扩展点留在进程表里，不能让捕获局部变量的回调悬空。
+    acmeHandler->dispose();
 }
 
 // ExtensionManagementCLI 5 个公开方法对位基准契约（本地 VSIX 承载）。

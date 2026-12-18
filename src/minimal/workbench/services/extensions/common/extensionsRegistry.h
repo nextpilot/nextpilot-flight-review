@@ -1,104 +1,158 @@
 #pragma once
 
-// 扩展点注册机制：对位基准 `ExtensionsRegistry` / `IExtensionPoint<T>`
-// （workbench/services/extensions/common/extensionsRegistry.ts）。
+// 对位 VSCode `src/vs/workbench/services/extensions/common/extensionsRegistry.ts`：
+// 扩展点注册机制。使用方登记扩展点（id + handler），扩展在 manifest 的
+// `contributes.<extensionPoint>` 下写声明；机制把声明原样收集成 IExtensionPointUser
+// （description + value + collector）交给该点的 handler，**机制不认识任何键的字段语义**。
 //
-// 基准分工（本类只做前一半）：
-//   1. 机制层（本类）：使用方声明一个扩展点 id，扩展在 manifest 的 `contributes.<id>`
-//      下写声明，机制按原样收集成条目交给声明方；机制**不认识任何键的字段语义**。
-//   2. 语义层（使用方）：例如数据格式声明由数据引擎的 DataFormatRegistry 解释
-//      （对位基准 workbench 的 `languagesExtensionPoint.ts` + `LanguagesRegistry`）。
+// 语义归声明方：例如数据格式声明由数据引擎的 DataFormatRegistry 解释
+// （对位基准 workbench 的 `languagesExtensionPoint.ts` + `LanguagesRegistry`）。
 //
-// 骨架要能独立复用，就不能认识业务方言键：本类只做机制，键的语义归声明方。
-//
-// 与基准的有意差异：
-//   - 不做 JSON Schema 引擎：`registerExtensionPoint` 只登记 id，字段校验由声明方在
-//     解释原始 JSON 时自行完成（本仓无 schema 校验器，为此引一个引擎不划算）。
-//   - 契约头只依赖 Qt Core，不引 IExtensionDescription：收集以 (owner, QJsonObject) 表达，
-//     机制层不认识扩展描述类型，避免 extensions.hpp ↔ 机制头互相 include。
-//   - 内置项注册后不撤、外置扩展按 owner 整批撤（`uncollect`）：两档只差撤不撤，
-//     不维护两套注册路径。
-//   - handler 每次收到的是该扩展点的全量声明（基准另带 delta 参数，本仓声明量小，不提供）。
+// 承载差异（登记于 docs/design/vscode-alignment.md）：
+//   - 声明值泛型 `T` 收敛为 `QJsonValue`：机制层只收 manifest 里的原始 JSON，
+//     字段语义由声明方解释（本仓无 manifest 结构化解释器）。
+//   - `IExtensionPoint.defaultExtensionKind` / `canHandleResolver` 依赖 ExtensionKind 与
+//     extension host 进程概念，本仓只有同进程内置扩展，不提供。
+//   - `IExtensionPointDescriptor.jsonSchema` 与 `activationEventsGenerator` 分别依赖
+//     JSON Schema 引擎与 ImplicitActivationEvents 生成器，本仓两者都没有，不提供。
 
+#include "base/common/lifecycle.h"
+#include "base/common/severity.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/services/extensions/common/extensions.h"
 
-#include <QHash>
-#include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QString>
-#include <QStringList>
 
 #include <functional>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace nextpilot::plotscope::workbench {
 
-class ExtensionsRegistry;
-
-// 一个扩展点：对位基准 `IExtensionPoint<T>`（extensionsRegistry.ts:69）的名与 handler 两面。
-//
-// 基准形状：`name` + `setHandler(handler): IDisposable`，handler 只允许设一次
-// （重复设置抛 Error，见 extensionsRegistry.ts 的 setHandler 实现）。本仓以「第二次返回 false」
-// 表达同一约束——调用方是 C++，不抛异常。
-//
-// 与基准的差异：基准 `IExtensionPoint` 还带 `defaultExtensionKind` / `canHandleResolver`
-// 与 JSON schema，本仓无对应机制（见文件头）。
-class ExtensionPoint
+// extensionsRegistry.ts:23 `ExtensionMessageCollector`：声明方对某条声明报诊断的出口，
+// 消息带扩展 id 与扩展点 id，由扩展服务统一落日志。
+class ExtensionMessageCollector
 {
 public:
-    QString name() const { return m_name; }
+    ExtensionMessageCollector(std::function<void(const IMessage &)> messageHandler,
+                              const IExtensionDescription &extension, const QString &extensionPointId);
 
-    // 基准 `setHandler(handler: IExtensionPointHandler<T>): IDisposable`。
-    // 设置后立刻收到一次全量；此后该点每次增删都再收一次全量。
-    // 已设置过返回 false（对位基准「Handler already set!」）。
-    bool setHandler(std::function<void(const QList<ExtensionPointContribution> &)> handler);
-
-    // 撤销 handler（对位基准 setHandler 返回的 IDisposable）。
-    void clearHandler();
-
-    bool hasHandler() const { return static_cast<bool>(m_handler); }
+    void error(const QString &message) { msg(foundation::Severity::Error, message); }
+    void warn(const QString &message) { msg(foundation::Severity::Warning, message); }
+    void info(const QString &message) { msg(foundation::Severity::Info, message); }
 
 private:
-    friend class ExtensionsRegistry;
+    void msg(foundation::Severity type, const QString &message);
+
+    std::function<void(const IMessage &)> m_messageHandler;
+    IExtensionDescription m_extension;
+    QString m_extensionPointId;
+};
+
+// extensionsRegistry.ts:61 `IExtensionPointUser<T>`：一条已收集的声明。
+struct IExtensionPointUser
+{
+    IExtensionPointUser(IExtensionDescription description, QJsonValue value, ExtensionMessageCollector collector)
+        : description(std::move(description)), value(std::move(value)), collector(std::move(collector))
+    {
+    }
+
+    IExtensionDescription description;
+    QJsonValue value;
+    ExtensionMessageCollector collector;
+};
+
+class ExtensionPointUserDelta;
+
+// extensionsRegistry.ts:67 `IExtensionPointHandler<T>`：handler 收到全量与「本次增删」。
+using IExtensionPointHandler =
+    std::function<void(const QList<IExtensionPointUser> &extensions, const ExtensionPointUserDelta &delta)>;
+
+// extensionsRegistry.ts:69 `IExtensionPoint<T>`。
+class IExtensionPoint
+{
+public:
+    virtual ~IExtensionPoint() = default;
+
+    virtual QString name() const = 0;
+    // 基准返回 IDisposable（dispose 即摘 handler）；重复设置抛错。
+    virtual std::unique_ptr<base::IDisposable> setHandler(IExtensionPointHandler handler) = 0;
+};
+
+// extensionsRegistry.ts:76 `ExtensionPointUserDelta<T>`：按扩展 id 求本次新增/移除。
+class ExtensionPointUserDelta
+{
+public:
+    // 基准 :86 `compute(previous: readonly IExtensionPointUser<T>[] | null, current)`：
+    // previous 为 null 表示该点还没有过声明（首次全量都算新增）。
+    static ExtensionPointUserDelta compute(const QList<IExtensionPointUser> *previous,
+                                           const QList<IExtensionPointUser> &current);
+
+    ExtensionPointUserDelta(QList<IExtensionPointUser> added, QList<IExtensionPointUser> removed)
+        : m_added(std::move(added)), m_removed(std::move(removed))
+    {
+    }
+
+    const QList<IExtensionPointUser> &added() const { return m_added; }
+    const QList<IExtensionPointUser> &removed() const { return m_removed; }
+
+private:
+    static ExtensionIdentifierSet toSet(const QList<IExtensionPointUser> &users);
+
+    QList<IExtensionPointUser> m_added;
+    QList<IExtensionPointUser> m_removed;
+};
+
+// extensionsRegistry.ts:109 `ExtensionPoint<T>`：一个扩展点。
+class ExtensionPoint final : public IExtensionPoint
+{
+public:
     explicit ExtensionPoint(QString name) : m_name(std::move(name)) {}
 
-    QString m_name;
-    std::function<void(const QList<ExtensionPointContribution> &)> m_handler;
-};
+    QString name() const override { return m_name; }
+    std::unique_ptr<base::IDisposable> setHandler(IExtensionPointHandler handler) override;
 
-class ExtensionsRegistry
-{
-public:
-    static ExtensionsRegistry &instance();
-
-    // === 声明方：登记扩展点（幂等），返回该点的稳定句柄 ===
-    // 对位基准 `ExtensionsRegistry.registerExtensionPoint<T>({ extensionPoint, ... })`：
-    // 返回的对象即 IExtensionPoint，声明方在上面 setHandler。
-    ExtensionPoint *registerExtensionPoint(const QString &extensionPoint);
-    bool isExtensionPoint(const QString &extensionPoint) const;
-    QStringList extensionPoints() const;
-
-    // === 收集：manifest 声明与运行期投影都走这里 ===
-    void collect(const QString &extensionPoint, const QString &owner, const QJsonObject &value);
-    void uncollect(const QString &owner); // 某扩展卸载：撤它的全部声明
-    void clear();                         // 仅测试
-
-    QList<ExtensionPointContribution> contributions(const QString &extensionPoint) const;
-    QStringList owners(const QString &extensionPoint) const;
-
-    // 变更通知：返回 token，用于 offDidChange。参数为发生变化的扩展点 id。
-    // 声明方通常改用 ExtensionPoint::setHandler；本接口留给不持有扩展点句柄的观察者。
-    int onDidChange(const std::function<void(const QString &extensionPoint)> &listener);
-    void offDidChange(int token);
+    // 基准 :142 `acceptUsers(users)`：整表替换该点的声明集，算出 delta 后回调 handler。
+    void acceptUsers(const QList<IExtensionPointUser> &users);
 
 private:
-    ExtensionsRegistry() = default;
-    void fire(const QString &extensionPoint);
+    void handle();
 
-    QHash<QString, QList<ExtensionPointContribution>> m_byPoint;
-    QHash<QString, ExtensionPoint> m_points; // 句柄池：未登记的 key 没有条目
-    QStringList m_order;                     // 扩展点声明顺序（对位基准的声明序：影响覆盖与诊断顺序）
-    QHash<int, std::function<void(const QString &)>> m_listeners;
-    int m_nextToken = 1;
+    QString m_name;
+    std::optional<IExtensionPointHandler> m_handler;
+    std::optional<QList<IExtensionPointUser>> m_users;
+    std::optional<ExtensionPointUserDelta> m_delta;
 };
+
+// extensionsRegistry.ts:663 `IExtensionPointDescriptor<T>`：登记扩展点时的描述。
+// 基准的 jsonSchema / defaultExtensionKind / canHandleResolver / activationEventsGenerator
+// 见文件头承载差异。
+struct IExtensionPointDescriptor
+{
+    QString extensionPoint;
+    QList<const IExtensionPoint *> deps;
+};
+
+// extensionsRegistry.ts:676 `ExtensionsRegistryImpl`：扩展点表。
+class ExtensionsRegistryImpl
+{
+public:
+    // 基准 :680 `registerExtensionPoint<T>(desc)`：重复登记抛错。
+    ExtensionPoint *registerExtensionPoint(const IExtensionPointDescriptor &desc);
+    // 基准 :696 `getExtensionPoints()`：按登记序返回。
+    QList<ExtensionPoint *> getExtensionPoints() const;
+
+private:
+    // 登记序即返回序（基准 Map 的值序）；扩展点是个位数，按名查找线性即可。
+    std::vector<std::unique_ptr<ExtensionPoint>> m_extensionPoints;
+};
+
+// extensionsRegistry.ts:705 `export const ExtensionsRegistry`：进程一份的扩展点表。
+// 只供运行期取用（扩展服务、声明方 handler），不在静态初始化期登记扩展点。
+extern ExtensionsRegistryImpl &ExtensionsRegistry;
 
 } // namespace nextpilot::plotscope::workbench

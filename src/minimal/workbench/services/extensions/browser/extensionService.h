@@ -2,6 +2,7 @@
 
 #include "workbench/services/extensions/common/extensions.h"
 #include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
+#include "workbench/services/extensions/common/extensionsRegistry.h"
 #include "workbench/common/contributions.h"
 
 #include <QSet>
@@ -51,9 +52,16 @@ private:
     };
 
     void bindContributedSurfaces(const IExtensionDescription &description);
-    // 对位基准 `AbstractExtensionService._doHandleExtensionPoints`：把这份 contributes 里
-    // 「已登记扩展点」同名键的原始声明分发给对应扩展点（platform 解析层不参与筛选）。
-    void distributeExtensionPoints(const IExtensionDescription &description);
+    // 对位基准 `AbstractExtensionService._doHandleExtensionPoints`：从受影响扩展的
+    // rawContributions 键算出受影响的扩展点，再用全部扩展描述重建这些点的声明集。
+    // 基准的 onlyResolverExtensionPoints 分支随 canHandleResolver 一并省略（见承载差异）。
+    void doHandleExtensionPoints(const QList<IExtensionDescription> &affectedExtensions);
+    // 对位基准 `AbstractExtensionService._handleExtensionPoint`：为一个点构造 IExtensionPointUser 集。
+    static void handleExtensionPoint(ExtensionPoint &extensionPoint,
+                                     const QList<IExtensionDescription> &availableExtensions,
+                                     const std::function<void(const IMessage &)> &messageHandler);
+    // 对位基准 `AbstractExtensionService._handleExtensionPointMessage`：按 severity 落日志。
+    static void handleExtensionPointMessage(const IMessage &msg);
     bool activateExtension(const QString &extensionId, const QStringList &disabledIds, QSet<QString> &stack,
                            QHash<QString, QString> &skipped);
 

@@ -900,28 +900,38 @@ scripting 头、不写工厂，minimal 源码里不出现 scripting/Lua 分支�
 - 模块之间不互相认识：跨模块读数据走服务契约，不 include 别的实现头、不挂全局树、
   不继承进程级门面（`AppContext` 的形态已被否决）。
 
-**贡献体系纪律（无虚基类、无包装类、无 kind 字符串索引）**：
+**贡献体系纪律（身份是 id 字段，不是虚函数）**：
 
-- 五类贡献 = 五个纯数据 struct（`UiAction` / `ScriptSpec` /
-  `DataAsset` / `DocEntry` / `ExampleEntry`，见 `Contribution.h`），身份
-  （id / provider / domain）是字段，不是虚函数；provider/domain 由 mount()
-  自动写入，包作者永远不填。
-- 包 = 一份纯数据清单（`Pack`：六个列表 + 解析器所有权）。包作者填清单 →
-  `toolbox.mount(std::move(pack))` 挂进去；`unmount(packId)` 按 provider 原子撤。
-- 查询 = 按类型读表：`toolbox.uiActions.find(id)` / `panels.values()`，类型即
-  身份，无转型、无 `(kind,domain)` 二维索引（领域过滤就是对条目 domain 字段过滤）。
-- 解析器是唯一有行为的贡献（真有 parse），走注册表内的解析器通道，与数据表并列。
+- **三层贡献面**，身份都是 id 字段（不是虚函数），"谁声明、谁解释"分开：
+  - 内置 Extension（`src/plotscope/toolbox`）：`ExtensionDescription` 带
+    `identifier` / `activationEvents` / `contributes`；`contributes` 是纯数据
+    （`commands` / `viewsContainers` / `views` / `customEditors` / `configuration` /
+    `colors` 等），登记后由扩展服务的 `bindContributedSurfaces` 按 owner
+    绑定到工作台注册表，包作者不填 owner。
+  - Workbench Contribution（`src/plotscope/workbench/contrib`）：没有 `contributes`
+    与 `activationEvents`；装配走 `registerWorkbenchContribution(id, ctor, phase)` /
+    `registerWorkbenchContribution2(id, ctor, phase)`，声明与运行层 provider 在
+    `initialize(InstantiationService&)` 里自己完成，owner 等于自己的贡献 id。
+  - 扩展点（`ExtensionsRegistry`，对位基准 `extensionsRegistry.ts`）：使用方登记
+    扩展点 id + `setHandler`，扩展在 manifest 的 `contributes.<扩展点>` 下写原始声明；
+    机制只把声明原样交回声明方（`IExtensionPointUser` = description + value +
+    collector），不认识任何键的字段语义。扩展描述集合变化后，
+    扩展服务的 `doHandleExtensionPoints` 用全部扩展描述重算受影响的点。
+- 解析器是唯一有行为的贡献（真有 parse）：格式身份归数据引擎的 `DataFormatRegistry`
+  （扩展点 `datatypes`），执行层走 SPI 自注册（`PS_REGISTER_PARSER` /
+  `ParserProviders`），两层不混。
 - **自注册纪律**：进程级能力表用函数内 static `QList` + `register/unregister/find/ids`
   （录制格式/后端即此形态），不依赖跨 TU 静态对象初始化顺序；不手写全局裸容器。
-  `ParserService` 的 C ABI 表已迁到函数内 static `QMap`，插件句柄单独 `QMap` 存放。
+  解析器的 C ABI 表在 `ParserProviders` 里同样用函数内 static 存放，插件句柄单独存放。
 - **libs 静态对象纪律**：libs 是库——只提供机制与类型，真实对象的实例化必须严谨：
-  实例归组合根持有，构造期注入（`TransformRegistry` 由 `Workbench` 实例化、
-  `DatasetService` 由 `DataWorkbenchContribution` 持有）。
+  实例归组合根与服务持有，构造期注入（`TransformRegistry` 由组合根注入
+  `LuaScriptLibrary`；数据集表 `DatasetTable` 归 `ModelService`，`DataEngineService`
+  借表不拥有）。
   libs 里允许的静态真实对象仅限一种形态：**进程一份、无生命周期、自注册表**
-  （`ParserService` 的 C ABI 表、录制格式/后端表），必须挂 `[静态纪律·合法]` 注释；
+  （`ParserProviders` 的 C ABI 表、录制格式/后端表），必须挂 `[静态纪律·合法]` 注释；
   有运行时生命周期的状态禁止放静态存储，一律由服务持有。
-  **词汇表纪律**：`Repository` 一词已消灭——会话实例容器一律 `XxxRegistry`，
-  内部委托泛型表；看到类名即知"运行态实例"还是"进程级能力"。
+  **词汇表纪律**：`Repository` 一词已消灭——会话实例容器一律 `XxxRegistry`；
+  看到类名即知"运行态实例"还是"进程级能力"。
 
 > 不设 `SinkRegistry` / `data.sink.*`（流录制会话）：自造契约一律不要。录制能力由
 > `RecordingFormatRegistry` / `RecordingBackendRegistry`（`ps_recording`）承担，录制路走
@@ -1142,12 +1152,12 @@ QWidget *p = ui.openView("automotive.canBrowser");
 
 **组成部分**（纯 token 色表在 `libs/uischema`，状态/QSS/图标渲染在 `gui/theme/`）：
 
-| 部件                                        | 职责                                                                                                                                                | 关键约束                                                                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `uischema::ThemeTokens`                     | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                                                           | 十六进制色值**只在色表出现一次**                                                                                        |
-| `ThemeService`（gui）                       | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `workbench.action.selectTheme` / `toggleLightDarkThemes`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
-| `Layout::applyDockTheme` / `RibbonPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                                                    | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
-| `AxesView`（fastplot 画布宿主）             | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题                                                 | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
+| 部件                                                 | 职责                                                                                                                                                | 关键约束                                                                                                                |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `uischema::ThemeTokens`                              | 双主题色表、纯取色函数、系列分类色与可读性适配（无状态、无 Widgets，只依赖 QtGui 值类型）                                                           | 十六进制色值**只在色表出现一次**                                                                                        |
+| `ThemeService`（gui）                                | 当前主题状态与持久化、扩展包兜底色、QSS/palette 生成、认领 `workbench.action.selectTheme` / `toggleLightDarkThemes`；静态取色入口委托 `ThemeTokens` | 视图一律 `color(token)` / `styleSheet()`                                                                                |
+| `Layout::applyDockTheme` / `BrowserTitlebarPart` QSS | 把 token QSS 套到 SARibbon / ADS                                                                                                                    | 绑定器是唯一知道 SARibbon 的地方；不碰 ThemeService 具体类型                                                            |
+| `AxesView`（fastplot 画布宿主）                      | `changeEvent(PaletteChange)` 里调 `applyPalette()`，从 `palette()` 取色重设 fastplot 的画布/轴/标题                                                 | fastplot 库内不认识主题、颜色在构造时定死；宿主侧用 palette 覆盖，库保持纯净；曲线色在 `pushToPlot` 时按当时 palette 取 |
 
 **四条设计判据**：
 
