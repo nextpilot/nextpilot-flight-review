@@ -10,7 +10,7 @@
 #include "workbench/common/contributions.h"
 #include "workbench/common/views.h"
 #include "workbench/services/editor/browser/editorResolverService.h"
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/services/extensions/browser/extensionService.h"
 #include "platform/extensionManagement/common/extensionsScannerService.h" // scanNativeExtensions
 #include "workbench/services/editor/common/editorService.h"

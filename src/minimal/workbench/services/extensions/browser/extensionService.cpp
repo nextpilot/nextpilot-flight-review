@@ -167,10 +167,22 @@ void registerContributedThemeTokens(nextpilot::plotscope::instantiation::Instant
     }
 }
 
+// 对位基准 `IActivationEventsReader` 的实现（extHost 侧 SyncedActivationEventsReader、
+// 工作台侧 ImplicitActivationAwareReader）：本仓只读描述里声明的 activationEvents，
+// 没有隐式激活事件推导，故不另立对外类型名。
+struct ActivationEventsReader final : IActivationEventsReader
+{
+    QStringList readActivationEvents(const IExtensionDescription &description) const override
+    {
+        return description.activationEvents;
+    }
+};
+
 } // namespace
 
 ExtensionService::ExtensionService(nextpilot::plotscope::instantiation::InstantiationService &services)
-    : m_services(services)
+    : m_services(services), m_activationEventsReader(std::make_unique<ActivationEventsReader>()),
+      m_registry(*m_activationEventsReader)
 {
 }
 
@@ -212,10 +224,17 @@ bool ExtensionService::registerExtension(const IExtensionDescription &descriptio
         return false;
     }
     Entry entry;
-    entry.description = description;
     entry.factory = std::move(factory);
     m_entries.emplace(description.identifier, std::move(entry));
-    m_order.append(description.identifier);
+    m_registry.deltaExtensions({description}, {});
+    // 依赖成环的扩展会被描述注册表整批剔除（对位基准 deltaExtensions 的 removedDueToLooping）；
+    // 登记表跟着回滚，不留「有工厂没描述」的半登记状态。
+    if (!m_registry.containsExtension(description.identifier))
+    {
+        m_entries.erase(description.identifier);
+        qWarning().noquote() << "[ExtensionService] rejected, dependencies loop:" << description.identifier;
+        return false;
+    }
     bindContributedSurfaces(description);
     m_boundSurfaces.insert(description.identifier);
     return true;
@@ -288,7 +307,7 @@ bool ExtensionService::unregisterExtension(const QString &extensionId)
     // 先走完整反激活/声明面回收；deactivate 对已登记未激活扩展也会清声明。
     (void)deactivateExtension(extensionId);
     m_entries.erase(it);
-    m_order.removeAll(extensionId);
+    m_registry.deltaExtensions({}, {extensionId});
     m_activatedOrder.removeAll(extensionId);
     m_boundSurfaces.remove(extensionId);
     // 撤销该扩展声明的全部扩展点条目（机制按 owner 整批撤，声明方随机制变更重建索引）。
@@ -336,19 +355,12 @@ void ExtensionService::distributeExtensionPoints(const IExtensionDescription &de
     }
 }
 
-bool ExtensionService::matchesActivationEvent(const IExtensionDescription &description, const QString &event) const
-{
-    for (const QString &candidate : description.activationEvents)
-        if (candidate == QStringLiteral("*") || candidate == event)
-            return true;
-    return false;
-}
-
 bool ExtensionService::activateExtension(const QString &extensionId, const QStringList &disabledIds,
                                          QSet<QString> &stack, QHash<QString, QString> &skipped)
 {
     auto it = m_entries.find(extensionId);
-    if (it == m_entries.end())
+    const std::optional<IExtensionDescription> description = m_registry.getExtensionDescription(extensionId);
+    if (it == m_entries.end() || !description)
     {
         skipped.insert(extensionId, QStringLiteral("未登记"));
         return false;
@@ -377,7 +389,7 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
         ~StackGuard() { stack.remove(id); }
     } guard{stack, extensionId};
 
-    for (const QString &dependency : it->second.description.dependencies)
+    for (const QString &dependency : description->dependencies)
         if (!activateExtension(dependency, disabledIds, stack, skipped))
         {
             // 保留最早、最具体的原因（例如依赖环），不被泛化的“依赖未激活”覆盖。
@@ -389,7 +401,7 @@ bool ExtensionService::activateExtension(const QString &extensionId, const QStri
     // deactivate 已回收声明面；再次激活必须重新挂载，provider 注册才有 owner 可对。
     if (!m_boundSurfaces.contains(extensionId))
     {
-        bindContributedSurfaces(it->second.description);
+        bindContributedSurfaces(*description);
         m_boundSurfaces.insert(extensionId);
     }
 
@@ -424,13 +436,14 @@ QHash<QString, QString> ExtensionService::activateByEvent(const QString &activat
 {
     QHash<QString, QString> skipped;
     QSet<QString> stack;
-    for (const QString &extensionId : m_order)
-    {
-        auto it = m_entries.find(extensionId);
-        if (it == m_entries.end() || !matchesActivationEvent(it->second.description, activationEvent))
-            continue;
-        (void)activateExtension(extensionId, disabledIds, stack, skipped);
-    }
+    // 候选来自描述注册表的「激活事件 → 扩展」反向索引，顺序即 registry 的桶序 + identifier 序。
+    // "*" 在本仓当通配：基准由 ExtensionsActivator 在 startup 阶段单激活 "*" 桶，本仓无分阶段
+    // activator，故事件触发时把 "*" 桶一并带上。
+    QList<IExtensionDescription> candidates = m_registry.getExtensionDescriptionsForActivationEvent(activationEvent);
+    if (activationEvent != QStringLiteral("*"))
+        candidates += m_registry.getExtensionDescriptionsForActivationEvent(QStringLiteral("*"));
+    for (const IExtensionDescription &description : candidates)
+        (void)activateExtension(description.identifier, disabledIds, stack, skipped);
     return skipped;
 }
 
@@ -501,14 +514,7 @@ QStringList ExtensionService::getActivatedExtensions() const { return m_activate
 
 QList<IExtensionDescription> ExtensionService::getExtensions() const
 {
-    QList<IExtensionDescription> out;
-    for (const QString &id : m_order)
-    {
-        auto it = m_entries.find(id);
-        if (it != m_entries.end())
-            out.append(it->second.description);
-    }
-    return out;
+    return m_registry.getAllExtensionDescriptions();
 }
 
 } // namespace nextpilot::plotscope::workbench

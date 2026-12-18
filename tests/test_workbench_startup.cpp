@@ -17,7 +17,6 @@
 #include "workbench/services/views/common/viewsService.h"
 #include "workbench/services/extensions/common/extensions.h"
 #include "workbench/common/views.h"
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "platform/configuration/common/configuration.h"
 #include "platform/actions/common/actions.h"
 

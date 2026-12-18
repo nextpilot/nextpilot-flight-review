@@ -20,7 +20,7 @@
 #include "platform/commands/common/commands.h"
 #include "base/common/lifecycle.h"
 #include "platform/keybinding/common/keybindingsRegistry.h"
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
+#include "platform/extensions/common/extensions.h"
 #include "workbench/services/layout/browser/layoutService.h"
 #include "editor/contrib/documentSymbols/browser/outlineModel.h" // OutlineModelService（@ 符号的唯一数据源）
 #include <QJsonObject>

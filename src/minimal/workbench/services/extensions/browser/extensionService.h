@@ -1,6 +1,7 @@
 #pragma once
 
 #include "workbench/services/extensions/common/extensions.h"
+#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "workbench/common/contributions.h"
 
 #include <QSet>
@@ -45,12 +46,10 @@ public:
 private:
     struct Entry
     {
-        IExtensionDescription description;
         ExtensionFactory factory;
         std::unique_ptr<IWorkbenchContribution> instance;
     };
 
-    bool matchesActivationEvent(const IExtensionDescription &description, const QString &event) const;
     void bindContributedSurfaces(const IExtensionDescription &description);
     // 对位基准 `AbstractExtensionService._doHandleExtensionPoints`：把这份 contributes 里
     // 「已登记扩展点」同名键的原始声明分发给对应扩展点（platform 解析层不参与筛选）。
@@ -59,8 +58,11 @@ private:
                            QHash<QString, QString> &skipped);
 
     nextpilot::plotscope::instantiation::InstantiationService &m_services;
+    // 对位基准 `ExtensionService._registry`：扩展描述集合与「激活事件 → 扩展」反向索引的唯一持有者。
+    // 扩展的工厂与实例留在 m_entries（基准同：描述归 registry，实例归服务）。
+    std::unique_ptr<IActivationEventsReader> m_activationEventsReader;
+    ExtensionDescriptionRegistry m_registry;
     std::map<QString, Entry> m_entries;
-    QStringList m_order;
     QStringList m_activatedOrder;
     QSet<QString> m_boundSurfaces;
 };

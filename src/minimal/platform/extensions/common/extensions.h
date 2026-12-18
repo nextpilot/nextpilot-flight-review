@@ -650,6 +650,7 @@ struct IRelaxedExtensionDescription : IRelaxedExtensionManifest
 //   identifier      ↔ IExtensionDescription.identifier
 //   name            ↔ IExtensionDescription.displayName
 //   version         ↔ IExtensionDescription.version
+//   uuid            ↔ IExtensionDescription.uuid（可选；内置扩展无 uuid）
 //   dependencies    ↔ IExtensionDescription.extensionDependencies（依赖的 identifier）
 //   activationEvents ↔ IExtensionDescription.activationEvents（"*" / "onStartupFinished" /
 //                     "onCommand:<id>"）
@@ -659,6 +660,7 @@ struct IExtensionDescription
     QString identifier; // 唯一主键（原模块 id，如 "mod.data"）
     QString name;       // 显示名
     QString version;
+    std::optional<QString> uuid; // 扩展安装标识；内置扩展没有
     bool isBuiltin = true;
     QStringList dependencies;            // 依赖的 identifier（取代旧 provides/requires 能力名）
     QStringList activationEvents;        // "*" / "onStartupFinished" / "onCommand:<id>"

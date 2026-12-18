@@ -10,7 +10,7 @@
 #include "platform/instantiation/common/instantiationService.h"
 #include "workbench/services/extensions/common/extensionsRegistry.h"
 #include "workbench/services/extensions/browser/extensionService.h"
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
+#include "platform/extensions/common/extensions.h"
 
 #include <QCoreApplication>
 #include <QDir>

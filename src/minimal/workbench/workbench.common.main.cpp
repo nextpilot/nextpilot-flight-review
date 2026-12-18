@@ -2,7 +2,6 @@
 #include "workbench/browser/workbench.h"
 #include "workbench/browser/workbench.contribution.h"
 #include "workbench/browser/parts/views/viewsViewlet.h"
-#include "workbench/services/extensions/common/extensionDescriptionRegistry.h"
 #include "workbench/contrib/files/browser/explorerFileContrib.h"
 #include "workbench/contrib/preferences/browser/preferences.contribution.h"
 

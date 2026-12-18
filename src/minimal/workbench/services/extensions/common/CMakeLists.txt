@@ -1,6 +1,8 @@
 find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 
-# ps_extension_points —— 扩展点注册机制（对位基准 workbench/services/extensions/common/extensionsRegistry.ts）。
+# ps_extension_points —— 扩展点注册机制 + 扩展描述注册表
+# （对位基准 workbench/services/extensions/common/extensionsRegistry.ts 与
+# extensionDescriptionRegistry.ts）。
 #
 # 位置照基准：扩展点注册表属 workbench 的扩展服务，不在 platform。platform 的
 # contributes 解析层不认识任何扩展点键，只把整份 contributes 原样留给 workbench 侧分发
@@ -14,6 +16,8 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 add_library(ps_extension_points STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/extensionsRegistry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/extensionsRegistry.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensionDescriptionRegistry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/extensionDescriptionRegistry.h
 )
 target_include_directories(ps_extension_points PUBLIC ${CMAKE_SOURCE_DIR}/src/minimal)
 target_link_libraries(ps_extension_points PUBLIC Qt6::Core Qt6::Gui ps_contributions)

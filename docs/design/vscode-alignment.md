@@ -272,6 +272,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 - 编辑器渲染承载：CodeLens 用 annotation（行下方）承载，基准是 view zone（行上方）；相对/间隔行号用 `SC_MARGIN_TEXT` 自绘，基准是 DOM 行号；括号彩色化用 `INDIC_TEXTFORE` indicator，基准是 decoration。
 - Customize Layout：Menu Bar / Layout Density 不挂（SARibbon 不是 menu bar 概念、无 Modern UI density）；Panel Alignment（center/justify/left/right）与 Centered Layout 未实现（ADS 底部区在 splitter 树里横跨侧栏列、`CDockAreaWidget` 无独立位置/宽度控制，编辑器组是相互独立的 dock、无统一"编辑器区域容器"可加居中 margin）；Zen Mode 只隐藏外围 Part，`zenMode.hideEditor` 跟随缺失（同因）。
 - 默认主题 light：产品决策（本产品以绘图为主，浅色底利于曲线辨识），**不是 1:1 对齐**，不标 ✅；用户设置过主题则始终尊重其选择。
+- 扩展描述注册表：`ExtensionDescriptionRegistry`（`workbench/services/extensions/common/extensionDescriptionRegistry.ts`）按基准落成描述集合 + 「激活事件 → 扩展」反向索引 + `set` / `deltaExtensions` / `getSnapshot` / `onDidChange`，由 `ExtensionService` 持有。三处承载差异：`isHostExtension` 依赖 `main` / `browser` / `api`（extension host 进程概念），本仓只有同进程内置扩展，不提供；`LockableExtensionDescriptionRegistry` 系列依赖 Promise 异步锁，本仓无 Promise 运行期且没有并发改写描述的客户，不提供；`extensionCmp` 的 under-development 桶与目录名排序依赖 `isUnderDevelopment` / `extensionLocation`，本仓只分内置 / 用户两桶、桶内按 identifier 排序。
 
 #### 基准有、本仓未实现的枚举值（按需裁剪，非自造）
 
