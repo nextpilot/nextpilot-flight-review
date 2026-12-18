@@ -8,8 +8,9 @@
 
 class QWidget;
 
-namespace nextpilot::plotscope::data {
+namespace nextpilot::plotscope::dataengine {
 class IDataEngineService;
+class IModelService;
 }
 namespace nextpilot::plotscope::notification {
 class INotificationService;
@@ -29,6 +30,7 @@ namespace nextpilot::plotscope::contrib::data {
 // 业务菜单项组装为 base::IAction[]/SubmenuAction，不再用自造 QMenu）。
 QWidget *createDataSourceTree(nextpilot::plotscope::workbench::IEditorService *editors,
                               nextpilot::plotscope::dataengine::IDataEngineService *service,
+                              nextpilot::plotscope::dataengine::IModelService *models,
                               nextpilot::plotscope::notification::INotificationService *notify,
                               nextpilot::plotscope::dialogs::IFileDialogService *fileDialogs,
                               nextpilot::plotscope::workbench::IContextMenuService *contextMenu, QWidget *parent);
@@ -36,10 +38,11 @@ QWidget *createDataSourceTree(nextpilot::plotscope::workbench::IEditorService *e
 // headless/单测便捷重载：未注入右键服务（widget 正常展示，右键交互为 no-op）。
 inline QWidget *createDataSourceTree(nextpilot::plotscope::workbench::IEditorService *editors,
                                      nextpilot::plotscope::dataengine::IDataEngineService *service,
+                                     nextpilot::plotscope::dataengine::IModelService *models,
                                      nextpilot::plotscope::notification::INotificationService *notify,
                                      nextpilot::plotscope::dialogs::IFileDialogService *fileDialogs, QWidget *parent)
 {
-    return createDataSourceTree(editors, service, notify, fileDialogs, nullptr, parent);
+    return createDataSourceTree(editors, service, models, notify, fileDialogs, nullptr, parent);
 }
 
 // 数据集树容器的 viewsContainers/views 声明（对位 VSCode contributes.views）。

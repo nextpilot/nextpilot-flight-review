@@ -45,14 +45,15 @@ DataExplorerContribution::DataExplorerContribution(const ServicesAccessor &acces
     // service 经契约解析后传入 widget，widget 不读进程级全局函数。
     auto *editors = m_editors;
     auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
     auto *notify = notifierFrom(accessor);
     auto *fileDialogs = fileDialogsFrom(accessor);
     auto *contextMenu = accessor.get(workbench::Extensions::ContextMenuService);
     m_viewRegistration = m_providers->registerProvider(
         QString::fromLatin1(kViewId),
-        [editors, service, notify, fileDialogs, contextMenu](workbench::Workbench &, commands::ICommandService &,
-                                                             QWidget *parent) {
-            return createDataSourceTree(editors, service, notify, fileDialogs, contextMenu, parent);
+        [editors, service, models, notify, fileDialogs, contextMenu](workbench::Workbench &,
+                                                                     commands::ICommandService &, QWidget *parent) {
+            return createDataSourceTree(editors, service, models, notify, fileDialogs, contextMenu, parent);
         },
         QString::fromLatin1(kOwner));
     if (!m_viewRegistration)

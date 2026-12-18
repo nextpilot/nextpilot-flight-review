@@ -22,21 +22,15 @@
 
 #include <memory>
 
-namespace nextpilot::plotscope {
-namespace data {
-class IDataEngineService; // 前向声明：避免头文件引入 data 实现头
-}
-} // namespace nextpilot::plotscope
-
 namespace nextpilot::plotscope::dataengine {
+class IModelService; // 前向声明：只按契约取模型表，不引入实现头
 
 class DatasetTextModelContentProvider final : public editor::ITextModelContentProvider
 {
 public:
-    using DataEngineService = nextpilot::plotscope::dataengine::IDataEngineService;
-    // 服务经构造注入（装配期 accessor.get(data::kDataEngineServiceId)），测试显式传入；
+    // 模型表经构造注入（装配期 accessor.get(kModelServiceId)），测试显式传入；
     // 不再回退进程级全局访问器（契约外旁路已退役）。
-    explicit DatasetTextModelContentProvider(DataEngineService *service);
+    explicit DatasetTextModelContentProvider(IModelService *models);
     ~DatasetTextModelContentProvider() override;
 
     std::shared_ptr<base::Deferred<editor::ITextModel>> provideTextContent(const foundation::URI &resource) override;
@@ -50,15 +44,14 @@ private:
         QString column;
         std::shared_ptr<base::Deferred<editor::ITextModel>> deferred;
     };
-    void ensureWatchingDatasets();
+    void ensureWatchingModels();
     void resolvePending(dataset::DatasetId id);
 
-    DataEngineService *m_service = nullptr;
+    IModelService *m_models = nullptr;
     QHash<QString, QVector<PendingRequest>> m_pending;
-    // 数据集到达信号的 QObject 上下文（本类非 QObject，避免 AUTOMOC）。
-    std::unique_ptr<QObject> m_signalContext;
-    QMetaObject::Connection m_datasetAddedConnection;
-    bool m_watchingDatasets = false;
+    // 模型到达订阅（本类非 QObject，事件订阅的撤销句柄随本对象析构释放）。
+    std::unique_ptr<base::IDisposable> m_modelAddedSub;
+    bool m_watchingModels = false;
 };
 
 } // namespace nextpilot::plotscope::dataengine

@@ -31,19 +31,25 @@ namespace {
 
 struct DataHub
 {
-    DataHub() : m_service(new data::DataEngineService()) {}
-    ~DataHub() { delete m_service; }
+    DataHub() : m_models(new data::ModelService()), m_service(new data::DataEngineService(*m_models)) {}
+    ~DataHub()
+    {
+        delete m_service;
+        delete m_models;
+    }
     data::DataEngineService *operator->() { return m_service; }
     data::DataEngineService *service() { return m_service; }
+    data::ModelService *models() { return m_models; }
 
 private:
+    data::ModelService *m_models = nullptr;
     data::DataEngineService *m_service = nullptr;
 };
 
 // 组合被测契约：minimal resolver + dataset 领域 provider（与生产装配同一形状）。
 struct TextModelHub
 {
-    explicit TextModelHub(data::IDataEngineService *service) : provider(service)
+    explicit TextModelHub(data::IModelService *models) : provider(models)
     {
         for (const QString &scheme : dataset::datasetTextModelSchemes())
             resolver.registerTextModelContentProvider(scheme, &provider);
@@ -76,8 +82,8 @@ struct FakeFileProvider final : files::IFileSystemProvider
 TEST_CASE("dataset text model: channel URI resolves to virtual text document")
 {
     DataHub hub;
-    const dataset::DatasetId id = hub->datasets().add(makeFlight());
-    TextModelHub modelHub(hub.service());
+    const dataset::DatasetId id = hub.models()->createModel(makeFlight());
+    TextModelHub modelHub(hub.models());
     auto &service = modelHub.resolver;
 
     const auto uri = dataset::makeDatasetResourceUri(QString::number(id), QStringLiteral("imu"), QStringLiteral("x"));
@@ -117,8 +123,8 @@ TEST_CASE("dataset text model: channel URI resolves to virtual text document")
 TEST_CASE("dataset text model: same URI shares one model until last reference released")
 {
     DataHub hub;
-    const dataset::DatasetId id = hub->datasets().add(makeFlight());
-    TextModelHub modelHub(hub.service());
+    const dataset::DatasetId id = hub.models()->createModel(makeFlight());
+    TextModelHub modelHub(hub.models());
     auto &service = modelHub.resolver;
     const auto uri = dataset::makeDatasetResourceUri(QString::number(id), QStringLiteral("imu"), QStringLiteral("x"));
 
@@ -136,7 +142,7 @@ TEST_CASE("dataset text model: same URI shares one model until last reference re
 TEST_CASE("dataset text model: file URI waits until dataset is opened")
 {
     DataHub hub;
-    TextModelHub modelHub(hub.service());
+    TextModelHub modelHub(hub.models());
     auto &service = modelHub.resolver;
     const auto uri = foundation::URI::parse(QStringLiteral("file:/tmp/flight.ulg?table=imu&column=x"));
 
@@ -150,7 +156,7 @@ TEST_CASE("dataset text model: file URI waits until dataset is opened")
         ticket->onDidResolve()([&](const base::AsyncResolvedEvent<editor::IResolvedTextEditorModel> &) { ++resolved; });
     auto rejectSub = ticket->onDidReject()([&](const QString &) { ++rejected; });
 
-    hub->datasets().add(makeFlight()); // 用户打开 ulg → 摄取完成 → datasetAdded
+    hub.models()->createModel(makeFlight()); // 用户打开 ulg → 摄取完成 → datasetAdded
     CHECK(resolved == 1);
     CHECK(rejected == 0);
     REQUIRE(ticket->object() != nullptr);
@@ -182,7 +188,7 @@ TEST_CASE("dataset text model: IFileService probes file scheme capability only")
 TEST_CASE("dataset text model: createSyntheticDocument produces in-memory document consumable via snapshot")
 {
     DataHub hub;
-    TextModelHub modelHub(hub.service());
+    TextModelHub modelHub(hub.models());
     auto &service = modelHub.resolver;
 
     auto ticket =
@@ -203,7 +209,7 @@ TEST_CASE("dataset text model: createSyntheticDocument produces in-memory docume
 TEST_CASE("dataset text model: unresolved dataset channel rejects with reason on onDidReject")
 {
     DataHub hub; // 空数据服务：dataset scheme 有 provider 但解析不到数据集 → reject
-    TextModelHub modelHub(hub.service());
+    TextModelHub modelHub(hub.models());
     auto &service = modelHub.resolver;
     const auto uri = foundation::URI(QStringLiteral("dataset"), {}, QStringLiteral("/ghost/imu/x"));
 
@@ -259,14 +265,13 @@ TEST_CASE("dataset text model: 内容来源归 core.dataset，表格编辑器不
 {
     // 解耦验收：四个 scheme 的注册属数据集领域，plot 取数不依赖 core.dataTable 是否加载。
     DataHub hub;
-    const dataset::DatasetId id = hub->datasets().add(makeFlight());
+    const dataset::DatasetId id = hub.models()->createModel(makeFlight());
 
     auto collection = std::make_shared<instantiation::ServiceCollection>();
     editor::TextModelResolverService resolver{nullptr, nullptr};
     editor::ITextModelService *textModels = &resolver;
-    data::IDataEngineService *datasets = hub.service();
     collection->set(editor::kTextModelService, textModels);
-    collection->set(data::kDataEngineServiceId, datasets);
+    collection->set(data::kModelServiceId, static_cast<data::IModelService *>(hub.models()));
     instantiation::InstantiationService services(collection);
 
     const auto uri = dataset::makeDatasetResourceUri(QString::number(id), QStringLiteral("imu"), QStringLiteral("x"));

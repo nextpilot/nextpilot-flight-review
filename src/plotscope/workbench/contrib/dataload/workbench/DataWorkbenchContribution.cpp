@@ -64,36 +64,37 @@ void flashStatus(const instantiation::ServicesAccessor &accessor, const QString 
 
 QVariant executeDatasetAdd(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
-    if (!service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
+    if (!models)
         return QVariant(false);
     const QString name = args.value(QStringLiteral("name")).toString();
     const QString label = name.isEmpty() ? QStringLiteral("dataset") : name;
     dataset::Dataset ds(label);
-    const dataset::DatasetId id = service->datasets().add(std::move(ds));
+    const dataset::DatasetId id = models->createModel(std::move(ds));
     flashStatus(accessor, QStringLiteral("已新建数据集「%1」").arg(label));
     return QVariant(static_cast<qlonglong>(id));
 }
 
 QVariant executeDatasetClear(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
-    if (!service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
+    if (!models)
         return QVariant(false);
-    service->datasets().clear();
+    for (dataset::DatasetId id : models->getModels())
+        models->destroyModel(id);
     flashStatus(accessor, QStringLiteral("已清空全部数据集"));
     return QVariant(true);
 }
 
 QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, const QVariantMap &)
 {
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
-    if (!service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
+    if (!models)
         return QStringList();
     QStringList lines;
-    for (dataset::DatasetId id : service->datasets().ids())
+    for (dataset::DatasetId id : models->getModels())
     {
-        const dataset::Dataset *ds = service->datasets().get(id);
+        const dataset::Dataset *ds = models->getModel(id);
         lines.append(QStringLiteral("#%1 %2").arg(id).arg(ds ? ds->name() : QStringLiteral("?")));
     }
     flashStatus(accessor, QStringLiteral("数据集共 %1 个").arg(lines.size()));
@@ -102,21 +103,21 @@ QVariant executeDatasetList(const instantiation::ServicesAccessor &accessor, con
 
 QVariant executeDatasetPlot(const instantiation::ServicesAccessor &accessor, const QVariantMap &args)
 {
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(accessor);
-    if (!service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(accessor);
+    if (!models)
         return QVariant(false);
 
-    // 目标数据集：显式 datasetId 优先；否则取最近一个（ids() 升序，末位最新）。
-    const QVector<dataset::DatasetId> ids = service->datasets().ids();
+    // 目标数据集：显式 datasetId 优先；否则取最近一个（getModels() 升序，末位最新）。
+    const QVector<dataset::DatasetId> ids = models->getModels();
     if (ids.isEmpty())
     {
         flashStatus(accessor, QStringLiteral("没有可绘图的数据集，请先导入数据"));
         return QVariant(false);
     }
     dataset::DatasetId id = args.value(QStringLiteral("datasetId")).toInt();
-    if (!service->datasets().get(id))
+    if (!models->getModel(id))
         id = ids.last();
-    const dataset::Dataset *ds = service->datasets().get(id);
+    const dataset::Dataset *ds = models->getModel(id);
     if (!ds)
         return QVariant(false);
 
@@ -292,8 +293,8 @@ void DataWorkbenchContribution::registerStatusbar()
     using namespace nextpilot::plotscope;
     if (!m_statusbar)
         return;
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(m_accessor);
-    if (!service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(m_accessor);
+    if (!models)
         return;
 
     workbench::IStatusbarEntry entry;
@@ -305,20 +306,20 @@ void DataWorkbenchContribution::registerStatusbar()
     m_datasetCountEntry =
         m_statusbar->addEntry(entry, QStringLiteral("data.dataset.count"), workbench::StatusbarAlignment::LEFT, 10);
 
-    // 订阅数据中枢变化更新计数（QObject 信号 → lambda；context 用发送者本身，随 registry 自动断连）。
-    QObject::connect(&service->datasets(), &dataset::DatasetTable::datasetAdded, &service->datasets(),
-                     [this](dataset::DatasetId) { updateDatasetCount(); });
-    QObject::connect(&service->datasets(), &dataset::DatasetTable::datasetRemoved, &service->datasets(),
-                     [this](dataset::DatasetId) { updateDatasetCount(); });
+    // 订阅模型增删事件更新计数（订约撤销句柄随本贡献 dispose 释放）。
+    m_disposables.append(std::shared_ptr<base::IDisposable>(
+        models->onModelAdded()([this](dataset::DatasetId) { updateDatasetCount(); })));
+    m_disposables.append(std::shared_ptr<base::IDisposable>(
+        models->onModelRemoved()([this](dataset::DatasetId) { updateDatasetCount(); })));
 }
 
 void DataWorkbenchContribution::updateDatasetCount()
 {
-    auto *service = ::nextpilot::plotscope::dataengine::serviceFrom(m_accessor);
-    if (!m_datasetCountEntry || !service)
+    auto *models = ::nextpilot::plotscope::dataengine::modelsFrom(m_accessor);
+    if (!m_datasetCountEntry || !models)
         return;
     workbench::IStatusbarEntry entry;
-    entry.text = QStringLiteral("数据集: %1").arg(service->datasets().ids().size());
+    entry.text = QStringLiteral("数据集: %1").arg(models->getModels().size());
     entry.name = QStringLiteral("Dataset Count");
     m_datasetCountEntry->update(entry);
 }

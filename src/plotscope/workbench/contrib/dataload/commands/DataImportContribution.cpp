@@ -23,6 +23,8 @@ namespace nextpilot::plotscope::contrib::data {
 
 using nextpilot::plotscope::contrib::Result;
 using nextpilot::plotscope::dataengine::IDataEngineService;
+using nextpilot::plotscope::dataengine::IModelService;
+using nextpilot::plotscope::dataengine::modelsFrom;
 using nextpilot::plotscope::dataengine::serviceFrom;
 namespace progress = nextpilot::plotscope::progress;
 
@@ -46,8 +48,9 @@ QString dataTableRef(int datasetId, const QString &table)
 // 载入主数据集并打开数据表格页。返回 dataset id（失败返回 kInvalidDataset）。
 // optionsJson：导入对话框收集的解析参数（JSON），经 IngestOptions.parserOptions 透传给
 // 每个解析器实例的 configure(ctx, json)；空 = 解析器内置默认（老调用不变）。
-int loadAndOpen(IDataEngineService *service, nextpilot::plotscope::workbench::IEditorService *editors,
-                const QString &path, const QString &format, const QByteArray &optionsJson = {})
+int loadAndOpen(IDataEngineService *service, IModelService *models,
+                nextpilot::plotscope::workbench::IEditorService *editors, const QString &path, const QString &format,
+                const QByteArray &optionsJson = {})
 {
     if (!service || path.isEmpty())
         return nextpilot::plotscope::dataengine::kInvalidDataset;
@@ -65,7 +68,7 @@ int loadAndOpen(IDataEngineService *service, nextpilot::plotscope::workbench::IE
     if (!editors)
         return id;
 
-    const auto *ds = service->datasets().get(id);
+    const auto *ds = models ? models->getModel(id) : nullptr;
     if (ds && !ds->tableNames().isEmpty())
     {
         nextpilot::plotscope::workbench::IResourceEditorInput ref;
@@ -143,7 +146,8 @@ void DataImportContribution::registerCommands()
         progressOpts.total = 2;
         auto task = [&](progress::IProgress<> &p) -> int {
             p.report(progress::IProgressStep{1, 2});
-            const int loaded = loadAndOpen(serviceFrom(m_accessor), m_editors, path, format, optionsJson);
+            const int loaded =
+                loadAndOpen(serviceFrom(m_accessor), modelsFrom(m_accessor), m_editors, path, format, optionsJson);
             p.report(progress::IProgressStep{1, 2});
             return loaded;
         };

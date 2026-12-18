@@ -312,10 +312,12 @@ class DataSourceTreeWidget : public QWidget
 public:
     DataSourceTreeWidget(workbench::IEditorService *editors,
                          ::nextpilot::plotscope::dataengine::IDataEngineService *service,
+                         ::nextpilot::plotscope::dataengine::IModelService *models,
                          notification::INotificationService *notify, dialogs::IFileDialogService *fileDialogs,
                          workbench::IContextMenuService *contextMenu, QWidget *parent)
-        : QWidget(parent), m_editors(editors), m_service(service), m_notify(notify), m_fileDialogs(fileDialogs),
-          m_contextMenu(contextMenu), m_tree(nullptr), m_filter(nullptr), m_srcCount(nullptr), m_empty(nullptr)
+        : QWidget(parent), m_editors(editors), m_service(service), m_models(models), m_notify(notify),
+          m_fileDialogs(fileDialogs), m_contextMenu(contextMenu), m_tree(nullptr), m_filter(nullptr),
+          m_srcCount(nullptr), m_empty(nullptr)
     {
         auto *lay = new QVBoxLayout(this);
         lay->setContentsMargins(0, 0, 0, 0);
@@ -447,9 +449,12 @@ public:
             connect(sources, &context::IngestOrchestrator::sourceAdded, this, [this](int) { rebuildTree(); });
             connect(sources, &context::IngestOrchestrator::sourceRemoved, this, [this](int) { rebuildTree(); });
             connect(sources, &context::IngestOrchestrator::sourceChanged, this, [this](int) { rebuildTree(); });
-            auto *datasets = &service->datasets();
-            connect(datasets, &dataset::DatasetTable::datasetAdded, this, [this](DatasetId) { rebuildTree(); });
-            connect(datasets, &dataset::DatasetTable::datasetRemoved, this, [this](DatasetId) { rebuildTree(); });
+        }
+        // 模型增删随模型契约事件重建（对位基准 onModelAdded/onModelRemoved）。
+        if (m_models)
+        {
+            m_modelAddedSub = m_models->onModelAdded()([this](DatasetId) { rebuildTree(); });
+            m_modelRemovedSub = m_models->onModelRemoved()([this](DatasetId) { rebuildTree(); });
         }
 
         rebuildTree();
@@ -513,14 +518,13 @@ private:
         rebuildChips();
 
         auto *service = m_service;
-        if (!service)
+        if (!service || !m_models)
         {
             m_tree->blockSignals(blocked);
             updateEmptyState();
             return;
         }
         auto &sources = service->orchestrator();
-        auto &datasets = service->datasets();
 
         int connected = 0;
         for (int sid : sources.sourceIds())
@@ -541,7 +545,7 @@ private:
             const QString srcName = info->name.isEmpty() ? QFileInfo(info->origin).fileName() : info->name;
             int chCount = 0;
             for (int dsId : info->datasetIds)
-                if (const Dataset *ds = datasets.get(dsId))
+                if (const Dataset *ds = m_models->getModel(dsId))
                     for (int t = 0; t < ds->tableCount(); ++t)
                         if (!isKeyValueTable(ds->table(t)))
                             chCount += ds->table(t)->columns.size();
@@ -559,11 +563,11 @@ private:
             srcItem->setFirstColumnSpanned(true);
 
             if (m_shownChip == 0)
-                buildFields(srcItem, *info, datasets);
+                buildFields(srcItem, *info, *m_models);
             else if (m_shownChip == 1)
-                buildParams(srcItem, *info, datasets);
+                buildParams(srcItem, *info, *m_models);
             else
-                buildMessages(srcItem, *info, datasets);
+                buildMessages(srcItem, *info, *m_models);
 
             srcItem->setExpanded(sid == m_shownSourceId || m_shownSourceId < 0);
         }
@@ -572,7 +576,7 @@ private:
         updateEmptyState();
     }
 
-    void buildFields(QTreeWidgetItem *srcItem, const DataSourceInfo &info, dataset::DatasetTable &datasets)
+    void buildFields(QTreeWidgetItem *srcItem, const DataSourceInfo &info, const IModelService &models)
     {
         struct FieldTable
         {
@@ -582,7 +586,7 @@ private:
         QList<FieldTable> tables;
         for (int dsId : info.datasetIds)
         {
-            const Dataset *ds = datasets.get(dsId);
+            const Dataset *ds = models.getModel(dsId);
             if (!ds)
                 continue;
             for (int t = 0; t < ds->tableCount(); ++t)
@@ -624,11 +628,11 @@ private:
         }
     }
 
-    void buildParams(QTreeWidgetItem *srcItem, const DataSourceInfo &info, dataset::DatasetTable &datasets)
+    void buildParams(QTreeWidgetItem *srcItem, const DataSourceInfo &info, const IModelService &models)
     {
         for (int dsId : info.datasetIds)
         {
-            const Dataset *ds = datasets.get(dsId);
+            const Dataset *ds = models.getModel(dsId);
             if (!ds)
                 continue;
             for (int t = 0; t < ds->tableCount(); ++t)
@@ -679,11 +683,11 @@ private:
         }
     }
 
-    void buildMessages(QTreeWidgetItem *srcItem, const DataSourceInfo &info, dataset::DatasetTable &datasets)
+    void buildMessages(QTreeWidgetItem *srcItem, const DataSourceInfo &info, const IModelService &models)
     {
         for (int dsId : info.datasetIds)
         {
-            const Dataset *ds = datasets.get(dsId);
+            const Dataset *ds = models.getModel(dsId);
             if (!ds)
                 continue;
             for (int t = 0; t < ds->tableCount(); ++t)
@@ -712,7 +716,6 @@ private:
         if (service)
         {
             auto &sources = service->orchestrator();
-            auto &datasets = service->datasets();
             for (int sid : sources.sourceIds())
             {
                 const DataSourceInfo *info = sources.sourceInfo(sid);
@@ -720,7 +723,7 @@ private:
                     continue;
                 for (int dsId : info->datasetIds)
                 {
-                    const Dataset *ds = datasets.get(dsId);
+                    const Dataset *ds = models.getModel(dsId);
                     if (!ds)
                         continue;
                     for (int t = 0; t < ds->tableCount(); ++t)
@@ -1377,6 +1380,9 @@ private:
 
     workbench::IEditorService *m_editors = nullptr;
     ::nextpilot::plotscope::dataengine::IDataEngineService *m_service = nullptr;
+    ::nextpilot::plotscope::dataengine::IModelService *m_models = nullptr;
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_modelAddedSub;
+    std::unique_ptr<nextpilot::plotscope::base::IDisposable> m_modelRemovedSub;
     notification::INotificationService *m_notify = nullptr;
     dialogs::IFileDialogService *m_fileDialogs = nullptr;
     workbench::IContextMenuService *m_contextMenu = nullptr;
@@ -1442,10 +1448,11 @@ nextpilot::plotscope::workbench::IExtensionContributions declaredViews()
 
 QWidget *createDataSourceTree(workbench::IEditorService *editors,
                               ::nextpilot::plotscope::dataengine::IDataEngineService *service,
+                              ::nextpilot::plotscope::dataengine::IModelService *models,
                               notification::INotificationService *notify, dialogs::IFileDialogService *fileDialogs,
                               workbench::IContextMenuService *contextMenu, QWidget *parent)
 {
-    return new DataSourceTreeWidget(editors, service, notify, fileDialogs, contextMenu, parent);
+    return new DataSourceTreeWidget(editors, service, models, notify, fileDialogs, contextMenu, parent);
 }
 
 } // namespace nextpilot::plotscope::contrib::data

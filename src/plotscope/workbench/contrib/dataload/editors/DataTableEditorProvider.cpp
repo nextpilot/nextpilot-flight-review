@@ -88,10 +88,10 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
     QString table;
     if (!parseRef(ref, &id, &table))
         return nullptr;
-    auto *service = serviceFrom(m_accessor);
-    if (!service)
+    auto *models = modelsFrom(m_accessor);
+    if (!models)
         return nullptr;
-    const dataset::Dataset *ds = service->datasets().get(id);
+    const dataset::Dataset *ds = models->getModel(id);
     if (!ds || !ds->table(table))
         return nullptr;
 
@@ -176,15 +176,14 @@ QWidget *DataTableEditorProvider::createEditor(const nextpilot::plotscope::workb
     // 悬垂指针防护：model 只持有 registry 里 Dataset 的裸指针（只读快照）。
     // registry 移除/清空该数据集时先解绑 model，避免 table 指针悬垂导致 UAF。
     // context 用 model 本身：视图销毁后连接自动断开，不留悬垂 lambda。
-    QObject::connect(&service->datasets(), &dataset::DatasetTable::datasetRemoved, model,
-                     [model, id](dataset::DatasetId removed) {
-                         if (removed == id)
-                             model->setDataset(nullptr, QString());
-                     });
-    // 中枢整体销毁（dispose/关停）时 registry 直接析构、不发 datasetRemoved；
-    // 追加 destroyed 解绑，避免 model 持有已进入析构的 Dataset 裸指针。
-    QObject::connect(&service->datasets(), &QObject::destroyed, model,
-                     [model](QObject *) { model->setDataset(nullptr, QString()); });
+    // 模型移除即解绑：模型表整体销毁时 ModelService 先发一遍 onModelRemoved，
+    // 因此单条订阅即可覆盖「单个数据集移除」与「中枢关停」两种路径。
+    auto removed = std::make_shared<std::unique_ptr<nextpilot::plotscope::base::IDisposable>>(
+        models->onModelRemoved()([model, id](dataset::DatasetId removedId) {
+            if (removedId == id)
+                model->setDataset(nullptr, QString());
+        }));
+    QObject::connect(model, &QObject::destroyed, model, [removed]() { removed->reset(); });
 
     m_editors.insert(ref.resource, view); // QPointer 值：视图销毁自动置空，不留悬垂
     return view;

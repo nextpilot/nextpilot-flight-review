@@ -1,7 +1,7 @@
 #include "DatasetTextModelProvider.h"
 
-#include "DatasetTable.h"
-#include "DataEngineService.h"
+#include "ModelService.h"
+#include "modelService.h"
 
 #include <QFileInfo>
 #include <QHash>
@@ -30,23 +30,23 @@ QString resolveColumnName(const Table *table, const QString &wanted)
     return {};
 }
 
-const Dataset *resolveDataset(const QString &origin, data::IDataEngineService *service)
+const Dataset *resolveDataset(const QString &origin, IModelService *models)
 {
-    if (!service)
+    if (!models)
         return nullptr;
     bool ok = false;
     const DatasetId id = origin.toInt(&ok);
     if (ok)
-        return service->datasets().get(id);
+        return models->getModel(id);
 
     // file:/abs/path/log.ulg → 用文件名（去扩展）匹配摄取后的数据集名。
     QString wanted = origin;
     if (origin.startsWith(QStringLiteral("file:")))
         wanted = QFileInfo(origin.mid(5)).completeBaseName();
 
-    for (DatasetId candidate : service->datasets().ids())
+    for (DatasetId candidate : models->getModels())
     {
-        const Dataset *ds = service->datasets().get(candidate);
+        const Dataset *ds = models->getModel(candidate);
         if (ds && ds->name().compare(wanted, Qt::CaseInsensitive) == 0)
             return ds;
     }
@@ -55,12 +55,12 @@ const Dataset *resolveDataset(const QString &origin, data::IDataEngineService *s
 
 } // namespace
 
-DatasetTextModelContentProvider::DatasetTextModelContentProvider(DataEngineService *service) : m_service(service) {}
+DatasetTextModelContentProvider::DatasetTextModelContentProvider(IModelService *models) : m_models(models) {}
 
 DatasetTextModelContentProvider::~DatasetTextModelContentProvider()
 {
-    if (m_datasetAddedConnection)
-        QObject::disconnect(m_datasetAddedConnection);
+    if (m_modelAddedSub)
+        m_modelAddedSub->dispose();
 }
 
 std::shared_ptr<base::Deferred<editor::ITextModel>>
@@ -74,7 +74,7 @@ DatasetTextModelContentProvider::provideTextContent(const foundation::URI &resou
         return deferred;
     }
 
-    const Dataset *found = resolveDataset(parsed.origin, m_service);
+    const Dataset *found = resolveDataset(parsed.origin, m_models);
     if (!found)
     {
         if (resource.scheme() == QLatin1String(kDatasetScheme))
@@ -87,7 +87,7 @@ DatasetTextModelContentProvider::provideTextContent(const foundation::URI &resou
         // 等 DatasetTable::datasetAdded 到达后 resolve（对位 Promise 的外部事件完成）。
         // 本类按契约持有 Deferred 直至 settle（resolver 只桥接终态，不代持）。
         m_pending[parsed.origin].append(PendingRequest{resource, parsed.table, parsed.column, deferred});
-        ensureWatchingDatasets();
+        ensureWatchingModels();
         return deferred;
     }
 
@@ -104,21 +104,20 @@ DatasetTextModelContentProvider::provideTextContent(const foundation::URI &resou
     return deferred;
 }
 
-void DatasetTextModelContentProvider::ensureWatchingDatasets()
+void DatasetTextModelContentProvider::ensureWatchingModels()
 {
-    if (m_watchingDatasets || !m_service)
+    if (m_watchingModels || !m_models)
         return;
-    m_watchingDatasets = true;
-    m_signalContext = std::make_unique<QObject>();
-    m_datasetAddedConnection = QObject::connect(&m_service->datasets(), &DatasetTable::datasetAdded,
-                                                m_signalContext.get(), [this](DatasetId id) { resolvePending(id); });
+    m_watchingModels = true;
+    // 对位基准 provider 等外部事件完成 Promise：模型到达事件即完成挂起借条。
+    m_modelAddedSub = m_models->onModelAdded()([this](DatasetId id) { resolvePending(id); });
 }
 
 void DatasetTextModelContentProvider::resolvePending(dataset::DatasetId id)
 {
-    if (!m_service)
+    if (!m_models)
         return;
-    const Dataset *dataset = m_service->datasets().get(id);
+    const Dataset *dataset = m_models->getModel(id);
     if (!dataset)
         return;
 

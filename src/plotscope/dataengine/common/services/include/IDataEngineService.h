@@ -1,9 +1,8 @@
 #pragma once
 
-// 数据引擎取数口：对位 VSCode 的服务三件套——契约接口 + `registerSingleton(descriptor)` +
-// `accessor.get(kDataEngineServiceId)`。它是数据引擎对工作台暴露的唯一入口，
-// 内部持有的是运行时数据（打开的文档表 / 数据源实例 / 摄取编排 / 派生结果），
-// 这些是对位 VSCode model/service 的会话期数据，不是私有机制。
+// 数据引擎编排面：摄取编排与派生宿主的会话期入口。模型表不在本契约——
+// 数据集（模型）由 IModelService 兑现（modelService.h），资源→模型的解析归
+// IDataModelService。本契约只留编排器与派生结果，避免把内部可变容器透传给消费者。
 //
 // 派生结果（DerivedSeries）不再是独立 Service/Store 类，只是这里的普通运行时
 // 结构：配方随工作区 sources 快照落 IStorageService，t/v 是会话期结果；
@@ -96,8 +95,6 @@ class IDataEngineService
 public:
     virtual ~IDataEngineService() = default;
 
-    virtual dataset::DatasetTable &datasets() = 0;
-    virtual const dataset::DatasetTable &datasets() const = 0;
     virtual context::IngestPipeline &pipeline() = 0;
     virtual context::IngestOrchestrator &orchestrator() = 0;
     virtual DerivedSeriesTable &derived() = 0;
