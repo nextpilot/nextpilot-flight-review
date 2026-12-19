@@ -1463,13 +1463,51 @@ void ExplorerViewPaneContainer::refreshTree()
     // 模型/代理层同步换新，不残留旧对象的过滤态。
     buildTree();
 
-    // 展开集恢复：QFileSystemModel 逐目录异步加载（macOS 上比 Linux 慢一档），固定超时
-    // 轮询会在目录尚未加载时放弃。改为挂新模型的 directoryLoaded：每加载完一个目录就重试
-    // 一轮待恢复集，全部恢复即退订（对位基准 refresh 不收树的语义，只是本仓重建对象图后补齐）。
-    m_pendingExpand = expanded;
-    if (m_pendingExpand.isEmpty())
-        return;
-    restorePendingExpand(); // 先试一轮：模型缓存里已有的目录当场恢复
+    // 展开集恢复：QFileSystemModel 逐目录异步加载（macOS 上比 Linux 慢一档）。
+    // 同步阶段对本命令内可见的展开集做稳定等待（对齐原实现）：调用方（含验收测试）
+    // 在 refresh 返回后立即读展开态，纯异步回调来不及；每轮重查已展开项，扛 relayout。
+    // 同步窗口仍未恢复的（慢加载目录）留给下面的 directoryLoaded + 定时器异步兜底。
+    QSet<QString> stillPending = expanded;
+    QElapsedTimer settle;
+    settle.start();
+    while (!stillPending.isEmpty() && settle.elapsed() < 2000)
+    {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        bool stable = true;
+        for (const QString &path : stillPending)
+        {
+            QModelIndex src = m_model->index(path);
+            if (!src.isValid())
+            {
+                const QFileInfo fi(path);
+                const QModelIndex parent = m_model->index(fi.absolutePath());
+                if (parent.isValid() && m_model->canFetchMore(parent))
+                    m_model->fetchMore(parent);
+                src = m_model->index(path);
+            }
+            if (!src.isValid())
+            {
+                stable = false;
+                continue;
+            }
+            const QModelIndex proxyIdx = m_iconProxy->mapFromSource(src);
+            if (!proxyIdx.isValid())
+            {
+                stable = false;
+                continue;
+            }
+            if (!m_tree->isExpanded(proxyIdx))
+                m_tree->expand(proxyIdx);
+            if (!m_tree->isExpanded(proxyIdx))
+                stable = false;
+        }
+        if (stable)
+        {
+            stillPending.clear();
+            break;
+        }
+    }
+    m_pendingExpand = stillPending;
     if (m_pendingExpand.isEmpty())
         return;
     QObject::connect(m_model, &QFileSystemModel::directoryLoaded, this, [this](const QString &) {
@@ -1510,9 +1548,19 @@ void ExplorerViewPaneContainer::restorePendingExpand()
               [](const QString &a, const QString &b) { return a.count(QLatin1Char('/')) < b.count(QLatin1Char('/')); });
     for (const QString &path : paths)
     {
-        const QModelIndex restored = m_model->index(path);
+        QModelIndex restored = m_model->index(path);
         if (!restored.isValid())
-            continue; // 该目录还没被模型加载，等下一次 directoryLoaded
+        {
+            // QFileSystemModel 对未加载的目录 index() 返回无效，且不会主动加载：
+            // 逐级 fetchMore 父目录把目标目录拉进模型（否则同步窗口内永远恢复不到）。
+            const QFileInfo fi(path);
+            const QModelIndex parent = m_model->index(fi.absolutePath());
+            if (parent.isValid() && m_model->canFetchMore(parent))
+                m_model->fetchMore(parent);
+            restored = m_model->index(path);
+        }
+        if (!restored.isValid())
+            continue; // 仍未加载，等下一次 directoryLoaded / 重试
         const QModelIndex pIdx = m_iconProxy->mapFromSource(restored);
         if (!pIdx.isValid())
             continue;
