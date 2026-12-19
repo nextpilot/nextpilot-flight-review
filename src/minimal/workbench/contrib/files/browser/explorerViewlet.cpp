@@ -1461,32 +1461,42 @@ void ExplorerViewPaneContainer::refreshTree()
     // 模型/代理层同步换新，不残留旧对象的过滤态。
     buildTree();
 
-    // 按旧展开集恢复 + 稳定校验。QFileSystemModel 异步加载/重排会吞掉刚恢复的
-    // 展开态（展开挂 persistent index，内部 relayout 窗口内可能失效）：恢复后
-    // 校验、被吞则重试，直至全树展开态稳定或超时。
-    QElapsedTimer settle;
-    settle.start();
-    for (int pass = 0; pass < 40 && settle.elapsed() < 2000; ++pass)
+    // 展开集恢复：QFileSystemModel 逐目录异步加载（macOS 上比 Linux 慢一档），固定超时
+    // 轮询会在目录尚未加载时放弃。改为挂新模型的 directoryLoaded：每加载完一个目录就重试
+    // 一轮待恢复集，全部恢复即退订（对位基准 refresh 不收树的语义，只是本仓重建对象图后补齐）。
+    m_pendingExpand = expanded;
+    if (m_pendingExpand.isEmpty())
+        return;
+    restorePendingExpand(); // 先试一轮：模型缓存里已有的目录当场恢复
+    if (m_pendingExpand.isEmpty())
+        return;
+    QObject::connect(m_model, &QFileSystemModel::directoryLoaded, this, [this](const QString &) {
+        restorePendingExpand();
+        if (m_pendingExpand.isEmpty())
+            QObject::disconnect(m_model, &QFileSystemModel::directoryLoaded, this, nullptr);
+    });
+}
+
+void ExplorerViewPaneContainer::restorePendingExpand()
+{
+    if (!m_tree || !m_model || !m_iconProxy || m_pendingExpand.isEmpty())
+        return;
+    // 从浅到深：祖先先展开，深层目录的行才会被视图真正展开。
+    QStringList paths = m_pendingExpand.values();
+    std::sort(paths.begin(), paths.end(),
+              [](const QString &a, const QString &b) { return a.count(QLatin1Char('/')) < b.count(QLatin1Char('/')); });
+    for (const QString &path : paths)
     {
-        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-        bool stable = true;
-        for (const QString &path : expanded)
-        {
-            const QModelIndex restored = m_model->index(path);
-            if (!restored.isValid())
-            {
-                stable = false; // 目录尚未加载完，下一轮再试
-                continue;
-            }
-            const QModelIndex pIdx = m_iconProxy->mapFromSource(restored);
-            if (!m_tree->isExpanded(pIdx))
-            {
-                m_tree->expand(pIdx);
-                stable = false;
-            }
-        }
-        if (stable && !expanded.isEmpty())
-            break;
+        const QModelIndex restored = m_model->index(path);
+        if (!restored.isValid())
+            continue; // 该目录还没被模型加载，等下一次 directoryLoaded
+        const QModelIndex pIdx = m_iconProxy->mapFromSource(restored);
+        if (!pIdx.isValid())
+            continue;
+        if (!m_tree->isExpanded(pIdx))
+            m_tree->expand(pIdx);
+        if (m_tree->isExpanded(pIdx))
+            m_pendingExpand.remove(path);
     }
 }
 

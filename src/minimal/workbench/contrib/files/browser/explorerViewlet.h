@@ -123,6 +123,9 @@ public:
     // 对位基准 workbench.files.action.refreshFilesExplorer（explorerView.ts:1156）：
     // 重建对象图强制重扫并按旧展开集恢复（外部新增文件重新可见）。
     void refreshTree();
+    // 展开集恢复的一轮尝试：按路径深度从浅到深展开 pending 中的目录，成功的从 pending 移除。
+    // QFileSystemModel 逐目录异步加载，调用点由新模型的 directoryLoaded 驱动（不靠固定超时）。
+    void restorePendingExpand();
     // 对位基准 ExplorerView.collapseAll（explorerView.ts:1186 命令入口）：全树折叠。
     void collapseAll();
 
@@ -228,6 +231,8 @@ private:
     QListWidget *m_openEditorsList = nullptr;
     // 已订阅 onDidModelChange 的组模型（refreshOpenEditors 懒补订，防重复订阅）。
     QSet<const void *> m_groupModelSubscribed;
+    // refresh 重建后尚未恢复展开态的目录（绝对路径）；directoryLoaded 每到一个目录重试一轮。
+    QSet<QString> m_pendingExpand;
     // 列表行 → (viewType, resource, mime, dirty)：refreshOpenEditors 填充。
     struct OpenEditorRow
     {
