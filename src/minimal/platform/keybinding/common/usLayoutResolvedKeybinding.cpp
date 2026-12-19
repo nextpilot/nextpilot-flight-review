@@ -122,7 +122,7 @@ USLayoutResolvedKeybinding::_getSingleModifierChordDispatch(const base::KeyCodeC
     return std::nullopt;
 }
 
-// 对位 usLayoutResolvedKeybinding.ts:110 _scanCodeToKeyCode：先查不可变表，布局相关项按 US 布局直映。
+// 对位 usLayoutResolvedKeybinding.ts:113 _scanCodeToKeyCode：先查不可变表，布局相关项按 US 布局直映。
 base::KeyCode USLayoutResolvedKeybinding::_scanCodeToKeyCode(base::ScanCode scanCode)
 {
     const base::KeyCode immutableKeyCode =

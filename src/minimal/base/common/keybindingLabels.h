@@ -41,7 +41,7 @@ template <typename T> using KeyLabelProvider = std::function<std::optional<QStri
 
 namespace {
 
-// 对位 keybindingLabels.ts:164 _simpleAsString：按 Ctrl-Shift-Alt-Meta 顺序拼修饰键与主键。
+// 对位 keybindingLabels.ts:154 _simpleAsString：按 Ctrl-Shift-Alt-Meta 顺序拼修饰键与主键。
 inline QString _simpleAsString(const Modifiers &modifiers, const QString &key, const ModifierLabels &labels)
 {
     QStringList result;
@@ -144,7 +144,7 @@ inline const ModifierLabelProvider ElectronAcceleratorLabelProvider{
     ModifierLabels{QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("Alt"), QStringLiteral("Super"),
                    QStringLiteral("+")}};
 
-// 对位 keybindingLabels.ts:133 UserSettingsLabelProvider：用户设置里的键位写法。
+// 对位 keybindingLabels.ts:130 UserSettingsLabelProvider：用户设置里的键位写法。
 inline const ModifierLabelProvider UserSettingsLabelProvider{
     ModifierLabels{QStringLiteral("ctrl"), QStringLiteral("shift"), QStringLiteral("alt"), QStringLiteral("cmd"),
                    QStringLiteral("+")},

@@ -55,7 +55,7 @@ struct IUriTemplateComponent
 
 namespace {
 
-// 对位基准 uriTemplate.ts:283 pctEncode：encodeURIComponent 后把 ! ' ( ) * 再编码，
+// 对位基准 uriTemplate.ts:289 pctEncode：encodeURIComponent 后把 ! ' ( ) * 再编码，
 // 等价于只保留 RFC 3986 unreserved（ALPHA / DIGIT / - . _ ~）。
 QString pctEncode(const QString &str);
 

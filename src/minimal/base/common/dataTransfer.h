@@ -80,7 +80,7 @@ inline IDataTransferItem createFileDataTransferItem(const QString &fileName, con
 
 namespace {
 
-// 对位 dataTransfer.ts:147 matchesMimeType_normalized。
+// 对位 dataTransfer.ts:161 matchesMimeType_normalized。
 bool matchesMimeType_normalized(const QString &normalizedPattern, const std::vector<QString> &normalizedMimeTypes)
 {
     // 全通配
@@ -125,7 +125,7 @@ bool matchesMimeType_normalized(const QString &normalizedPattern, const std::vec
 
 } // namespace
 
-// 对位 dataTransfer.ts:139 matchesMimeType(pattern, mimeTypes)。
+// 对位 dataTransfer.ts:155 matchesMimeType(pattern, mimeTypes)。
 inline bool matchesMimeType(const QString &pattern, const std::vector<QString> &mimeTypes)
 {
     std::vector<QString> normalized;
@@ -137,7 +137,7 @@ inline bool matchesMimeType(const QString &pattern, const std::vector<QString> &
     return matchesMimeType_normalized(pattern.toLower(), normalized);
 }
 
-// 对位 dataTransfer.ts:64 IReadonlyVSDataTransfer（只读视图接口）。
+// 对位 dataTransfer.ts:44 IReadonlyVSDataTransfer（只读视图接口）。
 class IReadonlyVSDataTransfer
 {
 public:
@@ -149,7 +149,7 @@ public:
     virtual std::optional<IDataTransferItem> get(const QString &mimeType) const = 0;
 };
 
-// 对位 dataTransfer.ts:87 VSDataTransfer。
+// 对位 dataTransfer.ts:74 VSDataTransfer。
 class VSDataTransfer final : public IReadonlyVSDataTransfer
 {
 public:
@@ -225,7 +225,7 @@ private:
     std::map<QString, std::vector<IDataTransferItem>> m_entries;
 };
 
-// 对位 dataTransfer.ts:170 UriList。
+// 对位 dataTransfer.ts:187 UriList。
 struct UriList
 {
     static QString create(const std::vector<QVariant> &entries)

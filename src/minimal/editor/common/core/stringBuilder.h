@@ -7,7 +7,7 @@
 // std::u16string（16 位码元，与基准 Uint16Array 同语义）。
 // 载体差异登记：
 //   - getUTF16LE/BE_TextDecoder / getPlatformTextDecoder / decodeUTF16LE /
-//     compatDecodeUTF16LE（stringBuilder.ts:14-54）为 DOM TextDecoder 与 BOM 兜底，
+//     compatDecodeUTF16LE（stringBuilder.ts:46-54）为 DOM TextDecoder 与 BOM 兜底，
 //     C++ 侧 decodeUTF16LE 以 QString::fromUtf16 直转（BOM 保留为 U+FEFF，不吞）。
 //   - appendCharCode/appendASCIICharCode 的「缓冲满即 flush」分段策略等价保留
 //     （flush 即 QString 追加，见 build()）。

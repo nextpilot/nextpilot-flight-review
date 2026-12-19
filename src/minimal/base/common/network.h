@@ -275,7 +275,7 @@ private:
 // 对位基准 network.ts:275 `export const RemoteAuthorities = new RemoteAuthoritiesImpl()`。
 inline RemoteAuthoritiesImpl RemoteAuthorities;
 
-// 对位基准 network.ts:277 getServerProductSegment(product)。
+// 对位基准 network.ts:274 getServerProductSegment(product)。
 inline QString getServerProductSegment(const QVariantMap &product)
 {
     const QString quality = product.contains(QStringLiteral("quality"))

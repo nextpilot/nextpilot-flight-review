@@ -752,7 +752,7 @@ public:
     }
 };
 
-// 对位基准 contextkey.ts:2160 implies(p, q)：可证明 p 蕴含 q 时返回 true。
+// 对位基准 contextkey.ts:2130 implies(p, q)：可证明 p 蕴含 q 时返回 true。
 // 键位解析用它判断一条键位的 when 是否被另一条完全覆盖（覆盖才允许后者替换前者）。
 bool implies(const ContextKeyExpression &p, const ContextKeyExpression &q);
 

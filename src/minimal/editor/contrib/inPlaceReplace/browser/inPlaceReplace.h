@@ -30,12 +30,12 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 InPlaceReplaceController（inPlaceReplace.ts:27）。
+// 对位 InPlaceReplaceController（inPlaceReplace.ts:24）。
 class InPlaceReplaceController final : public QObject, public IEditorContribution
 {
 public:
-    static constexpr const char *ID = "editor.contrib.inPlaceReplaceController";          // 对位 :29
-    static InPlaceReplaceController *get(editor::ICodeEditor *editor);                    // 对位 :31
+    static constexpr const char *ID = "editor.contrib.inPlaceReplaceController"; // 对位 :29
+    static InPlaceReplaceController *get(editor::ICodeEditor *editor);           // 对位 :31
 
     explicit InPlaceReplaceController(editor::ICodeEditor *editor, QObject *parent = nullptr);
 

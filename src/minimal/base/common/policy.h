@@ -87,7 +87,7 @@ inline const std::map<PolicyCategory, LocalizedValue> &PolicyCategoryData()
     return data;
 }
 
-// 对位 policy.ts:64 IPolicy。
+// 对位 policy.ts:68 IPolicy。
 struct IPolicy
 {
     PolicyName name;
@@ -101,13 +101,13 @@ struct IPolicy
     std::optional<QVariant> restrictedValue;
 };
 
-// 对位 policy.ts:136 IPolicyReference：只携带 owner 策略名，供设置挂靠。
+// 对位 policy.ts:142 IPolicyReference：只携带 owner 策略名，供设置挂靠。
 struct IPolicyReference
 {
     PolicyName name;
 };
 
-// 对位 policy.ts:151 IExtensionConfigurationPolicyReference：product.json 侧的挂靠写法。
+// 对位 policy.ts:157 IExtensionConfigurationPolicyReference：product.json 侧的挂靠写法。
 struct IExtensionConfigurationPolicyReference
 {
     IPolicyReference policyReference;

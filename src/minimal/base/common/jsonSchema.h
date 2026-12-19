@@ -44,7 +44,7 @@ namespace nextpilot::plotscope::base {
 // 对位基准 jsonSchema.ts:5 JSONSchemaType。
 using JSONSchemaType = QString;
 
-// 对位基准 jsonSchema.ts:139 IJSONSchemaSnippet（基准定义在 IJSONSchema 之后，此处前置以满足成员完整性）。
+// 对位基准 jsonSchema.ts:98 IJSONSchemaSnippet（基准定义在 IJSONSchema 之后，此处前置以满足成员完整性）。
 struct IJSONSchemaSnippet
 {
     std::optional<QString> label;
@@ -56,7 +56,7 @@ struct IJSONSchemaSnippet
 };
 
 struct IJSONSchema;
-// 对位基准 jsonSchema.ts:135 IJSONSchemaMap。
+// 对位基准 jsonSchema.ts:94 IJSONSchemaMap。
 using IJSONSchemaMap = std::map<QString, std::shared_ptr<IJSONSchema>>;
 
 // 对位基准 jsonSchema.ts:7 IJSONSchema。
@@ -146,7 +146,7 @@ struct IJSONSchema
     std::optional<bool> secret;
 };
 
-// 对位基准 jsonSchema.ts:189 IJSONSchemaRef = IJSONSchema | boolean。
+// 对位基准 jsonSchema.ts:262 IJSONSchemaRef = IJSONSchema | boolean。
 using IJSONSchemaRef = std::variant<std::shared_ptr<IJSONSchema>, bool>;
 
 // 对位基准 jsonSchema.ts:186 Equals（基准未导出）。

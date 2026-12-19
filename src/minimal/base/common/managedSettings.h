@@ -45,7 +45,7 @@ struct IExtraKnownMarketplaceConfigValue
 // 对位 managedSettings.ts:21 ExtraKnownMarketplacesConfigDict = Record<string, string>。
 using ExtraKnownMarketplacesConfigDict = std::map<QString, QString>;
 
-// 对位 managedSettings.ts:31 IStrictMarketplaceSource。
+// 对位 managedSettings.ts:27 IStrictMarketplaceSource。
 struct IStrictMarketplaceSource
 {
     QString source; // 'github' | 'git' | 'url' | 'npm' | 'file' | 'directory' | 'hostPattern' | 'pathPattern'
@@ -81,7 +81,7 @@ std::optional<QString> fieldOf(const std::map<QString, QString> &fields, const Q
 
 } // namespace
 
-// 对位 managedSettings.ts:52 extraKnownMarketplacesToConfigDict(entries)：
+// 对位 managedSettings.ts:55 extraKnownMarketplacesToConfigDict(entries)：
 // 把企业托管的 marketplace 列表折叠成 `chat.plugins.extraMarketplaces` 策略字典。
 inline std::optional<ExtraKnownMarketplacesConfigDict> extraKnownMarketplacesToConfigDict(
     const std::optional<std::vector<std::variant<QString, IExtraKnownMarketplaceEntry>>> &entries)

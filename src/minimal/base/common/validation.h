@@ -88,7 +88,7 @@ public:
     virtual IJSONSchema getJSONSchema() const = 0;
 };
 
-// 对位基准 validation.ts:12 ValidatorBase<T>。
+// 对位基准 validation.ts:15 ValidatorBase<T>。
 class ValidatorBase : public IValidator
 {
 public:
@@ -103,7 +103,7 @@ public:
     }
 };
 
-// 对位基准 validation.ts:37 TypeofValidator<TKey>（基准未导出）。
+// 对位基准 validation.ts:43 TypeofValidator<TKey>（基准未导出）。
 class TypeofValidator : public ValidatorBase
 {
 public:
@@ -297,7 +297,7 @@ private:
     const std::map<QString, std::shared_ptr<const IValidator>> m_properties;
 };
 
-// 对位基准 validation.ts:192 vObj<T>(properties)。
+// 对位基准 validation.ts:195 vObj<T>(properties)。
 inline std::shared_ptr<const ValidatorBase> vObj(std::map<QString, std::shared_ptr<const IValidator>> properties)
 {
     return std::make_shared<const ObjValidator>(std::move(properties));
@@ -414,13 +414,13 @@ private:
     const std::vector<std::shared_ptr<const IValidator>> m_validators;
 };
 
-// 对位基准 validation.ts:274 vTuple<T>(...validators)。
+// 对位基准 validation.ts:271 vTuple<T>(...validators)。
 inline std::shared_ptr<const ValidatorBase> vTuple(std::initializer_list<std::shared_ptr<const IValidator>> validators)
 {
     return std::make_shared<const TupleValidator>(std::vector<std::shared_ptr<const IValidator>>(validators));
 }
 
-// 对位基准 validation.ts:279 UnionValidator<T>（基准未导出）。
+// 对位基准 validation.ts:275 UnionValidator<T>（基准未导出）。
 class UnionValidator : public ValidatorBase
 {
 public:
@@ -475,13 +475,13 @@ private:
     const std::vector<std::shared_ptr<const IValidator>> m_validators;
 };
 
-// 对位基准 validation.ts:315 vUnion<T>(...validators)。
+// 对位基准 validation.ts:307 vUnion<T>(...validators)。
 inline std::shared_ptr<const ValidatorBase> vUnion(std::initializer_list<std::shared_ptr<const IValidator>> validators)
 {
     return std::make_shared<const UnionValidator>(std::vector<std::shared_ptr<const IValidator>>(validators));
 }
 
-// 对位基准 validation.ts:319 EnumValidator<T>（基准未导出）。
+// 对位基准 validation.ts:311 EnumValidator<T>（基准未导出）。
 class EnumValidator : public ValidatorBase
 {
 public:
@@ -525,13 +525,13 @@ private:
     const std::vector<QString> m_values;
 };
 
-// 对位基准 validation.ts:342 vEnum<T>(...values)。
+// 对位基准 validation.ts:331 vEnum<T>(...values)。
 inline std::shared_ptr<const ValidatorBase> vEnum(std::initializer_list<QString> values)
 {
     return std::make_shared<const EnumValidator>(std::vector<QString>(values));
 }
 
-// 对位基准 validation.ts:346 LiteralValidator<T>（基准未导出）。
+// 对位基准 validation.ts:335 LiteralValidator<T>（基准未导出）。
 class LiteralValidator : public ValidatorBase
 {
 public:
@@ -558,13 +558,13 @@ private:
     const QString m_value;
 };
 
-// 对位基准 validation.ts:369 vLiteral<T>(value)。
+// 对位基准 validation.ts:355 vLiteral<T>(value)。
 inline std::shared_ptr<const ValidatorBase> vLiteral(QString value)
 {
     return std::make_shared<const LiteralValidator>(std::move(value));
 }
 
-// 对位基准 validation.ts:373 LazyValidator<T>（基准未导出）。
+// 对位基准 validation.ts:359 LazyValidator<T>（基准未导出）。
 class LazyValidator : public ValidatorBase
 {
 public:
@@ -581,13 +581,13 @@ private:
     const std::function<std::shared_ptr<const IValidator>()> m_fn;
 };
 
-// 对位基准 validation.ts:387 vLazy<T>(fn)。
+// 对位基准 validation.ts:373 vLazy<T>(fn)。
 inline std::shared_ptr<const ValidatorBase> vLazy(std::function<std::shared_ptr<const IValidator>()> fn)
 {
     return std::make_shared<const LazyValidator>(std::move(fn));
 }
 
-// 对位基准 validation.ts:391 UseRefSchemaValidator<T>（基准未导出）。
+// 对位基准 validation.ts:377 UseRefSchemaValidator<T>（基准未导出）。
 class UseRefSchemaValidator : public ValidatorBase
 {
 public:
@@ -613,7 +613,7 @@ private:
     const std::shared_ptr<const IValidator> m_validator;
 };
 
-// 对位基准 validation.ts:407 vWithJsonSchemaRef<T>(ref, validator)。
+// 对位基准 validation.ts:394 vWithJsonSchemaRef<T>(ref, validator)。
 inline std::shared_ptr<const ValidatorBase> vWithJsonSchemaRef(QString ref, std::shared_ptr<const IValidator> validator)
 {
     return std::make_shared<const UseRefSchemaValidator>(std::move(ref), std::move(validator));

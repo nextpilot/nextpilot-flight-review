@@ -130,7 +130,7 @@ struct IExtensionInfo
 // C++ 以 std::variant 承载联合类型（一比一，非降级）。
 using ConfigurationDefaultSource = std::variant<IExtensionInfo, QString>;
 
-// 对位基准 configurationRegistry.ts:411 ConfigurationDefaultValueSource
+// 对位基准 configurationRegistry.ts:412 ConfigurationDefaultValueSource
 // = ConfigurationDefaultSource | Map<string, ConfigurationDefaultSource>。
 using ConfigurationDefaultValueSource =
     std::variant<ConfigurationDefaultSource, QMap<QString, ConfigurationDefaultSource>>;
@@ -447,24 +447,24 @@ private:
     void registerNode(const IConfigurationNode &configuration, bool validate,
                       const std::optional<IExtensionInfo> &extensionInfo, const QStringList &restrictedProperties,
                       const QString &scope);
-    // 对位基准 doRegisterConfigurations / doDeregisterConfigurations（:800-862）：
+    // 对位基准 doRegisterConfigurations / doDeregisterConfigurations（:802-862）：
     // 只动数据不 fire，受影响键收进 bucket，由公开入口统一广播（基准同序同语义）。
     void doRegisterConfigurations(const QList<IConfigurationNode> &configurations, bool validate,
                                   QSet<QString> &bucket);
     void doDeregisterConfigurations(const QList<IConfigurationNode> &configurations, QSet<QString> &bucket);
-    // 对位基准 updateSchema / removeFromSchema（:1022-1071）：按 scope 把属性放进/移出 7 个
+    // 对位基准 updateSchema / removeFromSchema（:1023-1071）：按 scope 把属性放进/移出 7 个
     // JSON schema 分桶常量（allSettings 等），LANGUAGE_OVERRIDABLE 与 RESOURCE 同落 resourceSettings。
     static void updateSchema(const QString &key, const IRegisteredConfigurationPropertySchema &property);
     static void removeFromSchema(const QString &key, const IRegisteredConfigurationPropertySchema &property);
-    // 对位基准 registerJSONConfiguration（:1010-1021）及其在 doDeregisterConfigurations 里的
+    // 对位基准 registerJSONConfiguration（:1009-1021）及其在 doDeregisterConfigurations 里的
     // removeFromSchema 递归调用点：节点属性（含 allOf）按 scope 收进/移出分桶；
     // excluded（included=false）属性基准已从 node.properties 删除，这里按 included 过滤等价承载。
     static void fillSchemaBuckets(const IConfigurationNode &node,
                                   const QHash<QString, IConfigurationDefaultOverrideValue> &overrides);
     static void emptySchemaBuckets(const IConfigurationNode &node,
                                    const QHash<QString, IConfigurationDefaultOverrideValue> &overrides);
-    // 对位基准 registerOverridePropertyPatternKey（:1085-1100）/ updateOverridePropertyPatternKey
-    // （:1073-1084）：[id] 覆盖键的 patternProperties 与逐标识符 properties 条目。
+    // 对位基准 registerOverridePropertyPatternKey（:1097-1100）/ updateOverridePropertyPatternKey
+    // （:1077-1096）：[id] 覆盖键的 patternProperties 与逐标识符 properties 条目。
     void registerOverridePropertyPatternKey();
     void updateOverridePropertyPatternKey();
     // 对位基准 doRegisterDefaultConfigurations / doDeregisterDefaultConfigurations：

@@ -27,7 +27,7 @@ struct CodeLensItem
     int providerRank = 0;
 };
 
-// 对位基准 codelens.ts:36 CodeLensModel（本仓只保留排序后的 lenses 序列）。
+// 对位基准 codelens.ts:23 CodeLensModel（本仓只保留排序后的 lenses 序列）。
 class CodeLensModel
 {
 public:
@@ -51,7 +51,7 @@ private:
     QList<CodeLensProvider *> m_providers;
 };
 
-// 对位基准 codelens.ts:45 getCodeLensModel：跑一遍所有命中 provider，聚合并排序。
+// 对位基准 codelens.ts:50 getCodeLensModel：跑一遍所有命中 provider，聚合并排序。
 // 排序逐字对位基准（codelens.ts:78-94）：
 //   startLineNumber ↑ → providerRank ↑ → startColumn ↑，相等稳定。
 inline CodeLensModel getCodeLensModel(const CodeLensProviderRegistry &registry, const OutlineTarget &target)

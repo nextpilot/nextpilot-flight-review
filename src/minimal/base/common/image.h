@@ -32,7 +32,7 @@ namespace {
 // 按无符号字节取值（对位 `bytes[i]`）。
 inline quint8 byteAt(const QByteArray &bytes, int index) { return static_cast<quint8>(bytes.at(index)); }
 
-// 对位 image.ts:66 readJpegDimensions。
+// 对位 image.ts:73 readJpegDimensions。
 std::optional<IImageDimensions> readJpegDimensions(const QByteArray &bytes)
 {
     int i = 2;
@@ -98,7 +98,7 @@ std::optional<IImageDimensions> readPngDimensions(const QByteArray &bytes)
     return IImageDimensions{static_cast<int>(width), static_cast<int>(height)};
 }
 
-// 对位 image.ts:128 readGifDimensions。
+// 对位 image.ts:123 readGifDimensions。
 std::optional<IImageDimensions> readGifDimensions(const QByteArray &bytes)
 {
     // 逻辑屏幕宽高在 6..9 字节，小端
@@ -111,7 +111,7 @@ std::optional<IImageDimensions> readGifDimensions(const QByteArray &bytes)
     return IImageDimensions{width, height};
 }
 
-// 对位 image.ts:137 readWebPDimensions。
+// 对位 image.ts:133 readWebPDimensions。
 std::optional<IImageDimensions> readWebPDimensions(const QByteArray &bytes)
 {
     // 12..15 字节的 chunk 头区分 WebP 变体
@@ -196,7 +196,7 @@ inline std::optional<QString> detectImageMimeType(const QByteArray &bytes)
     return std::nullopt;
 }
 
-// 对位 image.ts:38 readImageDimensions(buffer)：按 magic number 判定格式后解析像素尺寸。
+// 对位 image.ts:46 readImageDimensions(buffer)：按 magic number 判定格式后解析像素尺寸。
 inline std::optional<IImageDimensions> readImageDimensions(const VSBuffer &buffer)
 {
     const QByteArray &bytes = buffer.buffer;

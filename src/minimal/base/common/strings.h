@@ -665,7 +665,7 @@ inline bool breakBetweenGraphemeBreakType(GraphemeBreakType breakTypeA, Grapheme
 class GraphemeIterator
 {
 public:
-    unsigned int offset() const { return m_iterator.offset(); } // 对位 get offset（strings.ts:592）
+    unsigned int offset() const { return m_iterator.offset(); } // 对位 get offset（strings.ts:593）
 
     explicit GraphemeIterator(const std::u16string &str, int offset = 0) : m_iterator(str, offset) {}
 

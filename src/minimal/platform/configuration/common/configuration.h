@@ -61,7 +61,7 @@ enum class ConfigurationTarget
     Memory
 };
 
-// 对位基准 configuration.ts:41-62 ConfigurationTargetToString。
+// 对位基准 configuration.ts:51-62 ConfigurationTargetToString。
 inline QString configurationTargetToString(ConfigurationTarget target)
 {
     switch (target)
@@ -162,7 +162,7 @@ template <typename T = QJsonValue> struct IConfigurationValue
 
 // === 对位基准 configuration.ts 的数据契约（一比一补齐，部分当前无使用者，供后续消费）===
 
-// 对位基准 isConfigurationOverrides(obj: unknown)（configuration.ts:16）类型守卫。
+// 对位基准 isConfigurationOverrides(obj: unknown)（configuration.ts:17）类型守卫。
 // C++ 无 unknown，以 QVariant 承载；overrideIdentifier 为串、resource 为 URI（本仓 QString 路径）。
 inline bool isConfigurationOverrides(const QVariant &obj)
 {
@@ -184,7 +184,7 @@ struct IConfigurationOverrides
     std::optional<QString> resource;
 };
 
-// 对位基准 isConfigurationUpdateOverrides(obj)（configuration.ts:28）类型守卫。
+// 对位基准 isConfigurationUpdateOverrides(obj)（configuration.ts:30）类型守卫。
 inline bool isConfigurationUpdateOverrides(const QVariant &obj)
 {
     if (!obj.canConvert<QVariantMap>())

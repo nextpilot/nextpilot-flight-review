@@ -32,7 +32,7 @@
 
 namespace nextpilot::plotscope::base {
 
-// 对位 hotReload.ts:67 HotReloadConfig（模块私有 interface）。
+// 对位 hotReload.ts:76 HotReloadConfig（模块私有 interface）。
 struct HotReloadConfig
 {
     std::optional<QString> mode; // 对位 `mode?: 'patch-prototype'`
@@ -41,13 +41,13 @@ struct HotReloadConfig
 // 对位 hotReload.ts:33 `IHotReloadConfig = HotReloadConfig`。
 using IHotReloadConfig = HotReloadConfig;
 
-// 对位 hotReload.ts:32 AcceptNewExportsHandler。
+// 对位 hotReload.ts:36 AcceptNewExportsHandler。
 using AcceptNewExportsHandler = std::function<bool(const std::map<QString, QVariant> &)>;
 
-// 对位 hotReload.ts:77 AcceptNewExportsFn（模块私有 type，语义与 AcceptNewExportsHandler 相同）。
+// 对位 hotReload.ts:84 AcceptNewExportsFn（模块私有 type，语义与 AcceptNewExportsHandler 相同）。
 using AcceptNewExportsFn = AcceptNewExportsHandler;
 
-// 对位 hotReload.ts:31 HotReloadHandler：
+// 对位 hotReload.ts:35 HotReloadHandler：
 // 拿到旧导出后返回一个“应用新导出”的函数；返回 undefined 表示本 handler 处理不了该模块。
 using HotReloadHandler = std::function<std::optional<AcceptNewExportsHandler>(
     const std::map<QString, QVariant> &oldExports, const QString &newSrc, const IHotReloadConfig &config)>;
@@ -69,7 +69,7 @@ std::size_t &hotReloadHandlerIdSeq()
     return seq;
 }
 
-// 对位 hotReload.ts:46 registerGlobalHotReloadHandler()：取得/建立进程级 handler 集合。
+// 对位 hotReload.ts:39 registerGlobalHotReloadHandler()：取得/建立进程级 handler 集合。
 // 基准把 `$hotReload_applyNewExports` 挂到 globalThis 供加载器调用；C++ 无 globalThis，集合本身就是入口。
 std::map<std::size_t, HotReloadHandler> &hotReloadHandlers()
 {

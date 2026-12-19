@@ -8,7 +8,7 @@ namespace nextpilot::plotscope::editor {
 namespace {
 using editor::ICodeEditor;
 
-// EditorFontZoomIn（fontZoom.ts:14）：'editor.action.fontZoomIn'。
+// EditorFontZoomIn（fontZoom.ts:11）：'editor.action.fontZoomIn'。
 class EditorFontZoomIn final : public EditorAction
 {
 public:
@@ -40,7 +40,7 @@ public:
     }
 };
 
-// EditorFontZoomReset（fontZoom.ts:38）：'editor.action.fontZoomReset'。
+// EditorFontZoomReset（fontZoom.ts:41）：'editor.action.fontZoomReset'。
 class EditorFontZoomReset final : public EditorAction
 {
 public:

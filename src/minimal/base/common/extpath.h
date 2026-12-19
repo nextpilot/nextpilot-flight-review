@@ -39,7 +39,7 @@ inline bool isWindowsDriveLetter(int char0);
 inline bool hasDriveLetter(const QString &path, bool isWindowsOS = platform::isWindows);
 inline QString removeTrailingPathSeparator(QString candidate);
 
-// 对位 extpath.ts:15 isPathSeparator(code)：'/' 或 '\'。
+// 对位 extpath.ts:12 isPathSeparator(code)：'/' 或 '\'。
 inline bool isPathSeparator(int code)
 {
     return code == static_cast<int>(CharCode::Slash) || code == static_cast<int>(CharCode::Backslash);
@@ -53,7 +53,7 @@ inline QString toSlashes(const QString &osPath)
     return result;
 }
 
-// 对位 extpath.ts:36 toPosixPath(osPath)：转正斜杠，盘符路径补前导 '/'。
+// 对位 extpath.ts:32 toPosixPath(osPath)：转正斜杠，盘符路径补前导 '/'。
 inline QString toPosixPath(QString osPath)
 {
     if (osPath.indexOf(QLatin1Char('/')) == -1)
@@ -68,7 +68,7 @@ inline QString toPosixPath(QString osPath)
     return osPath;
 }
 
-// 对位 extpath.ts:50 getRoot(path, sep)：算路径的 _root_（`c:\`、`files:///`、`\\server\shares\`）。
+// 对位 extpath.ts:47 getRoot(path, sep)：算路径的 _root_（`c:\`、`files:///`、`\\server\shares\`）。
 inline QString getRoot(const QString &path, const QString &sep = path::posix.sep)
 {
     if (path.isEmpty())
@@ -145,7 +145,7 @@ inline QString getRoot(const QString &path, const QString &sep = path::posix.sep
     return QString();
 }
 
-// 对位 extpath.ts:109 isUNC(path)：是否 `\\hostname\sharename`（非 Windows 恒 false）。
+// 对位 extpath.ts:121 isUNC(path)：是否 `\\hostname\sharename`（非 Windows 恒 false）。
 inline bool isUNC(const QString &path)
 {
     if (!platform::isWindows)
@@ -203,7 +203,7 @@ const QRegularExpression
 
 } // namespace
 
-// 对位 extpath.ts:148 isValidBasename(name, isWindowsOS)：文件名的跨平台合法性。
+// 对位 extpath.ts:169 isValidBasename(name, isWindowsOS)：文件名的跨平台合法性。
 inline bool isValidBasename(const std::optional<QString> &name, bool isWindowsOS = platform::isWindows)
 {
     const QRegularExpression &invalidFileChars = isWindowsOS ? WINDOWS_INVALID_FILE_CHARS : UNIX_INVALID_FILE_CHARS;
@@ -240,7 +240,7 @@ inline bool isValidBasename(const std::optional<QString> &name, bool isWindowsOS
     return true;
 }
 
-// 对位 extpath.ts:181 isEqual(pathA, pathB, ignoreCase?)（已 deprecated，语义照搬）。
+// 对位 extpath.ts:209 isEqual(pathA, pathB, ignoreCase?)（已 deprecated，语义照搬）。
 inline bool isEqual(const QString &pathA, const QString &pathB, std::optional<bool> ignoreCase = std::nullopt)
 {
     const bool identityEquals = (pathA == pathB);
@@ -255,7 +255,7 @@ inline bool isEqual(const QString &pathA, const QString &pathB, std::optional<bo
     return strings::equalsIgnoreCase(pathA, pathB);
 }
 
-// 对位 extpath.ts:199 isEqualOrParent(base, parentCandidate, ignoreCase?, forcePosixSemantics)。
+// 对位 extpath.ts:227 isEqualOrParent(base, parentCandidate, ignoreCase?, forcePosixSemantics)。
 inline bool isEqualOrParent(QString base, QString parentCandidate, std::optional<bool> ignoreCase = std::nullopt,
                             bool forcePosixSemantics = false)
 {
@@ -308,14 +308,14 @@ inline bool isEqualOrParent(QString base, QString parentCandidate, std::optional
     return base.indexOf(parentCandidate) == 0;
 }
 
-// 对位 extpath.ts:245 isWindowsDriveLetter(char0)。
+// 对位 extpath.ts:275 isWindowsDriveLetter(char0)。
 inline bool isWindowsDriveLetter(int char0)
 {
     return char0 >= static_cast<int>(CharCode::A) && char0 <= static_cast<int>(CharCode::Z) ||
            char0 >= static_cast<int>(CharCode::a) && char0 <= static_cast<int>(CharCode::z);
 }
 
-// 对位 extpath.ts:249 sanitizeFilePath(candidate, cwd)：补绝对、归一化、去尾分隔符。
+// 对位 extpath.ts:279 sanitizeFilePath(candidate, cwd)：补绝对、归一化、去尾分隔符。
 inline QString sanitizeFilePath(QString candidate, const QString &cwd)
 {
     const QString sep = platform::isWindows ? path::win32.sep : path::posix.sep;
@@ -333,7 +333,7 @@ inline QString sanitizeFilePath(QString candidate, const QString &cwd)
     return removeTrailingPathSeparator(candidate);
 }
 
-// 对位 extpath.ts:272 removeTrailingPathSeparator(candidate)。
+// 对位 extpath.ts:298 removeTrailingPathSeparator(candidate)。
 inline QString removeTrailingPathSeparator(QString candidate)
 {
     const QString sep = platform::isWindows ? path::win32.sep : path::posix.sep;
@@ -363,7 +363,7 @@ inline bool isWindowsDriveLetter(int char0);
 inline bool hasDriveLetter(const QString &path, bool isWindowsOS);
 inline QString removeTrailingPathSeparator(QString candidate);
 
-// 对位 extpath.ts:290 isRootOrDriveLetter(path)。
+// 对位 extpath.ts:319 isRootOrDriveLetter(path)。
 inline bool isRootOrDriveLetter(const QString &path)
 {
     const QString pathNormalized = path::normalize(path);
@@ -380,7 +380,7 @@ inline bool isRootOrDriveLetter(const QString &path)
     return pathNormalized == path::posix.sep;
 }
 
-// 对位 extpath.ts:305 hasDriveLetter(path, isWindowsOS)。
+// 对位 extpath.ts:334 hasDriveLetter(path, isWindowsOS)。
 inline bool hasDriveLetter(const QString &path, bool isWindowsOS)
 {
     if (isWindowsOS)
@@ -393,7 +393,7 @@ inline bool hasDriveLetter(const QString &path, bool isWindowsOS)
     return false;
 }
 
-// 对位 extpath.ts:315 getDriveLetter(path, isWindowsOS)。
+// 对位 extpath.ts:342 getDriveLetter(path, isWindowsOS)。
 inline std::optional<QString> getDriveLetter(const QString &path, bool isWindowsOS = platform::isWindows)
 {
     if (hasDriveLetter(path, isWindowsOS))
@@ -403,7 +403,7 @@ inline std::optional<QString> getDriveLetter(const QString &path, bool isWindows
     return std::nullopt;
 }
 
-// 对位 extpath.ts:319 indexOfPath(path, candidate, ignoreCase?)。
+// 对位 extpath.ts:346 indexOfPath(path, candidate, ignoreCase?)。
 inline int indexOfPath(QString path, QString candidate, std::optional<bool> ignoreCase = std::nullopt)
 {
     if (candidate.size() > path.size())
@@ -422,7 +422,7 @@ inline int indexOfPath(QString path, QString candidate, std::optional<bool> igno
     return static_cast<int>(path.indexOf(candidate));
 }
 
-// 对位 extpath.ts:336 IPathWithLineAndColumn。
+// 对位 extpath.ts:363 IPathWithLineAndColumn。
 struct IPathWithLineAndColumn
 {
     QString path;
@@ -430,7 +430,7 @@ struct IPathWithLineAndColumn
     std::optional<int> column;
 };
 
-// 对位 extpath.ts:341 parseLineAndColumnAware(rawPath)：拆 `FILE:LINE(:COLUMN)`。
+// 对位 extpath.ts:369 parseLineAndColumnAware(rawPath)：拆 `FILE:LINE(:COLUMN)`。
 inline IPathWithLineAndColumn parseLineAndColumnAware(const QString &rawPath)
 {
     const QStringList segments = rawPath.split(QLatin1Char(':'));
@@ -481,7 +481,7 @@ const QString windowsSafePathFirstChars = QStringLiteral("BDEFGHIJKMOQRSTUVWXYZb
 
 } // namespace
 
-// 对位 extpath.ts:378 randomPath(parent?, prefix?, randomLength)。
+// 对位 extpath.ts:401 randomPath(parent?, prefix?, randomLength)。
 inline QString randomPath(const std::optional<QString> &parent = std::nullopt,
                           const std::optional<QString> &prefix = std::nullopt, int randomLength = 8)
 {

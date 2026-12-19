@@ -66,7 +66,7 @@ struct ScrollEvent
     bool scrollTopChanged = false;
 };
 
-// 对位 scrollable.ts:193 IScrollDimensions。
+// 对位 scrollable.ts:181 IScrollDimensions。
 struct IScrollDimensions
 {
     virtual ~IScrollDimensions() = default;
@@ -76,7 +76,7 @@ struct IScrollDimensions
     virtual int scrollHeight() const = 0;
 };
 
-// 对位 scrollable.ts:198 INewScrollDimensions：只带要更新的维度。
+// 对位 scrollable.ts:187 INewScrollDimensions：只带要更新的维度。
 struct INewScrollDimensions
 {
     std::optional<int> width;
@@ -85,7 +85,7 @@ struct INewScrollDimensions
     std::optional<int> scrollHeight;
 };
 
-// 对位 scrollable.ts:205 IScrollPosition。
+// 对位 scrollable.ts:194 IScrollPosition。
 struct IScrollPosition
 {
     virtual ~IScrollPosition() = default;
@@ -93,7 +93,7 @@ struct IScrollPosition
     virtual int scrollTop() const = 0;
 };
 
-// 对位 scrollable.ts:209 ISmoothScrollPosition：滚动位置 + 视口尺寸。
+// 对位 scrollable.ts:198 ISmoothScrollPosition：滚动位置 + 视口尺寸。
 struct ISmoothScrollPosition
 {
     virtual ~ISmoothScrollPosition() = default;
@@ -103,14 +103,14 @@ struct ISmoothScrollPosition
     virtual int height() const = 0;
 };
 
-// 对位 scrollable.ts:215 INewScrollPosition：只带要更新的位置。
+// 对位 scrollable.ts:205 INewScrollPosition：只带要更新的位置。
 struct INewScrollPosition
 {
     std::optional<int> scrollLeft;
     std::optional<int> scrollTop;
 };
 
-// 对位 scrollable.ts:46 ScrollState：校验并夹紧后的滚动状态快照（不可变值对象）。
+// 对位 scrollable.ts:43 ScrollState：校验并夹紧后的滚动状态快照（不可变值对象）。
 class ScrollState : public IScrollDimensions, public IScrollPosition, public ISmoothScrollPosition
 {
 public:
@@ -268,7 +268,7 @@ inline std::function<double(double)> createComposed(const std::function<double(d
 
 } // namespace
 
-// 对位 scrollable.ts:416 SmoothScrollingOperation：平滑滚动的补间运算。
+// 对位 scrollable.ts:431 SmoothScrollingOperation：平滑滚动的补间运算。
 class SmoothScrollingOperation
 {
 public:
@@ -367,7 +367,7 @@ private:
     }
 };
 
-// 对位 scrollable.ts:232 IScrollableOptions。
+// 对位 scrollable.ts:210 IScrollableOptions。
 struct IScrollableOptions
 {
     // 滚动值是否恒为整数
@@ -378,7 +378,7 @@ struct IScrollableOptions
     std::function<std::unique_ptr<base::IDisposable>(const std::function<void()> &)> scheduleAtNextAnimationFrame;
 };
 
-// 对位 scrollable.ts:250 Scrollable：滚动状态机 + 平滑滚动动画驱动。
+// 对位 scrollable.ts:225 Scrollable：滚动状态机 + 平滑滚动动画驱动。
 class Scrollable : public base::Disposable
 {
 public:
@@ -567,20 +567,20 @@ private:
 
 namespace {
 
-// 对位 scrollable.ts:492 easeInCubic(t)。
+// 对位 scrollable.ts:516 easeInCubic(t)。
 inline double easeInCubic(double t) { return std::pow(t, 3); }
 
-// 对位 scrollable.ts:496 easeOutCubic(t)。
+// 对位 scrollable.ts:520 easeOutCubic(t)。
 inline double easeOutCubic(double t) { return 1 - easeInCubic(1 - t); }
 
-// 对位 scrollable.ts:424 createEaseOutCubic(from, to)。
+// 对位 scrollable.ts:415 createEaseOutCubic(from, to)。
 inline std::function<double(double)> createEaseOutCubic(double from, double to)
 {
     const double delta = to - from;
     return [from, delta](double completion) { return from + delta * easeOutCubic(completion); };
 }
 
-// 对位 scrollable.ts:431 createComposed(a, b, cut)。
+// 对位 scrollable.ts:422 createComposed(a, b, cut)。
 inline std::function<double(double)> createComposed(const std::function<double(double)> &a,
                                                     const std::function<double(double)> &b, double cut)
 {

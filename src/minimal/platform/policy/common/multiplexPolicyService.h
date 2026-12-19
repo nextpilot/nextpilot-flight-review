@@ -18,7 +18,7 @@
 
 namespace nextpilot::plotscope::policy {
 
-// 对位 multiplexPolicyService.ts:14 MultiplexPolicyService。
+// 对位 multiplexPolicyService.ts:11 MultiplexPolicyService。
 class MultiplexPolicyService final : public AbstractPolicyService
 {
 public:

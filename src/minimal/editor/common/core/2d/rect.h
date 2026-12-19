@@ -73,7 +73,7 @@ public:
         return Rect(left, top, right, bottom);
     }
 
-    // 对位 get width / get height（rect.ts:49/50）。
+    // 对位 get width / get height（rect.ts:52/53）。
     int width() const { return right - left; }
     int height() const { return bottom - top; }
 

@@ -27,7 +27,7 @@
 
 namespace nextpilot::plotscope::editor {
 
-// 对位 SelectionAnchorController（anchorSelect.ts:26）。
+// 对位 SelectionAnchorController（anchorSelect.ts:23）。
 class SelectionAnchorController final : public QObject, public IEditorContribution
 {
 public:

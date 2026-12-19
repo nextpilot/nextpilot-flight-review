@@ -23,7 +23,7 @@
 
 namespace nextpilot::plotscope::log {
 
-// 对位基准 fileLog.ts:13 FileLogger：把消息缓冲后追加写入一个文件，flush 真正落盘。
+// 对位基准 fileLog.ts:16 FileLogger：把消息缓冲后追加写入一个文件，flush 真正落盘。
 class FileLogger final : public ILogger
 {
 public:

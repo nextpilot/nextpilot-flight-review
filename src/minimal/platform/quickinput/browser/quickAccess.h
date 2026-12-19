@@ -18,7 +18,7 @@
 
 namespace nextpilot::plotscope::quickinput {
 
-// 对位基准 quickAccess.ts:130 QuickAccessController。
+// 对位基准 quickAccess.ts:16 QuickAccessController。
 class QuickAccessController final : public IQuickAccessController
 {
 public:

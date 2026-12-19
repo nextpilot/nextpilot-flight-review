@@ -194,7 +194,10 @@ protected:
     };
 };
 
-// 对位基准 ProgressService（progress.ts:645 的默认 @IProgressService 实现）。
+// IProgressService 的最小实现：createReporter 产出本仓 ProgressReporter、setCancellation
+// 接取消回调。基准的 @IProgressService 默认实现在
+// workbench/services/progress/browser/progressService.ts:32（ProgressService），其内部按
+// location 分派 notification/dialog/composite；本仓无工作台 UI，只承载报告器创建职责。
 class ProgressService final : public IProgressService
 {
 protected:

@@ -84,7 +84,7 @@ private:
     QPointer<QWidget> m_overlay;
     // 构造时缓存 viewport：QPointer 在销毁链上自动置空，eventFilter 析构期不再悬空调 viewport()
     QPointer<QWidget> m_listViewport;
-    QLabel *m_title = nullptr; // 对位基准 ui.title（quickInputController.ts:702）
+    QLabel *m_title = nullptr; // 对位基准 ui.title（quickInputController.ts:200）
     QLineEdit *m_input = nullptr;
     QListWidget *m_list = nullptr;
     QWidget *m_buttonRow = nullptr; // 窗口级按钮行（对位基准 ui.buttonRow）

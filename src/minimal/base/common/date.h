@@ -40,7 +40,7 @@ constexpr int year = day * 365;
 
 } // namespace
 
-// 对位 date.ts:23 getExpirationTime(expiresIn, now)：把相对寿命（秒）折算成绝对过期时间。
+// 对位 date.ts:20 getExpirationTime(expiresIn, now)：把相对寿命（秒）折算成绝对过期时间。
 inline std::optional<double> getExpirationTime(const std::optional<double> &expiresIn,
                                                double now = static_cast<double>(QDateTime::currentMSecsSinceEpoch()))
 {
@@ -51,14 +51,14 @@ inline std::optional<double> getExpirationTime(const std::optional<double> &expi
     return now + *expiresIn * 1000;
 }
 
-// 对位 date.ts:30 isExpired(expiresAt, now)：已知过期时间是否已过。
+// 对位 date.ts:27 isExpired(expiresAt, now)：已知过期时间是否已过。
 inline bool isExpired(const std::optional<double> &expiresAt,
                       double now = static_cast<double>(QDateTime::currentMSecsSinceEpoch()))
 {
     return expiresAt.has_value() && *expiresAt <= now;
 }
 
-// 对位 date.ts:37 getRemainingTimeInSeconds(expiresAt, now)：向上取整的剩余整秒，非正数即 undefined。
+// 对位 date.ts:34 getRemainingTimeInSeconds(expiresAt, now)：向上取整的剩余整秒，非正数即 undefined。
 inline std::optional<int>
 getRemainingTimeInSeconds(const std::optional<double> &expiresAt,
                           double now = static_cast<double>(QDateTime::currentMSecsSinceEpoch()))
@@ -171,7 +171,7 @@ inline QString fromNow(double date, bool appendAgoLabel, bool useFullTimeWords, 
                  QStringLiteral("%1 years"), QStringLiteral("%1 yr"), QStringLiteral("%1 yrs"));
 }
 
-// 对位 date.ts:189 fromNowByDay(date, appendAgoLabel?, useFullTimeWords?)：先按“今天/昨天”判定。
+// 对位 date.ts:233 fromNowByDay(date, appendAgoLabel?, useFullTimeWords?)：先按“今天/昨天”判定。
 inline QString fromNowByDay(double date, bool appendAgoLabel = false, bool useFullTimeWords = false)
 {
     const QDateTime todayMidnight(QDate::currentDate(), QTime(0, 0));
@@ -190,7 +190,7 @@ inline QString fromNowByDay(double date, bool appendAgoLabel = false, bool useFu
     return fromNow(date, appendAgoLabel, useFullTimeWords);
 }
 
-// 对位 date.ts:224 getDurationString(ms, useFullTimeWords?)：可读时长（有损精度，如 "40ms" / "3.04s"）。
+// 对位 date.ts:260 getDurationString(ms, useFullTimeWords?)：可读时长（有损精度，如 "40ms" / "3.04s"）。
 inline QString getDurationString(double ms, bool useFullTimeWords = false)
 {
     const double seconds = std::abs(ms / 1000);
@@ -216,7 +216,7 @@ inline QString getDurationString(double ms, bool useFullTimeWords = false)
     return QStringLiteral("%1 days").arg(qRound(ms / (1000 * day)));
 }
 
-// 对位 date.ts:257 toLocalISOString(date)：本地时间的 ISO 形态（保留 3 位毫秒，带 Z 后缀与基准一致）。
+// 对位 date.ts:285 toLocalISOString(date)：本地时间的 ISO 形态（保留 3 位毫秒，带 Z 后缀与基准一致）。
 inline QString toLocalISOString(const QDateTime &date)
 {
     const auto pad = [](int value, int width) {

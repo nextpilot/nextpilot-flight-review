@@ -123,7 +123,7 @@ struct ISerializedWorkspaceIdentifier : IBaseWorkspaceIdentifier
     QString configPath; // 承载 UriComponents：序列化后的多根配置路径
 };
 
-// 对位基准 workspace.ts:128 IResolvedWorkspace extends IWorkspace + IBaseWorkspaceIdentifier。
+// 对位基准 workspace.ts:84 IResolvedWorkspace extends IWorkspaceIdentifier + IBaseWorkspace。
 struct IResolvedWorkspace : IBaseWorkspaceIdentifier
 {
     QString uri;                          // 承载 URI
@@ -133,21 +133,21 @@ struct IResolvedWorkspace : IBaseWorkspaceIdentifier
     std::optional<QString> name;          // 对位 name
 };
 
-// 对位基准 workspace.ts:422 IRawFileWorkspaceFolder。
+// 对位基准 workspace.ts:423 IRawFileWorkspaceFolder。
 struct IRawFileWorkspaceFolder
 {
     QString path;                // 对位 path：原始（可能相对/未归一化）路径
     std::optional<QString> name; // 对位 name
 };
 
-// 对位基准 workspace.ts:427 IRawUriWorkspaceFolder。
+// 对位基准 workspace.ts:428 IRawUriWorkspaceFolder。
 struct IRawUriWorkspaceFolder
 {
     QString uri;                 // 承载 URI 字符串
     std::optional<QString> name; // 对位 name
 };
 
-// 对位基准 workspace.ts:438 WorkspaceFolder implements IWorkspaceFolder。
+// 对位基准 workspace.ts:433 WorkspaceFolder implements IWorkspaceFolder。
 class WorkspaceFolder final : public IWorkspaceFolder
 {
 public:
@@ -255,7 +255,7 @@ public:
 // 稳定 typeTag：避免同名字符串被误当另一类型取用（特化必须在所属命名空间内）。
 namespace nextpilot::plotscope::storage {
 
-// 对位 VSCode `platform/workspace/common/workspace.ts:113` 的 `IBaseWorkspaceIdentifier`。
+// 对位 VSCode `platform/workspace/common/workspace.ts:106` 的 `IBaseWorkspaceIdentifier`。
 // 基准分三态：IWorkspaceIdentifier（多根，configPath）、ISingleFolderWorkspaceIdentifier
 // （单目录，uri）、IEmptyWorkspaceIdentifier（空窗口）。本仓裸壳只开空窗口，故只承载 id；
 // workspace.h 已补齐三态结构，storage 消费面（IAnyWorkspaceIdentifier）保持单 id 化简，

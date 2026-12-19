@@ -18,7 +18,7 @@
 
 namespace nextpilot::plotscope::quickinput {
 
-// 对位基准 quickAccess.ts:23 IQuickAccessProviderRunOptions：本次打开专属的配置。
+// 对位基准 quickAccess.ts:17 IQuickAccessProviderRunOptions：本次打开专属的配置。
 struct IQuickAccessProviderRunOptions
 {
     QString from;
@@ -45,7 +45,7 @@ struct IQuickAccessProviderHelp
     std::optional<QString> commandCenterLabel;
 };
 
-// 对位基准 quickAccess.ts:59 IQuickAccessOptions 的本仓最小面：留空的字段退回 provider 自带文案。
+// 对位基准 quickAccess.ts:41 IQuickAccessOptions 的本仓最小面：留空的字段退回 provider 自带文案。
 struct IQuickAccessOptions
 {
     // 对位基准 providerPrefix：无视输入值强制指定 provider 前缀。
@@ -55,7 +55,7 @@ struct IQuickAccessOptions
     IQuickAccessProviderRunOptions providerOptions;
 };
 
-// 对位基准 quickAccess.ts:96 IQuickAccessController：快速访问调度面。
+// 对位基准 quickAccess.ts:92 IQuickAccessController：快速访问调度面。
 // show 打开面板（基准 breadcrumbsControl.ts 的 useQuickPick 分支走这里）；pick 返回选中项，取消返回空。
 class IQuickAccessController
 {

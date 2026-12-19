@@ -37,7 +37,7 @@ namespace nextpilot::plotscope::notification {
 
 using nextpilot::plotscope::foundation::Severity;
 
-// 对位基准 notification.ts:20 NotificationPriority。
+// 对位基准 notification.ts:22 NotificationPriority。
 enum class NotificationPriority
 {
     Default = 0, // 默认：除非免打扰，否则可见
@@ -203,7 +203,7 @@ struct IStatusMessageOptions
     int hideAfter = 0; // ms，0 = 不自动隐藏
 };
 
-// 对位基准 notification.ts:378 INotificationSourceFilter。
+// 对位基准 notification.ts:379 INotificationSourceFilter。
 struct INotificationSourceFilter
 {
     INotificationSource source;

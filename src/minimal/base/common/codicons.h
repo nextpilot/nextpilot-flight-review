@@ -20,12 +20,12 @@
 
 namespace nextpilot::plotscope::base {
 
-// 对位 codicons.ts:19 getAllCodicons()：仅供 iconRegistry 使用（定义在文件末尾）。
+// 对位 codicons.ts:13 getAllCodicons()：仅供 iconRegistry 使用（定义在文件末尾）。
 inline std::vector<ThemeIcon> getAllCodicons();
 
 struct Codicon;
 
-// 对位 codicons.ts:25 codiconsDerived：派生图标（后续可并入 vscode-codicons 的映射文件）。
+// 对位 codicons.ts:21 codiconsDerived：派生图标（后续可并入 vscode-codicons 的映射文件）。
 struct codiconsDerived
 {
     inline static const ThemeIcon dialogError = registerIcon(QStringLiteral("dialog-error"), QStringLiteral("error"));
@@ -129,7 +129,7 @@ struct Codicon : codiconsLibrary
     inline static const ThemeIcon gitBranchCheckout = registerIcon(QStringLiteral("git-branch-checkout"), 0xecfb);
 };
 
-// 对位 codicons.ts:19 getAllCodicons() 的定义。
+// 对位 codicons.ts:13 getAllCodicons() 的定义。
 inline std::vector<ThemeIcon> getAllCodicons()
 {
     return {

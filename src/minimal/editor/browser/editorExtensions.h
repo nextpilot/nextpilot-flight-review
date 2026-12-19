@@ -294,7 +294,7 @@ struct IEditorActionContextMenuOptions
     int order = 0;
 };
 
-// 对位 IActionOptions（editorExtensions.ts:357）。
+// 对位 IActionOptions（editorExtensions.ts:345）。
 struct IActionOptions
 {
     QString id;

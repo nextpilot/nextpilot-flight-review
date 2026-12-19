@@ -69,7 +69,7 @@ enum WillSaveStateReason
 
 // === 以下逐项对位 storage.ts 具名契约（带 I 前缀的基准具名，与本仓承载并存）===
 
-// storage.ts:26 IWillSaveStateEvent。
+// storage.ts:34 IWillSaveStateEvent。
 struct IWillSaveStateEvent
 {
     WillSaveStateReason reason = WillSaveStateReason::None;

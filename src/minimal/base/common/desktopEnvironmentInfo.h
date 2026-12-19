@@ -66,7 +66,7 @@ bool envHas(const std::map<QString, QString> &environment, const QString &key)
 
 } // namespace
 
-// 对位 desktopEnvironmentInfo.ts:41 getDesktopEnvironment()。
+// 对位 desktopEnvironmentInfo.ts:28 getDesktopEnvironment()。
 inline DesktopEnvironment getDesktopEnvironment()
 {
     const auto &environment = process::env();

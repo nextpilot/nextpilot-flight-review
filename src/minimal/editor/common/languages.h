@@ -85,7 +85,7 @@ QString symbolKindLabel(SymbolKind kind);
 // core/range.ts:11（IRange）/ :33（class Range）。本文件按基准字段原样使用 core::IRange，
 // 少数基准用类的位置用 core::Range；不再本地重复声明四元 POD。
 
-// 对位基准 languages.ts:145 DocumentSymbol。children 承载层级（本仓 provider 目前只产顶层，
+// 对位基准 languages.ts:1751 DocumentSymbol。children 承载层级（本仓 provider 目前只产顶层，
 // 层级留给后续 LSP 接入，字段与基准同名同位）。
 struct DocumentSymbol
 {
@@ -105,7 +105,7 @@ struct OutlineTarget
     QByteArray source;
 };
 
-// 对位基准 languages.ts:1486 DocumentSymbolProvider。
+// 对位基准 languages.ts:1766 DocumentSymbolProvider。
 // DocumentSelector → languageIds()（空表示不限语言，对位基准 '*' selector）。
 class DocumentSymbolProvider
 {
@@ -118,7 +118,7 @@ public:
 
 // ==================== Code Lens 契约（对位基准同文件 languages.ts:2484-2502） ====================
 
-// 对位基准 languages.ts:2484 Command（本仓只保留 id/title，arguments 用字符串列表承载）。
+// 对位基准 languages.ts:2225 Command（本仓只保留 id/title，arguments 用字符串列表承载）。
 struct CodeLensCommand
 {
     QString id;

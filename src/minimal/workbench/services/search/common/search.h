@@ -35,7 +35,7 @@ enum class QueryType
     AiText = 3 // 基准 aiText
 };
 
-// 对位基准 IPatternInfo（search.ts:213 附近）：文本搜索的 pattern 描述。
+// 对位基准 IPatternInfo（search.ts:177）：文本搜索的 pattern 描述。
 struct IPatternInfo
 {
     QString pattern;

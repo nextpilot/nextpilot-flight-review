@@ -39,14 +39,14 @@ protected:
     bool m_left;
 };
 
-// 对位 caretOperations.ts:46 MoveCaretLeftAction extends MoveCaretAction（:57 run）。
+// 对位 caretOperations.ts:41 MoveCaretLeftAction extends MoveCaretAction（:57 run）。
 class MoveCaretLeftAction final : public MoveCaretAction
 {
 public:
     MoveCaretLeftAction();
 };
 
-// 对位 caretOperations.ts:55 MoveCaretRightAction extends MoveCaretAction（:66 run）。
+// 对位 caretOperations.ts:51 MoveCaretRightAction extends MoveCaretAction（:66 run）。
 class MoveCaretRightAction final : public MoveCaretAction
 {
 public:

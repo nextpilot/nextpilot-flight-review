@@ -25,11 +25,11 @@
 
 namespace nextpilot::plotscope::policy {
 
-// 对位 filePolicyService.ts:20 keysDiff：两张表取值不同的键；两侧都没有的键不算差异。
+// 对位 filePolicyService.ts:16 keysDiff：两张表取值不同的键；两侧都没有的键不算差异。
 std::vector<base::PolicyName> keysDiff(const std::map<base::PolicyName, PolicyValue> &a,
                                        const std::map<base::PolicyName, PolicyValue> &b);
 
-// 对位 filePolicyService.ts:31 FilePolicyService：策略值来自一个 JSON 文件，
+// 对位 filePolicyService.ts:28 FilePolicyService：策略值来自一个 JSON 文件，
 // 只取已在 policyDefinitions 里声明过的键，文件变化即重读并只广播差异键。
 class FilePolicyService final : public AbstractPolicyService
 {

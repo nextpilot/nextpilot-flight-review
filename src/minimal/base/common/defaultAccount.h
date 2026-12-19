@@ -41,7 +41,7 @@ struct IQuotaSnapshotData
     std::optional<bool> has_quota;
 };
 
-// 对位 defaultAccount.ts:25 ILegacyQuotaSnapshotData。
+// 对位 defaultAccount.ts:22 ILegacyQuotaSnapshotData。
 struct ILegacyQuotaSnapshotData
 {
     std::optional<std::map<QString, int>> limited_user_quotas; // chat / completions
@@ -70,7 +70,7 @@ struct IEntitlementsData : ILegacyQuotaSnapshotData
     std::optional<std::map<QString, QString>> endpoints;
 };
 
-// 对位 defaultAccount.ts:66 IPolicyData。
+// 对位 defaultAccount.ts:57 IPolicyData。
 struct IPolicyData
 {
     std::optional<bool> mcp;
@@ -83,7 +83,7 @@ struct IPolicyData
     std::optional<bool> managedSettingsActive;
 };
 
-// 对位 defaultAccount.ts:102 ICopilotTokenInfo。
+// 对位 defaultAccount.ts:86 ICopilotTokenInfo。
 struct ICopilotTokenInfo
 {
     std::optional<QString> sn;
@@ -91,7 +91,7 @@ struct ICopilotTokenInfo
     std::optional<QString> st;
 };
 
-// 对位 defaultAccount.ts:108 IDefaultAccountAuthenticationProvider。
+// 对位 defaultAccount.ts:92 IDefaultAccountAuthenticationProvider。
 struct IDefaultAccountAuthenticationProvider
 {
     QString id;
@@ -99,7 +99,7 @@ struct IDefaultAccountAuthenticationProvider
     bool enterprise = false;
 };
 
-// 对位 defaultAccount.ts:114 IDefaultAccount。
+// 对位 defaultAccount.ts:98 IDefaultAccount。
 struct IDefaultAccount
 {
     IDefaultAccountAuthenticationProvider authenticationProvider;

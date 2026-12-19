@@ -187,7 +187,7 @@ QuickInputController::QuickInputController(QWidget *parent) : QObject(parent)
     lay->setContentsMargins(4, 4, 4, 4);
     lay->setSpacing(2);
 
-    // 对位基准 ui.title（quickInputController.ts:702）：标题行 + 行尾窗口级按钮区。
+    // 对位基准 ui.title（quickInputController.ts:200）：标题行 + 行尾窗口级按钮区。
     m_title = new QLabel(m_overlay);
     m_title->setObjectName(QStringLiteral("quickInput.title"));
     m_title->hide();
