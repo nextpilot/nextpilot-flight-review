@@ -1446,6 +1446,8 @@ void ExplorerViewPaneContainer::refreshTree()
         return;
     // 记录旧展开集（绝对路径；对位基准 explorerService.refresh 的展开保持语义）。
     QSet<QString> expanded;
+    // 遍历起点是视图的根行（buildTree 里 setRootIndex 到工作区根），不是源模型的顶层：
+    // 从 QModelIndex() 起会遍历文件系统根的项，工作区里的目录一个也碰不到。
     const std::function<void(const QModelIndex &)> collect = [&](const QModelIndex &proxyParent) {
         for (int r = 0; r < m_iconProxy->rowCount(proxyParent); ++r)
         {
@@ -1455,7 +1457,7 @@ void ExplorerViewPaneContainer::refreshTree()
             collect(proxyIdx);
         }
     };
-    collect(QModelIndex());
+    collect(m_tree->rootIndex());
 
     // 整树重建（全新"模型 + 代理 + 树"对象图）：外部新增/删除的条目重新可见；
     // 模型/代理层同步换新，不残留旧对象的过滤态。
@@ -1475,6 +1477,27 @@ void ExplorerViewPaneContainer::refreshTree()
         if (m_pendingExpand.isEmpty())
             QObject::disconnect(m_model, &QFileSystemModel::directoryLoaded, this, nullptr);
     });
+    // 异步重试兜底：目录已加载但代理行映射/视图首帧还没就绪时，directoryLoaded 不会再发，
+    // 靠 16ms 一轮的重试把剩下的补上（上限 ~3.2s，超过即放弃并清集，不阻塞事件循环）。
+    m_expandRestoreTries = 0;
+    if (!m_expandRestoreTimer.isActive())
+    {
+        m_expandRestoreTimer.setInterval(16);
+        QObject::disconnect(&m_expandRestoreTimer, nullptr, this, nullptr);
+        QObject::connect(&m_expandRestoreTimer, &QTimer::timeout, this, [this] {
+            if (m_expandRestoreTries++ >= 200 || m_pendingExpand.isEmpty())
+            {
+                m_expandRestoreTimer.stop();
+                if (m_pendingExpand.isEmpty())
+                    m_pendingExpand.clear();
+                return;
+            }
+            restorePendingExpand();
+            if (m_pendingExpand.isEmpty())
+                m_expandRestoreTimer.stop();
+        });
+        m_expandRestoreTimer.start();
+    }
 }
 
 void ExplorerViewPaneContainer::restorePendingExpand()

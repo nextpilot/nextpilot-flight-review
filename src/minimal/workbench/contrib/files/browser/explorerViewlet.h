@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QTimer>
+
 #include "base/common/lifecycle.h"
 #include "platform/instantiation/common/instantiation.h"
 #include "workbench/common/contributions.h"
@@ -231,8 +233,11 @@ private:
     QListWidget *m_openEditorsList = nullptr;
     // 已订阅 onDidModelChange 的组模型（refreshOpenEditors 懒补订，防重复订阅）。
     QSet<const void *> m_groupModelSubscribed;
-    // refresh 重建后尚未恢复展开态的目录（绝对路径）；directoryLoaded 每到一个目录重试一轮。
+    // refresh 重建后尚未恢复展开态的目录（绝对路径）；directoryLoaded 每到一个目录重试一轮，
+    // 并配一个短周期异步重试兜底（代理行映射、视图首帧可能晚于目录加载一个事件循环）。
     QSet<QString> m_pendingExpand;
+    QTimer m_expandRestoreTimer;
+    int m_expandRestoreTries = 0;
     // 列表行 → (viewType, resource, mime, dirty)：refreshOpenEditors 填充。
     struct OpenEditorRow
     {
