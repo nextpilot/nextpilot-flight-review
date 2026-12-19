@@ -42,18 +42,12 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Verify app version（versions.env）/ read toolchain versions（toolchain.json）
+      - name: Verify app version（versions.env）
         shell: bash
         run: |
           set -euo pipefail
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
-          {
-            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_QT_VER=$PS_QT_VER"
-            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
-            echo "PS_RUST_VER=$PS_RUST_VER"
-          } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
@@ -65,6 +59,9 @@ jobs:
             esac
           fi
 
+      - name: Setup C++ toolchain (Rust + Qt)
+        uses: ./.github/actions/setup-cpp-toolchain
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -73,17 +70,6 @@ jobs:
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
             libxkbcommon-x11-0 libfontconfig1 libdbus-1-3
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.PS_RUST_VER }}
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          modules: 'qtcharts'
 
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1
@@ -191,18 +177,12 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Verify app version（versions.env）/ read toolchain versions（toolchain.json）
+      - name: Verify app version（versions.env）
         shell: bash
         run: |
           set -euo pipefail
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
-          {
-            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_QT_VER=$PS_QT_VER"
-            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
-            echo "PS_RUST_VER=$PS_RUST_VER"
-          } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
@@ -214,18 +194,11 @@ jobs:
             esac
           fi
 
-      - name: Install Rust toolchain (MSVC target)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup C++ toolchain (Rust + Qt, MSVC)
+        uses: ./.github/actions/setup-cpp-toolchain
         with:
-          toolchain: ${{ env.PS_RUST_VER }}
-          targets: x86_64-pc-windows-msvc
-
-      - name: Install Qt (MSVC)
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          arch: 'win64_msvc2022_64'
-          modules: 'qtcharts'
+          qt-arch: 'win64_msvc2022_64'
+          rust-target: x86_64-pc-windows-msvc
 
       - name: Set up MSVC build environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -362,18 +335,12 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Verify app version（versions.env）/ read toolchain versions（toolchain.json）
+      - name: Verify app version（versions.env）
         shell: bash
         run: |
           set -euo pipefail
           source versions.env
           echo "PS_VER=${PS_APP_VERSION}" >> "$GITHUB_ENV"
-          {
-            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_QT_VER=$PS_QT_VER"
-            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
-            echo "PS_RUST_VER=$PS_RUST_VER"
-          } >> "$GITHUB_ENV"
           grep -q "project(PlotScope VERSION ${PS_APP_VERSION}" CMakeLists.txt \
             || { echo "::error::CMakeLists project VERSION does not match versions.env"; exit 1; }
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
@@ -385,22 +352,15 @@ jobs:
             esac
           fi
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup C++ toolchain (Rust + Qt, macOS)
+        uses: ./.github/actions/setup-cpp-toolchain
         with:
-          toolchain: ${{ env.PS_RUST_VER }}
+          qt-host: mac
 
       - name: Install build tools (ninja, Xcode)
         run: |
           command -v ninja || HOMEBREW_NO_AUTO_UPDATE=1 brew install ninja
           xcodebuild -version
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          host: mac
-          modules: 'qtcharts'
 
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1

@@ -137,30 +137,9 @@ jobs:
           echo "CLANG_TIDY_BIN=$CT" >> "$GITHUB_ENV"
           "$CT" --version
 
-      - name: Read toolchain versions (toolchain.json is the only source)
+      - name: Setup C++ toolchain (Rust + Qt)
         if: steps.changed.outputs.files != ''
-        shell: bash
-        run: |
-          set -euo pipefail
-          {
-            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_QT_VER=$PS_QT_VER"
-            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
-            echo "PS_RUST_VER=$PS_RUST_VER"
-          } >> "$GITHUB_ENV"
-
-      - name: Install Qt
-        if: steps.changed.outputs.files != ''
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          modules: 'qtcharts'
-
-      - name: Install Rust toolchain
-        if: steps.changed.outputs.files != ''
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.PS_RUST_VER }}
+        uses: ./.github/actions/setup-cpp-toolchain
 
       - name: Generate compile_commands.json
         if: steps.changed.outputs.files != ''

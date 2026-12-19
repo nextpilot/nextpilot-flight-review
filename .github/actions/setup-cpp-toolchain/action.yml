@@ -1,0 +1,50 @@
+name: setup-cpp-toolchain
+description: 读取 toolchain.json 的版本并安装 Rust 与 Qt。只封装所有 C++ job 共用的三步，apt 依赖与 ccache 留在各 job。
+
+# 为什么是 composite action：这三个步骤（读版本 / 装 Rust / 装 Qt）在每个 C++ job
+# 里逐字重复，升级 Qt 或换 Rust 版本要改十几处。收进一处后，各 job 只传平台相关的差异参数。
+#
+# 刻意不含：checkout（fetch-depth / submodules 各 job 不同）、apt 依赖（clang / patchelf /
+# numpy 等按 job 不同）、ccache / sccache（key 各 job 独立）。这些留在调用方，保证行为等价。
+
+inputs:
+  qt-arch:
+    description: 'Qt 架构，仅 Windows 传 win64_msvc2022_64；留空则用 install-qt-action 默认'
+    required: false
+    default: ''
+  qt-host:
+    description: 'Qt 主机，仅 macOS 传 mac；留空则用 install-qt-action 默认'
+    required: false
+    default: ''
+  rust-target:
+    description: 'Rust 额外 target，仅 Windows 传 x86_64-pc-windows-msvc；留空则不指定'
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Read toolchain versions (toolchain.json is the only source)
+      shell: bash
+      run: |
+        set -euo pipefail
+        {
+          PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
+          echo "PS_QT_VER=$PS_QT_VER"
+          PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
+          echo "PS_RUST_VER=$PS_RUST_VER"
+        } >> "$GITHUB_ENV"
+
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: ${{ env.PS_RUST_VER }}
+        targets: ${{ inputs.rust-target }}
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: ${{ env.PS_QT_VER }}
+        arch: ${{ inputs.qt-arch }}
+        host: ${{ inputs.qt-host }}
+        modules: 'qtcharts'

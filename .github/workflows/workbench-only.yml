@@ -27,16 +27,8 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Read toolchain versions
-        shell: bash
-        run: |
-          set -euo pipefail
-          {
-            PS_QT_VER="$(node .github/scripts/toolchain-ver.cjs qt)"
-            echo "PS_QT_VER=$PS_QT_VER"
-            PS_RUST_VER="$(node .github/scripts/toolchain-ver.cjs rust)"
-            echo "PS_RUST_VER=$PS_RUST_VER"
-          } >> "$GITHUB_ENV"
+      - name: Setup C++ toolchain (Rust + Qt)
+        uses: ./.github/actions/setup-cpp-toolchain
 
       - name: Install build dependencies
         run: |
@@ -47,17 +39,6 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
             libxkbcommon-x11-0 libfontconfig1 libdbus-1-3 \
             python3 python3-numpy
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: ${{ env.PS_RUST_VER }}
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.PS_QT_VER }}
-          modules: 'qtcharts'
 
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@v1
