@@ -26,7 +26,12 @@ public:
     // 并立即实例化 Eager（:55）；Eventually 挂 5s 定时器（:75）。
     // 只认 ICodeEditor 契约，不感知具体编辑器承载类型。
     explicit CodeEditorContributions(editor::ICodeEditor *editor);
-    ~CodeEditorContributions(); // dispose 全部实例（对位基类 Disposable._store）
+    ~CodeEditorContributions(); // 未 dispose 的兜底：只清表（见 .cpp 注释）
+
+    // 对位基类 Disposable.dispose：驱动全部实例 dispose 并清表。幂等。
+    // 必须由使用方在编辑器仍完整时调用——实例 dispose 会经 ICodeEditor 契约回调宿主，
+    // 析构期宿主的契约子对象虚表已回退，回调会落到纯虚槽（pure virtual method called）。
+    void dispose();
 
     CodeEditorContributions(const CodeEditorContributions &) = delete;
     CodeEditorContributions &operator=(const CodeEditorContributions &) = delete;
@@ -47,6 +52,8 @@ private:
     void instantiateById(const QString &id);
 
     editor::ICodeEditor *m_editor = nullptr;
+    // dispose 已执行过（幂等判据，对位 Disposable._isDisposed）。
+    bool m_disposed = false;
     // 对位 _pending（:24）：尚未实例化的描述，按 id 索引。
     QHash<QString, IEditorContributionDescription> m_pending;
     // 对位 _instances（:20）：已实例化贡献，按 id 索引。

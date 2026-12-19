@@ -27,6 +27,7 @@
 #include <QColor>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QFile>
 #include <QGuiApplication>
 #include <QFileSystemWatcher>
@@ -845,12 +846,30 @@ void ScintillaEditorWidget::installFileWatch()
     connect(m_fileWatcher, &QFileSystemWatcher::fileChanged, this, &ScintillaEditorWidget::onFileChanged);
 }
 
+void ScintillaEditorWidget::dispose()
+{
+    if (m_disposed)
+        return;
+    m_disposed = true;
+    // 对位基准 CodeEditorWidget.dispose：先驱动贡献 dispose（此时本对象仍完整，
+    // 贡献里的 ICodeEditor 契约回调是有效的真实操作），再断主题订阅。
+    if (m_contributions)
+        m_contributions->dispose();
+    if (m_themeConnection)
+    {
+        QObject::disconnect(m_themeConnection);
+        m_themeConnection = {};
+    }
+}
+
 ScintillaEditorWidget::~ScintillaEditorWidget()
 {
-    // 对位基准 CodeEditorContributions.dispose（随编辑器销毁而终结贡献生命周期）：
-    // 必须先于 Qt 子对象树删除（~QObject）显式走贡献 dispose——此时编辑器内核仍存活，
-    // dispose 内的装饰清理是真实操作；等 ~QWidget 删子对象再清理就晚了（半析构 send 崩溃）。
-    m_contributions.reset();
+    // 对位基准：贡献 dispose 由宿主在编辑器存活时显式调用（见 dispose()）。
+    // 析构体执行时本对象的 ICodeEditor 子对象虚表已回退到抽象基类，贡献里经契约
+    // 回调本对象会落到纯虚槽（pure virtual method called）——故此处只释放、不驱动。
+    if (!m_disposed && m_contributions)
+        qWarning("ScintillaEditorWidget destroyed without dispose(): editor contributions "
+                 "were not disposed by the owner");
     if (m_themeConnection)
         QObject::disconnect(m_themeConnection);
     // 三个退订句柄捕获的 this（config / fileService / provider）都是外部注入的原始指针，
@@ -2486,6 +2505,11 @@ bool ScintillaEditorWidget::handleEditorKeyPress(QKeyEvent *event)
 
 bool ScintillaEditorWidget::event(QEvent *event)
 {
+    // Qt 承载差异（登记于 docs/design/vscode-alignment.md）：基准 CodeEditorWidget.dispose
+    // 由宿主显式调用；Qt 侧页签关闭走 deleteLater，投递的 DeferredDelete 是「对象仍完整、
+    // 删除尚未发生」的唯一挂点，在此对齐 dispose 时机——析构期契约子对象虚表已回退。
+    if (event->type() == QEvent::DeferredDelete)
+        dispose();
     // 对位 VSCode：Tab/Backtab 是编辑器的普通按键，由按键处理链消费，而不是被
     // Qt 默认的焦点导航截走。组合式承载下 offscreen/合成键不走焦点导航，故在此
     // 把 Tab/Backtab 交回本类 keyPressEvent，与真实键盘路径同构（1:1）。

@@ -69,6 +69,12 @@ public:
                           nextpilot::plotscope::workbench::IConfigurationService *configuration = nullptr);
     ~ScintillaEditorWidget() override;
 
+    // 对位 CodeEditorWidget.dispose（codeEditorWidget.ts）：编辑器存活期显式释放。
+    // 宿主（EditorPart / 测试 fixture）必须在 delete 前调用：贡献 dispose 会经
+    // ICodeEditor 契约回调本对象，进入析构后契约子对象虚表已回退，会落到纯虚槽
+    // （pure virtual method called）。幂等。
+    void dispose();
+
     // 注入 platform IFileService：外部变更监听改走契约 IFileService.watch/onDidFilesChange
     // （对位 VSCode TextFileEditor）。无 service 时回退自管 QFileSystemWatcher（独立测试构造）。
     void setFileService(nextpilot::plotscope::files::IFileService *service) override;
@@ -648,6 +654,8 @@ private:
     // 编辑器贡献装配（对位基准 CodeEditorContributions，codeEditorContributions.ts:14；
     // 各控制器路径/类名逐字对位基准，逐字对位编辑器对位表）：
     std::unique_ptr<nextpilot::plotscope::editor::CodeEditorContributions> m_contributions;
+    // 显式释放已执行（幂等判据，对位 CodeEditorWidget.dispose 的 _isDisposed 语义）。
+    bool m_disposed = false;
     nextpilot::plotscope::editor::FoldingController *m_foldingController = nullptr;
     nextpilot::plotscope::editor::CodeLensContribution *m_codeLensContribution = nullptr;
     nextpilot::plotscope::editor::StickyScrollController *m_stickyController = nullptr;

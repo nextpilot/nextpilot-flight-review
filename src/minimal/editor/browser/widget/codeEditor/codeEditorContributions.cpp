@@ -28,12 +28,28 @@ CodeEditorContributions::CodeEditorContributions(editor::ICodeEditor *editor) : 
                        [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
 }
 
-CodeEditorContributions::~CodeEditorContributions()
+void CodeEditorContributions::dispose()
 {
+    if (m_disposed)
+        return;
+    m_disposed = true;
     // 对位基类 Disposable dispose（贡献实例以编辑器为 Qt 父对象由父子树兜底；
     // 显式 dispose 走契约，保证订阅/装饰先于析构清理）。
     for (IEditorContribution *instance : m_instances)
         instance->dispose();
+    m_instances.clear();
+    m_pending.clear();
+}
+
+CodeEditorContributions::~CodeEditorContributions()
+{
+    if (m_disposed)
+        return;
+    // 使用方漏了显式 dispose（对位基准 CodeEditorWidget.dispose 由宿主调用）：
+    // 此刻编辑器已进入析构，其 ICodeEditor 契约子对象的虚表已回退到抽象基类，
+    // 实例 dispose 里的契约回调会落到纯虚槽（pure virtual method called）。
+    // 故这里只清表，不驱动实例清理——漏清理由宿主显式 dispose 修掉。
+    m_disposed = true;
     m_instances.clear();
     m_pending.clear();
 }
