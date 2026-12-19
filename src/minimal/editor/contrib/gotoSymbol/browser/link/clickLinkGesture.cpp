@@ -26,19 +26,24 @@ int positionFromPoint(editor::ICodeEditor *editor, const QPoint &pos)
 ClickLinkGesture::ClickLinkGesture(editor::ICodeEditor *editor, QObject *parent) : QObject(parent), m_editor(editor)
 {
     // 对位 :141-150 _register(editor.onMouseDown/onMouseMove/onKeyDown) → eventFilter 挂载。
-    if (m_editor && m_editor->getDomNode())
-        m_editor->getDomNode()->installEventFilter(this);
+    // 缓存 domNode 裸指针：编辑器析构期（~QWidget 的 hide/close 事件链）filter 仍挂载，
+    // 此刻经 m_editor 契约虚调用 getDomNode() 会落到纯虚槽（__cxa_pure_virtual, asan 稳定复现）。
+    // 缓存指针的指针比较与 removeEventFilter 都是安全的，不触碰半析构对象。
+    if (m_editor)
+        m_domNode = m_editor->getDomNode();
+    if (m_domNode)
+        m_domNode->installEventFilter(this);
 }
 
 ClickLinkGesture::~ClickLinkGesture()
 {
-    if (m_editor && m_editor->getDomNode())
-        m_editor->getDomNode()->removeEventFilter(this);
+    if (m_domNode)
+        m_domNode->removeEventFilter(this);
 }
 
 bool ClickLinkGesture::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched != m_editor->getDomNode())
+    if (watched != m_domNode)
         return QObject::eventFilter(watched, event);
 
     switch (event->type())

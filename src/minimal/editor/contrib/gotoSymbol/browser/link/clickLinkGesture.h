@@ -103,6 +103,10 @@ protected:
 
 private:
     editor::ICodeEditor *m_editor = nullptr;
+    // 构造时缓存的 domNode（QWidget）：eventFilter 在编辑器析构期仍可能被投递事件，
+    // 此时经 m_editor 虚调用 getDomNode() 会落到纯虚槽；缓存裸指针仅用于指针比较与
+    // install/removeEventFilter，不触碰半析构对象。
+    QObject *m_domNode = nullptr;
     ClickLinkOptions m_opts;
     bool m_lastMouseMoveHadTrigger = false; // 对位 _lastMouseMoveEvent 记账（触发态漂移检测）
 };
