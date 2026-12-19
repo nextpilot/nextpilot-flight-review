@@ -27,7 +27,6 @@
 #include <QColor>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
-#include <QDebug>
 #include <QFile>
 #include <QGuiApplication>
 #include <QFileSystemWatcher>
@@ -864,12 +863,12 @@ void ScintillaEditorWidget::dispose()
 
 ScintillaEditorWidget::~ScintillaEditorWidget()
 {
-    // 对位基准：贡献 dispose 由宿主在编辑器存活时显式调用（见 dispose()）。
-    // 析构体执行时本对象的 ICodeEditor 子对象虚表已回退到抽象基类，贡献里经契约
-    // 回调本对象会落到纯虚槽（pure virtual method called）——故此处只释放、不驱动。
-    if (!m_disposed && m_contributions)
-        qWarning("ScintillaEditorWidget destroyed without dispose(): editor contributions "
-                 "were not disposed by the owner");
+    // 回归修复：栈上对象 / 非 deleteLater 销毁路径走不到 DeferredDelete 事件，
+    // 宿主也未必显式调用 dispose()。此处在编辑器仍完整（派生类析构体执行期，
+    // ICodeEditor 子对象虚表尚未回退）时驱动一次幂等 dispose，确保贡献的装饰
+    // 清理发生在成员析构之前；否则拖到 ~QWidget 的 deleteChildren 阶段，贡献
+    // dispose 里的 deltaDecorations 会访问已析构的 m_heldDecorations（UAF）。
+    dispose();
     if (m_themeConnection)
         QObject::disconnect(m_themeConnection);
     // 三个退订句柄捕获的 this（config / fileService / provider）都是外部注入的原始指针，
