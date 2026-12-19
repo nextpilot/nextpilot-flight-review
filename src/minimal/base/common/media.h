@@ -4,7 +4,7 @@
 //
 // 本文件搬两张候选表：
 //   - `supportedVideoFormats`（media.ts:11-14）
-//   - `supportedAudioFormats`（media.ts:17-24）
+//   - `supportedAudioFormats`（media.ts:16-22）
 //
 // 语言承载差异（如实标注）：基准每项是匿名对象 `{ mimeType, label, extension }`；
 // C++ 无匿名结构类型，用 `std::tuple` 按同序承载三个字段

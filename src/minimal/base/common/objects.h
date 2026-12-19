@@ -242,7 +242,7 @@ inline QJsonObject filter(const QJsonObject &obj,
     return result;
 }
 
-// objects.ts:302 `export function mapValues<T, R>(obj, fn: (value, key) => R)`
+// objects.ts:292 `export function mapValues<T, R>(obj, fn: (value, key) => R)`
 inline QJsonObject mapValues(const QJsonObject &obj,
                              const std::function<QJsonValue(const QJsonValue &, const QString &)> &fn)
 {

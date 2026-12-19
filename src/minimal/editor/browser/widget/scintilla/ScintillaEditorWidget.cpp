@@ -446,7 +446,7 @@ StyleTable styleTableFor(const QString &languageId)
 // 折叠 marker 槽位/符号与断点 marker 槽位分别归位各自贡献：
 //   折叠 → editor/contrib/folding/browser/folding.{h,cpp}（FoldingController，对位 folding.ts）；
 //   断点 → workbench/contrib/debug/browser/breakpointEditorContribution.{h,cpp}
-//          （BreakpointEditorContribution，对位 breakpointEditorContribution.ts:1184）。
+//          （BreakpointEditorContribution，对位 breakpointEditorContribution.ts:211）。
 
 // 首行嗅探的输入：对位基准 `getAssociationByFirstline` 的 `firstLineText`——文档第一行
 // 文本，去掉行尾 `\r`（CRLF 文件），UTF-8 解码。语言服务再去 BOM 后逐目正则匹配。
@@ -2492,7 +2492,7 @@ void ScintillaEditorWidget::onCharAdded(int ch)
 
 bool ScintillaEditorWidget::handleEditorKeyPress(QKeyEvent *event)
 {
-    // 对位 TabFocus 语义（tabFocus.ts:29-33）：tabFocusMode 为真时 Tab/Shift+Tab 不插入
+    // 对位 TabFocus 语义（tabFocus.ts:14-20）：tabFocusMode 为真时 Tab/Shift+Tab 不插入
     // 缩进、交还焦点导航链（editor.action.toggleTabFocusMode 切换；载体差异见 tabFocus.h 2）。
     if (nextpilot::plotscope::editor::TabFocus::getTabFocusMode() &&
         (event->key() == Qt::Key_Tab || event->key() == Qt::Key_Backtab))

@@ -60,7 +60,7 @@ void registerEditorColors()
     registerColor("editorBracketHighlight.unexpectedBracket.foreground", four("#CCF21212", "#CCF21212"),
                   "Foreground color of unexpected brackets.");
 
-    // 面包屑：1:1 照抄 editorColorRegistry.ts:365-378 的 ColorId 与派生结果。
+    // 面包屑：1:1 照抄 editorColors.ts:365-371 的 ColorId 与派生结果。
     // 基准 foreground = { light:#616161, dark:#CCCCCC }（baseColors.ts:13，本仓同值）。
     // breadcrumb.foreground = transparent(foreground, 0.8) → #CC616161 / #CCCCCCCC。
     registerColor("breadcrumb.foreground", four("#CC616161", "#CCCCCCCC"), "Color of breadcrumb items.");
