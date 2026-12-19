@@ -303,6 +303,8 @@ QList<QVariant> expandList(const QVariant &value);
 
 // 表达式基类：公共字段与默认实现（对位基准各 Expr 的公共 cmp/equals/keys）。
 // enable_shared_from_this 让 substituteConstants/map 无变化时返回自身共享指针。
+// 语言差异可豁免：基准 16 个 Expr 各自 implements IContextKeyExpression、无公共基类，
+// C++ 以辅助基类收敛公共字段/默认方法（具名层仍逐个对齐）；只换实现形式，功能与结果一致。
 class ContextKeyExprBase : public IContextKeyExpression, public std::enable_shared_from_this<ContextKeyExprBase>
 {
 public:
@@ -496,6 +498,8 @@ private:
 };
 
 // 比较表达式公共基类（Greater/GreaterEquals/Smaller/SmallerEquals，对位基准 withFloatOrStr 后四族）。
+// 语言差异可豁免：基准四个比较 Expr 无公共基类，C++ 以辅助基类收敛公共字段（具名层逐个对齐）；
+// 只换实现形式，功能与结果一致。
 class ContextKeyCompareExprBase : public ContextKeyExprBase
 {
 public:

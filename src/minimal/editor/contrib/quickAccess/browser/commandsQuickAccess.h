@@ -15,6 +15,8 @@
 namespace nextpilot::plotscope::editor {
 
 // 对位 commandsQuickAccess.ts 的项承载（commandId + 命令描述）。
+// 语言差异可豁免：基准是 IQuickPickItem 内联字面量面（无具名类型），C++ 以 struct 承载；
+// 各字段语义逐一对位，只换实现形式，功能与结果一致。
 struct CommandQuickPickItem
 {
     QString commandId;

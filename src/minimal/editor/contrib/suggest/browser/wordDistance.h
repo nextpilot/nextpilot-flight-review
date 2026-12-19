@@ -44,6 +44,8 @@ public:
 };
 
 // 对位 :20 WordDistance.None 单例（恒 0）。
+// 语言差异可豁免：基准是模块级单例对象（无具名类型），C++ 以空对象子类承载同一语义；
+// distance 恒 0 与基准逐一对位，只换实现形式，功能与结果一致。
 class NoneWordDistance final : public WordDistance
 {
 public:

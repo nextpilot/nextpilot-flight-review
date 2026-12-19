@@ -105,9 +105,6 @@ class = [
     "ActionBarOptions",
     "BracketPair",
     "BracketSpan",
-    # bracketMatching：配对括号字节对（基准 Brackets = [Range, Range] 数组对，
-    # C++ 以命名 struct 承载 matchBracket/findEnclosingBrackets 返回值）。
-    "BracketMatch",
     "BreadcrumbSymbol",
     "BreadcrumbsPickerWidget",
     "BreakpointsFilter",
@@ -115,22 +112,10 @@ class = [
     "CliArgs",
     "CliCommand",
     "CliCommandsRegistry",
-    # contextkey.ts 的 16 个 Expr 各自 implements IContextKeyExpression、基准无公共基类；
-    # C++ 以这两个实现辅助基类收敛公共字段/默认方法（一比一具名层仍逐个对齐 16 个 Expr）。
-    "ContextKeyExprBase",
-    "ContextKeyCompareExprBase",
     "CodeLensCommand",
     "CodeLensProviderRegistry",
     "CommandPalette",
     "CommandPresentation",
-    # editor/contrib/comment/browser/comment：基准 comment.ts 无 token 结构公开类型
-    # （CommentTokens 仅作为属性名出现）；C++ 需要承载行/块注释 token 的结构体，属承载差异。
-    "CommentTokens",
-    # editor/common/languages/formatting：基准 1.148.0 的 formatting registry 是 languageFeatures.ts
-    # 服务里的单例实例（languages.js 旧版全量导出），不是具名类；C++ 需要具名 registry 类承载
-    # provider 注册面，属承载差异。
-    "DocumentFormattingEditProviderRegistry",
-    "DocumentRangeFormattingEditProviderRegistry",
     "ContributedEditorSelector",
     "ContributedStatus",
     "ContributionDiagnostic",
@@ -155,11 +140,6 @@ class = [
     "HelpCapabilities",
     "HistoryEntry",
     "ICommandArgument",
-    # configurationRegistry.ts:443-449 的 allSettings/applicationSettings/... 七个常量，基准类型是
-    # **内联匿名对象** `{ properties: IStringDictionary<...>; patternProperties: ... }`；C++ 每个常量
-    # 若各用一份匿名类型就无法跨桶互相赋值，故给该匿名形状一个承载名（同 AgentHostTransform 先例），
-    # 字段名 properties/patternProperties 与基准一致。
-    "IConfigurationSettingsSchema",
     "IDescriptor",
     "IDialogLabel",
     "ILanguageContribution",
@@ -212,41 +192,20 @@ class = [
     "WordClassifierCache",
     "WorkbenchContributionInfo",
     # ==================== 承载具名（基准是对象字面量或模块级单例，C++ 需具名） ====================
-    # comment：CommentTokens 语言注释符表载体（基准 languageCommentTokens 模块级 Map）。
-    # editorState：EditorCancellationTokens 服务实现具名（基准匿名单例类，
-    # keybindingCancellation.ts :43，对位 PeekViewService 具名先例）。
-    "EditorCancellationTokens",
-    # formatting：OnTypeFormattingEditProviderRegistry —— 基准是 ILanguageFeaturesService 的
-    # onTypeFormattingEditProvider 字段（LanguageFeatureRegistry<...> 实例），C++ 需具名注册表。
-    "OnTypeFormattingEditProviderRegistry",
-    # suggestOvertypingCapturer：OvertypedInfo —— 基准 getLastOvertypingCapture 返回内联
-    # `{ value, multiline }` 对象字面量，C++ 需具名值类型。
-    "OvertypedInfo",
-    # wordDistance：NoneWordDistance —— 基准只有一个 WordDistance 类，空实现由调用方分支承担；
-    # C++ 以空对象子类承载同一语义。
-    "NoneWordDistance",
+    # 注：语言形式差异（字面量联合/元组/对象字面量/单例 → enum/struct/具名类）的条目已改为
+    # 在各自定义处就地注释「语言差异可豁免」并由守卫认标记放行，不再集中登记于此。
     # referencesController：ReferencesWidget 具名承载（基准同类名，peek 对位）。
     "ReferencesWidget",
-    # quickAccess：候选/选项聚合具名（基准 IQuickPickItem 字面量面）。
-    "CommandQuickPickItem",
-    # formatting：LanguageFeatureRegistry<T> 实例类具名（基准模块级单例
-    # DocumentFormattingEditProviderRegistry = new LanguageFeatureRegistry<...>()，
-    # C++ 类承载）。
 ]
 
 enum = [
     "ConfigurationStorageLayer",
     "ContextKeyScope",
-    "DoubleClickTabAction",
-    "RegisteredEditorPriority",
-    "ReplElementKind",
     "ResizeEdge",
-    "SettingsTreeRowKind",
     "SymbolScopeStyle",
-    "SyncMode",
-    # bracketMatching：MatchBrackets —— 基准 EditorOption.matchBrackets 是
-    # `'never' | 'near' | 'always'` 字符串联合，C++ 以枚举承载。
-    "MatchBrackets",
+    # 注：语言形式差异（字面量联合 → enum，如 MatchBrackets/SyncMode/DoubleClickTabAction/
+    # ReplElementKind/SettingsTreeRowKind/RegisteredEditorPriority）已改为在定义处就地注释
+    # 「语言差异可豁免」，由守卫认标记放行，不再集中登记于此。
 ]
 
 # ==============================================================================

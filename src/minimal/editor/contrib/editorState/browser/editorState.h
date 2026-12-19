@@ -69,6 +69,8 @@ private:
 };
 
 // 对位 keybindingCancellation.ts :31 IEditorCancellationTokens：编辑器维度取消记账。
+// 语言差异可豁免：基准是匿名单例类（无具名公共类型），C++ 以具名类承载；
+// 取消记账语义与基准逐一对位，只换实现形式，功能与结果一致。
 class EditorCancellationTokens
 {
 public:

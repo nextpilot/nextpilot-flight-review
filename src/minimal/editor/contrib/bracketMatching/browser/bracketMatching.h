@@ -53,6 +53,8 @@
 namespace nextpilot::plotscope::editor {
 
 // 对位 EditorOption.matchBrackets 取值域（editorOptions.ts 'never'|'near'|'always'）。
+// 语言差异可豁免：基准是内联字符串字面量联合（无具名类型），C++ 以 enum class 承载；
+// Never/Near/Always 三值与基准逐一对位、默认 near，只换实现形式，功能与结果一致。
 enum class MatchBrackets
 {
     Never,

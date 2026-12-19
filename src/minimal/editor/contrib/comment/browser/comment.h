@@ -28,6 +28,8 @@ namespace nextpilot::plotscope::editor {
 
 // 对位基准 LanguageConfiguration.comments（languageConfiguration.ts）：
 // 行注释符列表 + 块注释 open/close（未登记语言返回空 → 动作静默）。
+// 语言差异可豁免：基准是模块级 Map + 对象字面量（无具名类型），C++ 以 struct 承载；
+// 字段名与基准逐一对位，只换实现形式，功能与结果一致。
 struct CommentTokens
 {
     QStringList lineCommentTokens; // 基准 comments.lineCommentToken: string | string[]

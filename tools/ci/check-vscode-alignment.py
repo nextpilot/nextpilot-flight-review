@@ -64,6 +64,10 @@ Commands/Actions 文件名里的点分字面量；排除 `test/`、`*.test.ts`�
               `--strict` 把它们升为 FAIL，用于专项归位。
 - `absent`    全库都没有这个名字。
     · 公共面（头文件顶格声明）的 class / enum → **FAIL**：自造名词，改名或登记台账。
+      唯一例外：定义处紧邻注释块就地声明「语言差异」「可豁免」（src/minimal/AGENTS.md
+      可豁免条款的 C++/Qt 语言差异项：TS 字面量联合/元组/单例 → C++ enum/struct/具名类，
+      只换形式、功能一致）→ 放行，
+      语义由定义处注释举证、人工复核，守卫不自行判断。案件名计入「就地语言差异豁免」。
     · 只活在 .cpp 里或缩进在类内的类型 → WARN：内建工具类型，属实现细节。
     · function → WARN：C++ 的 getter 与 TS 函数不可比，`--strict` 可升 FAIL。
 - 不参与对位：`namespace`。C++ 的命名空间是本仓 include 路径的镜像（`nextpilot::plotscope::workbench`），
@@ -96,9 +100,21 @@ Commands/Actions 文件名里的点分字面量；排除 `test/`、`*.test.ts`�
                                             不是 C++/TS 的 namespace 声明
 
 不再命中的条目会报「已登记但当前扫描不再出现」WARN，归位后立刻删条目。
+「语言差异可豁免」（src/minimal/AGENTS.md 可豁免条款的 C++/Qt 语言差异项）不进这张台账：
+它在类/enum 定义处就地注释声明，
+守卫按标记放行；语义真伪由注释举证、人工复核，不靠集中名单。
 键名、`schema`、`kind` 取值、重复条目、绝对路径或含 `..` 的路径都会被校验，写错直接退 2 并指名位置。
 审计模式的附加开关：`--list-files`（逐文件覆盖率）、`--list-gaps`（逐文件缺哪些名字）、
 `--list-elsewhere`（全部错位明细）、`--strict`（把错位与函数名升为 FAIL）。
+
+AI 分析数据开关（非门禁，纯统计、不判定、不产生 FAIL/WARN，供后续 AI 逐条分析）：
+- `--list-exemptions`：全部豁免，按源文件逐节列出（就地注释举证原文 + 台账名字反查 + 整文件存量，
+  均为每条带理由）；dir 是目录、command 是命令 id 前缀，天然非单个文件，逐条带理由另列。
+- `--list-deps`：import/include 依赖对照（基准 .ts import vs 本仓 .h include），需基准原文
+  （`--baseline` 指定副本根目录，默认 /root/refs-vscode；CI 无副本时该项提示不可用）。
+- `--analysis-json`：把上述数据以 JSON 输出供 AI 解析；单独使用时输出全部分析项。
+这三类偏差（豁免、依赖）绝大多数是合法的承载差异/裁剪，机器判不了语义，故只出数据、不下结论。
+不做 class/enum 字段/值集合对照——实测误报率近 100%（DOM 成员、事件钩子、按需裁剪都会误报）。
 
 退出码：0 = 无新增漂移；1 = 有 FAIL；2 = 环境问题（缺索引/解释器太老，门禁记为跳过）；
 3 = 台账或索引内容不合法（门禁必须红）。
@@ -108,6 +124,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import posixpath
 import re
 import sys
 from collections import Counter
@@ -158,6 +175,11 @@ RE_STR_LIT = re.compile(r'"([^"\\\n]{3,120})"')
 RE_CMD_SHAPE = re.compile(r"^[a-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+$")
 RE_CMD_NAMESPACE = re.compile(r"^[a-z][A-Za-z0-9-]*$")
 RE_CXX_NAME = re.compile(r"^[A-Za-z_]\w*$")
+# 就地豁免声明：类/enum 定义上方注释里写「语言差异」+「可豁免」，即 src/minimal/AGENTS.md
+# 可豁免条款的 C++/Qt 语言差异项（TS 字面量联合/元组/单例 → C++ enum/struct/具名类）。守卫只认标记并
+# 放行，不自行判断语义——语义由定义处注释举证、人工复核（见 AGENTS.md「可豁免」第 6 条）。
+# 与台账的区别：台账是集中名单，标记是代码就地声明；两者都是「客观无法绝对 1:1」的举证。
+RE_LANG_DIFF_MARK = re.compile(r"语言差异.*可豁免|可豁免.*语言差异")
 RE_COMMAND_CONTEXT = re.compile(
     r"executeCommand|registerCommand|CommandId|commandId|COMMAND_ID|command:|menuId|MenuId|registerAction",
     re.IGNORECASE,
@@ -543,6 +565,8 @@ class LocalFile:
     base_path: str  # 对位基准 .ts（src/vs/...），可能不存在
     names: dict[str, str] = field(default_factory=dict)  # 名字 → class/enum/function
     surface: set[str] = field(default_factory=set)  # 出现在头文件里的名字 = 公共面，逐条严格判
+    lang_diff: set[str] = field(default_factory=set)  # 定义处就地声明「语言差异可豁免」的名字
+    exemption_notes: dict[str, str] = field(default_factory=dict)  # 名字 → 定义处注释举证（供 --list-exemptions 复核）
     commands: list[str] = field(default_factory=list)
 
 
@@ -588,11 +612,25 @@ def scan_names(paths: list[Path], stem: str) -> LocalFile:
         # 不必为此写一个 C++ 解析器。
         header = path.suffix.lower() in {".h", ".hpp", ".inl"}
         text = path.read_text(encoding="utf-8", errors="replace")
+        note_mark = False  # 紧邻上方注释块是否就地声明了「语言差异可豁免」
+        note_lines: list[str] = []  # 紧邻上方注释块全文（供 --list-exemptions 输出举证）
         for line in text.splitlines():
+            if line.lstrip().startswith("//"):
+                if RE_LANG_DIFF_MARK.search(line):
+                    note_mark = True
+                note_lines.append(line.strip().lstrip("/").strip())
+                continue
+            marked = note_mark
+            note_mark = False  # 空行或非注释行打断注释块与声明的紧邻关系
+            note_text = " ".join(note_lines)  # 消费紧邻注释块（无论该行是否声明）
+            note_lines = []
             public = header and not line[:1].isspace()
             match = RE_CXX_TYPE.match(line)
             if match:
                 local.names.setdefault(match.group(1), "class")
+                if marked:
+                    local.lang_diff.add(match.group(1))
+                    local.exemption_notes[match.group(1)] = note_text
                 # 模板类是基准泛型类型在 C++ 的承载形态（Deferred↔Promise、AsyncReference、
                 # UriDto 等）：计入 coverage 让 1:1 翻译正确命中，但不算公共契约面，
                 # 否则基准全库无同名时会把语言差异的承载 helper 误判成自造名 FAIL。
@@ -603,6 +641,9 @@ def scan_names(paths: list[Path], stem: str) -> LocalFile:
             match = RE_CXX_ENUM.match(line)
             if match:
                 local.names.setdefault(match.group(1), "enum")
+                if marked:
+                    local.lang_diff.add(match.group(1))
+                    local.exemption_notes[match.group(1)] = note_text
                 templated = bool(re.match(r"^\s*template\s*<", line))
                 if public and not templated:
                     local.surface.add(match.group(1))
@@ -613,6 +654,9 @@ def scan_names(paths: list[Path], stem: str) -> LocalFile:
                 # 缺席只计 WARN（见 check_names）：别名多为 std::function/variant 等
                 # 载体薄层，与函数名同属实现面；自造具名类/枚举才走 FAIL + 台账。
                 local.names.setdefault(match.group(1), "type")
+                if marked:
+                    local.lang_diff.add(match.group(1))
+                    local.exemption_notes[match.group(1)] = note_text
                 if public:
                     local.surface.add(match.group(1))
                 continue
@@ -730,6 +774,7 @@ class NameStats:
     elsewhere_ledger: int = 0
     absent_fail: int = 0
     absent_warn: int = 0
+    absent_lang_diff: int = 0
     absent_ledger: int = 0
     cmd_home: int = 0
     cmd_elsewhere: int = 0
@@ -809,13 +854,20 @@ def check_names(
                     # using 别名（基准 type 载体）：缺席与函数同档，只计 WARN（见 scan_names 注释）。
                     stats.absent_warn += 1
                     continue
+                if name in local.lang_diff:
+                    # 定义处就地声明「语言差异可豁免」（src/minimal/AGENTS.md 可豁免条款的
+                    # C++/Qt 语言差异项）：只换实现形式、功能一致，语义由定义处注释举证。
+                    # 守卫认标记放行，不自行判断语义。
+                    stats.absent_lang_diff += 1
+                    continue
                 if name in ledger.absent[kind]:
                     stats.absent_ledger += 1
                     continue
                 stats.absent_fail += 1
                 fail(
                     f"{local.stem}: {kind} 名 {name} 在基准里不存在；"
-                    f"应改用基准原名，或把 {name} 登记到 {LEDGER_FILE} 的 `{kind}` 列表"
+                    f"应改用基准原名、在定义处注明语言差异可豁免，"
+                    f"或把 {name} 登记到 {LEDGER_FILE} 的 `{kind}` 列表"
                 )
                 continue
             seen_elsewhere.add(name)
@@ -893,6 +945,249 @@ def check_names(
     return stats
 
 
+# --------------------------------------------------------------------------------------
+# AI 分析数据（非门禁）：豁免 / 结构对照 / 依赖对照，纯统计、不判定、不进 FAIL/WARN。
+#
+# 定位：这三类数据机器识别不了语义，偏差绝大多数是合法的承载差异/裁剪，做成报警只会刷屏；
+#       故只输出结构化数据供后续 AI 逐条分析，绝不作为守卫判据。
+# --------------------------------------------------------------------------------------
+
+RE_TS_IMPORT = re.compile(
+    r"""(?:import|export)\s+(?:[^;]*?\bfrom\s+)?['"]([^'"]+\.js)['"]|import\s*['"]([^'"]+\.js)['"]"""
+)
+RE_CPP_INCLUDE = re.compile(r'#include\s+"([^"]+\.h)"')
+DEFAULT_BASELINE = "/root/refs-vscode"
+
+
+def baseline_vsroot(explicit: str) -> Path:
+    """定位基准原文 src/vs。优先显式参数，其次默认副本；供分析模式读 .ts 原文。"""
+    candidates = [Path(explicit), Path(DEFAULT_BASELINE)] if explicit else [Path(DEFAULT_BASELINE)]
+    for cand in candidates:
+        root = cand / VSCODE_ROOT if cand.name != "vs" else cand
+        if root.is_dir():
+            return root
+    return candidates[0] / VSCODE_ROOT  # 不存在时返回路径，让调用方给出明确提示
+
+
+def ts_imports(text: str, base_rel: str) -> set[str]:
+    """解析基准 .ts 的 import，返回相对 src/vs 的去 .js 主干。"""
+    out: set[str] = set()
+    directory = posixpath.dirname(base_rel)
+    for match in RE_TS_IMPORT.finditer(text):
+        path = match.group(1) or match.group(2)
+        target = posixpath.normpath(posixpath.join(directory, path)) if path.startswith(".") else path
+        if target.endswith(".js"):
+            target = target[:-3]
+        out.add(target)
+    return out
+
+
+def cpp_includes(text: str) -> set[str]:
+    """解析本仓 #include "xxx.h"，返回去 .h 的主干。"""
+    return {match.group(1)[:-2] for match in RE_CPP_INCLUDE.finditer(text)}
+
+
+def load_ledger_notes() -> dict[str, str]:
+    """抽台账每个条目上方的注释理由（tomllib 丢注释，故单独读原文文本）。
+
+    只取紧邻条目的连续 `#` 注释块，跳过分隔线/标题行；共享注释的条目可能为空。
+    """
+    path = ROOT / LEDGER_FILE
+    if not path.is_file():
+        return {}
+    notes: dict[str, str] = {}
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for i, line in enumerate(lines):
+        match = re.match(r'\s*"([^"]+)",\s*$', line)
+        if not match:
+            continue
+        parts: list[str] = []
+        j = i - 1
+        while j >= 0 and lines[j].lstrip().startswith("#"):
+            text = lines[j].strip().lstrip("#").strip()
+            if text and not text.startswith("=") and not text.startswith("-"):
+                parts.append(text)
+            j -= 1
+        notes[match.group(1)] = " ".join(reversed(parts))
+    return notes
+
+
+def collect_exemptions(locals_: list[LocalFile], ledger: Ledger, notes: dict[str, str]) -> dict:
+    """收集全部豁免，按「一个文件 → 它豁免什么」分组，供文本/JSON 双渲染。
+
+    - 就地声明：定义处注释举证，天然带文件归属。
+    - 台账名字（class/enum/function/elsewhere）：全库级登记，反查到出现的文件，带台账理由。
+    - 台账 file 条目：整文件存量豁免，本身即文件 stem，归入对应文件，带台账理由。
+    - 台账 dir / command：天然不是单个文件（目录 / 命令 id 前缀，反查失真），各自逐条列出带理由。
+    """
+    ledger_names: dict[str, str] = {}  # 名字 → 类别
+    for kind in ("class", "enum", "function"):
+        for name in ledger.absent[kind]:
+            ledger_names[name] = kind
+    for name in ledger.elsewhere:
+        ledger_names[name] = "elsewhere"
+
+    name_files: dict[str, set[str]] = {name: set() for name in ledger_names}
+    for local in locals_:
+        for name in local.names:
+            if name in name_files:
+                name_files[name].add(local.stem)
+
+    by_file: dict[str, dict] = {}
+
+    def entry_for(stem: str) -> dict:
+        return by_file.setdefault(stem, {"in_place": [], "ledger": [], "file_level": None})
+
+    for local in sorted(locals_, key=lambda item: item.stem):
+        entry = entry_for(local.stem)
+        for name in sorted(local.lang_diff):
+            entry["in_place"].append(
+                {
+                    "name": name,
+                    "kind": local.names.get(name, "?"),
+                    "note": local.exemption_notes.get(name, ""),
+                }
+            )
+        for name in sorted(local.names):
+            if name in ledger_names and local.stem in name_files[name]:
+                entry["ledger"].append(
+                    {
+                        "name": name,
+                        "kind": ledger_names[name],
+                        "note": notes.get(name, ""),
+                    }
+                )
+
+    # 台账 file 条目：整文件存量豁免，归入该文件本身
+    for stem in sorted(ledger.files):
+        entry_for(stem)["file_level"] = {"stem": stem, "note": notes.get(stem, "")}
+
+    # 只保留有豁免内容的文件（就地 / 台账名字 / 整文件存量任一）
+    by_file = {
+        stem: entry for stem, entry in by_file.items() if entry["in_place"] or entry["ledger"] or entry["file_level"]
+    }
+
+    unmatched = sorted(name for name, files in name_files.items() if not files)
+    return {
+        "by_file": by_file,
+        "dir_level": [{"stem": d, "note": notes.get(d, "")} for d in sorted(ledger.dirs)],
+        "command": [{"name": c, "note": notes.get(c, "")} for c in sorted(ledger.command_namespaces)],
+        "unmatched_ledger_names": unmatched,
+    }
+
+
+def collect_deps(index: Index, by_stem: dict[str, list[Path]], vsroot: Path) -> dict:
+    """收集 import/include 依赖对照。只列差异，不下结论。"""
+    if not (vsroot / VSCODE_ROOT).is_dir() and vsroot.name != "vs":
+        return {"error": f"基准原文不存在：{vsroot}（用 --baseline 指定 VSCode 副本根目录）", "items": []}
+    all_local_stems = iter_local_stems(by_stem)  # 去 src/minimal/ 前缀、去后缀的主干集
+    rows: list[dict] = []
+    for stem in sorted(by_stem):
+        base = base_of(stem)
+        if base not in index.all_files:
+            continue
+        base_rel = base[len(VSCODE_ROOT) + 1 :]
+        ts_path = vsroot / base_rel
+        if not ts_path.is_file():
+            continue
+        ts = ts_imports(ts_path.read_text(encoding="utf-8", errors="replace"), base_rel)
+        ts_valid = {t for t in ts if f"{VSCODE_ROOT}/{t}.ts" in index.all_files}
+        incs: set[str] = set()
+        for path in by_stem[stem]:
+            if path.suffix.lower() in SOURCE_SUFFIXES:
+                incs |= cpp_includes(path.read_text(encoding="utf-8", errors="replace"))
+        incs_valid = {i for i in incs if i in all_local_stems}
+        missing = sorted(ts_valid - incs)  # 基准 import 但本仓未 include
+        extra = sorted(incs_valid - ts)  # 本仓 include 但基准本文件未 import
+        if not missing and not extra:
+            continue
+        rows.append(
+            {
+                "file": stem,
+                "base_imports": sorted(ts_valid),
+                "local_includes": sorted(incs_valid),
+                "missing_in_local": missing,
+                "extra_in_local": extra,
+            }
+        )
+    return {"error": "", "items": rows}
+
+
+def iter_local_stems(by_stem: dict[str, list[Path]]) -> set[str]:
+    """从 scan_structure 的 by_stem 键反推去 src/minimal/ 前缀、去后缀的主干集。"""
+    return {stem[len(MINIMAL_ROOT) + 1 :] for stem in by_stem}
+
+
+def render_exemptions_text(data: dict) -> None:
+    print("\n=== [AI 分析·非门禁] 豁免清单（按文件分组；守卫只统计，语义真伪由 AI/人工核）===")
+    by_file = data["by_file"]
+    total_place = sum(len(e["in_place"]) for e in by_file.values())
+    total_ledger = sum(len(e["ledger"]) for e in by_file.values())
+    total_file = sum(1 for e in by_file.values() if e["file_level"])
+    print(
+        f"\n{len(by_file)} 个文件有豁免：就地语言差异 {total_place} 条 + 台账名字 {total_ledger} 条"
+        f" + 整文件存量 {total_file} 个"
+    )
+    for stem in sorted(by_file):
+        entry = by_file[stem]
+        print(f"\n■ {stem}")
+        if entry["in_place"]:
+            print("  就地·语言差异：")
+            for item in entry["in_place"]:
+                print(f"    - {item['name']} ({item['kind']})")
+                if item["note"]:
+                    note = item["note"]
+                    print(f"        举证: {note[:280]}{'…' if len(note) > 280 else ''}")
+        if entry["ledger"]:
+            by_kind: dict[str, list[str]] = {}
+            for item in entry["ledger"]:
+                by_kind.setdefault(item["kind"], []).append(item["name"])
+            print("  台账·债务（名字）：")
+            for kind in sorted(by_kind):
+                print(f"    - [{kind}] {'、'.join(sorted(by_kind[kind]))}")
+        if entry["file_level"]:
+            print("  台账·债务（整文件存量）：")
+            note = entry["file_level"]["note"]
+            if note:
+                print(f"    理由: {note[:280]}{'…' if len(note) > 280 else ''}")
+            else:
+                print("    理由: （台账未写单独理由）")
+    # dir / command 天然不是单个文件，逐条列出（带理由），不硬塞进某个文件。
+    dirs = data["dir_level"]
+    print(f"\n■ 台账·目录级存量 {len(dirs)} 个（目录非单文件，逐条列）：")
+    for item in dirs:
+        print(f"  - {item['stem']}")
+        if item["note"]:
+            print(f"      理由: {item['note'][:280]}{'…' if len(item['note']) > 280 else ''}")
+    cmds = data["command"]
+    print(f"\n■ 声明·自有命令段 {len(cmds)} 个（命令 id 前缀非文件，逐条列）：")
+    for item in cmds:
+        print(f"  - {item['name']}")
+        if item["note"]:
+            print(f"      理由: {item['note'][:280]}{'…' if len(item['note']) > 280 else ''}")
+    unmatched = data["unmatched_ledger_names"]
+    if unmatched:
+        print(f"\n  台账名字未在当前扫描中出现 {len(unmatched)} 个：" + "、".join(unmatched))
+
+
+def render_deps_text(data: dict) -> None:
+    if data.get("error"):
+        print(f"\n=== [AI 分析] 依赖对照不可用：{data['error']} ===")
+        return
+    items = data["items"]
+    print(f"\n=== [AI 分析·非门禁] 依赖对照 {len(items)} 条（只列差异，归位转发/复用需 AI 判读）===")
+    for row in items:
+        print(f"  {row['file']} 基准import {len(row['base_imports'])} / 本仓include {len(row['local_includes'])}")
+        if row["missing_in_local"]:
+            print(
+                f"      基准import本仓未include: {', '.join(row['missing_in_local'][:8])}{'…' if len(row['missing_in_local']) > 8 else ''}"
+            )
+        if row["extra_in_local"]:
+            print(
+                f"      本仓include基准本文件无: {', '.join(row['extra_in_local'][:8])}{'…' if len(row['extra_in_local']) > 8 else ''}"
+            )
+
+
 def main() -> int:
     global FAIL, STRICT
     FAIL = 0
@@ -905,6 +1200,20 @@ def main() -> int:
     parser.add_argument("--list-files", action="store_true", help="列出每个源文件的类型类符号覆盖")
     parser.add_argument("--list-gaps", action="store_true", help="列出每个源文件缺哪些基准符号")
     parser.add_argument("--list-elsewhere", action="store_true", help="列出全部错位名字与命令 id")
+    parser.add_argument(
+        "--list-exemptions", action="store_true", help="[AI 分析·非门禁] 输出全部豁免（就地注释 + 台账）"
+    )
+    parser.add_argument(
+        "--list-deps", action="store_true", help="[AI 分析·非门禁] 输出 import/include 依赖对照（需基准原文）"
+    )
+    parser.add_argument(
+        "--baseline",
+        default="",
+        help=f"基准原文副本根目录（含 {VSCODE_ROOT}），供 --list-deps；默认 {DEFAULT_BASELINE}",
+    )
+    parser.add_argument(
+        "--analysis-json", action="store_true", help="把分析数据以 JSON 输出供 AI 解析；单独使用时输出全部分析项"
+    )
     parser.add_argument("--strict", action="store_true", help="把 WARN 档（函数名/桥接错位/命令错位）升为 FAIL")
     args = parser.parse_args()
 
@@ -960,8 +1269,9 @@ def main() -> int:
     print(
         f"名字归属：home {stats.home}、错位 {stats.elsewhere_home_exists}（home 已建，可归位）/ "
         f"{stats.elsewhere_bridge}（桥接，home 未建）/ {stats.elsewhere_ledger}（台账）、全库无 "
-        f"{stats.absent_fail + stats.absent_warn + stats.absent_ledger}"
-        f"（class/enum FAIL {stats.absent_fail}、台账 {stats.absent_ledger}、实现面与函数 WARN {stats.absent_warn}）"
+        f"{stats.absent_fail + stats.absent_warn + stats.absent_lang_diff + stats.absent_ledger}"
+        f"（class/enum FAIL {stats.absent_fail}、就地语言差异豁免 {stats.absent_lang_diff}、"
+        f"台账 {stats.absent_ledger}、实现面与函数 WARN {stats.absent_warn}）"
     )
     print(
         f"命令 id：home {stats.cmd_home}、对位文件外 {stats.cmd_elsewhere}（WARN）、自造 {stats.cmd_invented}（FAIL）"
@@ -973,6 +1283,25 @@ def main() -> int:
             f"（{ratio:.0f}%）；`--list-files` 全表、`--list-gaps` 逐文件缺口"
         )
     print(f"台账：豁免 {ledger.total()} 条 + 声明 {len(ledger.command_namespaces)} 个自有命令段（{LEDGER_FILE}）")
+
+    # AI 分析数据：纯统计输出到 stdout，不产生 FAIL/WARN、不进门禁。
+    want_exemptions = args.list_exemptions or (args.analysis_json and not args.list_deps)
+    want_deps = args.list_deps or (args.analysis_json and not args.list_exemptions)
+    analysis: dict = {}
+    if want_exemptions:
+        analysis["exemptions"] = collect_exemptions(locals_, ledger, load_ledger_notes())
+    if want_deps:
+        analysis["deps"] = collect_deps(index, by_stem, baseline_vsroot(args.baseline))
+
+    if args.analysis_json:
+        print("\n===AI_ANALYSIS_JSON_BEGIN===")
+        print(json.dumps(analysis, ensure_ascii=False, indent=2))
+        print("===AI_ANALYSIS_JSON_END===")
+    else:
+        if args.list_exemptions:
+            render_exemptions_text(analysis["exemptions"])
+        if args.list_deps:
+            render_deps_text(analysis["deps"])
 
     if FAIL:
         print("=== 对位守卫未通过：出现基准里不存在的结构、名字，或 --strict 下的错位 ===")

@@ -124,6 +124,8 @@ inline QVector<BracketSpan> computeBracketSpans(const QByteArray &text, bool ind
 // ============================================================================
 
 // 一对匹配括号：均为 UTF-8 字节偏移（BracketSpan 同约定）。
+// 语言差异可豁免：基准是 [Range, Range] 元组（无具名类型），C++ 以 struct 承载；
+// open/close 两端语义与基准顺序逐一对位，只换实现形式，功能与结果一致。
 struct BracketMatch
 {
     int openPos = 0;

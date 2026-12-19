@@ -14,6 +14,8 @@ namespace nextpilot::plotscope::editor {
 // 对位 LanguageFeatureRegistry<T>（languageFeatureRegistry.ts）：语言匹配的 provider
 // 有序表（后注册优先，基准 registry 语义）。format 单元持有 formatting 两类；
 // hover/suggest 等 provider 复用同构模板承载（分文件登记）。
+// 语言差异可豁免：基准是模块级单例实例（泛型类的 new，无具名导出类），C++ 以具名类承载；
+// 后注册优先、languageId 匹配语义逐一对位，只换实现形式，功能与结果一致。
 class DocumentFormattingEditProviderRegistry
 {
 public:
@@ -27,6 +29,9 @@ private:
     QList<DocumentFormattingEditProvider *> m_providers;
 };
 
+// 语言差异可豁免：基准是 ILanguageFeaturesService.onTypeFormattingEditProvider 字段
+// （LanguageFeatureRegistry 实例，无具名导出类），C++ 以具名类承载；注册/取用语义逐一对位，
+// 只换实现形式，功能与结果一致。
 class OnTypeFormattingEditProviderRegistry
 {
 public:
@@ -39,6 +44,8 @@ private:
     QList<OnTypeFormattingEditProvider *> m_providers;
 };
 
+// 语言差异可豁免：基准是模块级单例实例（LanguageFeatureRegistry 的 new，无具名导出类），
+// C++ 以具名类承载；注册/取用语义逐一对位，只换实现形式，功能与结果一致。
 class DocumentRangeFormattingEditProviderRegistry
 {
 public:

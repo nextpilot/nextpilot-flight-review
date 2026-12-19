@@ -361,6 +361,8 @@ inline const QString configurationDefaultsSchemaId = QStringLiteral("vscode://sc
 // 值类型承载为注册态 IRegisteredConfigurationPropertySchema：基准 registerJSONConfiguration
 // 存入桶的就是登记后带 section/source/默认值的同一个对象（TS 结构类型共享引用），
 // C++ 值语义下必须声明为派生类型，否则切片丢字段。
+// 语言差异可豁免：基准内联匿名对象类型无具名，C++ 以 struct 承载；字段名逐一对位，
+// 只换实现形式，功能与结果一致（理由见上）。
 struct IConfigurationSettingsSchema
 {
     QHash<QString, IRegisteredConfigurationPropertySchema> properties;        // :443 properties

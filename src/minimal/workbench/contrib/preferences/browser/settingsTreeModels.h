@@ -29,6 +29,8 @@ using nextpilot::plotscope::workbench::IConfigurationPropertySchema;
 // 对位 settingsTree.ts 的两类树元素：
 //   SettingsTreeGroupElement → GroupHeader（分组标题，不可编辑的分段行）
 //   SettingsTreeSettingElement → Setting（设置行，携带 schema 供控件绑定）
+// 语言差异可豁免：基准以两类树元素类判别，C++ 以 enum class + 结构承载；
+// 两类语义逐一对位，只换实现形式，功能与结果一致。
 enum class SettingsTreeRowKind
 {
     GroupHeader,

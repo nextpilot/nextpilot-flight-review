@@ -23,6 +23,8 @@ namespace nextpilot::plotscope::workbench {
 // 基准的 ReplOutputElement / ReplEvaluationInput / ReplEvaluationResult / ReplVariableElement
 // 四个类在 C++ 合并为一个结构 + kind 判别（语言差异，见 IReplElement），故判别枚举随
 // IReplElement 一起归位 debug.ts（其唯一消费者是 IReplElement）。
+// 语言差异可豁免：基准四个多态类以判别枚举 + 结构承载，C++ 以 enum class + 结构承载；
+// 四种元素语义逐一对位，只换实现形式，功能与结果一致。
 enum class ReplElementKind
 {
     Output,           // ReplOutputElement：appendToRepl 的输出文本

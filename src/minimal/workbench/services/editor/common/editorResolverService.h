@@ -36,6 +36,8 @@ namespace nextpilot::plotscope::workbench {
 // - builtin   = 内置兜底，仅在没有更高优先级命中时生效（基准 builtin=3）；
 // - option    = 不参与默认裁决，只在 `Reopen Editor With...` 候选里出现（基准 option=1）；
 // - explicit  = 不进默认裁决，仅在 editorAssociations 命中或显式强开时生效（基准 explicit=0）。
+// 语言差异可豁免：基准是数值优先级常量集合，C++ 以 enum class 承载；
+// 四档语义与基准数值逐一对位，只换实现形式，功能与结果一致。
 enum class RegisteredEditorPriority
 {
     Builtin,

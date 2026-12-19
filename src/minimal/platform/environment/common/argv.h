@@ -26,6 +26,8 @@ struct INativeCliOptions
 };
 
 // 对位 argv.ts:151 'sync'?: 'on' | 'off'
+// 语言差异可豁免：基准是字符串字面量联合 'on'|'off'（无具名类型），C++ 以 enum class 承载；
+// 两值语义逐一对位，只换实现形式，功能与结果一致。
 enum class SyncMode
 {
     On,

@@ -20,6 +20,8 @@
 namespace nextpilot::plotscope::editor {
 
 // 对位 :76 { value: string; multiline: boolean }。
+// 语言差异可豁免：基准是内联对象字面量（无具名类型），C++ 以 struct 承载；
+// value/multiline 两字段与基准逐一对位，只换实现形式，功能与结果一致。
 struct OvertypedInfo
 {
     QString value;

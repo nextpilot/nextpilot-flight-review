@@ -31,6 +31,8 @@ class MultiEditorTabsControl
 {
 public:
     // 对位基准 doubleClickTabToToggleEditorGroupSizes 的取值域（顺序即语义，禁止重排）。
+    // 语言差异可豁免：基准是该配置项的字面量取值域（无具名类型），C++ 以 enum class 承载；
+    // 各项语义与顺序逐一对位，只换实现形式，功能与结果一致。
     enum class DoubleClickTabAction
     {
         Pin,         // 双击非固定页 → pinEditor（预览态转永久）
