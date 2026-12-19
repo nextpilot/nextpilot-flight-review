@@ -1,14 +1,13 @@
 #include "editor/browser/widget/codeEditor/codeEditorContributions.h"
 
 #include <QTimer>
-#include <QWidget> // getDomNode() 返回 QWidget*，作 QTimer context（QObject*）需完整类型
 
 namespace nextpilot::plotscope::editor {
 
 CodeEditorContributions::CodeEditorContributions(editor::ICodeEditor *editor) : m_editor(editor)
 {
     // 对位 initialize（:41）：全部注册描述进 pending；Eager 立即实例化（:55）；
-    // Eventually 至迟 5s（:75，基准 runWhenWindowIdle 5000 → QTimer::singleShot 承载）。
+    // Eventually 至迟 5s（:75，基准 runWhenWindowIdle 5000 → 成员 QTimer 承载）。
     const std::vector<IEditorContributionDescription> contributions =
         EditorExtensionsRegistry::getEditorContributions();
     for (const IEditorContributionDescription &desc : contributions)
@@ -24,8 +23,13 @@ CodeEditorContributions::CodeEditorContributions(editor::ICodeEditor *editor) : 
     }
     instantiateSome(EditorContributionInstantiation::Eager);
 
-    QTimer::singleShot(5000, m_editor->getDomNode(),
-                       [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
+    // 对位 runWhenWindowIdle(..., 5000)：单次定时器，句柄由本对象持有，
+    // dispose 里 stop（对位 clearTimeout），成员析构即不再可能触发。
+    m_eventuallyTimer.setSingleShot(true);
+    m_eventuallyTimer.setInterval(5000);
+    QObject::connect(&m_eventuallyTimer, &QTimer::timeout, &m_eventuallyTimer,
+                     [this] { instantiateSome(EditorContributionInstantiation::Eventually); });
+    m_eventuallyTimer.start();
 }
 
 void CodeEditorContributions::dispose()
@@ -33,6 +37,8 @@ void CodeEditorContributions::dispose()
     if (m_disposed)
         return;
     m_disposed = true;
+    // 对位基准 dispose 里的 clearTimeout：Eventually 档不再延迟实例化。
+    m_eventuallyTimer.stop();
     // 对位基类 Disposable dispose（贡献实例以编辑器为 Qt 父对象由父子树兜底；
     // 显式 dispose 走契约，保证订阅/装饰先于析构清理）。
     for (IEditorContribution *instance : m_instances)
@@ -48,7 +54,7 @@ CodeEditorContributions::~CodeEditorContributions()
     // 使用方漏了显式 dispose（对位基准 CodeEditorWidget.dispose 由宿主调用）：
     // 此刻编辑器已进入析构，其 ICodeEditor 契约子对象的虚表已回退到抽象基类，
     // 实例 dispose 里的契约回调会落到纯虚槽（pure virtual method called）。
-    // 故这里只清表，不驱动实例清理——漏清理由宿主显式 dispose 修掉。
+    // 故这里不驱动实例 dispose——漏清理由宿主显式 dispose 修掉。
     m_disposed = true;
     m_instances.clear();
     m_pending.clear();

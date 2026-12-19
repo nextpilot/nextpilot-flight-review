@@ -8,13 +8,15 @@
 // 语言差异（逐条登记）：
 //   - 基准构造注入 IInstantiationService（DI 容器 createInstance）；本仓无 DI 容器，
 //     工厂直接创建（服务注入由各贡献构造自行取用）——载体差异，待 DI 立项后切换。
-//   - 基准 `runWhenWindowIdle(..., 5000)` 承载 Eventually 策略；Qt 单线程承载为
-//     QTimer::singleShot(5000)（时点语义等价：至迟编辑器创建后 5s）。
+//   - 基准 `runWhenWindowIdle(..., 5000)` 承载 Eventually 策略；Qt 单线程承载为成员
+//     QTimer（单次，5000ms；时点语义等价：至迟编辑器创建后 5s）。基准 dispose 里
+//     clearTimeout，对应这里 stop()——定时器随本对象成员析构，不会晚于本对象触发。
 //   - saveViewState/restoreViewState 的鸭子类型（typeof contribution.saveViewState）
 //     由 IEditorContribution 的 hasViewState() 虚函数承载。
 
 #include <QHash>
 #include <QString>
+#include <QTimer>
 #include "editor/browser/editorExtensions.h"
 
 namespace nextpilot::plotscope::editor {
@@ -58,6 +60,8 @@ private:
     QHash<QString, IEditorContributionDescription> m_pending;
     // 对位 _instances（:20）：已实例化贡献，按 id 索引。
     QHash<QString, IEditorContribution *> m_instances;
+    // 对位 Eventually 档的 runWhenWindowIdle 句柄（基准 dispose 里 clearTimeout）。
+    QTimer m_eventuallyTimer;
 };
 
 } // namespace nextpilot::plotscope::editor
