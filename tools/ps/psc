@@ -1,0 +1,35 @@
+#!/usr/bin/env sh
+# psc 全局入口壳（安装到 ~/.ps-deps/bin/psc 后使用）。
+# 职责仅一件事：从 cwd 向上定位仓库根，把命令转交给该仓库的 tools/ps。
+# 不含版本逻辑、不写死任何仓库路径——多版本 checkout 各自被识别。
+
+set -eu
+
+find_repo() {
+    cur=$(pwd -P)
+    while :; do
+        if [ -d "$cur/tools/ps" ] && [ -f "$cur/toolchain.json" ]; then
+            printf '%s\n' "$cur"
+            return 0
+        fi
+        [ "$cur" = "/" ] && break
+        cur=$(dirname "$cur")
+    done
+    return 1
+}
+
+ROOT=$(find_repo) || {
+    echo "[psc] 当前目录不在 PlotScope 仓库内：从 $(pwd -P) 向上未找到 tools/ps + toolchain.json。" >&2
+    echo "[psc] 请 cd 到仓库内再执行。" >&2
+    exit 2
+}
+
+# 解释器优先级：PS_PYTHON（CI/自定义）→ python3。
+PY=${PS_PYTHON:-python3}
+if ! command -v "$PY" >/dev/null 2>&1; then
+    echo "[psc] 找不到 Python 解释器（ tried: $PY ）。" >&2
+    exit 2
+fi
+
+# 让仓库内 tools 进 PYTHONPATH，直接以模块方式调内核。
+PYTHONPATH="$ROOT/tools${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m ps "$@"
