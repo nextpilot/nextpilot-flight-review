@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""CI / 提交检查入口：就绪 runtime 底座，扫描本目录的检查器并逐个执行。
+"""CI / 提交检查入口：就绪 runtime 底座，发现本目录的检查器并逐个执行。
 
-检查器在模块级声明 `STAGES`；`STAGES` 可以是阶段元组，也可以是
-`{"commit": "write", "push": "check", "ci": "check"}` 这样的阶段到动作映射。
-调度器按当前阶段选择检查器，并用 `--stage` / `--action` 把阶段和动作传下去；
-`--only` 可只跑指定检查器（workflow 按 job 并行时用）；`--` 之后的参数原样透传给
-那一个检查器，单跑不注入门禁的阶段/选面，与直调检查器脚本等价。
-新增检查器只需在本目录放一个 .py，不再维护中心清单。
+检查器是继承 ``runtime.checker.Checker`` 的类，类体声明 `stages`；`stages` 可以是
+阶段元组，也可以是 `{"commit": "write", "push": "check", "ci": "check"}` 这样的
+阶段到动作映射。调度器按当前阶段选择检查器，并用 `--stage` / `--action` 把阶段和
+动作传下去；`--only` 可只跑指定检查器（workflow 按 job 并行时用）；`--` 之后的参数
+原样透传给那一个检查器，单跑不注入门禁的阶段/选面，与直调检查器脚本等价。
+新增检查器只需在本目录放一个继承 `Checker` 的 .py，注册在 import 时完成。
 
 两种调用同一份实现：脚本方式 ``python tools/ci/preflightcheck.py``、包方式
 ``python -m ci``。git hook 与 CI 都经 ``tools/psc/psc check`` 进来，不直调本文件。

@@ -48,7 +48,6 @@ class CommandInfo:
     summary  一行说明，进 ``psc --help``
     hidden   True 时不进 ``psc --help``（内部接口，如 prepare）
     phase    实现阶段：1 = 已可用；3/4 = 后续期
-    file     定义它的文件（门禁与报错用）
     """
 
     cls: type[Command]

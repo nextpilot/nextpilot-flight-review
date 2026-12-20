@@ -1,8 +1,8 @@
 """工具链与环境解析 —— psc / ci / build 共用的唯一真源。
 
 只做「解析与取值」，import 时不改环境：需要环境就绪的调用方显式调 ``apply()``
-或惰性 ``ensure()``。原先写在 ``tools/ci/ci_gate.py`` 顶格的 bootstrap()
-（import 即改 PATH 与 PS_*）已删除——它让 build 域为了躲副作用只好自建一份 jobs()。
+或惰性 ``ensure()``；import 即改 PATH 与 PS_* 的副作用不能回流，否则 build 域为躲副作用
+只好自建一份 jobs()。
 """
 
 from __future__ import annotations

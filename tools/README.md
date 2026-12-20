@@ -18,17 +18,17 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ### psc 统一命令入口（`tools/psc/`）
 
-git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。一级命令由各域贡献——命令文件住在它所属的域里（`setup/commands/`、`ci/commands/`、`build/commands/`、`codegen/commands/`、`pack/commands/`），psc 扫 `tools/*/commands/*.py` 发现并分发，自己不持有任何命令；新增一级命令只在该域放一个自描述文件（`NAME` / `SUMMARY` + `build_parser` / `run`），psc 与 help 都不用改，漏声明 / 重名 / 缺契约由 `ci/check-psc-registry.py` 拦。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
+git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。一级命令由各域自己写——命令就是一个继承 `runtime.command.Command` 的类，住在它干活的脚本里（`setup/commands.py` 的六个动词、`ci/preflightcheck.py` 的 `Check`、`build/__main__.py` 的 `Build`、`codegen/commands.py` 的 `Gen`、`pack/commands.py` 的 `Pack`）。类定义即注册：模板类的 `__init_subclass__` 在 import 时把子类收进 `Command.registry`，psc 把 `tools` 下的脚本 import 一遍按这张表发现并分发，自己不持有任何命令，也不扫描源码。新增一级命令只在该域写一个类（`name` / `summary` + `parser` / `run`），psc 与 help 都不用改；漏声明 / 重名 / 缺契约由 `ci/check-psc-registry.py` 拦。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
 
-入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调在各自域的 `commands/`，`tools/psc/` 只管解析、分发与 help。
+入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调在各自域的脚本里，`tools/psc/` 只管发现、解析、分发与 help。
 
-顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、未知命令报错走 argparse；子 parser 只接 `-h` 与 REMAINDER，透传参数从原始 argv 切片保序。命令自己的参数由该命令模块的 `build_parser(prog)` 定义——`psc <cmd> -h` 与 `psc help <cmd>` 都拿它 `format_help()` 渲染，参数说明只有这一份（setup 的六个动词借 `setup.py` 里 `Cli.subparser(verb)`，check 借 `preflightcheck.build_parser`，build 借 `build.__main__.build_parser`）；注册表只静态读 `NAME` / `SUMMARY` / `PHASE` / `HIDDEN` 供 `psc --help` 列表，不存任何参数文本。
+顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、未知命令报错走 argparse；子 parser 只接 `-h` 与 REMAINDER，透传参数从原始 argv 切片保序。命令自己的参数由该命令模块的 `build_parser(prog)` 定义——`psc <cmd> -h` 与 `psc help <cmd>` 都拿它 `format_help()` 渲染，参数说明只有这一份（setup 的六个动词借 `setup.py` 里 `Cli.subparser(verb)`，check 借 `preflightcheck.build_parser`，build 借 `build.__main__.build_parser`）；注册表读类对象的 `name` / `summary` / `hidden` / `phase` 供 `psc --help` 列表，不存任何参数文本。
 
 输出统一走 `tools/runtime/log.py`（`tools/psc/output.py` 只再做一层名字导出；stdlib logging，不落盘、只到 stdout/stderr）：命令失败时门面醒目打印「命令名 + 退出码 + 环境 + 失败详情提示」，异常兜底也打印问题，不静默。`detect_env()` 识别 `github-ci`/`gitee-ci`/`ci`/`dev`（GitHub 优先于通用 CI），INFO/成功→stdout，警告/错误→stderr。颜色仅交互终端启用；CI 或非 TTY 自动无色——GitHub 日志里 ANSI 码是乱码，必须关；`NO_COLOR` 强制关、`FORCE_COLOR` 强制开可覆盖。
 
 ### setup.py 及其薄壳
 
-编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。psc 侧的六个一级命令（`install` / `uninstall` / `doctor` / `repair` / `update` / `prepare`）自描述在 `setup/commands/`，都转调本域 `setup.py` 的 `Cli.main`，不重复实现。给用户看的只有五条：
+编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。psc 侧的六个一级命令（`install` / `uninstall` / `doctor` / `repair` / `update` / `prepare`）是 `setup/commands.py` 里的 `Command` 子类，都转调本域 `setup.py` 的 `Cli.main`，不重复实现。给用户看的只有五条：
 
 - `install [组件…]`：装；不给组件就是全量（装完顺带写 env、挂 hooks/入口、自检），`--dry-run` 只列将做什么
 - `uninstall [组件|all]`：卸受管目录，`--dry-run` 只列将做什么，`--force` 跳过确认
@@ -52,7 +52,7 @@ git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor 
 
 ### tools/ci/preflightcheck.py
 
-预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现，`tools/ci` 里没有 shell。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、门禁公共面 `ci_gate.py` 与打包辅助 `check-product-bins.py`。
+预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现，`tools/ci` 里没有 shell。`preflightcheck.py` 不维护清单：启动时 import 一遍 `tools/ci/check-*.py`，从 `Checker.registry` 读出全部检查器；没继承 `Checker` 的脚本（如打包辅助 `check-product-bins.py`）自然不进门禁调度，也没有排除名单要维护。
 
 三种调用同一份实现：`tools/psc/psc check`（git hook 与 CI 都走这条，解释器探测只在 psc 壳一处）、`python tools/ci/preflightcheck.py`、`python -m ci`。都不再拼脚本路径起子进程。
 
@@ -67,14 +67,16 @@ tools/psc/psc check --only check-3rdparty-vendoring --stage ci -- --check --lib 
 
 `--` 必须配恰好一个 `--only`：同一串参数塞给多个检查器没有明确语义，直接报错。
 
-检查器只自描述 `STAGES`：
+检查器只自描述类属性 `stages`：
 
 ```python
-STAGES = ("push", "ci")                                      # 只在这些阶段被选中
-STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
+class DocLinks(Checker):
+    name = "doc-links"                                           # 短名，与文件名一致
+    stages = ("push", "ci")                                      # 只在这些阶段被选中
+    stages = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 ```
 
-`STAGES` 是 dict 时，value 是 `check` 或 `write`；调度器按当前阶段把 `--stage` / `--action` 传给检查器。不写 `--scope` 时按 stage 填默认：develop=`worktree`、commit=`staged`、push/ci=`<base>...HEAD`；显式给 `--scope` 即覆盖默认。
+`stages` 是 dict 时，value 是 `check` 或 `write`；调度器按当前阶段把 `--stage` / `--action` 传给检查器。不写 `--scope` 时按 stage 填默认：develop=`worktree`、commit=`staged`、push/ci=`<base>...HEAD`；显式给 `--scope` 即覆盖默认。
 
 `python tools/ci/preflightcheck.py --list` 会打印各阶段实际执行的检查器；动作不是默认 `check` 的会标出来：
 
@@ -94,8 +96,9 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 ### 门禁
 
 - `.github/scripts/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
-- `ci/ci_gate.py`：门禁公共面：提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2；工具链与环境取值再导出 `runtime`，`git` / `context` 入口惰性就绪
-- `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `ci_gate.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`；`run(argv)` 是唯一实现，`tools/psc/psc check`、脚本方式与 `python -m ci` 共用；`--only` 单跑时不注入阶段与选面，`--` 之后的参数原样透传
+- `runtime/scope.py`：门禁选面公共面：`--root / --scope / --work / --stage / --action / --include / --ignore / --env` 的参数定义（`add_common_args`）、把 `--scope` 解析成选择面的 `Context` 与 `context()`、按选择面取文件的 `select()`、`git` / `matches`
+- `runtime/result.py`：检查结论三态 `Result` 与 `passed` / `failed` / `skipped` 构造器，退出码由它折算
+- `ci/preflightcheck.py`：import `tools/ci/check-*.py` 读 `Checker.registry`，按检查器 `stages` 选择并传 `--stage` / `--action` / `--scope`；`execute(argv)` 是唯一实现，`tools/psc/psc check`、脚本方式与 `python -m ci` 共用；`--only` 单跑时不注入阶段与选面，`--` 之后的参数原样透传
 - `psc/psc`：git hook 与 CI 的启动壳，从 cwd 向上定位仓库根并找解释器（`PS_PYTHON` → `python3`），然后 `python -m psc`
 - `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
@@ -104,7 +107,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <库名>|all`（默认 all），`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
 - `ci/check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `ci/check-workflow-drift.py`：校验 workflow 手写构建参数与单一真源逐字一致——`build/configs.py` 的 `SAN_FLAGS` / `SAN_LINK_FLAGS` 对照 `build-and-test.yml` 的 `test-sanitizers` 腿，防"本地能过、CI 红"；静态读 AST + 正则，weekly `sanitizers.yml` 全量腿不在对齐范围；契约表 `CONTRACTS` 新增一行即可扩到别的参数
-- `ci/check-psc-registry.py`：psc 一级命令注册守卫——命令归各域 `commands/`，拦命令回流 `tools/psc/commands/`、元数据漏声明、文件名与 `NAME` 不一致、命令名重复；静态读 AST，不 import 命令模块
+- `ci/check-psc-registry.py`：psc 一级命令注册守卫——读 `Command.registry` 的真类对象，拦命令回流 `tools/psc/commands/`、类缺 `name` / `summary`、`phase` / `hidden` 类型不对、命令名重复、缺 `run` 或 `parser`、类体又写回 `USAGE` / `DETAIL` / `FLAGS` 这类手写 help；判据是和模板类逐方法比对，混入与多层继承天然成立
 - `ci/check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `.github/scripts/toolchain-ver.cjs actionlint` 读，本地用 `setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
 - `prettier`：markdown/json 格式化；版本同样只在 `toolchain.json` 的 `toolchains.prettier`，CI 用 `toolchain-ver.cjs prettier` 读，本地 `setup.py install prettier` 装进 `toolchain/prettier` 并挂 `bin/prettier`——`check-format.py` 命中它就不再走 `npx --yes`（省掉每次 npm 解析与冷启动下包）
@@ -115,7 +118,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 
 - `configs.py`：构建配置矩阵（release / debug / workbench / clang / asan）唯一真源；asan flag 与 CI `build-and-test.yml` 的 sanitizer 腿逐字对齐
 - `engine.py`：configure → build → ctest 执行器，从原 `ci/check-build.py` 迁入（它是执行器不是守卫）
-- `__main__.py`：`python3 -m build` 入口；`commands/build.py` 是它作为 psc 一级命令的自描述，转调同一份实现
+- `__main__.py`：`python3 -m build` 入口，并在这里定义 psc 一级命令 `Build`，转调同一份实现
 - 全量构建走 `psc build` 与 CI 的 `build-and-test.yml`，门禁阶段不再重复跑构建
 
 ### 代码生成（`tools/codegen/`）
@@ -123,7 +126,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `mavlink-gen.sh`：从 MAVLink 定义生成代码；产物已提交，构建不调用
 - `mavlink-metadata.py` / `nmea-metadata.py` / `ubx-metadata.py`：从协议库或头文件生成 `*_database.json`
 - `gen-seed-flights.py`：生成脚本自动化用的 seed CSV；构建与 CI 不调用
-- `commands/gen.py`：`psc gen` 的自描述；统一入口待这些脚本协议一致后接入
+- `commands.py`：`psc gen` 的命令类 `Gen`；统一入口待这些脚本协议一致后接入
 
 ### 打包
 
@@ -133,7 +136,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `pack-appimage.sh`：Linux AppImage
 - `pack-macos.sh`：macOS 包
 - `pack-windows.ps1`：Windows 包
-- `commands/pack.py`：`psc pack` 的自描述；统一入口待接入
+- `commands.py`：`psc pack` 的命令类 `Pack`；统一入口待接入
 
 打包脚本由 `.github/workflows/pack-release.yml` 与 `pack-dryrun.yml` 调用。
 
