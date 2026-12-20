@@ -5,7 +5,7 @@
 - 全局开关在前、命令开关在后；``psc help <cmd>`` 与 ``psc <cmd> -h`` 一致；
 - 从 cwd 向上定位仓库，仓库外明确报错，不猜默认版本。
 
-实现在 commands/ 下；Phase 1 全部转调既有入口，见 handlers.py。
+实现在 commands/ 下；每个一级命令一个门面模块，注册表只持实现引用。
 """
 
 from __future__ import annotations

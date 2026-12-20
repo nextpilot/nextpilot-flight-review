@@ -25,7 +25,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, bootstrap, context, run, select
+from check_runtime import add_common_args, bootstrap, context, python, run, select
 
 CATEGORY = "format"
 DESCRIPTION = "统一格式化/校验入口：C/C++、Markdown、Python 三类"
@@ -58,13 +58,6 @@ def pinned_prettier_version() -> str:
 
 
 PRETTIER_VERSION = pinned_prettier_version()
-
-
-def python_tool() -> str | None:
-    value = os.environ.get("PS_PYTHON")
-    if value and Path(value).is_file():
-        return value
-    return shutil.which("python3") or shutil.which("python") or shutil.which("py")
 
 
 def managed(path: str) -> str | None:
@@ -132,16 +125,16 @@ def find_ruff() -> list[str]:
     found = ruff_tool()
     if found:
         return [found]
-    python = python_tool()
-    if python:
+    interpreter = python()
+    if interpreter:
         probe = run(
-            [python, "-m", "ruff", "--version"],
+            [interpreter, "-m", "ruff", "--version"],
             capture_output=True,
             text=True,
             check=False,
         )
         if probe.returncode == 0:
-            return [python, "-m", "ruff"]
+            return [interpreter, "-m", "ruff"]
     return []
 
 
@@ -262,7 +255,7 @@ def main() -> int:
     write = args.action == "write"
     os.chdir(ROOT)
 
-    PYTHON = python_tool()
+    PYTHON = python()
     PRETTIER = find_dist()
     RUFF = find_ruff()
     CF = clang_tool("clang-format", "PS_CLANG_FORMAT") or ""

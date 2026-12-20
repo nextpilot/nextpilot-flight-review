@@ -24,7 +24,7 @@ git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor 
 
 顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、`psc <cmd> -h`、未知命令报错走 argparse；但子 parser 不重复定义下游 flag（setup.py 等是参数真源），透传参数从原始 argv 切片保序，`psc <cmd> -h` 与 `psc help <cmd>` 正文一致（help 从注册表一处生成）。
 
-输出统一走 `tools/psc/output.py`（stdlib logging，不落盘、只到 stdout/stderr）：命令失败时门面醒目打印「命令名 + 退出码 + 环境 + 失败详情提示」，异常兜底也打印问题，不静默。`detect_env()` 识别 `github-ci`/`gitee-ci`/`ci`/`dev`（GitHub 优先于通用 CI），INFO/成功→stdout，警告/错误→stderr。颜色仅交互终端启用；CI 或非 TTY 自动无色——GitHub 日志里 ANSI 码是乱码，必须关；`NO_COLOR` 强制关、`FORCE_COLOR` 强制开可覆盖。
+输出统一走 `tools/runtime/log.py`（`tools/psc/output.py` 只再做一层名字导出；stdlib logging，不落盘、只到 stdout/stderr）：命令失败时门面醒目打印「命令名 + 退出码 + 环境 + 失败详情提示」，异常兜底也打印问题，不静默。`detect_env()` 识别 `github-ci`/`gitee-ci`/`ci`/`dev`（GitHub 优先于通用 CI），INFO/成功→stdout，警告/错误→stderr。颜色仅交互终端启用；CI 或非 TTY 自动无色——GitHub 日志里 ANSI 码是乱码，必须关；`NO_COLOR` 强制关、`FORCE_COLOR` 强制开可覆盖。
 
 ### setup.py 及其薄壳
 
@@ -76,13 +76,14 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 
 - `setup/setup.py`：开发环境守卫内核单文件；`Platform` / `WindowsPlatform` / `LinuxPlatform` 是 Windows 与 Linux 差异的唯一一处（扫安装根、找 VS、受管入口用软链还是复制、Qt 用哪个 ABI）；`Director` 只排 Step 表，`ShellShims` 管仓库薄壳，`Entrypoints` 管 env / profile / WT / VSCode
 - `requirements.txt`：Python 依赖与格式化 / 检查工具版本唯一源，装进 `$PS_DEPS_ROOT/toolchain/python/venv`
+- `runtime/`：psc / ci / build 三个域共用的平级底座，域之间不互相 import。`env.py` 解析平台、deps 根、python、Qt、git、jobs，`apply()` 显式写 `PS_*`（import 不改环境），`ensure()` 供入口惰性就绪；`proc.py` 跑子进程（日志落盘、超时 124、缺命令 127、失败只看尾部）；`log.py` 分级日志与颜色决策、`detect_env`
 
 ### 门禁
 
 - `.github/scripts/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
-- `ci/check_runtime.py`：检查器公共运行时：导入即 bootstrap `PS_*` 环境；提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2
+- `ci/check_runtime.py`：检查器公共运行时：提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2；工具链与环境取值再导出 `runtime`，`git` / `context` 入口惰性就绪
 - `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
-- `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `check_runtime.bootstrap()` 判定
+- `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `runtime/env` 判定
 - `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
 - `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 的 diff 读改动行（非 diff 选面无语义，直接说明跳过），白名单 `bulk-reformat-allowlist.txt`

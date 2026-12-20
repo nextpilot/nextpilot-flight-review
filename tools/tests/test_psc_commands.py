@@ -107,12 +107,6 @@ class HandlerWiringTest(unittest.TestCase):
         src = inspect.getsource(install)
         self.assertIn("bootstrap=True", src)
 
-    def test_legacy_handle_still_importable(self):
-        # 兼容垫片：旧入口经 commands.handle 转调仍可用。
-        from psc.commands import handle
-
-        self.assertTrue(callable(handle))
-
 
 if __name__ == "__main__":
     unittest.main()

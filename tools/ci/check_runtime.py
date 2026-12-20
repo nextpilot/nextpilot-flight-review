@@ -1,17 +1,76 @@
 #!/usr/bin/env python3
-"""检查器公共运行时：导入即准备 PS_* 环境，并提供路径、基准、过滤、环境覆盖与 git 入口。"""
+"""检查器公共运行时：门禁语义（阶段、选择面、文件筛选）与 runtime 底座的再导出。
+
+工具链解析、PS_* 环境推导与子进程执行在 ``tools/runtime``（平级底座）；本模块只保留
+门禁自己的语义。import 不再改环境：需要就绪的入口（``git`` / ``context``）惰性调用
+``runtime.env.ensure()``。
+"""
 
 from __future__ import annotations
 
 import fnmatch
 import os
 import shlex
-import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# tools/ 进 sys.path：本目录脚本（sys.path[0]=tools/ci）与包方式都能 import runtime。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.env import (  # noqa: E402
+    apply,
+    deps_root,
+    ensure,
+    find_file,
+    find_tool,
+    git_dir,
+    is_windows,
+    jobs,
+    platform,
+    python,
+    qt_dir,
+    tmpdir,
+)
+from runtime.proc import run  # noqa: E402
+
+# 兼容旧名：``from check_runtime import bootstrap`` 仍是「显式写环境」，只是不再自动执行。
+bootstrap = apply
+
+# 环境与执行的取值由 runtime 提供，这里再导出给本目录检查器（import 面保持不变）。
+__all__ = [
+    "SELECTORS",
+    "STAGES",
+    "Context",
+    "Scope",
+    "add_common_args",
+    "apply",
+    "bootstrap",
+    "context",
+    "default_scope",
+    "deps_root",
+    "diff_tokens",
+    "ensure",
+    "find_file",
+    "find_tool",
+    "git",
+    "git_dir",
+    "is_windows",
+    "jobs",
+    "matches",
+    "normalize_stage",
+    "parse_scope",
+    "platform",
+    "python",
+    "qt_dir",
+    "run",
+    "scope_base",
+    "select",
+    "tmpdir",
+]
 
 STAGES = ("develop", "commit", "push", "ci")
 
@@ -62,126 +121,6 @@ def normalize_stage(stage: str | None) -> str:
     if stage not in STAGES:
         raise SystemExit(f"未知 stage：{stage}（develop / commit / push / ci）")
     return stage
-
-
-def platform() -> str:
-    if os.name == "nt" or sys.platform.startswith("win"):
-        return "windows"
-    if sys.platform == "darwin":
-        return "darwin"
-    if sys.platform.startswith("linux"):
-        return "linux"
-    return "other"
-
-
-def is_windows() -> bool:
-    return platform() == "windows"
-
-
-def deps_root() -> Path:
-    value = os.environ.get("PS_DEPS_ROOT")
-    if value:
-        return Path(value).expanduser()
-    if is_windows():
-        return Path(os.environ.get("USERPROFILE") or Path.home()) / ".ps-deps"
-    return Path(os.environ.get("HOME") or "/tmp") / ".ps-deps"
-
-
-def _is_executable(path: Path) -> bool:
-    if not path.is_file():
-        return False
-    if path.suffix.lower() in {".exe", ".cmd", ".bat"}:
-        return True
-    return os.access(path, os.X_OK)
-
-
-def find_file(*candidates: str | Path | None) -> str | None:
-    for candidate in candidates:
-        if not candidate:
-            continue
-        path = Path(candidate).expanduser()
-        if _is_executable(path):
-            return str(path)
-    return None
-
-
-def find_tool(name: str, *candidates: str | Path | None) -> str | None:
-    found = shutil.which(name)
-    if found:
-        return found
-    return find_file(*candidates)
-
-
-def python() -> str | None:
-    root = deps_root()
-    if is_windows():
-        managed = find_file(
-            root / "toolchain/python/venv/Scripts/python.exe",
-            root / "toolchain/python/venv/bin/python",
-        )
-    else:
-        managed = find_file(
-            root / "toolchain/python/venv/bin/python",
-            root / "toolchain/python/venv/Scripts/python.exe",
-        )
-    if managed:
-        return managed
-    return find_tool("python3") or find_tool("python") or find_tool("py")
-
-
-def jobs() -> int:
-    value = os.environ.get("NUMBER_OF_PROCESSORS")
-    if value and value.isdigit():
-        return int(value)
-    return os.cpu_count() or 4
-
-
-def tmpdir() -> Path:
-    return Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
-
-
-def qt_dir() -> Path:
-    value = os.environ.get("PS_QT_DIR")
-    if value:
-        return Path(value)
-    return deps_root() / "toolchain/qt/6.8.3/gcc_64"
-
-
-def git_dir() -> Path | None:
-    if shutil.which("git"):
-        return None
-    candidates = (
-        Path("C:/Program Files/Git/cmd"),
-        Path("C:/Program Files/Git/bin"),
-        Path.home() / "scoop/apps/git/current/cmd",
-    )
-    for path in candidates:
-        if (path / ("git.exe" if is_windows() else "git")).is_file():
-            return path
-    return None
-
-
-def bootstrap() -> dict[str, str]:
-    git_path = git_dir()
-    if git_path is not None:
-        current = os.environ.get("PATH", "")
-        os.environ["PATH"] = str(git_path) + os.pathsep + current
-    values = {
-        "PS_PLATFORM": platform(),
-        "PS_DEPS_ROOT": str(deps_root()),
-        "PS_DEPS_BIN": str(deps_root() / "bin"),
-        "PS_QT_DIR": str(qt_dir()),
-        "PS_PYTHON": python() or "",
-        "PS_JOBS": str(jobs()),
-        "PS_TMPDIR": str(tmpdir()),
-    }
-    for key, value in values.items():
-        if value:
-            os.environ.setdefault(key, value)
-    return values
-
-
-bootstrap()
 
 
 @dataclass(frozen=True)
@@ -374,6 +313,7 @@ def _resolve_selected(root: Path, scope: Scope) -> tuple[str, ...]:
 
 
 def context(args) -> Context:
+    ensure()
     root = args.root.expanduser().resolve()
     work = args.work.expanduser().resolve() if args.work else root / "build" / "check"
     stage = normalize_stage(getattr(args, "stage", None))
@@ -421,68 +361,10 @@ def _match_any(value: str, patterns: tuple[str, ...]) -> bool:
 
 
 def git(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
+    ensure()
     return subprocess.run(
         ["git", "-c", "core.quotePath=false", *args], cwd=root, capture_output=True, text=text, check=False
     )
-
-
-def run(
-    cmd: list[str],
-    *,
-    root: Path | None = None,
-    log: Path | None = None,
-    timeout: int | None = None,
-    env: dict[str, str] | None = None,
-    capture_output: bool = False,
-    text: bool = True,
-    check: bool = False,
-    **kwargs,
-) -> subprocess.CompletedProcess:
-    cwd = root or Path.cwd()
-    if log is not None:
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("wb") as handle:
-            try:
-                return subprocess.run(
-                    cmd,
-                    cwd=cwd,
-                    env=env,
-                    stdout=handle,
-                    stderr=subprocess.STDOUT,
-                    timeout=timeout,
-                    check=check,
-                    **kwargs,
-                )
-            except FileNotFoundError:
-                handle.write(f"缺少命令：{cmd[0]}\n".encode())
-                return subprocess.CompletedProcess(cmd, 127)
-            except subprocess.TimeoutExpired:
-                handle.write(f"超时：{timeout}s\n".encode())
-                return subprocess.CompletedProcess(cmd, 124)
-
-    try:
-        result = subprocess.run(
-            cmd,
-            cwd=cwd,
-            env=env,
-            capture_output=capture_output,
-            text=text,
-            timeout=timeout,
-            check=check,
-            **kwargs,
-        )
-    except FileNotFoundError:
-        print(f"缺少命令：{cmd[0]}", file=sys.stderr)
-        return subprocess.CompletedProcess(cmd, 127)
-    except subprocess.TimeoutExpired:
-        print(f"超时：{timeout}s", file=sys.stderr)
-        return subprocess.CompletedProcess(cmd, 124)
-    if result.returncode and not capture_output:
-        output = (result.stdout or "") + (result.stderr or "")
-        lines = output.strip().splitlines()
-        if lines:
-            print("\n".join(lines[-30:]))
-    return result
 
 
 def _names(root: Path, args: list[str], patterns: tuple[str, ...]) -> list[str]:

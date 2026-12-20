@@ -20,9 +20,6 @@ from . import (
     update,
 )
 
-# 兼容垫片：旧代码经 handle(action, argv, root) 转调的入口仍可用。
-from .handlers import handle
-
 __all__ = [
     "build",
     "check",
@@ -34,5 +31,4 @@ __all__ = [
     "repair",
     "uninstall",
     "update",
-    "handle",
 ]

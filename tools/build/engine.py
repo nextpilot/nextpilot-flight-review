@@ -1,8 +1,7 @@
 """构建执行器 —— configure → build → ctest 的具体执行。
 
-从 tools/ci/check-build.py 迁入：它本就是构建执行器而非守卫，独立到 build 域后
-按配置跑单构建或全量矩阵。不依赖 tools/ci/check_runtime（那带 bootstrap 副作用），
-这里只用 stdlib subprocess 自带轻量执行。
+按配置跑单构建或全量矩阵。工具链与环境取值走 ``tools/runtime``（平级底座），
+不再自建一份 jobs()：那正是 import 带副作用的 check_runtime 逼出来的重复。
 
 语言说明：纯 Python + stdlib，无 C++ 对位概念、无三方底座，故无需豁免注释。
 """
@@ -12,16 +11,25 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-from .configs import BuildConfig
+# tools/ 进 sys.path：本目录脚本与 ``python -m build`` 都要能 import runtime。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.env import jobs as cpu_jobs  # noqa: E402
+
+from .configs import BuildConfig  # noqa: E402
 
 # 构建目录命名沿用原 check-build.py：build/<config>，独立且不和 CI 的 build/ 冲突。
 BUILD_ROOT = "build"
 
 
 def jobs() -> str:
-    return os.environ.get("PS_JOBS") or str(os.cpu_count() or 4)
+    """并发度：PS_JOBS 覆盖，否则 CPU 数（与 preflight / CI 同一取值口径）。"""
+    return os.environ.get("PS_JOBS") or str(cpu_jobs())
 
 
 def build_dir(root: Path, config: BuildConfig) -> Path:
