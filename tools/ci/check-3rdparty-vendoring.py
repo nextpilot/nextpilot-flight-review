@@ -13,7 +13,6 @@ import argparse
 import hashlib
 import os
 import re
-import subprocess
 import sys
 import tarfile
 import urllib.request
@@ -21,15 +20,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+)
+from runtime.env import REPO  # noqa: E402
+from runtime.git import git  # noqa: E402
 
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO.root
 LIBS_ALL = ["ads", "doctest", "lexilla", "lua", "saribbon", "scintilla"]
 MANIFEST_NAME = "vendor.sha256"
 DOC_NAME = "VENDOR.md"
@@ -93,16 +96,6 @@ def bad(message: str) -> None:
     FAIL += 1
 
 
-def git(*args: str, text: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["git", *args],
-        cwd=ROOT,
-        capture_output=True,
-        text=text,
-        check=False,
-    )
-
-
 def sha_stream(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -112,14 +105,14 @@ def sha_file(path: Path) -> str:
 
 
 def sha_git(path: str) -> str | None:
-    result = git("cat-file", "blob", f":{path}", text=False)
+    result = git(ROOT, "cat-file", "blob", f":{path}", text=False)
     if result.returncode:
         return None
     return sha_stream(result.stdout)
 
 
 def lib_files(lib: Lib) -> list[str]:
-    result = git("ls-files", "--", lib.vendor)
+    result = git(ROOT, "ls-files", "--", lib.vendor)
     prefix = lib.vendor.rstrip("/") + "/"
     return [line[len(prefix) :] for line in result.stdout.splitlines() if line.startswith(prefix)]
 
@@ -218,7 +211,7 @@ def run_check(lib: Lib) -> int:
     for path in sorted(declared_set - tree):
         bad(f"清单多出文件（源码已删？）：{lib.vendor}/{path}")
 
-    ignored = git("ls-files", "--others", "--", lib.vendor).stdout.splitlines()
+    ignored = git(ROOT, "ls-files", "--others", "--", lib.vendor).stdout.splitlines()
     ignored = [line[len(lib.vendor) + 1 :] for line in ignored if line.startswith(lib.vendor.rstrip("/") + "/")]
     if ignored:
         print(f"   [note] {lib.name} 未入库（不在清单内，可能是 .gitignore 命中）：", end="")
@@ -294,7 +287,7 @@ def run_gen(lib: Lib) -> int:
                 bad(f"读不了入库内容：{lib.vendor}/{rel}")
                 continue
             theirs = sha_file(source)
-            if git("diff", "--quiet", "--", f"{lib.vendor}/{rel}").returncode:
+            if git(ROOT, "diff", "--quiet", "--", f"{lib.vendor}/{rel}").returncode:
                 dirty += 1
             if ours == theirs:
                 up.append(f"upstream {ours} {rel}")
@@ -329,7 +322,7 @@ def run_gen(lib: Lib) -> int:
     return 0
 
 
-class Vendoring(Checker):
+class Vendoring(CheckerBase):
     """vendored 库目录内容与基线一致，差异登记在 VENDOR.md。
 
     只在 ci 阶段跑：一次全量校验要十几秒（逐文件 sha256 + 与基线比对），
@@ -347,7 +340,7 @@ class Vendoring(Checker):
         parser.add_argument("--gen", action="store_true")
         parser.add_argument("--lib", choices=(*LIBS_ALL, "all"), default="all", help="库名，默认 all")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         global ROOT, FAIL
         ROOT = ctx.root
         FAIL = 0
@@ -365,8 +358,8 @@ class Vendoring(Checker):
 
         print()
         if FAIL:
-            return failed(f"{FAIL} 项与基线不一致")
-        return passed(f"{len(targets)} 个库" + (" 清单已重算" if mode == "gen" else ""))
+            return make_failed(f"{FAIL} 项与基线不一致")
+        return make_passed(f"{len(targets)} 个库" + (" 清单已重算" if mode == "gen" else ""))
 
 
 if __name__ == "__main__":

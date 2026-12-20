@@ -176,6 +176,6 @@ PR 的 `head.sha` 可能是旧缓存，判断"分支是否已更新"以 `pulls/<
 
 ### 推送前的前置条件
 
-- `pre-push` 门禁依赖 `prettier` 等本地工具，PATH 上缺了会直接 FAIL；按 `tools/setup/setup.py install` 装好后把它的 bin 目录加进 PATH 再推。
+- `pre-push` 门禁依赖 `prettier` 等本地工具，PATH 上缺了会直接 FAIL；按 `tools/setup/psc install` 装好后把它的 bin 目录加进 PATH 再推。
 - 大 diff 推送可能报 `HTTP 503 / send-pack: unexpected disconnect`，先 `git config http.postBuffer 524288000` 再重试。
 - 推送前先 `git fetch` 再 rebase 到 `origin/main`，不用 merge 提交。

@@ -5,21 +5,33 @@
 import 一遍就能读到 ``Command.registry``，不需要扫描源码，也不要求命令类长成某个形态。
 
 约定（守卫 ``tools/ci/check-psc-registry.py`` 拦）：
-- 类属性 ``name`` 必填且全局唯一，``summary`` 必填，``hidden`` / ``phase`` 可选；
+- 类属性 ``name`` 必填且全局唯一，``summary`` 必填，``hidden`` 可选；
 - ``parser(prog)`` 给 psc 渲染 ``-h``：默认走 ``configure``，特殊命令可整体 override
   （如借下游已有 parser 的命令）；
 - ``run(argv, repo_root)`` 必填，签名为原始参数列表 —— psc 不替命令解析参数，
   参数真源在命令自己手里，透传保序不打散。
 
-单动词命令直接在自己的脚本里继承；多动词脚本（如 setup.py）在旁边的入口模块里
-定义多个子类。没有"每个命令一个中间文件"这回事。
+单动词命令直接在自己的脚本里继承；一个域要出多个命令时，可以共用一个域内基类
+（如门禁检查器的 ``CheckerBase``）。没有"每个命令一个中间文件"这回事。
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import ClassVar
+
+
+def _owner(cls: type) -> tuple[str, str]:
+    """类的身份 = 定义它的文件 + 类名。
+
+    同一个文件可能以 ``ci.check_doc_links`` 与 ``check_doc_links`` 两个模块名被加载
+    （包方式 / 按路径方式），模块名不能当身份，否则同一份实现会被判成重名。
+    """
+    module = sys.modules.get(cls.__module__)
+    path = getattr(module, "__file__", "") or cls.__module__
+    return (str(Path(path).resolve()) if path else "", cls.__qualname__)
 
 
 class Command:
@@ -36,22 +48,25 @@ class Command:
     summary: str = ""
     #: True 时不进 `psc --help`（内部接口）
     hidden: bool = False
-    #: 实现阶段：1 = 已可用；3/4 = 后续期
-    phase: int = 1
+
+    @classmethod
+    def get_command_name(cls) -> str:
+        """进 ``Command.registry`` 的名字，默认就是 ``name``。
+
+        域给命令统一加前缀时覆写本方法（检查器 → ``check-<name>``），类体只声明自己的短名。
+        """
+        return cls.name if isinstance(cls.name, str) else ""
 
     def __init_subclass__(cls, **kwargs: object) -> None:
-        """子类定义即注册：只有自己声明了 ``name`` 的类才算一级命令。"""
+        """子类定义即注册：只有自己声明了名字的类才算一级命令。"""
         super().__init_subclass__(**kwargs)
-        name = cls.__dict__.get("name", "")
+        name = cls.get_command_name()
         if not isinstance(name, str) or not name:
             return
         registered = Command.registry.get(name)
-        same = registered is not None and (registered.__module__, registered.__qualname__) == (
-            cls.__module__,
-            cls.__qualname__,
-        )
+        same = registered is not None and _owner(registered) == _owner(cls)
         if registered is None or same:
-            # 同一个类被重新 import（重载）时覆盖，不算重名。
+            # 同一个类被重新 import（同一文件换了模块名加载）时覆盖，不算重名。
             Command.registry[name] = cls
         else:
             Command.conflicts.append((name, registered, cls))

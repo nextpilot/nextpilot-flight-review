@@ -22,28 +22,35 @@ import fnmatch
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed, skipped  # noqa: E402
-from runtime.scope import Context, select  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime import proc  # noqa: E402
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    make_skipped,
+    select,
+)
+from runtime.env import REPO  # noqa: E402
+from runtime.git import git  # noqa: E402
 
 try:
     import tomllib
-except ModuleNotFoundError:  # pragma: no cover
-    print("[skip] 环境不满足: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
-    raise SystemExit(2) from None
+except ModuleNotFoundError:  # pragma: no cover - 最低解释器 Python 3.10
+    # import 期不许退出：门面发现命令时会 import 本文件，一退就把整条 psc 带走。
+    # 环境不满足在这里只落成 None，check() 里自报跳过（exit 2），由门禁记成 skip。
+    tomllib = None  # type: ignore[assignment]
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO.root
 CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"
 
 
@@ -661,14 +668,8 @@ def list_files(root: Path) -> list[Path]:
     names: list[str] = []
     for extra in ((), ("-o", "--exclude-standard")):
         try:
-            raw = subprocess.run(
-                ["git", "ls-files", *extra, "-z", "--", guard().source_root],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                check=True,
-            ).stdout
-        except (OSError, subprocess.CalledProcessError):
+            raw = git(root, "ls-files", *extra, "-z", "--", str(guard().source_root), check=True).stdout
+        except (OSError, proc.CalledProcessError):
             return []
         names.extend(name for name in raw.split("\0") if name)
     return [root / name for name in dict.fromkeys(names)]
@@ -774,7 +775,7 @@ def resolve(
     return None, "ambiguous"
 
 
-class ArchitectureVisibility(Checker):
+class ArchitectureVisibility(CheckerBase):
     """目录可见性与业务注册面守卫：契约声明 vs 实际目录树。
 
     只在 ci 阶段跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
@@ -793,8 +794,10 @@ class ArchitectureVisibility(Checker):
         parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
         parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         root = ctx.root
+        if tomllib is None:
+            return make_skipped("读契约 TOML 需要 Python 3.11+（标准库 tomllib），本解释器跳过")
         # 全仓选面才做债务统计与缓存；其余选面只查选中的源文件。
         # CI 阶段默认全量（本地跑 ci 也要有和 CI 同口径的覆盖面），手填选面则按手填。
         whole = ctx.scope.kind in {"all", "tracked"} or (not ctx.scope.forced and getattr(args, "stage", "") == "ci")
@@ -810,12 +813,18 @@ class ArchitectureVisibility(Checker):
             if cached.get("fingerprint") == digest:
                 print("=== 目录可见性：缓存命中，跳过全量扫描（--no-cache 强制重扫） ===")
                 print(cached.get("summary", ""))
-                return passed("缓存命中") if cached.get("ok") else failed("缓存记录未通过")
+                return make_passed("缓存命中") if cached.get("ok") else make_failed("缓存记录未通过")
 
         if args.explain:
-            return passed("已打印规则判定") if explain(args.explain, contract, root) == 0 else failed("解释模式报错")
+            return (
+                make_passed("已打印规则判定")
+                if explain(args.explain, contract, root) == 0
+                else make_failed("解释模式报错")
+            )
         if args.unused:
-            return passed("已列出未命中条目") if unused_report(contract, root) == 0 else failed("未命中报告报错")
+            return (
+                make_passed("已列出未命中条目") if unused_report(contract, root) == 0 else make_failed("未命中报告报错")
+            )
 
         only: set[Path] | None = None
         if not whole:
@@ -828,7 +837,7 @@ class ArchitectureVisibility(Checker):
                 patterns = tuple(f"*{suffix}" for suffix in guard().source_suffixes)
                 only = {(root / item).resolve() for item in select(ctx, *patterns)}
                 if not only:
-                    return skipped("目录可见性：选面里没有源文件")
+                    return make_skipped("目录可见性：选面里没有源文件")
 
         index, sources = build_index(root)
 
@@ -889,7 +898,7 @@ class ArchitectureVisibility(Checker):
         if digest:
             cache_write(cache_path, digest, ok, summary)
         print("=== 目录可见性通过 ===" if ok else "=== 目录可见性未通过 ===")
-        return passed("目录可见性通过") if ok else failed(f"{len(fails)} 处可见性/注册面违规")
+        return make_passed("目录可见性通过") if ok else make_failed(f"{len(fails)} 处可见性/注册面违规")
 
 
 if __name__ == "__main__":

@@ -62,7 +62,9 @@ if [ -z "$PYTHON" ]; then
     fi
     for candidate in \
         "$DEPS_ROOT/toolchain/python/venv/bin/python" \
-        "$DEPS_ROOT/toolchain/python/venv/Scripts/python.exe"; do
+        "$DEPS_ROOT/toolchain/python/venv/Scripts/python.exe" \
+        "$DEPS_ROOT/toolchain/python/pbs/python/bin/python3" \
+        "$DEPS_ROOT/toolchain/python/pbs/python/python.exe"; do
         if [ -f "$candidate" ]; then
             PYTHON="$candidate"
             break
@@ -101,7 +103,13 @@ if command -v py >/dev/null 2>&1; then
     exec py -3 -m psc "$@"
 fi
 
+# 一台裸机（没有 PS_PYTHON / 受管 venv / 受管 pbs / 系统 python）：交给自举壳，
+# 它下受管 Python 到 ~/.ps-deps 再 exec 回 -m psc。自举壳由 python 组件生成。
+if [ -x "$ROOT/tools/psc/bootstrap.sh" ]; then
+    exec "$ROOT/tools/psc/bootstrap.sh" "$@"
+fi
+
 # 127 = 解释器不可用（与门禁自身失败区分）：hook 据此决定放行还是阻断。
-echo "[psc] 找不到 Python 解释器（tried: PS_PYTHON / 受管 venv / python3 / python / py -3）。" >&2
-echo "[psc] 安装见 docs/develop/building.md。" >&2
+echo "[psc] 找不到 Python 解释器（tried: PS_PYTHON / 受管 venv / 受管 pbs / python3 / python）。" >&2
+echo "[psc] 自举壳缺失（tools/psc/bootstrap.sh），安装见 docs/develop/building.md。" >&2
 exit 127

@@ -8,7 +8,7 @@ Run: python3 tools/codegen/nmea-metadata.py
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # 仓库根：<repo>/tools/codegen/<脚本>
 DATABASE = ROOT / "src/extensions/builtin/gnss/nmea_database.json"
 
 UNIT_BY_NAME = (

@@ -31,15 +31,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+)
+from runtime.env import REPO  # noqa: E402
 
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO.root
 
 
 @dataclass(frozen=True)
@@ -118,7 +121,7 @@ def verify(root: Path = ROOT) -> Result:
     workflows_dir = root / ".github" / "workflows"
 
     if not source_file.is_file():
-        return failed(f"真源文件缺失：{source_file}")
+        return make_failed(f"真源文件缺失：{source_file}")
     constants = source_constants(source_file)
 
     problems: list[str] = []
@@ -157,16 +160,16 @@ def verify(root: Path = ROOT) -> Result:
             )
 
     if problems:
-        return failed(
+        return make_failed(
             f"workflow 真源契约有 {len(problems)} 处漂移（已比对 {checked} 项）",
             tuple(f"  - {item}" for item in problems),
         )
-    return passed(
+    return make_passed(
         f"workflow 真源契约健康：{checked} 项与 configs.py 逐字一致（weekly sanitizers.yml 为全量腿，不在对齐范围）"
     )
 
 
-class WorkflowDrift(Checker):
+class WorkflowDrift(CheckerBase):
     """workflow 手写镜面与 configs.py 真源逐字比对。"""
 
     name = "workflow-drift"
@@ -174,7 +177,7 @@ class WorkflowDrift(Checker):
     description = "校验 workflow 手写构建参数与 configs.py 单一真源逐字一致"
     stages = ("push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         # 全仓静态校验，不用选面；--root 显式给了就按它算。
         root = args.root.expanduser().resolve()
         result = verify(root)

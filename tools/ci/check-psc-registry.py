@@ -5,7 +5,7 @@
 本守卫查 ``Command.registry`` 这套运行时真对象（类在 import 时自注册），拦住这几类退步：
 
 - 命令回流 ``tools/psc/commands/``（psc 不持有任何一级命令）；
-- 类缺 ``name`` / ``summary``，或 ``phase`` / ``hidden`` 类型不对；
+- 类缺 ``name`` / ``summary``，或 ``hidden`` 类型不对；
 - 命令名重复（重复会让注册表覆盖，用户敲到哪份实现取决于 import 顺序）；
 - 类没实现 ``run(argv, repo_root)``，或既没 override ``parser`` 也没 ``configure``
   （``-h`` 的正文就是空壳）；
@@ -21,21 +21,23 @@ import argparse
 import sys
 from pathlib import Path
 
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+)
 from runtime.command import Command  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context  # noqa: E402
 
 # 已废弃的手写 help 字段：参数说明只认命令自己的 parser。
 RETIRED = ("USAGE", "DETAIL", "FLAGS")
 FORBIDDEN_DIR = Path("tools") / "psc" / "commands"
 
 
-class PscRegistry(Checker):
+class PscRegistry(CheckerBase):
     """一级命令类的自描述与契约完整性。"""
 
     name = "psc-registry"
@@ -43,7 +45,7 @@ class PscRegistry(Checker):
     description = "psc 一级命令注册守卫：Command 子类自描述齐全、名字唯一、psc 不持有命令"
     stages = ("commit", "push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         root = ctx.root
         problems: list[str] = []
 
@@ -54,16 +56,14 @@ class PscRegistry(Checker):
         # 守卫用与 psc 门面同一条发现路径：import 一遍，模板类自注册。
         from psc.registry import COMMANDS, PROBLEMS
 
-        for problem in PROBLEMS:
-            problems.append(f"{problem.path.name}：加载失败 {problem.error}")
+        for load_problem in PROBLEMS:
+            problems.append(f"{load_problem.path.name}：加载失败 {load_problem.error}")
 
         for cls in Command.registry.values():
             rel = _rel(root, cls)
             summary = str(getattr(cls, "summary", "") or "").strip()
             if not summary:
                 problems.append(f"{rel}：{cls.__qualname__} 缺少 summary")
-            if "phase" in cls.__dict__ and not isinstance(cls.__dict__["phase"], int):
-                problems.append(f"{rel}：{cls.__qualname__} 的 phase 应为 int")
             if "hidden" in cls.__dict__ and not isinstance(cls.__dict__["hidden"], bool):
                 problems.append(f"{rel}：{cls.__qualname__} 的 hidden 应为 bool")
             for field in RETIRED:
@@ -80,9 +80,9 @@ class PscRegistry(Checker):
         if problems:
             for problem in problems:
                 print(f"[FAIL] {problem}")
-            return failed(f"{len(problems)} 处注册问题")
+            return make_failed(f"{len(problems)} 处注册问题")
         domains = sorted({_rel(root, cls).split("/")[1] for cls in Command.registry.values()})
-        return passed(f"{len(COMMANDS)} 个命令，来自 {', '.join(domains)}")
+        return make_passed(f"{len(COMMANDS)} 个命令，来自 {', '.join(domains)}")
 
 
 def _rel(root: Path, cls: type) -> str:

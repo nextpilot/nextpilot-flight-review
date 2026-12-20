@@ -22,10 +22,14 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
-import subprocess
 import sys
 from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from runtime import proc  # noqa: E402
+from runtime.env import find_command  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MAP = ROOT / "packaging" / "linux" / "deb-deps.tsv"
@@ -38,11 +42,11 @@ GLIBC_RE = re.compile(r"GLIBC_(\d+)\.(\d+)")
 def run(cmd: list[str], *, required: bool = False) -> str:
     """跑一个只读查询命令。required 用于解析 ELF 的关键步骤：
     解析失败必须当场报错，不能返回空串——空串会安静地少推导一条依赖。"""
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    if required and proc.returncode != 0:
-        print(f"[deb-deps] 命令失败：{' '.join(cmd)}\n{proc.stderr.strip()}", file=sys.stderr)
+    result = proc.run(cmd, capture_output=True, text=True, check=False)
+    if required and result.returncode != 0:
+        print(f"[deb-deps] 命令失败：{' '.join(cmd)}\n{result.stderr.strip()}", file=sys.stderr)
         raise SystemExit(2)
-    return proc.stdout
+    return result.stdout
 
 
 def elf_files(stage: Path) -> list[Path]:
@@ -96,7 +100,7 @@ def load_map() -> dict[str, str]:
 
 def resolve_host(soname: str) -> str | None:
     """本机反查：ldconfig 找真实文件 → dpkg -S 找属主包。"""
-    if not (shutil.which("ldconfig") and shutil.which("dpkg")):
+    if not (find_command("ldconfig") and find_command("dpkg")):
         return None
     for line in run(["ldconfig", "-p"]).splitlines():
         fields = line.split()
@@ -132,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.stage.is_dir():
         print(f"[deb-deps] 找不到 stage：{args.stage}", file=sys.stderr)
         return 2
-    if not shutil.which("readelf"):
+    if not find_command("readelf"):
         print("[deb-deps] 缺 readelf（binutils）", file=sys.stderr)
         return 2
 

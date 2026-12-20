@@ -27,15 +27,19 @@ import urllib.parse
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    select,
+)
+from runtime.env import REPO  # noqa: E402
 
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context, select  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO.root
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 # vendored 上游文档是被裁剪过的第三方代码，其断链属上游问题（markdownlint 同样排除该目录）
 EXCLUDE_PREFIXES = ("src/3rdparty/",)
@@ -95,7 +99,7 @@ def scan_file(path: Path, root: Path | None = None) -> list[str]:
     return problems
 
 
-class DocLinks(Checker):
+class DocLinks(CheckerBase):
     """仓库内 markdown 的相对链接必须落到真实文件。"""
 
     name = "doc-links"
@@ -103,7 +107,7 @@ class DocLinks(Checker):
     description = "校验仓库内 markdown 相对链接都能落到真实文件"
     stages = ("push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         # 未显式给 --scope 时按全仓算（保持原有覆盖面），显式给选面时按选面收窄。
         files = [ctx.root / rel for rel in select(ctx, "*.md", fallback_all=True) if not excluded(rel)]
         # scope 会把本次删除的 md 也列进来（工作树里已不存在）；它们没有链接可查，
@@ -116,8 +120,8 @@ class DocLinks(Checker):
             print(f"[doc-links] {len(bad)} 处断链：", file=sys.stderr)
             for b in bad:
                 print(f"  {b}", file=sys.stderr)
-            return failed(f"{len(bad)} 处断链")
-        return passed(f"{len(files)} 个 markdown，相对链接全部可解析")
+            return make_failed(f"{len(bad)} 处断链")
+        return make_passed(f"{len(files)} 个 markdown，相对链接全部可解析")
 
 
 if __name__ == "__main__":

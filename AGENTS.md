@@ -9,7 +9,7 @@
 
 - **方案没有讨论清楚前，禁止写代码**——存在歧义、未裁定的分叉、半成品讨论时，继续讨论或补齐事实，不得以"先做起来看看"为名动手。
 - **正式写代码前，先复述工作内容**——收到修改类指令后，先用执行者自己的话复述对指令的理解（改什么、怎么改、含糊点），等用户对复述明确同意后才可动手；理解有误则纠正后再次确认。见 `.claude/skills/ai-develop-workflow/references/change-confirmation.md`。
-- **编译前，记得加载开发环境**——开发环境通过`tools\setup\setup.py install`安装，为了避免找不到工具链，编译前请加载环境变量，其中 Linux 加载`~/.ps-deps/env.sh`，Windows 加载`~/.ps-deps/env.sh`。
+- **编译前，记得加载开发环境**——开发环境通过`psc install`安装，为了避免找不到工具链，编译前请加载环境变量，其中 Linux 加载`~/.ps-deps/env.sh`，Windows 加载`~/.ps-deps/env.sh`。
 - **严格执行src/minimal/agents.md中铁律**——`src/minimal`是vscode的工作台壳，必须严格按照vscode 契约 1:1 进行搬迁，除了第三方底座、语言差异等客观原因，未经过宿主同意不接受任何偏离。
 
 ## 1. 工程归属
@@ -22,7 +22,7 @@
 - 测试：根 `tests/`（`ctest`，fixture 在 `tests/fixture/`）
 - Rust 内核：`src/plotscope/dataengine/common/model/kernel`（cargo 编 `ps-abi`，构建入口在顶层 CMake）
 - 第三方锁版本库：`src/3rdparty`（lua / saribbon / ads / nanoarrow / mavlink）
-- 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `python3 tools/setup/setup.py install` 生成）
+- 受管环境根：`~/.ps-deps`（仓库外；工具链 / bin / caches，由 `psc install` 生成）
 
 两种编译模式下 `src/minimal` 都必编；`PS_WORKBENCH_ONLY` 只控制plotscope 树里的业务包（`workbench/contrib` 与 `toolbox`） 是否参与构建，不是用来保护工作台不编译。
 
@@ -85,7 +85,7 @@ Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口�
 
 - **阶段即模式**：`--stage develop` 本地手动，`commit` 对应 pre-commit，`push` 对应 pre-push，`ci` 对应 CI；不再有独立档位。
 - **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；不写 `--scope` 时按 stage 自动填默认（develop=`worktree`，commit=`staged`，push/ci=`<base>...HEAD`）。`--scope` 是选择面，只有 `staged` / `unstaged` / `untracked` / `tracked` / `worktree` / `all` / 路径或通配 / `<base>...HEAD` 这几写法；以 `-` 开头的值不收。显式给 `--scope` 即覆盖阶段默认，门禁阶段也认收窄，汇总里标「手填」。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。
-- **启用 hook**：`python3 tools/setup/setup.py install` 在仓库存在 `.githooks` 时自动注册；`python3 tools/setup/setup.py repair` 只重新接线（env / 薄壳 / hooks / 入口），状态用 `check` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
+- **启用 hook**：`psc install` 在仓库存在 `.githooks` 时自动注册；`psc repair` 只重新接线（env / 自举壳 / hooks / 入口），状态用 `psc doctor` 看。没有 `.githooks`（独立环境安装）时自动跳过。`cmake` configure 会自动注册 hook，并跑一次 `psc prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置；CI 环境自动跳过。`pre-commit` 只修格式，`pre-push` 阻断未过门禁的推送。
 - 改动符合架构设计记录的目录、依赖与层级边界；新增 include 不跨越依赖矩阵；UI 遵守主题硬约束。
 - 新模块/扩展有对应测试；改 UI 做 GUI 冒烟。
 - **三条硬禁令**：不整文件重排；不放宽门禁换绿（不改断言、删测试、加 `#ifdef` 绕守卫、调 `.clang-tidy` 白名单）；不用 `--no-verify`、不 force-push `main`。

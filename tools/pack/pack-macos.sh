@@ -24,9 +24,11 @@ die() { log "错误：$*" >&2; exit 1; }
 [ "$(uname -s)" = "Darwin" ] || die "本脚本只能在 macOS 上运行（当前 $(uname -s)）"
 
 # 旧 product 装配层已删除，当前唯一产物是 plotscope-minimal；
-# 与 Linux/AppImage 共用同一个探测入口，完整产品重建后只改产品探测脚本。
-. "$ROOT/tools/ci/product-bins.sh"
-detect_product_bins "$BUILD_DIR" || die "找不到 plotscope-minimal"
+# 与 Linux/AppImage 共用同一个探测入口（tools/pack/product-bins.py），完整产品重建后只改那一处。
+PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/pack/product-bins.py" detect --build-dir "$BUILD_DIR")" \
+  || die "找不到 plotscope-minimal"
+eval "$PRODUCT_ENV"
+log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
 
 if [ -z "$QT_DIR" ]; then
   _qt6_dir="$(grep -E '^Qt6_DIR:PATH=' "$BUILD_DIR/CMakeCache.txt" 2>/dev/null | cut -d= -f2-)"

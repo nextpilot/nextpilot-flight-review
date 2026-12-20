@@ -62,6 +62,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # 全仓统一 Python 3.12（与开发机受管解释器一致）。下面四条走 psc 门面，门面
+      # import 检查器时要有 3.11+（tomllib）才能把读 TOML 的守卫跑起来；不能像以前那样
+      # 指望 runner 自带的 3.10 ——那只会让守卫自报跳过，腿等于没跑。
+      # 低版本（3.10）回归由 build-and-test 的 psc smoke 单独承担。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: actionlint
         run: |
           set -euo pipefail
@@ -186,6 +194,11 @@ jobs:
         with:
           node-version: "22"
 
+      # 两条 psc 检查（相对链接 / 写法铁律）要 3.11+ 才能把 TOML 判据跑全。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Resolve base
         id: base
         run: |
@@ -276,6 +289,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 全仓统一 Python 3.12：开发机受管解释器就是 3.12，门禁不能跑在 3.10 上，
+      # 否则「本地绿 / CI 红」或反之都无从归因。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install ruff (pinned in requirements.txt)
         run: |
           set -euo pipefail
@@ -316,6 +335,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Install mypy (pinned in requirements.txt)
         run: |

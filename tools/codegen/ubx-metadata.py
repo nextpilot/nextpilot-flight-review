@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # 仓库根：<repo>/tools/codegen/<脚本>
 DATABASE = ROOT / "src/extensions/builtin/gnss/ubx_database.json"
 
 # pyubx2 variant names not present in UBX_MSGIDS

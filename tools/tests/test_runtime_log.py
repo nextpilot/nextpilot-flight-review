@@ -1,4 +1,4 @@
-"""psc 输出层的单测：颜色决策（CI 无色 / FORCE_COLOR 覆盖）+ 级别分流。
+"""runtime.log 的单测：颜色决策（CI 无色 / FORCE_COLOR 覆盖）+ 级别分流。
 
 纯 stdlib unittest。用 contextlib 重定向 + 环境变量补丁验证，不碰真实终端。
 """
@@ -16,55 +16,55 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-import psc.output as psc_output  # noqa: E402
-from psc.output import detect_env, get_logger, is_ci, use_color  # noqa: E402
+import runtime.log as runtime_log  # noqa: E402
+from runtime.log import detect_env, get_logger, is_ci, is_color_enabled  # noqa: E402
 
 
 class EnvDetectionTest(unittest.TestCase):
     def test_github_ci(self):
         with patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}, clear=True):
-            self.assertEqual(detect_env(), psc_output.ENV_GITHUB)
+            self.assertEqual(detect_env(), runtime_log.ENV_GITHUB)
             self.assertTrue(is_ci())
 
     def test_gitee_ci(self):
         with patch.dict("os.environ", {"GITEE_WORKFLOW_RUN_ID": "123"}, clear=True):
-            self.assertEqual(detect_env(), psc_output.ENV_GITEE)
+            self.assertEqual(detect_env(), runtime_log.ENV_GITEE)
             self.assertTrue(is_ci())
 
     def test_generic_ci(self):
         with patch.dict("os.environ", {"CI": "true"}, clear=True):
-            self.assertEqual(detect_env(), psc_output.ENV_GENERIC_CI)
+            self.assertEqual(detect_env(), runtime_log.ENV_GENERIC_CI)
             self.assertTrue(is_ci())
 
     def test_dev(self):
         with patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(detect_env(), psc_output.ENV_DEV)
+            self.assertEqual(detect_env(), runtime_log.ENV_DEV)
             self.assertFalse(is_ci())
 
     def test_github_wins_over_generic_ci(self):
         # 本仓库 GitHub 镜像跑 CI，GitHub 判定须优先于通用 CI。
         with patch.dict("os.environ", {"GITHUB_ACTIONS": "true", "CI": "true"}, clear=True):
-            self.assertEqual(detect_env(), psc_output.ENV_GITHUB)
+            self.assertEqual(detect_env(), runtime_log.ENV_GITHUB)
 
 
 class ColorDecisionTest(unittest.TestCase):
     def test_no_color_wins(self):
         with patch.dict("os.environ", {"NO_COLOR": "1", "FORCE_COLOR": "1"}, clear=True):
-            self.assertFalse(use_color())
+            self.assertFalse(is_color_enabled())
 
     def test_force_color_overrides_ci(self):
         with patch.dict("os.environ", {"FORCE_COLOR": "1", "CI": "true"}, clear=True):
-            self.assertTrue(use_color())
+            self.assertTrue(is_color_enabled())
 
     def test_ci_disables_color(self):
         for key in ("GITHUB_ACTIONS", "CI", "GITHUB_ENV", "GITEE_WORKFLOW_RUN_ID"):
             with self.subTest(key=key), patch.dict("os.environ", {key: "true"}, clear=True):
-                self.assertFalse(use_color())
+                self.assertFalse(is_color_enabled())
 
     def test_tty_required(self):
         # 非 CI、无覆盖时，非 TTY（stdout/stderr 被重定向）应为无色。
         with patch.dict("os.environ", {}, clear=True), patch("sys.stdout.isatty", return_value=False):
-            self.assertFalse(use_color())
+            self.assertFalse(is_color_enabled())
 
 
 class StreamRoutingTest(unittest.TestCase):

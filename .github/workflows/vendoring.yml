@@ -47,5 +47,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # 门面要 import 一遍检查器才能发现命令，其中读 TOML 的守卫需要 3.11+
+      # （标准库 tomllib）。全仓统一 3.12：runner 自带的 3.10 会让这类守卫只能自报跳过，
+      # 哈希比对这条腿等于没跑全。低版本（3.10）回归由 build-and-test 的 psc smoke 承担。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Verify ${{ matrix.lib }} baseline hash
         run: tools/psc/psc check --only check-3rdparty-vendoring --stage ci -- --check --lib ${{ matrix.lib }}

@@ -25,11 +25,30 @@ if (-not $root) {
     exit 2
 }
 
-# 解释器优先级：PS_PYTHON（CI/自定义）→ python。
-$py = if ($env:PS_PYTHON) { $env:PS_PYTHON } else { "python" }
-if (-not (Get-Command $py -ErrorAction SilentlyContinue)) {
-    Write-Host "[psc] 找不到 Python 解释器（tried: $py）。"
-    exit 2
+# 解释器优先级（与 POSIX 壳、受管环境布局一致）：
+#   PS_PYTHON → 受管 venv → 受管 pbs → python → py -3
+$depsRoot = if ($env:PS_DEPS_ROOT) { $env:PS_DEPS_ROOT } else { Join-Path $env:USERPROFILE ".ps-deps" }
+$candidates = @(
+    $env:PS_PYTHON,
+    (Join-Path $depsRoot "toolchain\python\venv\Scripts\python.exe"),
+    (Join-Path $depsRoot "toolchain\python\pbs\python\python.exe"),
+    "python",
+    "py"
+) | Where-Object { $_ }
+
+$py = $null
+foreach ($c in $candidates) {
+    if ((Test-Path -LiteralPath $c -PathType Leaf) -or (Get-Command $c -ErrorAction SilentlyContinue)) { $py = $c; break }
+}
+if (-not $py) {
+    # 裸机：交给自举壳下受管 Python 再 exec 回 -m psc（自举壳由 python 组件生成）。
+    $boot = Join-Path $root "tools\psc\bootstrap.ps1"
+    if (Test-Path -LiteralPath $boot -PathType Leaf) {
+        & $boot @args
+        exit $LASTEXITCODE
+    }
+    Write-Host "[psc] 找不到 Python 解释器，且自举壳缺失（tools\psc\bootstrap.ps1）。"
+    exit 127
 }
 
 # 让仓库内 tools 进 PYTHONPATH，直接以模块方式调内核。
@@ -37,5 +56,5 @@ $toolsDir = Join-Path $root "tools"
 if ($env:PYTHONPATH) { $env:PYTHONPATH = "$toolsDir;$env:PYTHONPATH" }
 else { $env:PYTHONPATH = $toolsDir }
 
-& $py -m psc @args
+if ($py -eq "py") { & py -3 -m psc @args } else { & $py -m psc @args }
 exit $LASTEXITCODE

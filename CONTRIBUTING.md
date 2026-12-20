@@ -5,8 +5,8 @@
 不要手装 Qt / Rust / Ninja 到系统里。用受管环境：
 
 ```bash
-tools/setup/ubunt.sh install      # Linux/macOS；Windows 用 tools\setup\windows.bat install
-tools/setup/ubunt.sh check        # 体检；缺件按提示补
+psc install      # 装齐并生成 ~/.ps-deps/env.*（两个平台同一条命令）
+psc doctor       # 体检；缺件按提示补
 ```
 
 装完新开终端（或 source `~/.ps-deps/env.sh`），再 `cmake --preset default`。

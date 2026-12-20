@@ -15,8 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "tools" / "ci"
 sys.path.insert(0, str(ROOT / "tools"))
 
-from runtime.checker import discover, for_stage, issues, orphans  # noqa: E402
-from runtime.result import result_from_exit  # noqa: E402
+from runtime.checker import discover, find_issues, find_orphans, for_stage, result_from_exit  # noqa: E402
 
 
 def metas_of(directory: Path):
@@ -44,13 +43,12 @@ class RegistryTest(unittest.TestCase):
         names = {m.file for m in metas_of(CI)}
         self.assertIn("check-doc-links.py", names)
         self.assertIn("check-ci-registry.py", names)
-        # 没有继承 Checker 的脚本不在表里，不需要维护排除名单。
-        self.assertNotIn("preflightcheck.py", names)
-        self.assertNotIn("check-product-bins.py", names)
+        # ci/ 里每个 check-*.py 都是检查器，没有"只在盘上、不在表里"的脚本。
+        self.assertEqual(names, {path.name for path in CI.glob("check-*.py")})
 
     def test_real_repo_metadata_healthy(self):
-        self.assertEqual(issues(metas_of(CI)), [])
-        self.assertEqual(orphans(CI), [])
+        self.assertEqual(find_issues(metas_of(CI)), [])
+        self.assertEqual(find_orphans(CI), [])
 
     def test_categories_present(self):
         metas = {m.name: m for m in metas_of(CI)}
@@ -72,7 +70,7 @@ class RegistryTest(unittest.TestCase):
         # import 不起来的检查器要在发现结果里报出来，而不是静默从表里消失。
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            (d / "check-broken.py").write_text("class Broken(Checker:\n", encoding="utf-8")
+            (d / "check-broken.py").write_text("class Broken(CheckerBase:\n", encoding="utf-8")
             found, problems = discover(d)
             self.assertEqual(found, [])
             self.assertEqual([p.path.name for p in problems], ["check-broken.py"])
@@ -81,17 +79,17 @@ class RegistryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-bad.py").write_text(
-                "from runtime.checker import Checker\n"
+                "from runtime.checker import CheckerBase\n"
                 "\n"
                 "\n"
-                "class Bad(Checker):\n"
+                "class Bad(CheckerBase):\n"
                 '    name = "bad"\n'
                 '    category = "bogus"\n'
                 '    stages = ("ci",)\n'
                 '    description = "x"\n',
                 encoding="utf-8",
             )
-            problems = issues(metas_of(d))
+            problems = find_issues(metas_of(d))
             self.assertTrue(any("category" in p for p in problems), problems)
 
     def test_orphans_catches_class_without_name(self):
@@ -99,35 +97,35 @@ class RegistryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-bare.py").write_text(
-                'from runtime.checker import Checker\n\n\nclass Bare(Checker):\n    stages = ("ci",)\n',
+                'from runtime.checker import CheckerBase\n\n\nclass Bare(CheckerBase):\n    stages = ("ci",)\n',
                 encoding="utf-8",
             )
             metas_of(d)
-            self.assertIn("check-bare.py", orphans(d))
+            self.assertIn("check-bare.py", find_orphans(d))
 
     def test_issues_catches_missing_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-sparse.py").write_text(
-                "from runtime.checker import Checker\n"
+                "from runtime.checker import CheckerBase\n"
                 "\n"
                 "\n"
-                "class Sparse(Checker):\n"
+                "class Sparse(CheckerBase):\n"
                 '    name = "sparse"\n'
                 '    stages = ("ci",)\n',
                 encoding="utf-8",
             )
-            problems = issues(metas_of(d))
+            problems = find_issues(metas_of(d))
             self.assertTrue(any("description" in p for p in problems), problems)
 
     def test_action_map(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-fmt.py").write_text(
-                "from runtime.checker import Checker\n"
+                "from runtime.checker import CheckerBase\n"
                 "\n"
                 "\n"
-                "class Fmt(Checker):\n"
+                "class Fmt(CheckerBase):\n"
                 '    name = "fmt"\n'
                 '    category = "format"\n'
                 '    description = "x"\n'
@@ -135,9 +133,9 @@ class RegistryTest(unittest.TestCase):
                 encoding="utf-8",
             )
             meta = metas_of(d)[0]
-            self.assertEqual(meta.action_for("commit"), "write")
-            self.assertEqual(meta.action_for("push"), "check")
-            self.assertEqual(meta.action_for("ci"), "check")  # fallback
+            self.assertEqual(meta.get_action_for("commit"), "write")
+            self.assertEqual(meta.get_action_for("push"), "check")
+            self.assertEqual(meta.get_action_for("ci"), "check")  # fallback
 
 
 if __name__ == "__main__":

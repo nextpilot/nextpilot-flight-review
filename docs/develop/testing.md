@@ -3,8 +3,8 @@
 首次搭建环境：
 
 ```bash
-python3 tools/setup/setup.py check
-python3 tools/setup/setup.py install
+psc check
+psc install
 ```
 
 跑完新开终端即可；未跑脚本时手工设置 `PS_QT_DIR` 与 `LD_LIBRARY_PATH`。

@@ -27,13 +27,17 @@ import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed, skipped  # noqa: E402
-from runtime.scope import Context, select  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    make_skipped,
+    select,
+)
 
 # job 头：2 空格缩进的 `name:`（jobs: 的直接子键）
 JOB_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
@@ -123,7 +127,7 @@ def check_file(path: Path) -> list[str]:
     return problems
 
 
-class WorkflowOutputs(Checker):
+class WorkflowOutputs(CheckerBase):
     """workflow 里 `steps.<id>.outputs.<key>` 的引用必须有对应声明。"""
 
     name = "workflow-outputs"
@@ -134,7 +138,7 @@ class WorkflowOutputs(Checker):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("targets", nargs="*", default=(), help="workflow 文件或目录")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         targets_arg = args.targets or (".github/workflows",)
 
         targets: list[Path] = []
@@ -146,14 +150,14 @@ class WorkflowOutputs(Checker):
             if any(ch in a for ch in "*?["):
                 found = [item for item in ctx.root.glob(a)]
             if not found:
-                return failed(f"找不到路径：{a}")
+                return make_failed(f"找不到路径：{a}")
             for item in found:
                 if item.is_dir():
                     targets.extend(sorted(item.glob("*.yml")) + sorted(item.glob("*.yaml")))
                 elif item.is_file():
                     targets.append(item)
 
-        def rel_to_root(path: Path) -> str:
+        def get_rel_to_root(path: Path) -> str:
             try:
                 return path.resolve().relative_to(ctx.root.resolve()).as_posix()
             except ValueError:
@@ -162,10 +166,10 @@ class WorkflowOutputs(Checker):
         # 位置参数点了名就按点名的查；没点名才由选面决定范围（未显式给 --scope 时按全仓）。
         if not args.targets:
             candidates = set(select(ctx, "*.yml", "*.yaml", fallback_all=True))
-            targets = [t for t in targets if rel_to_root(t) in candidates]
+            targets = [t for t in targets if get_rel_to_root(t) in candidates]
 
         if not targets:
-            return skipped("没有可检查的 workflow 文件")
+            return make_skipped("没有可检查的 workflow 文件")
 
         all_problems: list[str] = []
         for t in targets:
@@ -179,9 +183,9 @@ class WorkflowOutputs(Checker):
                 '[outputs] 修法：要么给对应 step 补 `echo "key=value" >> "$GITHUB_OUTPUT"`，'
                 "要么改引用点的 step id / key。"
             )
-            return failed(f"{len(all_problems)} 处输出契约不成立")
+            return make_failed(f"{len(all_problems)} 处输出契约不成立")
 
-        return passed(f"{len(targets)} 个 workflow，steps.x.outputs.y 引用全部有对应声明")
+        return make_passed(f"{len(targets)} 个 workflow，steps.x.outputs.y 引用全部有对应声明")
 
 
 if __name__ == "__main__":

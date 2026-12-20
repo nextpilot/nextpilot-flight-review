@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """新检查器模板（复制为 tools/ci/check-<短名>.py 后删掉 .example）。
 
-检查器就是一个继承 runtime.checker.Checker 的类，**继承即注册**：类体声明元数据，
-实现 check(ctx, args) 返回 Result。门禁 import 一遍 tools/ci/check-*.py 就能从
-Checker.registry 读到全部检查器，不在别处登记，也没有清单文件要维护。
+检查器就是一个继承 runtime.checker.CheckerBase 的类，**继承即注册**：类体声明元数据，
+实现 check(ctx, args) 返回 Result。门禁 import 一遍 tools/ci/check-*.py，再从命令注册表里
+按 CheckerBase 子类挑出来，不在别处登记，也没有清单文件要维护。
 
 Step 1  类属性必填，check-ci-registry 守卫会校验：
         name         短名，与文件名一致（check-<短名>.py 里的 name = "<短名>"）
@@ -23,7 +23,7 @@ Step 4  结论用 runtime.result 的 passed / failed / skipped 表达，退出�
 
 Step 5  脚本独立执行靠 main()：`python tools/ci/check-<短名>.py`。
 
-不继承 Checker 的 check-*.py（如 check-product-bins.py）只是普通脚本，不进门禁调度，
+不继承 CheckerBase 的 check-*.py 只是普通脚本，不进门禁调度，
 也不需要排除名单。
 
 语言说明：模板是纯 Python，无 C++ 对位概念、无三方底座，无需豁免注释。
@@ -36,16 +36,15 @@ import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：模板类在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from runtime.checker import Checker  # noqa: E402
+from runtime.checker import CheckerBase  # noqa: E402
 from runtime.result import Result, failed, passed  # noqa: E402
 from runtime.scope import Context, select  # noqa: E402
 
 
-class Example(Checker):
+class Example(CheckerBase):
     """<一行说明>。"""
 
     # --- Step 1: 元数据（必填，与文件名一致） -------------------------------

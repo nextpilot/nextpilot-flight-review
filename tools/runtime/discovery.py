@@ -1,7 +1,7 @@
 """把 tools 下的脚本 import 一遍，让模板类的 ``__init_subclass__`` 完成注册。
 
 Python 的注册就是 import：类继承模板类的那一刻，模板类就把子类收进注册表。
-所以"发现"= 把候选文件 import 一遍，读 ``Command.registry`` / ``Checker.registry``。
+所以"发现"= 把候选文件 import 一遍，读 ``Command.registry`` / ``CheckerBase.registry``。
 
 为什么不用 ast 读源码：源码形态与运行形态是两套判断，混入、多层继承、装饰器、
 动态生成的类都读不出来，守卫和运行时还会各自漂移成两份口径。
@@ -38,13 +38,26 @@ def module_name(path: Path, root: Path) -> str:
     return ".".join(re.sub(r"[^0-9A-Za-z_]", "_", part) for part in parts)
 
 
+_LOADED: dict[Path, ModuleType] = {}
+
+
 def load(path: Path, root: Path) -> ModuleType:
-    """按文件 import 一个模块（同名同文件已加载过则复用）。"""
+    """按文件 import 一个模块（同一文件已加载过则复用，不论当初用的什么模块名）。
+
+    同一个脚本可能被两处以不同模块名加载（``ci.check_doc_links`` 与 ``check_doc_links``）：
+    各自 import 一遍会造出两个类对象，模板类的注册表就会来回覆盖、命令身份对不上。
+    身份按文件算，一个文件只执行一次。
+    """
+    path = path.resolve()
+    existing = _LOADED.get(path)
+    if existing is not None:
+        return existing
     name = module_name(path, root)
-    existing = sys.modules.get(name)
-    if existing is not None and getattr(existing, "__file__", None):
-        if Path(str(existing.__file__)).resolve() == path.resolve():
-            return existing
+    loaded = sys.modules.get(name)
+    if loaded is not None and getattr(loaded, "__file__", None):
+        if Path(str(loaded.__file__)).resolve() == path:
+            _LOADED[path] = loaded
+            return loaded
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"无法按文件加载 {path}")
@@ -55,6 +68,7 @@ def load(path: Path, root: Path) -> ModuleType:
     except BaseException:
         sys.modules.pop(name, None)
         raise
+    _LOADED[path] = module
     return module
 
 
@@ -73,6 +87,8 @@ def load_all(root: Path, pattern: str, skip: set[str]) -> list[LoadProblem]:
             load(path, root)
         except Exception as exc:  # 语法错 / 依赖缺：登记后继续，别让整张表消失
             problems.append(LoadProblem(path, f"{type(exc).__name__}: {exc}"))
+        except SystemExit as exc:  # 脚本在 import 期自退（raise SystemExit）：只登记它，不带走整条命令表
+            problems.append(LoadProblem(path, f"SystemExit({exc.code})：脚本在 import 期就退出了"))
     return problems
 
 

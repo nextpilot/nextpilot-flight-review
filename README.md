@@ -56,19 +56,19 @@
 
 ```bash
 # Linux
-python3 tools/setup/setup.py install
+tools/psc/psc install
 cmake --preset default && cmake --build --preset default -j
 ctest --test-dir build --output-on-failure
 ```
 
 ```powershell
 # Windows
-tools\setup\windows.bat install
+tools\psc\psc.cmd install
 cmake --preset default; cmake --build --preset default -j
 ctest --test-dir build --output-on-failure
 ```
 
-`install` 会把工具链装进 `~/.ps-deps` 并注册终端环境，新开终端即生效。细节见[编译与构建](docs/develop/building.md)。
+`install` 会把工具链装进 `~/.ps-deps` 并注册终端环境，新开终端即生效；之后直接用 PATH 上的 `psc`。裸机在这之前没有 Python 也行——入口壳会先下受管解释器。细节见[编译与构建](docs/develop/building.md)。
 
 ## 使用
 

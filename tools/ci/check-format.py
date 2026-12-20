@@ -8,7 +8,7 @@
     tools/ci/check-format.py --scope all                       校验全仓
     tools/ci/check-format.py --scope src/editor/*.cpp          校验指定文件或目录
     tools/ci/check-format.py --scope origin/main...HEAD        校验分支增量
-    --only md|py|cpp                                   只处理某一类
+    --kind md|py|cpp                                   只处理某一类（默认 all）
     --root <dir>                                       仓库根，默认当前目录
 
 --scope 是选择面：staged / unstaged / untracked / tracked / worktree / all /
@@ -21,20 +21,23 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.env import apply, python  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    select,
+)
+from runtime.env import REPO, apply_env, find_command, find_tool, get_deps_root, get_python  # noqa: E402
+from runtime.git import git  # noqa: E402
 from runtime.proc import run  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context, select  # noqa: E402
 
 ROOT = Path.cwd()
 
@@ -43,12 +46,12 @@ def pinned_prettier_version() -> str:
     """prettier 版本只有一个来源：`toolchain.json` 的 `toolchains.prettier.require`。
 
     CI 用 `.github/scripts/toolchain-ver.cjs prettier` 读同一份，本地由
-    `setup.py install prettier` 装同一版；`PRETTIER_VERSION` 环境变量只作临时覆盖。
+    `psc install prettier` 装同一版；`PRETTIER_VERSION` 环境变量只作临时覆盖。
     """
     override = os.environ.get("PRETTIER_VERSION", "").strip()
     if override:
         return override
-    manifest = Path(__file__).resolve().parents[2] / "toolchain.json"
+    manifest = REPO.toolchain_json
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
         expr = str(data["toolchains"]["prettier"]["require"]).strip()
@@ -60,54 +63,31 @@ def pinned_prettier_version() -> str:
 PRETTIER_VERSION = pinned_prettier_version()
 
 
-def managed(path: str) -> str | None:
-    root = Path(os.environ.get("PS_DEPS_ROOT") or Path.home() / ".ps-deps")
-    for candidate in (
-        root / "toolchain/python/venv" / path,
-        root / "toolchain/python/venv" / "Scripts" / path,
-        root / "toolchain/python/venv" / "bin" / path,
-    ):
-        if candidate.is_file():
-            return str(candidate)
-    return None
-
-
 def ruff_tool() -> str | None:
     value = os.environ.get("PS_RUFF")
     if value and Path(value).is_file():
         return value
-    return shutil.which("ruff") or managed("ruff.exe") or managed("ruff")
+    return find_command("ruff")
 
 
 def clang_tool(name: str, env: str) -> str | None:
     value = os.environ.get(env)
     if value and Path(value).is_file():
         return value
-    found = shutil.which(name)
-    if found:
-        return found
-    root = Path(os.environ.get("PS_DEPS_ROOT") or Path.home() / ".ps-deps")
-    # 受管 venv（pip 装的 clang-format / git-clang-format）与 ruff 同源兜底；
+    root = get_deps_root()
+    # 受管 venv（pip 装的 clang-format / git-clang-format）与 ruff 同源，由 which 命中；
     # 再退 LLVM 独立工具链与系统安装位。
-    return next(
-        (
-            str(candidate)
-            for candidate in (
-                managed(f"{name}.exe"),
-                managed(name),
-                root / "toolchain/llvm/bin" / f"{name}.exe",
-                root / "toolchain/llvm/bin" / name,
-                Path("C:/Program Files/LLVM/bin") / f"{name}.exe",
-                Path("C:/Program Files/LLVM/bin") / name,
-            )
-            if candidate
-        ),
-        None,
+    return find_tool(
+        name,
+        root / "toolchain/llvm/bin" / f"{name}.exe",
+        root / "toolchain/llvm/bin" / name,
+        Path("C:/Program Files/LLVM/bin") / f"{name}.exe",
+        Path("C:/Program Files/LLVM/bin") / name,
     )
 
 
 def find_dist() -> list[str]:
-    found = shutil.which("prettier")
+    found = find_command("prettier")
     if found:
         version = run([found, "--version"], capture_output=True, text=True, check=False).stdout.strip()
         if version != PRETTIER_VERSION:
@@ -116,7 +96,7 @@ def find_dist() -> list[str]:
                 file=sys.stderr,
             )
         return [found]
-    if shutil.which("npx"):
+    if find_command("npx"):
         return ["npx", "--yes", f"prettier@{PRETTIER_VERSION}"]
     return []
 
@@ -125,7 +105,7 @@ def find_ruff() -> list[str]:
     found = ruff_tool()
     if found:
         return [found]
-    interpreter = python()
+    interpreter = get_python()
     if interpreter:
         probe = run(
             [interpreter, "-m", "ruff", "--version"],
@@ -228,13 +208,13 @@ def cpp_write(ctx) -> int:
         return 0
     if ctx.scope.kind == "staged":
         gcf(["--binary", CF, "--staged", "--", *files])
-        return run(["git", "add", "--", *files], check=False).returncode
+        return git(ROOT, "add", "--", *files).returncode
     # 非暂存区选面：只改工作区文件，不替用户动索引。
     print(f"format: C/C++ 整文件重排 {len(files)} 个（scope={ctx.scope.raw}）")
     return run([CF, "-i", "--", *files], check=False).returncode
 
 
-class Format(Checker):
+class Format(CheckerBase):
     """统一格式化/校验入口：C/C++、Markdown、Python 三类。"""
 
     name = "format"
@@ -247,18 +227,18 @@ class Format(Checker):
     }
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("--only", choices=("all", "md", "py", "cpp"), default="all", help="只处理某一类")
+        parser.add_argument("--kind", choices=("all", "md", "py", "cpp"), default="all", help="只处理某一类")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         global ROOT, ONLY, PYTHON, PRETTIER, RUFF, CF, GCF
 
         ROOT = ctx.root
-        ONLY = args.only
+        ONLY = args.kind
         write = args.action == "write"
         os.chdir(ROOT)
-        apply()
+        apply_env()
 
-        PYTHON = python()
+        PYTHON = get_python()
         PRETTIER = find_dist()
         RUFF = find_ruff()
         CF = clang_tool("clang-format", "PS_CLANG_FORMAT") or ""
@@ -278,20 +258,20 @@ class Format(Checker):
                     soft=staged,
                 )
             elif write and ctx.scope.kind in {"all", "tracked"} and ONLY == "all":
-                # 仓库不做 bulk reformat：整树重排 C/C++ 必须点名 --only cpp。
-                print("format: 全仓 C/C++ 整树重排需显式 --only cpp，跳过")
+                # 仓库不做 bulk reformat：整树重排 C/C++ 必须点名 --kind cpp。
+                print("format: 全仓 C/C++ 整树重排需显式 --kind cpp，跳过")
             elif cpp_files:
                 rc = cpp_write(ctx) if write else cpp_check(ctx)
                 RC |= rc
                 if rc == 0 and staged and write:
-                    run(["git", "add", "--", *cpp_files], check=False)
+                    git(ROOT, "add", "--", *cpp_files)
 
         if want("md"):
             files = select(ctx, "*.md", exclude=THIRD_PARTY)
             if files:
                 if not PRETTIER:
                     RC |= missing(
-                        "prettier（受管安装：tools/setup/setup.py install prettier）",
+                        "prettier（受管安装：psc install prettier）",
                         "",
                         soft=staged,
                     )
@@ -299,7 +279,7 @@ class Format(Checker):
                     rc = md_write(files)
                     RC |= rc
                     if rc == 0 and staged:
-                        run(["git", "add", "--", *files], check=False)
+                        git(ROOT, "add", "--", *files)
                 else:
                     RC |= md_check(files)
 
@@ -307,18 +287,18 @@ class Format(Checker):
             files = select(ctx, "*.py", exclude=THIRD_PARTY)
             if files:
                 if not RUFF:
-                    RC |= missing("ruff", "tools/setup/setup.py install ruff", soft=staged)
+                    RC |= missing("ruff", "psc install ruff", soft=staged)
                 elif write:
                     rc = py_write(files)
                     RC |= rc
                     if rc == 0 and staged:
-                        run(["git", "add", "--", *files], check=False)
+                        git(ROOT, "add", "--", *files)
                 else:
                     RC |= py_check(files)
 
         if RC == 0 and not want("cpp") + want("md") + want("py"):
-            return passed("没有任何类别被选中")
-        return passed("格式全部通过") if RC == 0 else failed("格式校验未通过")
+            return make_passed("没有任何类别被选中")
+        return make_passed("格式全部通过") if RC == 0 else make_failed("格式校验未通过")
 
 
 if __name__ == "__main__":

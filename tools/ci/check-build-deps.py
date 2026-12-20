@@ -18,18 +18,21 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed, skipped  # noqa: E402
-from runtime.scope import Context  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime import proc  # noqa: E402
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    make_skipped,
+)
 
 CANDIDATES = ("build-preflight-Release", "build-preflight-Debug", "build-local", "build")
 DEP_RE = re.compile(r"^(?P<obj>.+?\.obj): #deps (?P<n>\d+)")
@@ -48,7 +51,7 @@ def pick_build_dir(root: Path, explicit: str) -> Path | None:
     return None
 
 
-class BuildDeps(Checker):
+class BuildDeps(CheckerBase):
     """构建目录的 Ninja 依赖记录必须非空。"""
 
     name = "build-deps"
@@ -59,26 +62,24 @@ class BuildDeps(Checker):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--build-dir", default="", help="要检查的构建目录，缺省自动探测")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         build = pick_build_dir(ctx.root, args.build_dir)
         if build is None:
-            return skipped("没有可检查的 Ninja 构建目录（先构建再跑本检查）")
+            return make_skipped("没有可检查的 Ninja 构建目录（先构建再跑本检查）")
 
-        try:
-            proc = subprocess.run(
-                ["ninja", "-C", str(build), "-t", "deps"],
-                capture_output=True,
-                text=True,
-                errors="replace",
-            )
-        except FileNotFoundError:
-            return skipped("找不到 ninja")
-        if proc.returncode != 0:
-            return skipped(f"ninja -t deps 失败：{proc.stderr.strip()[:200]}")
+        result = proc.run(
+            ["ninja", "-C", str(build), "-t", "deps"],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 127:
+            return make_skipped("找不到 ninja")
+        if result.returncode != 0:
+            return make_skipped(f"ninja -t deps 失败：{result.stderr.strip()[:200]}")
 
         empty: list[str] = []
         total = 0
-        for line in proc.stdout.splitlines():
+        for line in result.stdout.splitlines():
             matched = DEP_RE.match(line)
             if not matched:
                 continue
@@ -87,9 +88,9 @@ class BuildDeps(Checker):
                 empty.append(matched.group("obj"))
 
         if total == 0:
-            return skipped("构建目录里还没有依赖记录")
+            return make_skipped("构建目录里还没有依赖记录")
         if not empty:
-            return passed(f"依赖记录完整：{total} 个 obj 全部非空（{build.name}）")
+            return make_passed(f"依赖记录完整：{total} 个 obj 全部非空（{build.name}）")
 
         print(f"依赖记录为空：{len(empty)}/{total} 个 obj（{build.name}）")
         for name in empty[:20]:
@@ -101,7 +102,7 @@ class BuildDeps(Checker):
             "修法：确认 launcher 带的 CCACHE_MSVC_DEP_PREFIX 与 cl 实际输出一致，"
             "再删掉这些 obj 重新构建（旧缓存条目里没存依赖，必须重新生成）。"
         )
-        return failed(f"{len(empty)}/{total} 个 obj 依赖记录为空（{build.name}）")
+        return make_failed(f"{len(empty)}/{total} 个 obj 依赖记录为空（{build.name}）")
 
 
 if __name__ == "__main__":

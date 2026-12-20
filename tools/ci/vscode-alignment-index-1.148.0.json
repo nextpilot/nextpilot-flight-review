@@ -2,7 +2,7 @@
   "schema": 1,
   "baseline": {"commit": "661626d0e72f97806550790a98fb87116c9db825", "repo": "microsoft/vscode", "root": "src/vs", "tag": "1.148.0"},
   "counts": {"by_kind": {"class": 10534, "const": 14561, "enum": 1542, "function": 16869, "interface": 12839, "namespace": 437, "type": 4753}, "commands": 4911, "dirs": 2986, "files": 8227, "symbols": 57229},
-  "note": "生成物，禁止手工编辑：重生成命令见 tools/ci/check-vscode-alignment.py 文档串与 docs/develop/push-gate.md。内容仅名字与所在文件，不含 VSCode 源码行（microsoft/vscode 为 MIT）。",
+  "note": "生成物，禁止手工编辑：重生成命令见 tools/codegen/vscode-index.py 文档串与 docs/develop/push-gate.md。内容仅名字与所在文件，不含 VSCode 源码行（microsoft/vscode 为 MIT）。",
   "dirs": [
     "\"src/vs/workbench",
     "\"src/vs/workbench/services",

@@ -296,7 +296,7 @@ include 只有一个根：`src/minimal`（由 `ps_foundation` 的 INTERFACE 传�
 | 基准有、本仓缺   | 迁移未完成                                      | **WARN** 按目录聚合计数，不阻断                         |
 | 本仓新增顶层子树 | 基准无 `src/vs/<name>`                          | **FAIL**：不能靠新建顶层目录绕过比对                    |
 
-基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录，结构档靠它判「基准同层有没有」；`files` 是逐文件符号索引（每个 `.ts` 各自声明了哪些 `class/interface/enum/type/const/namespace/function` 与命令 id）。里面只有目录名、名字与名字所在文件，不含 VSCode 源码，CI 与本地都不需要 clone VSCode；整份由 `--gen` 从同一份副本一次重生成，禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
+基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录，结构档靠它判「基准同层有没有」；`files` 是逐文件符号索引（每个 `.ts` 各自声明了哪些 `class/interface/enum/type/const/namespace/function` 与命令 id）。里面只有目录名、名字与名字所在文件，不含 VSCode 源码，CI 与本地都不需要 clone VSCode；整份由 `psc gen vscode-index --tree <副本>` 从同一份副本一次重生成（脚本 `tools/codegen/vscode-index.py`），禁止手改单行。基准的 `test/` 与 `*.test.ts` 不参与——本仓测试在仓库根 `tests/`、按 ctest 组织，不镜像 VSCode 测试树，算进缺失只会让 WARN 虚高。
 
 名字侧的收录口径取宽不取窄：模块级 `class/interface/function/enum/namespace/type/const` 声明，export 与非 export 都收（VSCode 的 `class ConfigurationRegistry`、`class ColorRegistry` 这类实现类并不 export，只收 export 会把人家的原名误判成自造）；命令 id 收注册点（`registerCommand` / `registerAction` / 编辑器命令的 `id:`）、`command:` 菜单引用、`*_ID` 与 `*CommandId` 常量、对象字面量点分 id，以及 `Commands/Actions` 文件名里的点分字面量。
 

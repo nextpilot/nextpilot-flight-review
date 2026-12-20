@@ -16,9 +16,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import sys
+from typing import IO
 
 _RESET = "\033[0m"
 _COLORS = {
@@ -65,7 +67,7 @@ def is_ci() -> bool:
     return detect_env() != ENV_DEV
 
 
-def use_color() -> bool:
+def is_color_enabled() -> bool:
     """是否启用颜色：CI / 非 TTY 一律关，NO_COLOR / FORCE_COLOR 可覆盖。"""
     if os.environ.get("NO_COLOR"):
         return False
@@ -74,6 +76,35 @@ def use_color() -> bool:
     if is_ci():
         return False  # GitHub 日志里 ANSI 码以 ^[[31m 形式出现，必须关。
     return sys.stdout.isatty() and sys.stderr.isatty()
+
+
+def make_streams_write_safely() -> None:
+    """让标准流不因终端代码页而崩：重定向一律 UTF-8，真控制台只放宽 errors。
+
+    Windows 的 stdout 默认是 ANSI 代码页（cp1252 / cp936），而本仓库的输出带中文
+    和 ``✓`` / ``✗``：直接 ``write`` 就抛 UnicodeEncodeError，``psc --help`` 在
+    GitHub 的 windows-2022 上因此变成退出码 1（实测 run 50688792697；Linux 侧
+    locale 是 UTF-8，所以一直没暴露）。CI 日志与重定向文件按 UTF-8 收，故非 TTY
+    切 UTF-8；真控制台保留系统代码页、只把编不出的字符降级成 ``?``，不为了几个
+    符号把整屏中文搞成乱码。
+
+    这是输出层自己的事，别的模块不要各自兜底；import 本模块即生效（psc 门面、
+    单文件直跑、检查器都先经过这里才写第一行）。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            if stream.isatty():
+                reconfigure(errors="replace")
+            else:
+                reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+
+
+make_streams_write_safely()
 
 
 class _ColorFormatter(logging.Formatter):
@@ -86,7 +117,7 @@ class _ColorFormatter(logging.Formatter):
         kind = record.levelname
         mark = _MARKS.get(kind, "")
         head = f"{self._prefix} {mark} " if mark else f"{self._prefix} "
-        color = _COLORS.get(kind, "") if use_color() else ""
+        color = _COLORS.get(kind, "") if is_color_enabled() else ""
         return f"{color}{head}{message}{_RESET if color else ''}"
 
 
@@ -131,6 +162,52 @@ class Logger:
         """
         sys.stdout.write(message if message.endswith("\n") else message + "\n")
 
+    @contextlib.contextmanager
+    def redirect(self, stream: IO[str]):
+        """临时把本记录器整条输出改到 stream，退出时复原。
+
+        setup 的 prepare 要往 stdout 打 JSON，日志必须先让到 stderr；用上下文管理器
+        而不是在 main 里直接改全局，退出后其它命令的日志仍回 stdout。
+        """
+        handlers = [h for h in self._log.handlers if isinstance(h, logging.StreamHandler)]
+        saved = [handler.stream for handler in handlers]
+        for handler in handlers:
+            handler.stream = stream
+        try:
+            yield
+        finally:
+            for handler, original in zip(handlers, saved, strict=True):
+                handler.stream = original
+
 
 def get_logger(name: str = "cli", prefix: str = "psc") -> Logger:
     return Logger(name, prefix)
+
+
+#: setup 域的进程级记录器：与 ``psc`` 前缀分开，日志一眼看得出是工具链内核在说话。
+_SETUP = get_logger("setup", "ps-setup")
+
+
+def info(message: str) -> None:
+    _SETUP.info(message)
+
+
+def ok(message: str) -> None:
+    _SETUP.ok(message)
+
+
+def warn(message: str) -> None:
+    _SETUP.warn(message)
+
+
+def error(message: str) -> None:
+    _SETUP.error(message)
+
+
+def raw(message: str) -> None:
+    _SETUP.raw(message)
+
+
+def redirect(stream: IO[str]):
+    """把 setup 日志临时改到 stream（见 ``Logger.redirect``）。"""
+    return _SETUP.redirect(stream)

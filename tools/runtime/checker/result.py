@@ -61,15 +61,15 @@ class Result:
         return EXIT_SKIP if self.status == "skip" else 1
 
 
-def passed(message: str = "", details: tuple[str, ...] = ()) -> Result:
+def make_passed(message: str = "", details: tuple[str, ...] = ()) -> Result:
     return Result("pass", message, details)
 
 
-def failed(message: str = "", details: tuple[str, ...] = ()) -> Result:
+def make_failed(message: str = "", details: tuple[str, ...] = ()) -> Result:
     return Result("fail", message, details)
 
 
-def skipped(message: str = "", details: tuple[str, ...] = ()) -> Result:
+def make_skipped(message: str = "", details: tuple[str, ...] = ()) -> Result:
     return Result("skip", message, details)
 
 
@@ -83,7 +83,7 @@ def result_from_exit(rc: int, *, message: str = "", details: tuple[str, ...] = (
     其余                     → fail
     """
     if rc == EXIT_PASS:
-        return passed(message, details)
+        return make_passed(message, details)
     if rc == EXIT_SKIP:
-        return skipped(message or "检查器自报跳过", details)
-    return failed(message, details)
+        return make_skipped(message or "检查器自报跳过", details)
+    return make_failed(message, details)

@@ -18,7 +18,7 @@ from unittest.mock import patch
 TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
 
-import setup.commands as common  # noqa: E402
+import psc.shim as shim  # noqa: E402
 
 
 class ShimInstallTest(unittest.TestCase):
@@ -34,8 +34,8 @@ class ShimInstallTest(unittest.TestCase):
             repo = Path(td)
             self._make_repo(repo, ("psc.ps1", "psc.cmd"))
             root = repo / "deps"
-            with patch.object(common.os, "name", "nt"):
-                common.install_psc_shim(repo, root)
+            with patch.object(shim.os, "name", "nt"):
+                shim.install(repo, root)
             bindir = root / "bin"
             self.assertTrue((bindir / "psc.ps1").is_file())
             self.assertTrue((bindir / "psc.cmd").is_file())
@@ -47,8 +47,8 @@ class ShimInstallTest(unittest.TestCase):
             repo = Path(td)
             self._make_repo(repo, ("psc",))
             root = repo / "deps"
-            with patch.object(common.os, "name", "posix"):
-                common.install_psc_shim(repo, root)
+            with patch.object(shim.os, "name", "posix"):
+                shim.install(repo, root)
             dst = root / "bin" / "psc"
             self.assertTrue(dst.is_file())
             # 执行位是 POSIX 文件系统的语义。mock os.name 不改变真实文件系统，
@@ -61,8 +61,8 @@ class ShimInstallTest(unittest.TestCase):
             repo = Path(td)
             self._make_repo(repo, ())  # 源文件全缺
             root = repo / "deps"
-            with patch.object(common.os, "name", "nt"):
-                common.install_psc_shim(repo, root)
+            with patch.object(shim.os, "name", "nt"):
+                shim.install(repo, root)
             self.assertFalse((root / "bin").exists())  # 不创建空 bin
 
     def test_shim_sources_exist_in_repo(self):

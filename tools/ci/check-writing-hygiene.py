@@ -34,13 +34,16 @@ import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context, select  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    select,
+)
 
 # 规则文档需要写反例，检查器自己也要写模式串。
 RULE_FILES = (
@@ -131,7 +134,7 @@ def scan(path: Path, rel: str) -> list[str]:
     return found
 
 
-class WritingHygiene(Checker):
+class WritingHygiene(CheckerBase):
     """文档与注释的写法铁律（机器可判定的六条）。"""
 
     name = "writing-hygiene"
@@ -139,7 +142,7 @@ class WritingHygiene(Checker):
     description = "文档与注释写法守卫（写法铁律前五条的机器侧）"
     stages = ("develop", "push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         files = select(ctx, *PATTERNS, exclude=EXCLUDE, fallback_all=True)
         files = [f for f in files if not exempt(f)]
         bad: list[str] = []
@@ -155,8 +158,8 @@ class WritingHygiene(Checker):
                 "要指路就写机器真源路径或真实 issue/PR 链接。",
                 file=sys.stderr,
             )
-            return failed(f"{len(bad)} 处违反写法规则")
-        return passed(f"{len(files)} 个文件，写法规则全部通过")
+            return make_failed(f"{len(bad)} 处违反写法规则")
+        return make_passed(f"{len(files)} 个文件，写法规则全部通过")
 
 
 if __name__ == "__main__":

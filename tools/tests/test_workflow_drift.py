@@ -7,7 +7,6 @@ workflow，验证守卫能抓到三类真实漂移，且注释里的同款 flag 
 
 from __future__ import annotations
 
-import importlib.util
 import shutil
 import sys
 import tempfile
@@ -16,14 +15,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "tools" / "ci"
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
 
-# 文件名带连字符，常规 import 拿不到，用 importlib 按路径加载并先登记模块
-# （dataclass 依赖 sys.modules 里的模块字典）。
-_spec = importlib.util.spec_from_file_location("workflow_drift", CI / "check-workflow-drift.py")
-assert _spec is not None and _spec.loader is not None, "找不到 check-workflow-drift.py"
-drift = importlib.util.module_from_spec(_spec)
-sys.modules["workflow_drift"] = drift
-_spec.loader.exec_module(drift)
+from runtime.discovery import load  # noqa: E402
+
+# 文件名带连字符，常规 import 拿不到：走 runtime 的按路径加载器，与 psc 发现同一份实现
+# （同一个文件在进程里只 import 一次，不会造出第二个类、覆盖命令注册表）。
+drift = load(CI / "check-workflow-drift.py", CI)
 
 
 class DriftGuardTest(unittest.TestCase):

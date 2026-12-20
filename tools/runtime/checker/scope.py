@@ -1,10 +1,11 @@
-"""门禁与命令共用的选择面机器：阶段、选择面解析、文件筛选、git 封装。
+"""门禁与命令共用的选择面机器：选择面解析与文件筛选（阶段词表在 args.py，即 --stage 的声明处）。
 
 选择面不是门禁独有语义——psc 命令与检查器都要"一次改动解析成文件集"，
 所以它归平级底座；门禁自己的阶段编排留在 ``tools/ci``。
 
-本模块只做解析与筛选，不改环境；``context`` / ``git`` 入口惰性调用
-``runtime.env.ensure()``。
+本模块只做解析与筛选，不改环境；``context`` 入口惰性调用 ``runtime.env.ensure_env()``，
+git 一律走 ``runtime.git``（``-C`` 与 ``quotePath`` 在那边拼一次）。
+
 """
 
 from __future__ import annotations
@@ -12,13 +13,12 @@ from __future__ import annotations
 import fnmatch
 import os
 import shlex
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .env import ensure
-
-STAGES = ("develop", "commit", "push", "ci")
+from ..env import ensure_env
+from ..git import git
+from .args import normalize_stage
 
 # scope 是"选择面"，写法即语义，只有八种：
 #   staged      已 git add 的
@@ -34,12 +34,12 @@ STAGES = ("develop", "commit", "push", "ci")
 SELECTORS = ("staged", "unstaged", "untracked", "tracked", "worktree", "all")
 
 
-def default_scope(stage: str) -> str:
+def get_default_scope(stage: str) -> str:
     """stage 未指定 scope 时的默认选择面（push/ci 的增量由 upstream/CI base 拼）。"""
     return "staged" if stage == "commit" else "worktree"
 
 
-def scope_base(scope: str, root: Path) -> str:
+def get_scope_base(scope: str, root: Path) -> str:
     """从 git diff 参数串里提取基线 rev，供 clang-tidy/clang-format 算新增行。
 
     base = 参数串里的第一个 rev（与 git diff 的参照端一致）：
@@ -59,14 +59,6 @@ def scope_base(scope: str, root: Path) -> str:
     elif ".." in first:
         first = first.split("..", 1)[0]
     return _resolve_ref(root, first) or first
-
-
-def normalize_stage(stage: str | None) -> str:
-    if not stage:
-        return ""
-    if stage not in STAGES:
-        raise SystemExit(f"未知 stage：{stage}（develop / commit / push / ci）")
-    return stage
 
 
 @dataclass(frozen=True)
@@ -90,7 +82,7 @@ class Scope:
 
 
 @dataclass(frozen=True)
-class Context:
+class CheckContext:
     root: Path
     scope: Scope
     base: str
@@ -99,30 +91,6 @@ class Context:
     ignore: tuple[str, ...] = ()
     env: dict[str, str] = field(default_factory=dict)
     selected: tuple[str, ...] = ()
-
-
-def add_common_args(parser) -> None:
-    parser.add_argument("--root", type=Path, default=Path.cwd(), help="仓库根，默认当前目录")
-    parser.add_argument(
-        "--scope",
-        default=None,
-        help=(
-            "选择面：staged / unstaged / untracked / tracked / worktree / all"
-            " / <路径或通配>（逗号分隔）/ <git diff 串，如 origin/main...HEAD、HEAD~1>；"
-            "不写则用 stage 默认"
-        ),
-    )
-    parser.add_argument("--work", type=Path, default=None, help="构建/临时目录")
-    parser.add_argument(
-        "--stage",
-        choices=STAGES,
-        default=None,
-        help="当前执行阶段：develop / commit / push / ci",
-    )
-    parser.add_argument("--action", choices=("check", "write"), default=None, help="当前阶段动作：检查或修正")
-    parser.add_argument("--include", action="append", default=[], help="只处理匹配的文件或目录，支持通配符")
-    parser.add_argument("--ignore", action="append", default=[], help="忽略匹配的文件或目录，支持通配符")
-    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="覆盖环境变量")
 
 
 def _patterns(values) -> tuple[str, ...]:
@@ -146,25 +114,11 @@ def _apply_env(values) -> dict[str, str]:
 def _rev_ok(root: Path, ref: str) -> bool:
     if not ref:
         return False
-    return (
-        subprocess.run(
-            ["git", "-c", "core.quotePath=false", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
-            cwd=root,
-            capture_output=True,
-            check=False,
-        ).returncode
-        == 0
-    )
+    return git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode == 0
 
 
 def _upstream(root: Path) -> str:
-    result = subprocess.run(
-        ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -204,7 +158,7 @@ def parse_scope(value: str | None, stage: str, root: Path) -> Scope:
                 raise SystemExit(f"{stage}: 缺少可用 upstream/CI base，请用 --scope <base>...HEAD 指定")
             text = f"{base}...HEAD"
         else:
-            text = default_scope(stage)
+            text = get_default_scope(stage)
     if text in SELECTORS:
         return Scope(kind=text, raw=text, forced=bool(value))
     if text.startswith("-"):
@@ -218,7 +172,7 @@ def parse_scope(value: str | None, stage: str, root: Path) -> Scope:
             raw=text,
             forced=bool(value),
             tokens=tuple(shlex.split(text)),
-            base=scope_base(text, root),
+            base=get_scope_base(text, root),
         )
     paths = tuple(part.strip() for part in text.replace("\\", "/").split(",") if part.strip())
     if not paths:
@@ -258,8 +212,8 @@ def _resolve_selected(root: Path, scope: Scope) -> tuple[str, ...]:
     return selected
 
 
-def context(args) -> Context:
-    ensure()
+def make_context(args) -> CheckContext:
+    ensure_env()
     root = args.root.expanduser().resolve()
     work = args.work.expanduser().resolve() if args.work else root / "build" / "check"
     stage = normalize_stage(getattr(args, "stage", None))
@@ -269,7 +223,7 @@ def context(args) -> Context:
     args.scope = scope.raw
     args.action = action
     args.base = scope.base
-    return Context(
+    return CheckContext(
         root=root,
         scope=scope,
         base=scope.base,
@@ -285,7 +239,7 @@ def _norm(path: str) -> str:
     return path.replace("\\", "/")
 
 
-def matches(path: str, ctx: Context) -> bool:
+def matches(path: str, ctx: CheckContext) -> bool:
     value = _norm(path)
     if ctx.include and not _match_any(value, ctx.include):
         return False
@@ -306,21 +260,8 @@ def _match_any(value: str, patterns: tuple[str, ...]) -> bool:
     return False
 
 
-def git(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
-    ensure()
-    return subprocess.run(
-        ["git", "-c", "core.quotePath=false", *args], cwd=root, capture_output=True, text=text, check=False
-    )
-
-
 def _names(root: Path, args: list[str], patterns: tuple[str, ...]) -> list[str]:
-    result = subprocess.run(
-        ["git", "-c", "core.quotePath=false", *args, "-z", "--", *patterns],
-        cwd=root,
-        capture_output=True,
-        text=False,
-        check=False,
-    )
+    result = git(root, *args, "-z", "--", *patterns, text=False)
     # fail-closed：git diff/ls-files 失败（如无效 rev rc=128）不能静默当"无改动"放行，
     # 否则错误 scope 会绕过整道门禁。直接报错退出，让调用方看到真实原因。
     if result.returncode != 0:
@@ -334,13 +275,13 @@ def _excluded(path: str, patterns: tuple[str, ...]) -> bool:
     return any(fnmatch.fnmatch(value, pattern) or value.startswith(pattern.rstrip("/") + "/") for pattern in patterns)
 
 
-def diff_tokens(ctx: Context) -> list[str]:
+def get_diff_tokens(ctx: CheckContext) -> list[str]:
     """diff 形态的 git 参数串；其余形态没有基线，调用方须自行降级。"""
     return list(ctx.scope.tokens)
 
 
 def select(
-    ctx: Context,
+    ctx: CheckContext,
     *patterns: str,
     exclude: tuple[str, ...] = (),
     fallback_all: bool = False,

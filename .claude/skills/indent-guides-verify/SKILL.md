@@ -24,7 +24,7 @@ description: 文件树缩进参考线（indent guides）的 onHover 行为验收
   - 不悬停 / 离开：零竖线
   - 悬停：全树 depth ≥ 1 的行全部有 guide；depth 0 行无线；块内纵向贯通
   - 选中已展开项：该列高亮 #a9a9a9 精确 1 列，其余为 inactive 浅色
-- clang-format 23.1.5 干净；`preflightcheck` push 口径 FAIL=0
+- clang-format 23.1.5 干净；`psc check --stage push` FAIL=0
 
 ## 异常处置
 

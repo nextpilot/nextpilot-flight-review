@@ -25,20 +25,23 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+)
+from runtime.env import REPO  # noqa: E402
+from runtime.git import git  # noqa: E402
 
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context  # noqa: E402
-
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO.root
 DEFAULT_VSCODE_BASE = "/tmp/vscode-1148/src/vs"
 ALIGNMENT_DOC = "docs/design/vscode-alignment.md"
 EXCLUDE_PREFIXES = ("src/3rdparty/", "build", ".git/")
@@ -85,12 +88,7 @@ def strip_comments(text: str) -> str:
 
 
 def tracked_files(suffixes: tuple[str, ...]) -> list[Path]:
-    result = subprocess.run(
-        ["git", "-c", "core.quotePath=false", "ls-files", "-z"],
-        cwd=ROOT,
-        capture_output=True,
-        check=False,
-    )
+    result = git(ROOT, "ls-files", "-z", text=False)
     files: list[Path] = []
     for raw in result.stdout.split(b"\0"):
         if not raw:
@@ -178,7 +176,7 @@ def check_exempt_registry(code_files: list[Path], alignment: Path) -> None:
                     fail(f"{rel(path)}:{no}: 豁免标记 1TO1-EXEMPT:{mark} 未在 {ALIGNMENT_DOC} 登记")
 
 
-class DocDrift(Checker):
+class DocDrift(CheckerBase):
     """基准路径、已删类型复活、豁免登记三道漂移校验。"""
 
     name = "doc-drift"
@@ -186,7 +184,7 @@ class DocDrift(Checker):
     description = "文档/注释漂移守卫：基准路径、已删类型复活、豁免登记漂移"
     stages = ("develop", "push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         global ROOT, FAIL
         ROOT = ctx.root
         FAIL = 0
@@ -201,8 +199,8 @@ class DocDrift(Checker):
         check_exempt_registry(code_files, ROOT / ALIGNMENT_DOC)
 
         if FAIL:
-            return failed("有已删类型复活 / 基准引用失效 / 豁免未登记")
-        return passed("无已删类型复活 / 豁免登记一致")
+            return make_failed("有已删类型复活 / 基准引用失效 / 豁免未登记")
+        return make_passed("无已删类型复活 / 豁免登记一致")
 
 
 if __name__ == "__main__":

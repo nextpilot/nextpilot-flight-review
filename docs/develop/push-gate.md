@@ -1,6 +1,6 @@
 # 推送前门禁
 
-推之前把 CI 会拦的项在本地过一遍，用 [`tools/ci/preflightcheck.py`](../../tools/ci/preflightcheck.py) 一条命令。
+推之前把 CI 会拦的项在本地过一遍，用 [`psc check`](../../tools/psc/cli.py) 一条命令（导演在 `tools/runtime/checker/preflight.py`）。
 
 ## 基准
 
@@ -21,7 +21,7 @@ tools/psc/psc check --stage push     # 推前：格式 / 脚本 / workflow / myp
 tools/psc/psc check --stage ci       # 全量：加构建 + ctest + tidy + arch-guard
 ```
 
-Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口）。git hook 与 CI 都走这个入口，不再直调 `tools/ci/preflightcheck.py`。
+Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口）。git hook 与 CI 都走这个入口；门禁本身没有第二个入口。
 
 `--stage` 只接受 `develop` / `commit` / `push` / `ci`。`--scope` 是**选择面**，不写就按 stage 取默认——`develop`=`worktree`（整个工作区）、`commit`=`staged`（暂存区，强制写盘）、`push` / `ci`=`<base>...HEAD`（三点增量，base 取 upstream / CI 环境变量）。
 
@@ -68,7 +68,7 @@ Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口�
 >
 > 目录可见性不在 push 阶段跑：它要全量扫全仓 include，十几秒。CI 侧 `lint:guards` 按 `--scope all` 跑同一份契约，比增量更强。
 >
-> 格式与对位留在 push：两者都是改动面判定，且都靠外部工具，成本主要来自进程启动而非文件数——改 1 个文件和改 50 个文件差不多。prettier 不再走 `npx --yes`：`setup.py install prettier` 把它装在受管 deps 的 `toolchain/prettier` 并挂到 `bin/`，`check-format` 探测到就直接用，改动行格式从 8 s 降到 5.7 s。
+> 格式与对位留在 push：两者都是改动面判定，且都靠外部工具，成本主要来自进程启动而非文件数——改 1 个文件和改 50 个文件差不多。prettier 不再走 `npx --yes`：`psc install prettier` 把它装在受管 deps 的 `toolchain/prettier` 并挂到 `bin/`，`check-format` 探测到就直接用，改动行格式从 8 s 降到 5.7 s。
 >
 > `tidy` 只断新增行：`tools/ci/check-clang-tidy.py --log` 取 diff 新增行号与 warning 行号的交集，存量约 329 条不阻断。命中存量行说明基准错了。
 
@@ -79,19 +79,19 @@ Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口�
 `check-vscode-alignment.py` 一道守卫，`develop` / `push` / `ci` 三个阶段都跑，按对位文件逐个源文件审计。
 
 - 比对范围是自动发现的：`src/minimal` 下每个顶层目录，只要基准有同名 `src/vs/<name>` 就整棵比对（当前 `base`、`code`、`editor`、`platform`、`workbench`）；本仓新建的、基准没有的顶层目录单独 FAIL。
-- 基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录（结构档判「基准同层有没有」），`files` 是每个 `.ts` 声明了哪些符号与命令 id。文件里只有目录名、名字与名字所在文件，不含 VSCode 源码，**CI 与本地都不需要 clone VSCode**；`--gen` 一次整文件重生成，禁止手改单行。
+- 基准只有一份索引 `tools/ci/vscode-alignment-index-1.148.0.json`（源提交 `661626d0` = 1.148.0），两段各管一件事：`dirs` 是 `src/vs` 全量目录（结构档判「基准同层有没有」），`files` 是每个 `.ts` 声明了哪些符号与命令 id。文件里只有目录名、名字与名字所在文件，不含 VSCode 源码，**CI 与本地都不需要 clone VSCode**；整份由 `psc gen vscode-index --tree <副本>` 一次重生成（脚本 `tools/codegen/vscode-index.py`），禁止手改单行。
 - 本仓多出基准同层没有的目录或源文件 → FAIL。改成基准的名字与层级，或登记台账。
 - 判据是名字归属三分类：名字在对位 `.ts` 里（`home`）通过；在基准别处（`elsewhere`）报 WARN 并指出基准住哪；全库都没有（`absent`）则公共面类名/枚举名 **FAIL**（头文件顶格声明为准，`.cpp` 内的工具类型与函数名只 WARN）。命令 id 全库没有且首段不是登记过的自有命名空间 **FAIL**。
 - 基准有、本仓缺 → WARN 聚合计数，不阻断（迁移进度）。`--strict` 把全部 WARN 升 FAIL；`--list-files` / `--list-gaps` / `--list-elsewhere` 出明细。
 - 台账 `tools/ci/vscode-alignment-baseline.toml` 一个文件两段：第一段豁免（债务，`dir` / `file` / `class` / `enum` / `function` / `elsewhere` 各一个字符串列表，不搞 `kind` 判别字段，只能缩小不能随手加大）、第二段声明（`command` 产品自有的命令段，即命令 id 的首段、不是 C++/TS 的 namespace，长期有效、不适用只能缩小）。键名、`schema`、重复条目与非法路径都会被校验，写错直接退 3——门禁把它记为 FAIL；只有缺基准索引、解释器太老这类环境问题才退 2，门禁记为跳过。
-- 一个脚本两种模式：`--gen --tree <副本>` 重算基准索引，只在升级基准时跑；默认 `--check` 审计。
+- 两个入口：`psc gen vscode-index --tree <副本>` 重算基准索引，只在升级基准时跑；`psc check --only vscode-alignment` 审计。
 
 升级基准（索引一次整文件重生成、禁止手改单行）：
 
 ```bash
 git clone --filter=blob:none --no-checkout --depth 1 --branch 1.148.0 https://github.com/microsoft/vscode.git vs
 git -C vs sparse-checkout init --cone && git -C vs sparse-checkout set src/vs && git -C vs read-tree -mu HEAD
-tools/ci/check-vscode-alignment.py --gen --tree vs
+psc gen vscode-index --tree vs
 ```
 
 ## vendored 第三方（ads / lua / saribbon）
@@ -148,12 +148,12 @@ CI 全绿不等于可合。主线合并前同时满足：
 ## hook
 
 ```bash
-python3 tools/setup/setup.py install        # 环境 + 仓库存在 .githooks 时注册 hook
-python3 tools/setup/setup.py repair  # 只重挂 hooks 与入口（状态用 check 看，卸载工具链用 uninstall <组件|all>）
+psc install        # 环境 + 仓库存在 .githooks 时注册 hook
+psc repair  # 只重挂 hooks 与入口（状态用 check 看，卸载工具链用 uninstall <组件|all>）
 ```
 
 - `pre-commit`：`--stage commit`，格式化暂存区（只修不拦），并对疑似整文件重排告警；合并、变基、拣选、回滚进行中或暂存区为空时跳过自动格式化。
 - `pre-push`：`--stage push`，失败阻断。只校验分支 ref：纯删除分支、推 tag/notes 等不含 `refs/heads/*` 的推送直接跳过；比对基线按 `origin/main` → `<remote>/main` → 本地 `main` 解析，不假定远端名是 `origin`。
 - 非 Git 工作树跳过 hook 注册与检查；在 Git 工作树内 `.githooks` 缺失时 `check git-hook` 直接失败。
-- CMake configure 会自动注册 hook，并跑一次 `python3 tools/setup/setup.py prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
+- CMake configure 会自动注册 hook，并跑一次 `psc prepare`（缺件默认自动补装，`--no-install` 才只体检）；补装后复查仍不过才终止配置并给出手动命令；CI 环境跳过。
 - 绕过：`SKIP_PREFLIGHT=1 git push`、`git commit --no-verify`。不建议，CI 仍会拦。

@@ -17,21 +17,25 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime import env, proc  # noqa: E402
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+    make_skipped,
+    select,
+)
+from runtime.git import git  # noqa: E402
 from runtime.proc import run  # noqa: E402
-from runtime.result import Result, failed, passed, skipped  # noqa: E402
-from runtime.scope import Context, git, select  # noqa: E402
 
 HUNK_RE = re.compile(r"^\+\+\+ b/(?P<file>.+)$")
 RANGE_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
@@ -95,7 +99,7 @@ def gate(log_path: Path, ctx, max_findings: int) -> Result:
     if ctx.scope.is_diff:
         touched: dict[str, set[int]] | None = added_lines(" ".join(ctx.scope.tokens), ctx.root)
         if not touched:
-            return passed("本次没有新增的 C++ 行，跳过")
+            return make_passed("本次没有新增的 C++ 行，跳过")
     else:
         # staged / worktree / 路径 / all 没有基线，算不出"新增行"：整文件 finding 都算数。
         print(f"[tidy] 选面 {ctx.scope.raw} 无基线，按整文件 finding 判定")
@@ -114,17 +118,17 @@ def gate(log_path: Path, ctx, max_findings: int) -> Result:
 
     total = len(all_findings)
     if not hits:
-        return passed(f"存量 finding {total} 条，新增行 0 条")
+        return make_passed(f"存量 finding {total} 条，新增行 0 条")
 
     print(f"[tidy] 本次新增行上的 clang-tidy finding：{len(hits)} 条（存量 {total} 条不计）")
     for h in hits[:max_findings]:
         print(f"  {h}")
     if len(hits) > max_findings:
         print(f"  ... 其余 {len(hits) - max_findings} 条见 artifact/tidy.log")
-    return failed(f"新增行上 {len(hits)} 条 clang-tidy finding")
+    return make_failed(f"新增行上 {len(hits)} 条 clang-tidy finding")
 
 
-class ClangTidy(Checker):
+class ClangTidy(CheckerBase):
     """clang-tidy 增量门禁：按新增行判定 finding。"""
 
     name = "clang-tidy"
@@ -137,16 +141,16 @@ class ClangTidy(Checker):
         parser.add_argument("--log", type=Path, default=None, help="已有 clang-tidy 日志：只做新增行门禁")
         parser.add_argument("--max", type=int, default=50, help="最多打印多少条 finding")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         if args.log:
             return gate(args.log.expanduser().resolve(), ctx, args.max)
 
-        tmp = args.tmp.expanduser().resolve() if args.tmp else Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+        tmp = args.tmp.expanduser().resolve() if args.tmp else env.get_tmpdir()
         tmp.mkdir(parents=True, exist_ok=True)
 
         files = [item for item in select(ctx, "*.cpp") if not item.startswith("src/3rdparty/")]
         if not files:
-            return skipped("无 .cpp 改动，tidy 跳过")
+            return make_skipped("无 .cpp 改动，tidy 跳过")
 
         cfg_log = tmp / "ps_tidy_configure.log"
         cdb_path = ctx.work / "compile_commands.json"
@@ -182,7 +186,7 @@ class ClangTidy(Checker):
                 if os.name == "nt":
                     # Windows 上 cmake 需要 MSVC 环境（cl 在 PATH），否则连编译器都找不到。
                     print("提示：Windows 本地请先引入 tools/setup 生成的 env.bat（含 vcvars64）再跑本检查器。")
-                return failed(f"tidy configure 失败：{cfg_log}")
+                return make_failed(f"tidy configure 失败：{cfg_log}")
 
         log = tmp / "tidy.log"
         log.write_bytes(b"")
@@ -192,23 +196,21 @@ class ClangTidy(Checker):
         # wheel 版 clang-tidy 是静态 clang，不带 libstdc++ 头；自动探测 GCC 的 C++ include
         # 注入 CPATH，否则 Qt 头会报 "'type_traits' file not found" 的伪 compiler error。
         # 系统 apt 版 clang-tidy 不受影响（CPATH 只是补充搜索路径）。
-        child_env = os.environ.copy()
+        child_env = proc.make_child_env()
         if "CPATH" not in child_env:
             # 探测 `c++` 的 include 搜索路径仅在 POSIX 有意义：那是 GCC 的 CPATH 机制，
             # Windows 用 MSVC 头、clang-tidy 直接吃 compile_commands 里的 /external:I，
-            # 而且 Windows 上没有 `c++` 这个命令（硬探测会直接抛 FileNotFoundError）。
-            try:
-                probe = subprocess.run(
-                    ["c++", "-std=c++17", "-E", "-x", "c++", "-", "-v"],
-                    input="",
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-            except OSError:
-                probe = None
+            # 而且 Windows 上没有 `c++` 这个命令（proc 归一到 rc=127，不当异常抛）。
+            probe = proc.run(
+                ["c++", "-std=c++17", "-E", "-x", "c++", "-", "-v"],
+                input="",
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            block = probe.stderr or ""
+            if probe.returncode == 127:
                 print("[tidy] 未找到 c++，跳过 GCC include 探测（Windows/MSVC 无需 CPATH）")
-            block = probe.stderr if probe is not None else ""
             if "search starts here:" in block:
                 includes = block.split("search starts here:", 1)[1].split("End of search list", 1)[0]
                 cxx_dirs = [
@@ -233,11 +235,11 @@ class ClangTidy(Checker):
                     handle.write(f"=== {item} === [skip] no compile_commands entry\n".encode())
                     continue
                 handle.write(f"=== {item} ===\n".encode())
-                subprocess.run(
+                proc.run(
                     [tidy_bin, "-p", str(ctx.work), item],
                     cwd=ctx.root,
                     stdout=handle,
-                    stderr=subprocess.STDOUT,
+                    stderr=proc.STDOUT,
                     check=False,
                     env=child_env,
                 )

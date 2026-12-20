@@ -10,19 +10,21 @@ import sys
 from pathlib import Path
 
 # tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.checker import Checker  # noqa: E402
-from runtime.result import Result, failed, passed  # noqa: E402
-from runtime.scope import Context  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime.checker import (  # noqa: E402
+    CheckContext,
+    CheckerBase,  # noqa: E402
+    Result,
+    make_failed,
+    make_passed,
+)
 
 NOTICES = "THIRD_PARTY_NOTICES.md"
 LIC_DIR = "licenses"
 
 
-class Licenses(Checker):
+class Licenses(CheckerBase):
     """第三方许可台账：登记表、许可文件、打包入口三处一致。"""
 
     name = "licenses"
@@ -30,7 +32,7 @@ class Licenses(Checker):
     description = "第三方许可台账校验：登记、文件、打包入口三处一致"
     stages = ("push", "ci")
 
-    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+    def check(self, ctx: CheckContext, args: argparse.Namespace) -> Result:
         root = ctx.root
         problems: list[str] = []
 
@@ -110,9 +112,9 @@ class Licenses(Checker):
                 bad("packaging/windows/installer.nsi 的 Section 没有整目录安装 Stage（licenses/ 会漏）")
 
         if problems:
-            return failed(f"{len(problems)} 处不一致")
+            return make_failed(f"{len(problems)} 处不一致")
         count = len(list(lic_dir.glob("*.txt"))) if lic_dir.is_dir() else 0
-        return passed(f"{count} 份许可文本，表/目录/打包入口三处一致")
+        return make_passed(f"{count} 份许可文本，表/目录/打包入口三处一致")
 
 
 if __name__ == "__main__":

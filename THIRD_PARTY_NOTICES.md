@@ -41,7 +41,7 @@
 
 ## 只在构建期出现、不随产品分发的工具
 
-`setup.py` 管理的工具链（CMake / Ninja / ccache / Rust / Python / actionlint）、
+`psc` 管理的工具链（CMake / Ninja / ccache / Rust / Python / actionlint）、
 `tools/codegen` 的生成脚本、CI 用的 GitHub Actions 均只在构建期使用，不进入发布包。
 
 ## 只在测试期出现、不随产品分发的依赖

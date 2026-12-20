@@ -81,6 +81,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 门面（tools/psc/psc）要用 3.12：它 import 检查器时读 TOML 的守卫需要 3.11+
+      # 的 tomllib，runner 自带的 3.10 会让它们只能自报跳过。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Collect changed C++ sources
         id: changed
         run: |

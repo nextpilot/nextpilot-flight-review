@@ -16,36 +16,61 @@ TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
 
 from psc import registry  # noqa: E402
+from runtime.checker import CheckerBase  # noqa: E402
 from runtime.command import Command  # noqa: E402
 
-# 命令 → 贡献它的域（取类所在模块的第一段）。加命令时这里跟着长，注册表本身不用改。
+# 命令 → 贡献它的模块第一段。加命令时这里跟着长，注册表本身不用改。
+# 六个工具链动词与 check 门禁导演是 runtime 契约层的命令（装 / 卸 / 体检 / 修 / 版本 /
+# prepare 是工具契约，check 是按 stage 挑选检查器的导演，都不属于任何域的业务），
+# 其余命令住在各自域。都不在 psc 自身。
 DOMAINS = {
-    "install": "setup",
-    "uninstall": "setup",
-    "doctor": "setup",
-    "repair": "setup",
-    "update": "setup",
-    "prepare": "setup",
-    "check": "ci",
+    "install": "runtime",
+    "uninstall": "runtime",
+    "doctor": "runtime",
+    "repair": "runtime",
+    "update": "runtime",
+    "prepare": "runtime",
+    "check": "runtime",
     "build": "build",
     "gen": "codegen",
     "pack": "pack",
 }
 
 
+def checker_commands() -> dict[str, str]:
+    """检查器贡献的命令：一个文件一条 ``check-<短名>``，模块第一段是 ``ci``。"""
+    return {
+        cls.get_command_name(): cls.__module__.split(".")[0]
+        for cls in Command.registry.values()
+        if issubclass(cls, CheckerBase)
+    }
+
+
+def expected_commands() -> dict[str, str]:
+    return {**DOMAINS, **checker_commands()}
+
+
 class CommandRegistryTest(unittest.TestCase):
     def test_registry_covers_all_commands(self):
-        self.assertEqual(set(registry.COMMANDS), set(DOMAINS))
+        self.assertEqual(set(registry.COMMANDS), set(expected_commands()))
+
+    def test_every_checker_is_a_first_level_command(self):
+        # 检查器自己就是 psc 一级命令：不起 check-<名字> 就说明它没接进门面。
+        checkers = [cls for cls in Command.registry.values() if issubclass(cls, CheckerBase)]
+        self.assertTrue(checkers, "没发现任何检查器")
+        for name in checker_commands():
+            with self.subTest(name=name):
+                self.assertIn(name, registry.COMMANDS)
 
     def test_registry_is_the_runtime_table(self):
         # 注册表不是另存的一份清单：它就是模板类在 import 时收到的子类。
-        for name in DOMAINS:
+        for name in expected_commands():
             with self.subTest(name=name):
                 self.assertIs(registry.COMMANDS[name].cls, Command.registry[name])
                 self.assertTrue(issubclass(Command.registry[name], Command))
 
     def test_command_class_lives_in_its_domain(self):
-        for name, domain in DOMAINS.items():
+        for name, domain in expected_commands().items():
             with self.subTest(name=name):
                 self.assertEqual(registry.COMMANDS[name].cls.__module__.split(".")[0], domain)
 
@@ -80,8 +105,8 @@ class ParserTest(unittest.TestCase):
         for flag in ("--stage", "--scope", "--only"):
             self.assertIn(flag, text)
 
-    def test_install_help_comes_from_setup_core(self):
-        # 参数定义只有 setup.py 里那一份，命令类转手暴露，不重写。
+    def test_install_help_comes_from_the_verb_command(self):
+        # 参数定义只有动词命令里那一份，单跑组件走它自己的 parser，不外挂第二套。
         text = registry.COMMANDS["install"].parser().format_help()
         self.assertIn("--dry-run", text)
         self.assertIn("--only", text)

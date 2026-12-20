@@ -16,7 +16,10 @@ import argparse
 import sys
 from pathlib import Path
 
-from .output import detect_env, get_logger, is_ci
+from runtime import env
+from runtime.env import get_deps_root
+from runtime.log import detect_env, get_logger, is_ci
+
 from .registry import COMMANDS, PROBLEMS, CommandInfo, visible_commands
 
 log = get_logger("cli")
@@ -34,21 +37,33 @@ def find_repo_root(start: Path | None = None) -> Path | None:
     return None
 
 
-def _version(root: Path) -> str:
-    """发布版本读 versions.env 的 PS_APP_VERSION —— 与 setup.py 同一真源。"""
-    import re
+def _resolve_deps_root(argv: list[str]) -> Path | None:
+    """环境根：``--root`` 优先，其余一律问 ``get_deps_root()``。
 
+    “$PS_DEPS_ROOT → ~/.ps-deps”这条规则只有 env 一处，门面不另写一份。
+    剥掉 env 的环境（CI 容器、单测）可能连 HOME / USERPROFILE 都没有，这时返回 None：
+    调用方只是拿它前置受管 bin，不知道环境根就不前置，不能让门面崩在这里。
+    """
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 < len(argv):
+            return Path(argv[i + 1]).expanduser()
     try:
-        text = (root / "versions.env").read_text(encoding="utf-8")
-    except OSError:
-        return "0.0.0-unknown"
-    hit = re.search(r"^PS_APP_VERSION=(\S+)", text, re.M)
-    return hit.group(1) if hit else "0.0.0-unknown"
+        return get_deps_root()
+    except RuntimeError:
+        return None
+
+
+def _version() -> str:
+    """发布版本：解析只有一份，在 ``toolchain.manifest``（读 versions.env 的 PS_APP_VERSION）。"""
+    from runtime.toolchain.manifest import DepsManifest
+
+    return DepsManifest.get_app_version()
 
 
 def render_help(root: Path | None) -> str:
     """注册表驱动的 ``psc --help`` 正文。"""
-    ver = _version(root) if root else "?"
+    ver = _version()
     lines = [
         f"psc {ver} — PlotScope 统一命令行入口",
         "",
@@ -56,9 +71,10 @@ def render_help(root: Path | None) -> str:
         "",
         "一级命令（动词式，模式用 flag；会 git 就会 psc）:",
     ]
-    for c in visible_commands():
-        tag = "" if c.phase == 1 else f"  [Phase {c.phase}]"
-        lines.append(f"  {c.name:<12}{c.summary}{tag}")
+    listed = visible_commands()
+    # 列宽按最长命令名算：写死 12 会让 check-* 这类长名字和摘要粘成一串。
+    width = max((len(c.name) for c in listed), default=0) + 2
+    lines += [f"  {c.name:<{width}}{c.summary}" for c in listed]
     lines += [
         "",
         "全局: psc --help | psc help <命令> | psc --version",
@@ -121,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         log.error(f"命令发现跳过 {problem.path.name}：{problem.error}")
 
     if args.version:
-        log.raw(f"psc {_version(root) if root else '?'}")
+        log.raw(f"psc {_version()}")
         return 0
     if args.help and not args.command:
         log.raw(render_help(root))
@@ -168,11 +184,22 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     log.info(f"执行 {name}" + (f" {' '.join(rest)}" if rest else ""))
+    # 分发前按注册表把受管 bin 前置：check / build 靠 PATH 找 prettier、ninja、clang-format，
+    # 让门禁结果只取决于注册表，不取决于当前 shell 有没有 source 过 env。
+    deps_root = _resolve_deps_root(rest)
+    if deps_root is not None:
+        env.prepend_path(env.get_bin_dirs(deps_root))
+    instance = cmd.instance()
     try:
-        rc = int(cmd.instance().run(rest, root))
+        rc = int(instance.run(rest, root))
     except Exception as exc:  # 门面兜底：任何未捕获异常都要把问题打印出来，不能静默失败。
         log.error(f"命令 {name} 异常：{type(exc).__name__}: {exc}")
         return 1
+    # 自举：装完工具链把 psc 壳落到 <root>/bin，新终端直接能用（dry-run 不落盘）。
+    if rc == 0 and getattr(instance, "bootstrap", False) and "--dry-run" not in rest and deps_root is not None:
+        from .shim import install
+
+        install(root, deps_root)
     if rc != 0:
         # 核心诉求：CI / 开发里命令失败时，问题（命令 + 退出码 + 环境）必须醒目可见。
         where = "CI" if is_ci() else "本地"

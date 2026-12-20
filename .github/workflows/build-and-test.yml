@@ -829,12 +829,17 @@ jobs:
           [ "$SIZE" -ge 10000 ] || { echo "::error::screenshot suspiciously small: $SIZE bytes"; exit 1; }
           echo "ui-driver screenshot OK: $SIZE bytes" >> "$GITHUB_STEP_SUMMARY"
 
-  ps-setup-smoke:
-    name: setup smoke (${{ matrix.os }})
-    # tools/setup/setup.py 是开发入口，但主 CI 从不执行它（workflow 只读 toolchain.json），
-    # 改了只能靠本地 quick 门禁兜底。这里在两个平台各跑一遍「不需要网络、不装工具」的部分：
-    # --help / update / 薄壳漂移 / 纯函数单测，顺带覆盖 Windows 侧的 CRLF/BOM 与路径解析。
+  psc-smoke:
+    name: psc smoke (${{ matrix.os }})
+    # psc 是开发侧唯一入口，但主 CI 从不执行安装（workflow 只读 toolchain.json），
+    # 改了只能靠本地 push 门禁兜底。这里在两个平台各跑一遍「不需要网络、不装工具」的部分：
+    # --help / update / 自举壳漂移 / 纯函数单测，顺带覆盖 Windows 侧的 CRLF/BOM 与路径解析。
     # 真实安装（aqt / rustup / ninja zip）仍不在 CI 里跑，见 PR 的“未验证”一栏。
+    #
+    # 解释器**故意不提升版本**：这条腿是低版本金丝雀，跑 runner 自带的默认 python
+    # （ubuntu-22.04 上是 3.10）。其余 job 统一 3.12，只有这里能挡住「门面或检查器悄悄
+    # 依赖 3.11+ 语法 / 标准库（tomllib、Self、match 之外的 3.12 特性）」这类回归——
+    # 3.10 上必须仍然只是「读 TOML 的守卫自报跳过」，不许崩。
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -842,16 +847,15 @@ jobs:
         os: [ubuntu-22.04, windows-2022]
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
 
-      - name: Entry points and thin shells (no tools installed)
+      - name: Entry point and bootstrap shells (no tools installed)
+        env:
+          PYTHONPATH: tools
         run: |
-          python tools/setup/setup.py --help
-          python tools/setup/setup.py --help-all
-          python tools/setup/setup.py update --json
-          python tools/setup/setup.py repair --check
+          python -m psc --help
+          python -m psc install --help
+          python -m psc update --json
+          python -m psc repair --check
 
       - name: Pure-function unit tests
         run: python -m unittest discover -s tools/tests -p "test_*.py" -v

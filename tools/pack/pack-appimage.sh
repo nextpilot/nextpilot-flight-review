@@ -28,7 +28,7 @@ die() { log "错误：$*" >&2; exit 1; }
 
 # 当前工作台唯一产物是 plotscope-minimal：对外以单一 plotscope 名入 AppDir，
 # AppRun 直接指向该入口（历史双名分流已移除）。
-PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/ci/check-product-bins.py" detect --build-dir "$BUILD_DIR")" \
+PRODUCT_ENV="$("${PS_PYTHON:-python3}" "$ROOT/tools/pack/product-bins.py" detect --build-dir "$BUILD_DIR")" \
   || die "未找到产品二进制（先构建 plotscope-minimal）"
 eval "$PRODUCT_ENV"
 log "产品模式=$PRODUCT_MODE  GUI=$GUI_BIN  CLI=$CLI_BIN"
