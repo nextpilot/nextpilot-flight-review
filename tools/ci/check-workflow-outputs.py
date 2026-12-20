@@ -28,6 +28,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context, select
 
+CATEGORY = "guard"
+DESCRIPTION = "校验 workflow steps.<id>.outputs.<key> 输出契约"
 STAGES = ("push", "ci")
 
 # job 头：2 空格缩进的 `name:`（jobs: 的直接子键）

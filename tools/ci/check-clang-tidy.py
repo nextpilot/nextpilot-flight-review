@@ -25,6 +25,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context, git, run, select
 
+CATEGORY = "analyze"
+DESCRIPTION = "clang-tidy 增量：配置 compile_commands，逐 .cpp 跑，按新增行门禁"
 STAGES = ("ci",)
 
 HUNK_RE = re.compile(r"^\+\+\+ b/(?P<file>.+)$")

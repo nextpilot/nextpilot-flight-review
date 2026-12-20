@@ -28,6 +28,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context, select
 
+CATEGORY = "guard"
+DESCRIPTION = "校验仓库内 markdown 相对链接都能落到真实文件"
 STAGES = ("push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]

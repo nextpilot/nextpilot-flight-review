@@ -10,6 +10,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context, run
 
+CATEGORY = "build"
+DESCRIPTION = "全量 Release/Debug + 工作台最小闭包 configure + build + ctest"
 STAGES = ("ci",)
 
 

@@ -80,6 +80,12 @@ jobs:
         # 空串传到 git diff 里才炸，失败点离原因几十行，还被 if: 门挡着看不见。
         run: python3 tools/ci/check-workflow-outputs.py .github/workflows
 
+      - name: CI registry metadata contract
+        # 新增 check-*.py 忘了声明 CATEGORY/DESCRIPTION、类别写错、短名冲突，
+        # 门面就无法生成正确的 help / 去向。守卫读脚本头部元数据（静态、无副作用），
+        # 让这类遗漏在 CI 当场变红，而不是等到 psc check --list 才发现。
+        run: python3 tools/ci/check-ci-registry.py
+
   format:
     name: format (C++, changed lines)
     # Changed-lines-only clang-format gate.

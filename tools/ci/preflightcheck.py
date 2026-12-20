@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import os
 import shutil
 import subprocess
@@ -19,14 +18,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from check_runtime import STAGES, bootstrap, git, jobs, normalize_stage, parse_scope, tmpdir
+from ci_protocol import EXIT_SKIP, result_from_exit
+from ci_registry import discover as registry_discover
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
-SKIP_CHECKERS = {
-    "preflightcheck.py",
-    "check_runtime.py",
-    "check-product-bins.py",
-}
 
 # argparse 自己的报错退出码也是 2，和检查器「声明跳过」的 2 撞车。这几条串能认出是参数问题。
 USAGE_ERROR_MARKERS = (
@@ -78,54 +74,31 @@ def common_args(stage: str, action: str, scope: str, base: str) -> tuple[str, ..
     return tuple(args)
 
 
-def checker_meta(path: Path) -> tuple[tuple[str, ...], dict[str, str]]:
-    stages: tuple[str, ...] = ("push", "ci")
-    actions: dict[str, str] = {}
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError) as exc:
-        print(f"[skip] {path.name}: 无法读取 STAGES（{exc}）", file=sys.stderr)
-        return (), {}
-    for node in tree.body:
-        if not isinstance(node, ast.Assign) or not isinstance(node.targets[0], ast.Name):
-            continue
-        if node.targets[0].id != "STAGES":
-            continue
-        try:
-            value = ast.literal_eval(node.value)
-        except (ValueError, SyntaxError):
-            continue
-        if isinstance(value, tuple):
-            stages = value
-        elif isinstance(value, dict):
-            stages = tuple(str(key) for key in value)
-            actions = {str(key): str(action) for key, action in value.items()}
-    return stages, actions
-
-
 def discover(stage: str) -> list[CheckSpec]:
+    """检查器集合来自 ci_registry（脚本头部元数据单一真源），行为与原手写扫描一致。
+
+    Phase 2：不再在本文件重复 ast 解析 STAGES；注册表已排除调度器自身、公共
+    运行时与产品探测工具，只返回 check-*.py 且带合法 STAGES 的检查器。
+    """
     specs: list[CheckSpec] = []
     meta_stage = "push" if stage == "develop" else stage
-    for path in sorted(CHECKERS_DIR.glob("*.py")):
-        if path.name in SKIP_CHECKERS:
-            continue
-        stages, actions = checker_meta(path)
-        if meta_stage not in stages:
+    for meta in registry_discover(CHECKERS_DIR):
+        if meta_stage not in meta.stages:
             continue
         # 透传用户原样给的选面：空串让检查器自己按 stage 取默认，
         # 这样"阶段默认"与"手填"在检查器里仍能区分（全仓型守卫靠这个决定收不收窄）。
         scope = RAW_SCOPE
-        action = actions.get("commit" if stage == "commit" else meta_stage, "check")
+        action = meta.action_for("commit" if stage == "commit" else meta_stage)
         base = BASE
         args = common_args(stage if stage in STAGES else "", action, scope, base)
         specs.append(
             CheckSpec(
                 "检查器",
-                path.stem,
-                str(path.relative_to(ROOT)),
+                meta.file.removesuffix(".py"),
+                str(meta.path.relative_to(ROOT)),
                 args=args,
                 env=ENV,
-                log=TMP / f"preflight-{path.stem}.log",
+                log=TMP / f"preflight-{meta.file.removesuffix('.py')}.log",
                 action=action,
             )
         )
@@ -229,11 +202,15 @@ def run_check(check: CheckSpec) -> str:
         except subprocess.TimeoutExpired:
             rc = 124
 
-    if rc == 0:
+    # argparse 参数错误也是 exit 2，和检查器「声明跳过」撞车：先用输出特征判掉，
+    # 再交给协议的 result_from_exit 做纯「退出码 → 三态」映射（0/2/3/其余）。
+    usage_error = rc == EXIT_SKIP and any(marker in output for marker in USAGE_ERROR_MARKERS)
+    verdict = result_from_exit(rc, message=check.ok or check.name)
+
+    if verdict.passed:
         print(f"  [ok] {check.ok or check.name}")
         return "ok"
-    usage_error = rc == 2 and any(marker in output for marker in USAGE_ERROR_MARKERS)
-    if rc == 2 and not usage_error:
+    if verdict.skipped and not usage_error:
         print(f"  [skip] {check.script} 自报跳过（检查器声明本次无事可做，或环境不满足）")
         return "skip"
     if usage_error:

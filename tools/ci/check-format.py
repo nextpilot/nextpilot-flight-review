@@ -27,6 +27,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, bootstrap, context, run, select
 
+CATEGORY = "format"
+DESCRIPTION = "统一格式化/校验入口：C/C++、Markdown、Python 三类"
 STAGES = {
     "commit": "write",
     "push": "check",

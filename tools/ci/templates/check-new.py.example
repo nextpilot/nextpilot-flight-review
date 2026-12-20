@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""新检查器模板（复制为 tools/ci/check-<短名>.py 后删掉 .example）。
+
+Step 1  下面的四个头部元数据必须填——ci_registry 静态读取它们，
+        check-ci-registry.py 守卫会校验完整性，缺失则门禁红。
+
+        NAME         进 psc check --list 的短名；不填则取文件名去掉 check- 前缀
+        CATEGORY     guard / format / shell / build / analyze 之一
+        STAGES       阶段元组 ("push", "ci")，或阶段→动作 {"commit": "write", ...}
+        DESCRIPTION  一行说明，进 help
+
+Step 2  main() 必须调 check_runtime.add_common_args(parser)，接收 preflight
+        透传的 --root/--scope/--work/--stage/--action/--include/--ignore/--env。
+        漏掉会被门禁判「参数不被接受」而变红（即使你的检查本身通过了）。
+
+Step 3  选面用 check_runtime.select(ctx, ...) 取文件；全仓型守卫传
+        fallback_all=True 保住覆盖面。别自己遍历目录，避免绕过 include/ignore。
+
+Step 4  退出码约定（旧脚本形态，preflight 用 ci_protocol 映射成三态）：
+        0=pass  2=本次无事可做/环境不满足(skip)  3=配置错误(fail)  其余=fail。
+        新协议形态可直接返回 ci_protocol.Result，门面同样识别。
+
+语言说明：模板是纯 Python，无 C++ 对位概念、无三方底座，无需豁免注释。
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from check_runtime import add_common_args, context, select
+
+# --- Step 1: 元数据（必填） -------------------------------------------------
+NAME = "<短名>"
+CATEGORY = "guard"  # guard / format / shell / build / analyze
+STAGES = ("push", "ci")
+DESCRIPTION = "<一行说明>"
+
+
+def main() -> int:
+    # --- Step 2: 必须接收 preflight 透传的公共参数 --------------------------
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
+    add_common_args(parser)
+    args = parser.parse_args()
+
+    ctx = context(args)
+    files = select(ctx, "*.md", "*.py", "*.cpp", "*.h", fallback_all=True)
+
+    # --- Step 3: 你的检查逻辑 ----------------------------------------------
+    problems: list[str] = []
+    for rel in files:
+        path = ctx.root / rel
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "<违规判据>" in text:
+            problems.append(rel)
+
+    if problems:
+        print(f"[<短名>] {len(problems)} 处违规")
+        for item in problems[:30]:
+            print(f"  {item}")
+        return 1
+
+    print(f"[<短名>] 通过（{len(files)} 个文件）")
+    # --- Step 4: 无事可做可 return 2 声明 skip --------------------------------
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

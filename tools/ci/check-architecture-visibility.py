@@ -37,6 +37,8 @@ except ModuleNotFoundError:  # pragma: no cover
     raise SystemExit(2) from None
 
 # push 阶段不跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
+CATEGORY = "guard"
+DESCRIPTION = "目录可见性与业务注册面守卫：基准声明 vs 实际目录树"
 STAGES = ("ci",)
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -11,6 +11,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context
 
+CATEGORY = "guard"
+DESCRIPTION = "第三方许可台账校验：登记、文件、打包入口三处一致"
 STAGES = ("push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]

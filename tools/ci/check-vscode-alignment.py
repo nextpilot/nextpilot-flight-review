@@ -139,6 +139,8 @@ try:  # 3.11 起是标准库；更早的解释器没有，退化成本守卫的�
 except ModuleNotFoundError:  # pragma: no cover - 只在 Python < 3.11 上走到
     tomllib = None  # type: ignore[assignment]
 
+CATEGORY = "guard"
+DESCRIPTION = "VSCode 对位守卫：生成基准索引 + 逐文件审计"
 STAGES = ("develop", "push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]

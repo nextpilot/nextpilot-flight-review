@@ -23,6 +23,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context
 
+CATEGORY = "build"
+DESCRIPTION = "校验构建目录 Ninja 依赖记录非空"
 STAGES = ("ci",)
 
 CANDIDATES = ("build-preflight-Release", "build-preflight-Debug", "build-local", "build")

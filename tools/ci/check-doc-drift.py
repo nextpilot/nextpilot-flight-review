@@ -31,6 +31,8 @@ from pathlib import Path
 
 from check_runtime import add_common_args, context
 
+CATEGORY = "guard"
+DESCRIPTION = "文档/注释漂移守卫：基准路径、已删类型复活、豁免登记漂移"
 STAGES = ("develop", "push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]
