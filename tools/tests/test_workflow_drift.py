@@ -20,6 +20,7 @@ CI = ROOT / "tools" / "ci"
 # 文件名带连字符，常规 import 拿不到，用 importlib 按路径加载并先登记模块
 # （dataclass 依赖 sys.modules 里的模块字典）。
 _spec = importlib.util.spec_from_file_location("workflow_drift", CI / "check-workflow-drift.py")
+assert _spec is not None and _spec.loader is not None, "找不到 check-workflow-drift.py"
 drift = importlib.util.module_from_spec(_spec)
 sys.modules["workflow_drift"] = drift
 _spec.loader.exec_module(drift)

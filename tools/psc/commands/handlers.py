@@ -108,10 +108,9 @@ def _run_build(argv: list[str], repo_root: Path) -> int:
 def _pending(name: str, argv: list[str], repo_root: Path) -> int:
     phase = _PENDING_PHASE.get(name, 3)
     hint = _PENDING_HINT.get(name, "相应工具脚本")
-    print(
-        f"[psc] ``psc {name}`` 的统一入口计划在 Phase {phase} 迁入；\n      当前可用：{hint}。",
-        file=sys.stderr,
-    )
+    from ..output import get_logger
+
+    get_logger("handlers").error(f"``psc {name}`` 的统一入口计划在 Phase {phase} 迁入；当前可用：{hint}。")
     return 2
 
 

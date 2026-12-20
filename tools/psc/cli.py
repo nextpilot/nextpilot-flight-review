@@ -14,7 +14,10 @@ import argparse
 import sys
 from pathlib import Path
 
+from .output import get_logger
 from .registry import COMMANDS, Command, visible_commands
+
+log = get_logger("cli")
 
 
 def find_repo_root(start: Path | None = None) -> Path | None:
@@ -94,13 +97,13 @@ def main(argv: list[str] | None = None) -> int:
     root = find_repo_root()
 
     if args.version:
-        print(f"psc {_version(root) if root else '?'}")
+        log.raw(f"psc {_version(root) if root else '?'}")
         return 0
     if args.help and not args.command:
-        print(render_help(root))
+        log.raw(render_help(root))
         return 0
     if not args.command:
-        print(render_help(root))
+        log.raw(render_help(root))
         return 0
 
     name = args.command
@@ -108,35 +111,44 @@ def main(argv: list[str] | None = None) -> int:
     if name == "help":
         target = args.rest[0] if args.rest else None
         if target and target in COMMANDS:
-            print(render_command_help(COMMANDS[target]))
+            log.raw(render_command_help(COMMANDS[target]))
             return 0
         if target:
-            print(f"[psc] 未知命令 {target}", file=sys.stderr)
+            log.error(f"未知命令 {target}")
             return 2
-        print(render_help(root))
+        log.raw(render_help(root))
         return 0
 
     cmd = COMMANDS.get(name)
     if cmd is None:
-        print(f"[psc] 未知命令 {name}；用 ``psc --help`` 看命令清单。", file=sys.stderr)
+        log.error(f"未知命令 {name}；用 ``psc --help`` 看命令清单。")
         return 2
 
     rest = list(args.rest)
     # argparse 的 REMAINDER 会把命令后的 -h/--help 收进 rest，顶层 action 捕获不到；
     # 这里手动识别，保证 ``psc <cmd> -h`` 与 ``psc help <cmd>`` 一致（git 式统一 help）。
     if args.help or "-h" in rest or "--help" in rest:
-        print(render_command_help(cmd))
+        log.raw(render_command_help(cmd))
         return 0
 
     if root is None:
-        print(
-            f"[psc] 当前目录不在 PlotScope 仓库内（从 {Path.cwd()} 向上未找到 tools/psc + toolchain.json）。",
-            file=sys.stderr,
-        )
-        print("[psc] 请 cd 到仓库内再执行。", file=sys.stderr)
+        log.error("当前目录不在 PlotScope 仓库内（向上未找到 tools/psc + toolchain.json）。")
+        log.error("请 cd 到仓库内再执行。")
         return 2
 
     if cmd.handler is None:
-        print(f"[psc] 命令 {name} 尚无实现。", file=sys.stderr)
+        log.error(f"命令 {name} 尚无实现。")
         return 2
-    return int(cmd.handler(rest, root))
+
+    log.info(f"执行 {name}" + (f" {' '.join(rest)}" if rest else ""))
+    try:
+        rc = int(cmd.handler(rest, root))
+    except Exception as exc:  # 门面兜底：任何未捕获异常都要把问题打印出来，不能静默失败。
+        log.error(f"命令 {name} 异常：{type(exc).__name__}: {exc}")
+        return 1
+    if rc != 0:
+        # 核心诉求：CI / 开发里命令失败时，问题（命令 + 退出码）必须醒目可见。
+        log.error(f"命令 {name} 失败（退出码 {rc}）。上方输出为失败详情，请据此定位。")
+    else:
+        log.ok(f"命令 {name} 完成")
+    return rc

@@ -22,6 +22,8 @@ git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor 
 
 入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调见 `tools/psc/commands/`，门面只管动词与 help。
 
+输出统一走 `tools/psc/output.py`（stdlib logging，不落盘、只到 stdout/stderr）：命令失败时门面醒目打印「命令名 + 退出码 + 失败详情提示」，异常兜底也打印问题，不静默。INFO/成功→stdout，警告/错误→stderr。颜色仅交互终端启用；CI（`GITHUB_ACTIONS`/`CI`/`GITHUB_ENV`/`GITEE_*`）或非 TTY 自动无色——GitHub 日志里 ANSI 码是乱码，必须关；`NO_COLOR` 强制关、`FORCE_COLOR` 强制开可覆盖。
+
 ### setup.py 及其薄壳
 
 编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。给用户看的只有五条：

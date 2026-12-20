@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
+
+from ..output import get_logger
 
 PHASE = 4
 HINT = "tools/pack-*.sh / pack-windows.ps1（后续期统一）"
 
+log = get_logger("pack")
+
 
 def run(argv: list[str], repo_root: Path) -> int:
-    print(
-        f"[psc] ``psc pack`` 的统一入口计划在 Phase {PHASE} 迁入；\n      当前可用：{HINT}。",
-        file=sys.stderr,
-    )
+    log.error(f"``psc pack`` 的统一入口计划在 Phase {PHASE} 迁入；当前可用：{HINT}。")
     return 2
