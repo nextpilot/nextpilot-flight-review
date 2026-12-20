@@ -139,6 +139,7 @@ def _build() -> dict[str, Command]:
         if name in commands:
             other = commands[name].domain
             raise RuntimeError(f"一级命令 {name!r} 重复：{other}/commands 与 {domain}/commands 都声明了它")
+        phase_raw = meta.get("PHASE", 1)
         commands[name] = Command(
             domain=domain,
             name=name,
@@ -146,7 +147,7 @@ def _build() -> dict[str, Command]:
             handler=_handler(domain, path.stem),
             parser_factory=_parser_factory(domain, path.stem),
             hidden=bool(meta.get("HIDDEN", False)),
-            phase=int(meta.get("PHASE", 1)),  # type: ignore[arg-type]
+            phase=phase_raw if isinstance(phase_raw, int) else 1,
         )
     return commands
 
