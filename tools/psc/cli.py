@@ -18,13 +18,13 @@ from .registry import COMMANDS, Command, visible_commands
 
 
 def find_repo_root(start: Path | None = None) -> Path | None:
-    """从 cwd 向上找仓库根：同时含 tools/ps 与 toolchain.json 的第一层。
+    """从 cwd 向上找仓库根：同时含 tools/psc 与 toolchain.json 的第一层。
 
     不靠写死的仓库名，多版本 checkout 各自被识别；仓库外返回 None。
     """
     cur = (start or Path.cwd()).resolve()
     for candidate in (cur, *cur.parents):
-        if (candidate / "tools" / "ps").is_dir() and (candidate / "toolchain.json").is_file():
+        if (candidate / "tools" / "psc").is_dir() and (candidate / "toolchain.json").is_file():
             return candidate
     return None
 
@@ -59,7 +59,7 @@ def render_help(root: Path | None) -> str:
         "全局: psc --help | psc help <命令> | psc --version",
         f"仓库: {root if root else '（当前不在仓库内）'}",
         "",
-        "源码直调: python3 -m ps <命令>（CI 与仓库内用，不依赖安装）",
+        "源码直调: python3 -m psc <命令>（CI 与仓库内用，不依赖安装）",
     ]
     return "\n".join(lines)
 
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if root is None:
         print(
-            f"[psc] 当前目录不在 PlotScope 仓库内（从 {Path.cwd()} 向上未找到 tools/ps + toolchain.json）。",
+            f"[psc] 当前目录不在 PlotScope 仓库内（从 {Path.cwd()} 向上未找到 tools/psc + toolchain.json）。",
             file=sys.stderr,
         )
         print("[psc] 请 cd 到仓库内再执行。", file=sys.stderr)

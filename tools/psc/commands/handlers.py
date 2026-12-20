@@ -56,11 +56,11 @@ def _install_psc_shim(repo_root: Path, root: Path) -> None:
     """把 psc 入口壳装到 <root>/bin，使新终端敲 ``psc`` 即用（自举，不碰 setup.py）。
 
     壳从 cwd 定位仓库，与版本无关，故全版本共享一个 bin/psc。POSIX 下用 sh 壳；
-    Windows 用同目录 psc.cmd 转调 python -m ps（Phase 1 仅 POSIX，Windows 留 Phase 4）。
+    Windows 用同目录 psc.cmd 转调 python -m psc（Phase 1 仅 POSIX，Windows 留 Phase 4）。
     """
     if os.name == "nt":
         return
-    src = repo_root / "tools" / "ps" / "psc"
+    src = repo_root / "tools" / "psc" / "psc"
     if not src.is_file():
         return
     bindir = root / "bin"
