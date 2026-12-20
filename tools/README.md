@@ -85,6 +85,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `ci/check-clang-tidy.py`：ci 阶段 clang-tidy 增量配置、逐文件执行与新增行门禁
 - `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <库名>|all`（默认 all），`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
 - `ci/check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
+- `ci/check-workflow-drift.py`：校验 workflow 手写构建参数与单一真源逐字一致——`build/configs.py` 的 `SAN_FLAGS` / `SAN_LINK_FLAGS` 对照 `build-and-test.yml` 的 `test-sanitizers` 腿，防"本地能过、CI 红"；静态读 AST + 正则，weekly `sanitizers.yml` 全量腿不在对齐范围；契约表 `CONTRACTS` 新增一行即可扩到别的参数
 - `ci/check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `.github/scripts/toolchain-ver.cjs actionlint` 读，本地用 `setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
 - `prettier`：markdown/json 格式化；版本同样只在 `toolchain.json` 的 `toolchains.prettier`，CI 用 `toolchain-ver.cjs prettier` 读，本地 `setup.py install prettier` 装进 `toolchain/prettier` 并挂 `bin/prettier`——`check-format.py` 命中它就不再走 `npx --yes`（省掉每次 npm 解析与冷启动下包）

@@ -86,6 +86,13 @@ jobs:
         # 让这类遗漏在 CI 当场变红，而不是等到 psc check --list 才发现。
         run: python3 tools/ci/check-ci-registry.py
 
+      - name: Workflow source-of-truth contract
+        # configs.py 是本地 psc build 的构建参数真源，build-and-test.yml 里的
+        # asan flag 是手写 mirror。手改一边忘了另一边会造成"本地能过、CI 红"，
+        # 编译器和 review 都抓不到。守卫静态读两边（AST + 正则）逐字比对；
+        # weekly sanitizers.yml 是全量腿、flag 本就不同，不在对齐范围。
+        run: python3 tools/ci/check-workflow-drift.py
+
   format:
     name: format (C++, changed lines)
     # Changed-lines-only clang-format gate.
