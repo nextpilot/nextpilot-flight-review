@@ -14,7 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .output import get_logger
+from .output import detect_env, get_logger, is_ci
 from .registry import COMMANDS, Command, visible_commands
 
 log = get_logger("cli")
@@ -147,8 +147,9 @@ def main(argv: list[str] | None = None) -> int:
         log.error(f"命令 {name} 异常：{type(exc).__name__}: {exc}")
         return 1
     if rc != 0:
-        # 核心诉求：CI / 开发里命令失败时，问题（命令 + 退出码）必须醒目可见。
-        log.error(f"命令 {name} 失败（退出码 {rc}）。上方输出为失败详情，请据此定位。")
+        # 核心诉求：CI / 开发里命令失败时，问题（命令 + 退出码 + 环境）必须醒目可见。
+        where = "CI" if is_ci() else "本地"
+        log.error(f"命令 {name} 失败（{where}/{detect_env()}，退出码 {rc}）。上方输出为失败详情，请据此定位。")
     else:
-        log.ok(f"命令 {name} 完成")
+        log.ok(f"命令 {name} 完成（{detect_env()}）")
     return rc

@@ -16,7 +16,35 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from psc.output import get_logger, use_color  # noqa: E402
+import psc.output as psc_output  # noqa: E402
+from psc.output import detect_env, get_logger, is_ci, use_color  # noqa: E402
+
+
+class EnvDetectionTest(unittest.TestCase):
+    def test_github_ci(self):
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "true"}, clear=True):
+            self.assertEqual(detect_env(), psc_output.ENV_GITHUB)
+            self.assertTrue(is_ci())
+
+    def test_gitee_ci(self):
+        with patch.dict("os.environ", {"GITEE_WORKFLOW_RUN_ID": "123"}, clear=True):
+            self.assertEqual(detect_env(), psc_output.ENV_GITEE)
+            self.assertTrue(is_ci())
+
+    def test_generic_ci(self):
+        with patch.dict("os.environ", {"CI": "true"}, clear=True):
+            self.assertEqual(detect_env(), psc_output.ENV_GENERIC_CI)
+            self.assertTrue(is_ci())
+
+    def test_dev(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(detect_env(), psc_output.ENV_DEV)
+            self.assertFalse(is_ci())
+
+    def test_github_wins_over_generic_ci(self):
+        # 本仓库 GitHub 镜像跑 CI，GitHub 判定须优先于通用 CI。
+        with patch.dict("os.environ", {"GITHUB_ACTIONS": "true", "CI": "true"}, clear=True):
+            self.assertEqual(detect_env(), psc_output.ENV_GITHUB)
 
 
 class ColorDecisionTest(unittest.TestCase):

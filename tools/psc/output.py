@@ -44,7 +44,37 @@ OK_LEVEL = logging.INFO + 1
 logging.addLevelName(OK_LEVEL, "OK")
 
 _MARKS = {"INFO": "", "OK": "✓", "WARNING": "!", "ERROR": "✗"}
-_CI_ENV = ("GITHUB_ACTIONS", "CI", "GITHUB_ENV", "GITEE_WORKFLOW_RUN_ID", "GITEE")
+
+# 运行环境标识（供 psc 各命令感知自己跑在哪，也供日志标注）。
+ENV_GITHUB = "github-ci"
+ENV_GITEE = "gitee-ci"
+ENV_GENERIC_CI = "ci"
+ENV_DEV = "dev"
+
+# 判定用的环境变量，按优先级从专到泛（先命中先生效）。
+_GITHUB_ENV = ("GITHUB_ACTIONS", "GITHUB_ENV")
+_GITEE_ENV = ("GITEE_WORKFLOW_RUN_ID", "GITEE")
+_GENERIC_CI_ENV = ("CI", "TF_BUILD", "JENKINS_URL", "BUILD_NUMBER", "TEAMCITY_VERSION")
+
+
+def detect_env() -> str:
+    """识别 psc 当前运行环境：github-ci / gitee-ci / ci / dev。
+
+    本仓库 GitHub 镜像跑 CI（Gitee 单向推代码过去），故 GitHub 判定优先于
+    通用 CI。返回字符串常量而非布尔，便于日志标注和各命令分支处理。
+    """
+    if any(os.environ.get(key) for key in _GITHUB_ENV):
+        return ENV_GITHUB
+    if any(os.environ.get(key) for key in _GITEE_ENV):
+        return ENV_GITEE
+    if any(os.environ.get(key) for key in _GENERIC_CI_ENV):
+        return ENV_GENERIC_CI
+    return ENV_DEV
+
+
+def is_ci() -> bool:
+    """是否为任一 CI 环境（github / gitee / 通用）。"""
+    return detect_env() != ENV_DEV
 
 
 def use_color() -> bool:
@@ -53,8 +83,8 @@ def use_color() -> bool:
         return False
     if os.environ.get("FORCE_COLOR"):
         return True
-    if any(os.environ.get(key) for key in _CI_ENV):
-        return False
+    if is_ci():
+        return False  # GitHub 日志里 ANSI 码以 ^[[31m 形式出现，必须关。
     return sys.stdout.isatty() and sys.stderr.isatty()
 
 
