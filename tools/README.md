@@ -16,6 +16,12 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ## 入口
 
+### psc 统一命令入口（`tools/psc/`）
+
+git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。help 从注册表一处生成，新增命令只加一条注册项。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
+
+入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调见 `tools/psc/commands/`，门面只管动词与 help。
+
 ### setup.py 及其薄壳
 
 编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。给用户看的只有五条：

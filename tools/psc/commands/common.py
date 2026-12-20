@@ -39,19 +39,21 @@ def resolve_root(argv: list[str]) -> Path:
 def install_psc_shim(repo_root: Path, root: Path) -> None:
     """把 psc 入口壳装到 <root>/bin，使新终端敲 psc 即用（自举，不碰 setup.py）。
 
-    壳从 cwd 定位仓库，与版本无关，故全版本共享一个 bin/psc。POSIX 下用 sh 壳；
-    Windows 用同目录 psc.cmd 转调 python -m psc（Phase 4 补）。
+    壳从 cwd 定位仓库，与版本无关，故全版本共享一个 bin 下的入口。
+    POSIX 装 sh 壳 ``psc``；Windows 装 ``psc.ps1`` + ``psc.cmd``
+    （cmd 绕 ExecutionPolicy，两者同一实现）。源文件缺失时安静跳过。
     """
-    if os.name == "nt":
-        return
-    src = repo_root / "tools" / "psc" / "psc"
-    if not src.is_file():
-        return
+    names = ("psc.ps1", "psc.cmd") if os.name == "nt" else ("psc",)
     bindir = root / "bin"
-    bindir.mkdir(parents=True, exist_ok=True)
-    dst = bindir / "psc"
-    shutil.copyfile(src, dst)
-    dst.chmod(0o755)
+    for name in names:
+        src = repo_root / "tools" / "psc" / name
+        if not src.is_file():
+            continue
+        bindir.mkdir(parents=True, exist_ok=True)
+        dst = bindir / name
+        shutil.copyfile(src, dst)
+        if name == "psc":
+            dst.chmod(0o755)
 
 
 def run_setup(verb: str, argv: list[str], repo_root: Path, *, bootstrap: bool = False) -> int:
