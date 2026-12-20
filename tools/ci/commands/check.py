@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 NAME = "check"
 SUMMARY = "门禁：按阶段跑静态守卫 / 格式 / 构建检查"
-USAGE = "psc check [--stage push|ci] [--scope 文件…] [--only 检查器名…] [-- 检查器参数…]"
-DETAIL = (
-    "跑 preflight 门禁（原 preflightcheck.py）。默认全阶段；\n"
-    "--stage push 推前快检，--stage ci 全量；--scope 限定改动文件；\n"
-    "--only 只跑指定检查器（全名 check-xxx 或短名 xxx，可多次）；\n"
-    "单跑时 -- 之后的参数原样透传给该检查器，与直调它等价。"
-)
-FLAGS = ("--stage push|ci", "--scope 文件…", "--only 检查器名…", "-- 检查器参数…")
+
+
+def build_parser(prog: str = "psc check") -> argparse.ArgumentParser:
+    """参数借本域 preflightcheck 的那一份（--stage / --scope / --only / 透传）。"""
+    from ..preflightcheck import build_parser as ci_parser
+
+    return ci_parser(prog)
 
 
 def run(argv: list[str], repo_root: Path) -> int:

@@ -1,11 +1,12 @@
 """psc 顶层 CLI —— 注册表驱动的扁平一级命令门面。
 
 对齐 git 的接口哲学：
-- 一级即动词，help 从注册表一处生成（新增命令 = 加一条 Command）；
+- 一级即动词，命令由各域 commands/ 贡献，psc 只做发现与分发；
 - 全局开关在前、命令开关在后；``psc help <cmd>`` 与 ``psc <cmd> -h`` 一致；
 - 从 cwd 向上定位仓库，仓库外明确报错，不猜默认版本。
 
-实现在 commands/ 下；每个一级命令一个门面模块，注册表只持实现引用。
+命令级 help 由命令自己的 ``build_parser()`` 渲染（参数只有一份定义）；
+``psc --help`` 的列表只读静态元数据，不装载任何命令实现。
 """
 
 from __future__ import annotations
@@ -68,25 +69,25 @@ def render_help(root: Path | None) -> str:
 
 
 def render_command_help(c: Command) -> str:
-    lines = [
-        f"psc {c.name} — {c.summary}",
-        "",
-        f"用法: {c.usage}",
-        "",
-        c.detail,
-    ]
-    if c.flags:
-        lines += ["", "选项:", *(f"  {f}" for f in c.flags)]
-    return "\n".join(lines)
+    """命令级 help —— 正文由该命令自己的 argparse parser 生成。
+
+    参数说明只存在 parser 一处（命令模块从它的域里取，不重写），
+    所以 ``psc <cmd> -h``、``psc help <cmd>`` 与下游自己的 ``-h`` 说的是同一份参数。
+    """
+    head = f"psc {c.name} — {c.summary}\n\n"
+    parser = c.parser(f"psc {c.name}")
+    if parser is None:
+        return head + "（该命令没有 build_parser，参数见所属域的脚本）\n"
+    return head + parser.format_help()
 
 
 def build_parser() -> argparse.ArgumentParser:
     """注册表驱动的标准 argparse 子命令解析器。
 
     每个一级命令是一个 subparser：命令识别、`psc <cmd> -h`、未知命令报错都走
-    标准 argparse。但子 parser 只用 REMAINDER 收参数、原样透传给下游（setup.py
-    等各有自己的 argparse 且是参数真源）——psc 门面不重复定义 flag，避免双真源。
-    help 正文仍从注册表一处生成（见 main 对 -h 的处理）。
+    标准 argparse。但子 parser 只用 REMAINDER 收参数、原样透传给下游（命令参数
+    由该命令自己的 build_parser 定义，psc 门面不复制一份，避免双真源）。
+    命令级 help 正文也来自那个 parser（见 render_command_help）。
     """
     ap = argparse.ArgumentParser(add_help=False, prog="psc")
     ap.add_argument("-h", "--help", action="store_true", help="打印帮助")
@@ -100,8 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp = sub.add_parser(
             c.name,
             help=c.summary if not c.hidden else argparse.SUPPRESS,
-            add_help=False,  # -h 用 store_true 接住，正文由门面渲染注册表 help
-            description=c.detail,
+            add_help=False,  # -h 用 store_true 接住，正文由命令自己的 parser 渲染
         )
         # 接住 -h/--help，避免 argparse 当作未知参数报错；真正的 help 正文
         # 由 main 渲染注册表（保证与 psc help <cmd> 一处生成、完全一致）。

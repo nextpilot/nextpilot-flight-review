@@ -1,17 +1,19 @@
-"""configure 一次算完（内部命令，不列 --help） —— psc 一级命令门面，转调 tools/setup/setup.py。"""
+"""configure 一次算完（内部命令，不列 --help） —— psc 一级命令，转调本域 setup.py。"""
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
-from .common import run_setup
+from .common import run_setup, verb_parser
 
 NAME = "prepare"
 SUMMARY = "configure 一次算完（内部接口，configure 门禁调用）"
-USAGE = "psc prepare [--cc CC] [--out DIR] [--no-install]"
-DETAIL = "CMake configure 时自动调用的门禁；手工也能跑。"
-FLAGS = ("--cc", "--out", "--no-install")
 HIDDEN = True
+
+
+def build_parser(prog: str = "psc prepare") -> argparse.ArgumentParser:
+    return verb_parser("prepare", prog)
 
 
 def run(argv: list[str], repo_root: Path) -> int:

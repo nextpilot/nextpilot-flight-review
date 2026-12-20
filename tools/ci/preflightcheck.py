@@ -352,16 +352,9 @@ def split_passthrough(argv: list[str]) -> tuple[list[str], list[str]]:
     return argv[:i], argv[i + 1 :]
 
 
-def run(argv: list[str] | None = None) -> int:
-    """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。
-
-    ``--`` 之后的参数原样追加到被选中的那个检查器命令行末尾（在公共参数之后，
-    因此检查器自己的同名选项覆盖门禁给的默认值）。只允许配单个 ``--only``：
-    同一串参数塞给多个检查器没有明确语义。
-    """
-    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES, ONLY, PASSTHROUGH
-    rest, passthrough = split_passthrough(list(sys.argv[1:] if argv is None else argv))
-    parser = argparse.ArgumentParser(add_help=True)
+def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
+    """门禁的参数定义 —— ``psc check`` 与 ``python -m ci`` 共用这一份，不另写一份 help。"""
+    parser = argparse.ArgumentParser(prog=prog, add_help=True)
     parser.add_argument(
         "--scope",
         help=(
@@ -385,7 +378,19 @@ def run(argv: list[str] | None = None) -> int:
         help="只跑指定检查器（全名 check-xxx 或短名 xxx，可多次）",
     )
     parser.add_argument("--list", action="store_true", help="列出各阶段会跑的检查器")
-    args = parser.parse_args(rest)
+    return parser
+
+
+def run(argv: list[str] | None = None) -> int:
+    """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。
+
+    ``--`` 之后的参数原样追加到被选中的那个检查器命令行末尾（在公共参数之后，
+    因此检查器自己的同名选项覆盖门禁给的默认值）。只允许配单个 ``--only``：
+    同一串参数塞给多个检查器没有明确语义。
+    """
+    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES, ONLY, PASSTHROUGH
+    rest, passthrough = split_passthrough(list(sys.argv[1:] if argv is None else argv))
+    args = build_parser().parse_args(rest)
 
     INCLUDE = tuple(args.include)
     IGNORE = tuple(args.ignore)

@@ -60,6 +60,37 @@ class CommandModuleTest(unittest.TestCase):
         self.assertFalse((TOOLS / "psc" / "commands").exists())
 
 
+class ParserTest(unittest.TestCase):
+    """命令 help 由命令自己的 build_parser 生成，register 不另存一份参数文本。"""
+
+    def test_every_command_renders_help(self):
+        for name in registry.COMMANDS:
+            with self.subTest(name=name):
+                cmd = registry.COMMANDS[name]
+                parser = cmd.parser()
+                self.assertIsNotNone(parser, f"{name} 没提供 build_parser")
+                self.assertEqual(parser.prog, f"psc {name}")
+                self.assertIn(f"psc {name}", parser.format_help())
+
+    def test_check_help_lists_its_own_flags(self):
+        text = registry.COMMANDS["check"].parser().format_help()
+        for flag in ("--stage", "--scope", "--only"):
+            self.assertIn(flag, text)
+
+    def test_install_help_comes_from_setup_core(self):
+        # 参数定义只有 setup.py 里那一份，命令模块转手暴露，不重写。
+        text = registry.COMMANDS["install"].parser().format_help()
+        self.assertIn("--dry-run", text)
+        self.assertIn("--only", text)
+
+    def test_metadata_has_no_handwritten_help_fields(self):
+        # USAGE / DETAIL / FLAGS 已废弃：手写一份 + parser 一份就是两个真源。
+        meta = registry.read_metadata(
+            registry.TOOLS_DIR / "ci" / "commands" / "check.py",
+        )
+        self.assertEqual(set(meta) - {"NAME", "SUMMARY", "PHASE", "HIDDEN"}, set())
+
+
 class HandlerWiringTest(unittest.TestCase):
     def test_handler_dispatches_to_domain_module_run(self):
         for name, domain in DOMAINS.items():

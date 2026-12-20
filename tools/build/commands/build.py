@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 NAME = "build"
 SUMMARY = "本地统一编译入口（release / debug / clang / asan / workbench）"
-USAGE = "psc build [--config release|debug|clang|asan|workbench]"
-DETAIL = (
-    "按配置跑 configure → build → ctest。配置是单一真源 tools/build/configs.py，\n"
-    "与 CI build-and-test.yml 同名配置参数一一对应。--list 列全部配置。"
-)
-FLAGS = ("--config release|debug|clang|asan|workbench", "--list", "--no-tests", "--root")
+
+
+def build_parser(prog: str = "psc build") -> argparse.ArgumentParser:
+    """参数借本域 __main__ 的那一份（--config / --list / --no-tests / --root）。"""
+    from ..__main__ import build_parser as build_parser_
+
+    return build_parser_(prog)
 
 
 def run(argv: list[str], repo_root: Path) -> int:

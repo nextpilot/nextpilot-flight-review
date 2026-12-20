@@ -18,11 +18,11 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ### psc 统一命令入口（`tools/psc/`）
 
-git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。一级命令由各域贡献——命令文件住在它所属的域里（`setup/commands/`、`ci/commands/`、`build/commands/`、`codegen/commands/`、`pack/commands/`），psc 扫 `tools/*/commands/*.py` 发现并分发，自己不持有任何命令；新增一级命令只在该域放一个自描述文件，psc 与 help 都不用改，漏声明 / 重名由 `ci/check-psc-registry.py` 拦。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
+git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。一级命令由各域贡献——命令文件住在它所属的域里（`setup/commands/`、`ci/commands/`、`build/commands/`、`codegen/commands/`、`pack/commands/`），psc 扫 `tools/*/commands/*.py` 发现并分发，自己不持有任何命令；新增一级命令只在该域放一个自描述文件（`NAME` / `SUMMARY` + `build_parser` / `run`），psc 与 help 都不用改，漏声明 / 重名 / 缺契约由 `ci/check-psc-registry.py` 拦。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
 
 入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调在各自域的 `commands/`，`tools/psc/` 只管解析、分发与 help。
 
-顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、`psc <cmd> -h`、未知命令报错走 argparse；但子 parser 不重复定义下游 flag（setup.py 等是参数真源），透传参数从原始 argv 切片保序，`psc <cmd> -h` 与 `psc help <cmd>` 正文一致（help 从注册表一处生成）。
+顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、未知命令报错走 argparse；子 parser 只接 `-h` 与 REMAINDER，透传参数从原始 argv 切片保序。命令自己的参数由该命令模块的 `build_parser(prog)` 定义——`psc <cmd> -h` 与 `psc help <cmd>` 都拿它 `format_help()` 渲染，参数说明只有这一份（setup 的六个动词借 `setup.py` 里 `Cli.subparser(verb)`，check 借 `preflightcheck.build_parser`，build 借 `build.__main__.build_parser`）；注册表只静态读 `NAME` / `SUMMARY` / `PHASE` / `HIDDEN` 供 `psc --help` 列表，不存任何参数文本。
 
 输出统一走 `tools/runtime/log.py`（`tools/psc/output.py` 只再做一层名字导出；stdlib logging，不落盘、只到 stdout/stderr）：命令失败时门面醒目打印「命令名 + 退出码 + 环境 + 失败详情提示」，异常兜底也打印问题，不静默。`detect_env()` 识别 `github-ci`/`gitee-ci`/`ci`/`dev`（GitHub 优先于通用 CI），INFO/成功→stdout，警告/错误→stderr。颜色仅交互终端启用；CI 或非 TTY 自动无色——GitHub 日志里 ANSI 码是乱码，必须关；`NO_COLOR` 强制关、`FORCE_COLOR` 强制开可覆盖。
 

@@ -7,6 +7,7 @@ install/uninstall/doctor/repair/update/prepare 六个命令都经这里转调
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import os
 import shutil
@@ -15,6 +16,9 @@ from pathlib import Path
 
 # 内核脚本与本文件同域，按本模块位置定位，不拼仓库相对路径。
 _SETUP_SCRIPT = Path(__file__).resolve().parents[1] / "setup.py"
+
+# 内核只加载一次：psc 的 -h 与未知参数校验都要取它，重复 exec 4090 行没有意义。
+_CORE = None
 
 
 def load_setup():
@@ -27,6 +31,21 @@ def load_setup():
     sys.modules["ps_setup"] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+def setup_core():
+    """本域内核模块（只加载一次，供 run 与 parser 共用）。"""
+    global _CORE
+    if _CORE is None:
+        _CORE = load_setup()
+    return _CORE
+
+
+def verb_parser(verb: str, prog: str) -> argparse.ArgumentParser:
+    """借内核里那一份动词参数定义（动词参数的唯一真源在 setup.py，不在这里重写）。"""
+    parser = setup_core().Cli.subparser(verb)
+    parser.prog = prog
+    return parser
 
 
 def resolve_root(argv: list[str]) -> Path:
@@ -65,7 +84,7 @@ def run_setup(verb: str, argv: list[str], repo_root: Path, *, bootstrap: bool = 
     verb    传给 Cli.main 的动词名（doctor 传 "check"）
     bootstrap  install 成功后是否装 psc 壳（仅 install 用）
     """
-    mod = load_setup()
+    mod = setup_core()
     rc = int(mod.Cli.main([verb, *argv]))
     if bootstrap and rc == 0 and "--dry-run" not in argv:
         install_psc_shim(repo_root, resolve_root(argv))

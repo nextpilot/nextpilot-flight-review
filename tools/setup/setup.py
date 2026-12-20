@@ -3920,11 +3920,19 @@ class Cli:
             return 0
         return 0 if director.run_install(names, skip_system=args.skip_system, only=only) == 0 else 1
 
+    # 动词清单与顺序：build_parser 的 help 列表、psc 一级命令都从这里取。
+    VERBS = ("install", "uninstall", "check", "repair", "update", "prepare")
+    INTERNAL_VERBS = ("prepare",)
+
     @staticmethod
-    def build_parser() -> argparse.ArgumentParser:
+    def _parser_base():
+        """顶层 ``setup`` parser 与其子命令的环境开关容器。
+
+        三个环境路径开关两边都认（`setup --root X install qt` 与
+        `setup install qt --root X` 等价），子命令侧的缺省用 SUPPRESS，
+        避免把全局侧已解析到的值冲掉。
+        """
         # git 式：全局开关在子命令前，子命令自己的开关在子命令后。
-        # 三个环境路径开关两边都认（`setup --root X install qt` 与 `setup install qt --root X` 等价），
-        # 子命令侧的缺省用 SUPPRESS，避免把全局侧已解析到的值冲掉。
         ap = argparse.ArgumentParser(
             prog="setup",
             description="开发环境守卫：install 装 / uninstall 卸 / check 体检 / repair 修接线 / update 版本清单",
@@ -3937,61 +3945,78 @@ class Cli:
             ("--qt-dir", "Qt 前缀（等价 -DPS_QT_DIR：命令行给出的前缀按 cache 处理，不被自动发现覆盖）"),
             ("--ccache-dir", "ccache 缓存目录（等价 -DCCACHE_DIR；缺省 $PS_DEPS_ROOT/caches/ccache）"),
         )
-        for flag, text in env_flags:
-            ap.add_argument(flag, default="", help=text)
         common = argparse.ArgumentParser(add_help=False)
         for flag, text in env_flags:
+            ap.add_argument(flag, default="", help=text)
             common.add_argument(flag, default=argparse.SUPPRESS, help=text)
-
         sub = ap.add_subparsers(dest="command", metavar="<命令>", title="子命令")
+        return ap, sub, common
+
+    @staticmethod
+    def add_verb_parser(sub, common, verb: str) -> argparse.ArgumentParser:
+        """注册一个动词的参数 —— 动词参数的唯一定义处，setup 与 psc 共用同一份。"""
         hidden = argparse.SUPPRESS
 
-        p = sub.add_parser("install", parents=[common], help="装组件（不给组件就全量）")
-        p.add_argument(
-            "names",
-            nargs="*",
-            metavar="组件",
-            help="cmake / ninja / ccache / python / rust / qt / msvc / git / actionlint / prettier",
-        )
-        p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
-        p.add_argument(
-            "--only",
-            nargs="+",
-            default=[],
-            metavar="包",
-            help="配 python 用：只补 requirements 里这几项（版本仍取 requirements）",
-        )
-        p.add_argument("--skip-system", action="store_true", help=hidden)
+        if verb == "install":
+            p = sub.add_parser("install", parents=[common], help="装组件（不给组件就全量）")
+            p.add_argument(
+                "names",
+                nargs="*",
+                metavar="组件",
+                help="cmake / ninja / ccache / python / rust / qt / msvc / git / actionlint / prettier",
+            )
+            p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
+            p.add_argument(
+                "--only",
+                nargs="+",
+                default=[],
+                metavar="包",
+                help="配 python 用：只补 requirements 里这几项（版本仍取 requirements）",
+            )
+            p.add_argument("--skip-system", action="store_true", help=hidden)
+        elif verb == "uninstall":
+            p = sub.add_parser("uninstall", parents=[common], help="卸组件（all=全部）")
+            p.add_argument("names", nargs="+", metavar="组件", help="组件名；all=全部")
+            p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
+            p.add_argument("--force", action="store_true", help="跳过确认")
+        elif verb == "check":
+            p = sub.add_parser("check", parents=[common], help="体检：实测 / 要求 / 来源 / 落点 / 修法")
+            p.add_argument("names", nargs="*", metavar="组件", help="只查某一样时给组件名；不给=全查")
+            p.add_argument("--json", action="store_true", help="机器可读输出")
+        elif verb == "repair":
+            p = sub.add_parser("repair", parents=[common], help="修接线：env 文件 / 薄壳 / git hooks / 终端入口")
+            p.add_argument("--check", action="store_true", help=hidden)
+        elif verb == "update":
+            p = sub.add_parser(
+                "update", parents=[common], help="版本清单：列版本；--update-hashes [--write] 回写 sha256"
+            )
+            p.add_argument("names", nargs="*", metavar="组件")
+            p.add_argument("--json", action="store_true", help="机器可读输出")
+            p.add_argument("--update-hashes", action="store_true", help="重算 artifacts 的 sha256（默认只报差异）")
+            p.add_argument("--write", action="store_true", help="与 --update-hashes 配合：确认后写回 toolchain.json")
+        elif verb == "prepare":
+            p = sub.add_parser("prepare", parents=[common], help=hidden)
+            p.add_argument("--cc", default="", help=hidden)
+            p.add_argument("--out", default="", help=hidden)
+            p.add_argument("--no-install", action="store_true", help=hidden)
+        else:
+            raise KeyError(f"未定义的 setup 动词：{verb}")
+        return p
 
-        p = sub.add_parser("uninstall", parents=[common], help="卸组件（all=全部）")
-        p.add_argument("names", nargs="+", metavar="组件", help="组件名；all=全部")
-        p.add_argument("--dry-run", action="store_true", help="只列出将做什么，不改磁盘")
-        p.add_argument("--force", action="store_true", help="跳过确认")
-
-        p = sub.add_parser("check", parents=[common], help="体检：实测 / 要求 / 来源 / 落点 / 修法")
-        p.add_argument("names", nargs="*", metavar="组件", help="只查某一样时给组件名；不给=全查")
-        p.add_argument("--json", action="store_true", help="机器可读输出")
-
-        p = sub.add_parser("repair", parents=[common], help="修接线：env 文件 / 薄壳 / git hooks / 终端入口")
-        p.add_argument("--check", action="store_true", help=hidden)
-
-        p = sub.add_parser("update", parents=[common], help="版本清单：列版本；--update-hashes [--write] 回写 sha256")
-        p.add_argument("names", nargs="*", metavar="组件")
-        p.add_argument("--json", action="store_true", help="机器可读输出")
-        p.add_argument("--update-hashes", action="store_true", help="重算 artifacts 的 sha256（默认只报差异）")
-        p.add_argument("--write", action="store_true", help="与 --update-hashes 配合：确认后写回 toolchain.json")
-
-        # ---- 内部接口：同样是子命令，但不列进 --help（--help-all 才给清单）----
-        internal = ("prepare",)
-        parsers = {name: sub.add_parser(name, parents=[common], help=hidden) for name in internal}
-        # argparse 对子命令不认 SUPPRESS（会原样打出 ==SUPPRESS==），直接把这几行从清单里摘掉
-        sub._choices_actions = [a for a in sub._choices_actions if a.dest not in internal]
-
-        p = parsers["prepare"]
-        p.add_argument("--cc", default="", help=hidden)
-        p.add_argument("--out", default="", help=hidden)
-        p.add_argument("--no-install", action="store_true", help=hidden)
+    @staticmethod
+    def build_parser() -> argparse.ArgumentParser:
+        ap, sub, common = Cli._parser_base()
+        for verb in Cli.VERBS:
+            Cli.add_verb_parser(sub, common, verb)
+        # argparse 对子命令不认 SUPPRESS（会原样打出 ==SUPPRESS==），直接把内部接口从清单里摘掉
+        sub._choices_actions = [a for a in sub._choices_actions if a.dest not in Cli.INTERNAL_VERBS]
         return ap
+
+    @staticmethod
+    def subparser(verb: str) -> argparse.ArgumentParser:
+        """单个动词的完整 parser（含全局环境开关），给 psc 的一级命令渲染 help 与校验参数用。"""
+        _, sub, common = Cli._parser_base()
+        return Cli.add_verb_parser(sub, common, verb)
 
     @staticmethod
     def render_all_commands() -> str:
