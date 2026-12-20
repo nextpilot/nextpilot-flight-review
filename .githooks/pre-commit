@@ -13,14 +13,15 @@
 # 本 hook 不阻断提交：格式化只修不拦，工具缺失时打印提示后放行。
 # 唯一会打印告警的是"疑似整文件重排"——告警后仍放行，但推之前必须处理
 # （见 docs/develop/push-gate.md 的三条硬禁令）。
-# 真正阻断推送的是 pre-push（调 tools/ci/preflightcheck.sh）。
+# 真正阻断推送的是 pre-push（调 tools/psc/psc check --stage push）。
 #
-# 具体逻辑在 tools/ci/preflightcheck.py --stage commit，避免 hook 与 CI 各写一套规则。
+# 具体逻辑在 tools/psc/psc check --stage commit，避免 hook 与 CI 各写一套规则。
+# 解释器探测只在 tools/psc/psc 一处：hook 先把命令交给它，由它找 Python。
 
 set -u
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-[ -f "$ROOT/tools/ci/preflightcheck.sh" ] || exit 0
+[ -x "$ROOT/tools/psc/psc" ] || exit 0
 
 GIT_DIR=$(git rev-parse --git-dir 2>/dev/null) || exit 0
 if [ -f "$GIT_DIR/MERGE_HEAD" ] || [ -d "$GIT_DIR/rebase-merge" ] || [ -d "$GIT_DIR/rebase-apply" ] ||
@@ -34,5 +35,5 @@ if git diff --cached --quiet; then
     exit 0
 fi
 
-bash "$ROOT/tools/ci/preflightcheck.sh" --stage commit || true
+"$ROOT/tools/psc/psc" check --stage commit || true
 exit 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# 推送前门禁：跑 tools/ci/preflightcheck.sh 门面，基准 origin/main。
+# 推送前门禁：调 tools/psc/psc check 门面，基准 origin/main。
 #
 # 每个 clone 启用一次：
 #   git config core.hooksPath .githooks
@@ -18,7 +18,7 @@ set -u
 }
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-[ -f "$ROOT/tools/ci/preflightcheck.sh" ] || exit 0
+[ -x "$ROOT/tools/psc/psc" ] || exit 0
 
 REMOTE=${1:-origin}
 
@@ -56,7 +56,13 @@ if [ -z "$base" ]; then
     exit 1
 fi
 
-if ! bash "$ROOT/tools/ci/preflightcheck.sh" --stage push --scope "${base}...HEAD"; then
+"$ROOT/tools/psc/psc" check --stage push --scope "${base}...HEAD"
+rc=$?
+if [ "$rc" = "127" ]; then
+    echo "[pre-push] 环境里找不到 Python 解释器，门禁无法执行，本次放行（安装见 docs/develop/building.md）。" >&2
+    exit 0
+fi
+if [ "$rc" != "0" ]; then
     echo "[pre-push] 门禁失败：修完再推。确需绕过用 SKIP_PREFLIGHT=1 git push（不建议）。"
     exit 1
 fi

@@ -48,4 +48,4 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Verify ${{ matrix.lib }} baseline hash
-        run: python3 tools/ci/check-3rdparty-vendoring.py --check --lib ${{ matrix.lib }}
+        run: tools/psc/psc check --only check-3rdparty-vendoring --stage ci -- --check --lib ${{ matrix.lib }}

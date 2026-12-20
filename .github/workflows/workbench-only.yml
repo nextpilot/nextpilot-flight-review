@@ -86,4 +86,4 @@ jobs:
           python-version: "3.12"
 
       - name: Directory visibility guard (including business registration surface)
-        run: python3 tools/ci/check-architecture-visibility.py --scope all
+        run: tools/psc/psc check --only check-architecture-visibility --stage ci -- --scope all

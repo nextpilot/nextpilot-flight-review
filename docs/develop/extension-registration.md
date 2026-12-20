@@ -85,5 +85,5 @@ Workbench Contribution 不使用这张表：它的声明面由 `initialize()` �
 1. 在 `src/CMakeLists.txt` 的对应分支加入该模块目录（全量分支必加；工作台分支按最小闭包需要决定）。
 2. 把 target 接进产品组合根或扩展清单，用 `registerBuiltinExtension(description, factory)` 登记。
 3. 若该包有依赖（`ps_uischema` 等只在全量模式编的机制库），确认链依赖只在 `NOT PS_WORKBENCH_ONLY` 分支引入。
-4. 跑 `tools/ci/preflightcheck.py`、该包测试、全量测试和 `plotscope --smoke`。
+4. 跑 `tools/psc/psc check --stage push`、该包测试、全量测试和 `plotscope --smoke`。
 5. 代码不依赖旧装配层（`Pack` / `Intent` / `ExtensionRegistry` / `src/product`），按 `src/plotscope/workbench/contrib/AGENTS.md` / `src/plotscope/toolbox/AGENTS.md` 的契约写。

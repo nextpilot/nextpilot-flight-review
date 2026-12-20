@@ -78,20 +78,20 @@ jobs:
         # actionlint 管语法和 run 块的 shellcheck，管不到「引用了哪个 step 的哪个 output」：
         # GitHub Actions 对写错的 id/key 不报错，运行时只给空串——tidy 的 base 就是这么丢的，
         # 空串传到 git diff 里才炸，失败点离原因几十行，还被 if: 门挡着看不见。
-        run: python3 tools/ci/check-workflow-outputs.py .github/workflows
+        run: tools/psc/psc check --only check-workflow-outputs --stage ci -- .github/workflows
 
       - name: CI registry metadata contract
         # 新增 check-*.py 忘了声明 CATEGORY/DESCRIPTION、类别写错、短名冲突，
         # 门面就无法生成正确的 help / 去向。守卫读脚本头部元数据（静态、无副作用），
         # 让这类遗漏在 CI 当场变红，而不是等到 psc check --list 才发现。
-        run: python3 tools/ci/check-ci-registry.py
+        run: tools/psc/psc check --only check-ci-registry --stage ci
 
       - name: Workflow source-of-truth contract
         # configs.py 是本地 psc build 的构建参数真源，build-and-test.yml 里的
         # asan flag 是手写 mirror。手改一边忘了另一边会造成"本地能过、CI 红"，
         # 编译器和 review 都抓不到。守卫静态读两边（AST + 正则）逐字比对；
         # weekly sanitizers.yml 是全量腿、flag 本就不同，不在对齐范围。
-        run: python3 tools/ci/check-workflow-drift.py
+        run: tools/psc/psc check --only check-workflow-drift --stage ci
 
   format:
     name: format (C++, changed lines)
@@ -216,12 +216,12 @@ jobs:
       # 链接死活与排版无关：文档搬家、目录改名都不会让 markdownlint 变红，
       # 只会让读者点不开。全仓扫（49 个文件，亚秒级），不做改动行过滤。
       - name: relative links (whole repo)
-        run: python3 tools/ci/check-doc-links.py
+        run: tools/psc/psc check --only check-doc-links --stage ci
 
       # 写法铁律（见根 AGENTS.md）：章节号引用、私有批次代号、历史叙事一律不进仓库。
       # 扫的是 git 跟踪的 md/源码/CMake，与文档排版无关，同样全仓扫。
       - name: writing hygiene (whole repo)
-        run: python3 tools/ci/check-writing-hygiene.py
+        run: tools/psc/psc check --only check-writing-hygiene --stage ci
 
   guards:
     name: guards (architecture visibility + VSCode alignment)
@@ -240,7 +240,7 @@ jobs:
           python-version: "3.12"
 
       - name: Directory visibility + business registration surface (full)
-        run: python3 tools/ci/check-architecture-visibility.py --scope all --no-cache
+        run: tools/psc/psc check --only check-architecture-visibility --stage ci -- --scope all --no-cache
 
       - name: Resolve base
         id: base
@@ -254,8 +254,8 @@ jobs:
       - name: VSCode alignment audit (changed files)
         run: |
           set -euo pipefail
-          python3 tools/ci/check-vscode-alignment.py --stage ci \
-            --scope "${{ steps.base.outputs.base }}...HEAD"
+          tools/psc/psc check --only check-vscode-alignment --stage ci \
+            -- --stage ci --scope "${{ steps.base.outputs.base }}...HEAD"
 
   python:
     name: python (format)

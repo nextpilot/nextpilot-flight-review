@@ -4,11 +4,12 @@
 检查器在模块级声明 `STAGES`；`STAGES` 可以是阶段元组，也可以是
 `{"commit": "write", "push": "check", "ci": "check"}` 这样的阶段到动作映射。
 调度器按当前阶段选择检查器，并用 `--stage` / `--action` 把阶段和动作传下去；
-`--only` 可只跑指定检查器（workflow 按 job 并行时用）。
+`--only` 可只跑指定检查器（workflow 按 job 并行时用）；`--` 之后的参数原样透传给
+那一个检查器，单跑不注入门禁的阶段/选面，与直调检查器脚本等价。
 新增检查器只需在本目录放一个 .py，不再维护中心清单。
 
-两种调用同一份实现：脚本方式 ``python tools/ci/preflightcheck.py``（git hook
-经 preflightcheck.sh 走这条）、包方式 ``python -m ci``（psc check 走这条）。
+两种调用同一份实现：脚本方式 ``python tools/ci/preflightcheck.py``、包方式
+``python -m ci``。git hook 与 CI 都经 ``tools/psc/psc check`` 进来，不直调本文件。
 """
 
 from __future__ import annotations
@@ -49,7 +50,8 @@ BASE = ""
 INCLUDE: tuple[str, ...] = ()
 IGNORE: tuple[str, ...] = ()
 ENV_OVERRIDES: tuple[str, ...] = ()
-ONLY: tuple[str, ...] = ()  # --only 指定的检查器名（全名或短名）
+ONLY: tuple[str, ...] = ()
+PASSTHROUGH: tuple[str, ...] = ()  # `--` 之后原样给检查器的参数（仅单跑）  # --only 指定的检查器名（全名或短名）
 ENV = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
 
 
@@ -120,6 +122,7 @@ def discover(stage: str) -> list[CheckSpec]:
     """
     specs: list[CheckSpec] = []
     meta_stage = "push" if stage == "develop" else stage
+    single = len(ONLY) == 1
     for meta in registry_discover(CHECKERS_DIR):
         if meta_stage not in meta.stages:
             continue
@@ -130,7 +133,13 @@ def discover(stage: str) -> list[CheckSpec]:
         scope = RAW_SCOPE
         action = meta.action_for("commit" if stage == "commit" else meta_stage)
         base = BASE
-        args = common_args(stage if stage in STAGES else "", action, scope, base)
+        # 单跑（--only 恰好一个）不注入门禁的阶段/选面：它要的就是"原样跑这个检查器"，
+        # 与 workflow 直调 tools/ci/check-*.py 逐字等价；多跑与全量才统一注入。
+        args = (
+            ("--root={root}", *PASSTHROUGH)
+            if single
+            else common_args(stage if stage in STAGES else "", action, scope, base)
+        )
         specs.append(
             CheckSpec(
                 "检查器",
@@ -335,9 +344,23 @@ def branch_base(stage: str, explicit: str) -> str:
     return resolve_ref(ref)
 
 
+def split_passthrough(argv: list[str]) -> tuple[list[str], list[str]]:
+    """按 ``--`` 切成「门禁自己的参数」与「原样透传给检查器的参数」。"""
+    if "--" not in argv:
+        return argv, []
+    i = argv.index("--")
+    return argv[:i], argv[i + 1 :]
+
+
 def run(argv: list[str] | None = None) -> int:
-    """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。"""
-    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES, ONLY
+    """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。
+
+    ``--`` 之后的参数原样追加到被选中的那个检查器命令行末尾（在公共参数之后，
+    因此检查器自己的同名选项覆盖门禁给的默认值）。只允许配单个 ``--only``：
+    同一串参数塞给多个检查器没有明确语义。
+    """
+    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES, ONLY, PASSTHROUGH
+    rest, passthrough = split_passthrough(list(sys.argv[1:] if argv is None else argv))
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument(
         "--scope",
@@ -362,12 +385,15 @@ def run(argv: list[str] | None = None) -> int:
         help="只跑指定检查器（全名 check-xxx 或短名 xxx，可多次）",
     )
     parser.add_argument("--list", action="store_true", help="列出各阶段会跑的检查器")
-    args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
+    args = parser.parse_args(rest)
 
     INCLUDE = tuple(args.include)
     IGNORE = tuple(args.ignore)
     ENV_OVERRIDES = tuple(args.env)
     ONLY = tuple(args.only)
+    PASSTHROUGH = tuple(passthrough)
+    if passthrough and len(ONLY) != 1:
+        raise SystemExit("-- 之后的参数用于透传给单个检查器：必须同时用 --only 指定恰好一个检查器")
 
     _prepare()
     os.environ.setdefault("PYTHONUTF8", "1")
@@ -380,7 +406,9 @@ def run(argv: list[str] | None = None) -> int:
 
     stage = normalize_stage(args.stage) or "develop"
     # 选面按 stage 取默认，显式给的照用（门的默认面只是默认，不是唯一合法值）。
-    scope = parse_scope(args.scope, stage, ROOT)
+    # 单跑不向检查器注入选面，门禁自己的文件集也就不该卡 CI base：按 all 展示。
+    single = len(ONLY) == 1
+    scope = parse_scope(args.scope or ("all" if single else None), stage, ROOT)
     SCOPE = scope.raw
     RAW_SCOPE = (args.scope or "").strip()
     BASE = scope.base

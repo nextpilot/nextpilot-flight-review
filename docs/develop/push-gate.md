@@ -16,12 +16,12 @@ CI 与本地同一口径：特性分支和手动触发取 `merge-base(目标分�
 ## 命令
 
 ```bash
-python3 tools/ci/preflightcheck.py --stage commit   # 模拟提交：暂存区格式化 + 重排告警
-python3 tools/ci/preflightcheck.py --stage push     # 推前：格式 / 脚本 / workflow / mypy / 重排告警
-python3 tools/ci/preflightcheck.py --stage ci       # 全量：加构建 + ctest + tidy + arch-guard
+tools/psc/psc check --stage commit   # 模拟提交：暂存区格式化 + 重排告警
+tools/psc/psc check --stage push     # 推前：格式 / 脚本 / workflow / mypy / 重排告警
+tools/psc/psc check --stage ci       # 全量：加构建 + ctest + tidy + arch-guard
 ```
 
-Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
+Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口）。git hook 与 CI 都走这个入口，不再直调 `tools/ci/preflightcheck.py`。
 
 `--stage` 只接受 `develop` / `commit` / `push` / `ci`。`--scope` 是**选择面**，不写就按 stage 取默认——`develop`=`worktree`（整个工作区）、`commit`=`staged`（暂存区，强制写盘）、`push` / `ci`=`<base>...HEAD`（三点增量，base 取 upstream / CI 环境变量）。
 

@@ -192,8 +192,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # 存量不计、新增阻断。脚本自己解析 diff 的新增行号与 warning 行号的交集，
           # 有交集才 exit 1——报的是你这次新写的那一行，不是历史欠账。
-          python3 tools/ci/check-clang-tidy.py \
-            --log "$LOG" --scope "${{ steps.changed.outputs.base }}...HEAD"
+          tools/psc/psc check --only check-clang-tidy --stage ci \
+            -- --log "$LOG" --scope "${{ steps.changed.outputs.base }}...HEAD"
 
       - name: Upload clang-tidy log
         if: always() && steps.changed.outputs.files != ''

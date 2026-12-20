@@ -22,9 +22,10 @@ _spec.loader.exec_module(product_bins)
 
 
 class ToolsLayoutTest(unittest.TestCase):
-    def test_only_preflight_shell_remains(self):
+    def test_ci_has_no_shell(self):
+        # 门禁启动不再由 tools/ci 里的 shell 承担：git hook 直接调 tools/psc/psc。
         shells = sorted(path.name for path in CI.glob("*.sh"))
-        self.assertEqual(shells, ["preflightcheck.sh"])
+        self.assertEqual(shells, [])
 
     def test_legacy_shells_absent(self):
         legacy = {

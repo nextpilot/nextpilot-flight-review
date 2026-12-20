@@ -77,11 +77,11 @@
 推之前必须过门禁，权威口径见 [`docs/develop/push-gate.md`](docs/develop/push-gate.md)。一条命令：
 
 ```bash
-python3 tools/ci/preflightcheck.py --stage push   # 推前：格式 / 对位 / 脚本 / workflow / 文档链接 / 写法 / 许可 / 重排告警
-python3 tools/ci/preflightcheck.py --stage ci    # 全量：加目录可见性 + 构建 + ctest + tidy
+tools/psc/psc check --stage push   # 推前：格式 / 对位 / 脚本 / workflow / 文档链接 / 写法 / 许可 / 重排告警
+tools/psc/psc check --stage ci    # 全量：加目录可见性 + 构建 + ctest + tidy
 ```
 
-Windows PowerShell 下把 `python3` 换成 `py`（或 `python`）。
+Windows PowerShell 下用 `tools\psc\psc.ps1 check --stage push`（同一入口）。
 
 - **阶段即模式**：`--stage develop` 本地手动，`commit` 对应 pre-commit，`push` 对应 pre-push，`ci` 对应 CI；不再有独立档位。
 - **基准跟着阶段走**：pre-push 用当前分支 upstream，ci 用目标分支；不写 `--scope` 时按 stage 自动填默认（develop=`worktree`，commit=`staged`，push/ci=`<base>...HEAD`）。`--scope` 是选择面，只有 `staged` / `unstaged` / `untracked` / `tracked` / `worktree` / `all` / 路径或通配 / `<base>...HEAD` 这几写法；以 `-` 开头的值不收。显式给 `--scope` 即覆盖阶段默认，门禁阶段也认收窄，汇总里标「手填」。推之前仍然先 `git fetch origin && git rebase origin/main`，不允许在旧 base 上推送。

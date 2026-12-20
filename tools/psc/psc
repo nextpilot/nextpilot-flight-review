@@ -1,9 +1,11 @@
 #!/usr/bin/env sh
 # psc 全局入口壳（安装到 ~/.ps-deps/bin/psc 后使用）。
-# 职责仅一件事：从 cwd 向上定位仓库根，把命令转交给该仓库的 tools/psc。
+# 职责两件事：从 cwd 向上定位仓库根；找到 Python 后以模块方式调该仓库的 tools/psc。
 # 不含版本逻辑、不写死任何仓库路径——多版本 checkout 各自被识别。
+#
+# 这是 git hook 与 CI 唯一的启动层，所以解释器探测只在这里做一次，顺序与装机布局一致。
 
-set -eu
+set -u
 
 find_repo() {
     cur=$(pwd -P)
@@ -18,18 +20,88 @@ find_repo() {
     return 1
 }
 
+# MSYS/Git Bash 的 USERPROFILE / PS_DEPS_ROOT 可能是 Windows 原生路径，
+# 先转成 POSIX 形态再做文件测试；没有 cygpath 时原样返回。
+normalize_path() {
+    case "${1:-}" in
+        [A-Za-z]:*)
+            if command -v cygpath >/dev/null 2>&1; then
+                cygpath -u "$1"
+                return
+            fi
+            ;;
+    esac
+    printf '%s\n' "${1:-}"
+}
+
 ROOT=$(find_repo) || {
     echo "[psc] 当前目录不在 PlotScope 仓库内：从 $(pwd -P) 向上未找到 tools/psc + toolchain.json。" >&2
     echo "[psc] 请 cd 到仓库内再执行。" >&2
     exit 2
 }
 
-# 解释器优先级：PS_PYTHON（CI/自定义）→ python3。
-PY=${PS_PYTHON:-python3}
-if ! command -v "$PY" >/dev/null 2>&1; then
-    echo "[psc] 找不到 Python 解释器（ tried: $PY ）。" >&2
-    exit 2
+# 解释器优先级（与受管环境布局一致）：
+#   PS_PYTHON → ~/.ps-deps 的受管 venv → python3 → python → py -3
+PYTHON="${PS_PYTHON:-}"
+if [ -n "$PYTHON" ]; then
+    PYTHON=$(normalize_path "$PYTHON")
+fi
+if [ -n "$PYTHON" ] && [ ! -f "$PYTHON" ]; then
+    PYTHON=
+fi
+
+if [ -z "$PYTHON" ]; then
+    if [ -n "${PS_DEPS_ROOT:-}" ]; then
+        DEPS_ROOT=$(normalize_path "$PS_DEPS_ROOT")
+    elif [ -n "${HOME:-}" ]; then
+        DEPS_ROOT="$HOME/.ps-deps"
+    elif [ -n "${USERPROFILE:-}" ]; then
+        DEPS_ROOT=$(normalize_path "$USERPROFILE")/.ps-deps
+    else
+        DEPS_ROOT=/tmp/.ps-deps
+    fi
+    for candidate in \
+        "$DEPS_ROOT/toolchain/python/venv/bin/python" \
+        "$DEPS_ROOT/toolchain/python/venv/Scripts/python.exe"; do
+        if [ -f "$candidate" ]; then
+            PYTHON="$candidate"
+            break
+        fi
+    done
+fi
+
+if [ -z "$PYTHON" ]; then
+    for candidate in python3 python; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            PYTHON="$candidate"
+            break
+        fi
+    done
 fi
 
 # 让仓库内 tools 进 PYTHONPATH，直接以模块方式调内核。
-PYTHONPATH="$ROOT/tools${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m psc "$@"
+# Windows 的 Git Bash 里要给原生 Python 一个 Windows 路径与分号分隔符，
+# 否则 /d/... 这种 MSYS 路径它读不到。
+TOOLS="$ROOT/tools"
+SEP=:
+case "$(uname -s 2>/dev/null)" in
+    MINGW* | MSYS* | CYGWIN*)
+        SEP=';'
+        TOOLS=$(cygpath -w "$TOOLS" 2>/dev/null || printf '%s' "$TOOLS")
+        ;;
+esac
+export PYTHONPATH="$TOOLS${PYTHONPATH:+$SEP$PYTHONPATH}"
+
+if [ -n "$PYTHON" ]; then
+    exec "$PYTHON" -m psc "$@"
+fi
+
+# Windows 只剩 py launcher（没有 python / python3 在 PATH）的兜底。
+if command -v py >/dev/null 2>&1; then
+    exec py -3 -m psc "$@"
+fi
+
+# 127 = 解释器不可用（与门禁自身失败区分）：hook 据此决定放行还是阻断。
+echo "[psc] 找不到 Python 解释器（tried: PS_PYTHON / 受管 venv / python3 / python / py -3）。" >&2
+echo "[psc] 安装见 docs/develop/building.md。" >&2
+exit 127
