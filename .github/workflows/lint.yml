@@ -86,6 +86,12 @@ jobs:
         # 让这类遗漏在 CI 当场变红，而不是等到 psc check --list 才发现。
         run: tools/psc/psc check --only check-ci-registry --stage ci
 
+      - name: psc command registry contract
+        # 一级命令由各域 commands/ 贡献，psc 只做发现与分发。守卫静态读 AST，
+        # 拦四类退步：命令回流 tools/psc/commands、元数据漏声明、文件名与 NAME
+        # 不一致、命令名重复（重复会被注册表覆盖，敲到哪份取决于目录顺序）。
+        run: tools/psc/psc check --only check-psc-registry --stage ci
+
       - name: Workflow source-of-truth contract
         # configs.py 是本地 psc build 的构建参数真源，build-and-test.yml 里的
         # asan flag 是手写 mirror。手改一边忘了另一边会造成"本地能过、CI 红"，

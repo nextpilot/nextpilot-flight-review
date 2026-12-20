@@ -18,9 +18,9 @@ Windows 的编译环境（MSVC、Qt、受管 PATH）只由 `setup.py` 准备，�
 
 ### psc 统一命令入口（`tools/psc/`）
 
-git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。help 从注册表一处生成，新增命令只加一条注册项。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
+git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor / repair / update / prepare / check / build / gen / pack）。一级命令由各域贡献——命令文件住在它所属的域里（`setup/commands/`、`ci/commands/`、`build/commands/`、`codegen/commands/`、`pack/commands/`），psc 扫 `tools/*/commands/*.py` 发现并分发，自己不持有任何命令；新增一级命令只在该域放一个自描述文件，psc 与 help 都不用改，漏声明 / 重名由 `ci/check-psc-registry.py` 拦。两种调用：仓库内源码直调 `python3 -m psc <命令>`（CI 与本地），装好后用 `<root>/bin` 的入口壳 `psc <命令>`。
 
-入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调见 `tools/psc/commands/`，门面只管动词与 help。
+入口壳只做一件事——从 cwd 向上定位 `tools/psc` + `toolchain.json` 的仓库根，设好 PYTHONPATH 转给 `python -m psc`；不含版本逻辑、不写死仓库路径，多版本 checkout 各自识别。三壳同源：`psc`（POSIX sh）、`psc.ps1` + `psc.cmd`（Windows，cmd 绕 ExecutionPolicy），`psc install` 成功后自举装到 `<root>/bin`。命令实现与转调在各自域的 `commands/`，`tools/psc/` 只管解析、分发与 help。
 
 顶层用标准 argparse `add_subparsers()` 注册每个一级命令：命令识别、`psc <cmd> -h`、未知命令报错走 argparse；但子 parser 不重复定义下游 flag（setup.py 等是参数真源），透传参数从原始 argv 切片保序，`psc <cmd> -h` 与 `psc help <cmd>` 正文一致（help 从注册表一处生成）。
 
@@ -28,7 +28,7 @@ git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor 
 
 ### setup.py 及其薄壳
 
-编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。给用户看的只有五条：
+编译环境统一入口，git 式：`setup [全局开关] <子命令> [子命令开关] [参数…]`，不给子命令只打 help（退出码 2），不替用户默认跑体检。psc 侧的六个一级命令（`install` / `uninstall` / `doctor` / `repair` / `update` / `prepare`）自描述在 `setup/commands/`，都转调本域 `setup.py` 的 `Cli.main`，不重复实现。给用户看的只有五条：
 
 - `install [组件…]`：装；不给组件就是全量（装完顺带写 env、挂 hooks/入口、自检），`--dry-run` 只列将做什么
 - `uninstall [组件|all]`：卸受管目录，`--dry-run` 只列将做什么，`--force` 跳过确认
@@ -104,6 +104,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `ci/check-3rdparty-vendoring.py`：vendored 三库（ads / lua / saribbon）漂移校验，`--lib <库名>|all`（默认 all），`--check` 离线 / `--gen` 重算 `<lib>/vendor.sha256`；只在 `ci` 阶段跑（全量 18 s，push 门禁由 CI 的 `vendoring.yml` 按路径覆盖）
 - `ci/check-workflow-outputs.py`：校验 workflow 里 `steps.<id>.outputs.<key>` 的输出契约
 - `ci/check-workflow-drift.py`：校验 workflow 手写构建参数与单一真源逐字一致——`build/configs.py` 的 `SAN_FLAGS` / `SAN_LINK_FLAGS` 对照 `build-and-test.yml` 的 `test-sanitizers` 腿，防"本地能过、CI 红"；静态读 AST + 正则，weekly `sanitizers.yml` 全量腿不在对齐范围；契约表 `CONTRACTS` 新增一行即可扩到别的参数
+- `ci/check-psc-registry.py`：psc 一级命令注册守卫——命令归各域 `commands/`，拦命令回流 `tools/psc/commands/`、元数据漏声明、文件名与 `NAME` 不一致、命令名重复；静态读 AST，不 import 命令模块
 - `ci/check-doc-links.py`：校验仓库内 markdown 的相对链接都能落到真实文件（外链与锚点不联网校验；`src/3rdparty/` 属上游裁剪文档，排除）
 - `actionlint`：workflow 语法 + `run` 块 shellcheck；版本只在 `toolchain.json` 的 `toolchains.actionlint`，CI 用 `.github/scripts/toolchain-ver.cjs actionlint` 读，本地用 `setup.py install actionlint` 装到受管 deps（缺了 preflight 标 skip）
 - `prettier`：markdown/json 格式化；版本同样只在 `toolchain.json` 的 `toolchains.prettier`，CI 用 `toolchain-ver.cjs prettier` 读，本地 `setup.py install prettier` 装进 `toolchain/prettier` 并挂 `bin/prettier`——`check-format.py` 命中它就不再走 `npx --yes`（省掉每次 npm 解析与冷启动下包）
@@ -114,7 +115,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 
 - `configs.py`：构建配置矩阵（release / debug / workbench / clang / asan）唯一真源；asan flag 与 CI `build-and-test.yml` 的 sanitizer 腿逐字对齐
 - `engine.py`：configure → build → ctest 执行器，从原 `ci/check-build.py` 迁入（它是执行器不是守卫）
-- `__main__.py`：`python3 -m build` 入口；`psc build` 门面转调同一份实现
+- `__main__.py`：`python3 -m build` 入口；`commands/build.py` 是它作为 psc 一级命令的自描述，转调同一份实现
 - 全量构建走 `psc build` 与 CI 的 `build-and-test.yml`，门禁阶段不再重复跑构建
 
 ### 代码生成（`tools/codegen/`）
@@ -122,6 +123,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `mavlink-gen.sh`：从 MAVLink 定义生成代码；产物已提交，构建不调用
 - `mavlink-metadata.py` / `nmea-metadata.py` / `ubx-metadata.py`：从协议库或头文件生成 `*_database.json`
 - `gen-seed-flights.py`：生成脚本自动化用的 seed CSV；构建与 CI 不调用
+- `commands/gen.py`：`psc gen` 的自描述；统一入口待这些脚本协议一致后接入
 
 ### 打包
 
@@ -131,6 +133,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `pack-appimage.sh`：Linux AppImage
 - `pack-macos.sh`：macOS 包
 - `pack-windows.ps1`：Windows 包
+- `commands/pack.py`：`psc pack` 的自描述；统一入口待接入
 
 打包脚本由 `.github/workflows/pack-release.yml` 与 `pack-dryrun.yml` 调用。
 

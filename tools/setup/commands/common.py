@@ -1,7 +1,7 @@
 """setup 域命令的共享逻辑：加载 setup.py、动词转调、安装根解析、psc 自举。
 
 install/uninstall/doctor/repair/update/prepare 六个命令都经这里转调
-``tools/setup/setup.py`` 的 ``Cli.main``；setup.py 4090 行内核保持完整，不做深拆包。
+本域的 ``setup.py`` 的 ``Cli.main``；setup.py 4090 行内核保持完整，不做深拆包。
 语言说明：纯 Python + stdlib，无 C++ 对位概念、无三方底座，故无需豁免注释。
 """
 
@@ -13,10 +13,13 @@ import shutil
 import sys
 from pathlib import Path
 
+# 内核脚本与本文件同域，按本模块位置定位，不拼仓库相对路径。
+_SETUP_SCRIPT = Path(__file__).resolve().parents[1] / "setup.py"
 
-def load_setup(repo_root: Path):
+
+def load_setup():
     """以模块方式加载 setup.py（纯 stdlib，可安全 import）。"""
-    path = repo_root / "tools" / "setup" / "setup.py"
+    path = _SETUP_SCRIPT
     spec = importlib.util.spec_from_file_location("ps_setup", path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"无法加载 {path}")
@@ -62,7 +65,7 @@ def run_setup(verb: str, argv: list[str], repo_root: Path, *, bootstrap: bool = 
     verb    传给 Cli.main 的动词名（doctor 传 "check"）
     bootstrap  install 成功后是否装 psc 壳（仅 install 用）
     """
-    mod = load_setup(repo_root)
+    mod = load_setup()
     rc = int(mod.Cli.main([verb, *argv]))
     if bootstrap and rc == 0 and "--dry-run" not in argv:
         install_psc_shim(repo_root, resolve_root(argv))
