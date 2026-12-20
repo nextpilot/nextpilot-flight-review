@@ -81,18 +81,41 @@ def render_command_help(c: Command) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """注册表驱动的标准 argparse 子命令解析器。
+
+    每个一级命令是一个 subparser：命令识别、`psc <cmd> -h`、未知命令报错都走
+    标准 argparse。但子 parser 只用 REMAINDER 收参数、原样透传给下游（setup.py
+    等各有自己的 argparse 且是参数真源）——psc 门面不重复定义 flag，避免双真源。
+    help 正文仍从注册表一处生成（见 main 对 -h 的处理）。
+    """
     ap = argparse.ArgumentParser(add_help=False, prog="psc")
-    ap.add_argument("command", nargs="?", help="一级命令；省略则打印帮助")
     ap.add_argument("-h", "--help", action="store_true", help="打印帮助")
     ap.add_argument("--version", action="store_true", help="打印版本")
-    ap.add_argument("rest", nargs=argparse.REMAINDER)
+
+    sub = ap.add_subparsers(dest="command", metavar="<命令>")
+    # help 是元命令（git 式 psc help <cmd>），与功能命令一起注册进子命令表。
+    hp = sub.add_parser("help", help="查看某命令帮助", add_help=False)
+    hp.add_argument("rest", nargs=argparse.REMAINDER)
+    for c in COMMANDS.values():
+        sp = sub.add_parser(
+            c.name,
+            help=c.summary if not c.hidden else argparse.SUPPRESS,
+            add_help=False,  # -h 用 store_true 接住，正文由门面渲染注册表 help
+            description=c.detail,
+        )
+        # 接住 -h/--help，避免 argparse 当作未知参数报错；真正的 help 正文
+        # 由 main 渲染注册表（保证与 psc help <cmd> 一处生成、完全一致）。
+        sp.add_argument("-h", "--help", action="store_true", dest="sub_help")
+        sp.add_argument("rest", nargs=argparse.REMAINDER)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    # 下游 flag（--json/--list/--config…）不在 psc 定义，会是 unknown；忽略它们，
+    # 透传参数统一从原始 argv 切片（见下方 rest），避免 argparse 重排顺序。
+    args, _ = parser.parse_known_args(argv)
 
     root = find_repo_root()
 
@@ -107,9 +130,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     name = args.command
-    # psc help <cmd> 与 psc <cmd> -h 等价。
+    if name is None:
+        # 没给子命令：argparse subparsers 非 required，这里补顶部 help。
+        log.raw(render_help(root))
+        return 0
+
+    # 透传参数从原始 argv 切片（命令 token 之后），不依赖 argparse 的归集：
+    # REMAINDER 遇 `-` 开头 token 会停，且 unknown 与 rest 会打乱原有顺序
+    # （如 `build --config asan` → unknown=[--config], rest=[asan]）。
+    # 命令名只出现一次且位于全局 flag 之后，index 定位到第一个即命令 token。
+    rest = list(argv[argv.index(name) + 1 :])
+    # psc help <cmd> 与 psc <cmd> -h 等价（git 式统一 help）。
     if name == "help":
-        target = args.rest[0] if args.rest else None
+        target = rest[0] if rest else None
         if target and target in COMMANDS:
             log.raw(render_command_help(COMMANDS[target]))
             return 0
@@ -119,15 +152,12 @@ def main(argv: list[str] | None = None) -> int:
         log.raw(render_help(root))
         return 0
 
-    cmd = COMMANDS.get(name)
-    if cmd is None:
-        log.error(f"未知命令 {name}；用 ``psc --help`` 看命令清单。")
-        return 2
+    # 未知命令已由 argparse subparsers 标准报错（exit 2），走到这里必是注册命令。
+    cmd = COMMANDS[name]
 
-    rest = list(args.rest)
-    # argparse 的 REMAINDER 会把命令后的 -h/--help 收进 rest，顶层 action 捕获不到；
-    # 这里手动识别，保证 ``psc <cmd> -h`` 与 ``psc help <cmd>`` 一致（git 式统一 help）。
-    if args.help or "-h" in rest or "--help" in rest:
+    # 子 parser 的 -h/--help 由 store_true 接住；正文由门面渲染注册表，
+    # 保证 ``psc <cmd> -h`` 与 ``psc help <cmd>`` 一致（help 一处生成）。
+    if getattr(args, "sub_help", False) or "-h" in rest or "--help" in rest:
         log.raw(render_command_help(cmd))
         return 0
 
