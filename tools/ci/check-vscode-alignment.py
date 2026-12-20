@@ -1227,9 +1227,7 @@ class VscodeAlignment(Checker):
             action="store_true",
             help="把分析数据以 JSON 输出供 AI 解析；单独使用时输出全部分析项",
         )
-        parser.add_argument(
-            "--strict", action="store_true", help="把 WARN 档（函数名/桥接错位/命令错位）升为 FAIL"
-        )
+        parser.add_argument("--strict", action="store_true", help="把 WARN 档（函数名/桥接错位/命令错位）升为 FAIL")
 
     def check(self, ctx: Context, args: argparse.Namespace) -> Result:
         global FAIL, STRICT

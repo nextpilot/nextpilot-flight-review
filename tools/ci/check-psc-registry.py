@@ -57,7 +57,7 @@ class PscRegistry(Checker):
         for problem in PROBLEMS:
             problems.append(f"{problem.path.name}：加载失败 {problem.error}")
 
-        for name, cls in Command.registry.items():
+        for cls in Command.registry.values():
             rel = _rel(root, cls)
             summary = str(getattr(cls, "summary", "") or "").strip()
             if not summary:

@@ -26,9 +26,9 @@ class Command:
     """psc 一级命令模板。"""
 
     #: 已注册的命令类：动词名 → 类。import 时由 ``__init_subclass__`` 填入。
-    registry: ClassVar[dict[str, type["Command"]]] = {}
+    registry: ClassVar[dict[str, type[Command]]] = {}
     #: 重名登记：``(动词名, 先注册的类, 后注册的类)``。重名是错误，交给守卫报。
-    conflicts: ClassVar[list[tuple[str, type["Command"], type["Command"]]]] = []
+    conflicts: ClassVar[list[tuple[str, type[Command], type[Command]]]] = []
 
     #: 动词名，用户敲的词（`psc <name>`）
     name: str = ""

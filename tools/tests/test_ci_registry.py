@@ -87,11 +87,7 @@ class RegistryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-bare.py").write_text(
-                "from runtime.checker import Checker\n"
-                "\n"
-                "\n"
-                "class Bare(Checker):\n"
-                '    stages = ("ci",)\n',
+                'from runtime.checker import Checker\n\n\nclass Bare(Checker):\n    stages = ("ci",)\n',
                 encoding="utf-8",
             )
             discover(d)

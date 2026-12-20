@@ -323,4 +323,3 @@ class Format(Checker):
 
 if __name__ == "__main__":
     raise SystemExit(Format().main())
-

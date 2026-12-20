@@ -25,7 +25,7 @@ class Checker:
     """门禁检查器模板。"""
 
     #: 已注册的检查器类：短名 → 类。import 时由 ``__init_subclass__`` 填入。
-    registry: ClassVar[dict[str, type["Checker"]]] = {}
+    registry: ClassVar[dict[str, type[Checker]]] = {}
 
     #: 检查器短名（不带 check- 前缀），与文件名一致
     name: str = ""

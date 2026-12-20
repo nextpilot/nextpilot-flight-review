@@ -17,11 +17,10 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-
-import argparse
 
 # 各域贡献命令的根。psc 自身只留解析、分发与 help。
 TOOLS_DIR = Path(__file__).resolve().parents[1]

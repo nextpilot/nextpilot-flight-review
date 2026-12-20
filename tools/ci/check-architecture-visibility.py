@@ -797,9 +797,7 @@ class ArchitectureVisibility(Checker):
         root = ctx.root
         # 全仓选面才做债务统计与缓存；其余选面只查选中的源文件。
         # CI 阶段默认全量（本地跑 ci 也要有和 CI 同口径的覆盖面），手填选面则按手填。
-        whole = ctx.scope.kind in {"all", "tracked"} or (
-            not ctx.scope.forced and getattr(args, "stage", "") == "ci"
-        )
+        whole = ctx.scope.kind in {"all", "tracked"} or (not ctx.scope.forced and getattr(args, "stage", "") == "ci")
 
         contract = load(CONTRACT, root)
         global _GUARD

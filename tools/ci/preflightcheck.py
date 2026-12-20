@@ -31,12 +31,12 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from ci_registry import PROBLEMS as REGISTRY_PROBLEMS  # noqa: E402
+from ci_registry import discover as registry_discover  # noqa: E402
 from runtime.command import Command  # noqa: E402
 from runtime.env import ensure, jobs, tmpdir  # noqa: E402
 from runtime.result import EXIT_SKIP, result_from_exit  # noqa: E402
 from runtime.scope import STAGES, git, normalize_stage, parse_scope  # noqa: E402
-from ci_registry import discover as registry_discover  # noqa: E402
-from ci_registry import PROBLEMS as REGISTRY_PROBLEMS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
