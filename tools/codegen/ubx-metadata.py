@@ -8,12 +8,6 @@ import json
 import re
 from pathlib import Path
 
-import pyubx2
-from pyubx2.ubxhelpers import GNSSLIST, SIGID
-from pyubx2.ubxtypes_core import UBX_MSGIDS
-from pyubx2.ubxtypes_get import UBX_PAYLOADS_GET
-from pyubx2.ubxtypes_set import UBX_PAYLOADS_SET
-
 ROOT = Path(__file__).resolve().parent.parent
 DATABASE = ROOT / "src/extensions/builtin/gnss/ubx_database.json"
 
@@ -144,6 +138,9 @@ def unit_for(name: str) -> str:
 
 
 def enum_for(name: str, enum_by: str = ""):
+    # 三方依赖只在生成时用：模块 import 不拉 pyubx2，psc 命令发现可以安全 import 本文件。
+    from pyubx2.ubxhelpers import GNSSLIST, SIGID
+
     if name == "gnss_id" and not enum_by:
         return {"values": {str(k): v for k, v in GNSSLIST.items()}}
     if name == "sig_id" and enum_by:
@@ -250,6 +247,8 @@ def build_fields(schema: dict, base: int = 0, prefix: str = ""):
 
 
 def key_for(name: str):
+    from pyubx2.ubxtypes_core import UBX_MSGIDS
+
     if name in UBX_MSGIDS.values():
         for key, value in UBX_MSGIDS.items():
             if value == name:
@@ -264,6 +263,10 @@ def key_for(name: str):
 
 
 def generate():
+    import pyubx2
+    from pyubx2.ubxtypes_get import UBX_PAYLOADS_GET
+    from pyubx2.ubxtypes_set import UBX_PAYLOADS_SET
+
     schemas = dict(UBX_PAYLOADS_GET)
     for name, schema in UBX_PAYLOADS_SET.items():
         schemas.setdefault(name, schema)

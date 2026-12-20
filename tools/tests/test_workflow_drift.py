@@ -51,10 +51,10 @@ class DriftGuardTest(unittest.TestCase):
 
     def test_real_repo_healthy(self):
         # 真仓当前状态必须一致——守卫接入 CI 后若这条红，就是真漂移。
-        self.assertTrue(drift.check(ROOT).passed)
+        self.assertTrue(drift.verify(ROOT).passed)
 
     def test_identical_copies_pass(self):
-        self.assertTrue(drift.check(self.root).passed)
+        self.assertTrue(drift.verify(self.root).passed)
 
     def test_catches_mirror_edit(self):
         # 手改 workflow 的 SAN='...' 定义行（真源没动）→ 红。
@@ -64,7 +64,7 @@ class DriftGuardTest(unittest.TestCase):
             self.wf.read_text(encoding="utf-8").replace(old, old.replace("-fno-omit-frame-pointer", "-O2"), 1),
             encoding="utf-8",
         )
-        result = drift.check(self.root)
+        result = drift.verify(self.root)
         self.assertTrue(result.failed)
         self.assertTrue(any("漂移" in line for line in result.details))
 
@@ -77,7 +77,7 @@ class DriftGuardTest(unittest.TestCase):
             text.replace("# -fno-sanitize=vptr is deliberate", "# -fno-sanitize=vptr CHANGED comment", 1),
             encoding="utf-8",
         )
-        self.assertTrue(drift.check(self.root).passed)
+        self.assertTrue(drift.verify(self.root).passed)
 
     def test_catches_source_edit(self):
         # 改真源（workflow 没跟上）→ 红。
@@ -87,7 +87,7 @@ class DriftGuardTest(unittest.TestCase):
             self.src.read_text(encoding="utf-8").replace(old, "-fsanitize=thread,undefined -fno-sanitize=vptr", 1),
             encoding="utf-8",
         )
-        result = drift.check(self.root)
+        result = drift.verify(self.root)
         self.assertTrue(result.failed)
         self.assertTrue(any("SAN_FLAGS" in line for line in result.details))
 
@@ -96,13 +96,13 @@ class DriftGuardTest(unittest.TestCase):
             self.wf.read_text(encoding="utf-8").replace("  test-sanitizers:\n", "  test-san-renamed:\n", 1),
             encoding="utf-8",
         )
-        result = drift.check(self.root)
+        result = drift.verify(self.root)
         self.assertTrue(result.failed)
         self.assertTrue(any("找不到 job" in line for line in result.details))
 
     def test_catches_missing_source(self):
         self.src.unlink()
-        result = drift.check(self.root)
+        result = drift.verify(self.root)
         self.assertTrue(result.failed)
         self.assertIn("缺失", result.message)
 

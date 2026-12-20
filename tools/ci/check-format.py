@@ -25,17 +25,17 @@ import shutil
 import sys
 from pathlib import Path
 
-from ci_gate import add_common_args, apply, context, python, run, select
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-CATEGORY = "format"
-DESCRIPTION = "统一格式化/校验入口：C/C++、Markdown、Python 三类"
-STAGES = {
-    "commit": "write",
-    "push": "check",
-    "ci": "check",
-}
+from runtime.checker import Checker  # noqa: E402
+from runtime.env import apply, python  # noqa: E402
+from runtime.proc import run  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context, select  # noqa: E402
 
-apply()
 ROOT = Path.cwd()
 
 
@@ -234,89 +234,93 @@ def cpp_write(ctx) -> int:
     return run([CF, "-i", "--", *files], check=False).returncode
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(
-        add_help=True,
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    add_common_args(parser)
-    parser.add_argument("--only", choices=("all", "md", "py", "cpp"), default="all", help="只处理某一类")
-    return parser.parse_args()
+class Format(Checker):
+    """统一格式化/校验入口：C/C++、Markdown、Python 三类。"""
 
+    name = "format"
+    category = "format"
+    description = "统一格式化/校验入口：C/C++、Markdown、Python 三类"
+    stages = {
+        "commit": "write",
+        "push": "check",
+        "ci": "check",
+    }
 
-def main() -> int:
-    global ROOT, ONLY, PYTHON, PRETTIER, RUFF, CF, GCF
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--only", choices=("all", "md", "py", "cpp"), default="all", help="只处理某一类")
 
-    args = parse_args()
-    ctx = context(args)
-    ROOT = ctx.root
-    ONLY = args.only
-    write = args.action == "write"
-    os.chdir(ROOT)
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        global ROOT, ONLY, PYTHON, PRETTIER, RUFF, CF, GCF
 
-    PYTHON = python()
-    PRETTIER = find_dist()
-    RUFF = find_ruff()
-    CF = clang_tool("clang-format", "PS_CLANG_FORMAT") or ""
-    GCF = clang_tool("git-clang-format", "PS_GIT_CLANG_FORMAT") or ""
+        ROOT = ctx.root
+        ONLY = args.only
+        write = args.action == "write"
+        os.chdir(ROOT)
+        apply()
 
-    staged = ctx.scope.kind == "staged"
-    line_mode = ctx.scope.is_diff and bool(ctx.base) and not write
-    print(f"format: {'写盘' if write else '校验'}，scope = {ctx.scope.raw}")
-    RC = 0
+        PYTHON = python()
+        PRETTIER = find_dist()
+        RUFF = find_ruff()
+        CF = clang_tool("clang-format", "PS_CLANG_FORMAT") or ""
+        GCF = clang_tool("git-clang-format", "PS_GIT_CLANG_FORMAT") or ""
 
-    if want("cpp"):
-        cpp_files = select(ctx, *CPP, exclude=THIRD_PARTY)
-        if not CF or ((line_mode or staged) and not GCF):
-            RC |= missing(
-                "clang-format / git-clang-format",
-                "见 docs/develop/building.md",
-                soft=staged,
-            )
-        elif write and ctx.scope.kind in {"all", "tracked"} and ONLY == "all":
-            # 仓库不做 bulk reformat：整树重排 C/C++ 必须点名 --only cpp。
-            print("format: 全仓 C/C++ 整树重排需显式 --only cpp，跳过")
-        elif cpp_files:
-            rc = cpp_write(ctx) if write else cpp_check(ctx)
-            RC |= rc
-            if rc == 0 and staged and write:
-                run(["git", "add", "--", *cpp_files], check=False)
+        staged = ctx.scope.kind == "staged"
+        line_mode = ctx.scope.is_diff and bool(ctx.base) and not write
+        print(f"format: {'写盘' if write else '校验'}，scope = {ctx.scope.raw}")
+        RC = 0
 
-    if want("md"):
-        files = select(ctx, "*.md", exclude=THIRD_PARTY)
-        if files:
-            if not PRETTIER:
+        if want("cpp"):
+            cpp_files = select(ctx, *CPP, exclude=THIRD_PARTY)
+            if not CF or ((line_mode or staged) and not GCF):
                 RC |= missing(
-                    "prettier（受管安装：tools/setup/setup.py install prettier）",
-                    "",
+                    "clang-format / git-clang-format",
+                    "见 docs/develop/building.md",
                     soft=staged,
                 )
-            elif write:
-                rc = md_write(files)
+            elif write and ctx.scope.kind in {"all", "tracked"} and ONLY == "all":
+                # 仓库不做 bulk reformat：整树重排 C/C++ 必须点名 --only cpp。
+                print("format: 全仓 C/C++ 整树重排需显式 --only cpp，跳过")
+            elif cpp_files:
+                rc = cpp_write(ctx) if write else cpp_check(ctx)
                 RC |= rc
-                if rc == 0 and staged:
-                    run(["git", "add", "--", *files], check=False)
-            else:
-                RC |= md_check(files)
+                if rc == 0 and staged and write:
+                    run(["git", "add", "--", *cpp_files], check=False)
 
-    if want("py"):
-        files = select(ctx, "*.py", exclude=THIRD_PARTY)
-        if files:
-            if not RUFF:
-                RC |= missing("ruff", "tools/setup/setup.py install ruff", soft=staged)
-            elif write:
-                rc = py_write(files)
-                RC |= rc
-                if rc == 0 and staged:
-                    run(["git", "add", "--", *files], check=False)
-            else:
-                RC |= py_check(files)
+        if want("md"):
+            files = select(ctx, "*.md", exclude=THIRD_PARTY)
+            if files:
+                if not PRETTIER:
+                    RC |= missing(
+                        "prettier（受管安装：tools/setup/setup.py install prettier）",
+                        "",
+                        soft=staged,
+                    )
+                elif write:
+                    rc = md_write(files)
+                    RC |= rc
+                    if rc == 0 and staged:
+                        run(["git", "add", "--", *files], check=False)
+                else:
+                    RC |= md_check(files)
 
-    if RC == 0 and not want("cpp") + want("md") + want("py"):
-        print("format: 没有任何类别被选中")
-    return RC
+        if want("py"):
+            files = select(ctx, "*.py", exclude=THIRD_PARTY)
+            if files:
+                if not RUFF:
+                    RC |= missing("ruff", "tools/setup/setup.py install ruff", soft=staged)
+                elif write:
+                    rc = py_write(files)
+                    RC |= rc
+                    if rc == 0 and staged:
+                        run(["git", "add", "--", *files], check=False)
+                else:
+                    RC |= py_check(files)
+
+        if RC == 0 and not want("cpp") + want("md") + want("py"):
+            return passed("没有任何类别被选中")
+        return passed("格式全部通过") if RC == 0 else failed("格式校验未通过")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Format().main())
+

@@ -109,11 +109,10 @@ class MainExitCodeTest(unittest.TestCase):
     def run_main(self, argv: list[str]) -> int:
         # 检查器会打印诊断清单；单测里吞掉，免得盖过 unittest 自己的输出
         with (
-            mock.patch.object(sys, "argv", ["check-workflow-outputs.py", *argv]),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):
-            return cw.main()
+            return cw.WorkflowOutputs().main(argv)
 
     def test_missing_path_returns_2(self):
         self.assertEqual(self.run_main(["/nonexistent/workflows"]), 2)

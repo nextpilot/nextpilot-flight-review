@@ -18,7 +18,7 @@ from unittest.mock import patch
 TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
 
-from setup.commands import common  # noqa: E402
+import setup.commands as common  # noqa: E402
 
 
 class ShimInstallTest(unittest.TestCase):

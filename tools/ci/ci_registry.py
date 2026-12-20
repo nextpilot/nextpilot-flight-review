@@ -1,51 +1,57 @@
-"""ci 域检查器注册表：脚本头部元数据是唯一真源。
+"""ci 域检查器注册表：继承 ``Checker`` 的类是唯一真源。
 
-每个 ``tools/ci/check-*.py`` 的模块头部可声明：
+每个 ``tools/ci/check-*.py`` 里有一个继承 ``runtime.checker.Checker`` 的类，类体声明：
 
-    NAME         = "doc-links"            # 短名，缺省取文件名去掉 check- 前缀和 .py
-    CATEGORY     = "guard"                # guard / format / shell / build / analyze
-    STAGES       = ("push", "ci")         # 或 {"commit": "write", "push": "check"} 阶段→动作
-    DESCRIPTION  = "校验 markdown 相对链接可落地"
+    class DocLinks(Checker):
+        name = "doc-links"            # 短名；缺省取文件名去掉 check- 前缀和 .py
+        category = "guard"            # guard / format / shell / build / analyze
+        stages = ("push", "ci")       # 或 {"commit": "write", "push": "check"} 阶段→动作
+        description = "..."           # 一行说明，进 psc check --list
 
-注册表的职责只有三件：
-1. discover() 从头部 ast 静态读取元数据（不 import 脚本，无副作用）；
+注册在 import 时完成（模板类的 ``__init_subclass__``），本模块只做三件事：
+1. discover() 把 ``check-*.py`` import 一遍，读 ``Checker.registry``；
 2. for_stage() 按阶段筛出该跑的检查器（复用 preflight 的筛选语义）；
-3. issues() 校验元数据完整性——缺 CATEGORY/DESCRIPTION、类别越界、STAGES
-   阶段名非法都会被守卫 check-ci-registry 抓到，使「新增 check 忘记声明」变红。
+3. issues() 校验元数据完整性——缺 category/description、类别越界、stages
+   阶段名非法都会被守卫 check-ci-registry 抓到，使「新增检查器忘记声明」变红。
+
+不在表里的 ``check-*.py``（如 ``check-product-bins.py``）就只是普通脚本：
+它没有继承 ``Checker``，所以自然不进门禁调度，不需要维护排除名单。
 
 类别到去向的映射（落地在 lint.yml / 本地 preflight）：
     guard / format / shell → lint 快速并行 job + 本地 preflight
     build / analyze        → 本地 ci 自检 + 专项 workflow（build-and-test / tidy）
 
-不 import 检查器本体是刻意的：注册表只做静态元数据查询，不替检查器触发
-任何执行期准备（它们各自在 main() 里就绪 runtime 环境）。
-
-语言说明：纯 Python + stdlib ast/dataclass，无 C++ 对位概念、无三方底座，
-故无需豁免注释。
+语言说明：纯 Python + stdlib，无 C++ 对位概念、无三方底座，故无需豁免注释。
 """
 
 from __future__ import annotations
 
-import ast
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 CI_DIR = Path(__file__).resolve().parent
+# tools/ 进 sys.path：注册发现器在 runtime 底座里。
+_TOOLS = CI_DIR.parent
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.checker import Checker  # noqa: E402
+from runtime.discovery import LoadProblem, load_all, owner_file  # noqa: E402
 
 VALID_CATEGORIES = frozenset({"guard", "format", "shell", "build", "analyze"})
 VALID_STAGES = frozenset({"develop", "commit", "push", "ci"})
 VALID_ACTIONS = frozenset({"check", "write"})
 
-# 不是门禁检查器：调度器自身 / 公共运行时 / 产品探测工具（被 pack 调用，非 check）。
-NON_CHECKERS = frozenset(
-    {"preflightcheck.py", "ci_gate.py", "ci_protocol.py", "ci_registry.py", "check-product-bins.py"}
-)
+# 加载失败的脚本：注册表缺它的检查器，`psc check` 启动时要把这件事说出来。
+PROBLEMS: list[LoadProblem] = []
 
 
 @dataclass(frozen=True)
 class CheckMeta:
-    """一条检查器的静态元数据。"""
+    """一条检查器（类本身 + 从类属性读出的元数据）。"""
 
+    cls: type[Checker]  # 检查器类
     file: str  # 文件名，如 check-doc-links.py
     name: str  # 短名，如 doc-links
     category: str  # guard / format / shell / build / analyze
@@ -56,24 +62,15 @@ class CheckMeta:
 
     @property
     def path(self) -> Path:
-        return CI_DIR / self.file
+        found = owner_file(self.cls)
+        return found if found is not None else Path(self.file)
 
     def action_for(self, stage: str) -> str:
         return self.actions.get(stage, "check")
 
 
-def _string(node: ast.AST | None) -> str | None:
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return node.value
-    return None
-
-
-def _stages(node: ast.AST) -> tuple[tuple[str, ...], dict[str, str]]:
-    """解析 STAGES：元组是阶段集，字典是阶段→动作映射。"""
-    try:
-        value = ast.literal_eval(node)
-    except (ValueError, SyntaxError):
-        return (), {}
+def _stages(value: object) -> tuple[tuple[str, ...], dict[str, str]]:
+    """解析 stages：元组是阶段集，字典是阶段→动作映射。"""
     if isinstance(value, (tuple, list)):
         return tuple(str(item) for item in value), {}
     if isinstance(value, dict):
@@ -83,45 +80,31 @@ def _stages(node: ast.AST) -> tuple[tuple[str, ...], dict[str, str]]:
     return (), {}
 
 
-def _read_file(path: Path) -> dict[str, ast.AST]:
-    """静态读取模块顶层的名字→赋值节点。"""
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError, UnicodeDecodeError):
-        return {}
-    found: dict[str, ast.AST] = {}
-    for node in tree.body:
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Name):
-                    found[target.id] = node.value
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
-            found[node.target.id] = node.value
-    return found
-
-
 def discover(directory: Path | None = None) -> list[CheckMeta]:
-    """扫描目录下所有 check-*.py 的头部元数据（不 import、无副作用）。"""
-    base = directory or CI_DIR
+    """import 目录下的 ``check-*.py``，返回其中已注册的检查器。"""
+    global PROBLEMS
+    base = (directory or CI_DIR).resolve()
+    PROBLEMS = load_all(base, "check-*.py", {"__pycache__"})
+
     metas: list[CheckMeta] = []
-    for path in sorted(base.glob("check-*.py")):
-        if path.name in NON_CHECKERS:
+    for cls in Checker.registry.values():
+        path = owner_file(cls)
+        if path is None or path.parent != base:
             continue
-        values = _read_file(path)
-        stages, actions = _stages(values["STAGES"]) if "STAGES" in values else ((), {})
-        short = path.stem.removeprefix("check-")
+        stages, actions = _stages(cls.stages)
         metas.append(
             CheckMeta(
+                cls=cls,
                 file=path.name,
-                name=_string(values.get("NAME")) or short,
-                category=_string(values.get("CATEGORY")) or "",
+                name=str(cls.name or path.stem.removeprefix("check-")),
+                category=str(cls.category or ""),
                 stages=stages,
                 actions=actions,
-                description=_string(values.get("DESCRIPTION")) or "",
-                has_stages="STAGES" in values,
+                description=str(cls.description or ""),
+                has_stages="stages" in cls.__dict__,
             )
         )
-    return metas
+    return sorted(metas, key=lambda meta: meta.file)
 
 
 def for_stage(metas: list[CheckMeta], stage: str, meta_stage: str | None = None) -> list[CheckMeta]:
@@ -130,24 +113,49 @@ def for_stage(metas: list[CheckMeta], stage: str, meta_stage: str | None = None)
     return [meta for meta in metas if key in meta.stages]
 
 
+def orphans(directory: Path | None = None) -> list[str]:
+    """``check-*.py`` 里出现了 ``Checker`` 字样却没有注册类 —— 想当检查器却没注册上。
+
+    典型原因是类没声明 ``name``（``__init_subclass__`` 不认它），或类没继承 ``Checker``。
+    纯脚本（不引用 ``Checker`` 的，如 ``check-product-bins.py``）不算。
+    """
+    base = (directory or CI_DIR).resolve()
+    registered = {owner_file(cls) for cls in Checker.registry.values()}
+    found: list[str] = []
+    for path in sorted(base.glob("check-*.py")):
+        if path.resolve() in registered:
+            continue
+        if "Checker" in path.read_text(encoding="utf-8", errors="replace"):
+            found.append(path.name)
+    return found
+
+
 def issues(metas: list[CheckMeta]) -> list[str]:
     """校验元数据完整性；返回人类可读的问题清单，空列表表示健康。"""
     problems: list[str] = []
+    seen: dict[str, str] = {}
     for meta in metas:
         label = meta.file
         if not meta.has_stages:
-            # 没有 STAGES 的脚本不进门禁调度（如移植中的工具），不强制其余元数据。
+            # 没有 stages 的检查器不进门禁调度（如移植中的工具），不强制其余元数据。
             continue
         if not meta.category:
-            problems.append(f"{label}: 缺 CATEGORY（应为 {'/'.join(sorted(VALID_CATEGORIES))} 之一）")
+            problems.append(f"{label}: 缺 category（应为 {'/'.join(sorted(VALID_CATEGORIES))} 之一）")
         elif meta.category not in VALID_CATEGORIES:
-            problems.append(f"{label}: CATEGORY={meta.category!r} 越界")
+            problems.append(f"{label}: category={meta.category!r} 越界")
         if not meta.description:
-            problems.append(f"{label}: 缺 DESCRIPTION（一行说明，进 psc check --list）")
+            problems.append(f"{label}: 缺 description（一行说明，进 psc check --list）")
+        expected = label.removeprefix("check-").removesuffix(".py")
+        if meta.name != expected:
+            problems.append(f"{label}: name={meta.name!r} 与文件名不一致（应为 {expected!r}）")
+        if meta.name in seen:
+            problems.append(f"{label}: 检查器名 {meta.name!r} 与 {seen[meta.name]} 重复")
+        else:
+            seen[meta.name] = label
         bad_stages = [stage for stage in meta.stages if stage not in VALID_STAGES]
         if bad_stages:
-            problems.append(f"{label}: STAGES 含非法阶段 {bad_stages}")
+            problems.append(f"{label}: stages 含非法阶段 {bad_stages}")
         bad_actions = [action for action in meta.actions.values() if action not in VALID_ACTIONS]
         if bad_actions:
-            problems.append(f"{label}: STAGES 动作越界 {bad_actions}")
+            problems.append(f"{label}: stages 动作越界 {bad_actions}")
     return problems

@@ -22,14 +22,21 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# tools/ 进 sys.path：脚本方式与 ``python -m ci`` 包方式都能 import runtime 底座。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 # 本目录进 sys.path：脚本方式与 ``python -m ci`` 包方式都能裸 import 同目录模块。
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from ci_gate import STAGES, ensure, git, jobs, normalize_stage, parse_scope, tmpdir  # noqa: E402
-from ci_protocol import EXIT_SKIP, result_from_exit  # noqa: E402
+from runtime.command import Command  # noqa: E402
+from runtime.env import ensure, jobs, tmpdir  # noqa: E402
+from runtime.result import EXIT_SKIP, result_from_exit  # noqa: E402
+from runtime.scope import STAGES, git, normalize_stage, parse_scope  # noqa: E402
 from ci_registry import discover as registry_discover  # noqa: E402
+from ci_registry import PROBLEMS as REGISTRY_PROBLEMS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
@@ -115,15 +122,16 @@ def check_only_names() -> None:
 
 
 def discover(stage: str) -> list[CheckSpec]:
-    """检查器集合来自 ci_registry（脚本头部元数据单一真源），行为与原手写扫描一致。
+    """检查器集合来自 ci_registry（``Checker`` 子类 import 即注册），只返回带 stages 的。
 
-    Phase 2：不再在本文件重复 ast 解析 STAGES；注册表已排除调度器自身、公共
-    运行时与产品探测工具，只返回 check-*.py 且带合法 STAGES 的检查器。
+    注册表不含调度器自身、公共运行时与产品探测工具：它们没有继承 ``Checker``，
+    所以不需要一份排除名单。
     """
     specs: list[CheckSpec] = []
     meta_stage = "push" if stage == "develop" else stage
     single = len(ONLY) == 1
-    for meta in registry_discover(CHECKERS_DIR):
+    metas = registry_discover(CHECKERS_DIR)
+    for meta in metas:
         if meta_stage not in meta.stages:
             continue
         if ONLY and not _picked(meta):
@@ -381,7 +389,7 @@ def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
     return parser
 
 
-def run(argv: list[str] | None = None) -> int:
+def execute(argv: list[str] | None = None) -> int:
     """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。
 
     ``--`` 之后的参数原样追加到被选中的那个检查器命令行末尾（在公共参数之后，
@@ -406,6 +414,14 @@ def run(argv: list[str] | None = None) -> int:
 
     if args.list:
         return list_checkers()
+
+    # 有检查器 import 不起来：门禁缺项比跑错更危险，直接拦（不能用"少跑几个"放行）。
+    registry_discover(CHECKERS_DIR)
+    if REGISTRY_PROBLEMS:
+        for problem in REGISTRY_PROBLEMS:
+            print(f"[FAIL] 检查器加载失败 {problem.path.name}：{problem.error}")
+        print("修掉导入错误再执行门禁")
+        return 1
 
     check_only_names()
 
@@ -452,5 +468,22 @@ def run(argv: list[str] | None = None) -> int:
     return 0
 
 
+class Check(Command):
+    """``psc check``：门禁。检查器各自声明阶段，这里只负责按阶段调度。
+
+    命令类就住在门禁实现自己这个文件里：psc 扫到它即注册，参数与 help 都借
+    ``build_parser`` 这一份，脚本方式 ``python tools/ci/preflightcheck.py`` 仍可直跑。
+    """
+
+    name = "check"
+    summary = "门禁：按阶段跑静态守卫 / 格式 / 构建检查"
+
+    def parser(self, prog: str | None = None) -> argparse.ArgumentParser:
+        return build_parser(prog)
+
+    def run(self, argv: list[str], repo_root: Path) -> int:
+        return execute(argv)
+
+
 if __name__ == "__main__":
-    raise SystemExit(run())
+    raise SystemExit(execute())

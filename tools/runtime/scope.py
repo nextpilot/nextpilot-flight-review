@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
-"""检查器公共运行时：门禁语义（阶段、选择面、文件筛选）与 runtime 底座的再导出。
+"""门禁与命令共用的选择面机器：阶段、选择面解析、文件筛选、git 封装。
 
-工具链解析、PS_* 环境推导与子进程执行在 ``tools/runtime``（平级底座）；本模块只保留
-门禁自己的语义。import 不再改环境：需要就绪的入口（``git`` / ``context``）惰性调用
+原来在 ``tools/ci/ci_gate.py``：选择面不是门禁独有语义——psc 命令与检查器都要
+"一次改动解析成文件集"，所以它归平级底座。门禁自己的阶段编排留在 ``tools/ci``。
+
+本模块只做解析与筛选，不改环境；``context`` / ``git`` 入口惰性调用
 ``runtime.env.ensure()``。
 """
 
@@ -12,61 +13,10 @@ import fnmatch
 import os
 import shlex
 import subprocess
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# tools/ 进 sys.path：本目录脚本（sys.path[0]=tools/ci）与包方式都能 import runtime。
-_TOOLS = Path(__file__).resolve().parents[1]
-if str(_TOOLS) not in sys.path:
-    sys.path.insert(0, str(_TOOLS))
-
-from runtime.env import (  # noqa: E402
-    apply,
-    deps_root,
-    ensure,
-    find_file,
-    find_tool,
-    git_dir,
-    is_windows,
-    jobs,
-    platform,
-    python,
-    qt_dir,
-    tmpdir,
-)
-from runtime.proc import run  # noqa: E402
-
-# 环境与执行的取值由 runtime 提供，这里再导出给本目录检查器（import 面保持不变）。
-__all__ = [
-    "SELECTORS",
-    "STAGES",
-    "Context",
-    "Scope",
-    "add_common_args",
-    "apply",
-    "context",
-    "default_scope",
-    "deps_root",
-    "diff_tokens",
-    "ensure",
-    "find_file",
-    "find_tool",
-    "git",
-    "git_dir",
-    "is_windows",
-    "jobs",
-    "matches",
-    "normalize_stage",
-    "parse_scope",
-    "platform",
-    "python",
-    "qt_dir",
-    "run",
-    "scope_base",
-    "select",
-    "tmpdir",
-]
+from .env import ensure
 
 STAGES = ("develop", "commit", "push", "ci")
 

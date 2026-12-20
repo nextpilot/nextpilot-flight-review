@@ -43,7 +43,7 @@ class CheckTest(unittest.TestCase):
     def check(self, body: str) -> list[str]:
         p = self.root / "docs" / "develop" / "page.md"
         p.write_text(body, encoding="utf-8")
-        return dl.check(p, self.root)
+        return dl.scan_file(p, self.root)
 
     def test_valid_links(self):
         body = "[a](../guide.md) [b](../my%20file.md) [c](./) [d](../guide.md#x)\n"

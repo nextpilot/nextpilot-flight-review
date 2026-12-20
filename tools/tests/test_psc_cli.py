@@ -18,6 +18,7 @@ TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
 
 from psc import cli, registry  # noqa: E402
+from runtime.command import Command  # noqa: E402
 
 
 class SubcommandParserTest(unittest.TestCase):
@@ -76,20 +77,16 @@ class HelpIdentityTest(unittest.TestCase):
 
 
 class PassthroughTest(unittest.TestCase):
-    def _captured_handler(self):
-        def fake(argv: list[str], root: Path) -> int:
-            return 0
-
-        return {}, fake
-
     def _run_with_fake(self, name: str, fake, argv: list[str]) -> tuple[dict, int]:
         seen: dict[str, object] = {}
 
-        def wrapped(a: list[str], r: Path) -> int:
-            seen["argv"] = a
-            return fake(a, r)
+        # 探针类不声明 name —— 不进注册表，只替这个测试收分发到的参数。
+        class Probe(Command):
+            def run(self, rest: list[str], repo_root: Path) -> int:
+                seen["argv"] = rest
+                return fake(rest, repo_root)
 
-        patched = dataclasses.replace(registry.COMMANDS[name], handler=wrapped)
+        patched = dataclasses.replace(registry.COMMANDS[name], cls=Probe)
         with (
             patch.dict(registry.COMMANDS, {name: patched}),
             patch.dict("os.environ", {"CI": "true"}, clear=True),
@@ -101,14 +98,12 @@ class PassthroughTest(unittest.TestCase):
 
     def test_flags_passthrough_in_order(self):
         # 下游以 - 开头的 flag 必须原样透传、顺序不变（REMAINDER 会截断，故靠 argv 切片）。
-        seen, fake = self._captured_handler()
-        captured, rc = self._run_with_fake("doctor", fake, ["doctor", "--json", "--root", "/tmp/x"])
+        captured, rc = self._run_with_fake("doctor", lambda argv, root: 0, ["doctor", "--json", "--root", "/tmp/x"])
         self.assertEqual(rc, 0)
         self.assertEqual(captured["argv"], ["--json", "--root", "/tmp/x"])
 
     def test_passthrough_with_equals_flag(self):
-        seen, fake = self._captured_handler()
-        captured, rc = self._run_with_fake("check", fake, ["check", "--stage=push", "--scope=all"])
+        captured, rc = self._run_with_fake("check", lambda argv, root: 0, ["check", "--stage=push", "--scope=all"])
         self.assertEqual(rc, 0)
         self.assertEqual(captured["argv"], ["--stage=push", "--scope=all"])
 

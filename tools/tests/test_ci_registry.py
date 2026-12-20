@@ -1,4 +1,4 @@
-"""Phase 2：ci 协议 + 注册表 + 守卫的单元测试。
+"""ci 检查器注册表：结果协议 + 注册表 + 撇下未注册脚本的单元测试。
 
 纯 stdlib unittest，随 tools/tests 一起被 build-and-test.yml 的
 `python -m unittest discover -s tools/tests` 收走。
@@ -14,9 +14,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "tools" / "ci"
 sys.path.insert(0, str(CI))
+sys.path.insert(0, str(ROOT / "tools"))
 
-from ci_protocol import result_from_exit  # noqa: E402
-from ci_registry import discover, for_stage, issues  # noqa: E402
+from ci_registry import discover, for_stage, issues, orphans  # noqa: E402
+from runtime.result import result_from_exit  # noqa: E402
 
 
 class ProtocolTest(unittest.TestCase):
@@ -36,17 +37,17 @@ class ProtocolTest(unittest.TestCase):
 
 class RegistryTest(unittest.TestCase):
     def test_discover_real_checkers(self):
-        metas = discover(CI)
-        names = {m.file for m in metas}
+        names = {m.file for m in discover(CI)}
         self.assertIn("check-doc-links.py", names)
         self.assertIn("check-ci-registry.py", names)
-        # 调度器自身 / 门禁公共面 / 产品探测工具不进集合。
+        # 没有继承 Checker 的脚本不在表里，不需要维护排除名单。
         self.assertNotIn("preflightcheck.py", names)
-        self.assertNotIn("ci_gate.py", names)
+        self.assertNotIn("ci_registry.py", names)
         self.assertNotIn("check-product-bins.py", names)
 
     def test_real_repo_metadata_healthy(self):
         self.assertEqual(issues(discover(CI)), [])
+        self.assertEqual(orphans(CI), [])
 
     def test_categories_present(self):
         metas = {m.name: m for m in discover(CI)}
@@ -68,25 +69,61 @@ class RegistryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-bad.py").write_text(
-                'CATEGORY = "bogus"\nSTAGES = ("ci",)\nDESCRIPTION = "x"\n',
+                "from runtime.checker import Checker\n"
+                "\n"
+                "\n"
+                "class Bad(Checker):\n"
+                '    name = "bad"\n'
+                '    category = "bogus"\n'
+                '    stages = ("ci",)\n'
+                '    description = "x"\n',
                 encoding="utf-8",
             )
             problems = issues(discover(d))
-            self.assertTrue(any("CATEGORY" in p for p in problems))
+            self.assertTrue(any("category" in p for p in problems), problems)
+
+    def test_orphans_catches_class_without_name(self):
+        # 想当检查器但没声明 name 的类不会被注册：布局上看得见，就得报出来。
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "check-bare.py").write_text(
+                "from runtime.checker import Checker\n"
+                "\n"
+                "\n"
+                "class Bare(Checker):\n"
+                '    stages = ("ci",)\n',
+                encoding="utf-8",
+            )
+            discover(d)
+            self.assertIn("check-bare.py", orphans(d))
 
     def test_issues_catches_missing_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
-            (d / "check-bare.py").write_text('STAGES = ("ci",)\n', encoding="utf-8")
+            (d / "check-sparse.py").write_text(
+                "from runtime.checker import Checker\n"
+                "\n"
+                "\n"
+                "class Sparse(Checker):\n"
+                '    name = "sparse"\n'
+                '    stages = ("ci",)\n',
+                encoding="utf-8",
+            )
             problems = issues(discover(d))
-            self.assertTrue(any("CATEGORY" in p for p in problems))
-            self.assertTrue(any("DESCRIPTION" in p for p in problems))
+            self.assertTrue(any("description" in p for p in problems), problems)
 
     def test_action_map(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             (d / "check-fmt.py").write_text(
-                'CATEGORY = "format"\nDESCRIPTION = "x"\nSTAGES = {"commit": "write", "push": "check"}\n',
+                "from runtime.checker import Checker\n"
+                "\n"
+                "\n"
+                "class Fmt(Checker):\n"
+                '    name = "fmt"\n'
+                '    category = "format"\n'
+                '    description = "x"\n'
+                '    stages = {"commit": "write", "push": "check"}\n',
                 encoding="utf-8",
             )
             meta = discover(d)[0]

@@ -1,13 +1,10 @@
-"""ci 域统一检查协议：Result 三态 + 上下文 + 旧脚本退出码映射。
+"""检查结果三态 + 旧脚本退出码映射 —— 检查器与门禁共用的出参契约。
 
-本域核心契约（详细设计见仓库根 docs/design/architecture.md）：
+原在 ``tools/ci/ci_protocol.py``。检查器（命令级）与门禁调度器都要用它，
+属于平级底座的契约，不归门禁私有。
 
-    每个 check 导出 check(ctx) -> Result
-
-Result 只有三态 pass / fail / skip，门面不再靠 exit code 2/3 猜语义。
-旧脚本仍是 argparse 脚本、用退出码回报，由 :func:`result_from_exit` 统一映射；
-新协议模块直接返回 :class:`Result`。两种形态在门面（preflightcheck）里汇成
-同一套 ``ok / FAIL / skip`` 输出与汇总，逐个迁移、改一个少一个 subprocess。
+``Result`` 只有三态 pass / fail / skip，门禁不靠 exit code 2/3 猜语义；
+仍用 argparse 脚本形态的检查器由 :func:`result_from_exit` 统一映射。
 
 语言说明：本模块纯 Python，无对应 C++ 对位概念；stdlib dataclass 是底座，
 不算三方依赖，故无需豁免注释。
@@ -20,7 +17,7 @@ from typing import Literal
 
 Status = Literal["pass", "fail", "skip"]
 
-# 旧脚本退出码约定（preflightcheck 历史行为，保持语义不变）：
+# 旧脚本退出码约定（保持历史语义不变）：
 #   0  = 通过
 #   2  = 检查器自报"本次无事可做 / 环境不满足" → skip
 #   3  = 配置错误（台账/索引写错）→ fail，不按跳过处理
@@ -57,6 +54,13 @@ class Result:
     def failed(self) -> bool:
         return self.status == "fail"
 
+    @property
+    def exit_code(self) -> int:
+        """独立执行时的退出码（pass 0 / skip 2 / fail 1）。"""
+        if self.status == "pass":
+            return EXIT_PASS
+        return EXIT_SKIP if self.status == "skip" else 1
+
 
 def passed(message: str = "", details: tuple[str, ...] = ()) -> Result:
     return Result("pass", message, details)
@@ -71,7 +75,7 @@ def skipped(message: str = "", details: tuple[str, ...] = ()) -> Result:
 
 
 def result_from_exit(rc: int, *, message: str = "", details: tuple[str, ...] = ()) -> Result:
-    """旧脚本退出码 → Result（保持 preflightcheck 历史语义）。
+    """旧脚本退出码 → Result（保持历史语义）。
 
     rc == 0                  → pass
     rc == 2                  → skip（调用方须先用 USAGE_ERROR_MARKERS 排除参数错误）

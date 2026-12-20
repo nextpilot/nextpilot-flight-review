@@ -30,14 +30,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-from ci_gate import add_common_args  # noqa: E402
-from ci_protocol import Result, failed, passed  # noqa: E402
-
-NAME = "workflow-drift"
-CATEGORY = "guard"
-STAGES = ("push", "ci")
-DESCRIPTION = "校验 workflow 手写构建参数与 configs.py 单一真源逐字一致"
+from runtime.checker import Checker  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -113,7 +113,7 @@ def job_block(text: str, job: str) -> str | None:
     return rest[: next_head.start()] if next_head else rest
 
 
-def check(root: Path = ROOT) -> Result:
+def verify(root: Path = ROOT) -> Result:
     source_file = root / "tools" / "build" / "configs.py"
     workflows_dir = root / ".github" / "workflows"
 
@@ -166,18 +166,22 @@ def check(root: Path = ROOT) -> Result:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=DESCRIPTION)
-    # 全仓静态校验，不用选面，但要认 preflight 透传的公共参数。
-    add_common_args(parser)
-    args = parser.parse_args()
+class WorkflowDrift(Checker):
+    """workflow 手写镜面与 configs.py 真源逐字比对。"""
 
-    result = check(args.root.expanduser().resolve())
-    print(result.message)
-    for line in result.details:
-        print(line)
-    return 0 if result.passed else 1
+    name = "workflow-drift"
+    category = "guard"
+    description = "校验 workflow 手写构建参数与 configs.py 单一真源逐字一致"
+    stages = ("push", "ci")
+
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        # 全仓静态校验，不用选面；--root 显式给了就按它算。
+        root = args.root.expanduser().resolve()
+        result = verify(root)
+        for line in result.details:
+            print(line)
+        return result
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(WorkflowDrift().main())

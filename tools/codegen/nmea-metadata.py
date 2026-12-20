@@ -8,9 +8,6 @@ Run: python3 tools/codegen/nmea-metadata.py
 import json
 from pathlib import Path
 
-import pynmea2
-import pynmea2.types.talker as talker
-
 ROOT = Path(__file__).resolve().parent.parent
 DATABASE = ROOT / "src/extensions/builtin/gnss/nmea_database.json"
 
@@ -92,6 +89,10 @@ def convert_field(index: int, definition) -> dict:
 
 
 def generate() -> dict:
+    # 三方依赖只在生成时用：模块 import 不拉 pynmea2，psc 命令发现可以安全 import 本文件。
+    import pynmea2
+    import pynmea2.types.talker as talker
+
     existing = {}
     if DATABASE.exists():
         old = json.loads(DATABASE.read_text(encoding="utf-8"))

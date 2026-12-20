@@ -28,18 +28,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
-from ci_gate import add_common_args, context, select
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.checker import Checker  # noqa: E402
+from runtime.result import Result, failed, passed, skipped  # noqa: E402
+from runtime.scope import Context, select  # noqa: E402
 
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover
     print("[skip] 环境不满足: 需要 Python 3.11+（标准库 tomllib）", file=sys.stderr)
     raise SystemExit(2) from None
-
-# push 阶段不跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
-CATEGORY = "guard"
-DESCRIPTION = "目录可见性与业务注册面守卫：基准声明 vs 实际目录树"
-STAGES = ("ci",)
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "tools/ci/architecture-visibility.toml"
@@ -772,115 +774,125 @@ def resolve(
     return None, "ambiguous"
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--cache", type=Path, default=None, help="结果缓存，默认 <root>/build/architecture-visibility.cache"
-    )
-    parser.add_argument("--no-cache", action="store_true")
-    parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
-    parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
-    add_common_args(parser)
-    args = parser.parse_args()
-    ctx = context(args)
-    root = ctx.root
-    # 全仓选面才做债务统计与缓存；其余选面只查选中的源文件。
-    # CI 阶段默认全量（本地跑 ci 也要有和 CI 同口径的覆盖面），手填选面则按手填。
-    whole = ctx.scope.kind in {"all", "tracked"} or (not ctx.scope.forced and getattr(args, "stage", "") == "ci")
+class ArchitectureVisibility(Checker):
+    """目录可见性与业务注册面守卫：契约声明 vs 实际目录树。
 
-    contract = load(CONTRACT, root)
-    global _GUARD
-    _GUARD = contract.guard
-    cache_path: Path = args.cache or (root / "build" / "architecture-visibility.cache")
-    digest = None
-    if whole and not args.no_cache:
-        digest = fingerprint(root, CONTRACT)
-        cached = cache_read(cache_path)
-        if cached.get("fingerprint") == digest:
-            print("=== 目录可见性：缓存命中，跳过全量扫描（--no-cache 强制重扫） ===")
-            print(cached.get("summary", ""))
-            return 0 if cached.get("ok") else 1
+    只在 ci 阶段跑：全量扫描十几秒，CI 的 lint 门禁按全量跑同一份契约。
+    """
 
-    if args.explain:
-        return explain(args.explain, contract, root)
-    if args.unused:
-        return unused_report(contract, root)
+    name = "architecture-visibility"
+    category = "guard"
+    description = "目录可见性与业务注册面守卫：基准声明 vs 实际目录树"
+    stages = ("ci",)
 
-    only: set[Path] | None = None
-    if not whole:
-        touched = {(root / item).resolve() for item in ctx.selected}
-        # 改了契约本身却只查改动文件，等于新规则一条都没跑过：契约动了就跑全量。
-        if any(path in touched for path in contract_files(CONTRACT)):
-            print("=== 目录可见性：契约文件有改动，本次跑全量 ===")
-            whole = True
-        else:
-            patterns = tuple(f"*{suffix}" for suffix in guard().source_suffixes)
-            only = {(root / item).resolve() for item in select(ctx, *patterns)}
-            if not only:
-                print("[skip] 目录可见性：选面里没有源文件")
-                return 2
-
-    index, sources = build_index(root)
-
-    fails: list[str] = []
-    checked = resolved = passed = 0
-    debt_hits = 0
-    debt_samples: list[str] = []
-    for path in sorted(sources):
-        if only is not None and path.resolve() not in only:
-            continue
-        src_text = rel(path, root)
-        for no, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            match = INCLUDE_RE.search(line)
-            if not match:
-                continue
-            checked += 1
-            target, state = resolve(match.group(2), path, index, contract, root, angle=match.group(1) == "<")
-            if state == "external":
-                continue
-            if state == "ambiguous":
-                fails.append(f"{src_text}:{no}: include 歧义 {match.group(2)}（多处同名头，写全路径）")
-                continue
-            if target is None:
-                continue
-            resolved += 1
-            ok, why, _ = decide(src_text, rel(target, root), contract)
-            if ok:
-                passed += 1
-                if why.startswith("except 放行") and "IL" in why:
-                    debt_hits += 1
-                    if len(debt_samples) < 5:
-                        debt_samples.append(f"{src_text} → {match.group(2)}：{why}")
-            else:
-                fails.append(f"{src_text}:{no}: {why} → {match.group(2)}")
-
-    summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {passed} 条 ==="
-    token_groups, token_fails = check_tokens(contract, sources, root)
-    fails.extend(token_fails)
-    if contract.tokens:
-        summary += f"，登记面 {token_groups} 个包，违规 {len(token_fails)} 处"
-    debt_entries = sum(1 for rule in contract.rules if rule.issue)
-    over_budget = contract.debt_budget is not None and debt_entries > contract.debt_budget
-    if whole:
-        cap = "" if contract.debt_budget is None else f"（预算 {contract.debt_budget}）"
-        summary += f"，债务 {debt_entries} 条例外{cap}，命中 {debt_hits} 处"
-    if whole and over_budget:
-        fails.append(
-            f"债务超出预算：{debt_entries} 条例外 > {contract.debt_budget} 条。"
-            "债务只许减不许增，清理后把 [debt].budget 调低"
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "--cache", type=Path, default=None, help="结果缓存，默认 <root>/build/architecture-visibility.cache"
         )
-    print(summary)
-    for item in fails:
-        print(f"FAIL: {item}")
-    if whole and over_budget:
-        for sample in debt_samples:
-            print(f"DEBT: {sample}")
-    ok = not fails
-    if digest:
-        cache_write(cache_path, digest, ok, summary)
-    print("=== 目录可见性通过 ===" if ok else "=== 目录可见性未通过 ===")
-    return 0 if ok else 1
+        parser.add_argument("--no-cache", action="store_true")
+        parser.add_argument("--explain", metavar="FILE", help="打印该文件命中的规则与每条 include 的判定")
+        parser.add_argument("--unused", action="store_true", help="列出从未被命中的 allow / forbid / except 条目")
+
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        root = ctx.root
+        # 全仓选面才做债务统计与缓存；其余选面只查选中的源文件。
+        # CI 阶段默认全量（本地跑 ci 也要有和 CI 同口径的覆盖面），手填选面则按手填。
+        whole = ctx.scope.kind in {"all", "tracked"} or (
+            not ctx.scope.forced and getattr(args, "stage", "") == "ci"
+        )
+
+        contract = load(CONTRACT, root)
+        global _GUARD
+        _GUARD = contract.guard
+        cache_path: Path = args.cache or (root / "build" / "architecture-visibility.cache")
+        digest = None
+        if whole and not args.no_cache:
+            digest = fingerprint(root, CONTRACT)
+            cached = cache_read(cache_path)
+            if cached.get("fingerprint") == digest:
+                print("=== 目录可见性：缓存命中，跳过全量扫描（--no-cache 强制重扫） ===")
+                print(cached.get("summary", ""))
+                return passed("缓存命中") if cached.get("ok") else failed("缓存记录未通过")
+
+        if args.explain:
+            return passed("已打印规则判定") if explain(args.explain, contract, root) == 0 else failed("解释模式报错")
+        if args.unused:
+            return passed("已列出未命中条目") if unused_report(contract, root) == 0 else failed("未命中报告报错")
+
+        only: set[Path] | None = None
+        if not whole:
+            touched = {(root / item).resolve() for item in ctx.selected}
+            # 改了契约本身却只查改动文件，等于新规则一条都没跑过：契约动了就跑全量。
+            if any(path in touched for path in contract_files(CONTRACT)):
+                print("=== 目录可见性：契约文件有改动，本次跑全量 ===")
+                whole = True
+            else:
+                patterns = tuple(f"*{suffix}" for suffix in guard().source_suffixes)
+                only = {(root / item).resolve() for item in select(ctx, *patterns)}
+                if not only:
+                    return skipped("目录可见性：选面里没有源文件")
+
+        index, sources = build_index(root)
+
+        fails: list[str] = []
+        checked = resolved = allowed = 0
+        debt_hits = 0
+        debt_samples: list[str] = []
+        for path in sorted(sources):
+            if only is not None and path.resolve() not in only:
+                continue
+            src_text = rel(path, root)
+            for no, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                match = INCLUDE_RE.search(line)
+                if not match:
+                    continue
+                checked += 1
+                target, state = resolve(match.group(2), path, index, contract, root, angle=match.group(1) == "<")
+                if state == "external":
+                    continue
+                if state == "ambiguous":
+                    fails.append(f"{src_text}:{no}: include 歧义 {match.group(2)}（多处同名头，写全路径）")
+                    continue
+                if target is None:
+                    continue
+                resolved += 1
+                ok, why, _ = decide(src_text, rel(target, root), contract)
+                if ok:
+                    allowed += 1
+                    if why.startswith("except 放行") and "IL" in why:
+                        debt_hits += 1
+                        if len(debt_samples) < 5:
+                            debt_samples.append(f"{src_text} → {match.group(2)}：{why}")
+                else:
+                    fails.append(f"{src_text}:{no}: {why} → {match.group(2)}")
+
+        summary = f"=== 目录可见性：扫描 {checked} 条 include，解析 {resolved} 条，allow 放行 {allowed} 条 ==="
+        token_groups, token_fails = check_tokens(contract, sources, root)
+        fails.extend(token_fails)
+        if contract.tokens:
+            summary += f"，登记面 {token_groups} 个包，违规 {len(token_fails)} 处"
+        debt_entries = sum(1 for rule in contract.rules if rule.issue)
+        over_budget = contract.debt_budget is not None and debt_entries > contract.debt_budget
+        if whole:
+            cap = "" if contract.debt_budget is None else f"（预算 {contract.debt_budget}）"
+            summary += f"，债务 {debt_entries} 条例外{cap}，命中 {debt_hits} 处"
+        if whole and over_budget:
+            fails.append(
+                f"债务超出预算：{debt_entries} 条例外 > {contract.debt_budget} 条。"
+                "债务只许减不许增，清理后把 [debt].budget 调低"
+            )
+        print(summary)
+        for item in fails:
+            print(f"FAIL: {item}")
+        if whole and over_budget:
+            for sample in debt_samples:
+                print(f"DEBT: {sample}")
+        ok = not fails
+        if digest:
+            cache_write(cache_path, digest, ok, summary)
+        print("=== 目录可见性通过 ===" if ok else "=== 目录可见性未通过 ===")
+        return passed("目录可见性通过") if ok else failed(f"{len(fails)} 处可见性/注册面违规")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(ArchitectureVisibility().main())

@@ -14,19 +14,20 @@ import hashlib
 import os
 import re
 import subprocess
+import sys
 import tarfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from ci_gate import add_common_args, context
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-# 只在 ci 阶段跑：一次全量校验 4 个库要 18 s（逐文件 sha256 + 与基线比对），
-# 占 push 门禁总时长的 75%。CI 侧有独立的 vendoring.yml 按路径触发，
-# 覆盖面与这里同等（都是离线哈希比对），push 阶段不必重复。
-CATEGORY = "guard"
-DESCRIPTION = "校验 vendored 第三方库目录内容与基线一致，差异登记在 VENDOR.md"
-STAGES = ("ci",)
+from runtime.checker import Checker  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 LIBS_ALL = ["ads", "doctest", "lexilla", "lua", "saribbon", "scintilla"]
@@ -328,34 +329,45 @@ def run_gen(lib: Lib) -> int:
     return 0
 
 
-def main() -> int:
-    global ROOT
-    parser = argparse.ArgumentParser(add_help=True)
-    add_common_args(parser)
-    parser.add_argument("--check", action="store_true")
-    parser.add_argument("--gen", action="store_true")
-    parser.add_argument("--lib", choices=(*LIBS_ALL, "all"), default="all", help="库名，默认 all")
-    args = parser.parse_args()
-    ROOT = context(args).root
+class Vendoring(Checker):
+    """vendored 库目录内容与基线一致，差异登记在 VENDOR.md。
 
-    targets = LIBS_ALL if args.lib == "all" else [args.lib]
-    mode = "gen" if args.gen else "check"
+    只在 ci 阶段跑：一次全量校验要十几秒（逐文件 sha256 + 与基线比对），
+    占 push 门禁总时长大头。CI 侧有独立的 vendoring.yml 按路径触发，
+    覆盖面与这里同等（都是离线哈希比对），push 阶段不必重复。
+    """
 
-    for name in targets:
-        lib = LIBS[name]
-        print(f"\n== {name}（{lib.vendor}）==")
-        if mode == "gen":
-            run_gen(lib)
-        else:
-            run_check(lib)
+    name = "3rdparty-vendoring"
+    category = "guard"
+    description = "校验 vendored 第三方库目录内容与基线一致，差异登记在 VENDOR.md"
+    stages = ("ci",)
 
-    print()
-    if FAIL:
-        print(f"失败：{FAIL} 项")
-        return 1
-    print(f"通过：{len(targets)} 个库" + (" 清单已重算" if mode == "gen" else ""))
-    return 0
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--check", action="store_true")
+        parser.add_argument("--gen", action="store_true")
+        parser.add_argument("--lib", choices=(*LIBS_ALL, "all"), default="all", help="库名，默认 all")
+
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        global ROOT, FAIL
+        ROOT = ctx.root
+        FAIL = 0
+
+        targets = LIBS_ALL if args.lib == "all" else [args.lib]
+        mode = "gen" if args.gen else "check"
+
+        for name in targets:
+            lib = LIBS[name]
+            print(f"\n== {name}（{lib.vendor}）==")
+            if mode == "gen":
+                run_gen(lib)
+            else:
+                run_check(lib)
+
+        print()
+        if FAIL:
+            return failed(f"{FAIL} 项与基线不一致")
+        return passed(f"{len(targets)} 个库" + (" 清单已重算" if mode == "gen" else ""))
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Vendoring().main())

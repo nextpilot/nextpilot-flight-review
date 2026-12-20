@@ -1,8 +1,11 @@
-"""setup 域命令的共享逻辑：加载 setup.py、动词转调、安装根解析、psc 自举。
+"""psc 一级命令：setup 域的六个动词，转调本域 ``setup.py`` 的 ``Cli.main``。
 
-install/uninstall/doctor/repair/update/prepare 六个命令都经这里转调
-本域的 ``setup.py`` 的 ``Cli.main``；setup.py 4090 行内核保持完整，不做深拆包。
-语言说明：纯 Python + stdlib，无 C++ 对位概念、无三方底座，故无需豁免注释。
+命令就是一个继承 ``runtime.command.Command`` 的类，psc 扫到即注册；参数与 help
+全部借 ``setup.py`` 里那一份动词 parser（``Cli.subparser``），不在这里重写。
+``setup.py`` 的内核保持完整，不做深拆包。
+
+动词与命令名是两件事：``doctor`` 转调内核的 ``check``（``check`` 一名留给门禁）。
+``prepare`` 是 configure 门禁调的内部接口，不进 ``psc --help``。
 """
 
 from __future__ import annotations
@@ -14,10 +17,17 @@ import shutil
 import sys
 from pathlib import Path
 
-# 内核脚本与本文件同域，按本模块位置定位，不拼仓库相对路径。
-_SETUP_SCRIPT = Path(__file__).resolve().parents[1] / "setup.py"
+# tools/ 进 sys.path：命令模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-# 内核只加载一次：psc 的 -h 与未知参数校验都要取它，重复 exec 4090 行没有意义。
+from runtime.command import Command  # noqa: E402
+
+# 内核脚本与本文件同域，按本模块位置定位，不拼仓库相对路径。
+_SETUP_SCRIPT = Path(__file__).resolve().parent / "setup.py"
+
+# 内核只加载一次：psc 的 -h 与未知参数校验都要取它，重复 exec 没有意义。
 _CORE = None
 
 
@@ -54,7 +64,6 @@ def resolve_root(argv: list[str]) -> Path:
         i = argv.index("--root")
         if i + 1 < len(argv):
             return Path(argv[i + 1]).expanduser()
-        return Path(os.environ.get("PS_DEPS_ROOT", str(Path.home() / ".ps-deps"))).expanduser()
     return Path(os.environ.get("PS_DEPS_ROOT", str(Path.home() / ".ps-deps"))).expanduser()
 
 
@@ -81,11 +90,62 @@ def install_psc_shim(repo_root: Path, root: Path) -> None:
 def run_setup(verb: str, argv: list[str], repo_root: Path, *, bootstrap: bool = False) -> int:
     """转调 setup.py 的一个动词。
 
-    verb    传给 Cli.main 的动词名（doctor 传 "check"）
-    bootstrap  install 成功后是否装 psc 壳（仅 install 用）
+    verb      传给 Cli.main 的动词名（doctor 传 "check"）
+    bootstrap install 成功后是否装 psc 壳（仅 install 用）
     """
     mod = setup_core()
     rc = int(mod.Cli.main([verb, *argv]))
     if bootstrap and rc == 0 and "--dry-run" not in argv:
         install_psc_shim(repo_root, resolve_root(argv))
     return rc
+
+
+class VerbCommand:
+    """六个动词共用的转调混入：子类只声明 name / summary / verb（+ hidden / bootstrap）。"""
+
+    verb = ""
+    bootstrap = False
+
+    def parser(self, prog: str | None = None) -> argparse.ArgumentParser:
+        return verb_parser(self.verb, prog or f"psc {self.name}")
+
+    def run(self, argv: list[str], repo_root: Path) -> int:
+        return run_setup(self.verb, argv, repo_root, bootstrap=self.bootstrap)
+
+
+class Install(VerbCommand, Command):
+    name = "install"
+    summary = "装工具链组件（不给组件就全量装）"
+    verb = "install"
+    bootstrap = True
+
+
+class Uninstall(VerbCommand, Command):
+    name = "uninstall"
+    summary = "卸工具链组件"
+    verb = "uninstall"
+
+
+class Doctor(VerbCommand, Command):
+    name = "doctor"
+    summary = "工具链体检：实测 / 要求 / 来源 / 落点 / 修法"
+    verb = "check"
+
+
+class Repair(VerbCommand, Command):
+    name = "repair"
+    summary = "重新接线（env / 薄壳 / hooks / 入口），状态用 doctor 看"
+    verb = "repair"
+
+
+class Update(VerbCommand, Command):
+    name = "update"
+    summary = "更新工具链到 requirements 指定的版本"
+    verb = "update"
+
+
+class Prepare(VerbCommand, Command):
+    name = "prepare"
+    summary = "configure 一次算完（内部接口，configure 门禁调用）"
+    verb = "prepare"
+    hidden = True

@@ -26,11 +26,14 @@ import sys
 import urllib.parse
 from pathlib import Path
 
-from ci_gate import add_common_args, context, select
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-CATEGORY = "guard"
-DESCRIPTION = "校验仓库内 markdown 相对链接都能落到真实文件"
-STAGES = ("push", "ci")
+from runtime.checker import Checker  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context, select  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
@@ -60,7 +63,7 @@ def excluded(rel: str) -> bool:
     return any(rel.startswith(prefix) for prefix in EXCLUDE_PREFIXES)
 
 
-def check(path: Path, root: Path | None = None) -> list[str]:
+def scan_file(path: Path, root: Path | None = None) -> list[str]:
     """返回该 markdown 的断链清单；root 只影响提示里的相对路径，便于单测临时目录。"""
     root = root or ROOT
     problems: list[str] = []
@@ -92,30 +95,30 @@ def check(path: Path, root: Path | None = None) -> list[str]:
     return problems
 
 
-def main() -> int:
-    global ROOT
-    parser = argparse.ArgumentParser(add_help=True)
-    add_common_args(parser)
-    args = parser.parse_args()
-    ctx = context(args)
-    ROOT = ctx.root
+class DocLinks(Checker):
+    """仓库内 markdown 的相对链接必须落到真实文件。"""
 
-    # 未显式给 --scope 时按全仓算（保持原有覆盖面），显式给选面时按选面收窄。
-    files = [ctx.root / rel for rel in select(ctx, "*.md", fallback_all=True) if not excluded(rel)]
-    # scope 会把本次删除的 md 也列进来（工作树里已不存在）；它们没有链接可查，
-    # 跳过而不报"读取失败"，否则任何删文档的 PR 都会被自己的删除动作判红。
-    files = [f for f in files if f.exists()]
-    bad: list[str] = []
-    for f in files:
-        bad.extend(check(f))
-    if bad:
-        print(f"[doc-links] {len(bad)} 处断链：", file=sys.stderr)
-        for b in bad:
-            print(f"  {b}", file=sys.stderr)
-        return 1
-    print(f"[doc-links] {len(files)} 个 markdown，相对链接全部可解析")
-    return 0
+    name = "doc-links"
+    category = "guard"
+    description = "校验仓库内 markdown 相对链接都能落到真实文件"
+    stages = ("push", "ci")
+
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        # 未显式给 --scope 时按全仓算（保持原有覆盖面），显式给选面时按选面收窄。
+        files = [ctx.root / rel for rel in select(ctx, "*.md", fallback_all=True) if not excluded(rel)]
+        # scope 会把本次删除的 md 也列进来（工作树里已不存在）；它们没有链接可查，
+        # 跳过而不报"读取失败"，否则任何删文档的 PR 都会被自己的删除动作判红。
+        files = [f for f in files if f.exists()]
+        bad: list[str] = []
+        for f in files:
+            bad.extend(scan_file(f, ctx.root))
+        if bad:
+            print(f"[doc-links] {len(bad)} 处断链：", file=sys.stderr)
+            for b in bad:
+                print(f"  {b}", file=sys.stderr)
+            return failed(f"{len(bad)} 处断链")
+        return passed(f"{len(files)} 个 markdown，相对链接全部可解析")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(DocLinks().main())

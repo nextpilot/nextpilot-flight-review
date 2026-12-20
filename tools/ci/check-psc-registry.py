@@ -1,115 +1,98 @@
 #!/usr/bin/env python3
-"""psc 一级命令注册守卫：命令归各域 commands/、自描述齐全、命令名唯一。
+"""psc 一级命令注册守卫：命令是继承 ``Command`` 的类，住在各自域里。
 
-一级命令由各域贡献（``tools/<域>/commands/<名>.py``），psc 只做发现与分发。
-本守卫静态读 AST，不 import 命令模块，拦住四类退步：
-命令回流 ``tools/psc/commands/``、元数据漏声明、文件名与 ``NAME`` 不一致、
-命令名重复（重复会让注册表覆盖，用户敲到哪份实现取决于目录顺序），
-以及缺 ``build_parser`` / ``run`` 两个契约（命令 help 与分发都靠它们）。
+一级命令由各域贡献（命令类就写在它干活的脚本里），psc 只做发现与分发。
+本守卫查 ``Command.registry`` 这套运行时真对象（类在 import 时自注册），拦住这几类退步：
 
-手写 ``USAGE`` / ``DETAIL`` / ``FLAGS`` 文本也算违规：参数说明由
-``build_parser()`` 提供，另写一份就是两个真源。
+- 命令回流 ``tools/psc/commands/``（psc 不持有任何一级命令）；
+- 类缺 ``name`` / ``summary``，或 ``phase`` / ``hidden`` 类型不对；
+- 命令名重复（重复会让注册表覆盖，用户敲到哪份实现取决于 import 顺序）；
+- 类没实现 ``run(argv, repo_root)``，或既没 override ``parser`` 也没 ``configure``
+  （``-h`` 的正文就是空壳）；
+- 类体又写回 ``USAGE`` / ``DETAIL`` / ``FLAGS`` 这类手写 help：参数说明只认 parser。
+
+判据是"和模板类比过之后是否换了实现"，所以混入、多层继承都由 Python 自己兜住，
+不需要守卫猜哪些方法算继承来的。
 """
 
 from __future__ import annotations
 
 import argparse
-import ast
 import sys
 from pathlib import Path
 
-from ci_gate import add_common_args, context
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
 
-CATEGORY = "guard"
-DESCRIPTION = "psc 一级命令注册守卫：各域 commands/ 自描述齐全、名字唯一、psc 不持有命令"
-STAGES = ("commit", "push", "ci")
+from runtime.checker import Checker  # noqa: E402
+from runtime.command import Command  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context  # noqa: E402
 
-REQUIRED_TEXT = ("NAME", "SUMMARY")
-OPTIONAL_TYPED = {"PHASE": int, "HIDDEN": bool}
-# 已废弃的手写 help 字段：参数说明只认 build_parser()。
+# 已废弃的手写 help 字段：参数说明只认命令自己的 parser。
 RETIRED = ("USAGE", "DETAIL", "FLAGS")
-NON_COMMANDS = {"common"}
 FORBIDDEN_DIR = Path("tools") / "psc" / "commands"
 
 
-def read_module(path: Path) -> tuple[dict[str, object], bool, bool]:
-    """读模块顶层字面量赋值，并判断是否声明了 ``run`` 与 ``build_parser``。"""
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    meta: dict[str, object] = {}
-    has_run = False
-    has_parser = False
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target = node.targets[0]
-            if isinstance(target, ast.Name):
-                try:
-                    meta[target.id] = ast.literal_eval(node.value)
-                except ValueError:
-                    continue
-        elif isinstance(node, ast.FunctionDef) and node.name == "run":
-            positional = len(node.args.posonlyargs) + len(node.args.args)
-            has_run = positional >= 2
-        elif isinstance(node, ast.FunctionDef) and node.name == "build_parser":
-            has_parser = True
-    return meta, has_run, has_parser
+class PscRegistry(Checker):
+    """一级命令类的自描述与契约完整性。"""
 
+    name = "psc-registry"
+    category = "guard"
+    description = "psc 一级命令注册守卫：Command 子类自描述齐全、名字唯一、psc 不持有命令"
+    stages = ("commit", "push", "ci")
 
-def main() -> int:
-    parser = argparse.ArgumentParser(add_help=True)
-    add_common_args(parser)
-    args = parser.parse_args()
-    ctx = context(args)
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        root = ctx.root
+        problems: list[str] = []
 
-    root = ctx.root
-    problems: list[str] = []
+        legacy = root / FORBIDDEN_DIR
+        if legacy.is_dir():
+            problems.append(f"{FORBIDDEN_DIR.as_posix()}：一级命令不许回流 psc 自身，命令类写在各自域的脚本里")
 
-    legacy = root / FORBIDDEN_DIR
-    if legacy.is_dir():
-        problems.append(f"{FORBIDDEN_DIR.as_posix()}：一级命令不许回流 psc 自身，命令归各自域的 commands/")
+        # 守卫用与 psc 门面同一条发现路径：import 一遍，模板类自注册。
+        from psc.registry import COMMANDS, PROBLEMS
 
-    seen: dict[str, str] = {}
-    total = 0
-    for commands_dir in sorted((root / "tools").glob("*/commands")):
-        if not commands_dir.is_dir():
-            continue
-        if not (commands_dir / "__init__.py").is_file():
-            problems.append(f"{commands_dir.relative_to(root).as_posix()}：缺少 __init__.py，域不成包")
-        for path in sorted(commands_dir.glob("*.py")):
-            if path.stem.startswith("_") or path.stem in NON_COMMANDS:
-                continue
-            total += 1
-            rel = path.relative_to(root).as_posix()
-            meta, has_run, has_parser = read_module(path)
-            for field in REQUIRED_TEXT:
-                if not str(meta.get(field, "")).strip():
-                    problems.append(f"{rel}：缺少 {field}")
+        for problem in PROBLEMS:
+            problems.append(f"{problem.path.name}：加载失败 {problem.error}")
+
+        for name, cls in Command.registry.items():
+            rel = _rel(root, cls)
+            summary = str(getattr(cls, "summary", "") or "").strip()
+            if not summary:
+                problems.append(f"{rel}：{cls.__qualname__} 缺少 summary")
+            if "phase" in cls.__dict__ and not isinstance(cls.__dict__["phase"], int):
+                problems.append(f"{rel}：{cls.__qualname__} 的 phase 应为 int")
+            if "hidden" in cls.__dict__ and not isinstance(cls.__dict__["hidden"], bool):
+                problems.append(f"{rel}：{cls.__qualname__} 的 hidden 应为 bool")
             for field in RETIRED:
-                if field in meta:
-                    problems.append(f"{rel}：{field} 已废弃，参数说明由 build_parser() 提供")
-            name = str(meta.get("NAME", "")).strip()
-            if name:
-                if path.stem != name:
-                    problems.append(f"{rel}：文件名 {path.stem}.py 与 NAME={name!r} 不一致")
-                if name in seen:
-                    problems.append(f"{rel}：命令名 {name!r} 与 {seen[name]} 重复")
-                else:
-                    seen[name] = rel
-            for field, kind in OPTIONAL_TYPED.items():
-                if field in meta and not isinstance(meta[field], kind):
-                    problems.append(f"{rel}：{field} 类型不对")
-            if not has_run:
-                problems.append(f"{rel}：缺少 def run(argv, repo_root)")
-            if not has_parser:
-                problems.append(f"{rel}：缺少 def build_parser(prog)")
+                if field in cls.__dict__:
+                    problems.append(f"{rel}：{cls.__qualname__} 的 {field} 已废弃，参数说明由 parser 提供")
+            if cls.run is Command.run:
+                problems.append(f"{rel}：{cls.__qualname__} 缺少 run(argv, repo_root)")
+            if cls.parser is Command.parser and cls.configure is Command.configure:
+                problems.append(f"{rel}：{cls.__qualname__} 缺少 parser 或 configure（-h 会是空壳）")
 
-    if problems:
-        for problem in problems:
-            print(f"[FAIL] {problem}")
-        return 1
-    domains = sorted({rel.split("/")[1] for rel in seen.values()})
-    print(f"一级命令注册合规：{len(seen)} 个命令（扫描 {total} 个模块），来自 {', '.join(domains)}")
-    return 0
+        for name, first, second in Command.conflicts:
+            problems.append(f"命令名 {name!r} 重复：{first.__qualname__} 与 {second.__qualname__}")
+
+        if problems:
+            for problem in problems:
+                print(f"[FAIL] {problem}")
+            return failed(f"{len(problems)} 处注册问题")
+        domains = sorted({_rel(root, cls).split("/")[1] for cls in Command.registry.values()})
+        return passed(f"{len(COMMANDS)} 个命令，来自 {', '.join(domains)}")
+
+
+def _rel(root: Path, cls: type) -> str:
+    file = sys.modules.get(cls.__module__)
+    path = getattr(file, "__file__", "") or f"{cls.__qualname__}"
+    try:
+        return Path(path).resolve().relative_to(root).as_posix()
+    except ValueError:
+        return Path(path).name
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(PscRegistry().main())

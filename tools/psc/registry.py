@@ -1,164 +1,100 @@
-"""一级命令注册表 —— 扫描各域 ``tools/<域>/commands/*.py`` 的模块级元数据。
+"""一级命令注册表 —— 各域里的 ``Command`` 子类 import 即注册。
 
-一级命令由**各域贡献**，psc 只做发现与分发：命令文件住在它所属的域里
-（``build/commands/build.py``、``ci/commands/check.py``…），psc 不持有任何一个。
+一级命令由**各域贡献**，psc 只做发现与分发：命令就是一个继承
+``runtime.command.Command`` 的类，住在它干活的脚本里（``ci/preflightcheck.py``
+的 ``Check``、``setup/commands.py`` 的六个动词类…），psc 不持有任何一个。
 
-每个命令模块自描述两件事：
-- 列表元数据 ``NAME`` / ``SUMMARY`` / ``PHASE`` / ``HIDDEN``，用 AST 静态读、不 import；
-- 参数定义 ``build_parser(prog) -> argparse.ArgumentParser``，调用时才 import。
-参数说明与 help 都从 parser 里出，不另写 ``USAGE`` / ``DETAIL`` / ``FLAGS`` 文本——
-手写一份、parser 一份就是两个真源，早晚漂。
+发现 = 把 ``tools`` 下的脚本 import 一遍，模板类的 ``__init_subclass__`` 在 import
+时把子类收进 ``Command.registry``；psc 只是把这张表按动词名排序后当门面用。
+新增一级命令 = 在某个域写一个 ``Command`` 子类，psc、help、注册表都不用改。
 
-因此 ``psc --help``（顶层列表）不装载任何命令实现；``psc <命令> -h`` 才 import
-那一个命令模块。新增一级命令 = 在某个域的 ``commands/`` 放一个自描述文件，psc 与
-``commands/__init__.py`` 都不用改。漏声明、文件名与 ``NAME`` 不一致、缺
-``build_parser`` / ``run``、命令名重名、或命令回流到 ``tools/psc/commands/``，
-由 ``tools/ci/check-psc-registry.py`` 在门禁里拦。
+缺 ``name`` / ``summary``、命令名重名、或缺 ``parser`` / ``run``，由
+``tools/ci/check-psc-registry.py`` 在门禁里拦。
 
-对齐 git 的接口哲学：一级即动词、模式用 flag、help 一处生成。
+对齐 git 的接口哲学：一级即动词、模式用 flag、help 一处生成（来自类自己的 parser）。
 命令名不做深层嵌套；``check`` 占门禁、``doctor`` 占工具链体检（避开重名）。
 """
 
 from __future__ import annotations
 
-import argparse
-import ast
-import importlib
 import sys
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-# 各域贡献命令的根：tools/<域>/commands/。psc 自身只留解析、分发与 help。
+import argparse
+
+# 各域贡献命令的根。psc 自身只留解析、分发与 help。
 TOOLS_DIR = Path(__file__).resolve().parents[1]
-COMMANDS_GLOB = "*/commands"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
 
-# 静态读的列表元数据字段；参数与详细说明由 build_parser() 提供。
-FIELDS = ("NAME", "SUMMARY", "PHASE", "HIDDEN")
-REQUIRED = ("NAME", "SUMMARY")
+from runtime.command import Command  # noqa: E402
+from runtime.discovery import LoadProblem, load_all  # noqa: E402
 
-# 与命令同目录、但不是一级命令的模块（共享工具）。
-NON_COMMANDS = {"common"}
+# 不参与命令发现的目录：单测里的测试类、psc 自身（门面不持有命令）、
+# runtime 底座与实验残留。留在里面的都是"域"，域里的 Command 子类自己注册。
+SKIP_DIRS = {"tests", "__pycache__", "psc", "spikes", "runtime"}
+
+#: 加载失败的脚本。命令表缺项时据此解释原因，不静默吞掉。
+PROBLEMS: tuple[LoadProblem, ...] = ()
 
 
 @dataclass(frozen=True)
-class Command:
-    """一条一级命令的元数据。
+class CommandInfo:
+    """一条一级命令（持有类本身，字段直接读类属性）。
 
-    domain         贡献该命令的域（tools/<域>/commands/<模块>.py 的目录名）
-    name           动词名，用户敲的词（来自模块的 NAME）
-    summary        一行说明，进 ``psc --help``
-    handler        实现入口 ``(argv: list[str], repo_root: Path) -> int``，调用时才 import
-    parser_factory 参数定义 ``(prog) -> ArgumentParser``，渲染命令 help 时才 import
-    hidden         True 时不进 ``psc --help``（内部接口，如 prepare）
-    phase          实现阶段：1 = 本 Phase 已可用；3/4 = 后续期，调用给出提示
+    cls      命令类；``psc <name>`` 时才实例化
+    name     动词名，用户敲的词（类的 ``name``）
+    summary  一行说明，进 ``psc --help``
+    hidden   True 时不进 ``psc --help``（内部接口，如 prepare）
+    phase    实现阶段：1 = 已可用；3/4 = 后续期
+    file     定义它的文件（门禁与报错用）
     """
 
-    domain: str
+    cls: type[Command]
     name: str
     summary: str
-    handler: Callable[..., int] | None = None
-    parser_factory: Callable[..., argparse.ArgumentParser] | None = None
     hidden: bool = False
     phase: int = 1
 
-    def parser(self, prog: str | None = None) -> argparse.ArgumentParser | None:
-        """该命令的参数 parser；命令模块没提供 build_parser 时返回 None。"""
-        if self.parser_factory is None:
-            return None
-        return self.parser_factory(prog or f"psc {self.name}")
+    def instance(self) -> Command:
+        """实例化命令类（类在 import 时已就绪，这里只是建对象）。"""
+        return self.cls()
+
+    def parser(self, prog: str | None = None) -> argparse.ArgumentParser:
+        """命令的参数 parser —— 由命令类自己提供（参数说明只有这一份）。"""
+        return self.instance().parser(prog or f"psc {self.name}")
 
 
-def read_metadata(path: Path) -> dict[str, object]:
-    """读模块顶层常量的字面值。只认简单赋值，不执行文件、不 import。"""
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    values: dict[str, object] = {}
-    for node in tree.body:
-        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
-            continue
-        target = node.targets[0]
-        if not isinstance(target, ast.Name) or target.id not in FIELDS:
-            continue
-        try:
-            values[target.id] = ast.literal_eval(node.value)
-        except ValueError:
-            continue
-    return values
+def _build() -> dict[str, CommandInfo]:
+    global PROBLEMS
+    PROBLEMS = tuple(load_all(TOOLS_DIR, "*.py", SKIP_DIRS))
+    if Command.conflicts:
+        detail = "; ".join(
+            f"{name}: {first.__module__}.{first.__qualname__} 与 {second.__module__}.{second.__qualname__}"
+            for name, first, second in Command.conflicts
+        )
+        raise RuntimeError(f"一级命令重名：{detail}")
 
-
-def command_modules() -> list[tuple[str, Path]]:
-    """各域 commands/ 下的命令模块，返回 ``(域, 路径)``（跳过下划线开头与共享工具）。"""
-    found: list[tuple[str, Path]] = []
-    for directory in sorted(TOOLS_DIR.glob(COMMANDS_GLOB)):
-        if not directory.is_dir():
-            continue
-        domain = directory.parent.name
-        for path in sorted(directory.glob("*.py")):
-            if path.stem.startswith("_") or path.stem in NON_COMMANDS:
-                continue
-            found.append((domain, path))
-    return found
-
-
-def _import_domain_module(domain: str, module: str):
-    """按 ``<域>.commands.<名>`` 延迟 import（tools 在 sys.path 上，各域是包）。"""
-    tools = str(TOOLS_DIR)
-    if tools not in sys.path:
-        sys.path.insert(0, tools)
-    return importlib.import_module(f"{domain}.commands.{module}")
-
-
-def _handler(domain: str, module: str) -> Callable[..., int]:
-    """命令实现延迟 import：help、列表与未命中的分发都不装载命令模块。"""
-
-    def run(argv: list[str], repo_root: Path) -> int:
-        mod = _import_domain_module(domain, module)
-        return int(mod.run(argv, repo_root))
-
-    run.__name__ = f"{domain}.commands.{module}.run"
-    return run
-
-
-def _parser_factory(domain: str, module: str) -> Callable[..., argparse.ArgumentParser]:
-    """参数定义延迟 import：``psc --help`` 不为此装载任何命令模块。"""
-
-    def build_parser(prog: str) -> argparse.ArgumentParser:
-        mod = _import_domain_module(domain, module)
-        return mod.build_parser(prog)
-
-    return build_parser
-
-
-def _build() -> dict[str, Command]:
-    commands: dict[str, Command] = {}
-    for domain, path in command_modules():
-        meta = read_metadata(path)
-        name = str(meta.get("NAME", ""))
-        if not name:
-            raise RuntimeError(f"{domain}/commands/{path.name} 没有声明 NAME，无法注册为一级命令")
-        if name in commands:
-            other = commands[name].domain
-            raise RuntimeError(f"一级命令 {name!r} 重复：{other}/commands 与 {domain}/commands 都声明了它")
-        phase_raw = meta.get("PHASE", 1)
-        commands[name] = Command(
-            domain=domain,
+    commands: dict[str, CommandInfo] = {}
+    for name, cls in Command.registry.items():
+        commands[name] = CommandInfo(
+            cls=cls,
             name=name,
-            summary=str(meta.get("SUMMARY", "")),
-            handler=_handler(domain, path.stem),
-            parser_factory=_parser_factory(domain, path.stem),
-            hidden=bool(meta.get("HIDDEN", False)),
-            phase=phase_raw if isinstance(phase_raw, int) else 1,
+            summary=str(cls.summary or ""),
+            hidden=bool(cls.hidden),
+            phase=cls.phase if isinstance(cls.phase, int) else 1,
         )
     return commands
 
 
-COMMANDS: dict[str, Command] = _build()
+COMMANDS: dict[str, CommandInfo] = _build()
 
 
-def visible_commands() -> list[Command]:
+def visible_commands() -> list[CommandInfo]:
     """``psc --help`` 里列出的命令（隐藏内部接口）。"""
     return [c for c in COMMANDS.values() if not c.hidden]
 
 
-def get(name: str) -> Command | None:
+def get(name: str) -> CommandInfo | None:
     return COMMANDS.get(name)

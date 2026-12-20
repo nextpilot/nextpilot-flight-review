@@ -5,8 +5,9 @@
 - 全局开关在前、命令开关在后；``psc help <cmd>`` 与 ``psc <cmd> -h`` 一致；
 - 从 cwd 向上定位仓库，仓库外明确报错，不猜默认版本。
 
-命令级 help 由命令自己的 ``build_parser()`` 渲染（参数只有一份定义）；
-``psc --help`` 的列表只读静态元数据，不装载任何命令实现。
+命令级 help 由命令自己的 ``parser()`` 渲染（参数只有一份定义）；
+``psc --help`` 的列表来自 ``Command.registry``——命令类在 import 时自注册，
+psc 只做门面（发现 + 分发 + help），不持有任何一个命令。
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 
 from .output import detect_env, get_logger, is_ci
-from .registry import COMMANDS, Command, visible_commands
+from .registry import COMMANDS, PROBLEMS, CommandInfo, visible_commands
 
 log = get_logger("cli")
 
@@ -68,17 +69,14 @@ def render_help(root: Path | None) -> str:
     return "\n".join(lines)
 
 
-def render_command_help(c: Command) -> str:
-    """命令级 help —— 正文由该命令自己的 argparse parser 生成。
+def render_command_help(c: CommandInfo) -> str:
+    """命令级 help —— 正文由该命令类自己的 parser 生成。
 
-    参数说明只存在 parser 一处（命令模块从它的域里取，不重写），
+    参数说明只存在 parser 一处（命令类从它的域里取，不重写），
     所以 ``psc <cmd> -h``、``psc help <cmd>`` 与下游自己的 ``-h`` 说的是同一份参数。
     """
     head = f"psc {c.name} — {c.summary}\n\n"
-    parser = c.parser(f"psc {c.name}")
-    if parser is None:
-        return head + "（该命令没有 build_parser，参数见所属域的脚本）\n"
-    return head + parser.format_help()
+    return head + c.parser(f"psc {c.name}").format_help()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -118,6 +116,9 @@ def main(argv: list[str] | None = None) -> int:
     args, _ = parser.parse_known_args(argv)
 
     root = find_repo_root()
+    # 域脚本加载失败时命令表会缺项：说出来，别让用户以为命令不存在。
+    for problem in PROBLEMS:
+        log.error(f"命令发现跳过 {problem.path.name}：{problem.error}")
 
     if args.version:
         log.raw(f"psc {_version(root) if root else '?'}")
@@ -166,13 +167,9 @@ def main(argv: list[str] | None = None) -> int:
         log.error("请 cd 到仓库内再执行。")
         return 2
 
-    if cmd.handler is None:
-        log.error(f"命令 {name} 尚无实现。")
-        return 2
-
     log.info(f"执行 {name}" + (f" {' '.join(rest)}" if rest else ""))
     try:
-        rc = int(cmd.handler(rest, root))
+        rc = int(cmd.instance().run(rest, root))
     except Exception as exc:  # 门面兜底：任何未捕获异常都要把问题打印出来，不能静默失败。
         log.error(f"命令 {name} 异常：{type(exc).__name__}: {exc}")
         return 1

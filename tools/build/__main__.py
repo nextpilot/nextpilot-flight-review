@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from .configs import names
 from .engine import run_config
+
+# tools/ 进 sys.path：命令模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.command import Command  # noqa: E402
 
 
 def build_parser(prog: str | None = None) -> argparse.ArgumentParser:
@@ -38,6 +46,19 @@ def main(argv: list[str] | None = None) -> int:
 
     root = args.root.expanduser().resolve()
     return run_config(root, get(args.config), tests=not args.no_tests)
+
+
+class Build(Command):
+    """``psc build``：本地统一构建入口。命令类与实现同处一文件。"""
+
+    name = "build"
+    summary = "构建：按配置 configure → build → ctest"
+
+    def parser(self, prog: str | None = None) -> argparse.ArgumentParser:
+        return build_parser(prog)
+
+    def run(self, argv: list[str], repo_root: Path) -> int:
+        return main(argv)
 
 
 if __name__ == "__main__":

@@ -132,16 +132,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn
 
-from ci_gate import add_common_args, context
+# tools/ 进 sys.path：检查器模板在 runtime 底座里，脚本方式直跑也能 import。
+_TOOLS = Path(__file__).resolve().parents[1]
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+
+from runtime.checker import Checker  # noqa: E402
+from runtime.result import Result, failed, passed  # noqa: E402
+from runtime.scope import Context  # noqa: E402
 
 try:  # 3.11 起是标准库；更早的解释器没有，退化成本守卫的明确报错，而不是 ImportError 栈
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - 只在 Python < 3.11 上走到
     tomllib = None  # type: ignore[assignment]
-
-CATEGORY = "guard"
-DESCRIPTION = "VSCode 对位守卫：生成基准索引 + 逐文件审计"
-STAGES = ("develop", "push", "ci")
 
 ROOT = Path(__file__).resolve().parents[2]
 INDEX_FILE = "tools/ci/vscode-alignment-index-1.148.0.json"
@@ -1190,128 +1193,138 @@ def render_deps_text(data: dict) -> None:
             )
 
 
-def main() -> int:
-    global FAIL, STRICT
-    FAIL = 0
-    parser = argparse.ArgumentParser(add_help=True)
-    add_common_args(parser)
-    parser.add_argument("--check", action="store_true", help="审计模式（默认；preflight 走这条）")
-    parser.add_argument("--gen", action="store_true", help="重算基准逐文件索引（需 --tree）")
-    parser.add_argument("--tree", help="VSCode 工作副本根目录（含 src/vs），仅 --gen 使用")
-    parser.add_argument("--out", default=INDEX_FILE, help=f"索引输出路径，仅 --gen 使用（默认 {INDEX_FILE}）")
-    parser.add_argument("--list-files", action="store_true", help="列出每个源文件的类型类符号覆盖")
-    parser.add_argument("--list-gaps", action="store_true", help="列出每个源文件缺哪些基准符号")
-    parser.add_argument("--list-elsewhere", action="store_true", help="列出全部错位名字与命令 id")
-    parser.add_argument(
-        "--list-exemptions", action="store_true", help="[AI 分析·非门禁] 输出全部豁免（就地注释 + 台账）"
-    )
-    parser.add_argument(
-        "--list-deps", action="store_true", help="[AI 分析·非门禁] 输出 import/include 依赖对照（需基准原文）"
-    )
-    parser.add_argument(
-        "--baseline",
-        default="",
-        help=f"基准原文副本根目录（含 {VSCODE_ROOT}），供 --list-deps；默认 {DEFAULT_BASELINE}",
-    )
-    parser.add_argument(
-        "--analysis-json", action="store_true", help="把分析数据以 JSON 输出供 AI 解析；单独使用时输出全部分析项"
-    )
-    parser.add_argument("--strict", action="store_true", help="把 WARN 档（函数名/桥接错位/命令错位）升为 FAIL")
-    args = parser.parse_args()
+class VscodeAlignment(Checker):
+    """基准索引 + 逐文件审计：自造结构、自造名词、新增错位。"""
 
-    if args.gen:
-        if not args.tree:
-            parser.error("--gen 需要 --tree <VSCode 副本根目录>")
-        return run_gen(args.tree, args.out)
-    if args.tree or args.out != INDEX_FILE:
-        parser.error("--tree / --out 只用于 --gen；审计模式不接受这两个参数")
+    name = "vscode-alignment"
+    category = "guard"
+    description = "VSCode 对位守卫：生成基准索引 + 逐文件审计"
+    stages = ("develop", "push", "ci")
 
-    STRICT = bool(args.strict)
-    context(args)  # 公共环境（PS_*）；本守卫是结构比对，不使用 diff scope
-
-    index = load_index()
-    ledger = load_ledger()
-
-    print("=== 对位守卫（check-vscode-alignment）===")
-    print(f"基准：VSCode 1.148.0（{INDEX_FILE}）")
-    print(
-        f"      目录 {len(index.dirs)} 个、.ts {len(index.all_files)} 个、名字 "
-        + "、".join(f"{kind} {count}" for kind, count in sorted(index.kinds.items()))
-        + f" 共 {len(index.name_homes)} 条、命令 id {len(index.command_homes)} 条"
-    )
-
-    dirs, keys, by_stem = scan_structure()
-    base_tops = {
-        full.split("/")[2] for full in index.dirs if full.startswith(f"{VSCODE_ROOT}/") and full.count("/") == 2
-    }
-    unknown = sorted({stem.split("/")[2] for stem in by_stem} - base_tops)
-    for top in unknown:
-        fail(
-            f"{MINIMAL_ROOT}/{top}/: 基准无此顶层子树（VSCode 无 {VSCODE_ROOT}/{top}）；"
-            f"要么并回已对位子树，要么登记 {LEDGER_FILE}"
+    def configure(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--check", action="store_true", help="审计模式（默认；preflight 走这条）")
+        parser.add_argument("--gen", action="store_true", help="重算基准逐文件索引（需 --tree）")
+        parser.add_argument("--tree", help="VSCode 工作副本根目录（含 src/vs），仅 --gen 使用")
+        parser.add_argument("--out", default=INDEX_FILE, help=f"索引输出路径，仅 --gen 使用（默认 {INDEX_FILE}）")
+        parser.add_argument("--list-files", action="store_true", help="列出每个源文件的类型类符号覆盖")
+        parser.add_argument("--list-gaps", action="store_true", help="列出每个源文件缺哪些基准符号")
+        parser.add_argument("--list-elsewhere", action="store_true", help="列出全部错位名字与命令 id")
+        parser.add_argument(
+            "--list-exemptions", action="store_true", help="[AI 分析·非门禁] 输出全部豁免（就地注释 + 台账）"
         )
-        dirs.pop(top, None)
-        keys.pop(top, None)
-        by_stem = {stem: paths for stem, paths in by_stem.items() if not stem.startswith(f"{MINIMAL_ROOT}/{top}/")}
+        parser.add_argument(
+            "--list-deps",
+            action="store_true",
+            help="[AI 分析·非门禁] 输出 import/include 依赖对照（需基准原文）",
+        )
+        parser.add_argument(
+            "--baseline",
+            default="",
+            help=f"基准原文副本根目录（含 {VSCODE_ROOT}），供 --list-deps；默认 {DEFAULT_BASELINE}",
+        )
+        parser.add_argument(
+            "--analysis-json",
+            action="store_true",
+            help="把分析数据以 JSON 输出供 AI 解析；单独使用时输出全部分析项",
+        )
+        parser.add_argument(
+            "--strict", action="store_true", help="把 WARN 档（函数名/桥接错位/命令错位）升为 FAIL"
+        )
 
-    struct_stats, _, _ = check_structure(index, dirs, keys, ledger)
-    print(f"比对子树 {len(keys)} 棵：{'、'.join(f'{MINIMAL_ROOT}/{top}' for top in sorted(keys))}")
-    print(
-        f"结构：目录 {struct_stats['dirs']} 个（自造 {struct_stats['extra_dirs']}）、"
-        f"源文件 {struct_stats['files']} 个（自造 {struct_stats['extra_files']}）、"
-        f"基准缺 {struct_stats['missing']} 个（不阻断）"
-    )
+    def check(self, ctx: Context, args: argparse.Namespace) -> Result:
+        global FAIL, STRICT
+        FAIL = 0
 
-    locals_ = [scan_names(paths, stem) for stem, paths in sorted(by_stem.items())]
-    stats = check_names(index, locals_, ledger, args.list_files, args.list_gaps, args.list_elsewhere)
-    print(
-        f"逐文件审计：源文件 {len(locals_)} 个 = 同名 .ts 在位 {stats.files_with_base} + "
-        f"存量登记 {stats.files_legacy} + 未对位 {stats.files_unresolved}（未对位已由结构档报错）"
-    )
-    print(
-        f"名字归属：home {stats.home}、错位 {stats.elsewhere_home_exists}（home 已建，可归位）/ "
-        f"{stats.elsewhere_bridge}（桥接，home 未建）/ {stats.elsewhere_ledger}（台账）、全库无 "
-        f"{stats.absent_fail + stats.absent_warn + stats.absent_lang_diff + stats.absent_ledger}"
-        f"（class/enum FAIL {stats.absent_fail}、就地语言差异豁免 {stats.absent_lang_diff}、"
-        f"台账 {stats.absent_ledger}、实现面与函数 WARN {stats.absent_warn}）"
-    )
-    print(
-        f"命令 id：home {stats.cmd_home}、对位文件外 {stats.cmd_elsewhere}（WARN）、自造 {stats.cmd_invented}（FAIL）"
-    )
-    if stats.cover_total:
-        ratio = 100.0 * stats.cover_hit / stats.cover_total
+        if args.gen:
+            if not args.tree:
+                raise SystemExit("--gen 需要 --tree <VSCode 副本根目录>")
+            return passed("索引已重算") if run_gen(args.tree, args.out) == 0 else failed("索引重算失败")
+        if args.tree or args.out != INDEX_FILE:
+            raise SystemExit("--tree / --out 只用于 --gen；审计模式不接受这两个参数")
+
+        STRICT = bool(args.strict)
+
+        index = load_index()
+        ledger = load_ledger()
+
+        print("=== 对位守卫（check-vscode-alignment）===")
+        print(f"基准：VSCode 1.148.0（{INDEX_FILE}）")
         print(
-            f"覆盖：基准同名 .ts 的类型类符号 {stats.cover_total} 条，本仓命中 {stats.cover_hit} 条"
-            f"（{ratio:.0f}%）；`--list-files` 全表、`--list-gaps` 逐文件缺口"
+            f"      目录 {len(index.dirs)} 个、.ts {len(index.all_files)} 个、名字 "
+            + "、".join(f"{kind} {count}" for kind, count in sorted(index.kinds.items()))
+            + f" 共 {len(index.name_homes)} 条、命令 id {len(index.command_homes)} 条"
         )
-    print(f"台账：豁免 {ledger.total()} 条 + 声明 {len(ledger.command_namespaces)} 个自有命令段（{LEDGER_FILE}）")
 
-    # AI 分析数据：纯统计输出到 stdout，不产生 FAIL/WARN、不进门禁。
-    want_exemptions = args.list_exemptions or (args.analysis_json and not args.list_deps)
-    want_deps = args.list_deps or (args.analysis_json and not args.list_exemptions)
-    analysis: dict = {}
-    if want_exemptions:
-        analysis["exemptions"] = collect_exemptions(locals_, ledger, load_ledger_notes())
-    if want_deps:
-        analysis["deps"] = collect_deps(index, by_stem, baseline_vsroot(args.baseline))
+        dirs, keys, by_stem = scan_structure()
+        base_tops = {
+            full.split("/")[2] for full in index.dirs if full.startswith(f"{VSCODE_ROOT}/") and full.count("/") == 2
+        }
+        unknown = sorted({stem.split("/")[2] for stem in by_stem} - base_tops)
+        for top in unknown:
+            fail(
+                f"{MINIMAL_ROOT}/{top}/: 基准无此顶层子树（VSCode 无 {VSCODE_ROOT}/{top}）；"
+                f"要么并回已对位子树，要么登记 {LEDGER_FILE}"
+            )
+            dirs.pop(top, None)
+            keys.pop(top, None)
+            by_stem = {stem: paths for stem, paths in by_stem.items() if not stem.startswith(f"{MINIMAL_ROOT}/{top}/")}
 
-    if args.analysis_json:
-        print("\n===AI_ANALYSIS_JSON_BEGIN===")
-        print(json.dumps(analysis, ensure_ascii=False, indent=2))
-        print("===AI_ANALYSIS_JSON_END===")
-    else:
-        if args.list_exemptions:
-            render_exemptions_text(analysis["exemptions"])
-        if args.list_deps:
-            render_deps_text(analysis["deps"])
+        struct_stats, _, _ = check_structure(index, dirs, keys, ledger)
+        print(f"比对子树 {len(keys)} 棵：{'、'.join(f'{MINIMAL_ROOT}/{top}' for top in sorted(keys))}")
+        print(
+            f"结构：目录 {struct_stats['dirs']} 个（自造 {struct_stats['extra_dirs']}）、"
+            f"源文件 {struct_stats['files']} 个（自造 {struct_stats['extra_files']}）、"
+            f"基准缺 {struct_stats['missing']} 个（不阻断）"
+        )
 
-    if FAIL:
-        print("=== 对位守卫未通过：出现基准里不存在的结构、名字，或 --strict 下的错位 ===")
-        print(f"处置：改成基准的名字与层级，或登记到 {LEDGER_FILE}，并同步 {ALIGNMENT_DOC}")
-        return 1
-    print("=== 对位守卫通过：无新增自造结构、自造名词与新增错位 ===")
-    return 0
+        locals_ = [scan_names(paths, stem) for stem, paths in sorted(by_stem.items())]
+        stats = check_names(index, locals_, ledger, args.list_files, args.list_gaps, args.list_elsewhere)
+        print(
+            f"逐文件审计：源文件 {len(locals_)} 个 = 同名 .ts 在位 {stats.files_with_base} + "
+            f"存量登记 {stats.files_legacy} + 未对位 {stats.files_unresolved}（未对位已由结构档报错）"
+        )
+        print(
+            f"名字归属：home {stats.home}、错位 {stats.elsewhere_home_exists}（home 已建，可归位）/ "
+            f"{stats.elsewhere_bridge}（桥接，home 未建）/ {stats.elsewhere_ledger}（台账）、全库无 "
+            f"{stats.absent_fail + stats.absent_warn + stats.absent_lang_diff + stats.absent_ledger}"
+            f"（class/enum FAIL {stats.absent_fail}、就地语言差异豁免 {stats.absent_lang_diff}、"
+            f"台账 {stats.absent_ledger}、实现面与函数 WARN {stats.absent_warn}）"
+        )
+        print(
+            f"命令 id：home {stats.cmd_home}、对位文件外 {stats.cmd_elsewhere}（WARN）、自造 {stats.cmd_invented}（FAIL）"
+        )
+        if stats.cover_total:
+            ratio = 100.0 * stats.cover_hit / stats.cover_total
+            print(
+                f"覆盖：基准同名 .ts 的类型类符号 {stats.cover_total} 条，本仓命中 {stats.cover_hit} 条"
+                f"（{ratio:.0f}%）；`--list-files` 全表、`--list-gaps` 逐文件缺口"
+            )
+        print(f"台账：豁免 {ledger.total()} 条 + 声明 {len(ledger.command_namespaces)} 个自有命令段（{LEDGER_FILE}）")
+
+        # AI 分析数据：纯统计输出到 stdout，不产生 FAIL/WARN、不进门禁。
+        want_exemptions = args.list_exemptions or (args.analysis_json and not args.list_deps)
+        want_deps = args.list_deps or (args.analysis_json and not args.list_exemptions)
+        analysis: dict = {}
+        if want_exemptions:
+            analysis["exemptions"] = collect_exemptions(locals_, ledger, load_ledger_notes())
+        if want_deps:
+            analysis["deps"] = collect_deps(index, by_stem, baseline_vsroot(args.baseline))
+
+        if args.analysis_json:
+            print("\n===AI_ANALYSIS_JSON_BEGIN===")
+            print(json.dumps(analysis, ensure_ascii=False, indent=2))
+            print("===AI_ANALYSIS_JSON_END===")
+        else:
+            if args.list_exemptions:
+                render_exemptions_text(analysis["exemptions"])
+            if args.list_deps:
+                render_deps_text(analysis["deps"])
+
+        if FAIL:
+            print(f"处置：改成基准的名字与层级，或登记到 {LEDGER_FILE}，并同步 {ALIGNMENT_DOC}")
+            return failed("出现基准里不存在的结构、名字，或 --strict 下的错位")
+        return passed("无新增自造结构、自造名词与新增错位")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(VscodeAlignment().main())

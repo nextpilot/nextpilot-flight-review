@@ -1,10 +1,10 @@
-"""``python -m ci`` 入口：psc check 走这条，与脚本方式共用 preflightcheck.run。"""
+"""``python -m ci`` 入口：与脚本方式共用 preflightcheck 的实现。"""
 
 from __future__ import annotations
 
 import sys
 
-from .preflightcheck import run
+from .preflightcheck import execute
 
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(execute())
