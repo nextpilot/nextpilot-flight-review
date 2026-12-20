@@ -58,7 +58,7 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `develop`：本地手动快速集，`scope=HEAD`
 - `commit`：`check-bulk-reformat.py`、`check-format.py [write]`
 - `push`：推前快速集，`check-format.py` 为 `check`
-- `ci`：在快速集基础上再加 `check-build.py`、`check-clang-tidy.py`
+- `ci`：在快速集基础上再加 `check-build-deps.py`、`check-clang-tidy.py`（全量构建由 `psc build` / CI 的 `build-and-test.yml` 承担，不在门禁重复跑）
 
 ## 内部工具
 
@@ -74,7 +74,6 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
 - `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `check_runtime.bootstrap()` 判定
 - `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
-- `ci/check-build.py`：ci 阶段 Release / Debug configure、build、ctest
 - `ci/check-shell.py`：改动 shell 的 `bash -n`
 - `ci/check-bulk-reformat.py`：整文件批量重排告警，按 `--scope` 的 diff 读改动行（非 diff 选面无语义，直接说明跳过），白名单 `bulk-reformat-allowlist.txt`
 - `ci/check-clang-tidy.py`：ci 阶段 clang-tidy 增量配置、逐文件执行与新增行门禁
@@ -85,6 +84,13 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 - `prettier`：markdown/json 格式化；版本同样只在 `toolchain.json` 的 `toolchains.prettier`，CI 用 `toolchain-ver.cjs prettier` 读，本地 `setup.py install prettier` 装进 `toolchain/prettier` 并挂 `bin/prettier`——`check-format.py` 命中它就不再走 `npx --yes`（省掉每次 npm 解析与冷启动下包）
 - `ci/check-licenses.py`：第三方许可台账校验（表里列的文本存在、无未登记文本、随包拷贝没漏、vendor 许可副本没漂）
 - `.github/workflows/lint.yml` / `tidy.yml`：lint 在所有分支跑秒级检查；tidy 按 C++ 路径触发（`paths` 只能配在 workflow 上，所以单列）
+
+### 构建（`tools/build/`）
+
+- `configs.py`：构建配置矩阵（release / debug / workbench / clang / asan）唯一真源；asan flag 与 CI `build-and-test.yml` 的 sanitizer 腿逐字对齐
+- `engine.py`：configure → build → ctest 执行器，从原 `ci/check-build.py` 迁入（它是执行器不是守卫）
+- `__main__.py`：`python3 -m build` 入口；`psc build` 门面转调同一份实现
+- 全量构建走 `psc build` 与 CI 的 `build-and-test.yml`，门禁阶段不再重复跑构建
 
 ### 代码生成（`tools/codegen/`）
 

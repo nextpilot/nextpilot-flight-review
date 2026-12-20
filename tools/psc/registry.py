@@ -108,16 +108,21 @@ def _build() -> dict[str, Command]:
                 name="build",
                 summary="本地统一编译入口（release / debug / clang / asan / workbench）",
                 usage="psc build [--config release|debug|clang|asan|workbench]",
-                detail="按配置跑 configure → build → ctest。收编 check-build 在后续期完成。",
-                handler=lambda a, r: h("phase_pending", a, r, extra="build"),
-                phase=3,
-                flags=("--config release|debug|clang|asan|workbench",),
+                detail=(
+                    "按配置跑 configure → build → ctest。配置是单一真源 tools/build/configs.py，\n"
+                    "与 CI build-and-test.yml 同名配置参数一一对应。--list 列全部配置。"
+                ),
+                handler=lambda a, r: h("build", a, r),
+                flags=("--config release|debug|clang|asan|workbench", "--list", "--no-tests", "--root"),
             ),
             Command(
                 name="gen",
                 summary="代码生成（seed-flights / metadata 等）",
                 usage="psc gen <target> [--kind …]",
-                detail="按目标生成代码或元数据；target 为位置参数。",
+                detail=(
+                    "按目标生成代码或元数据；生成脚本已在 tools/codegen/（seed-flights、\n"
+                    "nmea/ubx/mavlink-metadata），统一入口待这些脚本协议一致后接入。"
+                ),
                 handler=lambda a, r: h("phase_pending", a, r, extra="gen"),
                 phase=3,
                 flags=("--kind …",),
@@ -126,9 +131,9 @@ def _build() -> dict[str, Command]:
                 name="pack",
                 summary="打包（linux / deb / appimage / macos / windows）",
                 usage="psc pack [--target linux|deb|appimage|macos|windows]",
-                detail="按目标平台打包；不给 --target 用当前平台。",
+                detail="按目标平台打包；不给 --target 用当前平台。脚本在 tools/ 根（pack-*.sh / pack-windows.ps1），统一入口待接入。",
                 handler=lambda a, r: h("phase_pending", a, r, extra="pack"),
-                phase=3,
+                phase=4,
                 flags=("--target …",),
             ),
             Command(

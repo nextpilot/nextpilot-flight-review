@@ -1,9 +1,11 @@
-"""Phase 1 转调层：把 psc 一级命令转给既有入口，不搬动其实现。
+"""psc 一级命令转调层：门面在此，实现按分类各归其目录。
 
 - setup 域（install/uninstall/doctor/repair/update/prepare）→ ``tools/setup/setup.py``
   的 ``Cli.main(argv)``；以 spec 加载为 ``ps_setup`` 模块（复用 test_ps_setup.py 的做法）。
 - 门禁域（check）→ ``tools/ci/preflightcheck.py``，用子进程隔离 sys.argv / ROOT。
-- build/gen/pack → Phase 3 实现，本阶段给出清晰提示而非静默 no-op。
+- build 域 → ``tools/build/``（构建执行器独立域，Phase 3 做实）。
+- gen 域 → ``tools/codegen/`` 既有生成脚本（入口未统一，暂给提示指路）。
+- pack 域 → 后续期实现，给出清晰提示而非静默 no-op。
 
 转调保持既有入口的参数原样透传：psc 只多一层动词映射，不改参数语义。
 """
@@ -27,7 +29,13 @@ _SETUP_ACTION = {
     "setup_prepare": "prepare",
 }
 
-_PENDING_PHASE = {"build": 3, "gen": 3, "pack": 4}
+_PENDING_PHASE = {"gen": 3, "pack": 4}
+
+# 各域实现目录的门面指路：gen 的脚本在 codegen，不新建 gen 目录、不与 build 混放。
+_PENDING_HINT = {
+    "gen": "python3 tools/codegen/gen-seed-flights.py 或 tools/codegen/*-metadata.py",
+    "pack": "相应打包脚本（后续期统一）",
+}
 
 
 def _load_setup(repo_root: Path):
@@ -86,11 +94,22 @@ def _run_preflight(argv: list[str], repo_root: Path) -> int:
     return subprocess.call([sys.executable, str(script), *argv], cwd=str(repo_root))
 
 
+def _run_build(argv: list[str], repo_root: Path) -> int:
+    """build 门面：转调 tools/build/ 域（单一真源 configs.py + engine.py）。"""
+    # 以模块方式加载 tools/build，复用 python -m build 的同一份实现。
+    build_dir = repo_root / "tools" / "build"
+    if str(build_dir) not in sys.path:
+        sys.path.insert(0, str(repo_root / "tools"))
+    from build.__main__ import main as build_main
+
+    return int(build_main(argv))
+
+
 def _pending(name: str, argv: list[str], repo_root: Path) -> int:
     phase = _PENDING_PHASE.get(name, 3)
+    hint = _PENDING_HINT.get(name, "相应工具脚本")
     print(
-        f"[psc] ``psc {name}`` 的实现计划在 Phase {phase} 迁入；\n"
-        f"      当前可用 ``python3 tools/ci/check-build.py``（build）或直接调用相应工具脚本。",
+        f"[psc] ``psc {name}`` 的统一入口计划在 Phase {phase} 迁入；\n      当前可用：{hint}。",
         file=sys.stderr,
     )
     return 2
@@ -108,6 +127,8 @@ def handle(action: str, argv: list[str], repo_root: Path, extra: str = "") -> in
         return _run_preflight(argv, repo_root)
     if action in _SETUP_ACTION:
         return _run_setup(action, argv, repo_root)
+    if action == "build":
+        return _run_build(argv, repo_root)
     if action == "phase_pending":
         return _pending(extra, argv, repo_root)
     raise RuntimeError(f"[psc] 未知转调动作 {action}")

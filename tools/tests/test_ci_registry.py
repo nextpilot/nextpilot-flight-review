@@ -53,15 +53,16 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(metas["doc-links"].category, "guard")
         self.assertEqual(metas["format"].category, "format")
         self.assertEqual(metas["shell"].category, "shell")
-        self.assertEqual(metas["build"].category, "build")
+        # 构建执行器 check-build 已迁出 tools/build/；ci 里 build 类由依赖守卫 occupy。
+        self.assertEqual(metas["build-deps"].category, "build")
         self.assertEqual(metas["clang-tidy"].category, "analyze")
 
     def test_for_stage_filters(self):
         metas = discover(CI)
         ci_names = {m.name for m in for_stage(metas, "ci")}
-        self.assertIn("build", ci_names)  # check-build 只跑 ci
+        self.assertIn("build-deps", ci_names)  # 依赖守卫只跑 ci；构建执行器在 tools/build/
         push_names = {m.name for m in for_stage(metas, "push")}
-        self.assertNotIn("build", push_names)
+        self.assertNotIn("build-deps", push_names)
 
     def test_issues_catches_bad_category(self):
         with tempfile.TemporaryDirectory() as tmp:
