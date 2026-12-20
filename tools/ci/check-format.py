@@ -25,7 +25,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, bootstrap, context, python, run, select
+from ci_gate import add_common_args, apply, context, python, run, select
 
 CATEGORY = "format"
 DESCRIPTION = "统一格式化/校验入口：C/C++、Markdown、Python 三类"
@@ -35,7 +35,7 @@ STAGES = {
     "ci": "check",
 }
 
-bootstrap()
+apply()
 ROOT = Path.cwd()
 
 

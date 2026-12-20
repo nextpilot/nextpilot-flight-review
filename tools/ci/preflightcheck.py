@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""CI / 提交检查入口：准备通用环境，扫描本目录的检查器并逐个执行。
+"""CI / 提交检查入口：就绪 runtime 底座，扫描本目录的检查器并逐个执行。
 
 检查器在模块级声明 `STAGES`；`STAGES` 可以是阶段元组，也可以是
 `{"commit": "write", "push": "check", "ci": "check"}` 这样的阶段到动作映射。
-调度器按当前阶段选择检查器，并用 `--stage` / `--action` 把阶段和动作传下去。
+调度器按当前阶段选择检查器，并用 `--stage` / `--action` 把阶段和动作传下去；
+`--only` 可只跑指定检查器（workflow 按 job 并行时用）。
 新增检查器只需在本目录放一个 .py，不再维护中心清单。
+
+两种调用同一份实现：脚本方式 ``python tools/ci/preflightcheck.py``（git hook
+经 preflightcheck.sh 走这条）、包方式 ``python -m ci``（psc check 走这条）。
 """
 
 from __future__ import annotations
@@ -17,9 +21,14 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from check_runtime import STAGES, bootstrap, git, jobs, normalize_stage, parse_scope, tmpdir
-from ci_protocol import EXIT_SKIP, result_from_exit
-from ci_registry import discover as registry_discover
+# 本目录进 sys.path：脚本方式与 ``python -m ci`` 包方式都能裸 import 同目录模块。
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+from ci_gate import STAGES, ensure, git, jobs, normalize_stage, parse_scope, tmpdir  # noqa: E402
+from ci_protocol import EXIT_SKIP, result_from_exit  # noqa: E402
+from ci_registry import discover as registry_discover  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKERS_DIR = Path(__file__).resolve().parent
@@ -31,17 +40,29 @@ USAGE_ERROR_MARKERS = (
     "error: argument ",
 )
 
-bootstrap()
-PYTHON = os.environ.get("PS_PYTHON") or sys.executable
-JOBS = str(int(os.environ.get("PS_JOBS") or jobs()))
-TMP = Path(os.environ.get("PS_TMPDIR") or tmpdir())
-SCOPE = ""  # main() 填解析后的选面（用于展示与汇总）
+PYTHON = ""  # _prepare() 填：解释器绝对路径
+JOBS = ""  # _prepare() 填：并发度
+TMP = Path(".")  # _prepare() 填：检查器日志目录
+SCOPE = ""  # run() 填解析后的选面（用于展示与汇总）
 RAW_SCOPE = ""  # 用户原样给的 --scope；空串表示"按 stage 默认"，要透传给检查器
 BASE = ""
 INCLUDE: tuple[str, ...] = ()
 IGNORE: tuple[str, ...] = ()
 ENV_OVERRIDES: tuple[str, ...] = ()
+ONLY: tuple[str, ...] = ()  # --only 指定的检查器名（全名或短名）
 ENV = {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+
+
+def _prepare() -> None:
+    """就绪 runtime 底座并解析解释器 / 并发度 / 日志目录。
+
+    import 本模块不改环境，也不读受管路径：只有真正要跑检查时才调这里。
+    """
+    global PYTHON, JOBS, TMP
+    ensure()
+    PYTHON = os.environ.get("PS_PYTHON") or sys.executable
+    JOBS = str(int(os.environ.get("PS_JOBS") or jobs()))
+    TMP = Path(os.environ.get("PS_TMPDIR") or tmpdir())
 
 
 @dataclass(frozen=True)
@@ -74,6 +95,23 @@ def common_args(stage: str, action: str, scope: str, base: str) -> tuple[str, ..
     return tuple(args)
 
 
+def _picked(meta) -> bool:
+    """``--only`` 可写全名（check-doc-links）或元数据短名（doc-links）。"""
+    return meta.file.removesuffix(".py") in ONLY or meta.name in ONLY
+
+
+def check_only_names() -> None:
+    """``--only`` 写错名字立即报错：静默跑 0 个等于放行整道门禁。"""
+    if not ONLY:
+        return
+    metas = registry_discover(CHECKERS_DIR)
+    known = {m.file.removesuffix(".py") for m in metas} | {m.name for m in metas}
+    unknown = [name for name in ONLY if name not in known]
+    if unknown:
+        available = ", ".join(sorted(m.file.removesuffix(".py") for m in metas))
+        raise SystemExit(f"--only 未知检查器：{', '.join(unknown)}；可用：{available}")
+
+
 def discover(stage: str) -> list[CheckSpec]:
     """检查器集合来自 ci_registry（脚本头部元数据单一真源），行为与原手写扫描一致。
 
@@ -84,6 +122,8 @@ def discover(stage: str) -> list[CheckSpec]:
     meta_stage = "push" if stage == "develop" else stage
     for meta in registry_discover(CHECKERS_DIR):
         if meta_stage not in meta.stages:
+            continue
+        if ONLY and not _picked(meta):
             continue
         # 透传用户原样给的选面：空串让检查器自己按 stage 取默认，
         # 这样"阶段默认"与"手填"在检查器里仍能区分（全仓型守卫靠这个决定收不收窄）。
@@ -295,8 +335,9 @@ def branch_base(stage: str, explicit: str) -> str:
     return resolve_ref(ref)
 
 
-def main() -> int:
-    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES
+def run(argv: list[str] | None = None) -> int:
+    """门禁入口：``python tools/ci/preflightcheck.py`` 与 ``psc check`` 共用这一份实现。"""
+    global SCOPE, RAW_SCOPE, BASE, INCLUDE, IGNORE, ENV_OVERRIDES, ONLY
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument(
         "--scope",
@@ -310,22 +351,32 @@ def main() -> int:
         choices=STAGES,
         help="执行阶段：develop / commit / push / ci",
     )
-    parser.add_argument("--include", action="append", default=(), help="只处理匹配的文件或目录")
-    parser.add_argument("--ignore", action="append", default=(), help="忽略匹配的文件或目录")
-    parser.add_argument("--env", action="append", default=(), metavar="KEY=VALUE", help="覆盖环境变量")
+    parser.add_argument("--include", action="append", default=[], help="只处理匹配的文件或目录")
+    parser.add_argument("--ignore", action="append", default=[], help="忽略匹配的文件或目录")
+    parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE", help="覆盖环境变量")
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="检查器名",
+        help="只跑指定检查器（全名 check-xxx 或短名 xxx，可多次）",
+    )
     parser.add_argument("--list", action="store_true", help="列出各阶段会跑的检查器")
-    args = parser.parse_args()
+    args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
 
     INCLUDE = tuple(args.include)
     IGNORE = tuple(args.ignore)
     ENV_OVERRIDES = tuple(args.env)
+    ONLY = tuple(args.only)
 
-    bootstrap()
+    _prepare()
     os.environ.setdefault("PYTHONUTF8", "1")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 
     if args.list:
         return list_checkers()
+
+    check_only_names()
 
     stage = normalize_stage(args.stage) or "develop"
     # 选面按 stage 取默认，显式给的照用（门的默认面只是默认，不是唯一合法值）。
@@ -354,6 +405,8 @@ def main() -> int:
         print(f"  scope = {SCOPE}{hand_picked}")
 
     checks = discover(stage)
+    if ONLY and not checks:
+        raise SystemExit(f"--only {', '.join(ONLY)} 在 {stage} 阶段没有可跑的检查器")
     failed, skipped = run_checks(checks)
     if not ancestor:
         failed += 1
@@ -367,4 +420,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run())

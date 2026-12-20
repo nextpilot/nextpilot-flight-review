@@ -23,7 +23,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from check_runtime import add_common_args, context, git, run, select
+from ci_gate import add_common_args, context, git, run, select
 
 CATEGORY = "analyze"
 DESCRIPTION = "clang-tidy 增量：配置 compile_commands，逐 .cpp 跑，按新增行门禁"

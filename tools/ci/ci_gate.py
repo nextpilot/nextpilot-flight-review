@@ -37,9 +37,6 @@ from runtime.env import (  # noqa: E402
 )
 from runtime.proc import run  # noqa: E402
 
-# 兼容旧名：``from check_runtime import bootstrap`` 仍是「显式写环境」，只是不再自动执行。
-bootstrap = apply
-
 # 环境与执行的取值由 runtime 提供，这里再导出给本目录检查器（import 面保持不变）。
 __all__ = [
     "SELECTORS",
@@ -48,7 +45,6 @@ __all__ = [
     "Scope",
     "add_common_args",
     "apply",
-    "bootstrap",
     "context",
     "default_scope",
     "deps_root",

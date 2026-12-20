@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, context, select
+from ci_gate import add_common_args, context, select
 
 CATEGORY = "guard"
 DESCRIPTION = "校验 workflow steps.<id>.outputs.<key> 输出契约"

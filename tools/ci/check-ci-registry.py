@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_runtime import add_common_args  # noqa: E402
+from ci_gate import add_common_args  # noqa: E402
 from ci_protocol import Result, failed, passed  # noqa: E402
 from ci_registry import discover, issues  # noqa: E402
 

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
-from check_runtime import add_common_args, context, select
+from ci_gate import add_common_args, context, select
 
 try:
     import tomllib

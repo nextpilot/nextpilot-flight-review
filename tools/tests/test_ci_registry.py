@@ -40,9 +40,9 @@ class RegistryTest(unittest.TestCase):
         names = {m.file for m in metas}
         self.assertIn("check-doc-links.py", names)
         self.assertIn("check-ci-registry.py", names)
-        # 调度器自身 / 公共运行时 / 产品探测工具不进集合。
+        # 调度器自身 / 门禁公共面 / 产品探测工具不进集合。
         self.assertNotIn("preflightcheck.py", names)
-        self.assertNotIn("check_runtime.py", names)
+        self.assertNotIn("ci_gate.py", names)
         self.assertNotIn("check-product-bins.py", names)
 
     def test_real_repo_metadata_healthy(self):

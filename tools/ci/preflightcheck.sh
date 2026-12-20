@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # Git hook 启动门面：找到 Python 后执行 preflightcheck.py。
-# 平台与工具根由 check_runtime.bootstrap() 判定，这里只负责拿到解释器。
+# 平台与工具链取值由 tools/runtime 在 preflightcheck 内解析，这里只负责拿到解释器
+# （hook 必须零依赖可跑，故 shell 侧自带一份最小解释器探测，不调 Python 先探路）。
 
 set -u
 

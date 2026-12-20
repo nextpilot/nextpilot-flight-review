@@ -1,12 +1,15 @@
-"""门禁命令 —— 转调 tools/ci/preflightcheck.py，用子进程隔离 sys.argv / ROOT。"""
+"""门禁命令 —— 转调 ci 域入口，与 ``python -m ci`` 是同一份实现。"""
 
 from __future__ import annotations
 
-import subprocess
 import sys
 from pathlib import Path
 
 
 def run(argv: list[str], repo_root: Path) -> int:
-    script = repo_root / "tools" / "ci" / "preflightcheck.py"
-    return subprocess.call([sys.executable, str(script), *argv], cwd=str(repo_root))
+    tools = repo_root / "tools"
+    if str(tools) not in sys.path:
+        sys.path.insert(0, str(tools))
+    from ci.preflightcheck import run as ci_run
+
+    return int(ci_run(argv))

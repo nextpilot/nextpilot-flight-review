@@ -125,13 +125,14 @@ def _build() -> dict[str, Command]:
             Command(
                 name="check",
                 summary="门禁：按阶段跑静态守卫 / 格式 / 构建检查",
-                usage="psc check [--stage push|ci] [--scope 文件…]",
+                usage="psc check [--stage push|ci] [--scope 文件…] [--only 检查器名…]",
                 detail=(
                     "跑 preflight 门禁（原 preflightcheck.py）。默认全阶段；\n"
-                    "--stage push 推前快检，--stage ci 全量；--scope 限定改动文件。"
+                    "--stage push 推前快检，--stage ci 全量；--scope 限定改动文件；\n"
+                    "--only 只跑指定检查器（全名 check-xxx 或短名 xxx，可多次）。"
                 ),
                 handler=lambda a, r: check_cmd.run(a, r),
-                flags=("--stage push|ci", "--scope 文件…"),
+                flags=("--stage push|ci", "--scope 文件…", "--only 检查器名…"),
             ),
             Command(
                 name="build",

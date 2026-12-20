@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from check_runtime import add_common_args, context, select
+from ci_gate import add_common_args, context, select
 
 CATEGORY = "shell"
 DESCRIPTION = "bash -n：对改动命中的 shell 文件做语法检查"

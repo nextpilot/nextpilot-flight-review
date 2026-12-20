@@ -19,7 +19,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from check_runtime import add_common_args, context
+from ci_gate import add_common_args, context
 
 # 只在 ci 阶段跑：一次全量校验 4 个库要 18 s（逐文件 sha256 + 与基线比对），
 # 占 push 门禁总时长的 75%。CI 侧有独立的 vendoring.yml 按路径触发，

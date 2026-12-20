@@ -1,7 +1,7 @@
 """构建执行器 —— configure → build → ctest 的具体执行。
 
 按配置跑单构建或全量矩阵。工具链与环境取值走 ``tools/runtime``（平级底座），
-不再自建一份 jobs()：那正是 import 带副作用的 check_runtime 逼出来的重复。
+不再自建一份 jobs()：那正是旧公共运行时 import 带副作用逼出来的重复。
 
 语言说明：纯 Python + stdlib，无 C++ 对位概念、无三方底座，故无需豁免注释。
 """

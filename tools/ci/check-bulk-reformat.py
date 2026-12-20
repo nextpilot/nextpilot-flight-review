@@ -7,7 +7,7 @@ import argparse
 import os
 import sys
 
-from check_runtime import add_common_args, context, diff_tokens, git, matches
+from ci_gate import add_common_args, context, diff_tokens, git, matches
 
 CATEGORY = "guard"
 DESCRIPTION = "整文件批量重排告警：改动行数远大于去空白后行数时失败"

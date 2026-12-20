@@ -33,7 +33,7 @@ import re
 import sys
 from pathlib import Path
 
-from check_runtime import add_common_args, context, select
+from ci_gate import add_common_args, context, select
 
 CATEGORY = "guard"
 DESCRIPTION = "文档与注释写法守卫（写法铁律前五条的机器侧）"

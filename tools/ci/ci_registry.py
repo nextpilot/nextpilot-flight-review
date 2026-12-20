@@ -17,8 +17,8 @@
     guard / format / shell → lint 快速并行 job + 本地 preflight
     build / analyze        → 本地 ci 自检 + 专项 workflow（build-and-test / tidy）
 
-不 import 检查器本体是刻意的：脚本 import 期会 bootstrap() 改环境变量，
-注册表只做静态元数据查询，绝不能触发这些副作用。
+不 import 检查器本体是刻意的：注册表只做静态元数据查询，不替检查器触发
+任何执行期准备（它们各自在 main() 里就绪 runtime 环境）。
 
 语言说明：纯 Python + stdlib ast/dataclass，无 C++ 对位概念、无三方底座，
 故无需豁免注释。
@@ -38,7 +38,7 @@ VALID_ACTIONS = frozenset({"check", "write"})
 
 # 不是门禁检查器：调度器自身 / 公共运行时 / 产品探测工具（被 pack 调用，非 check）。
 NON_CHECKERS = frozenset(
-    {"preflightcheck.py", "check_runtime.py", "ci_protocol.py", "ci_registry.py", "check-product-bins.py"}
+    {"preflightcheck.py", "ci_gate.py", "ci_protocol.py", "ci_registry.py", "check-product-bins.py"}
 )
 
 

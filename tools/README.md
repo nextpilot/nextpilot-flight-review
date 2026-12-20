@@ -52,7 +52,11 @@ git 式一级命令：`psc [命令] [开关…]`（install / uninstall / doctor 
 
 ### tools/ci/preflightcheck.py
 
-预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现；`tools/ci` 只保留 `preflightcheck.sh` 作为 Git hook 启动门面。门面只找 Python，找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、`check_runtime.py` 与打包辅助 `check-product-bins.py`。
+预检调度器。检查器、格式化、许可与 vendoring 全部由 Python 实现；`tools/ci` 只保留 `preflightcheck.sh` 作为 Git hook 启动门面。门面自带一份最小解释器探测（hook 必须零依赖可跑，不能先跑 Python 再问路径），找到后执行 `preflightcheck.py`；找不到就告警并跳过。`preflightcheck.py` 不维护清单，启动时扫描 `tools/ci/*.py`，跳过调度器自身、门禁公共面 `ci_gate.py` 与打包辅助 `check-product-bins.py`。
+
+两种调用同一份实现：`python tools/ci/preflightcheck.py`（git hook 经 `.sh` 走这条）与 `python -m ci`（`psc check` 走这条，不再拼脚本路径起子进程）。
+
+`--only <检查器名>` 只跑指定检查器，全名（`check-doc-links`）或元数据短名（`doc-links`）都认，可重复给多次；名字写错或该阶段没有这个检查器直接报错，不会静默跑 0 个放行。workflow 按 job 并行时用这个 flag 保持粒度：`python -m psc check --only check-doc-links`。
 
 检查器只自描述 `STAGES`：
 
@@ -81,8 +85,8 @@ STAGES = {"commit": "write", "push": "check", "ci": "check"} # 阶段 + 动作
 ### 门禁
 
 - `.github/scripts/resolve-base.sh`：解析改动行基准，format / markdown / python / tidy 共用
-- `ci/check_runtime.py`：检查器公共运行时：提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2；工具链与环境取值再导出 `runtime`，`git` / `context` 入口惰性就绪
-- `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `check_runtime.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`
+- `ci/ci_gate.py`：门禁公共面：提供 `--root / --scope / --work / --stage / --action / --include / --ignore / --env`、把 `--scope` 解析成选择面的 `Scope`、`Context`、`select` / `git` / `matches`，退出码 0 / 1 / 2；工具链与环境取值再导出 `runtime`，`git` / `context` 入口惰性就绪
+- `ci/preflightcheck.py`：扫描 `tools/ci/*.py`（跳过调度器自身和 `ci_gate.py`），按检查器 `STAGES` 选择并传 `--stage` / `--action` / `--scope`；`run(argv)` 是唯一实现，脚本方式与 `python -m ci` 共用
 - `ci/preflightcheck.sh`：githook 启动门面，只找 Python 并转给 `preflightcheck.py`；平台与工具根由 `runtime/env` 判定
 - `ci/check-product-bins.py`：打包产品二进制探测；当前工作台只产出 `plotscope-minimal`，`detect --build-dir` 输出 shell 变量或 JSON
 - `ci/check-shell.py`：改动 shell 的 `bash -n`

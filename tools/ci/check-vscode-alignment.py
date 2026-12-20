@@ -132,7 +132,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NoReturn
 
-from check_runtime import add_common_args, context
+from ci_gate import add_common_args, context
 
 try:  # 3.11 起是标准库；更早的解释器没有，退化成本守卫的明确报错，而不是 ImportError 栈
     import tomllib

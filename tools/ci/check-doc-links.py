@@ -26,7 +26,7 @@ import sys
 import urllib.parse
 from pathlib import Path
 
-from check_runtime import add_common_args, context, select
+from ci_gate import add_common_args, context, select
 
 CATEGORY = "guard"
 DESCRIPTION = "校验仓库内 markdown 相对链接都能落到真实文件"
