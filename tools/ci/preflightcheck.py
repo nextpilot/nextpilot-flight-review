@@ -31,8 +31,7 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from ci_registry import PROBLEMS as REGISTRY_PROBLEMS  # noqa: E402
-from ci_registry import discover as registry_discover  # noqa: E402
+from runtime.checker import discover as checker_discover  # noqa: E402
 from runtime.command import Command  # noqa: E402
 from runtime.env import ensure, jobs, tmpdir  # noqa: E402
 from runtime.result import EXIT_SKIP, result_from_exit  # noqa: E402
@@ -113,7 +112,7 @@ def check_only_names() -> None:
     """``--only`` 写错名字立即报错：静默跑 0 个等于放行整道门禁。"""
     if not ONLY:
         return
-    metas = registry_discover(CHECKERS_DIR)
+    metas, _ = checker_discover(CHECKERS_DIR)
     known = {m.file.removesuffix(".py") for m in metas} | {m.name for m in metas}
     unknown = [name for name in ONLY if name not in known]
     if unknown:
@@ -122,7 +121,7 @@ def check_only_names() -> None:
 
 
 def discover(stage: str) -> list[CheckSpec]:
-    """检查器集合来自 ci_registry（``Checker`` 子类 import 即注册），只返回带 stages 的。
+    """检查器集合来自 ``Checker.registry``（子类 import 即注册），只返回带 stages 的。
 
     注册表不含调度器自身、公共运行时与产品探测工具：它们没有继承 ``Checker``，
     所以不需要一份排除名单。
@@ -130,7 +129,7 @@ def discover(stage: str) -> list[CheckSpec]:
     specs: list[CheckSpec] = []
     meta_stage = "push" if stage == "develop" else stage
     single = len(ONLY) == 1
-    metas = registry_discover(CHECKERS_DIR)
+    metas, _ = checker_discover(CHECKERS_DIR)
     for meta in metas:
         if meta_stage not in meta.stages:
             continue
@@ -416,9 +415,9 @@ def execute(argv: list[str] | None = None) -> int:
         return list_checkers()
 
     # 有检查器 import 不起来：门禁缺项比跑错更危险，直接拦（不能用"少跑几个"放行）。
-    registry_discover(CHECKERS_DIR)
-    if REGISTRY_PROBLEMS:
-        for problem in REGISTRY_PROBLEMS:
+    _metas, problems = checker_discover(CHECKERS_DIR)
+    if problems:
+        for problem in problems:
             print(f"[FAIL] 检查器加载失败 {problem.path.name}：{problem.error}")
         print("修掉导入错误再执行门禁")
         return 1

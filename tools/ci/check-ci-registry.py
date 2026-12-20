@@ -21,10 +21,11 @@ _TOOLS = Path(__file__).resolve().parents[1]
 if str(_TOOLS) not in sys.path:
     sys.path.insert(0, str(_TOOLS))
 
-from ci_registry import CI_DIR, PROBLEMS, discover, issues, orphans  # noqa: E402
-from runtime.checker import Checker  # noqa: E402
+from runtime.checker import Checker, discover, issues, orphans  # noqa: E402
 from runtime.result import Result, failed, passed  # noqa: E402
 from runtime.scope import Context  # noqa: E402
+
+CI_DIR = Path(__file__).resolve().parent
 
 
 class CIRegistry(Checker):
@@ -36,12 +37,10 @@ class CIRegistry(Checker):
     stages = ("commit", "push", "ci")
 
     def check(self, ctx: Context, args: argparse.Namespace) -> Result:
-        metas = discover(CI_DIR)
-        problems = list(issues(metas))
+        metas, problems = discover(CI_DIR)
+        problems = list(issues(metas)) + [f"{p.path.name}: 加载失败 {p.error}" for p in problems]
         for name in orphans(CI_DIR):
             problems.append(f"{name}: 引用了 Checker 却没有注册的检查器类（缺 name 或没继承 Checker）")
-        for problem in PROBLEMS:
-            problems.append(f"{problem.path.name}: 加载失败 {problem.error}")
 
         if problems:
             for problem in problems:

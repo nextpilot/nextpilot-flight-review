@@ -1,4 +1,4 @@
-"""ci 检查器注册表：结果协议 + 注册表 + 撇下未注册脚本的单元测试。
+"""检查器模板：结果协议 + 注册表发现 + 撇下未注册脚本的单元测试。
 
 纯 stdlib unittest，随 tools/tests 一起被 build-and-test.yml 的
 `python -m unittest discover -s tools/tests` 收走。
@@ -13,11 +13,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "tools" / "ci"
-sys.path.insert(0, str(CI))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from ci_registry import discover, for_stage, issues, orphans  # noqa: E402
+from runtime.checker import discover, for_stage, issues, orphans  # noqa: E402
 from runtime.result import result_from_exit  # noqa: E402
+
+
+def metas_of(directory: Path):
+    """只取发现结果里的检查器表（加载失败清单另有断言）。"""
+    return discover(directory)[0]
 
 
 class ProtocolTest(unittest.TestCase):
@@ -37,20 +41,19 @@ class ProtocolTest(unittest.TestCase):
 
 class RegistryTest(unittest.TestCase):
     def test_discover_real_checkers(self):
-        names = {m.file for m in discover(CI)}
+        names = {m.file for m in metas_of(CI)}
         self.assertIn("check-doc-links.py", names)
         self.assertIn("check-ci-registry.py", names)
         # 没有继承 Checker 的脚本不在表里，不需要维护排除名单。
         self.assertNotIn("preflightcheck.py", names)
-        self.assertNotIn("ci_registry.py", names)
         self.assertNotIn("check-product-bins.py", names)
 
     def test_real_repo_metadata_healthy(self):
-        self.assertEqual(issues(discover(CI)), [])
+        self.assertEqual(issues(metas_of(CI)), [])
         self.assertEqual(orphans(CI), [])
 
     def test_categories_present(self):
-        metas = {m.name: m for m in discover(CI)}
+        metas = {m.name: m for m in metas_of(CI)}
         self.assertEqual(metas["doc-links"].category, "guard")
         self.assertEqual(metas["format"].category, "format")
         self.assertEqual(metas["shell"].category, "shell")
@@ -59,11 +62,20 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(metas["clang-tidy"].category, "analyze")
 
     def test_for_stage_filters(self):
-        metas = discover(CI)
+        metas = metas_of(CI)
         ci_names = {m.name for m in for_stage(metas, "ci")}
         self.assertIn("build-deps", ci_names)  # 依赖守卫只跑 ci；构建执行器在 tools/build/
         push_names = {m.name for m in for_stage(metas, "push")}
         self.assertNotIn("build-deps", push_names)
+
+    def test_load_problem_reported(self):
+        # import 不起来的检查器要在发现结果里报出来，而不是静默从表里消失。
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "check-broken.py").write_text("class Broken(Checker:\n", encoding="utf-8")
+            found, problems = discover(d)
+            self.assertEqual(found, [])
+            self.assertEqual([p.path.name for p in problems], ["check-broken.py"])
 
     def test_issues_catches_bad_category(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -79,7 +91,7 @@ class RegistryTest(unittest.TestCase):
                 '    description = "x"\n',
                 encoding="utf-8",
             )
-            problems = issues(discover(d))
+            problems = issues(metas_of(d))
             self.assertTrue(any("category" in p for p in problems), problems)
 
     def test_orphans_catches_class_without_name(self):
@@ -90,7 +102,7 @@ class RegistryTest(unittest.TestCase):
                 'from runtime.checker import Checker\n\n\nclass Bare(Checker):\n    stages = ("ci",)\n',
                 encoding="utf-8",
             )
-            discover(d)
+            metas_of(d)
             self.assertIn("check-bare.py", orphans(d))
 
     def test_issues_catches_missing_metadata(self):
@@ -105,7 +117,7 @@ class RegistryTest(unittest.TestCase):
                 '    stages = ("ci",)\n',
                 encoding="utf-8",
             )
-            problems = issues(discover(d))
+            problems = issues(metas_of(d))
             self.assertTrue(any("description" in p for p in problems), problems)
 
     def test_action_map(self):
@@ -122,7 +134,7 @@ class RegistryTest(unittest.TestCase):
                 '    stages = {"commit": "write", "push": "check"}\n',
                 encoding="utf-8",
             )
-            meta = discover(d)[0]
+            meta = metas_of(d)[0]
             self.assertEqual(meta.action_for("commit"), "write")
             self.assertEqual(meta.action_for("push"), "check")
             self.assertEqual(meta.action_for("ci"), "check")  # fallback
